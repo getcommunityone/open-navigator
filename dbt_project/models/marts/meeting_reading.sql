@@ -7,6 +7,8 @@
       2. meeting_openpublica, for a meeting read from its OpenPublica recording (video_id 'openpublica:<meeting_id>',
          #3217), which has no YouTube attribution; its video_url is the recording it was read from (the archive.org
          copy, else the government's own page);
+      2b. stg_manual_recording, for a meeting a person saved by hand from Facebook (video_id 'facebook:<id>', #3465),
+         placed at the government the person named; its video_url is the Facebook link it was saved from;
       3. the place the topic maps count the meeting under: its topic_transcript_link state_code and jurisdiction_name
          (event_documents' place: the golden event, else the YouTube catalog, else LocalView's own record of the
          meeting). It is placed only when exactly one government in that state has that name (else exactly one
@@ -37,13 +39,23 @@ openpublica as (
     where 'openpublica:' || o.meeting_id in (select video_id from latest)
 ),
 
--- 1 and 2: the YouTube channel attribution, then OpenPublica's own listing
+-- #3465: recordings a person saved by hand (Facebook), placed at the government the person named
+manual as (
+    select r.recording_id as video_id, r.jurisdiction_id, r.source_url as recording_url
+    from {{ ref('stg_manual_recording') }} as r
+    where r.recording_id in (select video_id from latest)
+),
+
+-- 1 and 2: the YouTube channel attribution, then OpenPublica's own listing and the hand-saved recordings
 attributed as (
     select m.video_id, m.jurisdiction_id
     from {{ ref('meeting_video_jurisdiction') }} as m
     union all
     select o.video_id, o.jurisdiction_id
     from openpublica as o
+    union all
+    select r.video_id, r.jurisdiction_id
+    from manual as r
 ),
 
 -- 3 (#3229): the place the topic maps count a read meeting under, one per video
@@ -103,6 +115,7 @@ select
     l.video_id::text                                                       as video_id,
     l.prompt_version::text                                                 as prompt_version,
     case when l.video_id like 'openpublica:%' then op.recording_url
+         when mr.video_id is not null then mr.recording_url
          else 'https://www.youtube.com/watch?v=' || l.video_id end::text   as video_url,
     l.summary_title::text                                                  as summary_title,
     l.summary_text::text                                                   as summary_text,
@@ -124,4 +137,5 @@ select
 from latest as l
 left join place as p on p.video_id = l.video_id
 left join openpublica as op on op.video_id = l.video_id
+left join manual as mr on mr.video_id = l.video_id
 left join turns as t on t.video_id = l.video_id and t.transcript_id = l.transcript_id

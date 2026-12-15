@@ -42,6 +42,7 @@ from loguru import logger
 
 from core_lib.http import BaseAsyncClient, HttpClientConfig
 from core_lib.logging import setup_logging
+from core_lib.http import USER_AGENT as SHARED_USER_AGENT
 
 
 CACHE_DIR = Path("data/cache/nccs")
@@ -233,7 +234,7 @@ class NccsClient(BaseAsyncClient):
                 # transformed + raw months); throttle to be polite to S3.
                 rate_limit_per_sec=5.0,
                 timeout_s=120.0,
-                default_headers={"User-Agent": "Mozilla/5.0 (NCCS Bulk Downloader/1.0)"},
+                default_headers={"User-Agent": SHARED_USER_AGENT},
             )
         )
 

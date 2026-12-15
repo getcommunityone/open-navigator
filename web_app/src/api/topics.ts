@@ -355,6 +355,16 @@ export interface SurveyArea {
   ci_low: number | null
   ci_high: number | null
   sample_size: number | null
+  /** State opinion polls only (#3444): each state's own poll, because the wording differs by state; value_pct is then the share opposed. */
+  pollster?: string | null
+  question_text?: string | null
+  population?: string | null
+  field_start?: string | null
+  field_end?: string | null
+  favor_label?: string | null
+  favor_pct?: number | null
+  unsure_pct?: number | null
+  poll_url?: string | null
 }
 
 export interface TopicSurveyMap {
@@ -613,6 +623,8 @@ export interface TopicCaptionFacts {
   topic_id: number
   scope: { level: string; state_code: string | null; state: string | null; city: string | null }
   meetings: number | null
+  /** #1776: the phrases a transcript must use for its meeting to count (curated topics, not data centers); else null. */
+  phrases?: string[] | null
   /** Meetings per state for the whole country, largest first (never narrowed by the scope). */
   states: CaptionStateCount[]
   top_state: string | null

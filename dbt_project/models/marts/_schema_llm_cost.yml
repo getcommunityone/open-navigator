@@ -79,6 +79,12 @@ models:
       - name: host_name
         description: "Machine that made the call."
         data_type: text
+      - name: api_key_name
+        description: "Name of the configured API key used for the call (#3127, #3417)."
+        data_type: text
+      - name: api_key_tier
+        description: "Billing tier of the API key (e.g. free, paid; #3412, #3417)."
+        data_type: text
       - name: price_model_key
         description: "llm_model_price.model_key that priced the call; null when no price applies."
         data_type: text
@@ -89,7 +95,13 @@ models:
         description: "read_date of the price used (prices.yaml)."
         data_type: date
       - name: cost_usd
-        description: "Cost in USD; null when no price applies or a needed token count is missing. Never guessed."
+        description: "Seed-priced list cost in USD; null when no price applies or a needed token count is missing. Never guessed."
+        data_type: numeric(12,6)
+      - name: list_usd
+        description: "List-price cost in USD (recorded list_usd when present, else seed-priced cost_usd; #3417)."
+        data_type: numeric(12,6)
+      - name: billed_usd
+        description: "Billed cost in USD (recorded billed_usd when present, 0 on free-tier calls, else seed-priced cost_usd; #3417)."
         data_type: numeric(12,6)
 
   - name: llm_cost_daily
@@ -152,5 +164,11 @@ models:
         description: "Thinking tokens."
         data_type: bigint
       - name: cost_usd
-        description: "Sum of the priced calls' cost; null when none was priced."
+        description: "Sum of the priced calls' seed-priced cost; null when none was priced."
+        data_type: numeric(14,6)
+      - name: list_usd
+        description: "Sum of list_usd across calls in the group (#3417)."
+        data_type: numeric(14,6)
+      - name: billed_usd
+        description: "Sum of billed_usd across calls in the group (0 for free-tier calls; #3417)."
         data_type: numeric(14,6)

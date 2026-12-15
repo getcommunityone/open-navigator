@@ -20,11 +20,13 @@ from agents.orchestrator import OrchestratorAgent
 from ingestion.delta_lake import DeltaLakePipeline
 from config import settings
 
+from api.version import app_version
+
 # Initialize FastAPI app
 app = FastAPI(
     title="CommunityOne Navigator",
     description="AI-powered advocacy opportunity finder",
-    version="2.0.0",
+    version=app_version(),  # the release tag the deploy baked in, or "dev" (#3594)
     docs_url="/api/docs",
     redoc_url="/api/redoc",
     openapi_url="/api/openapi.json"
@@ -69,7 +71,7 @@ class OpportunityFilter(BaseModel):
 @app.get("/api/health")
 async def health_check():
     """Health check endpoint."""
-    return {"status": "healthy", "timestamp": datetime.utcnow().isoformat()}
+    return {"status": "healthy", "timestamp": datetime.utcnow().isoformat(), "version": app_version()}
 
 
 @app.get("/api/dashboard")
@@ -709,6 +711,7 @@ app.include_router(data_center_drill_routes.router, prefix="/api")
 # Data center sites over time and recording coverage (#1348).
 from api.routes import data_center_sites_timeline as data_center_sites_timeline_routes
 from api.routes import recorded_coverage as recorded_coverage_routes
+from api.routes import editions as editions_routes  # weekly editions (#3514)
 
 app.include_router(data_center_sites_timeline_routes.router, prefix="/api")
 from api.routes import data_center_site_points as data_center_site_points_routes
@@ -737,6 +740,11 @@ from api.routes import public_services as public_services_routes
 
 app.include_router(public_services_routes.router, prefix="/api")
 app.include_router(recorded_coverage_routes.router, prefix="/api")
+# Which release is running (#3594): GET /api/version.
+from api.routes import version as version_routes
+
+app.include_router(version_routes.router, prefix="/api")
+app.include_router(editions_routes.router, prefix="/api")
 # Data-center job-application links (#248): public list + admin screen.
 from api.routes import application_links as application_links_routes
 
@@ -759,6 +767,10 @@ app.include_router(read_review_routes.admin_router, prefix="/api")
 from api.routes import website_lookup as website_lookup_routes
 
 app.include_router(website_lookup_routes.admin_router, prefix="/api")
+# Save public Facebook meetings one video at a time (#3473).
+from api.routes import facebook_meetings as facebook_meetings_routes
+
+app.include_router(facebook_meetings_routes.admin_router, prefix="/api")
 # Data requests to publishers (#2579).
 from api.routes import data_requests as data_requests_routes
 

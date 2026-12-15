@@ -24,13 +24,14 @@ import time
 from typing import Any
 
 import httpx
+from core_lib.http import USER_AGENT  # the one open-navigator identity (#3561)
 from loguru import logger
 from sqlalchemy import text
 
 from ..pgutil import get_engine
 
 SERVICE = "https://services.arcgis.com/VTyQ9soqVukalItT/arcgis/rest/services/CDBG_PROGRAM_ACTIVITY/FeatureServer/0"
-USER_AGENT = "open-navigator (civic data research; https://github.com/getcommunityone/open-navigator)"
+
 PAGE = 2000
 DELAY_S = 0.5
 TABLE = "bronze.bronze_hud_cdbg_activity"

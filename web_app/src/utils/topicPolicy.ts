@@ -130,7 +130,7 @@ export function positionStyle(key: string): PositionStyle {
 
 export function positionFill(p: PositionStyle): string {
   if (p.side === 'neutral') return 'var(--neutral-data)'
-  const base = p.side === 'support' ? 'var(--violet)' : 'var(--magenta)'
+  const base = p.side === 'support' ? 'var(--for, #15803D)' : 'var(--magenta)'
   return p.strong ? base : `color-mix(in srgb, ${base} 55%, var(--paper))`
 }
 
@@ -146,7 +146,7 @@ export function pct(n: number, total: number): number | null {
 export const ACTION_ORDER: readonly ActionGroup[] = ['advanced', 'blocked', 'tabled_or_deferred']
 
 export const ACTION_FILL: Record<ActionGroup, string> = {
-  advanced: 'var(--violet)',
+  advanced: 'var(--for, #15803D)', // officials moved it forward: the for green, as an approved item (#3566)
   blocked: 'var(--magenta)', // officials voted to stop it: the against red, as a denied item (#1674)
   tabled_or_deferred: 'var(--ink-3)',
 }

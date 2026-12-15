@@ -29,7 +29,11 @@ from __future__ import annotations
 
 from typing import Any
 
-from core_lib.http import BaseAsyncClient, HttpClientConfig
+from core_lib.http import (
+    USER_AGENT,  # the one open-navigator identity (#3561)
+    BaseAsyncClient,
+    HttpClientConfig,
+)
 
 # CivicSearch runs two separate properties on two API hosts, each backed by a
 # DISTINCT dataset (same endpoint shape). "schools" indexes school-district
@@ -43,13 +47,6 @@ PORTALS = tuple(PORTAL_BASE_URLS)
 
 # Back-compat default (schools was the first property wired up).
 API_BASE_URL = PORTAL_BASE_URLS["schools"]
-
-# Polite identification; CivicSearch is a small public-interest service.
-USER_AGENT = (
-    "OpenNavigatorCivicSearchResearch/1.0 "
-    "(+https://github.com/getcommunityone/open-navigator-for-engagement; "
-    "public meeting topic/snippet research)"
-)
 
 
 class CivicSearchClient(BaseAsyncClient):

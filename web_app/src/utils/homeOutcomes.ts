@@ -19,6 +19,58 @@ export interface OutcomeCard {
   group: 'next' | 'past'
   /** #3316: the row's reading when it is two numbers ("3 · 2"), in place of `value`; `value` still decides the link. */
   display?: string
+  /** #3481: the past rows' split, so the compact row can say "3 state bills passed, 2 failed". */
+  passed?: number | null
+  failed?: number | null
+}
+
+const plural = (n: number | null | undefined, one: string, many: string) => (n === 1 ? one : many)
+
+/** #2633: a card whose source was never built for the topic says so; it never prints 0, which would read as a fact. */
+export const NOT_TRACKED = 'Not tracked for this topic yet.'
+
+/** #3497: the words a row reads when the topic has no source for it ("No votes tracked yet"), never a bare "—". */
+const NOT_TRACKED_ROW: Record<string, string> = {
+  upcoming: 'No upcoming meetings tracked yet',
+  votes: 'No votes tracked yet',
+  bills: 'No pending state bills tracked yet',
+  'bills-past': 'No state bill results tracked yet',
+  ballot: 'No ballot measures ahead tracked yet',
+  'ballot-past': 'No past ballot measures tracked yet',
+  news: 'No news stories tracked yet',
+}
+
+/**
+ * #3481: the compact row's number and the phrase after it, so the two read together: "36 votes", "1 state bill pending",
+ * "3 state bills passed, 2 failed". A row still loading or unavailable keeps "—" and the plural words.
+ */
+export function kpiRowReading(c: OutcomeCard): { num: string; label: string } {
+  // #3497: a row the topic has no source for says so in words, with no number ("No votes tracked yet").
+  if (c.line === NOT_TRACKED && c.value == null) return { num: '', label: NOT_TRACKED_ROW[c.key] ?? `No ${c.eyebrow.toLowerCase()} tracked yet` }
+  const n = c.value
+  const num = n == null ? '\u2014' : n.toLocaleString('en-US')
+  switch (c.key) {
+    case 'upcoming':
+      return { num, label: plural(n, 'meeting coming up', 'meetings coming up') }
+    case 'votes':
+      return { num, label: plural(n, 'vote', 'votes') }
+    case 'bills':
+      return { num, label: plural(n, 'state bill pending', 'state bills pending') }
+    case 'bills-past': {
+      if (n == null || c.passed == null) return { num, label: 'state bills passed or failed' }
+      return { num: c.passed.toLocaleString('en-US'), label: `${plural(c.passed, 'state bill', 'state bills')} passed, ${(c.failed ?? 0).toLocaleString('en-US')} failed` }
+    }
+    case 'ballot':
+      return { num, label: plural(n, 'ballot measure ahead', 'ballot measures ahead') }
+    case 'ballot-past':
+      return { num, label: plural(n, 'past ballot measure', 'past ballot measures') }
+    case 'news':
+      return { num, label: plural(n, 'news story', 'news stories') }
+    case 'locations':
+      return c.eyebrow === 'Cameras' ? { num, label: plural(n, 'camera', 'cameras') } : { num, label: plural(n, 'data center site', 'data center sites') }
+    default:
+      return { num: n == null ? '\u2014' : (c.display ?? n.toLocaleString('en-US')), label: c.eyebrow }
+  }
 }
 
 export interface PastSplit {

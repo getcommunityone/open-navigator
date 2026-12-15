@@ -21,6 +21,16 @@
     A key that already exists on the same child columns and the same parent is left
     alone, whatever it is named.
 
+    #3385: a key can be left pointing at a stale copy of its parent. When a parent's
+    old table can't be dropped in time, `drop_backup_no_wait` renames it to
+    `<parent>__dbt_old_<ts>`, and the child keys follow the rename. The key the macro
+    would add then collides by name ("constraint ... already exists") and the hook
+    fails. Before adding, the macro looks for such stale keys on the child: one with
+    the name it would add (pointing anywhere else), or one on the same columns that
+    points at a `<parent>__dbt_*` copy. It drops them and adds the key against the live
+    parent in one `ALTER TABLE`, logged as "repointed". Only constraints are dropped,
+    never rows or tables; the stale copies are left for the owner to remove.
+
     Runs from on-run-end after every `dbt run` and by hand:
 
         dbt run-operation ensure_declared_foreign_keys
@@ -46,6 +56,7 @@
 {%- endfor -%}
 
 {%- set added = [] -%}
+{%- set repointed = [] -%}
 {%- set present = [] -%}
 {%- set skipped = [] -%}
 
@@ -141,14 +152,51 @@
             {%- do skipped.append(label ~ ' -> ' ~ parent_rel ~ ': ' ~ n_orphans ~ ' orphan row(s); not added') -%}
           {%- else -%}
             {%- set cname = ((child.alias or child.name) ~ '_' ~ (s.cols | join('_')) ~ '_fkey')[:63] -%}
+            {#- #3385: stale keys on the child. The name we would add, pointing anywhere else (so the add
+                would fail on the name), or a key on the same columns that points at a `<parent>__dbt_*`
+                copy (an old table renamed out of the way by drop_backup_no_wait). -#}
+            {%- set stale_prefix = (parent_name[:40] | replace('_', '\\_')) ~ '\\_\\_dbt\\_%' -%}
+            {%- set stale_sql -%}
+              select s.conname
+              from pg_constraint s
+              join pg_class pc on pc.oid = s.confrelid
+              where s.contype = 'f'
+                and s.conrelid = '{{ child_rel }}'::regclass
+                and (
+                  s.conname = '{{ cname }}'
+                  or (
+                    pc.relnamespace = (select relnamespace from pg_class where oid = '{{ parent_rel }}'::regclass)
+                    and pc.relname like '{{ stale_prefix }}'
+                    and (select array_agg(a.attname order by k.ord)
+                         from unnest(s.conkey) with ordinality k(attnum, ord)
+                         join pg_attribute a on a.attrelid = s.conrelid and a.attnum = k.attnum
+                        ) = {{ cols_arr }}
+                  )
+                )
+              order by s.conname
+            {%- endset -%}
+            {%- set stale = run_query(stale_sql) -%}
+            {%- set stale_names = [] -%}
+            {%- if stale and stale.rows -%}
+              {%- for r in stale.rows -%}{%- do stale_names.append(r[0]) -%}{%- endfor -%}
+            {%- endif -%}
             {%- if not dry_run -%}
+              {#- One statement, so the child is never left without its key. -#}
+              {%- set drops = [] -%}
+              {%- for n in stale_names -%}
+                {%- do drops.append(' drop constraint if exists ' ~ adapter.quote(n) ~ ',') -%}
+              {%- endfor -%}
               {%- do run_query(
-                  'alter table ' ~ child_rel ~ ' add constraint ' ~ adapter.quote(cname)
+                  'alter table ' ~ child_rel ~ (drops | join('')) ~ ' add constraint ' ~ adapter.quote(cname)
                   ~ ' foreign key (' ~ (s.cols | join(', '))
                   ~ ') references ' ~ parent_rel ~ ' (' ~ (s.to_cols | join(', ')) ~ ')'
               ) -%}
             {%- endif -%}
-            {%- do added.append(label ~ ' -> ' ~ parent_rel) -%}
+            {%- if stale_names -%}
+              {%- do repointed.append(label ~ ' -> ' ~ parent_rel ~ ' (was ' ~ (stale_names | join(', ')) ~ ')') -%}
+            {%- else -%}
+              {%- do added.append(label ~ ' -> ' ~ parent_rel) -%}
+            {%- endif -%}
           {%- endif -%}
         {%- endif -%}
       {%- endif -%}
@@ -156,8 +204,9 @@
   {%- endif -%}
 {%- endfor -%}
 
-{{ log('ensure_declared_foreign_keys' ~ (' (dry run)' if dry_run else '') ~ ': ' ~ (added | length) ~ ' added, ' ~ (present | length) ~ ' already present, ' ~ (skipped | length) ~ ' skipped', info=true) }}
+{{ log('ensure_declared_foreign_keys' ~ (' (dry run)' if dry_run else '') ~ ': ' ~ (added | length) ~ ' added, ' ~ (repointed | length) ~ ' repointed, ' ~ (present | length) ~ ' already present, ' ~ (skipped | length) ~ ' skipped', info=true) }}
 {%- for a in added %}{{ log('  + ' ~ a, info=true) }}{%- endfor %}
+{%- for a in repointed %}{{ log('  ~ repointed ' ~ a, info=true) }}{%- endfor %}
 {%- for k in skipped %}{{ log('  ! skipped ' ~ k, info=true) }}{%- endfor %}
 {%- do return('') -%}
 {% endmacro %}

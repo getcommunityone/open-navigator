@@ -59,7 +59,7 @@ function Sites({ sites, focusSiteId, onOpenSite, onPickSite }: { sites: ReturnTy
         })
       } else {
         m.bindPopup(
-          () => sitePopupHtml({ name: s.name, operator: s.operator, status: s.status, city: s.city ?? null, address: s.address ?? null, stateCode: s.stateCode ?? null, sourceName: s.sourceName, sourceUrl: s.sourceUrl ?? null }),
+          () => sitePopupHtml({ name: s.name, operator: s.operator, status: s.status, city: s.city ?? null, address: s.address ?? null, addressApproximate: s.addressApproximate ?? null, addressSource: s.addressSource ?? null, stateCode: s.stateCode ?? null, sourceName: s.sourceName, sourceUrl: s.sourceUrl ?? null }),
           MAP_POPUP_OPTIONS,
         )
         m.on('popupopen', () => openRef.current?.(s.id))
@@ -169,7 +169,7 @@ function Outlines({ sites, onCount, onPickSite }: { sites: ReturnType<typeof dra
             if (!site || drawn.current.has(id) || !st?.footprint) return
             const g = L.geoJSON(st.footprint as never, { style: outlineStyle(), interactive: true })
             if (pickRef.current) g.on('click', () => pickRef.current?.(site))
-            else g.bindPopup(() => sitePopupHtml({ name: site.name, operator: site.operator, status: site.status, city: site.city ?? null, address: site.address ?? null, stateCode: site.stateCode ?? null, sourceName: site.sourceName, sourceUrl: site.sourceUrl ?? null }), MAP_POPUP_OPTIONS)
+            else g.bindPopup(() => sitePopupHtml({ name: site.name, operator: site.operator, status: site.status, city: site.city ?? null, address: site.address ?? null, addressApproximate: site.addressApproximate ?? null, addressSource: site.addressSource ?? null, stateCode: site.stateCode ?? null, sourceName: site.sourceName, sourceUrl: site.sourceUrl ?? null }), MAP_POPUP_OPTIONS)
             g.addTo(group)
             drawn.current.set(id, g)
             onCount?.(drawn.current.size)

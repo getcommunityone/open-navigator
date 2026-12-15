@@ -42,6 +42,7 @@ import ApplicationLinksAdminPage from './pages/ApplicationLinksAdminPage'
 import MeetingKindsAdminPage from './pages/MeetingKindsAdminPage'
 import ReadReviewPage from './pages/ReadReviewPage'
 import WebsiteLookupAdminPage from './pages/WebsiteLookupAdminPage'
+import FacebookMeetingsAdminPage from './pages/FacebookMeetingsAdminPage'
 import NewsRefreshAdminPage from './pages/NewsRefreshAdminPage'
 import DataRequestsAdminPage from './pages/DataRequestsAdminPage'
 import Hackathons from './pages/Hackathons'
@@ -68,6 +69,7 @@ import OpenPublicaMeeting from './pages/OpenPublicaMeeting'
 import MeetingByVideo from './pages/MeetingByVideo'
 import BodyDetail from './pages/BodyDetail'
 import MeetingDocuments from './pages/MeetingDocuments'
+import ThisWeek from './pages/ThisWeek'
 import MeetingCompare from './pages/MeetingCompare'
 import EventBillDetail from './pages/EventBillDetail'
 import NotFound from './pages/NotFound'
@@ -342,6 +344,7 @@ function App() {
           <Route path="read-review" element={<ReadReviewPage />} />
           <Route path="data-requests" element={<DataRequestsAdminPage />} />
           <Route path="website-lookup" element={<WebsiteLookupAdminPage />} />
+          <Route path="facebook-meetings" element={<FacebookMeetingsAdminPage />} />
           <Route path="news-refresh" element={<NewsRefreshAdminPage />} />
         </Route>
         <Route path="bill/:billId" element={<BillDetail />} />
@@ -356,6 +359,10 @@ function App() {
         <Route path="meetings/video/:videoId" element={<MeetingByVideo />} />
         <Route path="bodies/:bodyId" element={<BodyDetail />} />
         <Route path="jurisdiction/:jurisdictionId/meetings" element={<MeetingDocuments />} />
+        {/* Weekly edition, "This week in <place>" (#3514): latest, a given week, or the header's saved place. */}
+        <Route path="this-week" element={<ThisWeek />} />
+        <Route path="this-week/:jurisdictionId" element={<ThisWeek />} />
+        <Route path="this-week/:jurisdictionId/:weekStart" element={<ThisWeek />} />
         <Route
           path="jurisdiction/:jurisdictionId/meetings/:eventMeetingId/compare"
           element={<MeetingCompare />}

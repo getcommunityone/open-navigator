@@ -45,6 +45,23 @@ export function isApproximate(precision: string | null | undefined): boolean {
 
 export const APPROXIMATE_LINE = 'Location is approximate'
 
+/**
+ * #3482: the site's address as a line. A source's own address shows as is; one looked up once from the site's point
+ * (the registry gives none) is the nearest street, so it reads "Near Industrial Avenue, Janesville". None → null.
+ */
+export function siteAddressLine(address: string | null | undefined, approximate: boolean | null | undefined): string | null {
+  const a = (address ?? '').trim()
+  if (!a) return null
+  return approximate ? `Near ${a}` : a
+}
+
+/** #3482: the credit a looked-up address carries: OpenStreetMap's (ODbL) or USA Structures' (CC BY 4.0); else null. */
+export function addressCreditLine(source: string | null | undefined): string | null {
+  if (source === 'nominatim_reverse') return 'Address: © OpenStreetMap contributors (ODbL)'
+  if (source === 'usa_structures_building') return 'Address: USA Structures, Oak Ridge National Laboratory and FEMA (CC BY 4.0)'
+  return null
+}
+
 /** County as the record gives it, with "County" added when the registry gave the bare name. */
 export function countyLine(county: string | null | undefined): string | null {
   const c = (county ?? '').trim()

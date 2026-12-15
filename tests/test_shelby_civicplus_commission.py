@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 import requests
 
-from scrapers.discovery.http_fetch import BROWSER_USER_AGENT
+from scrapers.discovery.http_fetch import USER_AGENT
 from scrapers.discovery.mayor_url_discovery import (
     discover_county_commission_page_url,
     discover_seed_urls,
@@ -24,7 +24,7 @@ pytestmark = pytest.mark.live  # fetches live Shelby County sites
 
 _COMMISSION_URL = "https://www.shelbyal.com/93/County-Commission"
 _HOME = "https://www.shelbyal.com/"
-_HEADERS = {"User-Agent": BROWSER_USER_AGENT}
+_HEADERS = {"User-Agent": USER_AGENT}
 
 
 def test_discover_county_commission_via_government_hub():
@@ -76,7 +76,7 @@ def test_shelby_agenda_center_counts():
 
 def test_shelby_meetings_scrape_integration():
     s = requests.Session()
-    s.headers["User-Agent"] = BROWSER_USER_AGENT
+    s.headers["User-Agent"] = USER_AGENT
     cap = scrape_civicplus_meetings(_HOME, s)
     assert cap.events_count > 0
     assert cap.agendas > 0

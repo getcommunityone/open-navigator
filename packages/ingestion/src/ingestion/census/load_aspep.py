@@ -24,13 +24,14 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+from core_lib.http import USER_AGENT  # the one open-navigator identity (#3561)
 from loguru import logger
 from sqlalchemy import text
 
 from ..pgutil import get_engine
 
 BASE = "https://www2.census.gov/programs-surveys/apes/datasets"
-USER_AGENT = "open-navigator (civic data research; https://github.com/getcommunityone/open-navigator)"
+
 CACHE_DIR = Path("data/cache/census/aspep")
 DEFAULT_YEARS = [2019, 2020, 2021, 2023, 2024]
 DATA_SOURCE = "Census Bureau ASPEP individual unit files"

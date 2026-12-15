@@ -75,6 +75,25 @@ priced as (
             when w.in_peak then 'peak'
             else 'off_peak'
         end
+),
+
+computed as (
+    select
+        p.*,
+        cast(
+            case
+                when p.rate_window is null
+                  or p.input_token_count is null
+                  or p.output_token_count is null then null
+                when coalesce(p.cached_input_token_count, 0) > 0 and p.cached_input_usd_per_1m is null then null
+                else (
+                    greatest(p.input_token_count - coalesce(p.cached_input_token_count, 0), 0) * p.input_usd_per_1m
+                    + coalesce(p.cached_input_token_count, 0) * coalesce(p.cached_input_usd_per_1m, 0)
+                    + (p.output_token_count + coalesce(p.thinking_token_count, 0)) * p.output_usd_per_1m
+                ) / 1000000.0
+            end as numeric(12, 6)
+        ) as seed_cost_usd
+    from priced p
 )
 
 select
@@ -97,20 +116,20 @@ select
     is_ok,
     error_type,
     host_name,
+    api_key_name,
+    api_key_tier,
     case when rate_window is not null then price_model_key end   as price_model_key,
     rate_window,
     price_read_date,
+    seed_cost_usd                                                as cost_usd,
+    cast(coalesce(list_usd, seed_cost_usd) as numeric(12, 6))    as list_usd,
     cast(
-        case
-            when rate_window is null
-              or input_token_count is null
-              or output_token_count is null then null
-            when coalesce(cached_input_token_count, 0) > 0 and cached_input_usd_per_1m is null then null
-            else (
-                greatest(input_token_count - coalesce(cached_input_token_count, 0), 0) * input_usd_per_1m
-                + coalesce(cached_input_token_count, 0) * coalesce(cached_input_usd_per_1m, 0)
-                + (output_token_count + coalesce(thinking_token_count, 0)) * output_usd_per_1m
-            ) / 1000000.0
-        end as numeric(12, 6)
-    ) as cost_usd
-from priced
+        coalesce(
+            billed_usd,
+            case
+                when lower(trim(coalesce(api_key_tier, ''))) = 'free' then cast(0 as numeric(12, 6))
+                else seed_cost_usd
+            end
+        ) as numeric(12, 6)
+    )                                                            as billed_usd
+from computed

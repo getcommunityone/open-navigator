@@ -3,11 +3,12 @@ import { MapContainer, TileLayer, useMap, useMapEvents } from 'react-leaflet'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import { fetchAlprCameraClusters, fetchAlprCameraStates, type AlprCameraCluster, type AlprCameraClusters } from '../../api/alprCameras'
+import { fetchAlprCameraClusters, fetchAlprCameraCounties, fetchAlprCameraStates, type AlprCameraCluster, type AlprCameraClusters } from '../../api/alprCameras'
 import { CONE_ZOOM, conePoints } from '../../lib/cameraFacing'
 import { cameraPopupHtml } from '../../lib/cameraPopup'
 import { MAP_POPUP_OPTIONS } from '../../lib/mapPopup'
 import { CAMERA_COLOR } from './cameraColor'
+import { INDIVIDUAL_ZOOM, countyBubbleTitle, fitOf, showCountyBubbles, type Fit } from './cameraDrill'
 import { cameraPinHtml } from './cameraPin'
 import { mergeClose, paddedBbox } from './clusterMapMath'
 import { FitAndFloor, MAP_LIMITS, US_BOUNDS, clusterIcon as roundCluster, toBounds } from './clusterMap'
@@ -20,7 +21,10 @@ export { countLabel } from './clusterMapMath'
  *
  * The map asks `GET /api/alpr-cameras/clusters` for its visible box (padded, so cells at the edge stay off screen) at
  * its zoom, and draws what comes back: a numbered bubble per grid cell, or a pin where a cell holds one camera. The page
- * never holds more than a few hundred features, at any zoom, for the whole country or one state. A bubble zooms in;
+ * never holds more than a few hundred features, at any zoom, for the whole country or one state. On a state's map at its
+ * opening zoom, one bubble per county gives its count, and a click fits that county's cameras: the API sends each camera
+ * on its own once the view holds few enough (#3492), so most counties reach the street in one click. A group bubble fits
+ * its own cameras;
  * a pin (a camera teardrop, the shape of a data center site's pin) opens the camera card: its tags, which way it faces,
  * where it is and a Street View link (#2954). From `CONE_ZOOM` in, each camera whose direction is mapped also gets a
  * cone on the ground pointing the way it faces: the bearing is DeFlock's, the cone's 40 m reach and width are a drawing.
@@ -34,8 +38,6 @@ const CONE_STYLE = { color: CAMERA_COLOR, weight: 1.5, opacity: 0.9, fillColor: 
 const clusterIcon = (count: number) => roundCluster(count, CAMERA_COLOR)
 /** The largest bubble is 48 px; closer than that, two bubbles merge. */
 const MIN_GAP_PX = 48
-/** The API's street-level zoom: from here every camera comes back on its own (`INDIVIDUAL_ZOOM` in the route). */
-const INDIVIDUAL_ZOOM = 17
 
 function viewOf(map: L.Map): { bbox: readonly [number, number, number, number]; zoom: number } {
   const b = map.getBounds()
@@ -43,10 +45,21 @@ function viewOf(map: L.Map): { bbox: readonly [number, number, number, number]; 
 }
 
 /** Fetches the clusters for the map's current view and draws them; refetches after each pan or zoom. */
-function ServerClusters({ stateCode, onData }: { stateCode: string | null; onData: (d: AlprCameraClusters | undefined, failed: boolean) => void }) {
+function ServerClusters({ stateCode, bounds, onData }: { stateCode: string | null; bounds: L.LatLngBoundsExpression; onData: (d: AlprCameraClusters | undefined, failed: boolean) => void }) {
   const map = useMap()
   const [view, setView] = useState(() => viewOf(map))
   useMapEvents({ moveend: () => setView(viewOf(map)) })
+  // #3492: the state's opening zoom; at it or wider the map shows the county bubbles.
+  const stateZoom = useMemo(() => (stateCode ? Math.floor(map.getBoundsZoom(bounds)) : null), [map, stateCode, bounds])
+  const counties = useQuery({
+    queryKey: ['alpr-cameras', 'counties', stateCode],
+    queryFn: () => fetchAlprCameraCounties(stateCode!),
+    enabled: !!stateCode,
+    staleTime: 30 * 60_000,
+    retry: 1,
+  })
+  const countyView = showCountyBubbles(stateCode, view.zoom, stateZoom) && !!counties.data?.available && counties.data.counties.length > 0
+  const fit = (f: Fit) => map.fitBounds(f.bounds, { maxZoom: f.maxZoom, padding: [32, 32] })
   const q = useQuery({
     queryKey: ['alpr-cameras', 'clusters', stateCode, view.zoom, view.bbox.join(',')],
     queryFn: () => fetchAlprCameraClusters({ bbox: view.bbox, zoom: view.zoom, state: stateCode }),
@@ -60,6 +73,20 @@ function ServerClusters({ stateCode, onData }: { stateCode: string | null; onDat
   const openId = useRef<string | null>(null)
   useEffect(() => {
     const d = q.data
+    if (countyView) {
+      // #3492: the high-level view, one bubble per county with its real count; a click goes to its cameras.
+      const layer = L.layerGroup()
+      for (const c of counties.data!.counties) {
+        const m = L.marker([c.latitude, c.longitude], { icon: clusterIcon(c.cameras), title: countyBubbleTitle(c.county_name, c.cameras), keyboard: false })
+        const f = fitOf(c)
+        if (f) m.on('click', () => fit(f))
+        layer.addLayer(m)
+      }
+      layer.addTo(map)
+      return () => {
+        layer.remove()
+      }
+    }
     if (!d) return
     const layer = L.layerGroup()
     let reopen: L.Marker | null = null
@@ -70,7 +97,8 @@ function ServerClusters({ stateCode, onData }: { stateCode: string | null; onDat
       const p = map.latLngToLayerPoint([c.lat, c.lon])
       return { x: p.x, y: p.y, lat: c.lat, lon: c.lon, count: c.count, item: c as AlprCameraCluster | null }
     })
-    const placed = d.zoom >= INDIVIDUAL_ZOOM ? located : mergeClose(located, MIN_GAP_PX)
+    const street = d.individual || d.zoom >= INDIVIDUAL_ZOOM
+    const placed = street ? located : mergeClose(located, MIN_GAP_PX)
     for (const p of placed) {
       const c = p.item
       if (p.count === 1 && c?.id) {
@@ -104,8 +132,12 @@ function ServerClusters({ stateCode, onData }: { stateCode: string | null; onDat
       } else {
         const m = L.marker([p.lat, p.lon], { icon: clusterIcon(p.count), title: `${p.count.toLocaleString('en-US')} cameras`, keyboard: false })
         // At street level a bubble is cameras sharing one position (several on one pole): no zoom splits them.
-        if (d.zoom >= INDIVIDUAL_ZOOM) m.bindTooltip(`${p.count} cameras at this one spot`)
-        else m.on('click', () => map.setView([p.lat, p.lon], Math.min(map.getZoom() + 2, MAP_LIMITS.maxZoom)))
+        if (street) m.bindTooltip(`${p.count} cameras at this one spot`)
+        else {
+          // #3492: a group fits its own cameras; a bubble merged on screen from several cells steps in.
+          const f = c ? fitOf(c) : null
+          m.on('click', () => (f ? fit(f) : map.setView([p.lat, p.lon], Math.min(map.getZoom() + 2, MAP_LIMITS.maxZoom))))
+        }
         layer.addLayer(m)
       }
     }
@@ -116,7 +148,8 @@ function ServerClusters({ stateCode, onData }: { stateCode: string | null; onDat
       layer.eachLayer((l) => l.off('popupclose').off('popupopen'))
       layer.remove()
     }
-  }, [map, q.data, view])
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `fit` only closes over `map`
+  }, [map, q.data, view, countyView, counties.data])
   return null
 }
 
@@ -164,7 +197,7 @@ export default function CameraClusterMap({ stateCode = null, scopeLabel }: { sta
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · cameras: <a href="https://deflock.org/">DeFlock</a> (ODbL)'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
-        <ServerClusters stateCode={stateCode} onData={onData} />
+        <ServerClusters stateCode={stateCode} bounds={sb.bounds} onData={onData} />
         <FitAndFloor bounds={sb.bounds} slack={stateCode ? 1 : 0} />
       </MapContainer>
       {(!d || data.failed || unavailable) && (

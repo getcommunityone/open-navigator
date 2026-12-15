@@ -10,6 +10,7 @@ import type { ReadArea, ReadCounts, ReadQuote, TopicQuestionReadings } from '../
 import type { TopicCaptionFacts } from '../../api/topics'
 import type { StateQuote, StateStance } from './StoryStatesMap'
 import type { LegendItem } from '../chart/ChartFrame'
+import { sideReasonsView, type ReasonsData, type SideReasonsView } from './sideReasons'
 import { DISAGREEMENT_FLOOR, DIVIDED_COLOR, DIVIDED_LABEL, POSITION_FLOOR, READING_WORDS, readingColor, readingDivided, readingSquareCounts, readingThin, shownFill, type AreaReading, type SideWords } from './readingKey'
 import { areaMeasure, type AreaMeasure } from './shapeMeasure'
 import { shareBasis } from './shapeMeasure'
@@ -55,6 +56,18 @@ export function readsMeasure(r: AreaReading): AreaMeasure {
 }
 
 /** The two sides of the question shown in plain words (#3346), or null where the reading has none (All questions, an old response). */
+/**
+ * #3481: a side's words after a count of people, as a phrase: "5 want the project", "13 against the project" (the seed's
+ * labels are written for a key: "Wants the project"). Lower-cases the first letter and makes a leading "Wants" or
+ * "Supports" agree with a plural; other words ("Approve the permit", "Keep the limit") already read as a plural.
+ */
+export function peopleSideLabel(label: string): string {
+  const t = label.trim()
+  if (!t) return t
+  const lower = t.charAt(0).toLowerCase() + t.slice(1)
+  return lower.replace(/^(want|support|oppose|favor)s\b/, '$1')
+}
+
 export function sideWordsOf(d: TopicQuestionReadings | null | undefined, question: string | null | undefined): SideWords | null {
   if (!d?.sides_comparable || !question) return null
   const q = (d.questions ?? []).find((x) => x.slug === question)
@@ -136,11 +149,17 @@ export interface SidesKpi {
   againstColor: string
   /** The row as one sentence, for its title and screen readers. */
   words: string
+  /** #3400: meetings were read here and no resident took a side on this question: the row is one plain line, never zeros. */
+  noSide?: boolean
   /** #3195: another Compare layer's row (votes, divergence): its own heading and cells in place of for / against / both. */
   heading?: string
   cells?: { key: string; value: number | null; label: string; color: string | null }[]
   /** #3307: the toggle on the two speaker counts and the quotes behind the filter (absent: no toggle). */
   spokeControl?: SpokeControl
+  /** #3497: the question shown, in plain words (the reads' `question_label`), so "5 want it here" says what "it" is. */
+  question?: string
+  /** #3566: "Why people were against / for" for the same place, or null when nothing was tagged there. */
+  reasons?: SideReasonsView | null
 }
 
 /** #3307: what the sides row needs to make "spoke for" / "spoke against" buttons and list the quotes of the one pressed. */
@@ -151,16 +170,41 @@ export interface SpokeControl {
   quotes: ReadQuote[]
 }
 
+/**
+ * #3497: the row with the question it counts, read as a question ("Approve the proposed location …?"; the reads' label is
+ * a lower-case phrase); none on the votes or divergence rows, which have their own heading.
+ */
+export function withQuestion(kpi: SidesKpi | null, label: string | null | undefined): SidesKpi | null {
+  const t = label?.trim()
+  if (!kpi || !t || kpi.cells) return kpi
+  const q = `${t.charAt(0).toUpperCase()}${t.slice(1)}${/[?.!]$/.test(t) ? '' : '?'}`
+  return { ...kpi, question: q }
+}
+
 /** The row with its spoke toggle; none where the row isn't the people-who-spoke row (votes, divergence, All questions). */
 export function withSpokeControl(kpi: SidesKpi | null, ctl: SpokeControl | null | undefined): SidesKpi | null {
   return kpi && ctl && !kpi.cells ? { ...kpi, spokeControl: ctl } : kpi
+}
+
+/** #3400: the one line that replaces a row of zeros. */
+export const NO_SIDE_LINE = 'Residents took no side on this topic in the meetings we read here.'
+
+/**
+ * #3400: the topic's questions where residents took a side in the current scope, from the API's `sided_by_question`.
+ * Absent (an older API): every question, as before. An asked question that has no side stays listed (its link stays valid),
+ * but only while some other question has one: with none, the menu is gone.
+ */
+export function sidedQuestions<Q extends { slug: string }>(questions: readonly Q[], sidedBy: Record<string, number> | null | undefined, asked?: string | null): Q[] {
+  if (!sidedBy) return [...questions]
+  if (!Object.values(sidedBy).some((n) => n > 0)) return []
+  return questions.filter((q) => (sidedBy[q.slug] ?? 0) > 0 || q.slug === asked)
 }
 
 /**
  * The sides row for one place, or null where there is nothing to show: under All questions (the questions point different
  * ways, so the map draws no side either) and while the reads are not in. A place with no meeting read gets "—", not 0.
  */
-export function sidesKpi(o: { place: string; counts: Partial<ReadCounts> | null | undefined; comparable: boolean; restrict: boolean; sideWords?: SideWords | null }): SidesKpi | null {
+export function sidesKpi(o: { place: string; counts: Partial<ReadCounts> | null | undefined; comparable: boolean; restrict: boolean; sideWords?: SideWords | null; reasons?: ReasonsData | null; problem?: string | null }): SidesKpi | null {
   if (!o.comparable) return null
   const c = o.counts
   const read = (c?.meetings_read ?? 0) > 0
@@ -170,14 +214,16 @@ export function sidesKpi(o: { place: string; counts: Partial<ReadCounts> | null 
   const speakersFor = ns(c?.public_speakers_for)
   const speakersAgainst = ns(c?.public_speakers_against)
   const basis = read
-    ? `${speakersAgainst == null || speakersFor == null ? 'We have not counted the people who spoke here yet. ' : `${fmt(speakersAgainst)} people spoke against it and ${fmt(speakersFor)} spoke for it, in the meetings we read in ${o.place}. `}Each meeting counts its own speakers, so a person who spoke at two meetings counts twice. The public spoke for it in ${meetingsWord(k.for!)}, against it in ${meetingsWord(k.against!)} and both ways in ${meetingsWord(k.both!)}. The map's colours come from those meetings, not from the number of people.`
+    ? `${speakersAgainst == null || speakersFor == null ? 'We have not counted the residents who took a side here yet. ' : `${fmt(speakersAgainst)} residents spoke against it and ${fmt(speakersFor)} spoke for it, in the meetings we read in ${o.place}. `}Residents count each person once per meeting, so a person who spoke at two meetings counts twice. A meeting counts as for, against or both by the sides its residents took: for it in ${meetingsWord(k.for!)}, against it in ${meetingsWord(k.against!)} and both ways in ${meetingsWord(k.both!)}. The map's colours come from those meetings, not from the number of residents.`
     : ''
   const words = read
     ? `In the meetings we read in ${o.place}, the public spoke for it in ${fmt(k.for!)}, against it in ${fmt(k.against!)} and both ways in ${fmt(k.both!)}.`
     : `We haven't read any meetings in ${o.place} yet.`
+  const noSide = read && (k.for ?? 0) + (k.against ?? 0) + (k.both ?? 0) === 0 && (speakersFor ?? 0) + (speakersAgainst ?? 0) === 0
   return {
     place: o.place,
     read,
+    ...(noSide ? { noSide: true } : {}),
     ...k,
     speakersFor,
     speakersAgainst,
@@ -186,6 +232,10 @@ export function sidesKpi(o: { place: string; counts: Partial<ReadCounts> | null 
     forColor: readingColor('for', false, o.restrict),
     againstColor: readingColor('against', false, o.restrict),
     words,
+    // #3566: the reasons for the same place, in the same colours as the counts.
+    reasons: read
+      ? sideReasonsView({ data: o.reasons, comparable: o.comparable, forColor: readingColor('for', false, o.restrict), againstColor: readingColor('against', false, o.restrict), sideWords: o.sideWords, speakersFor, speakersAgainst, problem: o.problem })
+      : null,
   }
 }
 
@@ -193,9 +243,9 @@ export function sidesKpi(o: { place: string; counts: Partial<ReadCounts> | null 
 export function nationalSidesKpi(d: TopicQuestionReadings | null | undefined, hoverCode: string | null, hoverName: string | null, restrict: boolean, sideWords: SideWords | null = null): SidesKpi | null {
   if (!d?.available || d.area_level !== 'state') return null
   const comparable = d.sides_comparable === true
-  if (!hoverCode) return sidesKpi({ place: readsNationalPlace(d), counts: d.totals, comparable, restrict, sideWords })
+  if (!hoverCode) return sidesKpi({ place: readsNationalPlace(d), counts: d.totals, comparable, restrict, sideWords, reasons: d, problem: d.problem_statement })
   const area = (d.areas ?? []).find((a) => a.area_id === hoverCode)
-  return sidesKpi({ place: area?.name ?? hoverName ?? hoverCode, counts: area ?? null, comparable, restrict, sideWords })
+  return sidesKpi({ place: area?.name ?? hoverName ?? hoverCode, counts: area ?? null, comparable, restrict, sideWords, reasons: area ?? null, problem: d.problem_statement })
 }
 
 /** "the public spoke for it in 1, against it in 2 and both ways in 2" (only the parts that are there). */
@@ -251,8 +301,9 @@ export function sideCountsWords(c: Partial<Pick<ReadCounts, 'public_for' | 'publ
   const a = Math.max(0, c.public_against ?? 0)
   const b = Math.max(0, c.public_both ?? 0)
   const parts = [
-    { n: a, text: w?.against ?? 'against it' },
-    { n: f, text: w?.for ?? 'for it' },
+    // #3519: the seed's key labels ("Against the project") read lower case and plural after a count.
+    { n: a, text: w?.against ? peopleSideLabel(w.against) : 'against it' },
+    { n: f, text: w?.for ? peopleSideLabel(w.for) : 'for it' },
     { n: b, text: 'both' },
   ]
     .filter((p) => p.n > 0)
@@ -290,7 +341,9 @@ function headlineText(o: { place: string; subject: string; counts: ReadCounts | 
   const q = o.questionLabel?.trim() ? `whether to ${lowerFirst(o.questionLabel.trim())}` : 'this question'
   const minority = minoritySide(c)
   if (minority && minority.share < DISAGREEMENT_FLOOR) return `hardly anyone disagreed about ${q} ${inRead}.`
-  return `${o.place} was divided on ${q}: ${sideCountsWords(c, o.sideWords)}.`
+  // #3519: "the 5 states we read were divided", "Alabama was divided".
+  const verb = /^the \d/.test(o.place) ? 'were' : 'was'
+  return `${o.place} ${verb} divided on ${q}: ${sideCountsWords(c, o.sideWords)}.`
 }
 
 /**
@@ -468,6 +521,16 @@ export function spokeAreas(d: TopicQuestionReadings | null | undefined, side: Sp
   return (d?.areas ?? []).filter((a) => (!onMap || onMap.has(a.area_id)) && spokeHere(a, side))
 }
 
+/**
+ * #3530: the side asked for, unless nobody in `d`'s areas spoke on it. A filter carried from another topic or place (the URL
+ * keeps it) never blanks the map: where it matches no one, the map draws everyone and the summary says why. Not loaded yet: as
+ * asked.
+ */
+export function spokeWithin(asked: SpokeSide | null, d: TopicQuestionReadings | null | undefined): SpokeSide | null {
+  if (!asked || !d) return asked
+  return spokeAreas(d, asked).length ? asked : null
+}
+
 /** The side's checked quotes from members of the public in these areas, in the order the API served them. */
 export function spokeQuotes(areas: readonly Pick<ReadArea, 'quotes'>[], side: SpokeSide): ReadQuote[] {
   return areas.flatMap((a) => (a.quotes ?? []).filter((q) => q.side === side && q.speaker_group === 'public'))
@@ -499,6 +562,31 @@ export function spokeStateQuotes(d: TopicQuestionReadings | null | undefined, si
         startSeconds: q.start_seconds ?? null,
       })),
     )
+  }
+  return out
+}
+
+/**
+ * #3524: the national map's hover quotes when the reads have residents' sides: each read state's public side quotes for
+ * the question shown (against and for in turn), then its caption passages; a state with no read side keeps its passages.
+ */
+export function sidesFirstQuotes(
+  d: TopicQuestionReadings | null | undefined,
+  base: Map<string, StateQuote[]> | null | undefined,
+): Map<string, StateQuote[]> | undefined {
+  if (!d?.available || !d.sides_comparable || d.area_level !== 'state') return base ?? undefined
+  const against = spokeStateQuotes(d, 'against')
+  const pro = spokeStateQuotes(d, 'for')
+  const out = new Map<string, StateQuote[]>(base ?? [])
+  for (const code of new Set([...against.keys(), ...pro.keys()])) {
+    const a = against.get(code) ?? []
+    const f = pro.get(code) ?? []
+    const sided: StateQuote[] = []
+    for (let i = 0; i < Math.max(a.length, f.length); i++) {
+      if (a[i]) sided.push(a[i]!)
+      if (f[i]) sided.push(f[i]!)
+    }
+    out.set(code, [...sided, ...(base?.get(code) ?? [])])
   }
   return out
 }

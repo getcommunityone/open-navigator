@@ -18,6 +18,17 @@ from fastapi import FastAPI, HTTPException
 
 from api.routes import topic_question_readings as tqr
 
+
+@pytest.fixture(autouse=True)
+def _fresh_response_cache():
+    """#3406: the routes reuse an answer for a minute; every test starts with an empty cache."""
+    from api.ttl_cache import clear_ttl_cache
+
+    clear_ttl_cache()
+    yield
+    clear_ttl_cache()
+
+
 PATH = "/api/topics/{}/question-readings"
 QUESTIONS = [
     {
@@ -51,6 +62,13 @@ class _Conn:
         openpublica=None,
         error=None,
         no_rule_votes=False,
+        reasons=None,
+        no_reasons_table=False,
+        problem=None,
+        no_problem_column=False,
+        people=None,
+        no_card_columns=False,
+        no_people_table=False,
     ):
         self.topic = (
             topic if topic is not None else {"topic_id": 7, "query_id": "data-centers"}
@@ -66,6 +84,13 @@ class _Conn:
         self.openpublica = openpublica or []
         self.error = error
         self.no_rule_votes = no_rule_votes
+        self.reasons = reasons or []
+        self.no_reasons_table = no_reasons_table
+        self.problem = problem
+        self.no_problem_column = no_problem_column
+        self.people = people or []
+        self.no_card_columns = no_card_columns
+        self.no_people_table = no_people_table
         self.calls: list[tuple[str, tuple[Any, ...]]] = []
 
     async def fetchrow(self, sql: str, *params: Any):
@@ -74,6 +99,12 @@ class _Conn:
         return self.topic or None
 
     async def fetchval(self, sql: str, *params: Any):
+        if sql is tqr._PROBLEM_SQL:
+            if self.no_problem_column:
+                raise asyncpg.exceptions.UndefinedColumnError(
+                    'column "problem_statement" does not exist'
+                )
+            return self.problem
         return self.found
 
     async def fetch(self, sql: str, *params: Any):
@@ -88,7 +119,9 @@ class _Conn:
             return self.quotes
         if sql is tqr._VOTES_SQL:
             if self.no_rule_votes:
-                raise asyncpg.exceptions.UndefinedTableError('relation "meeting_vote" does not exist')
+                raise asyncpg.exceptions.UndefinedTableError(
+                    'relation "meeting_vote" does not exist'
+                )
             return self.votes
         if sql is tqr._VOTES_SQL_READ_ONLY:
             return self.votes
@@ -98,6 +131,24 @@ class _Conn:
             return self.divergence
         if sql is tqr._DIVERGENCE_QUOTES_SQL:
             return self.divergence_quotes
+        if sql is tqr._REASONS_SQL:
+            if self.no_reasons_table:
+                raise asyncpg.exceptions.UndefinedTableError(
+                    'relation "topic_place_reason" does not exist'
+                )
+            if self.no_card_columns:
+                raise asyncpg.exceptions.UndefinedColumnError(
+                    "column p.moral_evaluation does not exist"
+                )
+            return self.reasons
+        if sql is tqr._REASONS_SQL_V1:
+            return self.reasons
+        if sql is tqr._REASON_PEOPLE_SQL:
+            if self.no_people_table:
+                raise asyncpg.exceptions.UndefinedTableError(
+                    'relation "topic_place_reason_person" does not exist'
+                )
+            return self.people
         raise AssertionError(sql)
 
 
@@ -163,7 +214,10 @@ def test_pick_question_prefers_the_most_divided_question() -> None:
         "most_divided",
     )
     # No division anywhere: fall back to the most sided question.
-    assert tqr.pick_question(None, SLUGS, sided, {}) == ("data-centers.p2-siting", "most_sides")
+    assert tqr.pick_question(None, SLUGS, sided, {}) == (
+        "data-centers.p2-siting",
+        "most_sides",
+    )
     # A tie on division goes to the more sided question.
     tie = {"data-centers.p2-siting": 2, "data-centers.p1-moratorium": 2}
     assert tqr.pick_question(None, SLUGS, sided, tie)[0] == "data-centers.p2-siting"
@@ -233,6 +287,12 @@ def test_counties_of_a_state_with_the_default_question(get) -> None:
     assert d["question_label"] == "allow a data center at the proposed location"
     assert d["sides_comparable"] is True
     assert [q["slug"] for q in d["questions"]] == SLUGS
+    # #3400: the per-scope resident-sided meetings, one entry per question (0 where residents took no side).
+    assert set(d["sided_by_question"]) == set(SLUGS)
+    assert d["sided_by_question"]["data-centers.p2-siting"] == 5
+    assert [
+        v for k, v in d["sided_by_question"].items() if k != "data-centers.p2-siting"
+    ] == [0] * (len(SLUGS) - 1)
     assert [a["area_id"] for a in d["areas"]] == ["01073", "01001"]
     top = d["areas"][0]
     assert top["public_against"] == 2 and top["governments"] == ["Town A"]
@@ -435,7 +495,12 @@ def test_openpublica_votes_carry_tally_and_officials_who_voted_no(get) -> None:
         ],
         openpublica=[
             _op("01073", ayes=8, nays=1, members_opposed='["Councilor Williams"]'),
-            _op("01073", openpublica_meeting_vote_id="op2", item_title="No tally", members_opposed=["Council Member B"]),
+            _op(
+                "01073",
+                openpublica_meeting_vote_id="op2",
+                item_title="No tally",
+                members_opposed=["Council Member B"],
+            ),
             _op("01073", openpublica_meeting_vote_id="op3", ayes=6, nays=0),
         ],
     )
@@ -450,13 +515,19 @@ def test_openpublica_votes_carry_tally_and_officials_who_voted_no(get) -> None:
     assert untallied["ayes"] is None and untallied["nays"] is None
     assert untallied["members_opposed"] == ["Council Member B"]
     read = by_title["Zoning"]
-    assert read["source"] == "reading" and read["members_opposed"] is None and read["meeting_url"] is None
+    assert (
+        read["source"] == "reading"
+        and read["members_opposed"] is None
+        and read["meeting_url"] is None
+    )
     # reads: 1 unanimous; Open Publica: 1 split, 1 unanimous; the untallied vote is in neither
     assert (top["votes_split"], top["votes_unanimous"]) == (1, 2)
     assert (d["totals"]["votes_split"], d["totals"]["votes_unanimous"]) == (1, 2)
 
 
-def test_openpublica_only_area_still_shows_its_votes_and_other_topics_skip_it(get) -> None:
+def test_openpublica_only_area_still_shows_its_votes_and_other_topics_skip_it(
+    get,
+) -> None:
     conn = _Conn(
         areas=[],
         openpublica=[_op("01073", ayes=7, nays=2, members_opposed=["A", "B"])],
@@ -464,11 +535,20 @@ def test_openpublica_only_area_still_shows_its_votes_and_other_topics_skip_it(ge
     d = get(conn, state="AL").json()
     assert [a["area_id"] for a in d["areas"]] == ["01073"]
     a = d["areas"][0]
-    assert a["votes_split"] == 1 and a["votes_unanimous"] == 0 and a["governments"] == ["City A"]
+    assert (
+        a["votes_split"] == 1
+        and a["votes_unanimous"] == 0
+        and a["governments"] == ["City A"]
+    )
     assert a["votes"][0]["members_opposed"] == ["A", "B"]
-    other = _Conn(topic={"topic_id": 8, "query_id": "housing"}, openpublica=[_op("01073", ayes=7, nays=2)])
+    other = _Conn(
+        topic={"topic_id": 8, "query_id": "housing"},
+        openpublica=[_op("01073", ayes=7, nays=2)],
+    )
     r = get(other, topic="housing", state="AL").json()
-    assert r["areas"] == [] and not any(s is tqr._OPENPUBLICA_VOTES_SQL for s, _ in other.calls)
+    assert r["areas"] == [] and not any(
+        s is tqr._OPENPUBLICA_VOTES_SQL for s, _ in other.calls
+    )
 
 
 def test_openpublica_sql_reads_public_not_gold() -> None:
@@ -495,32 +575,78 @@ def test_transcript_tally_wins_and_keeps_the_read_for_audit(get) -> None:
         areas=[_area("01073", meetings_read=2, votes_passed=1)],
         votes=[
             _read_vote(
-                ayes=5, nays=2, read_ayes=7, read_nays=0, tally_source="transcript", area_votes_split=1, area_votes_unanimous=0
+                ayes=5,
+                nays=2,
+                read_ayes=7,
+                read_nays=0,
+                tally_source="transcript",
+                area_votes_split=1,
+                area_votes_unanimous=0,
             ),
-            _read_vote(start_seconds=4253, ayes=6, nays=0, tally_source="transcript", area_votes_split=1, area_votes_unanimous=0),
-            _read_vote(start_seconds=100, ayes=4, nays=0, tally_source="reading", area_votes_split=1, area_votes_unanimous=0),
+            _read_vote(
+                start_seconds=4253,
+                ayes=6,
+                nays=0,
+                tally_source="transcript",
+                area_votes_split=1,
+                area_votes_unanimous=0,
+            ),
+            _read_vote(
+                start_seconds=100,
+                ayes=4,
+                nays=0,
+                tally_source="reading",
+                area_votes_split=1,
+                area_votes_unanimous=0,
+            ),
         ],
     )
     top = get(conn, state="AL").json()["areas"][0]
     by_t = {v["start_seconds"]: v for v in top["votes"]}
     v = by_t[5166]
-    assert (v["ayes"], v["nays"], v["read_ayes"], v["read_nays"], v["tally_source"]) == (5, 2, 7, 0, "transcript")
+    assert (
+        v["ayes"],
+        v["nays"],
+        v["read_ayes"],
+        v["read_nays"],
+        v["tally_source"],
+    ) == (5, 2, 7, 0, "transcript")
     # the read's own values are set only where they differ
-    assert by_t[4253]["read_ayes"] is None and by_t[4253]["tally_source"] == "transcript"
-    assert by_t[100]["tally_source"] == "reading" and not by_t[100]["voice_vote_no_opposition"]
+    assert (
+        by_t[4253]["read_ayes"] is None and by_t[4253]["tally_source"] == "transcript"
+    )
+    assert (
+        by_t[100]["tally_source"] == "reading"
+        and not by_t[100]["voice_vote_no_opposition"]
+    )
     assert (top["votes_split"], top["votes_unanimous"]) == (1, 0)
 
 
-def test_voice_vote_with_no_opposition_counts_unanimous_and_invents_no_numbers(get) -> None:
+def test_voice_vote_with_no_opposition_counts_unanimous_and_invents_no_numbers(
+    get,
+) -> None:
     conn = _Conn(
         sided=[{"proposition_slug": "data-centers.p2-siting", "sided": 1}],
         areas=[_area("01073", meetings_read=2, votes_passed=1)],
         # no area_votes_* keys: the Python fallback count is used
-        votes=[_read_vote(video_id="bV46SU4-ZQs", start_seconds=1968, ayes=None, nays=None, voice_vote_no_opposition=True)],
+        votes=[
+            _read_vote(
+                video_id="bV46SU4-ZQs",
+                start_seconds=1968,
+                ayes=None,
+                nays=None,
+                voice_vote_no_opposition=True,
+            )
+        ],
     )
     top = get(conn, state="AL").json()["areas"][0]
     v = top["votes"][0]
-    assert v["voice_vote_no_opposition"] is True and v["ayes"] is None and v["nays"] is None and v["tally_source"] is None
+    assert (
+        v["voice_vote_no_opposition"] is True
+        and v["ayes"] is None
+        and v["nays"] is None
+        and v["tally_source"] is None
+    )
     assert (top["votes_split"], top["votes_unanimous"]) == (0, 1)
 
 
@@ -528,7 +654,10 @@ def test_openpublica_votes_keep_their_own_counts_and_say_so(get) -> None:
     conn = _Conn(
         sided=[{"proposition_slug": "data-centers.p2-siting", "sided": 1}],
         areas=[_area("01073", meetings_read=2)],
-        openpublica=[_op("01073", ayes=8, nays=1), _op("01073", openpublica_meeting_vote_id="op2", ayes=None, nays=None)],
+        openpublica=[
+            _op("01073", ayes=8, nays=1),
+            _op("01073", openpublica_meeting_vote_id="op2", ayes=None, nays=None),
+        ],
     )
     votes = get(conn, state="AL").json()["areas"][0]["votes"]
     tallied = next(v for v in votes if v["ayes"] == 8)
@@ -540,7 +669,15 @@ def test_missing_meeting_vote_table_falls_back_to_the_reads_tallies(get) -> None
     conn = _Conn(
         sided=[{"proposition_slug": "data-centers.p2-siting", "sided": 1}],
         areas=[_area("01073", meetings_read=2, votes_passed=1)],
-        votes=[_read_vote(ayes=7, nays=0, tally_source="reading", area_votes_split=0, area_votes_unanimous=1)],
+        votes=[
+            _read_vote(
+                ayes=7,
+                nays=0,
+                tally_source="reading",
+                area_votes_split=0,
+                area_votes_unanimous=1,
+            )
+        ],
         no_rule_votes=True,
     )
     top = get(conn, state="AL").json()["areas"][0]
@@ -551,8 +688,13 @@ def test_missing_meeting_vote_table_falls_back_to_the_reads_tallies(get) -> None
 def test_votes_sql_matches_the_nearest_rule_vote_within_the_window() -> None:
     sql = tqr._VOTES_SQL
     assert "LEFT JOIN LATERAL" in sql and "meeting_vote" in sql and "<= 120" in sql
-    assert "ORDER BY abs(mv.start_seconds - v.start_seconds)" in sql and "no_opposition" in sql
-    assert "meeting_vote" not in tqr._VOTES_SQL_READ_ONLY.replace("meeting_reading_vote", "")
+    assert (
+        "ORDER BY abs(mv.start_seconds - v.start_seconds)" in sql
+        and "no_opposition" in sql
+    )
+    assert "meeting_vote" not in tqr._VOTES_SQL_READ_ONLY.replace(
+        "meeting_reading_vote", ""
+    )
 
 
 def test_rule_tally_with_fewer_voters_never_replaces_the_read() -> None:
@@ -562,3 +704,218 @@ def test_rule_tally_with_fewer_voters_never_replaces_the_read() -> None:
     assert "rv.ayes + rv.nays >= v.ayes + v.nays" in sql
     assert "CASE WHEN v.rule_wins THEN v.rule_ayes ELSE v.ayes END AS ayes" in sql
     assert "false AS rule_wins" in tqr._VOTES_SQL_READ_ONLY
+
+
+# --- #3566: why people were for or against ------------------------------------------------------------------------
+
+
+def _reason(
+    level: str, key: str, side: str, reason_key: str, speakers: int, **kw: Any
+) -> dict[str, Any]:
+    kind = "reason" if ":" in reason_key else reason_key
+    return {
+        "place_level": level, "place_key": key, "side": side, "voice": kw.pop("voice", "resident"),
+        "reason_key": reason_key, "reason_kind": kind, "reason_id": reason_key if kind == "reason" else None,
+        "speakers": speakers, "meetings": kw.pop("meetings", 1), "example_quote": kw.pop("quote", None),
+        "example_speaker_display": kw.pop("speaker", None), "example_video_id": "vid1", "example_video_url": None,
+        "example_start_seconds": 61, "list_version": 1, "label": kw.pop("label", reason_key.rsplit(":", 1)[-1]),
+        "family_label": "Say, process and oversight", "display_order": kw.pop("order", 1),
+    }  # fmt: skip
+
+
+def test_reasons_per_area_and_scope_one_quote_each(get) -> None:
+    q = "data-centers.p2-siting"
+    rows = [
+        _reason("state", "AL", "against", f"{q}:against:no-say", 6, quote="I want to have a public hearing", speaker="Jane D.", label="Residents had no say"),
+        _reason("state", "AL", "against", f"{q}:against:weak-rules", 4, label="Rules too weak", order=5),
+        _reason("state", "AL", "against", "no_reason_given", 7),
+        _reason("state", "AL", "against", "other", 2),
+        _reason("state", "AL", "for", f"{q}:for:site-suits-it", 2, voice="applicant", label="This site suits it"),
+        _reason("county", "01073", "against", f"{q}:against:no-say", 3, label="Residents had no say"),
+        _reason("county", "01073", "for", "no_reason_given", 1),
+    ]  # fmt: skip
+    conn = _Conn(
+        sided=[{"proposition_slug": q, "sided": 5, "divided": 2}],
+        areas=[_area("01073", meetings_read=3, public_against=2)],
+        reasons=rows,
+    )
+    body = get(conn, state="AL", question=q).json()
+    assert body["question"] == q
+    scope = body["reasons"]
+    assert [r["reason_id"] for r in scope] == [
+        f"{q}:against:no-say",
+        f"{q}:against:weak-rules",
+        f"{q}:for:site-suits-it",
+    ]
+    assert (
+        scope[0]["speakers"] == 6
+        and scope[0]["quote"] == "I want to have a public hearing"
+    )
+    assert scope[0]["speaker_display"] == "Jane D." and scope[0]["start_seconds"] == 61
+    assert scope[2]["voice"] == "applicant"
+    assert body["no_reason_speakers"] == {"for": 0, "against": 7}
+    assert body["other_reason_speakers"] == {"for": 0, "against": 2}
+    assert body["reason_list_version"] == 1
+    area = body["areas"][0]
+    assert [r["label"] for r in area["reasons"]] == ["Residents had no say"]
+    assert area["no_reason_speakers"] == {"for": 1, "against": 0}
+    _sql, params = next(c for c in conn.calls if c[0] is tqr._REASONS_SQL)
+    assert params == (q, "AL")
+
+
+def test_reasons_cap_per_side_and_voice() -> None:
+    q = "license-plate-readers.q-cameras"
+    rows = [
+        _reason("national", "US", "against", f"{q}:against:r{i}", 20 - i)
+        for i in range(10)
+    ]
+    rows += [_reason("national", "US", "for", f"{q}:for:f1", 1)]
+    out = tqr.shape_reasons(rows)
+    against = [r for r in out["reasons"] if r.side == "against"]
+    assert len(against) == tqr.REASONS_PER_SIDE
+    assert [r.speakers for r in against] == sorted(
+        (r.speakers for r in against), reverse=True
+    )
+    assert any(r.side == "for" for r in out["reasons"])
+    assert tqr.shape_reasons([])["reason_list_version"] is None
+
+
+def test_no_reasons_under_all_or_before_publish(get) -> None:
+    conn = _Conn(
+        sided=[],
+        areas=[_area("AL", meetings_read=2)],
+        reasons=[_reason("state", "AL", "against", "x:against:y", 3)],
+    )
+    body = get(conn, question="all").json()
+    assert body["reasons"] == [] and body["reason_list_version"] is None
+    assert not any(c[0] is tqr._REASONS_SQL for c in conn.calls)
+    missing = _Conn(sided=[{"proposition_slug": "data-centers.p2-siting", "sided": 1, "divided": 0}],
+                    areas=[_area("AL", meetings_read=2)], no_reasons_table=True)  # fmt: skip
+    body = get(missing, question="data-centers.p2-siting").json()
+    assert body["available"] is True and body["reasons"] == []
+    assert body["areas"][0]["no_reason_speakers"] == {"for": 0, "against": 0}
+
+
+# --- #3595: problem statement and For / Against cards -------------------------------------------------------------
+
+
+def _card(
+    level: str,
+    key: str,
+    side: str,
+    reason_key: str,
+    speakers: int,
+    card_id: str,
+    **kw: Any,
+) -> dict[str, Any]:
+    row = _reason(
+        level,
+        key,
+        side,
+        reason_key,
+        speakers,
+        **{k: v for k, v in kw.items() if k not in ("moral", "cause", "frame")},
+    )
+    row.update(
+        topic_place_reason_id=card_id,
+        moral_evaluation=kw.get("moral"),
+        cause=kw.get("cause"),
+        everyday_frame=kw.get("frame"),
+    )
+    return row  # fmt: skip
+
+
+def _person(card_id: str, rank: int, display: str | None, **kw: Any) -> dict[str, Any]:
+    return {
+        "topic_place_reason_id": card_id, "voice": kw.get("voice", "resident"), "person_rank": rank,
+        "speaker_display": display, "jurisdiction_name": kw.get("place", "Tuscaloosa"), "quote": kw.get("quote"),
+        "video_id": "vid9", "video_url": "https://youtu.be/vid9", "start_seconds": 125,
+    }  # fmt: skip
+
+
+def test_cards_carry_moral_cause_frame_and_people(get) -> None:
+    q = "license-plate-readers.q-cameras"
+    rows = [
+        _card("state", "AL", "against", f"{q}:against:records-everyone", 5, "c1",
+              moral="Tracking everyone who drives through town is wrong.",
+              cause="The cameras keep a record of everyone, not just suspects.", frame="Privacy, rights and the law"),
+        _card("state", "AL", "for", f"{q}:for:fights-crime", 2, "c2", frame="Crime and policing"),
+        _reason("state", "AL", "against", "no_reason_given", 3),
+    ]  # fmt: skip
+    people = [
+        _person("c1", 1, "Pat R.", quote="they track everyone who drives by"),
+        _person("c1", 2, None),
+        _person("c2", 1, None, voice="applicant"),
+    ]
+    conn = _Conn(
+        topic={"topic_id": 7, "query_id": "license-plate-readers"},
+        questions=[{"proposition_slug": q, "label": "keep the cameras", "for_label": "Wants the cameras", "against_label": "Against the cameras"}],
+        sided=[{"proposition_slug": q, "sided": 4, "divided": 1}],
+        areas=[_area("01125", meetings_read=2)],
+        reasons=rows,
+        people=people,
+        problem="Police want to solve more crimes, and license plate cameras record every car that passes.",
+    )  # fmt: skip
+    body = get(conn, "license-plate-readers", state="AL", question=q).json()
+    assert body["problem_statement"].startswith("Police want to solve more crimes")
+    against, for_ = body["reasons"]
+    assert (
+        against["moral_evaluation"]
+        == "Tracking everyone who drives through town is wrong."
+    )
+    assert (
+        against["cause"] == "The cameras keep a record of everyone, not just suspects."
+    )
+    assert against["everyday_frame"] == "Privacy, rights and the law"
+    assert against["people_count"] == 5 and len(against["people"]) == 2
+    assert against["people"][0] == {
+        "display": "Pat R.", "role": "resident", "place": "Tuscaloosa", "quote": "they track everyone who drives by",
+        "video_id": "vid9", "video_url": "https://youtu.be/vid9", "start_seconds": 125,
+    }  # fmt: skip
+    assert against["people"][1]["display"] is None
+    # nothing is made up: a card with no served judgment says so with null, not with invented words
+    assert for_["moral_evaluation"] is None and for_["cause"] is None
+    assert for_["people"][0]["role"] == "applicant"
+    _sql, params = next(c for c in conn.calls if c[0] is tqr._REASON_PEOPLE_SQL)
+    assert sorted(params[0]) == ["c1", "c2"] and params[1] == tqr.PEOPLE_PER_REASON
+
+
+def test_cards_fall_back_when_the_serving_copy_predates_them(get) -> None:
+    q = "data-centers.p2-siting"
+    old = _Conn(
+        sided=[{"proposition_slug": q, "sided": 1, "divided": 0}],
+        areas=[_area("AL", meetings_read=2)],
+        reasons=[_reason("national", "US", "against", f"{q}:against:no-say", 3, label="Residents had no say")],
+        no_card_columns=True,
+        no_problem_column=True,
+    )  # fmt: skip
+    body = get(old, question=q).json()
+    assert body["problem_statement"] is None
+    assert body["reasons"][0]["label"] == "Residents had no say"
+    assert (
+        body["reasons"][0]["moral_evaluation"] is None
+        and body["reasons"][0]["people"] == []
+    )
+    assert any(c[0] is tqr._REASONS_SQL_V1 for c in old.calls)
+    no_people = _Conn(
+        sided=[{"proposition_slug": q, "sided": 1, "divided": 0}],
+        areas=[_area("AL", meetings_read=2)],
+        reasons=[_card("national", "US", "against", f"{q}:against:no-say", 3, "c1", moral="They should ask us first.")],
+        no_people_table=True,
+    )  # fmt: skip
+    from api.ttl_cache import clear_ttl_cache
+
+    clear_ttl_cache()  # the same request again, on a new serving copy
+    body = get(no_people, question=q).json()
+    assert body["reasons"][0]["moral_evaluation"] == "They should ask us first."
+    assert (
+        body["reasons"][0]["people"] == [] and body["reasons"][0]["people_count"] == 3
+    )
+
+
+def test_people_are_capped_per_card() -> None:
+    q = "x.q"
+    row = _card("national", "US", "against", f"{q}:against:r", 40, "c1", moral="Wrong.")
+    row["people"] = [_person("c1", i, f"P{i} Q.") for i in range(1, 30)]
+    out = tqr.shape_reasons([row])["reasons"][0]
+    assert len(out.people) == tqr.PEOPLE_PER_REASON and out.people_count == 40

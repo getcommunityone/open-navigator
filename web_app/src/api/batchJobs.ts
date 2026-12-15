@@ -81,6 +81,8 @@ export type PipelineStage =
   | 'discover'
   | 'videos'
   | 'transcripts'
+  // Transcripts with speaker turns from the Gemini audio pass (#3493). Count only, no step.
+  | 'transcripts_diarized'
   | 'analyses_light'
   | 'reports_light'
   | 'analyses_full'
@@ -603,6 +605,95 @@ export function batchJobsStreamUrl(cohort?: BatchCohort): string {
   const prefix = base.endsWith('/') ? base.slice(0, -1) : base
   const q = cohort ? `?cohort=${encodeURIComponent(cohort)}` : ''
   return `${prefix}/batch-jobs/stream${q}`
+}
+
+/** One server-sent event: its `event:` name (default "message") and its joined `data:` lines. */
+export type SseEvent = { event: string; data: string }
+
+/**
+ * Split buffered SSE text into complete events (blank-line separated) and the unfinished tail.
+ * Comment lines (":") and fields other than event/data are ignored.
+ */
+export function parseSseBuffer(buffer: string): { events: SseEvent[]; rest: string } {
+  const normalized = buffer.replace(/\r\n?/g, '\n')
+  const blocks = normalized.split('\n\n')
+  const rest = blocks.pop() ?? ''
+  const events: SseEvent[] = []
+  for (const block of blocks) {
+    let event = 'message'
+    const data: string[] = []
+    for (const line of block.split('\n')) {
+      if (!line || line.startsWith(':')) continue
+      const colon = line.indexOf(':')
+      const field = colon === -1 ? line : line.slice(0, colon)
+      let value = colon === -1 ? '' : line.slice(colon + 1)
+      if (value.startsWith(' ')) value = value.slice(1)
+      if (field === 'event') event = value
+      else if (field === 'data') data.push(value)
+    }
+    if (data.length > 0) events.push({ event, data: data.join('\n') })
+  }
+  return { events, rest }
+}
+
+export type BatchJobsStreamHandlers = {
+  onOpen?: () => void
+  onSummary: (payload: BatchJobsDashboardPayload) => void
+  /** The stream failed, was refused (401/403) or ended; the caller falls back to polling. */
+  onError: () => void
+}
+
+/**
+ * Live dashboard updates from GET /api/batch-jobs/stream, read with fetch so the admin bearer token is sent
+ * (#3539: the stream is admin-only, and EventSource can't set an Authorization header). Returns a stop function.
+ */
+export function openBatchJobsStream(
+  cohort: BatchCohort | undefined,
+  handlers: BatchJobsStreamHandlers,
+): () => void {
+  const controller = new AbortController()
+  let stopped = false
+  const fail = () => {
+    if (!stopped) handlers.onError()
+  }
+  void (async () => {
+    try {
+      const r = await fetch(batchJobsStreamUrl(cohort), {
+        headers: authHeaders({ Accept: 'text/event-stream' }),
+        signal: controller.signal,
+      })
+      if (!r.ok || !r.body) {
+        fail()
+        return
+      }
+      if (!stopped) handlers.onOpen?.()
+      const reader = r.body.getReader()
+      const decoder = new TextDecoder()
+      let buffer = ''
+      for (;;) {
+        const { value, done } = await reader.read()
+        if (done) break
+        buffer += decoder.decode(value, { stream: true })
+        const parsed = parseSseBuffer(buffer)
+        buffer = parsed.rest
+        for (const ev of parsed.events) {
+          if (stopped || ev.event !== 'summary') continue
+          try {
+            handlers.onSummary(JSON.parse(ev.data) as BatchJobsDashboardPayload)
+          } catch {
+            /* ignore a malformed event */
+          }
+        }
+      }
+      fail()
+    } catch {
+      fail()
+    }
+  })()
+  return () => {
+    stopped = true
+    controller.abort()
+  }
 }
 
 // #800: the grid of failed items for every stage.

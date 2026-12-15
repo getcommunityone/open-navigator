@@ -1,4 +1,5 @@
 import { createPortal } from 'react-dom'
+import { CalendarDays, MapPin } from 'lucide-react'
 import SidesKpiRow from './SidesKpiRow'
 import type { SidesKpi } from './questionReads'
 
@@ -12,8 +13,10 @@ import type { SidesKpi } from './questionReads'
 export interface MapKpi {
   /** The meetings; null while unknown. */
   count: number | null
-  /** The words under the number ("meetings nationwide", "in North Carolina", "point at a state"). */
+  /** The words under the number ("meetings nationwide", "meetings in North Carolina", "Point at a state to see its meetings"). */
   label: string
+  /** #3495: nothing is pointed at, so the cell shows only its label as a hint, with no number and no dash. */
+  hint?: boolean
 }
 
 export interface MapKpis {
@@ -27,14 +30,21 @@ const fmt = (n: number | null) => (n == null ? '\u2014' : n.toLocaleString('en-U
 
 /** National: the nation's meetings, and the pointed-at state's (null name: nothing is pointed at). */
 export function nationalKpis(total: number | null, hoverName: string | null, hoverCount: number | null): MapKpis {
-  const second: MapKpi = hoverName ? { count: hoverCount, label: `in ${hoverName}` } : { count: null, label: 'point at a state' }
-  return { first: { count: total, label: 'meetings nationwide' }, second, words: `${fmt(total)} meetings nationwide, ${fmt(second.count)} ${second.label}` }
+  // #3495 (owner: "278 in Iowa … x what"): the label says what the number counts.
+  const second: MapKpi = hoverName
+    ? { count: hoverCount, label: `meetings in ${hoverName}` }
+    : { count: null, label: 'Point at a state to see its meetings', hint: true }
+  const words = `${fmt(total)} meetings nationwide` + (hoverName ? `, ${fmt(hoverCount)} meetings in ${hoverName}` : '')
+  return { first: { count: total, label: 'meetings nationwide' }, second, words }
 }
 
 /** Drilled: the state's meetings, and the hovered (else the page's own) county's. */
 export function drilledKpis(k: { stateName: string; stateCount: number | null; countyName: string | null; countyCount: number | null }): MapKpis {
-  const second: MapKpi = { count: k.countyCount, label: k.countyName ? `in ${k.countyName}` : 'in a county: point at one' }
-  return { first: { count: k.stateCount, label: `meetings in ${k.stateName}` }, second, words: `${fmt(k.stateCount)} meetings in ${k.stateName}, ${fmt(k.countyCount)} in ${k.countyName ?? 'the hovered county'}` }
+  const second: MapKpi = k.countyName
+    ? { count: k.countyCount, label: `meetings in ${k.countyName}` }
+    : { count: null, label: 'Point at a county to see its meetings', hint: true }
+  const words = `${fmt(k.stateCount)} meetings in ${k.stateName}` + (k.countyName ? `, ${fmt(k.countyCount)} meetings in ${k.countyName}` : '')
+  return { first: { count: k.stateCount, label: `meetings in ${k.stateName}` }, second, words }
 }
 
 /** #2917: the place a KPI label names: a county alone (the state is the first number), else the state. */
@@ -48,10 +58,13 @@ export function countyKpiCount(ready: boolean, countyId: string | null, byCounty
   return byCounty.get(countyId) ?? 0
 }
 
-/** #2961 (owner: "if these are health care meetings we need to say so"): the first number's label names the topic. */
+/**
+ * #2961 (owner: "if these are health care meetings we need to say so"): the first number's label names the topic.
+ * #3481: as a phrase, "meetings on data centers in Alabama" (was "data centers meetings in Alabama").
+ */
 export function topicKpiLabel(subject: string, label: string): string {
   const topic = subject.trim()
-  return topic && /^meetings\b/.test(label) ? `${topic} ${label}` : label
+  return topic && /^meetings\b/.test(label) ? label.replace(/^meetings\b/, `meetings on ${topic}`) : label
 }
 
 /**
@@ -62,16 +75,21 @@ export function topicKpiLabel(subject: string, label: string): string {
  */
 export default function MapMeetingKpis({ kpis, subject, variant = 'strip' }: { kpis: MapKpis; subject: string; variant?: 'strip' | 'column' }) {
   if (variant === 'column') {
-    const cell = (key: string, value: string, label: string) => (
-      <span className="flex min-w-0 flex-col" data-kpi={key}>
-        <span className="text-2xl font-bold leading-none text-stone-900" data-kpi-value="">{value}</span>
-        <span className="mt-1 line-clamp-2 min-h-[2.5em] text-sm font-normal leading-tight text-stone-700" data-kpi-label="" title={label}>{label}</span>
+    // #3481: a subtle icon, the number and its phrase; a cell with no number yet (nothing pointed at) shows only its hint.
+    const cell = (key: string, value: number | null, label: string, Icon: typeof CalendarDays, hint = false) => (
+      <span className="flex min-w-0 items-start gap-2" data-kpi={key}>
+        <Icon aria-hidden="true" className="mt-1 h-4 w-4 shrink-0 text-stone-400" strokeWidth={1.75} />
+        <span className="flex min-w-0 flex-col">
+          {/* #3107: the number's line is kept (invisible) under a hint, so a hover never changes the panel's height. */}
+          <span className={`text-2xl font-bold leading-none text-stone-900${hint ? ' invisible' : ''}`} data-kpi-value="" aria-hidden={hint || undefined}>{fmt(value)}</span>
+          <span className={`mt-1 line-clamp-2 min-h-[2.5em] text-sm font-normal leading-tight ${hint ? 'text-stone-500' : 'text-stone-700'}`} data-kpi-label="" title={label}>{label}</span>
+        </span>
       </span>
     )
     return (
-      <span className="grid grid-cols-3 gap-x-3" data-map-kpis="column" title={`${kpis.words}, where ${subject} came up`}>
-        {cell('first', fmt(kpis.first.count), topicKpiLabel(subject, kpis.first.label))}
-        {cell('second', fmt(kpis.second.count), kpis.second.label)}
+      <span className="grid grid-cols-2 gap-x-4" data-map-kpis="column" title={`${kpis.words}, where ${subject} came up`}>
+        {cell('first', kpis.first.count, topicKpiLabel(subject, kpis.first.label), CalendarDays)}
+        {cell('second', kpis.second.count, kpis.second.label, MapPin, kpis.second.hint)}
       </span>
     )
   }
@@ -83,8 +101,9 @@ export default function MapMeetingKpis({ kpis, subject, variant = 'strip' }: { k
         <span className="mt-1 text-sm font-normal text-stone-700" data-kpi-label="">{topicKpiLabel(subject, kpis.first.label)}</span>
       </span>
       <span className="inline-flex min-w-0 flex-col" data-kpi="second">
-        <span className="text-3xl font-bold leading-none text-stone-900" data-kpi-value="">{fmt(kpis.second.count)}</span>
-        <span className="mt-1 min-w-0 truncate text-sm font-normal text-stone-700" data-kpi-label="">{kpis.second.label}</span>
+        {/* #3495: a hint keeps the number's line (invisible), so the row's height holds, and shows no bare dash. */}
+        <span className={`text-3xl font-bold leading-none text-stone-900${kpis.second.hint ? ' invisible' : ''}`} data-kpi-value="" aria-hidden={kpis.second.hint || undefined}>{fmt(kpis.second.count)}</span>
+        <span className={`mt-1 min-w-0 truncate text-sm font-normal ${kpis.second.hint ? 'text-stone-500' : 'text-stone-700'}`} data-kpi-label="">{kpis.second.label}</span>
       </span>
     </span>
   )

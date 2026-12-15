@@ -40,6 +40,10 @@ class SitePoint(BaseModel):
     # For the street map's pin popup (#2279): the place, the street address when the source gives one, the source page.
     city: str | None = None
     address: str | None = None
+    # #3482: true for the nearest street address looked up once from the site's point (shown as "Near ..."),
+    # false for the source's own; address_source says where it came from (credit an OpenStreetMap one).
+    address_approximate: bool | None = None
+    address_source: str | None = None
     source_url: str | None = None
     # For the site card (#2663): what the record knows. Each is null when the source doesn't say.
     county: str | None = None
@@ -73,7 +77,7 @@ class SitePoints(BaseModel):
     items: list[SitePoint] = []
 
 
-_NEW_COLUMNS = ("source_count", "coordinate_precision")
+_NEW_COLUMNS = ("source_count", "coordinate_precision", "address_approximate", "address_source")  # last two: #3482
 _SCHEMA_TTL_S = 60.0
 _schema_cache: dict[str, object] = {"at": 0.0, "cols": frozenset(), "structure": False}
 
@@ -165,6 +169,8 @@ async def data_center_site_points(
                 license=r["license"],
                 city=r["city"],
                 address=r["address"],
+                address_approximate=r.get("address_approximate"),
+                address_source=r.get("address_source"),
                 source_url=r["source_url"],
                 county=r["county"],
                 status_as_of=_iso(r["status_as_of"]),

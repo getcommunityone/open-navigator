@@ -30,13 +30,14 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
+from core_lib.http import USER_AGENT  # the one open-navigator identity (#3561)
 from dotenv import load_dotenv
 from loguru import logger
 
 _ROOT = Path(__file__).resolve().parents[5]
 BASE = "https://www.usa.gov"
 TABLE = "bronze.bronze_usagov_directory_link"
-USER_AGENT = "open-navigator/1.0 (civic data; +https://www.communityone.com)"
+
 CRAWL_DELAY_S = 10.0  # usa.gov robots.txt
 
 # The "State and local governments" menu on usa.gov (checked 2026-12-08).

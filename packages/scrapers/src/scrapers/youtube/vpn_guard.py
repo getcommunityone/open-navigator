@@ -522,16 +522,21 @@ def main(argv: Optional[list[str]] = None) -> int:
     """``python -m scrapers.youtube.vpn_guard``: print the masked status; exit 0 or 5.
 
     Makes no YouTube request: only the route table and two public-IP echo lookups.
+
+    Stdout is one JSON object, or empty when the check is turned off. Notes go to
+    stderr, not the process logger: a stdout log sink left by another caller
+    (``core_lib.logging.setup_logging``) must not add a second line (#3573).
     """
     import argparse
     import json
+    import sys
 
     parser = argparse.ArgumentParser(
         description="Check that YouTube would go through the VPN."
     )
     parser.parse_args(argv)
     if not vpn_required():
-        logger.warning("YOUTUBE_REQUIRE_VPN=0: the VPN check is OFF")
+        print("YOUTUBE_REQUIRE_VPN=0: the VPN check is OFF", file=sys.stderr)
         return 0
     status = vpn_status()
     shown = {
@@ -539,11 +544,11 @@ def main(argv: Optional[list[str]] = None) -> int:
         "public_ip": mask_ip(status["public_ip"]),
         "home_ip": mask_ip(status["home_ip"]),
     }
-    print(json.dumps(shown))
+    print(json.dumps(shown), file=sys.stdout)
     if not status["vpn_up"]:
-        logger.error("{}", _error(status))
+        print(_error(status), file=sys.stderr)
         return VPN_EXIT_CODE
-    logger.success("VPN up via {}", status["tunnel_interface"])
+    print(f"VPN up via {status['tunnel_interface']}", file=sys.stderr)
     return 0
 
 

@@ -19,6 +19,8 @@ import {
   spokePassages,
   spokeQuotes,
   spokeStateQuotes,
+  spokeWithin,
+  sidesFirstQuotes,
   withSpokeControl,
   writeSpoke,
   type SpokeControl,
@@ -203,5 +205,63 @@ describe('the two counts as toggles (#3307)', () => {
     const all = sidesKpi({ place: 'Testland', counts: counts({}), comparable: false, restrict: false })
     expect(withSpokeControl(all, ctl(null))).toBeNull()
     expect(renderToStaticMarkup(<SidesKpiRow sides={all} />)).toBe('')
+  })
+})
+
+describe('sidesFirstQuotes (#3524)', () => {
+  const caption = (place: string) => ({ place, text: 'a caption passage', date: null, meeting: null, url: null })
+  const states = resp({
+    area_level: 'state',
+    areas: [
+      area('AL', { public_speakers_against: 2, public_speakers_for: 1 }, [
+        q({ quote: 'no one', speaker_display: 'Ann B.' }),
+        q({ quote: 'no two' }),
+        q({ side: 'for', quote: 'yes one' }),
+        q({ speaker_group: 'official', quote: 'official words' }),
+      ]),
+      area('TN', {}),
+    ],
+  })
+  const base = new Map([
+    ['AL', [caption('Huntsville, AL')]],
+    ['TN', [caption('Memphis, TN')]],
+  ])
+  it("puts a read state's public sides first, against and for in turn, then its caption passages", () => {
+    const al = sidesFirstQuotes(states, base)!.get('AL')!
+    expect(al.map((x) => x.text)).toEqual(['no one', 'yes one', 'no two', 'a caption passage'])
+    expect(al[0]).toMatchObject({ side: 'against', speakerName: 'Ann B.', videoId: 'AqiDrz7i1Mg', startSeconds: 75 })
+  })
+  it('keeps a state with no read side on its caption passages', () => {
+    expect(sidesFirstQuotes(states, base)!.get('TN')!.map((x) => x.place)).toEqual(['Memphis, TN'])
+  })
+  it('leaves the quotes alone with no reads, under All questions, or on a county map', () => {
+    expect(sidesFirstQuotes(null, base)).toBe(base)
+    expect(sidesFirstQuotes({ ...states, sides_comparable: false }, base)).toBe(base)
+    expect(sidesFirstQuotes({ ...states, area_level: 'county' }, base)).toBe(base)
+  })
+})
+
+// #3530: a side nobody here spoke on (carried in the URL from another topic) is not applied, so the map is never blank.
+describe('spokeWithin', () => {
+  const healthLike = resp({ area_level: 'state', areas: [area('MA', { public_for: 1, public_speakers_for: 2 }), area('AL', { meetings_read: 21 })] })
+  it('drops a side nobody spoke on, keeps one somebody did', () => {
+    expect(spokeWithin('against', healthLike)).toBeNull()
+    expect(spokeWithin('for', healthLike)).toBe('for')
+  })
+  it('keeps the side as asked while the reads are loading, and stays off when none was asked', () => {
+    expect(spokeWithin('against', null)).toBe('against')
+    expect(spokeWithin(null, healthLike)).toBeNull()
+  })
+  it('says so on the summary line with a clear button, and draws no filter chip', () => {
+    const html = renderToStaticMarkup(<ReadsSummary text="t" basis="b" spoke={null} unmatched="against" onSpoke={() => {}} />)
+    expect(html).toContain('data-spoke-unmatched="against"')
+    expect(html).toContain('No one here spoke against it, so the map shows everyone')
+    expect(html).toContain('aria-label="Clear the filter"')
+    expect(html).not.toContain('data-spoke-filter')
+  })
+  it('shows no note where the filter matched', () => {
+    const html = renderToStaticMarkup(<ReadsSummary text="t" basis="b" spoke="against" unmatched={null} onSpoke={() => {}} />)
+    expect(html).not.toContain('data-spoke-unmatched')
+    expect(html).toContain('data-spoke-filter="against"')
   })
 })

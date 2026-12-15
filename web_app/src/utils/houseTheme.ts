@@ -14,9 +14,16 @@ export const HOUSE_THEME = themeById(DEFAULT_THEME_ID)
  */
 export const SERIES_COLOR = '#36489F'
 
+/**
+ * A real green for "for" (owner, 2026-12-14, #3566: "meaningful red and green"). It replaced the house teal, which is the
+ * site's accent colour (links, buttons) and read as a brand colour rather than a side. 5.0:1 on white. `BOX_COLORS.for`.
+ */
+export const STANCE_GREEN = '#15803D'
+
 /** Inline custom properties for the `.folio` wrapper. */
+/** `--for` is the stance green (`BOX_COLORS.for`), so tone charts draw "for" and "approved" as the map does (#3566). */
 /** `--no-side` is the plum of "Spoke, no side" (`BOX_COLORS.neutral`), so tone charts and the stylesheet draw it as the map does (#1674). */
-export const HOUSE_STYLE = { ...HOUSE_THEME.vars, '--no-side': HOUSE_THEME.seg[6]!, '--series': SERIES_COLOR } as unknown as CSSProperties
+export const HOUSE_STYLE = { ...HOUSE_THEME.vars, '--no-side': HOUSE_THEME.seg[6]!, '--for': STANCE_GREEN, '--series': SERIES_COLOR } as unknown as CSSProperties
 
 /**
  * Group colours for every chart that is not about a stance: navy, amber, blue, ochre, light blue, slate, in this order. The

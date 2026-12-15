@@ -26,10 +26,28 @@ pulse as (
     group by table_id
 ),
 
+-- #3444: state opinion polls, over each state's latest poll for the measure (the polls the map shows)
+latest_poll as (
+    select distinct on (measure_id, state_code) measure_id, field_start, field_end, read_on
+    from {{ ref('state_opinion_poll') }}
+    order by measure_id, state_code, field_end desc, poll_id
+),
+
+polls as (
+    select measure_id as source_table,
+           min(field_start) as period_start,
+           max(field_end) as period_end,
+           max(read_on)::timestamp as fetched_at
+    from latest_poll
+    group by measure_id
+),
+
 periods as (
     select 'cdc_places' as source_system, * from places
     union all
     select 'census_pulse' as source_system, * from pulse
+    union all
+    select 'state_polls' as source_system, * from polls
 )
 
 select

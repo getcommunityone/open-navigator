@@ -42,17 +42,17 @@ from typing import Any, Iterator
 
 import psycopg2
 import psycopg2.extras
-from core_lib.http import BaseAsyncClient, HttpClientConfig
+from core_lib.http import (
+    USER_AGENT,  # the one open-navigator identity (#3561)
+    BaseAsyncClient,
+    HttpClientConfig,
+)
 from core_lib.logging import setup_logging
 from loguru import logger
 
 CACHE_DIR = Path("data/cache/bills")
 
 # OpenStates source DB (read-only here). Mirrors export_committee_reports.py.
-USER_AGENT = (
-    "OpenNavigatorBillDocs/1.0 (+https://github.com/getcommunityone/open-navigator; "
-    "legislative bill version/document PDF archive for civic analysis)"
-)
 
 VALID_KINDS = ("version", "document")
 

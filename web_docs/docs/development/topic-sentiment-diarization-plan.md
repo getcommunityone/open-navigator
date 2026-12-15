@@ -476,6 +476,18 @@ The comparison transcripts are used to:
   download archive.org drops part way resumes from its last byte (HTTP Range, at most 3 times, with waits), ffmpeg
   reconnects the same stream, and audio shorter than 95% of archive.org's listed length (or 80% of the meeting's listed
   minutes) fails the meeting as `download incomplete` rather than passing a partial meeting as whole (#3231).
+  **Server errors, video files and disk space (#3552, 2026-12-14).** A 500, 502, 503 or 504 from archive.org or a
+  government host is tried again after 30, 90 and 180 seconds (longer if the host's Retry-After asks), still one
+  request at a time; after that the meeting fails with class `media` and the batch goes on to the next meeting. The
+  error body is read before it is raised, so the batch's failure handler never crashes on it (one archive.org 502 on
+  2026-12-14 ended a batch with 311 meetings unread). A disk error fails only that meeting too. A 403 or a second 429
+  still stops the batch, and the exit codes for a used free quota or a missing key are unchanged. An archive.org item
+  with no audio derivative, and any media link that names a file (`.mp4`, `.m4v`, `.mov`, `.webm`, `.mkv`, `.mpg`,
+  `.mp3`, `.m4a` and similar), is downloaded whole with Range resume, its audio is extracted locally, and the video is
+  deleted at once: a 1.2 GB recording took about 10 minutes to download and 38 seconds to extract, against 25 to 50
+  minutes streamed through ffmpeg. ffmpeg reads a recording remotely only for a stream (HLS `.m3u8`) or a page that
+  gives no file. No download starts, or goes on once the host announces its size, if it would leave less than 20 GB
+  free on the disk that holds the meeting's work folder.
   ffmpeg cuts it into the same 30-minute slices (mono 16 kHz MP3), each slice is uploaded through the Gemini Files
   API and sent as an `audio` input with the same prompt, output cap and cost accounting, and the upload and the local
   audio are deleted when the run ends (an upload whose request is still unresolved is kept; it expires in 48 hours).

@@ -21,6 +21,8 @@ select
     cast(sum(cached_input_token_count) as bigint)         as cached_input_token_count,
     cast(sum(output_token_count) as bigint)               as output_token_count,
     cast(sum(thinking_token_count) as bigint)             as thinking_token_count,
-    cast(sum(cost_usd) as numeric(14, 6))                 as cost_usd
+    cast(sum(cost_usd) as numeric(14, 6))                 as cost_usd,
+    cast(sum(list_usd) as numeric(14, 6))                 as list_usd,
+    cast(sum(billed_usd) as numeric(14, 6))               as billed_usd
 from {{ ref('llm_call_cost') }}
 group by 1, 2, 3, 4, 5

@@ -232,7 +232,11 @@
     'meeting_reading_vote':                "_s.state_code in {{states}}",
     'meeting_reading_side':                "_s.state_code in {{states}}",
     'meeting_reading_turn':                "_s.state_code in {{states}}",
+    'meeting_reading_mention':             "_s.state_code in {{states}}",
     'topic_place_reading':                 "_s.state_code in {{states}}",
+    'meeting_reading_side_reason':         "_s.state_code in {{states}}",
+    'topic_place_reason':                  "(_s.state_code is null or _s.state_code in {{states}})",
+    'topic_place_reason_person':           "_s.state_code in {{states}}",
     'meeting_video_kind':
         "_s.video_id in (select video_id from gold.topic_transcript_link where state_code in {{states}} "
         "union select video_id from gold.data_center_meeting_mention where state_code in {{states}})",
@@ -254,6 +258,10 @@
         "_s.event_decision_id in (select event_decision_id from gold.event_decision "
         "where state_code in {{states}})",
     'recent_transcribed_meeting':          "_s.state_code in {{states}}",
+    'weekly_edition':
+        "_s.jurisdiction_id in (select jurisdiction_id from gold.jurisdictions where state_code in {{states}})",
+    'weekly_edition_item':
+        "_s.jurisdiction_id in (select jurisdiction_id from gold.jurisdictions where state_code in {{states}})",
     'meeting_vote':                        "_s.state_code in {{states}}",
     'meeting_headline':
         "_s.video_id in (select video_id from gold.event_youtube_with_jurisdiction where state_code in {{states}})",
@@ -359,8 +367,9 @@
     'meeting_openpublica', 'openpublica_meeting_vote', 'data_center_openpublica_comment',
     'meeting_source_map',
     'proposition_meeting_reading', 'proposition_place_summary', 'proposition_area_summary',
-    'meeting_reading', 'meeting_reading_vote', 'meeting_reading_side', 'meeting_reading_turn', 'topic_place_reading',
+    'meeting_reading', 'meeting_reading_vote', 'meeting_reading_side', 'meeting_reading_turn', 'meeting_reading_mention', 'topic_place_reading',
     'topic_question',
+    'topic_question_reason', 'meeting_reading_side_reason', 'topic_place_reason', 'topic_place_reason_person',
     'meeting_video_kind',
     'student_event_video',
     'recorded_meeting_year',
@@ -375,7 +384,8 @@
     'topic_heat_year', 'topic_top_concern',
     'governing_body', 'meeting_body', 'body_membership', 'body_recent_speaker',
     'trending_term', 'trending_term_evidence',
-    'news_story'
+    'news_story',
+    'weekly_edition', 'weekly_edition_item'
 ] -%}
 
 {#- Per-relation column projections. Anything not listed here is published as a
@@ -417,6 +427,11 @@
         'quote_name_filter, turn_id, '
         'start_seconds, speaker_label, speaker_group, speaker_display, speaker_roster_confirmed, jurisdiction_id, '
         'state_code, state, video_url, loaded_at from gold.meeting_reading_side',
+    'meeting_reading_side_reason':
+        'select meeting_reading_side_id, reason_rank, video_id, proposition_slug, side, reason_kind, reason_id, '
+        'family_slug, other_text, off_topic_slug, evidence_quote_served, evidence_turn_id, evidence_start_seconds, '
+        'speaker_check, state_code, list_version, classifier_version, model, tagged_at, cause, moral_evaluation '
+        'from gold.meeting_reading_side_reason',
     'trending_term':
         'select trending_term_id, scope_code, state_code, term_key, term, year_a, year_b, meetings_a, meetings_b, '
         'recorded_a, recorded_b, share_a, share_b, rise, n_meetings, n_jurisdictions, latest_meeting_date, '
@@ -716,6 +731,7 @@ where exists (select 1 from kept_org_ids k where k.master_org_id = g.grantor_mas
         {%- do run_query(idx) -%}
       {%- endfor -%}
       {%- do run_query("analyze public." ~ q) -%}
+      {%- do grant_public_reader_relation(name) -%}
       {%- if name in projections -%}{%- do redacted.append(name) -%}{%- else -%}{%- do created.append(name) -%}{%- endif -%}
     {%- else -%}
       {%- do skipped.append(name) -%}
@@ -761,6 +777,7 @@ $pub_view$;
         {%- endset -%}
         {%- do run_query(pub_sql) -%}
       {%- endif -%}
+      {%- do grant_public_reader_relation(name) -%}
       {%- if name in projections -%}{%- do redacted.append(name) -%}{%- else -%}{%- do created.append(name) -%}{%- endif -%}
     {%- else -%}
       {%- do skipped.append(name) -%}

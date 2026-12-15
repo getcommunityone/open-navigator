@@ -118,6 +118,12 @@ seeds:
         match_type: text
         raw_status: text
         status: text
+    reason_family:
+      # #3566: a PK so topic_question_reason can declare a foreign key to it (gold_pk_post_hook is idempotent).
+      +post-hook: "{{ gold_pk_post_hook('family_slug') }}"
+    policy_frame:
+      # #3595: a PK so topic_question_reason can declare a foreign key to it (gold_pk_post_hook is idempotent).
+      +post-hook: "{{ gold_pk_post_hook('frame_id') }}"
     llm_price_peak_window:
       +column_types:
         model_key: text

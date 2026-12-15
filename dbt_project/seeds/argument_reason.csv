@@ -1,0 +1,193 @@
+proposition_slug,side,reason_slug,label,description
+data-centers.p1-approve-project,for,jobs-and-tax-revenue,Jobs and tax revenue,Brings jobs or tax money for schools and services.
+data-centers.p1-approve-project,for,economic-growth,Growth and investment,"Brings investment, growth or business to the area."
+data-centers.p1-approve-project,for,fits-the-site,Fits the site and the plan,The land is zoned or planned for this kind of use.
+data-centers.p1-approve-project,for,other,Another reason,A reason not on this list.
+data-centers.p1-approve-project,against,water-and-power-use,Water and power use,"Uses too much water or power, or raises utility bills."
+data-centers.p1-approve-project,against,noise-and-light,Noise and light,"Constant hum, generators or lights at night."
+data-centers.p1-approve-project,against,few-local-jobs,Few lasting local jobs,Employs few people once it is built.
+data-centers.p1-approve-project,against,harms-neighborhood,Hurts homes and the neighborhood,Lowers home values or changes the area's character.
+data-centers.p1-approve-project,against,other,Another reason,A reason not on this list.
+data-centers.p2-siting,for,suitable-site,Suitable site,An industrial or remote site suited to it.
+data-centers.p2-siting,for,jobs-and-tax-revenue,Jobs and tax revenue,Brings jobs or tax money.
+data-centers.p2-siting,for,infrastructure-ready,Power and water already there,"The site already has the power lines, water or roads."
+data-centers.p2-siting,for,other,Another reason,A reason not on this list.
+data-centers.p2-siting,against,too-close-to-homes,Too close to homes,"Too near houses, schools or farms."
+data-centers.p2-siting,against,noise-and-light,Noise and light,"Constant hum, generators or lights at night."
+data-centers.p2-siting,against,water-and-power-use,Water and power use,Uses too much water or power.
+data-centers.p2-siting,against,environment,Harms land and wildlife,"Harms farmland, forest, streams or wildlife."
+data-centers.p2-siting,against,other,Another reason,A reason not on this list.
+data-centers.q-incentive,for,attracts-investment,Wins the investment,Without it the project goes somewhere else.
+data-centers.q-incentive,for,jobs-and-tax-revenue,Jobs and tax revenue later,Pays off in jobs or taxes over time.
+data-centers.q-incentive,for,other,Another reason,A reason not on this list.
+data-centers.q-incentive,against,giveaway,A giveaway,"Public money for a large, rich company."
+data-centers.q-incentive,against,lost-revenue,Lost tax money,Takes money from schools and services.
+data-centers.q-incentive,against,few-local-jobs,Few lasting local jobs,Too few jobs for the break given.
+data-centers.q-incentive,against,other,Another reason,A reason not on this list.
+license-plate-readers.q-cameras,for,solves-crimes,Solves crimes,Finds stolen cars and suspects and solves cases.
+license-plate-readers.q-cameras,for,finds-missing-people,Finds missing people,Helps find missing children and older adults.
+license-plate-readers.q-cameras,for,deters-crime,Deters crime,People commit fewer crimes where cameras are.
+license-plate-readers.q-cameras,for,helps-police,Helps a stretched police force,Does work officers have no time for.
+license-plate-readers.q-cameras,for,other,Another reason,A reason not on this list.
+license-plate-readers.q-cameras,against,privacy,Privacy and tracking,Tracks where law-abiding people drive.
+license-plate-readers.q-cameras,against,data-sharing,Data shared outside,"Data goes to other agencies, federal immigration or private companies."
+license-plate-readers.q-cameras,against,cost,Cost,Too expensive for what it does.
+license-plate-readers.q-cameras,against,misuse-and-hacking,Misuse or hacking,"Data can be misused, leaked or hacked."
+license-plate-readers.q-cameras,against,no-proof-it-works,No proof it works,Little evidence it reduces crime.
+license-plate-readers.q-cameras,against,other,Another reason,A reason not on this list.
+license-plate-readers.p2-limits,for,privacy,Privacy,Keeps less data on people who did nothing wrong.
+license-plate-readers.p2-limits,for,data-sharing,Stop outside sharing,Limits who outside the city can see the data.
+license-plate-readers.p2-limits,for,oversight,Oversight and audits,Public reports and audits keep it honest.
+license-plate-readers.p2-limits,for,other,Another reason,A reason not on this list.
+license-plate-readers.p2-limits,against,hampers-investigations,Hampers investigations,Short retention loses evidence police need.
+license-plate-readers.p2-limits,against,already-regulated,Already covered,State law or current policy already limits it.
+license-plate-readers.p2-limits,against,other,Another reason,A reason not on this list.
+short-term-rentals.p1-permit,for,property-rights,Owner's right,Owners may use their property as they choose.
+short-term-rentals.p1-permit,for,income-and-tourism,Income and tourism,Brings income to owners and visitors to local business.
+short-term-rentals.p1-permit,for,well-run,Well run,The owner keeps it quiet and follows the rules.
+short-term-rentals.p1-permit,for,other,Another reason,A reason not on this list.
+short-term-rentals.p1-permit,against,noise-and-parking,"Noise, parking and trash","Parties, cars and trash on the street."
+short-term-rentals.p1-permit,against,neighborhood-character,Neighborhood character,Turns a residential street into hotels.
+short-term-rentals.p1-permit,against,housing-supply,Takes homes from residents,Fewer homes for people who live here.
+short-term-rentals.p1-permit,against,other,Another reason,A reason not on this list.
+short-term-rentals.q-restrict,for,housing-supply,Homes for residents,Keeps homes for people who live here.
+short-term-rentals.q-restrict,for,neighborhood-character,Keeps neighborhoods residential,Protects the feel of residential streets.
+short-term-rentals.q-restrict,for,noise-and-parking,"Noise, parking and trash","Stops parties, cars and trash on the street."
+short-term-rentals.q-restrict,for,other,Another reason,A reason not on this list.
+short-term-rentals.q-restrict,against,property-rights,Owner's right,Owners may use their property as they choose.
+short-term-rentals.q-restrict,against,income-and-tourism,Income and tourism,Owners and local businesses lose money.
+short-term-rentals.q-restrict,against,enforce-existing-rules,Enforce the rules we have,Punish bad operators instead of everyone.
+short-term-rentals.q-restrict,against,other,Another reason,A reason not on this list.
+homelessness-and-shelters.p5-site,for,urgent-need,People need a place now,People are sleeping outside without it.
+homelessness-and-shelters.p5-site,for,services-help,Services help people,Services there help people get housed and well.
+homelessness-and-shelters.p5-site,for,good-location,Good location,"Near transit, jobs and services."
+homelessness-and-shelters.p5-site,for,other,Another reason,A reason not on this list.
+homelessness-and-shelters.p5-site,against,too-close-to-homes-or-schools,Too close to homes or schools,"Too near houses, schools or parks."
+homelessness-and-shelters.p5-site,against,safety-concerns,Safety worries,"Fear of crime, drugs or loitering nearby."
+homelessness-and-shelters.p5-site,against,property-values,Property values,Lowers home or business values.
+homelessness-and-shelters.p5-site,against,no-say,No say in the process,Neighbors were not asked or told.
+homelessness-and-shelters.p5-site,against,other,Another reason,A reason not on this list.
+homelessness-and-shelters.q-enforcement,for,public-safety-and-health,Public safety and health,"Camps bring fires, waste, drugs or crime."
+homelessness-and-shelters.q-enforcement,for,shared-public-spaces,Parks and sidewalks for everyone,Public spaces should be usable by all.
+homelessness-and-shelters.q-enforcement,for,hurts-business,Hurts businesses,Customers and shops stay away.
+homelessness-and-shelters.q-enforcement,for,other,Another reason,A reason not on this list.
+homelessness-and-shelters.q-enforcement,against,nowhere-to-go,Nowhere else to go,There are not enough shelter beds.
+homelessness-and-shelters.q-enforcement,against,punishes-poverty,Punishes being poor,Fines and arrests for being homeless.
+homelessness-and-shelters.q-enforcement,against,costly-and-moves-people,Costly and only moves people,Sweeps cost money and move people block to block.
+homelessness-and-shelters.q-enforcement,against,other,Another reason,A reason not on this list.
+homelessness-and-shelters.q-spending,for,housing-ends-homelessness,Housing ends homelessness,A home first is what works.
+homelessness-and-shelters.q-spending,for,saves-money-later,Saves money later,Cheaper than emergency rooms and jail.
+homelessness-and-shelters.q-spending,for,duty-to-neighbors,We owe help to neighbors,A moral duty to help people in need.
+homelessness-and-shelters.q-spending,for,other,Another reason,A reason not on this list.
+homelessness-and-shelters.q-spending,against,cost,Cost to taxpayers,Too much public money.
+homelessness-and-shelters.q-spending,against,not-working,Current programs aren't working,More money has not reduced homelessness.
+homelessness-and-shelters.q-spending,against,draws-people-in,Draws people from elsewhere,Brings people in from other places.
+homelessness-and-shelters.q-spending,against,other,Another reason,A reason not on this list.
+traffic-safety.q-cameras,for,saves-lives,Saves lives,"Fewer crashes, injuries and deaths."
+traffic-safety.q-cameras,for,slows-drivers,Slows drivers,Drivers slow down where cameras are.
+traffic-safety.q-cameras,for,frees-police,Frees police,Officers can do other work.
+traffic-safety.q-cameras,for,other,Another reason,A reason not on this list.
+traffic-safety.q-cameras,against,revenue-grab,A revenue grab,"Meant to raise money, not safety."
+traffic-safety.q-cameras,against,privacy,Privacy,More cameras watching people.
+traffic-safety.q-cameras,against,unfair-tickets,Unfair tickets,"Tickets without an officer, hard to contest."
+traffic-safety.q-cameras,against,no-proof-it-works,No proof it works,Little evidence it makes roads safer.
+traffic-safety.q-cameras,against,other,Another reason,A reason not on this list.
+traffic-safety.q-lanes,for,safety,Safer for walkers and cyclists,Protects people walking and biking.
+traffic-safety.q-lanes,for,more-ways-to-get-around,More ways to get around,"People can walk, bike or take transit."
+traffic-safety.q-lanes,for,good-for-business,Good for business and street life,Busier sidewalks help shops.
+traffic-safety.q-lanes,for,other,Another reason,A reason not on this list.
+traffic-safety.q-lanes,against,congestion,More traffic,Fewer lanes back up traffic.
+traffic-safety.q-lanes,against,parking-loss,Lost parking,Residents and customers lose parking.
+traffic-safety.q-lanes,against,hurts-business,Hurts businesses,Customers can't reach or park at shops.
+traffic-safety.q-lanes,against,few-users,Few would use it,Not enough people walk or bike there.
+traffic-safety.q-lanes,against,other,Another reason,A reason not on this list.
+traffic-safety.q-street-change,for,safety,Safety,Fewer crashes and near misses.
+traffic-safety.q-street-change,for,speeding-and-cut-through,Stops speeding and cut-through traffic,Drivers speed or cut through the street.
+traffic-safety.q-street-change,for,children-and-walkers,Protects children and walkers,Kids and people walking are at risk.
+traffic-safety.q-street-change,for,other,Another reason,A reason not on this list.
+traffic-safety.q-street-change,against,pushes-traffic-elsewhere,Pushes traffic to other streets,Moves the problem next door.
+traffic-safety.q-street-change,against,emergency-access,Slows emergency vehicles,Fire trucks and ambulances are delayed.
+traffic-safety.q-street-change,against,inconvenience,Inconvenience,Longer trips and harder access for drivers.
+traffic-safety.q-street-change,against,other,Another reason,A reason not on this list.
+traffic-safety.p2-lower-speed-limit,for,saves-lives,Saves lives,Slower crashes hurt fewer people.
+traffic-safety.p2-lower-speed-limit,for,children-and-walkers,Protects children and walkers,Safer for kids and people walking.
+traffic-safety.p2-lower-speed-limit,for,speeding,Drivers go too fast,Speeding is a problem on this road.
+traffic-safety.p2-lower-speed-limit,for,other,Another reason,A reason not on this list.
+traffic-safety.p2-lower-speed-limit,against,will-not-be-followed,Won't be followed,Drivers ignore signs unless it is enforced.
+traffic-safety.p2-lower-speed-limit,against,slows-traffic,Slows traffic,Longer trips with no safety gain.
+traffic-safety.p2-lower-speed-limit,against,speed-trap,A speed trap,Meant to raise ticket money.
+traffic-safety.p2-lower-speed-limit,against,other,Another reason,A reason not on this list.
+traffic-safety.q-dangerous-road,for,people-hurt-here,People have been hurt here,Crashes have injured or killed people here.
+traffic-safety.q-dangerous-road,for,safety,Safety,The fix would prevent crashes.
+traffic-safety.q-dangerous-road,for,children-and-walkers,Protects children and walkers,Kids and people walking are at risk.
+traffic-safety.q-dangerous-road,for,other,Another reason,A reason not on this list.
+traffic-safety.q-dangerous-road,against,cost,Cost,Too expensive.
+traffic-safety.q-dangerous-road,against,not-warranted,Not warranted,Traffic studies don't support it.
+traffic-safety.q-dangerous-road,against,slows-traffic,Slows traffic,Backs up traffic.
+traffic-safety.q-dangerous-road,against,other,Another reason,A reason not on this list.
+access-to-health-care.treatment-siting,for,saves-lives,Treatment saves lives,Fewer overdoses and deaths.
+access-to-health-care.treatment-siting,for,care-close-to-home,Care close to home,People can get care without long trips.
+access-to-health-care.treatment-siting,for,recovery-helps-community,Recovery helps the community,Treatment reduces crime and homelessness.
+access-to-health-care.treatment-siting,for,other,Another reason,A reason not on this list.
+access-to-health-care.treatment-siting,against,too-close-to-homes-or-schools,Too close to homes or schools,"Too near houses, schools or parks."
+access-to-health-care.treatment-siting,against,safety-concerns,Safety worries,"Fear of crime, drugs or loitering nearby."
+access-to-health-care.treatment-siting,against,property-values,Property values,Lowers home or business values.
+access-to-health-care.treatment-siting,against,no-say,No say in the process,Neighbors were not asked or told.
+access-to-health-care.treatment-siting,against,other,Another reason,A reason not on this list.
+water-fluoridation.p1-fluoridate,for,prevents-tooth-decay,Prevents tooth decay,"Fewer cavities, for children most of all."
+water-fluoridation.p1-fluoridate,for,helps-those-without-dentists,Helps people without dental care,Reaches people who can't afford a dentist.
+water-fluoridation.p1-fluoridate,for,experts-back-it,Health experts back it,Dental and health groups support it.
+water-fluoridation.p1-fluoridate,for,other,Another reason,A reason not on this list.
+water-fluoridation.p1-fluoridate,against,health-risks,Health risks,"Worry about harm to health, such as to children's development."
+water-fluoridation.p1-fluoridate,against,no-choice,No choice,Medicating everyone without consent.
+water-fluoridation.p1-fluoridate,against,cost,Cost,Not worth the money.
+water-fluoridation.p1-fluoridate,against,other,Another reason,A reason not on this list.
+access-to-health-care.crisis-response,for,right-responder,The right responder,Mental health workers are trained for this.
+access-to-health-care.crisis-response,for,safer-outcomes,Safer outcomes,"Fewer injuries, arrests and deaths."
+access-to-health-care.crisis-response,for,frees-police,Frees police,Officers can do other work.
+access-to-health-care.crisis-response,for,other,Another reason,A reason not on this list.
+access-to-health-care.crisis-response,against,responder-safety,Unsafe without police,Calls can turn violent.
+access-to-health-care.crisis-response,against,cost,Cost,Too expensive.
+access-to-health-care.crisis-response,against,police-trained-already,Police are trained already,Officers already handle these calls.
+access-to-health-care.crisis-response,against,other,Another reason,A reason not on this list.
+access-to-health-care.harm-reduction,for,prevents-overdose-deaths,Prevents overdose deaths,Naloxone and services save lives.
+access-to-health-care.harm-reduction,for,prevents-disease,Prevents disease,Stops the spread of HIV and hepatitis.
+access-to-health-care.harm-reduction,for,path-to-treatment,A path to treatment,Contact leads people to treatment.
+access-to-health-care.harm-reduction,for,other,Another reason,A reason not on this list.
+access-to-health-care.harm-reduction,against,enables-drug-use,Enables drug use,Makes drug use easier.
+access-to-health-care.harm-reduction,against,needle-litter,Needle litter and safety,Used needles in parks and streets.
+access-to-health-care.harm-reduction,against,wrong-place,Wrong place for it,"Not near homes, schools or businesses."
+access-to-health-care.harm-reduction,against,other,Another reason,A reason not on this list.
+access-to-health-care.hospital-authority,for,keep-hospital-open,Keep the hospital open,Without it the local hospital closes.
+access-to-health-care.hospital-authority,for,care-close-to-home,Care close to home,People need emergency care nearby.
+access-to-health-care.hospital-authority,for,hospital-jobs,Hospital jobs,The hospital is a major employer.
+access-to-health-care.hospital-authority,for,other,Another reason,A reason not on this list.
+access-to-health-care.hospital-authority,against,cost,Taxpayer cost,Too much public money.
+access-to-health-care.hospital-authority,against,not-governments-job,Not the government's job,Hospitals should stand on their own.
+access-to-health-care.hospital-authority,against,mismanagement,Mismanagement,Past management wasted money.
+access-to-health-care.hospital-authority,against,other,Another reason,A reason not on this list.
+local-taxation.abatement,for,jobs-and-investment,Jobs and investment,Brings jobs and new investment.
+local-taxation.abatement,for,competitiveness,Compete with other places,Other places offer the same.
+local-taxation.abatement,for,long-term-revenue,Revenue later,The project pays more taxes over time.
+local-taxation.abatement,for,other,Another reason,A reason not on this list.
+local-taxation.abatement,against,giveaway,A giveaway,Public money for a private company.
+local-taxation.abatement,against,lost-revenue,Lost tax money,Takes money from schools and services.
+local-taxation.abatement,against,unfair-to-local-business,Unfair to local businesses,Existing businesses pay full taxes.
+local-taxation.abatement,against,other,Another reason,A reason not on this list.
+jobs-and-workforce.labor-standards,for,fair-wages,Fair wages,Workers earn a living wage.
+jobs-and-workforce.labor-standards,for,local-jobs,Jobs for local workers,Public money hires local people.
+jobs-and-workforce.labor-standards,for,quality-and-safety,Quality and safety,"Trained crews do safer, better work."
+jobs-and-workforce.labor-standards,for,other,Another reason,A reason not on this list.
+jobs-and-workforce.labor-standards,against,raises-cost,Raises project cost,Taxpayers pay more for the same work.
+jobs-and-workforce.labor-standards,against,fewer-bidders,Fewer bidders,Small and local firms are shut out.
+jobs-and-workforce.labor-standards,against,red-tape,Red tape,More paperwork and delay.
+jobs-and-workforce.labor-standards,against,other,Another reason,A reason not on this list.
+jobs-and-workforce.q-project-site,for,jobs-and-tax-revenue,Jobs and tax revenue,Brings jobs or tax money.
+jobs-and-workforce.q-project-site,for,suitable-site,Suitable site,An industrial site suited to it.
+jobs-and-workforce.q-project-site,for,economic-growth,Growth and investment,Brings investment and growth.
+jobs-and-workforce.q-project-site,for,other,Another reason,A reason not on this list.
+jobs-and-workforce.q-project-site,against,truck-traffic,Truck traffic,Heavy trucks on local roads.
+jobs-and-workforce.q-project-site,against,noise-and-pollution,Noise and pollution,"Noise, dust, light or air pollution."
+jobs-and-workforce.q-project-site,against,too-close-to-homes,Too close to homes,"Too near houses, schools or farms."
+jobs-and-workforce.q-project-site,against,environment,Harms land and wildlife,"Harms farmland, forest, streams or wildlife."
+jobs-and-workforce.q-project-site,against,other,Another reason,A reason not on this list.

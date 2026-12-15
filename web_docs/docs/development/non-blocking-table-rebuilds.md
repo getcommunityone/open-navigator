@@ -118,6 +118,8 @@ The project's `postgres__drop_relation` (`macros/drop_backup_no_wait.sql`) chang
 - If the lock is still busy, it renames the backup to `<model>__dbt_old_<timestamp>`. A rename locks only that
   table, never its parents. The next swap then finds the name free, and the leftover is removed by a later run.
 - Each removal first tries, once and without waiting, to remove earlier `__dbt_old_` leftovers of the same model.
+- A renamed parent keeps its child foreign keys, so the children point at the leftover. `ensure_declared_foreign_keys`
+  (on-run-end) moves those keys back to the live parent ([#3385](./dbt-foreign-keys-cascade-drop.md#keys-left-on-a-stale-copy-of-the-parent-3385)).
 
 Every other removal is dbt's own.
 

@@ -30,6 +30,21 @@ were asked. Nothing in this repository said where a GPU run may go or who approv
   issue or PR.
 - Recorded outputs and CPU are tried first.
 
+## Free-tier Gemini use is counted apart from spend (#3412)
+
+A Gemini call on a free-tier key is not paid compute, but it is bounded and logged. It is counted in two places, never
+added to dollars:
+
+- **Dollars.** A call on a key tagged `GEMINI_KEY_TIER_n=free` has `billed_usd` 0 and a `list_usd` (what it would cost at
+  list price). A paid or untagged key bills its list price. `--cap-usd` on the meeting-read batch counts `billed_usd`
+  only, and `python -m llm.usage.report` shows billed, list and free calls side by side.
+- **Requests.** `--cap-free-requests` bounds the requests a batch sends on free keys (default: the free tier's daily
+  limit). When a free key's daily quota is used the batch moves to the next free key, and with none left stops until
+  midnight Pacific. It goes on with a paid key only when run with `--allow-paid-keys`, which, like any paid read, is the
+  owner's call for that run.
+
+Details: [Meeting reading tables](meeting-reading-tables.md).
+
 ## Consequences
 
 - Each GPU run waits for the owner's yes, and the owner opens the Colab session.

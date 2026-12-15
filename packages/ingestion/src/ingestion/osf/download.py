@@ -37,6 +37,7 @@ from urllib.request import Request, urlopen
 from core_lib.http import BaseAsyncClient, HttpClientConfig
 from core_lib.logging import setup_logging
 from loguru import logger
+from core_lib.http import USER_AGENT as SHARED_USER_AGENT
 
 
 # OSF web host (zip download links and HTML pages live here / on
@@ -58,7 +59,7 @@ class OsfClient(BaseAsyncClient):
                 source="osf",
                 timeout_s=DOWNLOAD_TIMEOUT_S,
                 rate_limit_per_sec=None,
-                default_headers={"User-Agent": "open-navigator (osf downloader)"},
+                default_headers={"User-Agent": SHARED_USER_AGENT},
             )
         )
 
@@ -160,7 +161,7 @@ def _fetch_text(url: str, timeout_s: int = 60) -> tuple[str, str | None]:
     """
     Fetch a URL and return (text, content_type). Uses stdlib to avoid extra deps.
     """
-    req = Request(url, headers={"User-Agent": "open-navigator (osf downloader)"})
+    req = Request(url, headers={"User-Agent": SHARED_USER_AGENT})
     with urlopen(req, timeout=timeout_s) as resp:
         ct = resp.headers.get("Content-Type")
         data = resp.read()
@@ -173,7 +174,7 @@ def _fetch_json(url: str, timeout_s: int = 60) -> dict:
     req = Request(
         url,
         headers={
-            "User-Agent": "open-navigator (osf downloader)",
+            "User-Agent": SHARED_USER_AGENT,
             "Accept": "application/vnd.api+json",
         },
     )

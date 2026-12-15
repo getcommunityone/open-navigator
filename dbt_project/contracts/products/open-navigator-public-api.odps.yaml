@@ -720,6 +720,11 @@ outputPorts:
   contractId: open-navigator-public-meeting_reading_turn
   type: table
   description: The speaker-turn transcript of a meeting Pass 2 read, for the meeting page (#3090).
+- name: meeting_reading_mention
+  version: 1.0.0
+  contractId: open-navigator-public-meeting_reading_mention
+  type: table
+  description: 'What each turn of a Pass 2 read meeting mentions (#3264): places, roads and addresses, named features, organizations and businesses, projects, roster officials and people, found by code (llm.mentions.extract, no model call).'
 - name: topic_place_reading
   version: 1.0.0
   contractId: open-navigator-public-topic_place_reading
@@ -730,6 +735,26 @@ outputPorts:
   contractId: open-navigator-public-topic_question
   type: table
   description: The sub-questions the Claude meeting read asks for each Tier 1 topic (#3077), one row per (topic_id, proposition_slug), from the pass2_question seed (generated from the Pass 2 registry).
+- name: topic_question_reason
+  version: 1.0.0
+  contractId: open-navigator-public-topic_question_reason
+  type: table
+  description: The reasons a resident can give for or against a topic question (#3566), one row per (proposition_slug, side, reason_slug), from the hand-edited question_reason seed.
+- name: meeting_reading_side_reason
+  version: 1.0.0
+  contractId: open-navigator-public-meeting_reading_side_reason
+  type: table
+  description: 'Why a public speaker was for or against a topic question (#3566): one row per (meeting_reading_side_id, reason_rank), at most 2 ranks, from the side''s latest text-only tag.'
+- name: topic_place_reason
+  version: 1.0.0
+  contractId: open-navigator-public-topic_place_reason
+  type: table
+  description: 'Why residents were for or against a topic question, per place (#3566): one row per (proposition_slug, place_level, place_key, side, voice, reason_key), with plain counts of speakers and meetings and one served example quote per reason.'
+- name: topic_place_reason_person
+  version: 1.0.0
+  contractId: open-navigator-public-topic_place_reason_person
+  type: table
+  description: 'The people behind each For / Against card (#3595): one row per (topic_place_reason_id, video_id, speaker_label), only listed reasons.'
 - name: meeting_video_kind
   version: 1.0.0
   contractId: open-navigator-public-meeting_video_kind
@@ -819,7 +844,7 @@ outputPorts:
   version: 1.0.0
   contractId: open-navigator-public-survey_area_estimate
   type: table
-  description: 'One row per survey measure x area (#3112): the published figure for a state or county, matched to its jurisdictions row on FIPS.'
+  description: 'One row per survey measure x area (#3112; state opinion polls #3444, where value_pct is the share opposed and the poll columns carry its wording and source): the published figure for a state or county, matched to its jurisdictions row on FIPS.'
 - name: topic_heat_year
   version: 1.0.0
   contractId: open-navigator-public-topic_heat_year
@@ -865,3 +890,13 @@ outputPorts:
   contractId: open-navigator-public-news_story
   type: table
   description: The news stories the "In the news" block may show (#1834), one row per story and curated topic, de-duplicated on topic, publisher and normalised headline.
+- name: weekly_edition
+  version: 1.0.0
+  contractId: open-navigator-public-weekly_edition
+  type: table
+  description: '"This week in <place>": one edition per government per week.'
+- name: weekly_edition_item
+  version: 1.0.0
+  contractId: open-navigator-public-weekly_edition_item
+  type: table
+  description: One row per line of a weekly edition.

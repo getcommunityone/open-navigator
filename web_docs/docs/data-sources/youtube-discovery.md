@@ -48,6 +48,33 @@ video under whichever town it was refreshing, and its upsert overwrote `jurisdic
   - Three channels got a channel-wide default because the whole channel was filed under the wrong place: `Union` → Carroll County, MD (plus per-video rows to the eight towns it names), `Clayton` → Clayton County, GA, and `hptv15` → Highland Park, NJ.
   - Four non-government channels are served with no place (empty default).
   - Angels Camp's videos were false alarms and stay where they are; AbingtonTownship's channel link still needs checking.
+- **Checked against Open Publica (#3001, 2026-12-12).** Open Publica names the government for 1,032 of our videos, and
+  our place agreed on 763. The seed now has channel-wide defaults for 16 city channels whose videos had no place or an
+  old or wrong id: Tuscaloosa (`municipality_0177256`), Mobile (some filed under Bay Minette or Mobile County),
+  Mount Pleasant SC (filed under Mount Pleasant, AR), Cleveland, Jersey City, Norman, Las Vegas, St. Louis, Peoria,
+  Fremont NE, Minneapolis, Milwaukie, Saginaw, Providence, Hartford and Greensboro. It also has per-video rows for two
+  shared channels:
+  - **Omaha and Douglas County:** a title naming the city goes to Omaha. A title naming the county board or one of its
+    committees goes to Douglas County. An untitled video, or one naming neither, gets no place; these were filed under
+    the village of Douglas.
+  - **Town Meeting TV, Chittenden County, VT:** each video goes to the town its title names. Community programmes
+    naming no town, which had been filed under Essex County (a county these towns aren't in), get no place.
+
+  After the repair, all 1,032 agree.
+- **A school district's channel under its city (#3379, 2026-12-12).** All 149 videos filed under the
+  City of Dallas came from Dallas ISD's own channel (`UC7N0A6yCMQN-wdAFGSShNZA`, school board and ISD
+  commission meetings). A channel-wide default now files them under
+  `dallas_independent_school_district_4816230`.
+- **The review wins in `event_documents` too (#3381, 2026-12-12).** A transcript took its event's place first,
+  and a LocalView event keeps LocalView's place, the one the review moved the video away from. 6,216 served
+  transcripts showed the old place, including 47 of the Dallas ISD ones. `int_event_documents__source` now
+  takes the override's place ahead of the event's. The repair's step 7 patches every transcript of an
+  overridden video, not only those with no event, so the fix lands without the 35-minute rebuild. The test
+  `assert_event_documents_follow_youtube_override` fails on any transcript off its reviewed place.
+- **And in `event` (#3387, 2026-12-12).** The same rule holds for the meetings in `public.event`, which event
+  search and stats read. A LocalView meeting of an overridden video (`datasource_id` = video id) takes the reviewed
+  jurisdiction, name, type, state and city. 11,398 events changed government. The repair has a step 6b that patches
+  them in place, and `assert_event_follows_youtube_override` guards it.
 - **Another state's government under a same-named Alabama place (#3008, 2026-12-12).** The Alabama data center
   readings found channels of same-named counties in other states filed under Alabama. The seed now files them under
   their real county: Jackson County, Michigan (the #526 row had the county right and the state wrong), Montgomery

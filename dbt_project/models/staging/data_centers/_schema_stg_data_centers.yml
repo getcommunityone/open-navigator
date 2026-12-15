@@ -132,6 +132,15 @@ models:
       - name: transcript_source
         description: "Where the transcript came from (lower-cased)."
 
+  - name: stg_data_center_site_address
+    description: "The nearest street address of a data center site with no address of its own (#3482); one row per site, found addresses only."
+    columns:
+      - name: data_center_site_id
+        tests: [unique, not_null]
+      - name: address_source
+        tests:
+          - accepted_values:
+              values: ['usa_structures_building', 'nominatim_reverse']
   - name: stg_usa_structure
     description: "USA Structures building outlines near data center sites (#2557), typed; one row per building UUID."
     columns:

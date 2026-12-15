@@ -626,3 +626,14 @@ never at an abbreviation, an initial or a decimal ("St. Louis", "U.S.", "1.5"); 
 text. The popover is drawn at the top of the page (a portal) with fixed coordinates taken from the "i", so no part of
 the page can cover it. It opens below the "i", or above when there is no room below, stays inside the window, and
 follows the "i" on scroll and resize.
+
+### The topic's phrases (#1776)
+
+A curated topic counts a meeting when its transcript uses one of the topic's phrases (`civicsearch_topic.keyword_stats`,
+matched by `int_topic_phrase`, one hit links it). So the count is a count of exact phrases: a meeting about a dangerous
+crossing that never says "pedestrian safety" isn't counted. The "i" says so and lists them: "A meeting counts when its
+transcript uses one of these phrases: “traffic safety”, “speed limit” … or “vision zero”." The sentence goes in the
+volume, state-ranking and rising captions, before the coverage sentence. `GET /api/topics/{topic}/caption-facts` sends
+the list as `phrases`. It is null for data centers, which count `data_center_meeting_mention` instead, for CivicSearch
+themes and for an older API, and then the "i" keeps its general wording ("transcripts that name it"). Which phrases a
+topic should have is an editorial choice: each added phrase finds more meetings and more false matches.

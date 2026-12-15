@@ -40,6 +40,7 @@ from typing import Any
 from loguru import logger
 
 from core_lib.paths import repo_root
+from core_lib.http import USER_AGENT  # the one open-navigator identity (#3561)
 
 try:
     from playwright.async_api import async_playwright
@@ -98,7 +99,20 @@ def _resolve_cell(raw: Any, col_idx: int, value_dicts: dict[str, list[Any]],
 
 
 def _column_dict_keys(ds: dict[str, Any], n_cols: int) -> list[str | None]:
+    """Which ValueDict each column reads.
+
+    #3320: the schema (``S`` on the first row) names each column's dictionary (``DN``). A numeric column has none, so
+    every later column's dictionary is shifted by one from its position: column 10 reads ``D9``, not ``D10``. Guessing
+    ``D{i}`` put the Pass/Fail dictionary in the ballot label. ``D{i}`` is kept only when no schema is sent.
+    """
     value_dicts = ds.get("ValueDicts") or {}
+    for ph in ds.get("PH", []) or []:
+        for dm_key, dm_rows in ph.items():
+            if dm_key.startswith("DM") and dm_rows and dm_rows[0].get("S"):
+                schema = dm_rows[0]["S"]
+                keys = [col.get("DN") for col in schema][:n_cols]
+                keys += [None] * (n_cols - len(keys))
+                return [k if k in value_dicts else None for k in keys]
     keys = [f"D{i}" for i in range(n_cols)]
     return [k if k in value_dicts else None for k in keys]
 
@@ -335,7 +349,7 @@ async def _capture_and_download(
 ) -> tuple[list[str], list[list[Any]]]:
     async with async_playwright() as pw:
         browser = await pw.chromium.launch(headless=headless)
-        context = await browser.new_context(viewport={"width": 1600, "height": 1200})
+        context = await browser.new_context(viewport={"width": 1600, "height": 1200}, user_agent=USER_AGENT)
         page = await context.new_page()
 
         # Patch: _wait_for_table_request uses page.goto internally — refactor
@@ -388,11 +402,15 @@ def _merge_table_parses(raw_dir: Path) -> tuple[list[str], list[list[Any]]]:
         if not parsed:
             continue
         cols, rows = parsed
-        if len(cols) > len(columns):
-            columns = cols
+        # #3320: pages don't all list the columns in the same order (ID is 5th on one, 10th on another), so rows are
+        # matched by column name, never by position.
+        for c in cols:
+            if c not in columns:
+                columns.append(c)
         for row in rows:
-            merged[tuple("" if v is None else str(v) for v in row)] = row
-    return columns, list(merged.values())
+            named = dict(zip(cols, row))
+            merged[tuple(sorted((k, "" if v is None else str(v)) for k, v in named.items()))] = named
+    return columns, [[named.get(c) for c in columns] for named in merged.values()]
 
 
 def _write_csv(columns: list[str], rows: list[list[Any]], csv_path: Path) -> None:

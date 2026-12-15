@@ -114,11 +114,13 @@ and Neon's Free plan suspends the database once a month's network transfer is us
 for a few minutes ([#2383](https://github.com/getcommunityone/open-navigator/issues/2383),
 `core_lib.http.response_cache`):
 
-- **What is cached:** a `GET` on a public data route (`/api/topics`, `/api/browse`, `/api/data-centers`, `/api/stance`,
-  trending, rankings, news, lenses, money flow, short-term rentals) with no `Authorization` header, answered `200` with
-  JSON, no `Set-Cookie`, and a body of 4 MB or less. The key is the path and the query string, with its parameters sorted.
-- **Never cached:** sign-in, addresses, geocode, search, chat, contact, batch jobs, admin, and anything sent with a token.
-  A looked-up address is never stored ([privacy rules](privacy-and-data-ethics.md)).
+- **What is cached:** a `GET` on a public data route (the list is below) with no `Authorization` header, answered `200`
+  with JSON, no `Set-Cookie`, and a body of 4 MB or less. The key is the path and the query string, with its parameters
+  sorted.
+- **Never cached:** sign-in, addresses, geocode, search, chat, contact, batch jobs, admin, live vote counts, and anything
+  sent with a token. A looked-up address is never stored ([privacy rules](privacy-and-data-ethics.md)). The stance game (`/api/stance`) is
+  not cached either (#3538): its results carry the reader's own answer (`player_id`) and tallies that change with each
+  answer, and its packs come from memory, so caching saves no database read.
 - **One reader per answer:** when many requests miss the same answer at once, one goes to Neon and the rest wait for
   it, so a burst on a cold page doesn't stampede the database.
 - **Bounded:** at most `API_RESPONSE_CACHE_MAX_MB` of bodies; the least recently used go first.
@@ -127,12 +129,122 @@ for a few minutes ([#2383](https://github.com/getcommunityone/open-navigator/iss
 - **Where it sits:** innermost, inside the rate limiter, so cached answers still count against a client's limit, and CORS
   and gzip are worked out per request. Each worker process keeps its own copy.
 
-Data is at most five minutes behind the database, which only changes at the nightly publish.
+- **Kept until the data changes (#3532):** a worker asks the served data's version (`api.data_version`: a hash of each
+  served table's id and write count, from Postgres's `pg_stat_user_tables`, about 20 ms; a dbt rebuild makes a new table
+  with a new id, so even a rebuild with the same row count changes it). While it answers, an answer is kept for
+  `API_RESPONSE_CACHE_VERSIONED_TTL_S` (6 hours), and every answer is dropped when the version has changed. If the
+  version can't be read, answers keep the plain five minutes. Browsers and CDNs can't see the version, so their header
+  keeps `s-maxage=300`.
+- **When the version is asked (#3538):** only on a miss, just before that request goes to the database anyway, and at
+  most once a minute per worker. A hit never asks it. Lakebase bills for every hour it is awake and sleeps after five
+  minutes with no query; when the hits asked the version, one cached page a minute kept it awake, and a hit on a
+  sleeping database waited through its cold start. Now a site whose answers are all cached makes no database call.
+- **What the version counts (#3538):** the served tables. It leaves out the tables the API writes while it runs that
+  no cached route reads (`api.data_version.RUNTIME_WRITTEN_TABLES`: `user`, whose `last_login` changes on every
+  signed-in request, stance answers, donations, contact forms, follows, claims, alerts and saved feed settings).
+  Counting them dropped the whole cache on every sign-in, so each answer was read from the database again. Two tables
+  the API writes are read by cached routes, so they stay in the hash (`RUNTIME_WRITTEN_SERVED_TABLES`): the
+  meeting-document gap cache, which the Raised Eyebrows lens on `/api/lenses` shows, and the job application links on
+  `/api/data-centers/application-links`, which admins edit. Both change rarely. A left-out table must feed no cached
+  answer, because a hit never checks the version and would serve the old answer for the 6 hours.
+  `tests/test_data_version_3538.py` fails when an ORM model or an `INSERT INTO public.<table>` under `api/` is on
+  neither list, when a cached `GET` route's module reads a left-out table, and when a stance results answer is stored.
+
+A dbt rebuild or a publish shows on a worker at its next miss after the change (a page, state or query string it hasn't
+answered yet), at most a minute after its last check; an answer that is only ever hit can stay up to the 6 hours, or
+until a miss on any key drops the cache. `python -m hosting.warm_api` after a rebuild mostly makes hits, so it doesn't
+by itself clear old answers; restart the API after a publish when a change must show at once. Measured on
+14 Dec 2026 with 4 workers after `python -m hosting.warm_api`: 30 of 32 repeat calls to outcomes, `yoy` and timeline were
+hits in about 0.005 s, where a miss took 1.5 to 4.6 s.
 
 The test, `tests/test_api_response_cache_2383.py`, adds a probe route under `/api/topics` to the real app and puts it
 first in the route list. When a built frontend is present (`api/static/index.html`), the app's last route is the SPA
 catch-all, which answers any unmatched `/api/*` path with 404, so a probe added after it would never be reached
 ([#2883](https://github.com/getcommunityone/open-navigator/issues/2883)).
+
+### Which routes are cached
+
+The allowlist is in `api/main.py` (`response_cache_config`). A route is cached when its path starts with one of the
+prefixes or equals one of the exact paths, and matches none of the exclude patterns
+([#3540](https://github.com/getcommunityone/open-navigator/issues/3540)).
+
+**Prefixes, from #2383:** `/api/topics`, `/api/browse`, `/api/data-centers`, `/api/trending`,
+`/api/trends`, `/api/rankings`, `/api/news`, `/api/lenses`, `/api/money-flow`, `/api/short-term-rentals`.
+
+**Prefixes added in #3540.** A code audit on 14 Dec 2026 read each of these routes, and a second reader checked it. Each
+reads only served tables, and its answer is the same for every visitor until the next publish:
+
+| Prefix | Routes |
+|---|---|
+| `/api/legislation` | the list and `/facets` |
+| `/api/benchmark/` | `/{metric}` |
+| `/api/editions` | the list and `/{jurisdiction_id}/{week_start}` |
+| `/api/officials/` | `/contacts`, `/county-contacts` |
+| `/api/local-finance` | the summary, `/property-tax-rate`, `/sales-tax-rate`, `/combined` |
+| `/api/organizations/` | `/{master_org_id}` and its `/funding` |
+| `/api/coverage/` | `/recorded-meetings` and `/by-state` |
+| `/api/cpi/` | `/annual` |
+| `/api/funding/` | `/grants` |
+| `/api/bills` | the list, `/sessions`, `/map`, `/filter-options`, `/versions`, `/{bill_id}`, `/{bill_uid}/meetings` |
+| `/api/decision/` | `/map`, `/{id}`, `/{id}/related`, `/{id}/thread` (the slash keeps `/api/decisions` out) |
+| `/api/grants/` | `/top`, `/{grant_id}` |
+| `/api/event-bill/` | `/{event_bill_id}` |
+| `/api/job-resources/` | `/points` |
+| `/api/jurisdiction/` | `/{id}/documents`, `/{id}/meeting-documents` (the slash keeps `/api/jurisdiction-mapping/*` and `/api/jurisdictions/*` out) |
+| `/api/meeting/by-video/` | `/{video_id}` |
+| `/api/meetings/bodies` | the list of bodies |
+| `/api/alpr-cameras/states`, `/api/alpr-cameras/counties` | camera counts by state and county |
+| `/api/health/center-` | `/api/health/center-clusters`, `/api/health/center-states` (not `/api/health` or `/api/ready`) |
+| `/api/openpublica/meetings/by-video/` | `/{video_id}` |
+| `/api/jurisdiction-mapping/unmapped`, `/api/jurisdiction-mapping/missing-youtube-channel` | those two reports |
+
+**Exact paths (#3540),** where a prefix would also catch a route that must never be cached:
+
+| Path | Why not a prefix |
+|---|---|
+| `/api/stats` | `/api/stats/search` takes free text |
+| `/api/search/special-district-functions` | `/api/search` and `/api/search/suggest` take free text |
+| `/api/homeless-resources/shelter-points` | `/api/homeless-resources` takes the visitor's latitude and longitude |
+| `/api/policy-question/` | the list only; `/{id}`, `/instances` and `/meetings` depend on today's date |
+
+**Excluded (#3540):** `^/api/stance/packs/[^/]+/(results|choice-results)$`. These are live reader votes and the
+reader's own answers. `/api/stance` is no longer a cached prefix (#3538); the exclude stays as a guard in case it is
+added back.
+
+Not cached yet, from the same audit: meeting detail (`/api/meeting/{id}`) waits on an exclude for
+`/comparison`, which changes when a reader asks for document gaps; people (`/api/person/`) waits until the instance
+serves the `public` schema only, since `gold` holds private persons' contact details; `/api/decisions` waits until a
+database error stops answering an empty `200`. Several routes under today's prefixes depend on today's date or answer
+errors as `200`, which matters once answers are kept until a publish.
+
+`tests/test_response_cache_allowlist_3540.py` walks the real app's routes. It fails if any `GET` route the audit marked
+never-cache (sign-in, admin, search, addresses, live votes and so on) matches the allowlist, if an entry added in #3540
+catches a route the audit marked short-lived, or if an added entry matches no real route.
+
+### Which browser calls carry the sign-in token
+
+The cache skips any request with an `Authorization` header, so the web app sends the token only to routes that read the
+user ([#3542](https://github.com/getcommunityone/open-navigator/issues/3542)). A signed-in reader's other calls are the
+same as a guest's and share the cached answers.
+
+- **The rule:** `needsAuth(path)` in `web_app/src/lib/api.ts`. The shared `api` client adds `Authorization: Bearer`
+  only when it says yes, and never to another host. The list, `AUTH_PATH_PREFIXES`, matches whole path segments under
+  `/api`: `/auth`, `/feed`, `/social`, `/alerts`, `/people/claim`, `/admin`, `/chat`, `/batch-jobs`, `/deployments`,
+  `/data-requests`, `/donations` and `/contact`. They cover every route in `api/` with a `get_current_user`,
+  `require_auth` or `require_admin` dependency, and the meeting chat, which reads the token itself. `/donations` and
+  `/contact` read no user today; they stay on the list from the issue and are never cached anyway.
+- **A new route that reads the user** adds its prefix to that list in the same pull request. Without it the route gets
+  no token and answers as a guest, or with `401`. `web_app/src/lib/needsAuth.test.ts` holds the list.
+- **Direct `fetch` calls** that set the header themselves (`authHeaders()` for batch jobs and deployments, the profile
+  save, the meeting chat) go only to routes on the list.
+- **A `401`** signs the reader out only when the call carried the token.
+- **The signed-in user:** `/api/auth/me` is kept in `sessionStorage` for up to an hour, tied to the token
+  (`web_app/src/lib/authUserCache.ts`), and dropped on sign-in, sign-out and a `401`. A page that changes the profile
+  calls `refreshUser()`, which always asks the API.
+- **React Query defaults** (`web_app/src/main.tsx`): an answer stays fresh for 60 minutes and is kept for 120, with no
+  refetch on window focus or reconnect. Public data changes only when a rebuild is published.
+- **Admin polls** (deployments, data sources, website lookup, Facebook meetings) run only while a job is live and never
+  in a background tab.
 
 ## Settings
 
@@ -149,9 +261,12 @@ All are environment variables. `API_` is the web API; the MCP server reads the s
 | `API_IP_ALLOWLIST` | loopback | IPs/CIDRs never limited |
 | `API_TRUSTED_PROXIES` | loopback | peers whose `X-Forwarded-For` is believed |
 | `API_RESPONSE_CACHE_ENABLED` | `true` | turns the response cache off with `false` |
-| `API_RESPONSE_CACHE_TTL_S` | `300` | seconds a cached answer is kept |
+| `API_RESPONSE_CACHE_TTL_S` | `300` | seconds a cached answer is kept while the data version is unknown |
+| `API_RESPONSE_CACHE_VERSIONED_TTL_S` | `21600` | seconds a cached answer is kept while the data version is known (#3532) |
 | `API_RESPONSE_CACHE_MAX_MB` | `128` | memory for cached bodies, per worker |
 | `API_RESPONSE_CACHE_PREFIXES` | public data routes | comma separated path prefixes; replaces the built-in list |
+| `API_RESPONSE_CACHE_EXACT` | the exact paths above | comma separated exact paths; replaces the built-in list (#3540) |
+| `API_RESPONSE_CACHE_EXCLUDE` | the stance results pattern | comma separated regexes searched against the path; added to the built-in list, never replacing it. A bad regex turns the cache off (#3540) |
 | `API_LOG_CLIENT_IP` | `masked` | `masked`, `full` or `off` |
 
 The API limits are kept in memory in each process. The Space runs one API process, so that is exact; with more

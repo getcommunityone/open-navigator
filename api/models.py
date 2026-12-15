@@ -129,7 +129,7 @@ class ContactSubmission(Base):
 # ============================================================================
 
 class SocialFollow(Base):
-    """A user following another entity (user, organization, or tag).
+    """A user following another entity (user, organization, tag, place, leader or topic).
 
     Consolidates the former user_follows / contact_official_follows /
     organization_follows / cause_follows tables into one polymorphic table.
@@ -139,7 +139,9 @@ class SocialFollow(Base):
     Two target-key columns coexist because targets are keyed differently:
       - integer-keyed targets ('user') use ``target_id``.
       - text-keyed targets use ``target_uid``: 'organization' =
-        mdm_organization.master_org_id, 'tag' = tag.tag_id.
+        mdm_organization.master_org_id, 'tag' = tag.tag_id, and (#3569,
+        api/routes/follows.py) 'place' = jurisdictions.jurisdiction_id,
+        'leader' = person_government.person_id, 'topic' = curated topic slug.
     Exactly one of the two is set per row; uniqueness is enforced by the two
     partial indexes below.
     """
@@ -152,12 +154,13 @@ class SocialFollow(Base):
     )
 
     # Allowed target_type values. target_id keys user; target_uid keys
-    # organization (mdm_organization.master_org_id) and tag (tag.tag_id).
-    # The database CHECK social_follows_target_type_check allows these plus
-    # 'official' (migration 117, #1629; 085's CHECK had no 'tag', so every tag
-    # follow was rejected). See web_docs/docs/development/social-follows.md.
-    TARGET_TYPES = ("user", "organization", "tag")
-    UID_TARGET_TYPES = ("organization", "tag")
+    # organization (mdm_organization.master_org_id), tag (tag.tag_id), and
+    # place / leader / topic (migration 118, #3569). The database CHECK
+    # social_follows_target_type_check allows these plus 'official' (117
+    # added 'tag', #1629; 118 added the three follow targets).
+    # See web_docs/docs/development/social-follows.md.
+    TARGET_TYPES = ("user", "organization", "tag", "place", "leader", "topic")
+    UID_TARGET_TYPES = ("organization", "tag", "place", "leader", "topic")
 
     id = Column(Integer, primary_key=True, index=True)
     follower_id = Column(Integer, ForeignKey('user.user_id', ondelete='CASCADE'), nullable=False, index=True)

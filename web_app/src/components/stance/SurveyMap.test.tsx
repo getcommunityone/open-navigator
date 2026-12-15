@@ -1,9 +1,10 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { SurveyMapFrame } from './SurveyMap'
-import { SURVEY_NO_ESTIMATE, SURVEY_RAMP, areaReadout, formatPeriod, surveyFill, surveyHowText, surveyTitle } from './surveyMap'
+import { SURVEY_NO_ESTIMATE, SURVEY_OPPOSE_RAMP, SURVEY_RAMP, areaReadout, surveyRampFor, formatPeriod, surveyFill, surveyHowText, surveyTitle } from './surveyMap'
 import type { Feat } from '../../lib/dotMatrix'
 import type { SurveyArea, SurveyMeasure, TopicSurveyMap } from '../../api/topics'
+import { BOX_COLORS } from '../home/storyColors'
 
 // Fixtures live in this test only: they are never served.
 const measure = (o: Partial<SurveyMeasure> = {}): SurveyMeasure => ({
@@ -108,5 +109,41 @@ describe('survey helpers', () => {
   it('explains a Connecticut county with no estimate: the survey reports planning regions', () => {
     expect(areaReadout(null, 'Hartford', '09003')).toBe('Hartford: Not available: Connecticut reports by planning region since 2022')
     expect(areaReadout(null, 'Autauga', '01001')).toBe('Autauga: no survey estimate')
+  })
+})
+
+describe('state opinion polls (#3444)', () => {
+  const pollMeasure = measure({ kind: 'opinion', area_level: 'state', is_modelled: false, measure_label: 'Voters opposed to a data center in their community' })
+  const poll = (fips: string, code: string, st: string, v: number): SurveyArea => ({
+    jurisdiction_id: `j-${fips}`, fips_code: fips, state_code: code, state: st, county_name: null, value_pct: v, ci_low: null, ci_high: null,
+    sample_size: 500, pollster: 'Test Poll', question_text: 'Test question?', population: 'registered voters',
+    field_start: '2026-06-05', field_end: '2026-06-12', favor_label: 'Favor', favor_pct: 20, unsure_pct: 10, poll_url: 'https://example.org/poll',
+  })
+  const rows = [poll('01', 'AL', 'Alabama', 70), poll('02', 'AK', 'Alaska', 40)]
+
+  it('counts the states where most of those polled oppose, instead of ranking polls that asked different questions', () => {
+    expect(surveyTitle(pollMeasure, rows, null)).toBe('Voters opposed to a data center in their community: a majority in 1 of the 2 states with a poll')
+    expect(surveyTitle(pollMeasure, [rows[0]!], 'Alabama')).toBe('70% in Alabama: voters opposed to a data center in their community')
+  })
+
+  it('reads out each state poll with its own shares, pollster, dates, sample and exact question', () => {
+    expect(areaReadout(rows[0]!, 'Alabama')).toBe(
+      'Alabama: 70% oppose, 20% favor, 10% unsure. Test Poll, Jun 5 to Jun 12, 2026, 500 registered voters. Asked: “Test question?”',
+    )
+  })
+
+  it('says no state poll found for the plain states', () => {
+    const html = renderToStaticMarkup(<SurveyMapFrame data={data(pollMeasure, rows)} stateCode={null} feats={[sq('01', 0), sq('02', 10), sq('04', 20)]} />)
+    expect(html).toContain('No state poll found')
+  })
+
+  it('shades the share opposed in the site red, light to dark, on the map and in the key (#3457)', () => {
+    const html = renderToStaticMarkup(<SurveyMapFrame data={data(pollMeasure, rows)} stateCode={null} feats={[sq('01', 0), sq('02', 10), sq('04', 20)]} />)
+    expect(html).toContain(`fill="${SURVEY_OPPOSE_RAMP[0]}"`)
+    expect(html).toContain(`fill="${SURVEY_OPPOSE_RAMP[SURVEY_OPPOSE_RAMP.length - 1]}"`)
+    for (const c of SURVEY_RAMP) expect(html).not.toContain(`fill="${c}"`)
+    expect(SURVEY_OPPOSE_RAMP[SURVEY_OPPOSE_RAMP.length - 1]).toBe(BOX_COLORS.against.toUpperCase())
+    expect(surveyRampFor(pollMeasure)).toBe(SURVEY_OPPOSE_RAMP)
+    expect(surveyRampFor(measure())).toBe(SURVEY_RAMP)
   })
 })

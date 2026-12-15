@@ -27,9 +27,15 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+import httpx
 from loguru import logger
 
-from scrapers.suiteone.portal import MeetingDoc, scrape_portal, scrape_portal_history
+from scrapers.suiteone.portal import (
+    MeetingDoc,
+    PortalUnavailableError,
+    scrape_portal,
+    scrape_portal_history,
+)
 
 _TABLE = "bronze.bronze_events_meetings_municipalities_scraped"
 
@@ -155,12 +161,24 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dry-run", action="store_true", help="parse + summarize, no DB write")
     args = parser.parse_args(argv)
 
-    if args.include_older:
-        docs = scrape_portal_history(args.portal_url, since_year=args.since_year)
-    else:
-        if args.since_year is not None:
-            logger.warning("--since-year is ignored without --include-older")
-        docs = scrape_portal(args.portal_url)
+    try:
+        if args.include_older:
+            docs = scrape_portal_history(args.portal_url, since_year=args.since_year)
+        else:
+            if args.since_year is not None:
+                logger.warning("--since-year is ignored without --include-older")
+            docs = scrape_portal(args.portal_url)
+    except PortalUnavailableError as exc:
+        logger.error("{}", exc)
+        return 2
+    except httpx.HTTPStatusError as exc:
+        # A retired portal can also answer 5xx on its own host (Tuscaloosa, 12 Dec 2026).
+        logger.error(
+            "SuiteOne portal {} answered HTTP {}; it may be retired or down. "
+            "Check the government's current agenda source.",
+            args.portal_url, exc.response.status_code,
+        )
+        return 2
     if not docs:
         logger.warning("No agenda/minutes documents parsed — nothing to load.")
         return 1

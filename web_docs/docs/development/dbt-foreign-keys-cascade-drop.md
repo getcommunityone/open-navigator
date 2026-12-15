@@ -46,6 +46,41 @@ A key that already exists on the same child columns and the same parent is left 
 Postgres refuses the key if two rows share one, so it cannot attach a wrong key silently. Run it with
 `dbt run-operation ensure_gold_primary_keys --args '{dry_run: false}'`.
 
+## Keys left on a stale copy of the parent (#3385)
+
+The CASCADE is not the only way a key goes missing. When a parent's old table is still locked after a rebuild,
+`drop_backup_no_wait` renames it to `<parent>__dbt_old_<timestamp>` instead of dropping it
+([Non-blocking table rebuilds](./non-blocking-table-rebuilds.md)). A foreign key follows its table through a rename,
+so every child key now points at the stale copy, and the live parent has none. On the next run the macro tried to add
+`<child>_<cols>_fkey` against the live parent and Postgres refused it on the name:
+`constraint "topic_organization_count_topic_id_fkey" for relation "topic_organization_count" already exists`. The
+`on-run-end` hook failed, dbt exited with an error even though every model built, and `publish_public_serving` (the
+next hook) did not run. On 2026-12-14, 19 `gold` tables had a `topic_id` key on
+`civicsearch_topic__dbt_old_20261212083517`.
+
+Before it adds a key, the macro now looks on the child for stale keys:
+
+- a key with the name it is about to add, pointing anywhere else; or
+- a key on the same columns that points at a `<parent>__dbt_*` copy in the parent's schema.
+
+It drops those keys and adds the key against the live parent in one `ALTER TABLE ... DROP CONSTRAINT IF EXISTS ...,
+ADD CONSTRAINT ...`, so the child is never left without its key, and logs `~ repointed <child>(<cols>) -> <parent>
+(was <old key>)`. Only constraints are dropped, never rows or tables. The dry run reports the repoints too. The
+`__dbt_old_*` tables themselves stay for the owner to remove, because deleting warehouse tables waits on the owner
+(AGENTS.md).
+
+This query should return no rows for a `gold` table after a run. Rows whose child is itself a `__dbt_old_*` copy go
+when the owner drops those copies:
+
+```sql
+select conrelid::regclass as child, conname, confrelid::regclass as parent
+from pg_constraint
+where contype = 'f'
+  and connamespace = 'gold'::regnamespace
+  and (confrelid::regclass::text ~ '__dbt_(old|backup)' or conrelid::regclass::text ~ '__dbt_(old|backup)')
+order by 1, 2;
+```
+
 ## Audit query
 
 After a `dbt run`, this should return no rows for keys declared in dbt. Compare it with the models that declare a

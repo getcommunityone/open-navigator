@@ -14,6 +14,7 @@ import {
   sideWordsOf,
   nationalSidesKpi,
   sidesKpi,
+  sidedQuestions,
   withoutJevReadings,
 } from './questionReads'
 import type { TopicCaptionFacts } from '../../api/topics'
@@ -172,7 +173,7 @@ describe('the plain words', () => {
   it('headlines real disagreement in the question\'s own words, both-side meetings counted (#3346)', () => {
     const c = counts({ meetings_read: 30, public_against: 5, public_for: 1, public_both: 3 })
     expect(readsHeadline({ place: 'Alabama', subject: 'data centers', counts: c, comparable: true, questionLabel: 'Allow it at this site', sideWords: { for: 'Wants it here', against: 'Not here' } })).toBe(
-      'Alabama was divided on whether to allow it at this site: 5 meetings Not here, 3 both, 1 Wants it here.',
+      'Alabama was divided on whether to allow it at this site: 5 meetings not here, 3 both, 1 want it here.',
     )
     // exactly 20% (2 of 10) is real disagreement
     expect(readsHeadline({ place: 'Alabama', subject: 'x', counts: counts({ meetings_read: 30, public_against: 8, public_for: 2 }), comparable: true })).toBe('Alabama was divided on this question: 8 meetings against it, 2 for it.')
@@ -182,7 +183,7 @@ describe('the plain words', () => {
 
   it('puts the counts and the 20% line behind the info text', () => {
     const b = readsBasis({ place: 'Alabama', subject: 'data centers', counts: counts({ meetings_read: 20, public_for: 15 }), comparable: true, sideWords: { for: 'Wants it here', against: 'Not here' } })
-    expect(b).toContain('15 meetings Wants it here')
+    expect(b).toContain('15 meetings want it here')
     expect(b).toContain('under 20%')
   })
 
@@ -331,5 +332,27 @@ describe('the left column sides row (#3179)', () => {
     const rs = sidesKpi({ place: 'Testland', counts: national.totals, comparable: true, restrict: true })!
     expect(rs.forColor).toBe(readingColor('for', false, true))
     expect(rs.forColor).toBe(plain.againstColor)
+  })
+})
+
+describe('the Question menu lists only questions residents took a side on (#3400)', () => {
+  const qs = [{ slug: 'a' }, { slug: 'b' }, { slug: 'c' }]
+  it('drops the questions with no resident side in scope', () => {
+    expect(sidedQuestions(qs, { a: 3, b: 0, c: 1 }).map((q) => q.slug)).toEqual(['a', 'c'])
+  })
+  it('hides the menu when none has a side', () => {
+    expect(sidedQuestions(qs, { a: 0, b: 0, c: 0 })).toEqual([])
+    expect(sidedQuestions(qs, { a: 0, b: 0, c: 0 }, 'b')).toEqual([])
+  })
+  it('keeps an asked question whose link must stay valid', () => {
+    expect(sidedQuestions(qs, { a: 3, b: 0, c: 0 }, 'b').map((q) => q.slug)).toEqual(['a', 'b'])
+  })
+  it('falls back to every question from an API without the field', () => {
+    expect(sidedQuestions(qs, undefined)).toHaveLength(3)
+  })
+  it('flags a read place where no side was taken', () => {
+    expect(sidesKpi({ place: 'T', counts: { meetings_read: 4 }, comparable: true, restrict: false })?.noSide).toBe(true)
+    expect(sidesKpi({ place: 'T', counts: { meetings_read: 4, public_for: 1 }, comparable: true, restrict: false })?.noSide).toBeUndefined()
+    expect(sidesKpi({ place: 'T', counts: { meetings_read: 0 }, comparable: true, restrict: false })?.noSide).toBeUndefined()
   })
 })

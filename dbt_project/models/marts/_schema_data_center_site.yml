@@ -59,7 +59,7 @@ models:
         description: "The broader project the site belongs to, if any."
         data_type: text
       - name: address
-        description: "Street address from public records, as Epoch AI gives it."
+        description: "Street address: Epoch AI's own, else (#3482) the nearest street address looked up once from the site's point (address_approximate = true)."
         data_type: text
       - name: country
         description: "Country, as Epoch AI gives it."
@@ -153,3 +153,12 @@ models:
       - name: coordinate_precision
         description: "How exact the point is, in the registry's word (for example 'approximate'); null for Epoch rows and when not given."
         data_type: text
+      - name: address_approximate
+        description: "#3482: false for a source's own address; true for the nearest street address looked up once from the site's point (shown as \"Near ...\"); null with no address."
+        data_type: boolean
+      - name: address_source
+        description: "#3482: where the address came from: source (the dataset's own), usa_structures_building (the matched building's own address, USA Structures, CC BY 4.0) or nominatim_reverse (street and town only, © OpenStreetMap contributors, ODbL); null with no address."
+        data_type: text
+        data_tests:
+          - accepted_values:
+              values: ['source', 'usa_structures_building', 'nominatim_reverse']

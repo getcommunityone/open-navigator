@@ -161,21 +161,35 @@ Expected: `Time: 0.0XX s` (under 100ms)
 
 ## Monitoring
 
-**Uptime checks: watch `/api/ready`, not `/api/health`** ([#2378](https://github.com/getcommunityone/open-navigator/issues/2378)).
-`/api/health` only says the API process is up; it never touches the database. On 7 Dec 2026 it stayed green while every
-data route returned 503 or 500 ([#2371](https://github.com/getcommunityone/open-navigator/issues/2371)). `/api/ready` runs
-`SELECT 1` on the serving pool, with a timeout of `READY_DB_TIMEOUT_SECONDS` (default 3):
+**Uptime checks: watch `/api/health`** ([#3539](https://github.com/getcommunityone/open-navigator/issues/3539)). It
+never touches the database, so a monitor polling it never wakes a sleeping Lakebase, which bills per awake hour. Point
+the platform's restart probe at it too, so containers aren't recycled during a database outage.
 
-- `200 {"status": "ready", "database": "ok", "timestamp": "…"}` when Neon answers;
+**`/api/ready` says whether the serving database answers** ([#2378](https://github.com/getcommunityone/open-navigator/issues/2378)).
+`/api/health` alone stayed green on 7 Dec 2026 while every data route returned 503 or 500
+([#2371](https://github.com/getcommunityone/open-navigator/issues/2371)). Use `/api/ready` for a deploy check or an
+occasional manual look, not a frequent poll:
+
+- If a real query on the serving pool succeeded within `READY_RECENT_QUERY_SECONDS` (default 60) and no connection
+  failure came after it, that answers, and no connection is opened.
+- Otherwise it runs `SELECT 1` on the serving pool, with a timeout of `READY_DB_TIMEOUT_SECONDS` (default 3). Set
+  `READY_RECENT_QUERY_SECONDS=0` to probe every time.
+- `200 {"status": "ready", "database": "ok", "timestamp": "…"}` when the database answers;
 - `503 {"status": "not_ready", "database": "unavailable", "timestamp": "…"}` when the pool can't connect, the query fails or it
   times out. The cause goes to the API log only, never into the response.
+
+**Nothing else wakes the database without a visitor** (#3539):
+
+- The startup row counts (jurisdictions, causes, events by state, nonprofits, officials) run only when
+  `STARTUP_DB_REPORT=1`. They only go to the log.
+- `init_db` (the auth tables) runs once at boot, from the API's startup hook before uvicorn serves. The Space's
+  `start.sh` no longer runs a second one.
+- A signed-in request refreshes `user.last_login` at most once a day. Sign-in itself always stamps it.
+- `GET /api/batch-jobs/stream`, which queries every 1 to 3 seconds while open, is admin-only.
 
 **Network transfer is the Free plan limit that bites.** Every byte the API reads out of Neon counts against 5 GB a
 month. The API's response cache keeps repeat answers off Neon; see
 [Rate limits and the response cache](../development/rate-limits.md#the-response-cache).
-
-Point the platform's restart probe at `/api/health`, so containers aren't recycled during a database outage, and point
-alerting at `/api/ready`.
 
 **Neon Dashboard:**
 - https://console.neon.tech/app/projects

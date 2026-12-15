@@ -41,6 +41,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable
 
+from core_lib.http import USER_AGENT as SHARED_USER_AGENT
 from loguru import logger
 
 # Output root: data/cache/wikipedia at the repo root, overridable via env / CLI.
@@ -233,10 +234,7 @@ async def _render_one(
     pdf_path.parent.mkdir(parents=True, exist_ok=True)
     context = await browser.new_context(
         ignore_https_errors=True,
-        user_agent=(
-            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
-            "Chrome/124.0.0.0 Safari/537.36 OpenNavigatorBot/1.0"
-        ),
+        user_agent=SHARED_USER_AGENT,  # a headless browser names open-navigator (AGENTS.md, #3455; #3561)
     )
     page = await context.new_page()
     try:

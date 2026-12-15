@@ -11,6 +11,9 @@ Pass 2 (`python -m llm.gemini.audio_extract analyze`, #3042; its sides are re-re
 home maps and topic pages can use them. Plan: [topic sentiment and diarization](topic-sentiment-diarization-plan.md)
 section 7.
 
+The cheap text read of every other meeting (summary, decisions, topics, and up to two for and two against statements per
+question, on Claude Haiku from the transcripts we already hold) is the [meeting digest](meeting-digest.md) (#3556).
+
 ## Load
 
 ```bash
@@ -87,8 +90,18 @@ and `state`. Foreign keys: to `meeting_reading`, `civicsearch_topic` and `jurisd
 
 - A turn Pass 2 flagged (possible minor or student, a speaker's own illness or personal case) is dropped from
   `meeting_reading_side`. Only for, against and asked-question sides are kept.
+- `speaker_group` is `public`, `official` or `staff` as Pass 2 wrote it. Any other role Pass 2 writes (for example
+  `speaker`) becomes `unknown`, so it is never treated as an official's voice (#3391).
 - `speaker_display` is a roster official's full name only when the heard surname matches exactly one current
   `person_government` row of the meeting's own government. Otherwise "First L.", or null (a title and surname gives null).
+- **Where a heard name comes from (#3459).** The name column of Gemini's Pass 1 transcript (`speaker_name_source` =
+  `read` in `stg_meeting_pass2_turn`). Gemini filled it on only 157 of 499 public turns that say "my name is"
+  (352 transcripts, 2026-12-13), so when it is empty on a turn that is not an official's or staff member's, the
+  speaker's own words fill it (`own_words`): "my name is" or "my name's" followed by two or three capitalised words,
+  across that speaker's unbroken run of turns, only when the run holds exactly one such name. It is not carried across
+  a whole speaker label, because residents at one microphone often share a label. Alabama public speakers shown with a
+  name went from 106 to 154 of 271. dbt test `assert_own_words_name_never_official` keeps officials and one-word names
+  out of it. The name still goes through the quote filter and is served as "First L.".
 - The `public` views are `meeting_reading`, `meeting_reading_vote`, `meeting_reading_side`, `meeting_reading_turn`
   (#3090) and `topic_place_reading`.
   `public.meeting_reading_side` has **no raw quote**. It serves `quote_served`, the name-filtered quote (#3085), and
@@ -328,6 +341,88 @@ topic map's Comments layer and its Question menu:
 
 It never reads Jev. While the tables are only local, a serving copy without them returns `available: false`.
 
+## Read from OpenPublica's transcript, not a second Gemini transcription (#3410)
+
+Gemini audio is about 40% of a meeting's read cost. For an OpenPublica meeting that already has a speaker-labelled
+transcript (`bronze.bronze_openpublica_transcript.raw -> 'segments'` with a `speaker` on the segments; 17,013 of 64,608
+meetings), the batch can skip transcription and the caption compare and go straight to Pass 2:
+
+```bash
+python -m llm.gemini.audio_extract batch --meetings m.json --out progress.json --cap-usd 5 \
+    --transcripts-from openpublica          # default is gemini; add --allow-gemini to transcribe the rest
+```
+
+- **When the existing transcript is used.** `--transcripts-from openpublica` and the meeting is `openpublica:<id>` with
+  speaker segments. No Gemini call is made.
+- **When Gemini is used.** `--transcripts-from gemini` (the default), or openpublica with `--allow-gemini` for a
+  meeting that has no speaker segments. Without `--allow-gemini` such a meeting is left out
+  (`skipped_no_openpublica_speakers`), and a YouTube meeting is never read from OpenPublica.
+- **The turn file.** `python -m llm.openpublica.turns --meetings m.json --out-dir data/cache/gemini_audio` writes
+  `<video_id>/turns-openpublica-<stamp>.txt` in the batch's `abs_sec | speaker | role | name | text` format.
+  Consecutive segments of one speaker are one turn; labels are `op:S<n>` for the whole meeting; officials keep their
+  name from `speaker_names`, everyone else is "First L.".
+- **Roles.** Code rules first, then Haiku for what stays unknown.
+  - Official: a name or surname in the jurisdiction's `gold.contact_official`, or flagged `is_official` in
+    `bronze_openpublica_comment_speaker`; an answer of "here" to a roll call; the speaker who follows a turn ending
+    in an address by title with a name ("Commissioner Rumsey") when the name is that speaker's own or a roster
+    surname (a bare "Commissioner" or "Madam Chair" marks no one, and a speaker with at most 2 short turns marked only
+    this way goes to Haiku); a self-introduction by title in the first 15
+    minutes; the members who answer in turn when the chair asks them to introduce themselves or calls the roll.
+  - Staff: a self-introduction or an address as attorney, clerk, engineer, director, manager, administrator or chief.
+  - Public: a self-introduction with a residence, or the speaker a chair hands public comment to. A speaker with more
+    than 12 turns is never marked public by a rule.
+  - The labels left unknown go to one `claude-haiku-5-5` call per meeting (turn counts and sampled lines). It answers
+    `unknown` rather than `public` unless the lines show a member of the public speaking. Its cost counts against
+    `--cap-usd` (a `roles-openpublica-<stamp>-pending.json` holds it until the Pass 2 report is written).
+  - A turn is capped at 90 seconds or 1,200 characters, so Pass 2 still sees item boundaries.
+- **Recorded.** The progress row and the final summary carry `transcript_source`; the Pass 2 report's `prompt_version`
+  is `pass2-v1+openpublica`, so a read from this transcript is its own row beside a Gemini read.
+- **Known limits.** OpenPublica's own transcript can be shorter than a Gemini one (Tuscaloosa 2026-10-20: 78% of the
+  characters, 6 items against 12), so a read from it can name fewer items. Members addressed only by "Mr." and a
+  surname, or by a bare title, are left to Haiku. The known-answer test (#3410, PR #3411) is the reference for how close the
+  role mix lands to a Gemini read.
+
+## Failures and cost by key tier in the Gemini meeting read (#3412)
+
+`python -m llm.gemini.audio_extract batch` loads `.env` (the working directory's, then the main checkout's), so a
+`GEMINI_API_KEY_n` and its `GEMINI_KEY_TIER_n` there are found. A key named by `--key` that is not set stops the batch
+before any meeting is read (exit 2); no meeting is marked failed.
+
+**Every Gemini failure has a class** (`llm.gemini.failures`), written to the progress row (`failure_class`), the log line
+and the `llm_calls` row (`error_type`):
+
+| Class | What it is | What the batch does |
+|---|---|---|
+| `free_daily_quota` | 429 naming a per-day or free-tier quota (read by `llm.gemini.keys.classify_failure`, #3127) | sets the key aside until midnight Pacific and switches to the next free key; with none left, stops with `free quota used; resumes after <time>` (exit 3), unless `--allow-paid-keys` goes on with a paid key. The meeting is not marked failed |
+| `per_minute_quota` | 429 naming only a per-minute quota | waits 30 s and retries the same key, up to 4 times |
+| `unavailable` | HTTP 5xx, or an interaction that ended `failed` with `UNAVAILABLE` (not billed) | retries up to 3 times, waiting 10, 30 and 90 s, then skips the meeting |
+| `refused` | any other 4xx | skips the meeting |
+| `no_key` | the key is not in the environment | stops the batch |
+| `media` | the recording could not be downloaded, cut or uploaded | skips the meeting |
+
+**A transcript over the Claude price tier is set aside, not a stop (#3443).** Before Pass 2 is sent, its prompt is
+counted. Over 100,000 tokens, nothing is sent (the higher tier is never paid), `run_analyze` exits 4, and the batch
+writes the row as `analyze_over_tier` and goes on to the next meeting; the summary lists those meetings under
+`over_price_tier`. A rerun skips that row like a passed one, so the
+meeting stays set aside until Pass 2 can split a long transcript. Before #3443 one such meeting stopped the whole batch
+(Huntsville 2026-04-23 and Birmingham 2026-06-09 in the Alabama lookup run, 2026-12-13).
+
+**Cost is logged by tier.** A call on a key tagged `free` is billed $0 though it has a list price; a call on a paid or
+untagged key, and every Claude call, is billed at list price.
+
+- Each progress row carries `api_key_name`, `api_key_tier`, `list_usd` and `billed_usd`. `cost_usd` is kept as an alias of
+  `list_usd` for old readers.
+- Each `llm_calls` row (and `bronze.bronze_llm_call`, which gains `list_usd` and `billed_usd`) carries the same two
+  figures, so the dollars are stored, not derived in dbt. A call with no sourced price has `null`, never a guess.
+- `--cap-usd` counts **billed** dollars only: on a free key a slice's worst case adds nothing to it, and a saved Gemini
+  reply is stamped with its key tier so `spent_on_disk` skips a free one. A reply saved before #3412 has no tier and
+  still counts at list price.
+- `--cap-free-requests` (default 500, the free tier's daily requests, `GEMINI_FREE_DAILY_REQUESTS` overrides it) bounds
+  requests on free keys in one batch run; at the cap the batch stops like a used daily quota.
+- The summary printed at the end of a batch has `billed_usd`, `list_usd`, `free_requests`, `failures` (by class) and
+  `stopped` (the stop line, if any). `python -m llm.usage.report` shows `cost_usd` (list), `billed_usd` and
+  `free_call_count` side by side.
+
 ## Free gate before the paid read (#3099)
 
 `python -m llm.gemini.audio_extract gate --meetings <ids.json> --out <rows.json>` scores each meeting for free from the
@@ -394,3 +489,8 @@ Held-back turns in `meeting_reading_turn`, 2026-12-11, the same 149,367 rows fil
 906 turns now serve text and none moved the other way. `meeting_reading_side` did not change (41 `held_back`, 100 `kept`,
 172 `official` under both macros). Most turns still held back carry a capitalised word off the allowlist (a person's or
 an organisation's name, or an ordinary word starting a clause); the exceptions only take out dates, times and caption tags.
+
+## Side reasons (#3566)
+
+Why each public speaker was for or against, tagged from their stored turns against a fixed reason list per question, is in
+`meeting_reading_side_reason` and `topic_place_reason`. See [Side reasons](side-reasons.md).

@@ -5,6 +5,13 @@ sidebar_position: 6
 
 # Cloudflare in front of the Space
 
+:::note[Status, 2026-12-14]
+Not done. DNS for communityone.com is still at GoDaddy (`ns33`/`ns34.domaincontrol.com`), and that is fine: nothing
+on Azure needs Cloudflare. This page is an optional step for bot protection and edge caching. The records email needs
+are added at GoDaddy: [Azure services, DNS at GoDaddy](../development/azure-services.md#dns-at-godaddy-what-the-owner-adds-for-email).
+If you do move DNS here later, copy every record from that page, the email ones included.
+:::
+
 **Why** ([#2385](https://github.com/getcommunityone/open-navigator/issues/2385)). In the 30 days to 7 Dec 2026, Google
 Analytics counted 15,000 active users from Singapore, 3,000 from China and 2,000 from the United States, at about one page
 each. That's bots running the site's JavaScript. Their API calls used up Neon's 5 GB of monthly network transfer, and
@@ -96,8 +103,10 @@ The API marks cacheable public answers with `Cache-Control: public, max-age=60, 
 ([#2383](https://github.com/getcommunityone/open-navigator/issues/2383)). By default Cloudflare doesn't cache JSON, so
 add a rule. Caching → Cache Rules → Create rule:
 
-- **When:** Hostname equals `www.communityone.com` **and** URI Path starts with `/api/topics`. Add `/api/browse`,
-  `/api/data-centers` and `/api/stance` as more "Or" conditions on the path.
+- **When:** Hostname equals `www.communityone.com` **and** URI Path starts with `/api/topics`. Add `/api/browse` and
+  `/api/data-centers` as more "Or" conditions on the path. Leave out `/api/stance`: its results carry the reader's own
+  answer, so the API doesn't cache them or send `Cache-Control` (#3538), and an older rule that still lists it bypasses
+  them anyway.
 - **Then:** Eligible for cache. Edge TTL: **Use cache-control header if present, bypass cache if not.** Browser TTL:
   respect origin.
 

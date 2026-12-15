@@ -8,7 +8,7 @@ const CameraClusterMap = lazy(() => import('./CameraClusterMap'))
 export const CAMERA_KEY: readonly LegendItem[] = [
   { key: 'camera', label: 'A license plate reader camera; click it for its details and Street View', color: CAMERA_COLOR, shape: 'dot', className: 'folio-dot-ring' },
   { key: 'camera-facing', label: 'The way it faces, as mapped (up close; the cone’s length and width are a drawing)', color: CAMERA_COLOR, shape: 'triangle' },
-  { key: 'camera-group', label: 'Cameras grouped where they crowd (the number is how many); click or zoom in to separate them', color: CAMERA_COLOR, shape: 'ring' },
+  { key: 'camera-group', label: 'Cameras in a county, or grouped where they crowd (the number is how many); click to see them on the street', color: CAMERA_COLOR, shape: 'ring' },
 ]
 
 /**

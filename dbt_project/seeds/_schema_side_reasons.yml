@@ -1,0 +1,142 @@
+version: 2
+
+# #3566: why residents were for or against a question. Docs: web_docs/docs/development/side-reasons.md
+
+seeds:
+
+  - name: policy_frame
+    config:
+      column_types:
+        frame_id: text
+        label: text
+        definition: text
+        cues: text
+        everyday_label: text
+    description: >
+      The 15 frames of the Policy Frames Codebook (Boydstun and others), the research layer of frame analysis
+      (web_docs/docs/development/frame-analysis.md). everyday_label is the plain-words name the site shows (#3595);
+      label is the research name, kept behind the ⓘ. Edited by hand. Its PK (post-hook in dbt_project.yml) lets
+      topic_question_reason declare a foreign key to it.
+    columns:
+      - name: frame_id
+        description: "The frame key (PK)."
+        tests: [unique, not_null]
+      - name: label
+        description: "The research name of the frame."
+        tests: [not_null]
+      - name: everyday_label
+        description: "The frame in everyday words, as the site shows it (frame-analysis.md, #3595)."
+        tests: [unique, not_null]
+  - name: reason_family
+    config:
+      column_types:
+        family_slug: text
+        label: text
+        policy_frame_id: text
+        display_order: integer
+      # Its PK (post-hook in dbt_project.yml) lets topic_question_reason declare a foreign key to it.
+    description: >
+      The small cross-topic roll-up of side reasons (#3566), one row per family: "cost and taxes", "say, process and
+      oversight" and so on. Each family maps to one Boydstun frame in policy_frame so the reasons and the older
+      canonical_argument library can be rolled up together later. Edited by hand.
+    columns:
+      - name: family_slug
+        description: "The family key (PK)."
+        tests: [unique, not_null]
+      - name: label
+        description: "The family in plain words."
+        tests: [not_null]
+      - name: policy_frame_id
+        description: "The Boydstun frame it rolls up to (policy_frame.frame_id)."
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('policy_frame')
+                field: frame_id
+      - name: display_order
+        description: "Order in a list of families, from 1."
+        tests: [not_null]
+
+  - name: question_reason
+    config:
+      column_types:
+        reason_id: text
+        proposition_slug: text
+        side: text
+        reason_slug: text
+        label: text
+        family_slug: text
+        include_rule: text
+        exclude_rule: text
+        example_quote: text
+        display_order: integer
+        list_version: integer
+        added_on: date
+        retired_on: date
+        replaced_by_id: text
+    description: >
+      The reason list per question and side (#3566): the closed set the side-reason classifier
+      (python -m llm.claude.side_reasons) may tag a public side with, and the words every state shows. One row per
+      (proposition_slug, side, reason_slug). Edited by hand, never by a model. A list change bumps list_version on the
+      rows it touches; a reason is never deleted, it gets retired_on (and replaced_by_id when another reason takes it
+      over), so older tags keep a valid key. Served as topic_question_reason.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [proposition_slug, side, reason_slug]
+      - dbt_utils.expression_is_true:
+          name: question_reason_id_is_slug_side_reason
+          expression: "reason_id = proposition_slug || ':' || side || ':' || reason_slug"
+    columns:
+      - name: reason_id
+        description: "<proposition_slug>:<side>:<reason_slug> (PK of topic_question_reason)."
+        tests: [unique, not_null]
+      - name: proposition_slug
+        description: "The question (topic_question.proposition_slug)."
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('pass2_question')
+                field: proposition_slug
+      - name: side
+        description: "for or against the question."
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['for', 'against']
+      - name: reason_slug
+        description: "Lower-case, hyphenated key of the reason, unique within the question and side."
+        tests: [not_null]
+      - name: label
+        description: "The reason in plain, neutral words, at most 6 words. Every state shows these words."
+        tests: [not_null]
+      - name: family_slug
+        description: "The reason's family (reason_family.family_slug)."
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('reason_family')
+                field: family_slug
+      - name: include_rule
+        description: "What counts as this reason; the classifier reads it."
+        tests: [not_null]
+      - name: exclude_rule
+        description: "What looks close but belongs to another reason; the classifier reads it."
+      - name: example_quote
+        description: "A real quote the site already serves that gives this reason, or empty."
+      - name: display_order
+        description: "Order within the question and side, from 1."
+        tests: [not_null]
+      - name: list_version
+        description: "The list version the row was added or last changed in, from 1."
+        tests: [not_null]
+      - name: added_on
+        description: "Date the reason was added."
+        tests: [not_null]
+      - name: retired_on
+        description: "Date the reason was retired; empty while active."
+      - name: replaced_by_id
+        description: "The reason_id that took over a retired reason, if any."

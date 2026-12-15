@@ -61,6 +61,7 @@ from pathlib import Path
 import httpx
 from bs4 import BeautifulSoup
 from loguru import logger
+from core_lib.http import USER_AGENT as SHARED_USER_AGENT
 
 try:
     from playwright.async_api import async_playwright
@@ -274,7 +275,7 @@ class BallotpediaDiscovery:
     def __init__(
         self,
         cache_dir: str = "data/cache/ballotpedia",
-        user_agent: str = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36"
+        user_agent: str = SHARED_USER_AGENT,  # open-navigator, never a browser (AGENTS.md; #3375, #3561)
     ):
         """
         Initialize Ballotpedia discovery.

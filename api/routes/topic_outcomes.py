@@ -4,8 +4,9 @@ What happened next on a curated topic (#1314): the chain from the meetings where
 ``GET /api/topics/{topic}/outcomes?state=&city=``
     One count per step, each with up to three linked examples (source id, link, date, place):
 
-    ``meetings``      meetings whose transcript discussed the topic (``public.topic_transcript_link``; data centers:
-                      ``public.data_center_meeting_mention``, the count the Data Center Story shows).
+    ``meetings``      meetings whose transcript discussed the topic (``public.topic_meeting_year``, falling back to
+                      ``public.topic_transcript_link``; data centers: ``public.data_center_meeting_mention``, the count
+                      the Data Center Story shows).
     ``public``        of those read by the AI (Jev), meetings where the public spoke, by lean (opposed / mixed /
                       supportive): ``topic_meeting_lean.public_lean``, or ``data_center_meeting_lean`` for data centers.
                       Meetings, never speakers. Keyword false hits (``excluded_no_item``) are left out.
@@ -37,12 +38,13 @@ from opentelemetry import trace
 from pydantic import BaseModel, Field
 
 from api.privacy_redaction import TEXT_FIELDS, redact_response
-from api.student_events import not_student_event
-from api.topic_readings import youtube_watch_url
 from api.routes.search_postgres import get_db_pool
 from api.routes.topic_caption_facts import PUBLIC_STANCE_SQL
 from api.routes.topic_policy import _iso, _state_code, _state_name, _topic_key
 from api.routes.topic_upcoming import _PENDING_SQL
+from api.student_events import not_student_event
+from api.topic_readings import youtube_watch_url
+from api.ttl_cache import cached_call
 
 router = APIRouter(prefix="/api/topics", tags=["topics"])
 tracer = trace.get_tracer(__name__)
@@ -150,7 +152,15 @@ def _place_filter(alias: str) -> str:
     )
 
 
+# #3529: count curated-topic meetings from the pre-aggregated topic_meeting_year mart (the same source /caption-facts,
+# /states, /places and /yoy read, #2004/#2960) instead of scanning topic_transcript_link with count(DISTINCT video_id).
+# Falls back to _MEETINGS_TRANSCRIPT_SQL only when a serving copy does not have topic_meeting_year yet.
 _MEETINGS_SQL = f"""
+    SELECT coalesce(sum(k.meetings), 0)::int AS n
+    FROM topic_meeting_year k JOIN civicsearch_topic t ON t.topic_id = k.topic_id
+    WHERE {_TOPIC_FILTER} AND {_place_filter('k')}
+"""
+_MEETINGS_TRANSCRIPT_SQL = f"""
     SELECT count(DISTINCT k.video_id)::int AS n
     FROM topic_transcript_link k JOIN civicsearch_topic t ON t.topic_id = k.topic_id
     WHERE {_TOPIC_FILTER} AND {_place_filter('k')} AND {not_student_event('k')}
@@ -421,6 +431,9 @@ def _reading_example(e: Any, label: str | None = None) -> Example:
     )
 
 
+OUTCOMES_CACHE_TTL_S = 60.0
+
+
 @router.get("/{topic}/outcomes", response_model=TopicOutcomes)
 async def topic_outcomes(
     topic: str = Path(..., description="Topic slug (e.g. water-fluoridation) or numeric topic id."),
@@ -428,6 +441,15 @@ async def topic_outcomes(
     city: str | None = Query(None, max_length=80, description="Optional city or government name (needs state)."),
 ) -> TopicOutcomes:
     """The chain from the meetings where a topic came up to what followed, with linked examples (#1314)."""
+    # #3406: about fifteen queries in one go; reuse the answer for a minute (concurrent callers share one run).
+    # The cache holds the unredacted model; every response still goes through redact_response (privacy rule).
+    return await redact_response(
+        await cached_call(("outcomes", topic, state, city), OUTCOMES_CACHE_TTL_S, lambda: _topic_outcomes_uncached(topic, state, city)),
+        TEXT_FIELDS,
+    )
+
+
+async def _topic_outcomes_uncached(topic: str, state: str | None, city: str | None) -> TopicOutcomes:
     key = _topic_key(topic)
     state_code = _state_code(state)
     city_name = city.strip() if city and city.strip() and state_code else None
@@ -443,6 +465,8 @@ async def topic_outcomes(
             pool = await get_db_pool()
             async with pool.acquire() as conn:
                 m_rows = await _try(conn, _MEETINGS_DC_SQL if dc else _MEETINGS_SQL, *args)
+                if not dc and m_rows is None:
+                    m_rows = await _try(conn, _MEETINGS_TRANSCRIPT_SQL, *args)
                 m_ex = await _try(conn, _MEETINGS_DC_EX_SQL if dc else _MEETINGS_EX_SQL, *args) or []
                 lean_rows = await _try(conn, public_counts_sql(dc), *args)
                 lean_ex = await _try(conn, _examples_sql(dc, "stance", tuple(STANCE), public=True), *args)
@@ -527,6 +551,6 @@ async def topic_outcomes(
     steps.bills.available = steps.bills.available and bills_covered
     steps.linked_bills.available = steps.linked_bills.available and bills_covered
     steps.next.available = steps.next.available and (upcoming_covered or bills_covered)
-    return await redact_response(TopicOutcomes(
+    return TopicOutcomes(
         topic=key, state_code=state_code, state=_state_name(None, state_code), city=city_name, steps=steps
-    ), TEXT_FIELDS)
+    )

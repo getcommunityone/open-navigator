@@ -13,6 +13,17 @@ import pytest
 from llm.gemini import audio_extract as ae
 from llm.gemini import openpublica_audio as op
 
+
+@pytest.fixture(autouse=True)
+def _keys_present(monkeypatch):
+    """A batch stops before any meeting when its key is not set (#3412); these tests fake the API, not the key."""
+    monkeypatch.setattr(ae, "_api_keys", lambda: [("GEMINI_API_KEY_1", "k"), ("GEMINI_API_KEY_8", "k")])
+    # a key tagged free bills nothing, so the cap tests below need the keys untagged whatever a loaded .env says
+    for n in (1, 8):
+        monkeypatch.delenv(f"GEMINI_KEY_TIER_{n}", raising=False)
+    # the 20 GB free-disk guard (#3552) is tested on its own; a small CI disk must not fail these downloads
+    monkeypatch.setattr(op, "free_bytes", lambda path: 10**12)
+
 FIXTURE = Path(__file__).parent / "fixtures" / "tone-3s.mp3"
 HAS_FFMPEG = bool(shutil.which("ffmpeg") and shutil.which("ffprobe"))
 ITEM = "openpublica-pelham-alabama-civicclerk-pelhamal-3397"
@@ -128,6 +139,8 @@ def test_an_archive_org_error_is_not_read_as_no_copy(tmp_path, monkeypatch):
         "audio_from_url",
         lambda url, dest: pytest.fail("no fallback on a server error"),
     )
+    waits = []
+    monkeypatch.setattr(op.time, "sleep", waits.append)
     with pytest.raises(httpx.HTTPStatusError):
         op.download_audio(
             MEDIA,
@@ -135,6 +148,7 @@ def test_an_archive_org_error_is_not_read_as_no_copy(tmp_path, monkeypatch):
             fallback_url="https://x.gov/a.mp4",
             client=_client(lambda r: httpx.Response(503)),
         )
+    assert waits == list(op.SERVER_ERROR_WAITS_S)  # tried again with growing waits first (#3552)
 
 
 def test_ffmpeg_reads_only_a_recording_and_obeys_a_403(tmp_path, monkeypatch):
@@ -649,6 +663,7 @@ def test_the_guard_skips_proven_duplicates_and_reads_unclear_ones_last():
 def test_batch_skips_duplicates_and_hands_the_recording_to_transcribe(
     tmp_path, monkeypatch
 ):
+    monkeypatch.setattr(ae, "_api_keys", lambda: [("GEMINI_API_KEY_8", "k")])
     from llm.claude import meeting_pass2 as p2
 
     root = tmp_path / "gemini_audio"
@@ -924,7 +939,11 @@ def test_audio_shorter_than_archive_orgs_length_is_refused(tmp_path, monkeypatch
     )
 
 
-def test_ffmpeg_reconnects_and_its_short_output_is_refused(tmp_path, monkeypatch):
+def test_a_listed_original_is_downloaded_and_its_short_output_is_refused(
+    tmp_path, monkeypatch
+):
+    """An archive.org original with no audio derivative is downloaded and extracted locally, never streamed through
+    ffmpeg (#3552); audio far shorter than archive.org's length still fails as incomplete (#3231)."""
     cmds = []
     monkeypatch.setattr(op, "_run", lambda cmd: cmds.append(list(cmd)))
     monkeypatch.setattr(op, "_ffmpeg", lambda: "ffmpeg")
@@ -948,6 +967,24 @@ def test_ffmpeg_reconnects_and_its_short_output_is_refused(tmp_path, monkeypatch
 
     with pytest.raises(RuntimeError, match="download incomplete"):
         op.download_audio(MEDIA, tmp_path, client=_client(handler))
+    cmd = cmds[0]
+    assert "-reconnect" not in cmd
+    assert cmd[cmd.index("-i") + 1] == str(tmp_path / "download.mp4")
+    assert not (tmp_path / "download.mp4").exists()  # the video is deleted
+
+
+def test_ffmpeg_reconnects_when_it_reads_a_stream(tmp_path, monkeypatch):
+    cmds = []
+    monkeypatch.setattr(op, "_run", lambda cmd: cmds.append(list(cmd)))
+    monkeypatch.setattr(op, "_ffmpeg", lambda: "ffmpeg")
+    hls = httpx.Response(
+        200, headers={"content-type": "application/vnd.apple.mpegurl"}, content=b""
+    )
+    op.download_audio(
+        "https://pelhamal.granicus.com/live/playlist.m3u8",
+        tmp_path,
+        client=_client(lambda r: hls),
+    )
     cmd = cmds[0]
     assert (
         cmd.index("-reconnect") < cmd.index("-i")

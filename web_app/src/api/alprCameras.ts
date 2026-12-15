@@ -20,12 +20,19 @@ export interface AlprCameraCluster {
   state_code?: string | null
   /** ISO date of DeFlock's newest file that listed it. */
   last_seen?: string | null
+  /** #3492: a group's bounds, so a click fits its cameras; null for one camera. */
+  west?: number | null
+  south?: number | null
+  east?: number | null
+  north?: number | null
 }
 
 export interface AlprCameraClusters {
   state_code: string | null
   available: boolean
   zoom: number
+  /** #3492: every camera came back on its own (street level, or few enough cameras in the view). */
+  individual?: boolean
   total: number
   attribution: string
   source_url: string
@@ -51,5 +58,31 @@ export interface AlprCameraStates {
 
 export async function fetchAlprCameraStates(): Promise<AlprCameraStates> {
   const res = await api.get<AlprCameraStates>('/alpr-cameras/states')
+  return res.data
+}
+
+/** #3492: one row per county in a state: its listed cameras, centre and bounds, for the state map's county bubbles. */
+export interface AlprCameraCounty {
+  county_geoid: string
+  county_name: string | null
+  cameras: number
+  latitude: number
+  longitude: number
+  west: number
+  south: number
+  east: number
+  north: number
+}
+
+export interface AlprCameraCounties {
+  state_code: string | null
+  available: boolean
+  total: number
+  attribution: string
+  counties: AlprCameraCounty[]
+}
+
+export async function fetchAlprCameraCounties(state: string): Promise<AlprCameraCounties> {
+  const res = await api.get<AlprCameraCounties>('/alpr-cameras/counties', { params: { state } })
   return res.data
 }

@@ -45,6 +45,8 @@ from typing import Any
 import httpx
 from loguru import logger
 
+from llm.gemini import failures as fail
+
 MODEL = "gemini-3.1-flash-lite"
 #: A per-minute 429 waits this long and retries the same key, up to this many times (#3127).
 MINUTE_WAIT_SECONDS = 30
@@ -239,6 +241,10 @@ PLANNED_SUBQUESTIONS: dict[str, list[tuple[str, str]]] = {
             "close a street to through traffic, or add speed humps or stop signs on a particular street",
         ),
         ("traffic-safety.p2-lower-speed-limit", "lower a speed limit"),
+        (
+            "traffic-safety.q-dangerous-road",
+            "add a traffic signal, crosswalk, lower speed or other safety fix at a road or intersection where people have been hurt or killed",
+        ),
     ],
     "access-to-health-care": [
         (
@@ -253,6 +259,10 @@ PLANNED_SUBQUESTIONS: dict[str, list[tuple[str, str]]] = {
         (
             "access-to-health-care.harm-reduction",
             "allow or fund syringe services, naloxone distribution or other harm-reduction programs",
+        ),
+        (
+            "access-to-health-care.hospital-authority",
+            "form or fund a public health care or hospital authority, or use public money, to keep local hospitals open",
         ),
     ],
     "jobs-and-workforce": [
@@ -274,26 +284,28 @@ PLANNED_SUBQUESTIONS: dict[str, list[tuple[str, str]]] = {
 #: slug -> (for_label, against_label): the two plain side names the page shows in place of For and Against (#3346).
 SIDE_LABELS: dict[str, tuple[str, str]] = {
     "data-centers.p1-approve-project": ("Wants the project", "Against the project"),
-    "data-centers.p2-siting": ("Wants it here", "Not here"),
+    "data-centers.p2-siting": ("For building it here", "Against building it here"),
     "data-centers.q-incentive": ("Supports the tax break", "Against the tax break"),
     "license-plate-readers.q-cameras": ("Wants the cameras", "Against the cameras"),
     "license-plate-readers.p2-limits": ("Wants limits on the data", "Against limits"),
     "short-term-rentals.p1-permit": ("Approve the permit", "Deny the permit"),
     "short-term-rentals.q-restrict": ("Restrict them", "Against restrictions"),
-    "homelessness-and-shelters.p5-site": ("Wants it here", "Not here"),
+    "homelessness-and-shelters.p5-site": ("For building it here", "Against building it here"),
     "homelessness-and-shelters.q-enforcement": ("Clear the camps", "Against clearing them"),
     "homelessness-and-shelters.q-spending": ("Spend more", "Against spending more"),
     "traffic-safety.q-cameras": ("Wants the cameras", "Against the cameras"),
     "traffic-safety.q-lanes": ("Change the street", "Keep the lanes and parking"),
     "traffic-safety.q-street-change": ("Wants the change", "Against the change"),
     "traffic-safety.p2-lower-speed-limit": ("Lower the limit", "Keep the limit"),
-    "access-to-health-care.treatment-siting": ("Wants it here", "Not here"),
+    "traffic-safety.q-dangerous-road": ("Wants the safety fix", "Against it"),
+    "access-to-health-care.treatment-siting": ("For building it here", "Against building it here"),
     "water-fluoridation.p1-fluoridate": ("Fluoridate the water", "Against fluoride"),
     "access-to-health-care.crisis-response": ("Send clinicians", "Keep it with police"),
     "access-to-health-care.harm-reduction": ("Allow or fund it", "Against it"),
+    "access-to-health-care.hospital-authority": ("Wants it", "Against it"),
     "local-taxation.abatement": ("Supports the tax break", "Against the tax break"),
     "jobs-and-workforce.labor-standards": ("Require it", "Against requiring it"),
-    "jobs-and-workforce.q-project-site": ("Wants it here", "Not here"),
+    "jobs-and-workforce.q-project-site": ("For building it here", "Against building it here"),
 }
 
 #: The sides rule both reading passes carry (#3346). One wording, so the two prompts cannot drift.
@@ -785,6 +797,8 @@ class InteractionEnded(RuntimeError):
             f"interaction ended as {state.get('status')!r} after {waited:.0f}s"
         )
         self.state = state
+        #: why it failed (``unavailable`` for a server transient), or ``refused`` for a cancelled or incomplete one
+        self.failure_class = fail.classify_ended(state) or fail.REFUSED
 
 
 class PendingRequests:
@@ -1202,16 +1216,36 @@ def _transcribe(ns: argparse.Namespace, media: dict[str, Any]) -> int:
         ns.cap_usd,
         spent_before,
     )
-    keys = dict(_api_keys())
-    key = keys.get(ns.key)
+    from llm.gemini import keys as key_state
+
+    allow_paid = bool(getattr(ns, "allow_paid_keys", False))
+    free_cap = int(getattr(ns, "cap_free_requests", None) or fail.FREE_DAILY_REQUESTS)
+    ns.free_requests = int(getattr(ns, "free_requests_before", 0) or 0)
+    ns.failure_class = None
+    ns.stop_message = None
+    key_name = ns.key
+    key = dict(_api_keys()).get(key_name)
     if not key:
-        logger.error("{} is not set", ns.key)
+        logger.error("{} is not set ({})", key_name, fail.NO_KEY)
+        ns.failure_class = fail.NO_KEY
         return 2
+    if key_name in key_state.set_aside():
+        # out of quota today (an earlier run): start on the next key rather than spend a request to learn it
+        nxt = fail.next_key(key_name, allow_paid=allow_paid)
+        if nxt is None:
+            ns.failure_class, ns.stop_message = fail.FREE_DAILY_QUOTA, fail.resume_message()
+            logger.error("{} is out of quota and no other key may be used: {}", key_name, ns.stop_message)
+            return 5
+        logger.warning("{} is set aside; starting on {}", key_name, nxt.name)
+        key_name, key = nxt.name, nxt.value
+    tier = fail.tier_of(key_name)
+    ns.key_names = [key_name]
     out_dir = _cache_dir(ns.video_id)
     stamp = _run_stamp()
     lines: list[str] = []
     tot_in = tot_out = 0
-    run_cost = 0.0
+    run_cost = 0.0  # billed dollars: what --cap-usd counts (0 on a free-tier key)
+    run_list = 0.0  # the same slices at list price
     stopped_at = None
     over_worst_at: int | None = None
     audio = None
@@ -1278,7 +1312,7 @@ def _transcribe(ns: argparse.Namespace, media: dict[str, Any]) -> int:
                 prompt_tokens=max(SLICE_PROMPT_TOKENS_MAX, len(prompt.encode("utf-8"))),
                 tokens_per_second=tokens_per_second,
             )
-            if committed() + worst > ns.cap_usd:
+            if committed() + (0.0 if tier == "free" else worst) > ns.cap_usd:
                 logger.warning(
                     "Stopping before slice {}-{}s: ${:.4f} committed, its worst case ${:.4f} would pass the ${:.2f} cap",
                     start,
@@ -1296,96 +1330,185 @@ def _transcribe(ns: argparse.Namespace, media: dict[str, Any]) -> int:
             pending = PendingRequests(
                 out_dir / f"transcribe-{stamp}-{start:05d}-pending.json", worst
             )
+            unavailable_tries = minute_waits = 0
+            slice_stop = False
+            raw = None
 
-            def reserve_retry(
-                worst: float = worst, pending: PendingRequests = pending
-            ) -> bool:
-                # The dropped request may have been billed: it stays counted at its worst case, and the retry
-                # goes only if one more fits.
-                if committed() + worst > ns.cap_usd:
-                    logger.warning("Not retrying: another request would pass the cap")
-                    return False
-                ns.unconfirmed_usd += worst
-                pending.sent()
-                return True
-
-            pending.sent()
-            ns.unconfirmed_usd += worst
-            r = _http(
-                "POST",
-                INTERACTIONS_URL,
-                headers={"x-goog-api-key": key, "Content-Type": "application/json"},
-                json=body,
-                timeout=120,
-                before_retry=reserve_retry,
-            )
-            if r.status_code != 200:
-                ns.unconfirmed_usd -= worst  # refused, so not started and not billed
-                pending.settled()
-                logger.error(
-                    "slice {}-{}: HTTP {}: {}", start, end, r.status_code, r.text[:400]
-                )
-                return 1
-            first = r.json()
-            pending.started(first.get("id"))
-            if audio is not None:
-                audio.in_flight = True  # its upload is kept until the request resolves
-            try:
-                raw = _poll(
-                    first, key, out_dir / f"transcribe-{stamp}-{start:05d}-poll.json"
-                )
-            except RuntimeError as err:
-                if isinstance(err, InteractionEnded):
-                    # It finished without completing: its final state (usage included when it was billed) is saved
-                    # for spent_on_disk, and the reservation is settled at the real cost.
-                    (out_dir / f"transcribe-{stamp}-{start:05d}-ended.json").write_text(
-                        json.dumps(err.state, indent=1)
+            def recover(fc: str, start: int = start, end: int = end) -> str:
+                """What to do about a failed request of class ``fc``: ``retry``, ``stop`` (the batch waits for the
+                free quota), or ``fail``. Waits and key switches happen here."""
+                nonlocal key_name, key, tier, unavailable_tries, minute_waits, switched
+                _record_failure(ns.video_id, key_name, fc)
+                if fc == fail.PER_MINUTE_QUOTA and minute_waits < MINUTE_RETRIES:
+                    minute_waits += 1
+                    logger.warning(
+                        "{}: per-minute limit; waiting {}s and retrying the same key ({} of {})",
+                        key_name, MINUTE_WAIT_SECONDS, minute_waits, MINUTE_RETRIES,
                     )
-                    run_cost += gemini_usage_cost(err.state.get("usage") or {})
-                    ns.unconfirmed_usd -= worst
-                    pending.settled(interaction_id=err.state.get("id") or first.get("id"))
-                    if audio is not None:
-                        audio.in_flight = False
-                    ended_cost = gemini_usage_cost(err.state.get("usage") or {})
-                    if ended_cost > worst:
-                        # Same stop as a completed slice over its worst case: the per-second assumption is wrong.
-                        logger.error(
-                            "slice {}-{}s ended incomplete at ${:.4f}, over its worst case ${:.4f}: stopping "
-                            "(check VIDEO_TOKENS_PER_SECOND)",
-                            start,
-                            end,
-                            ended_cost,
-                            worst,
-                        )
-                        over_worst_at = start
-                        if end < seconds:
-                            stopped_at = end
-                        break
-                # Still running at the poll limit, or the poll failed: its worst case stays counted, on disk too.
-                if not video_ended_before(start, end, seconds, lines):
-                    raise
-                # The length is estimated from the captions plus a margin, so the last slice can start at or just
-                # past the video's end, which Gemini refuses (INVALID_ARGUMENT). Speech already reached within
-                # END_MARGIN_S of it, so the transcript is whole (pilot 12-10: 2 of 20 meetings).
-                logger.warning(
-                    "slice {}-{}s refused ({}); speech already ran to {}s, so the video ended: stopping here",
-                    start,
-                    end,
-                    err,
-                    last_turn_second(lines),
+                    time.sleep(MINUTE_WAIT_SECONDS)
+                    return "retry"
+                if fc == fail.UNAVAILABLE and unavailable_tries < fail.UNAVAILABLE_RETRIES:
+                    wait = fail.UNAVAILABLE_BACKOFF_SECONDS[unavailable_tries]
+                    unavailable_tries += 1
+                    logger.warning(
+                        "slice {}-{}s: {}; retry {} of {} in {}s",
+                        start, end, fc, unavailable_tries, fail.UNAVAILABLE_RETRIES, wait,
+                    )
+                    time.sleep(wait)
+                    return "retry"
+                if fc == fail.FREE_DAILY_QUOTA:
+                    key_state.mark_exhausted(
+                        key_name, key_state.next_reset(datetime.now(UTC)), key_state.REASON_DAILY
+                    )
+                    nxt = fail.next_key(key_name, allow_paid=allow_paid)
+                    if nxt is not None:
+                        logger.warning("{}: daily quota used; switching to {} ({})", key_name, nxt.name, nxt.tier)
+                        key_name, key, tier = nxt.name, nxt.value, nxt.tier
+                        ns.key_names.append(key_name)
+                        switched = True
+                        return "retry"
+                    ns.failure_class, ns.stop_message = fc, fail.resume_message()
+                    return "stop"
+                ns.failure_class = fc
+                return "fail"
+
+            switched = False
+            while True:
+                worst_billed = 0.0 if tier == "free" else worst
+                if tier == "free" and ns.free_requests >= free_cap:
+                    ns.failure_class = fail.FREE_DAILY_QUOTA
+                    ns.stop_message = f"free-request cap of {free_cap:,} reached; raise --cap-free-requests or wait for the reset"
+                    logger.error("{}", ns.stop_message)
+                    return 5
+                if committed() + worst_billed > ns.cap_usd:
+                    logger.warning("Not sending: the request would pass the cap")
+                    stopped_at = start
+                    slice_stop = True
+                    break
+                if switched and audio is not None:
+                    # the upload belongs to the old key's project: drop it and upload again under the new key
+                    _run_cleanups(media["cleanups"])
+                    audio.key = key
+                    body["input"][0], cleanup = audio.slice_input(start, end)
+                    media["cleanups"].append(cleanup)
+                switched = False
+
+                def reserve_retry(
+                    worst: float = worst_billed, pending: PendingRequests = pending
+                ) -> bool:
+                    # The dropped request may have been billed: it stays counted at its worst case, and the retry
+                    # goes only if one more fits.
+                    if committed() + worst > ns.cap_usd:
+                        logger.warning("Not retrying: another request would pass the cap")
+                        return False
+                    ns.unconfirmed_usd += worst
+                    pending.sent()
+                    return True
+
+                pending.worst_usd = worst_billed
+                pending.sent()
+                ns.unconfirmed_usd += worst_billed
+                if tier == "free":
+                    ns.free_requests += 1
+                r = _http(
+                    "POST",
+                    INTERACTIONS_URL,
+                    headers={"x-goog-api-key": key, "Content-Type": "application/json"},
+                    json=body,
+                    timeout=120,
+                    before_retry=reserve_retry,
                 )
+                if r.status_code != 200:
+                    ns.unconfirmed_usd -= worst_billed  # refused, so not started and not billed
+                    pending.settled()
+                    fc = fail.classify_http(r.status_code, r.text)
+                    logger.error(
+                        "slice {}-{}: {} (HTTP {}): {}", start, end, fc, r.status_code, r.text[:400]
+                    )
+                    action = recover(fc)
+                    if action == "retry":
+                        continue
+                    return 5 if action == "stop" else 1
+                first = r.json()
+                pending.started(first.get("id"))
+                if audio is not None:
+                    audio.in_flight = True  # its upload is kept until the request resolves
+                try:
+                    raw = _poll(
+                        first, key, out_dir / f"transcribe-{stamp}-{start:05d}-poll.json"
+                    )
+                except RuntimeError as err:
+                    if isinstance(err, InteractionEnded):
+                        # It finished without completing: its final state (usage included when it was billed) is saved
+                        # for spent_on_disk, and the reservation is settled at the real cost.
+                        (out_dir / f"transcribe-{stamp}-{start:05d}-ended.json").write_text(
+                            json.dumps({**err.state, "api_key_name": key_name, "api_key_tier": tier}, indent=1)
+                        )
+                        ended_cost = gemini_usage_cost(err.state.get("usage") or {})
+                        run_list += ended_cost
+                        run_cost += fail.billed_usd(ended_cost, tier) or 0.0
+                        ns.unconfirmed_usd -= worst_billed
+                        pending.settled(interaction_id=err.state.get("id") or first.get("id"))
+                        if audio is not None:
+                            audio.in_flight = False
+                        logger.error(
+                            "slice {}-{}s: interaction ended as {!r}: {}",
+                            start, end, err.state.get("status"), err.failure_class,
+                        )
+                        if err.failure_class and ended_cost <= worst:
+                            action = recover(err.failure_class)
+                            if action == "retry":
+                                continue
+                            if action == "stop":
+                                return 5
+                        if ended_cost > worst:
+                            # Same stop as a completed slice over its worst case: the per-second assumption is wrong.
+                            logger.error(
+                                "slice {}-{}s ended incomplete at ${:.4f}, over its worst case ${:.4f}: stopping "
+                                "(check VIDEO_TOKENS_PER_SECOND)",
+                                start,
+                                end,
+                                ended_cost,
+                                worst,
+                            )
+                            over_worst_at = start
+                            if end < seconds:
+                                stopped_at = end
+                            slice_stop = True
+                            break
+                    elif not getattr(err, "failure_class", None):
+                        err.failure_class = fail.UNAVAILABLE  # still running at the poll limit
+                    # Still running at the poll limit, or the poll failed: its worst case stays counted, on disk too.
+                    if not video_ended_before(start, end, seconds, lines):
+                        raise
+                    # The length is estimated from the captions plus a margin, so the last slice can start at or just
+                    # past the video's end, which Gemini refuses (INVALID_ARGUMENT). Speech already reached within
+                    # END_MARGIN_S of it, so the transcript is whole (pilot 12-10: 2 of 20 meetings).
+                    logger.warning(
+                        "slice {}-{}s refused ({}); speech already ran to {}s, so the video ended: stopping here",
+                        start,
+                        end,
+                        err,
+                        last_turn_second(lines),
+                    )
+                    slice_stop = True
+                    break
+                break
+            if slice_stop:
                 break
             usage = raw.get("usage") or {}
             cost = gemini_usage_cost(usage)
             # saved before the reservation is settled: a crash between the two counts it twice, never not at all
+            raw = {**raw, "api_key_name": key_name, "api_key_tier": tier}
             (out_dir / f"transcribe-{stamp}-{start:05d}-raw.json").write_text(
                 json.dumps(raw, indent=1)
             )
-            ns.unconfirmed_usd -= worst
+            ns.unconfirmed_usd -= worst_billed
             pending.settled(interaction_id=raw.get("id") or first.get("id"))
             if audio is not None:
                 audio.in_flight = False
-            run_cost += cost
+            run_list += cost
+            run_cost += fail.billed_usd(cost, tier) or 0.0
             if cost > worst:
                 # The worst case rests on VIDEO_TOKENS_PER_SECOND; a slice over it means every later reservation is
                 # too low and the cap no longer holds, so stop after saving this slice.
@@ -1433,7 +1556,8 @@ def _transcribe(ns: argparse.Namespace, media: dict[str, Any]) -> int:
             if end < seconds:
                 stopped_at = end
             break
-    cost = round(run_cost, 4)
+    cost = round(run_list, 4)  # list price; ``billed_usd`` below is what the key tier bills
+    billed = round(run_cost, 4)
     (out_dir / f"transcribe-{stamp}.txt").write_text("\n".join(lines))
     try:
         from llm.usage.calls import LLMCallUsage, record_llm_call
@@ -1453,6 +1577,10 @@ def _transcribe(ns: argparse.Namespace, media: dict[str, Any]) -> int:
             api_mode="interactive",
             stage="audio_transcribe",
             video_id=ns.video_id,
+            api_key_name=key_name,
+            api_key_tier=tier,
+            list_usd=cost,
+            billed_usd=billed,
         )
     except Exception as err:  # noqa: BLE001 - usage logging must never lose the paid reply
         logger.warning("Usage row not written: {}", err)
@@ -1463,7 +1591,13 @@ def _transcribe(ns: argparse.Namespace, media: dict[str, Any]) -> int:
         "words": words,
         "input_tokens": tot_in,
         "output_tokens": tot_out,
-        "cost_usd": cost,
+        "cost_usd": cost,  # alias of list_usd, for old readers
+        "list_usd": cost,
+        "billed_usd": billed,
+        "api_key_name": key_name,
+        "api_key_tier": tier,
+        "api_key_names": ns.key_names,
+        "free_requests": ns.free_requests,
         "complete": stopped_at is None,
         "stopped_at_cap_before_second": stopped_at,
         "over_worst_case_slice_second": over_worst_at,
@@ -1474,6 +1608,29 @@ def _transcribe(ns: argparse.Namespace, media: dict[str, Any]) -> int:
     (out_dir / f"transcribe-{stamp}.json").write_text(json.dumps(ns.result, indent=1))
     print(json.dumps(ns.result, indent=1))
     return 0 if stopped_at is None and over_worst_at is None else 4
+
+
+def _record_failure(video_id: str, key_name: str | None, failure_class: str) -> None:
+    """One ``llm_calls`` row for a failed Gemini request, its ``error_type`` the failure class (#3412)."""
+    try:
+        from llm.usage.calls import LLMCallUsage, record_llm_call
+
+        record_llm_call(
+            provider="gemini",
+            model=MODEL,
+            usage=LLMCallUsage(),
+            is_ok=False,
+            error_type=failure_class,
+            api_mode="interactive",
+            stage="audio_transcribe",
+            video_id=video_id,
+            api_key_name=key_name,
+            api_key_tier=fail.tier_of(key_name or ""),
+            list_usd=0.0,
+            billed_usd=0.0,
+        )
+    except Exception as err:  # noqa: BLE001 - usage logging never breaks a run
+        logger.warning("Usage row not written: {}", err)
 
 
 def run_restitch(ns: argparse.Namespace) -> int:
@@ -1563,6 +1720,8 @@ def spent_on_disk(video_ids: Sequence[str]) -> float:
             if key in seen or (f.name.endswith("-poll.json") and not raw.get("usage")):
                 continue
             seen.add(key)
+            if raw.get("api_key_tier") == "free":
+                continue  # a free-tier key bills nothing (#3412); a reply with no tier is counted at list price
             # a reply collected from the Batch API is billed at the batch rate (``llm.gemini.audio_batch``)
             mode = "batch" if raw.get("api_mode") == "batch" else "interactive"
             total += gemini_usage_cost(raw.get("usage") or {}, mode)
@@ -1589,6 +1748,97 @@ def run_gate(ns: argparse.Namespace) -> int:
     skipped = [r for r in rows if r["decision"] == "skip"]
     logger.success("Gate: {} read, {} skip of {}", len(rows) - len(skipped), len(skipped), len(rows))
     return 0
+
+
+def _openpublica_item(m: dict[str, Any], ns: argparse.Namespace, ids: Sequence[str]) -> dict[str, Any] | None:
+    """One batch meeting read from OpenPublica's speaker-labelled transcript (#3410): no Gemini call, no compare.
+
+    Writes the turn file (``llm.openpublica.turns``; its Haiku role call, when a label is still unknown, is paid out of
+    what ``--cap-usd`` has left), then runs Pass 2 on it. Returns ``None`` when the meeting is not an OpenPublica one
+    or has no speaker segments, so the caller can leave it out or hand it to Gemini."""
+    from llm.claude import meeting_pass2 as p2
+    from llm.openpublica import turns as op
+
+    if not str(m["video_id"]).startswith("openpublica:"):
+        return None
+    left = ns.cap_usd - spent_on_disk(ids)
+    rows = op.run([m], _audio_root(), budget_usd=max(left, 0.0))
+    got = rows[0]
+    if got["status"] != "written":
+        return None
+    row: dict[str, Any] = {
+        **m, "status": "started", "transcript_source": "openpublica", "cost_usd": got["cost_usd"],
+        "transcript": got["turns_file"], "role_mix_turns": got["role_mix_turns"],
+    }
+    a_ns = argparse.Namespace(
+        video_id=m["video_id"], place=m["place"], state=m["state"], date=m["date"],
+        transcript=got["turns_file"], model=p2.DEFAULT_MODEL, effort="medium", no_escalate=False,
+        cap_usd=ns.cap_usd, spent_before_usd=spent_on_disk(ids), transcript_source="openpublica",
+    )
+    code = run_analyze(a_ns)
+    report = getattr(a_ns, "result", None) or {}
+    total = round(row["cost_usd"] + (report.get("cost_usd") or 0), 5)
+    _tag_row(row, list_usd=total, billed_usd=total)  # Haiku only: no Gemini call, so list price is billed
+    row["model_used"] = report.get("model_used")
+    row["report"] = str(_cache_dir(m["video_id"])) if report else None
+    row["status"] = analyze_status(code)
+    return row
+
+
+def _response_text(resp: httpx.Response) -> str:
+    """The body of an error response, or "" when it was streamed and never read: classifying a failure must never
+    raise (#3552: ``ResponseNotRead`` here ended a whole batch after one archive.org 502)."""
+    try:
+        return resp.text
+    except (httpx.ResponseNotRead, httpx.StreamError):
+        return ""
+
+
+def _exc_class(err: BaseException) -> str:
+    """The failure class of an exception that ended a transcribe run (#3412). An HTTP error from a recording's host
+    (archive.org, a government's site), not from Gemini, is a download failure: ``media`` (#3552)."""
+    if getattr(err, "failure_class", None):
+        return err.failure_class
+    if isinstance(err, httpx.HTTPStatusError):
+        if err.request.url.host != httpx.URL(INTERACTIONS_URL).host:
+            return fail.MEDIA
+        return fail.classify_http(err.response.status_code, _response_text(err.response))
+    if isinstance(err, httpx.TransportError):
+        return fail.UNAVAILABLE
+    if isinstance(err, httpx.HTTPError):
+        return fail.UNAVAILABLE
+    if isinstance(err, (RuntimeError, OSError)):
+        return fail.MEDIA  # a download, cut or upload that failed, or a disk error
+    return fail.REFUSED
+
+
+def _tag_row(row: dict[str, Any], *, list_usd: float, billed_usd: float, key_name: str | None = None,
+             tier: str | None = None, failure_class: str | None = None) -> None:
+    """Put the cost fields every progress row carries on ``row``; ``cost_usd`` stays an alias of ``list_usd``."""
+    row["list_usd"] = round(list_usd, 5)
+    row["billed_usd"] = round(billed_usd, 5)
+    row["cost_usd"] = row["list_usd"]
+    row["api_key_name"], row["api_key_tier"] = key_name, tier
+    if failure_class:
+        row["failure_class"] = failure_class
+
+
+def _batch_summary(done: Sequence[dict[str, Any]], free_requests: int) -> dict[str, Any]:
+    """Billed, list and free-request totals over the progress rows (a row from before #3412 counts at ``cost_usd``)."""
+    listed = sum(float(d.get("list_usd", d.get("cost_usd")) or 0) for d in done)
+    billed = sum(float(d.get("billed_usd", d.get("cost_usd")) or 0) for d in done)
+    return {
+        "billed_usd": round(billed, 4),
+        "list_usd": round(listed, 4),
+        "free_requests": free_requests,
+        "failures": _count([d for d in done if d.get("failure_class")], "failure_class"),
+        # set aside, not read: each needs Pass 2 split under the price tier before it can be read (#3443)
+        "over_price_tier": [
+            {"video_id": d.get("video_id"), "place": d.get("place"), "date": d.get("date")}
+            for d in done
+            if d.get("status") == "analyze_over_tier"
+        ],
+    }
 
 
 def run_batch(ns: argparse.Namespace) -> int:
@@ -1649,7 +1899,7 @@ def run_batch(ns: argparse.Namespace) -> int:
         json.loads(out_path.read_text()) if out_path.exists() else []
     )
     # A meeting that didn't finish runs again; its saved slices are reused and counted again there, so drop its row
-    done = [d for d in done if d.get("status") in ("passed", "failed_checks")]
+    done = [d for d in done if d.get("status") in FINISHED_STATUSES]
     if duplicates:
         done += [d for d in duplicates if d["video_id"] not in {x["video_id"] for x in done}]
         out_path.write_text(json.dumps(done, indent=1))
@@ -1662,8 +1912,42 @@ def run_batch(ns: argparse.Namespace) -> int:
     # their worst case, from their -pending.json files: so a rerun after a crash still counts them.
     spent = spent_on_disk(ids)
     p = gemini_rates("interactive")
+    source = getattr(ns, "transcripts_from", "gemini")
+    free_used = 0
+    stop_message: str | None = None
+    if (source != "openpublica" or getattr(ns, "allow_gemini", False)) and not dict(_api_keys()).get(ns.key):
+        # stop before any meeting is marked failed (#3412): a key missing from the environment fails every meeting
+        logger.error("{} is not set ({}); stopping before any meeting is read", ns.key, fail.NO_KEY)
+        return 2
     for m in meetings:
         if m["video_id"] in finished:
+            continue
+        if source == "openpublica":
+            row = _openpublica_item(m, ns, ids)
+            if row is not None:
+                done.append(row)
+                spent = spent_on_disk(ids)
+                out_path.write_text(json.dumps(done, indent=1))
+                if row["status"] not in ("passed", "failed_checks"):
+                    if row["status"].startswith("analyze_stopped") or row["status"] == "stopped_at_cap":
+                        logger.error("Stopping: {}", row["status"])
+                        break
+                    continue
+                logger.success(
+                    "{} {}: {} from the OpenPublica transcript for ${:.4f}; total ${:.4f} of ${:.2f}",
+                    m["place"], m["date"], row["status"], row["cost_usd"], spent, ns.cap_usd,
+                )
+                continue
+            if not getattr(ns, "allow_gemini", False):
+                logger.info("{}: no OpenPublica speaker segments; left out (pass --allow-gemini to transcribe it)", m["video_id"])
+                done.append({**m, "status": "skipped_no_openpublica_speakers", "transcript_source": None, "cost_usd": 0.0})
+                out_path.write_text(json.dumps(done, indent=1))
+                continue
+        if not m.get("minutes"):
+            # never guess a length: slices past the end of a video are refused (#3442)
+            logger.warning("{} {} {}: no length in the list; left out", m["video_id"], m["place"], m["date"])
+            done.append({**m, "status": "skipped_no_length", "cost_usd": 0.0})
+            out_path.write_text(json.dumps(done, indent=1))
             continue
         secs = m["minutes"] * 60
         tps = AUDIO_TOKENS_PER_SECOND if m.get("media_url") else VIDEO_TOKENS_PER_SECOND
@@ -1685,7 +1969,8 @@ def run_batch(ns: argparse.Namespace) -> int:
                 ns.cap_usd,
             )
             break
-        row: dict[str, Any] = {**m, "status": "started", "cost_usd": 0.0}
+        row: dict[str, Any] = {**m, "status": "started", "cost_usd": 0.0, "transcript_source": "gemini"}
+        _tag_row(row, list_usd=0.0, billed_usd=0.0)
         base = {
             "video_id": m["video_id"],
             "place": m["place"],
@@ -1700,6 +1985,9 @@ def run_batch(ns: argparse.Namespace) -> int:
             key=ns.key,
             cap_usd=ns.cap_usd,
             spent_before_usd=spent,
+            allow_paid_keys=getattr(ns, "allow_paid_keys", False),
+            cap_free_requests=getattr(ns, "cap_free_requests", None),
+            free_requests_before=free_used,
         )
         if m.get("media_url"):  # an OpenPublica recording (#3217); YouTube meetings never carry these
             t_ns.media_url = m["media_url"]
@@ -1710,21 +1998,41 @@ def run_batch(ns: argparse.Namespace) -> int:
             from llm.gemini.openpublica_audio import DownloadRefused
 
             if not isinstance(err, DownloadRefused):
-                logger.error("{}: transcribe stopped: {}", m["video_id"], err)
+                err_class = _exc_class(err)
+                logger.error("{}: transcribe stopped ({}): {}", m["video_id"], err_class, err)
                 code = 9
             else:
                 # a 403 or a repeated 429 means stop, not move on to the next file on the same host (AGENTS.md)
                 row["status"] = "download_refused"
+                row["failure_class"] = fail.MEDIA
                 done.append(row)
                 out_path.write_text(json.dumps(done, indent=1))
                 logger.error("{}: {}; stopping the batch", m["video_id"], err)
                 return 1
-        except (httpx.HTTPError, ValueError) as err:
-            logger.error("{}: transcribe stopped: {}", m["video_id"], err)
+        except (httpx.HTTPError, ValueError, OSError) as err:
+            # one meeting's failed download (an HTTP error, a disk error) fails that meeting; the batch goes on (#3552)
+            err_class = _exc_class(err)
+            logger.error("{}: transcribe stopped ({}): {}", m["video_id"], err_class, err)
             code = 9
+        free_used = getattr(t_ns, "free_requests", free_used)
+        t_res = getattr(t_ns, "result", None) or {}
+        row_key = (t_res.get("api_key_name") or (getattr(t_ns, "key_names", None) or [ns.key])[-1])
+        row_tier = t_res.get("api_key_tier") or fail.tier_of(row_key)
+        if code == 2 and getattr(t_ns, "failure_class", None) == fail.NO_KEY:
+            logger.error("{} is not set ({}); stopping the batch, {} not marked failed", ns.key, fail.NO_KEY, m["video_id"])
+            return 2
+        if code == 5:
+            # the free quota is used: the meeting is not failed, its saved slices are reused by the rerun
+            logger.error("{}: stopping the batch: {}", m["video_id"], t_ns.stop_message)
+            stop_message = t_ns.stop_message
+            break
+        if code == 9 and getattr(t_ns, "failure_class", None) is None:
+            _record_failure(m["video_id"], row_key, err_class)
         if code == 4:
             over = (getattr(t_ns, "result", None) or {}).get("over_worst_case_slice_second")
             row["status"] = "stopped_over_worst_case" if over is not None else "stopped_at_cap"
+            _tag_row(row, list_usd=t_res.get("list_usd") or 0.0, billed_usd=t_res.get("billed_usd") or 0.0,
+                     key_name=row_key, tier=row_tier)
             spent = spent_on_disk(ids)
             done.append(row)
             out_path.write_text(json.dumps(done, indent=1))
@@ -1735,16 +2043,21 @@ def run_batch(ns: argparse.Namespace) -> int:
             break
         if code != 0 or not getattr(t_ns, "result", None):
             row["status"] = f"transcribe_failed_{code}"
+            failure_class = getattr(t_ns, "failure_class", None) or (err_class if code == 9 else fail.REFUSED)
+            _tag_row(row, list_usd=t_res.get("list_usd") or 0.0, billed_usd=t_res.get("billed_usd") or 0.0,
+                     key_name=row_key, tier=row_tier, failure_class=failure_class)
             spent = spent_on_disk(ids)
             done.append(row)
             out_path.write_text(json.dumps(done, indent=1))
             logger.error(
-                "{}: transcribe failed ({}); skipping it (a rerun reuses its saved slices)",
+                "{}: transcribe failed ({}, {}); skipping it (a rerun reuses its saved slices)",
                 m["video_id"],
                 code,
+                failure_class,
             )
             continue
-        row["cost_usd"] += t_ns.result["cost_usd"]
+        gem_list = t_res.get("list_usd", t_res.get("cost_usd")) or 0.0
+        gem_billed = t_res.get("billed_usd", gem_list)
         row["transcript"] = t_ns.result["file"]
         c_ns = argparse.Namespace(
             video_id=m["video_id"], transcript=t_ns.result["file"]
@@ -1773,40 +2086,52 @@ def run_batch(ns: argparse.Namespace) -> int:
         )
         code = run_analyze(a_ns)
         report = getattr(a_ns, "result", None) or {}
-        row["cost_usd"] = round(row["cost_usd"] + (report.get("cost_usd") or 0), 5)
+        claude = report.get("cost_usd") or 0  # Claude is billed at list price
+        _tag_row(row, list_usd=gem_list + claude, billed_usd=gem_billed + claude, key_name=row_key, tier=row_tier)
         row["model_used"] = report.get("model_used")
         row["report"] = str(_cache_dir(m["video_id"])) if report else None
-        row["status"] = {0: "passed", 1: "failed_checks"}.get(
-            code, f"analyze_stopped_{code}"
-        )
+        row["status"] = analyze_status(code)
         done.append(row)
         spent = spent_on_disk(ids)
         out_path.write_text(json.dumps(done, indent=1))
         logger.success(
-            "{} {}: {} for ${:.4f}; total ${:.4f} of ${:.2f}",
+            "{} {}: {} for ${:.4f} billed (${:.4f} at list, {}); total ${:.4f} of ${:.2f}",
             m["place"],
             m["date"],
             row["status"],
-            row["cost_usd"],
+            row["billed_usd"],
+            row["list_usd"],
+            row_tier,
             spent,
             ns.cap_usd,
         )
+        if code == OVER_PRICE_TIER:
+            logger.warning("{} {}: set aside, the transcript is over the price tier; going on", m["place"], m["date"])
+            continue
         if code not in (0, 1):
             logger.error("Stopping: analyze ended with code {}", code)
             return 1
+    summary = _batch_summary(done, free_used)
+    logger.info(
+        "Billed ${:.4f}, list ${:.4f}, {:,} free-tier requests this run",
+        summary["billed_usd"], summary["list_usd"], free_used,
+    )
     print(
         json.dumps(
             {
                 "meetings": len(done),
+                **summary,
+                "stopped": stop_message,
                 "spent_usd": spent,
                 "possibly_billed_usd": round(pending_on_disk(ids), 4),
                 "skipped_duplicates": len(duplicates),
+                "by_transcript_source": _count(done, "transcript_source"),
                 "out": str(out_path),
             },
             indent=1,
         )
     )
-    return 0
+    return 3 if stop_message else 0
 
 
 def load_caption_cues(video_id: str) -> list[tuple[float, str]]:
@@ -2027,7 +2352,12 @@ def _claude_attempt(
 
 
 def pass2_report(
-    video_id: str, transcript: Path, n_turns: int, tokens: int, attempts: list[dict[str, Any]]
+    video_id: str,
+    transcript: Path,
+    n_turns: int,
+    tokens: int,
+    attempts: list[dict[str, Any]],
+    transcript_source: str = "gemini",
 ) -> dict[str, Any]:
     """The Pass 2 report for a meeting from its attempts (oldest first); the last one is the answer."""
     from llm.claude import meeting_pass2 as p2
@@ -2037,7 +2367,9 @@ def pass2_report(
     reasons = check.needs_escalation()
     return {
         "video_id": video_id,
-        "prompt_version": p2.PROMPT_VERSION,
+        # the transcript source is part of the version (#3410): a read from OpenPublica's transcript is a separate row
+        "prompt_version": p2.PROMPT_VERSION if transcript_source == "gemini" else f"{p2.PROMPT_VERSION}+{transcript_source}",
+        "transcript_source": transcript_source,
         "transcript": str(transcript),
         "turns": n_turns,
         "prompt_tokens": tokens,
@@ -2081,6 +2413,18 @@ def worst_case_usd(
     return round(total, 5)
 
 
+OVER_PRICE_TIER = 4
+"""run_analyze's exit code when the Pass 2 prompt is over the 100,000-token price tier and nothing was sent (#3443)."""
+# A batch row in one of these is done: a rerun skips it. An over-tier meeting stays set aside until Pass 2 can split a
+# long transcript; it is never sent at the higher price.
+FINISHED_STATUSES = ("passed", "failed_checks", "analyze_over_tier")
+
+
+def analyze_status(code: int) -> str:
+    """A batch row's status from run_analyze's exit code."""
+    return {0: "passed", 1: "failed_checks", OVER_PRICE_TIER: "analyze_over_tier"}.get(code, f"analyze_stopped_{code}")
+
+
 def run_analyze(ns: argparse.Namespace) -> int:
     """Pass 2: summary, items, votes and quoted sides from a stored Pass 1 transcript, on Claude (owner, 2026-12-10).
 
@@ -2089,7 +2433,8 @@ def run_analyze(ns: argparse.Namespace) -> int:
     this video, so standalone ``--cap-usd`` is the video's total, Gemini slices and earlier reports included.
 
     Exit codes: 0 passed the checks; 1 paid, but the final answer failed the checks; 2 nothing was sent (no turns,
-    over the cap, prompt too long, or the API refused before any call); 3 an API error stopped the run after it began
+    over the cap, or the API refused before any call); 3 an API error stopped the run after it began; 4 nothing was
+    sent because the prompt is over the 100,000-token price tier (a batch sets that meeting aside and goes on, #3443)
     (the report says which attempts were paid)."""
     import anthropic
 
@@ -2126,11 +2471,10 @@ def run_analyze(ns: argparse.Namespace) -> int:
             user_text=user_text,
             max_prompt_tokens=100_000,
         )
-    except (
-        ClaudePromptTooLongError,
-        ClaudeCountTokensError,
-        anthropic.APIError,
-    ) as err:
+    except ClaudePromptTooLongError as err:
+        logger.error("Not sent: {}", getattr(err, "message", err))
+        return OVER_PRICE_TIER
+    except (ClaudeCountTokensError, anthropic.APIError) as err:
         logger.error("Not sent: {}", getattr(err, "message", err))
         return 2
     tokens = tokens or 0
@@ -2202,7 +2546,9 @@ def run_analyze(ns: argparse.Namespace) -> int:
     final = attempts[-1]
     check = final["check"]
     api_error = final["api_error"]
-    report = pass2_report(ns.video_id, path, len(turns), tokens, attempts)
+    report = pass2_report(
+        ns.video_id, path, len(turns), tokens, attempts, getattr(ns, "transcript_source", "gemini")
+    )
     report_path = out_dir / f"{p2.PROMPT_VERSION}-{stamp}-report.json"
     report_path.write_text(json.dumps(report, indent=1, ensure_ascii=False))
     for pending in held:  # the report now records every attempt's cost
@@ -2746,6 +3092,7 @@ def _finish_batch_item(
 
 
 def main(argv: list[str] | None = None) -> int:
+    fail.load_env()  # GEMINI_API_KEY_n and GEMINI_KEY_TIER_n from .env, as the other package CLIs do (#3412)
     ap = argparse.ArgumentParser(
         prog="python -m llm.gemini.audio_extract", description=__doc__.split("\n\n")[0]
     )
@@ -2817,7 +3164,35 @@ def main(argv: list[str] | None = None) -> int:
         help="progress file; a rerun skips meetings already finished",
     )
     b.add_argument("--key", default="GEMINI_API_KEY_1")
-    b.add_argument("--cap-usd", type=float, required=True)
+    b.add_argument(
+        "--cap-usd",
+        type=float,
+        required=True,
+        help="a cap on billed dollars: a call on a free-tier key bills $0 and adds nothing to it (#3412)",
+    )
+    b.add_argument(
+        "--cap-free-requests",
+        type=int,
+        default=fail.FREE_DAILY_REQUESTS,
+        help="stop after this many requests on free-tier keys (default: the free tier's daily request limit)",
+    )
+    b.add_argument(
+        "--allow-paid-keys",
+        action="store_true",
+        help="when the free keys' daily quota is used, go on with a paid key instead of stopping until the reset",
+    )
+    b.add_argument(
+        "--transcripts-from",
+        choices=("gemini", "openpublica"),
+        default="gemini",
+        help="gemini: transcribe each meeting's audio; openpublica (#3410): use its speaker-labelled OpenPublica "
+        "transcript and go straight to Pass 2, leaving out a meeting that has none unless --allow-gemini",
+    )
+    b.add_argument(
+        "--allow-gemini",
+        action="store_true",
+        help="with --transcripts-from openpublica, transcribe meetings that have no speaker segments with Gemini",
+    )
     b.add_argument(
         "--gate",
         action="store_true",

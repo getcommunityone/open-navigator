@@ -256,6 +256,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/facebook-meetings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Facebook Meetings
+         * @description The state's lookup meetings we hold no recording of, newest first.
+         */
+        get: operations["facebook_meetings_api_admin_facebook_meetings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/facebook-meetings/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Facebook Download
+         * @description Start saving one video. The link is checked first, so a page, post or profile is refused at once.
+         */
+        post: operations["facebook_download_api_admin_facebook_meetings_download_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/facebook-meetings/download/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Facebook Download Status */
+        get: operations["facebook_download_status_api_admin_facebook_meetings_download__job_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/meeting-kind-overrides/{video_id}": {
         parameters: {
             query?: never;
@@ -599,6 +656,26 @@ export interface paths {
         };
         /** Alpr Camera Clusters */
         get: operations["alpr_camera_clusters_api_alpr_cameras_clusters_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/alpr-cameras/counties": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Alpr Camera Counties
+         * @description #3492: each county's listed cameras, centre and bounds: the state map's high-level view, one bubble a county.
+         */
+        get: operations["alpr_camera_counties_api_alpr_cameras_counties_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1045,6 +1122,9 @@ export interface paths {
         /**
          * Stream Batch Jobs
          * @description SSE stream of dashboard JSON; pushes when DB revision changes.
+         *
+         *     Admin only (#3539): it queries every 1-3 s while open. The admin page reads it with fetch and the bearer token
+         *     (web_app/src/api/batchJobs.ts openBatchJobsStream), since EventSource can't send an Authorization header.
          */
         get: operations["stream_batch_jobs_api_batch_jobs_stream_get"];
         put?: never;
@@ -2383,6 +2463,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/editions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Editions
+         * @description A place's weekly editions, newest first, with each week's counts. No editions: 200, an empty list and a reason.
+         *
+         *     Example:
+         *         GET /api/editions?jurisdiction_id=sherborn_2501761380
+         */
+        get: operations["list_editions_api_editions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/editions/{jurisdiction_id}/{week_start}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Edition
+         * @description One edition: its header counts, previous and next editions, and its lines grouped by section. Unknown week: 404.
+         *
+         *     Example:
+         *         GET /api/editions/sherborn_2501761380/2026-11-30
+         */
+        get: operations["get_edition_api_editions__jurisdiction_id___week_start__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/efile990/{object_id}": {
         parameters: {
             query?: never;
@@ -2489,6 +2615,59 @@ export interface paths {
          *     return an empty result set; no fabricated/placeholder suggestions (CLAUDE.md).
          */
         get: operations["feed_places_api_feed_places_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/follows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Follows
+         * @description The signed-in reader's follows, newest first. ``target_type`` (and ``target_id``) narrow it, so a page can ask
+         *     whether the reader follows one target.
+         */
+        get: operations["list_follows_api_follows_get"];
+        put?: never;
+        /**
+         * Follow
+         * @description Follow a place, leader or topic. Following it again keeps the one row and answers ``created: false``.
+         */
+        post: operations["follow_api_follows_post"];
+        /**
+         * Unfollow
+         * @description Stop following. Unfollowing something not followed answers ``following: false`` and changes nothing.
+         *
+         *     No target lookup here: a reader can always drop a follow, even of a place or leader the site no longer serves.
+         */
+        delete: operations["unfollow_api_follows_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/follows/count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Follow Count
+         * @description How many readers follow one place, leader or topic: the real row count (0 when none), nothing about who.
+         *
+         *     404 for a target the site doesn't serve, so a page never shows a count for something that isn't there.
+         */
+        get: operations["follow_count_api_follows_count_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3872,7 +4051,11 @@ export interface paths {
          * @description Readiness (#2378): 200 only when the serving database answers a query; 503 otherwise.
          *
          *     `/api/health` stays a liveness check that never touches the database, so a platform that restarts on a failed health
-         *     check doesn't recycle containers during a database outage. Uptime monitoring watches this route instead (#2371).
+         *     check doesn't recycle containers during a database outage. Uptime monitoring watches `/api/health` (#3539).
+         *
+         *     When a real query on the serving pool succeeded within READY_RECENT_QUERY_SECONDS (default 60) and no connection
+         *     failure came after it, that result answers: no connection is opened, so a readiness poll never wakes a sleeping
+         *     Lakebase (#3539). Otherwise it probes with ``SELECT 1``.
          */
         get: operations["api_ready_check_api_ready_get"];
         put?: never;
@@ -5089,6 +5272,26 @@ export interface paths {
          * @description The meetings and verbatim, highlighted quotes behind one trending term.
          */
         get: operations["trending_term_evidence_api_trends_terms__term_id__evidence_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/version": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Version
+         * @description The running release, its commit and the served data's version.
+         */
+        get: operations["get_version_api_version_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6400,6 +6603,11 @@ export interface components {
              */
             clusters: components["schemas"]["Cluster"][];
             /**
+             * Individual
+             * @default false
+             */
+            individual: boolean;
+            /**
              * License
              * @default ODbL
              */
@@ -6966,6 +7174,8 @@ export interface components {
             count: number;
             /** County Name */
             county_name?: string | null;
+            /** East */
+            east?: number | null;
             /** Facing */
             facing?: number[] | null;
             /** Id */
@@ -6978,12 +7188,18 @@ export interface components {
             lon: number;
             /** Mount Type */
             mount_type?: string | null;
+            /** North */
+            north?: number | null;
             /** Operator */
             operator?: string | null;
             /** Place Name */
             place_name?: string | null;
+            /** South */
+            south?: number | null;
             /** State Code */
             state_code?: string | null;
+            /** West */
+            west?: number | null;
         };
         /** CohortsResponse */
         CohortsResponse: {
@@ -7392,6 +7608,52 @@ export interface components {
              * @description count / comments; null when there are no comments.
              */
             share?: number | null;
+        };
+        /** CountyCount */
+        CountyCount: {
+            /** Cameras */
+            cameras: number;
+            /** County Geoid */
+            county_geoid: string;
+            /** County Name */
+            county_name?: string | null;
+            /** East */
+            east: number;
+            /** Latitude */
+            latitude: number;
+            /** Longitude */
+            longitude: number;
+            /** North */
+            north: number;
+            /** South */
+            south: number;
+            /** West */
+            west: number;
+        };
+        /** CountyCounts */
+        CountyCounts: {
+            /**
+             * Attribution
+             * @default © OpenStreetMap contributors · DeFlock
+             */
+            attribution: string;
+            /**
+             * Available
+             * @default false
+             */
+            available: boolean;
+            /**
+             * Counties
+             * @default []
+             */
+            counties: components["schemas"]["CountyCount"][];
+            /** State Code */
+            state_code?: string | null;
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
         };
         /** CountyOfficialContacts */
         CountyOfficialContacts: {
@@ -8884,6 +9146,46 @@ export interface components {
             /** Webhook Token */
             webhook_token?: string | null;
         };
+        /** DownloadJob */
+        DownloadJob: {
+            /** Duration Seconds */
+            duration_seconds?: number | null;
+            /** File Path */
+            file_path?: string | null;
+            /** Job Id */
+            job_id: string;
+            /** Meeting Date */
+            meeting_date?: string | null;
+            /** Meeting Lookup Id */
+            meeting_lookup_id?: number | null;
+            /** Place */
+            place?: string | null;
+            /** Reason */
+            reason?: string | null;
+            /** Recording Id */
+            recording_id?: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "running" | "saved" | "stopped";
+            /** Url */
+            url: string;
+        };
+        /** DownloadRequest */
+        DownloadRequest: {
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /**
+             * Meeting Date
+             * Format: date
+             */
+            meeting_date: string;
+            /** Meeting Lookup Id */
+            meeting_lookup_id?: number | null;
+            /** Url */
+            url: string;
+        };
         /** EditIn */
         EditIn: {
             /**
@@ -8914,6 +9216,235 @@ export interface components {
              * @enum {string}
              */
             status: "pending" | "approved" | "rejected";
+        };
+        /** EditionDetailResponse */
+        EditionDetailResponse: {
+            /**
+             * Decision Count
+             * @description Scored decisions found that week (all of them).
+             */
+            decision_count: number;
+            /** Display Name */
+            display_name: string;
+            /**
+             * Edition Kind
+             * @enum {string}
+             */
+            edition_kind: "place" | "county_rollup";
+            /**
+             * Is Quiet
+             * @description True when no meeting was recorded that week.
+             */
+            is_quiet: boolean;
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /**
+             * Last Meeting Week Start
+             * @description Quiet weeks: the latest earlier edition with recorded meetings, ISO date; null when none.
+             */
+            last_meeting_week_start?: string | null;
+            /**
+             * Meeting Count
+             * @description Recorded meetings that week.
+             */
+            meeting_count: number;
+            /**
+             * Next Week Start
+             * @description The edition after this one, ISO date; null for the latest. May skip weeks with no edition.
+             */
+            next_week_start?: string | null;
+            /**
+             * Pending Analysis Count
+             * @description Recorded meetings that week with no analysis yet.
+             */
+            pending_analysis_count: number;
+            /**
+             * Previous Week Start
+             * @description The edition before this one, ISO date; null for the first. Not always the week before: before the launch week only weeks with a recorded meeting have an edition (#3518).
+             */
+            previous_week_start?: string | null;
+            /**
+             * Published At
+             * @description When the edition was published, ISO timestamp.
+             */
+            published_at: string;
+            sections: components["schemas"]["EditionSections"];
+            /**
+             * Topic Count
+             * @description Topics that came up that week, all of them; the edition lists only the 10 most-discussed (#3518).
+             */
+            topic_count: number;
+            /**
+             * Upcoming Count
+             * @description Items in 'Coming up next week'.
+             */
+            upcoming_count: number;
+            /**
+             * Week End
+             * @description Sunday of the edition's week, ISO date.
+             */
+            week_end: string;
+            /**
+             * Week Start
+             * @description Monday of the edition's week, ISO date (yyyy-mm-dd).
+             */
+            week_start: string;
+        };
+        /** EditionLine */
+        EditionLine: {
+            /** Body Name */
+            body_name?: string | null;
+            /**
+             * Decision Count
+             * @description Meeting lines: decisions found; null while still being analysed.
+             */
+            decision_count?: number | null;
+            /**
+             * From Jurisdiction Id
+             * @description The government the line is about (in a roll-up, a member place).
+             */
+            from_jurisdiction_id: string;
+            /**
+             * From Name
+             * @description That government's name and state, e.g. 'Northport, Alabama'.
+             */
+            from_name?: string | null;
+            /**
+             * Meeting Count
+             * @description Topic lines: meetings that week it came up in.
+             */
+            meeting_count?: number | null;
+            /**
+             * Occurred On
+             * @description Meeting date, or the agenda item's date; ISO date.
+             */
+            occurred_on?: string | null;
+            /** Outcome */
+            outcome?: string | null;
+            /** Rank In Section */
+            rank_in_section: number;
+            /** Source Id */
+            source_id: string;
+            /**
+             * Source Kind
+             * @enum {string}
+             */
+            source_kind: "decision" | "meeting" | "topic" | "upcoming";
+            /**
+             * Source Url
+             * @description The recording or agenda link.
+             */
+            source_url: string;
+            /**
+             * Start Seconds
+             * @description Moment in the recording, when known.
+             */
+            start_seconds?: number | null;
+            /**
+             * Summary
+             * @description Copied from the source record; may hold <mark> around matched words.
+             */
+            summary?: string | null;
+            /**
+             * Title
+             * @description Copied from the source record.
+             */
+            title?: string | null;
+            /** Votes No */
+            votes_no?: number | null;
+            /** Votes Yes */
+            votes_yes?: number | null;
+            /** Weekly Edition Item Id */
+            weekly_edition_item_id: string;
+        };
+        /** EditionListResponse */
+        EditionListResponse: {
+            /**
+             * Display Name
+             * @description The place and its state, e.g. 'Sherborn, Massachusetts'.
+             */
+            display_name?: string | null;
+            /**
+             * Edition Kind
+             * @description place, or county_rollup for a county.
+             */
+            edition_kind?: ("place" | "county_rollup") | null;
+            /**
+             * Editions
+             * @description Newest first; empty when the place has none.
+             */
+            editions: components["schemas"]["EditionSummary"][];
+            /**
+             * Jurisdiction Id
+             * @description The place; null when state and city matched none.
+             */
+            jurisdiction_id?: string | null;
+            /**
+             * Reason
+             * @description Why `editions` is empty; null when it isn't.
+             */
+            reason?: string | null;
+        };
+        /** EditionSections */
+        EditionSections: {
+            /** Analysed Since */
+            analysed_since: components["schemas"]["EditionLine"][];
+            /** Decisions */
+            decisions: components["schemas"]["EditionLine"][];
+            /** Meetings */
+            meetings: components["schemas"]["EditionLine"][];
+            /** Next Week */
+            next_week: components["schemas"]["EditionLine"][];
+            /** Topics */
+            topics: components["schemas"]["EditionLine"][];
+        };
+        /** EditionSummary */
+        EditionSummary: {
+            /**
+             * Decision Count
+             * @description Scored decisions found that week (all of them).
+             */
+            decision_count: number;
+            /**
+             * Is Quiet
+             * @description True when no meeting was recorded that week.
+             */
+            is_quiet: boolean;
+            /**
+             * Meeting Count
+             * @description Recorded meetings that week.
+             */
+            meeting_count: number;
+            /**
+             * Pending Analysis Count
+             * @description Recorded meetings that week with no analysis yet.
+             */
+            pending_analysis_count: number;
+            /**
+             * Published At
+             * @description When the edition was published, ISO timestamp.
+             */
+            published_at: string;
+            /**
+             * Topic Count
+             * @description Topics that came up that week, all of them; the edition lists only the 10 most-discussed (#3518).
+             */
+            topic_count: number;
+            /**
+             * Upcoming Count
+             * @description Items in 'Coming up next week'.
+             */
+            upcoming_count: number;
+            /**
+             * Week End
+             * @description Sunday of the edition's week, ISO date.
+             */
+            week_end: string;
+            /**
+             * Week Start
+             * @description Monday of the edition's week, ISO date (yyyy-mm-dd).
+             */
+            week_start: string;
         };
         /** Efile990 */
         Efile990: {
@@ -9362,6 +9893,49 @@ export interface components {
             /** Url */
             url?: string | null;
         };
+        /** FollowCount */
+        FollowCount: {
+            /** Follower Count */
+            follower_count: number;
+            /** Target Id */
+            target_id: string;
+            /**
+             * Target Type
+             * @enum {string}
+             */
+            target_type: "place" | "leader" | "topic";
+        };
+        /** FollowItem */
+        FollowItem: {
+            /** Created At */
+            created_at?: string | null;
+            /** Label */
+            label?: string | null;
+            /** Target Id */
+            target_id: string;
+            /**
+             * Target Type
+             * @enum {string}
+             */
+            target_type: "place" | "leader" | "topic";
+            /** Url */
+            url?: string | null;
+        };
+        /** FollowList */
+        FollowList: {
+            /** Follows */
+            follows: components["schemas"]["FollowItem"][];
+        };
+        /** FollowRequest */
+        FollowRequest: {
+            /** Target Id */
+            target_id: string;
+            /**
+             * Target Type
+             * @enum {string}
+             */
+            target_type: "place" | "leader" | "topic";
+        };
         /**
          * FollowResponse
          * @description Response after follow/unfollow action
@@ -9375,6 +9949,28 @@ export interface components {
             message: string;
             /** Success */
             success: boolean;
+        };
+        /**
+         * FollowState
+         * @description The reader's follow of one target after a follow or unfollow.
+         */
+        FollowState: {
+            /**
+             * Created
+             * @default false
+             */
+            created: boolean;
+            /** Follower Count */
+            follower_count: number;
+            /** Following */
+            following: boolean;
+            /** Target Id */
+            target_id: string;
+            /**
+             * Target Type
+             * @enum {string}
+             */
+            target_type: "place" | "leader" | "topic";
         };
         /**
          * FollowerStats
@@ -13398,6 +13994,8 @@ export interface components {
             meetings_read: number;
             /** Name */
             name?: string | null;
+            /** @description Residents who took the side and gave no reason, per side (#3566). */
+            no_reason_speakers?: components["schemas"]["SideCounts"];
             /**
              * Official Speakers Against
              * @default 0
@@ -13408,6 +14006,8 @@ export interface components {
              * @default 0
              */
             official_speakers_for: number;
+            /** @description Residents whose reason is not on the question's list, per side. */
+            other_reason_speakers?: components["schemas"]["SideCounts"];
             /**
              * Public Against
              * @description Meetings where the public took only the against side.
@@ -13438,6 +14038,13 @@ export interface components {
             public_speakers_for: number;
             /** Quotes */
             quotes?: components["schemas"]["ReadQuote"][];
+            /**
+             * Reason List Version
+             * @description The reason list version the tags used (null: no tags).
+             */
+            reason_list_version?: number | null;
+            /** Reasons */
+            reasons?: components["schemas"]["ReadReason"][];
             /**
              * Same Side Meetings
              * @description Meetings where the officials and the public took the same one side (none diverged).
@@ -13592,6 +14199,81 @@ export interface components {
             video_id: string;
             /** Video Url */
             video_url?: string | null;
+        };
+        /**
+         * ReadReason
+         * @description One reason people gave on one side of the question (#3566), from the side-reason tags: the reason list's words,
+         *     how many speakers gave it (a (meeting, speaker) pair, so a regular counts once per meeting) at how many meetings, and
+         *     one served quote with the second its turn starts at.
+         */
+        ReadReason: {
+            /**
+             * Cause
+             * @description What the same speaker said causes the problem, or what the policy will cause; null when none.
+             */
+            cause?: string | null;
+            /**
+             * Everyday Frame
+             * @description The reason's frame in everyday words (policy_frame.everyday_label).
+             */
+            everyday_frame?: string | null;
+            /** Family */
+            family?: string | null;
+            /** Label */
+            label: string;
+            /**
+             * Meetings
+             * @default 0
+             */
+            meetings: number;
+            /**
+             * Moral Evaluation
+             * @description The card's text (#3595): the group's moral judgment in one plain sentence, in the speakers' direction; null when none is served.
+             */
+            moral_evaluation?: string | null;
+            /**
+             * People
+             * @description The people behind the card, the card's own speaker first, at most PEOPLE_PER_REASON.
+             */
+            people?: components["schemas"]["ReasonPerson"][];
+            /**
+             * People Count
+             * @description People who gave this reason (= speakers), for 'and N others'.
+             * @default 0
+             */
+            people_count: number;
+            /** Quote */
+            quote?: string | null;
+            /** Reason Id */
+            reason_id: string;
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "for" | "against";
+            /**
+             * Speaker Display
+             * @description The speaker as shown: "First L." for a resident, or null.
+             */
+            speaker_display?: string | null;
+            /**
+             * Speakers
+             * @default 0
+             */
+            speakers: number;
+            /** Start Seconds */
+            start_seconds?: number | null;
+            /** Video Id */
+            video_id?: string | null;
+            /** Video Url */
+            video_url?: string | null;
+            /**
+             * Voice
+             * @description resident, or applicant: the applicant, developer or someone speaking for them (shown on their own line).
+             * @default resident
+             * @enum {string}
+             */
+            voice: "resident" | "applicant";
         };
         /** ReadReviewFieldIn */
         ReadReviewFieldIn: {
@@ -13753,6 +14435,40 @@ export interface components {
              * @description True for a voice vote where no one opposed and no tally was said. It counts as unanimous; no counts are made up (#3311).
              */
             voice_vote_no_opposition?: boolean | null;
+        };
+        /**
+         * ReasonPerson
+         * @description One person behind a For / Against card (#3595): how they are shown, their own served quote and where to watch it.
+         */
+        ReasonPerson: {
+            /**
+             * Display
+             * @description "First L." for a resident as heard; null when no name was heard (the site says "A resident").
+             */
+            display?: string | null;
+            /**
+             * Place
+             * @description The government whose meeting it was.
+             */
+            place?: string | null;
+            /**
+             * Quote
+             * @description Their own words, checked word for word, or null.
+             */
+            quote?: string | null;
+            /**
+             * Role
+             * @description resident, or applicant (the applicant, developer or someone speaking for them).
+             * @default resident
+             * @enum {string}
+             */
+            role: "resident" | "applicant";
+            /** Start Seconds */
+            start_seconds?: number | null;
+            /** Video Id */
+            video_id?: string | null;
+            /** Video Url */
+            video_url?: string | null;
         };
         /** RecentSpeaker */
         RecentSpeaker: {
@@ -14289,10 +15005,30 @@ export interface components {
              */
             total: number;
         };
+        /**
+         * SideCounts
+         * @description A count per side. Serialised as ``{"for": n, "against": n}``.
+         */
+        SideCounts: {
+            /**
+             * Against
+             * @default 0
+             */
+            against: number;
+            /**
+             * For
+             * @default 0
+             */
+            for: number;
+        };
         /** SitePoint */
         SitePoint: {
             /** Address */
             address?: string | null;
+            /** Address Approximate */
+            address_approximate?: boolean | null;
+            /** Address Source */
+            address_source?: string | null;
             /** Capacity Mw Operational */
             capacity_mw_operational?: number | null;
             /** Capacity Mw Planned */
@@ -15074,16 +15810,46 @@ export interface components {
             ci_low?: number | null;
             /** County Name */
             county_name?: string | null;
+            /**
+             * Favor Label
+             * @description The pollster's word for the favouring answer (Support, Favor).
+             */
+            favor_label?: string | null;
+            /** Favor Pct */
+            favor_pct?: number | null;
+            /** Field End */
+            field_end?: string | null;
+            /** Field Start */
+            field_start?: string | null;
             /** Fips Code */
             fips_code: string;
             /** Jurisdiction Id */
             jurisdiction_id: string;
+            /**
+             * Poll Url
+             * @description The pollster's own page or topline the figure was read from.
+             */
+            poll_url?: string | null;
+            /** Pollster */
+            pollster?: string | null;
+            /**
+             * Population
+             * @description Who was polled (registered voters, likely voters, adults).
+             */
+            population?: string | null;
+            /**
+             * Question Text
+             * @description The poll's question, word for word as the pollster published it.
+             */
+            question_text?: string | null;
             /** Sample Size */
             sample_size?: number | null;
             /** State */
             state?: string | null;
             /** State Code */
             state_code: string;
+            /** Unsure Pct */
+            unsure_pct?: number | null;
             /** Value Pct */
             value_pct?: number | null;
         };
@@ -15572,6 +16338,11 @@ export interface components {
              * @description #1330 reading: meetings where officials mostly supported (P >= 0.7). Null when not loaded.
              */
             official_for_meetings?: number | null;
+            /**
+             * Phrases
+             * @description #1776: the phrases a meeting's transcript must use to count for the topic (civicsearch_topic.keyword_stats, one hit links it). Curated topics only, data centers excepted (they count data_center_meeting_mention); null otherwise.
+             */
+            phrases?: string[] | null;
             /**
              * Place
              * @description City scope: the place name the city matched.
@@ -16684,6 +17455,15 @@ export interface components {
             default_reason: "explicit" | "most_divided" | "most_sides" | "no_sides";
             /** Loaded At */
             loaded_at?: string | null;
+            /** @description Residents who took the side and gave no reason, per side (#3566). */
+            no_reason_speakers?: components["schemas"]["SideCounts"];
+            /** @description Residents whose reason is not on the question's list, per side. */
+            other_reason_speakers?: components["schemas"]["SideCounts"];
+            /**
+             * Problem Statement
+             * @description The topic's neutral problem statement (step 1 of a frame, #3595); null where none is written.
+             */
+            problem_statement?: string | null;
             /**
              * Question
              * @default all
@@ -16696,6 +17476,20 @@ export interface components {
              * @default []
              */
             questions: components["schemas"]["QuestionRef"][];
+            /**
+             * Reason List Version
+             * @description The reason list version the tags used (null: no tags).
+             */
+            reason_list_version?: number | null;
+            /** Reasons */
+            reasons?: components["schemas"]["ReadReason"][];
+            /**
+             * Sided By Question
+             * @description #3400: per question slug, the meetings in scope where residents took a side (for, against or both). A question with none leaves the home map's Question menu.
+             */
+            sided_by_question?: {
+                [key: string]: number;
+            };
             /**
              * Sides Comparable
              * @default false
@@ -17385,6 +18179,34 @@ export interface components {
             /** Subtypes */
             subtypes: components["schemas"]["SubtypeFacet"][];
         };
+        /** UnheldList */
+        UnheldList: {
+            /** Count */
+            count: number;
+            /** Meetings */
+            meetings: components["schemas"]["UnheldMeeting"][];
+            /** State Code */
+            state_code: string;
+        };
+        /** UnheldMeeting */
+        UnheldMeeting: {
+            /** Body Text */
+            body_text?: string | null;
+            /** Jurisdiction Id */
+            jurisdiction_id?: string | null;
+            /** Link */
+            link?: string | null;
+            /** Meeting Date */
+            meeting_date?: string | null;
+            /** Meeting Lookup Id */
+            meeting_lookup_id: number;
+            /** Place */
+            place?: string | null;
+            /** Place Text */
+            place_text?: string | null;
+            /** Proposition Slug */
+            proposition_slug?: string | null;
+        };
         /** UnmappedJurisdictionRow */
         UnmappedJurisdictionRow: {
             /** Acs Income Level */
@@ -17591,6 +18413,24 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /** VersionResponse */
+        VersionResponse: {
+            /**
+             * Commit
+             * @description Short commit sha of the build, or null when the build didn't record it.
+             */
+            commit: string | null;
+            /**
+             * Data Version
+             * @description Hash of the served tables' write counts (api.data_version), or null when it can't be read.
+             */
+            data_version: string | null;
+            /**
+             * Version
+             * @description The release tag the build came from (`v1.0.0`), a describe string, or "dev".
+             */
+            version: string;
         };
         /** VideoResultModel */
         VideoResultModel: {
@@ -18523,6 +19363,101 @@ export interface operations {
             };
         };
     };
+    facebook_meetings_api_admin_facebook_meetings_get: {
+        parameters: {
+            query?: {
+                state_code?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnheldList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    facebook_download_api_admin_facebook_meetings_download_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DownloadRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadJob"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    facebook_download_status_api_admin_facebook_meetings_download__job_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadJob"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     upsert_meeting_kind_override_api_admin_meeting_kind_overrides__video_id__put: {
         parameters: {
             query?: never;
@@ -19074,6 +20009,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CameraClusters"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    alpr_camera_counties_api_alpr_cameras_counties_get: {
+        parameters: {
+            query: {
+                /** @description 2-letter state code. */
+                state: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CountyCounts"];
                 };
             };
             /** @description Validation Error */
@@ -21844,6 +22811,76 @@ export interface operations {
             };
         };
     };
+    list_editions_api_editions_get: {
+        parameters: {
+            query?: {
+                /** @description The place's jurisdiction_id, or its census geoid. */
+                jurisdiction_id?: string | null;
+                /** @description 2-letter state code, with city, when jurisdiction_id is not known. */
+                state?: string | null;
+                /** @description Place name within the state (the header's saved place). */
+                city?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditionListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_edition_api_editions__jurisdiction_id___week_start__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The place's jurisdiction_id, or its census geoid. */
+                jurisdiction_id: string;
+                /** @description Monday of the week, ISO date (yyyy-mm-dd). */
+                week_start: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditionDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_efile_990_api_efile990__object_id__get: {
         parameters: {
             query?: never;
@@ -22010,6 +23047,135 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlacesResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_follows_api_follows_get: {
+        parameters: {
+            query?: {
+                target_type?: ("place" | "leader" | "topic") | null;
+                target_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    follow_api_follows_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FollowRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unfollow_api_follows_delete: {
+        parameters: {
+            query: {
+                target_type: "place" | "leader" | "topic";
+                target_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    follow_count_api_follows_count_get: {
+        parameters: {
+            query: {
+                target_type: "place" | "leader" | "topic";
+                target_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowCount"];
                 };
             };
             /** @description Validation Error */
@@ -26354,6 +27520,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_version_api_version_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionResponse"];
                 };
             };
         };

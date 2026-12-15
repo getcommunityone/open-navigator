@@ -1988,6 +1988,23 @@ sources:
             description: "Occupancy class as published (Residential, Commercial, Industrial, Government, ...)."
           - name: geom
             description: "The building outline, MultiPolygon, SRID 4326."
+      - name: bronze_data_center_site_address
+        config:
+          loaded_at_field: fetched_at
+          freshness:
+            warn_after: {count: 120, period: day}
+        description: >
+          The nearest street address of each data center site with a point and no address of its own, looked up once
+          (#3482) by `python -m ingestion.data_centers.site_address`: the matched USA Structures building's own address
+          (usa_structures_building), else OpenStreetMap Nominatim's reverse lookup (nominatim_reverse, street and town
+          only, © OpenStreetMap contributors, ODbL). One row per site, also when nothing was found (address null).
+        columns:
+          - name: data_center_site_id
+            description: "public.data_center_site key; primary key."
+          - name: address
+            description: "The approximate address, or null when none was found."
+          - name: address_source
+            description: "usa_structures_building or nominatim_reverse."
       - name: bronze_data_center_structure_candidate
         description: >
           Every (data center site, nearby building) pair the USA Structures loader found (#2557): the buildings within
@@ -2114,6 +2131,23 @@ sources:
           page (the list comes from a host whose robots.txt disallows fetching, so nothing is fetched).
           scrape_batch_id is the saved file's sha256; staging reads the newest batch (max fetched_at) only.
           The groups are independently run and are not affiliated with DeFlock.
+      - name: bronze_venue_event
+        description: >
+          Events on public venues' own calendars (#3380), one row per listing per page version (PK venue_id,
+          source_event_key, raw_html_sha256). Landed by `python -m scrapers.venues.crawl`. Keeps the raw title, date
+          text and times; event_date is the next occurrence on or after fetched_at when the page prints no year
+          (date_inferred). The ticket link is stored, never fetched.
+      - name: bronze_venue_candidate
+        description: >
+          Venue candidates found for a state's cities (#3380 part 2), one row per source and candidate (PK source,
+          jurisdiction_id, candidate_key). source is 'meeting' (a place name in our meeting readings, counted with
+          transcript phrase matches) or 'city_site' (a facility on the city's own CivicPlus /Facilities page). Landed
+          by `python -m scrapers.venues.discover`. matched_venue_id names the seed venue a candidate is a spelling of.
+      - name: bronze_venue_city_site
+        description: >
+          One row per city website read for venues (#3380 part 2): the detected platform, the homepage's own
+          calendar link, and the iCalendar/RSS feed when a CivicPlus calendar offers one. Landed by
+          `python -m scrapers.venues.discover --layer city_site`.
       - name: bronze_job_resource_raw
         description: >
           American Job Centers from the U.S. Department of Labor / CareerOneStop file (#2709), one row per center
@@ -2710,6 +2744,81 @@ sources:
           - name: speaker_name
           - name: start_seconds
           - name: turn_text
+          - name: loaded_at
+      - name: bronze_meeting_side_reason
+        description: >
+          One side-reason tag (#3566): why a public speaker was for or against a topic question, as the text-only
+          classifier (python -m llm.claude.side_reasons) answered and code checked it (reason slugs on the question's
+          list, evidence verbatim in the speaker's served turns). Loaded from data/cache/side_reasons/*.jsonl by
+          llm.claude.load_side_reasons. PK (meeting_reading_side_id, classifier_version, list_version, tagged_at); tag
+          is the checked JSON as written, extracted in stg_meeting_side_reason.
+        loaded_at_field: loaded_at
+        columns:
+          - name: meeting_reading_side_id
+          - name: video_id
+          - name: proposition_slug
+          - name: side
+          - name: list_version
+          - name: classifier_version
+          - name: model
+          - name: tagged_at
+          - name: tag
+          - name: cost_usd
+          - name: source_file
+          - name: loaded_at
+      - name: bronze_meeting_digest
+        description: >
+          One Haiku meeting digest of a text transcript (#3556), written by python -m llm.claude.meeting_digest collect.
+          PK (event_document_id, prompt_version). json is the checked digest (summary, decisions, topics, statements);
+          status is ok, invalid, refused, max_tokens, no_transcript, errored, expired or canceled; cost_usd at batch rates.
+        loaded_at_field: created_at
+        columns:
+          - name: event_document_id
+          - name: prompt_version
+          - name: video_id
+          - name: model
+          - name: batch_id
+          - name: status
+          - name: json
+          - name: checks
+          - name: input_tokens
+          - name: output_tokens
+          - name: cache_read_tokens
+          - name: cache_write_tokens
+          - name: cost_usd
+          - name: truncated
+          - name: error
+          - name: created_at
+      - name: bronze_meeting_digest_batch
+        description: >
+          One Message Batch of meeting digest requests (#3556): its projected cost, the documents in it and when it was
+          collected. PK batch_id.
+        columns:
+          - name: batch_id
+          - name: prompt_version
+          - name: estimated_usd
+          - name: event_document_ids
+          - name: collected_at
+      - name: bronze_meeting_mention
+        description: >
+          What each transcript turn mentions: places, roads and addresses, named features, organizations, projects,
+          roster officials and people, found by code (llm.mentions.extract, loaded by llm.mentions.load, #3264).
+          PK (video_id, transcript_id, turn_id, mention_kind, mention_norm). turn_id is the T1, T2 ... number of
+          bronze_meeting_pass2_turn. Heard names stay whole here; the meeting_reading_mention mart applies privacy.
+        loaded_at_field: loaded_at
+        columns:
+          - name: video_id
+          - name: transcript_id
+          - name: turn_id
+          - name: start_seconds
+          - name: mention_kind
+          - name: mention_norm
+          - name: mention_text
+          - name: matched_id
+          - name: matched_text
+          - name: match_method
+          - name: score
+          - name: extracted_at
           - name: loaded_at
       - name: bronze_proposition_validation
         description: >

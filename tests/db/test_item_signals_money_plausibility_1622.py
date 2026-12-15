@@ -282,6 +282,16 @@ def test_money_plausibility_gate_and_dbt_test(seeded_db: str) -> None:
                     (aid, fid, amt, atype, desc),
                 )
 
+            # #3472: the decision's government comes from int_civic__decision_place (tested in
+            # test_decision_place_3472.py); money doesn't depend on it, so pass the state through.
+            cur.execute(
+                """
+                CREATE TEMP TABLE tmp_int_civic__decision_place AS
+                SELECT event_decision_id, NULL::text AS jurisdiction_id, NULL::text AS jurisdiction_source,
+                       state_code
+                FROM tmp_event_decision
+                """
+            )
             cur.execute(f"CREATE TEMP TABLE tmp_int_civic__item_signals AS {signals_sql}")
             cur.execute(f"CREATE TEMP TABLE tmp_int_civic__item_signal_norms AS {norms_sql}")
             cur.execute(f"CREATE TEMP TABLE tmp_item_interestingness AS {mart_sql}")

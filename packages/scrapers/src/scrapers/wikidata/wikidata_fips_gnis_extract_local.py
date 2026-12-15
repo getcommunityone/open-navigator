@@ -57,6 +57,7 @@ ROOT = repo_root(__file__)
 sys.path.insert(0, str(ROOT))
 
 from dotenv import load_dotenv
+from core_lib.http import USER_AGENT as SHARED_USER_AGENT
 load_dotenv(ROOT / ".env")
 
 DUMP_URL     = "https://dumps.wikimedia.org/wikidatawiki/entities/latest-all.json.bz2"
@@ -72,7 +73,7 @@ STATE_PATH   = OUTPUT_DIR / "fips_gnis_map_state.json"   # tracks entities_scann
 DUMP_HEADERS = {
     "User-Agent": os.getenv(
         "WIKIDATA_USER_AGENT",
-        "OpenNavigator-fips-gnis-extract/1.0 (+https://github.com/getcommunityone/open-navigator)",
+        SHARED_USER_AGENT,
     ),
 }
 

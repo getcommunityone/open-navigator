@@ -6,14 +6,12 @@ import asyncio
 from typing import Optional
 
 import requests
+from core_lib.http import USER_AGENT
 
 from scrapers.discovery.browser_block import BLOCKED_PREFIX, blocked_reason
 
-BROWSER_USER_AGENT = (
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-    "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-)
-_USER_AGENT = BROWSER_USER_AGENT
+# AGENTS.md, "Scraping": discovery identifies as open-navigator, never as a browser (#3375). The shared short form
+# (#3561): a web address in the User-Agent gets it refused by some government firewalls.
 
 
 def bot_wall_reason(html: str, status_code: int) -> Optional[str]:
@@ -58,7 +56,9 @@ def fetch_page_html(
     status = 0
     html = ""
     try:
-        resp = session.get(url, timeout=timeout_s, allow_redirects=True)
+        resp = session.get(
+            url, timeout=timeout_s, allow_redirects=True, headers={"User-Agent": USER_AGENT}
+        )
         status = resp.status_code
         html = resp.text or ""
     except requests.RequestException:
@@ -85,7 +85,7 @@ def fetch_page_html(
                 fetch_html_via_playwright(
                     url,
                     timeout_ms=max(30_000, timeout_s * 1000),
-                    user_agent=_USER_AGENT,
+                    user_agent=USER_AGENT,
                 )
             )
             if phtml:

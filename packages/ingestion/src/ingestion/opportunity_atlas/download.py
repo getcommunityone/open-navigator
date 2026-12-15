@@ -16,6 +16,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import httpx
+from core_lib.http import USER_AGENT as SHARED_USER_AGENT
 from loguru import logger
 
 CZ_OUTCOMES_URL = (
@@ -73,7 +74,7 @@ def download_cz_outcomes(
         CZ_OUTCOMES_URL,
         timeout=timeout,
         follow_redirects=True,
-        headers={"User-Agent": "open-navigator/1.0 (civic data platform)"},
+        headers={"User-Agent": SHARED_USER_AGENT},
     ) as resp:
         resp.raise_for_status()
         with tmp.open("wb") as fh:

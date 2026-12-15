@@ -1,0 +1,317 @@
+---
+title: Weekly edition for every place
+description: Design for a weekly "This week in [place]" edition built only from our own records, the base for the weekly email and for partner embeds.
+---
+
+# Weekly edition for every place
+
+**Issue:** [#3476](https://github.com/getcommunityone/open-navigator/issues/3476) (Jira story CIV-6.2)
+**Status:** approved (owner delegated review, 2026-12-13).
+**Depends on:** [#3472](https://github.com/getcommunityone/open-navigator/issues/3472) (decisions take their government from the meeting).
+
+## Problem
+
+Residents can't see, week by week, what their local governments did. We have nothing to email them and nothing a
+partner nonprofit can put on its own site. The owner asked for three things (2026-12-13):
+
+1. alerts, with a weekly summary that is on by default;
+2. a weekly "newspaper" for each place;
+3. a way for other nonprofits to build on the platform or embed it.
+
+These are three projects, built in this order, each with its own design and issues:
+
+| # | Project | Builds on |
+|---|---|---|
+| 1 | **Weekly edition** (this page): a public "This week in [place]" page for every government, every week, with an archive | our meeting, decision and agenda records |
+| 2 | **Sign-up, email and alerts** ([design](weekly-email-and-alerts-design.md)): residents sign up for their place; the weekly edition email is on by default; alerts for followed topics and places; one-click unsubscribe | project 1, Jira story CIV-6.2 |
+| 3 | **Embed and build on**: an embed snippet for the edition, maps and topic feeds; partner API keys with clear limits | projects 1 and 2 |
+
+## Decisions (owner, 2026-12-13)
+
+- **Product:** Open Navigator, not Agile Navigator.
+- **Reader:** residents. Nonprofits embed the same content.
+- **Form:** a public web edition per place per week, with a permanent link and an archive. The same edition is the
+  body of the weekly email and the thing partners embed.
+- **Writing:** the first release is assembled from records only, with no AI-written text. A short AI-written top
+  story may come later, only for places with enough recorded meetings that week, checked against the records and
+  labelled as AI-written. It gets its own design.
+- **Places:** every government with recorded meetings gets its own edition: city, town or township, school district
+  and county. Lower-level detail matters most: a town or school district keeps its own edition and is never folded
+  into its county. A county also gets a roll-up edition on top.
+- **Quiet weeks:** a place with no recorded meetings that week still gets a short edition.
+  **Decision, 2026-12-14 ([#3518](https://github.com/getcommunityone/open-navigator/issues/3518)):** only from the
+  launch week on, the week of 7 December 2026 (dbt var `weekly_edition_launch_week`). Before it, only weeks with at
+  least one recorded meeting get an edition; county roll-ups follow the same rule, counting their places' meetings. A
+  quiet week of history is an empty page nobody was sent, and on the local build it was 73.6% of all editions.
+
+## What an edition contains
+
+**Header:** "This week in Sherborn, Massachusetts · 7–13 December 2026", the number of meetings recorded and
+decisions found, and how many meetings are still being analysed ("2 meetings are still being analysed").
+
+**Sections, in this order:**
+
+1. **Decisions made.** Up to 10, most noteworthy first by the existing `item_interestingness` score. Each shows the
+   title and summary from the analysis, the outcome and vote where we have them, and the body that decided. It
+   links to the meeting at the moment the decision was discussed, where we have the timestamp.
+2. **Meetings held.** Every meeting recorded that week: body, date, recording link and number of decisions.
+3. **What came up.** *(Launch, #3555: plain counts only, no passage.)* The 10 most-discussed topics that week (most meetings first, ties by topic name; #3518,
+   2026-12-14), with the full number on the edition ("The 10 most-discussed of 23 topics that came up"), as plain counts ("Housing came up in 2 meetings"). Words such as
+   "rising" or "more than usual" appear only under the trends rule (`CLAUDE.md`, "Trends Are Shares"): at least 20
+   recorded meetings in the period and place and 3 on the topic, compared as a share of meetings, never as raw counts.
+4. **Coming up next week.** Agenda items, hearings and deadlines from `topic_upcoming`, with the agenda link.
+
+**County roll-up:** the same sections. Every line names the government it came from ("Northport City Council"), and
+lines are grouped by government within each section.
+
+**Quiet week:** "No meetings were recorded in Sherborn this week", then section 4 and a link to the last edition
+that had meetings. Quiet editions exist from the launch week (7 December 2026) on; earlier weeks with no recorded
+meeting have no edition, so previous and next links skip them and name the week they go to (#3518, 2026-12-14).
+
+**Late analysis:** a published edition never changes. A meeting analysed after its week's edition was published
+appears in the next edition under "Analysed since last week", so links and emails stay stable.
+
+## Rules
+
+- **Only what is in a record.** Every title and summary is copied from an existing analysis or source record, and
+  every line links to that record (`CLAUDE.md`, "No Fabricated Data").
+- **Gaps are stated.** Missing data is shown as missing ("no agenda posted yet"), never filled in.
+- **The label matches the scope.** The page title names the place and the week (`web_app/CLAUDE.md`).
+- **Transformations in dbt.** Editions are dbt models with explicit primary and foreign keys.
+
+## Data
+
+### Prerequisites
+
+1. **Decisions keep their government** ([#3472](https://github.com/getcommunityone/open-navigator/issues/3472)).
+   On the local database, 62% of decisions have no `jurisdiction_id` because it is matched by name. The meeting's
+   video already names the government for 92% of them. Without this fix, most decisions never reach an edition.
+2. **Places linked to their counties.** `jurisdictions.county_name` is filled only for counties, and there is no
+   place-to-county crosswalk. Towns and townships (county subdivisions) already carry the county in their census
+   code: North Reading's `2501748955` contains Middlesex County, `25017`. Cities and school districts need the
+   Census relationship files (place to county, school district to county), loaded once by a package loader and
+   shaped in dbt. A place in two counties appears in both counties' roll-ups.
+
+### Models
+
+**Decision, 2026-12-13 ([#3511](https://github.com/getcommunityone/open-navigator/issues/3511)): no Census
+relationship files.** The existing `jurisdiction_county_crosswalk` covers cities only (32,310 of 32,333 locally), one
+county each, and no towns or school districts, so it isn't enough on its own. The warehouse already holds what closes
+most of the gap: `stg_census_boundary` (Census 1:500k place, county subdivision and county polygons) and the county
+code inside each town's geoid. `place_county` is built in dbt from those:
+
+| Place | How its county is found | `relationship_source` | Local coverage |
+|---|---|---|---|
+| Town or township | first 5 digits of its 10-digit geoid | `cousub_code` | 36,421 of 36,421 |
+| City | place polygon over county polygons; every county with at least 1% of the area, and always the largest | `place_boundary_overlay` | 32,312 (1,167 in two or more counties) |
+| City with no polygon | `jurisdiction_county_crosswalk` | `county_fips_enrichment` | 21 |
+| School district | the county holding the district's point | `district_point` | 10,856 of 10,893 |
+
+`land_share` is the overlap share for cities, 1 for towns, and null where we have no area. What remains missing: a
+school district that crosses a county line shows in one county's roll-up only, because the warehouse has no school
+district boundaries. Closing that needs the NCES school district to county relationship file
+([#3513](https://github.com/getcommunityone/open-navigator/issues/3513)).
+
+
+**`place_county`**: one row per (jurisdiction_id, county_jurisdiction_id). PK on both columns; both are FKs to
+`jurisdictions`. Columns: `relationship_source` (`cousub_code` or `census_relationship_file`) and
+`land_share` (the share of the place's land in that county, where the file gives it).
+
+**`weekly_edition`**: one row per place per week.
+
+| Column | Type | Notes |
+|---|---|---|
+| `jurisdiction_id` | text | PK part; FK to `jurisdictions` |
+| `week_start` | date | PK part; the Monday of the week (weeks run Monday to Sunday) |
+| `edition_kind` | text | `place` or `county_rollup` (CHECK) |
+| `display_name` | text | e.g. "Sherborn, Massachusetts" |
+| `meeting_count` | integer | meetings recorded that week |
+| `decision_count` | integer | decisions found that week |
+| `pending_analysis_count` | integer | meetings recorded but not yet analysed |
+| `upcoming_count` | integer | items in "Coming up next week" |
+| `topic_count` | integer | topics that came up that week, all of them (one per government and topic); the edition lists the 10 most-discussed (#3518) |
+| `is_quiet` | boolean | no meetings recorded that week |
+| `published_at` | timestamptz | when the Monday job published it |
+
+A place gets editions from the week of its first recorded meeting onwards, every week after, quiet or not.
+*Changed 2026-12-14 (#3518):* before the launch week (`weekly_edition_launch_week`, default 2026-12-07) only weeks
+with a recorded meeting get an edition; from the launch week on, every week does.
+
+**`weekly_edition_item`**: one row per line in an edition.
+
+| Column | Type | Notes |
+|---|---|---|
+| `weekly_edition_item_id` | text | PK: md5 of edition key, section and source id |
+| `jurisdiction_id`, `week_start` | text, date | FK to `weekly_edition` |
+| `section` | text | `decisions`, `meetings`, `topics`, `next_week` or `analysed_since` (CHECK) |
+| `rank_in_section` | integer | display order |
+| `from_jurisdiction_id` | text | FK to `jurisdictions`: the government the line is about (differs from the edition's place in a county roll-up) |
+| `title` | text | copied from the source record |
+| `summary` | text | copied from the source record; null when the record has none |
+| `source_kind` | text | `decision`, `meeting`, `topic` or `upcoming` (CHECK) |
+| `source_id` | text | the source record's key |
+| `source_url` | text | the meeting, recording or agenda link; required |
+| `start_seconds` | integer | moment in the recording, when known |
+
+**Sources:** meetings from `recent_transcribed_meeting` and `meeting_browse`; decisions from
+`item_interestingness` (with `event_decision`); topics from the meeting topic links; next week from `topic_upcoming`.
+Before building, each source is checked for a usable date (for example, `meeting_browse.meeting_date` is stored as
+text).
+
+**As built (#3511, 2026-12-13).**
+
+- *Meetings* are the recorded meetings `recorded_meeting_year` counts (`int_recorded_meeting`, one per
+  `meeting_source_map.meeting_key`, dated by its `meeting_date`, a real date), not only the two serving tables above:
+  `meeting_browse` holds only analysed meetings that pass its publishable-analysis gate and
+  `recent_transcribed_meeting` only the last 180 days. Whether a meeting is analysed, its body and its decision count
+  come from `event_meeting` and `item_interestingness` (922 of 12,532 scored decisions belong to meetings
+  `meeting_browse` leaves out); `recent_transcribed_meeting` gives a title. `meeting_browse.meeting_date` (text) is not
+  used.
+  Meeting dates before 2 January 2006 are treated as wrong source dates (5 locally).
+- *Decisions* are dated by `item_interestingness.occurred_at` (a date). They carry no moment in the recording yet, so
+  `start_seconds` is null on decision lines.
+- *Topics* come from `topic_transcript_link` (per recording), one line per government, week and topic, with the
+  passage and moment of the link with the most keyword hits.
+- *Next week* comes from `topic_upcoming.item_date` (a date). `topic_upcoming` keeps only what is still ahead, so only
+  editions published from now on carry next-week lines; the backfilled weeks say "No agenda posted yet".
+- *Item columns added* so a published line keeps everything its section shows: `occurred_on`, `body_name`, `outcome`,
+  `votes_yes`, `votes_no` (decisions), `decision_count` (meetings; null while still being analysed) and
+  `meeting_count` (topics). A record with no link is counted in the edition but gets no line.
+- The model inputs are `int_weekly_edition__meeting`, `__meeting_copy`, `__source`, `__member` and `__spine`.
+
+**As built (#3518, 2026-12-14).** `int_weekly_edition__spine` applies the launch-week rule: an edition's meeting weeks
+(its own, or for a roll-up any member's) before the launch week, then every week from the launch week (or its first
+meeting, if later) to the last full week. `weekly_edition.topic_count` counts every topic row of the edition's members
+that week; `weekly_edition_item` keeps the 10 most-discussed topic lines per edition (var `edition_topic_limit`),
+ordered by `meeting_count` desc, then topic name, then government, then `source_id`. A roll-up keeps 10 across all its
+governments, not 10 each, and still groups them by government. Local build, as of 2026-12-14 (last full week 7 December):
+
+| | Before (every week) | After (#3518) |
+|---|---:|---:|
+| Editions | 1,263,790 | 337,115 |
+| Quiet share | 73.6% | 0.8% (2,782, all in the launch week) |
+| Topic lines | 2,620,632 | 1,981,769 (638,863 removed by the cap) |
+| Earliest week | 2006-04-10 | 2006-04-10 |
+
+### Publishing
+
+Editions are stored, not recomputed. A GitHub Actions workflow, copied from `.github/workflows/contact-retention.yml`,
+runs every Monday at 6 a.m. Central. It builds the editions for the week that just ended and publishes them to the
+public serving tables. It has a dry-run input. Once published, an edition's rows are not rewritten.
+
+**As built (#3511, 2026-12-13).** `weekly_edition` and `weekly_edition_item` are dbt incremental models with
+`incremental_strategy='append'` and `full_refresh=false`: a run appends only the editions for weeks not yet stored, and
+even a full-refresh run leaves stored editions alone. A table rather than a snapshot, because a snapshot versions rows
+that change, and an edition never changes; there are only new weeks to add. Lines are written for the editions
+published since the newest edition that already has lines. A meeting or decision that reaches the warehouse after its
+week was published goes into the next new edition's `analysed_since` section (a meeting that no published line shows,
+or a decision whose meeting was shown as still being analysed), within 8 weeks (`edition_late_window_weeks`), so a newly
+loaded archive doesn't flood one edition. The first build publishes every past week from the data as it stands. The
+workflow is `.github/workflows/weekly-edition.yml`: by hand only (`workflow_dispatch`, dry run by default, which only
+previews with `dbt show`); the Monday schedule is added once the owner approves writing to production.
+
+**Decision, 2026-12-14 ([#3518](https://github.com/getcommunityone/open-navigator/issues/3518)), before the first
+production run.** The first build publishes, from the data as it stands, every week with a recorded meeting back to
+each place's first one, and every week from the launch week (7 December 2026, `weekly_edition_launch_week`) on, quiet
+or not. Each edition lists at most 10 topics and keeps the full count in `topic_count`. Editions stay append-only. A
+meeting loaded late for a week before the launch week that had no edition adds that week's edition on the next run;
+late records for published weeks still land in the newest edition's `analysed_since`. Because the models are
+`full_refresh=false`, applying the rule to a database that already holds editions needs the two tables removed by hand
+first (the local database; production has none yet).
+
+## API
+
+- `GET /api/editions?jurisdiction_id=<id>` lists a place's editions, newest first, with week and counts.
+- `GET /api/editions/{jurisdiction_id}/{week_start}` returns one edition: header fields and its lines grouped by
+  section. `week_start` is serialized as an ISO date string.
+- A place with no editions returns `200` with an empty list and a `reason` of "no editions yet for this place". An
+  unknown week returns `404`. Nothing is made up to fill either case.
+
+Projects 2 and 3 read these same routes.
+
+As built (#3514, 2026-12-13): the routes are in `api/routes/editions.py`, tested by `tests/test_api_editions.py`. The
+list also takes `?state=&city=` (the header picker's saved place) and resolves it to the one government with editions,
+preferring city, then town, then school district, then county; no match answers `200` with an empty list and the
+reason "no place matches this state and city". A quiet week's edition also names `last_meeting_week_start`, the most
+recent earlier week with a meeting.
+
+## Pages
+
+- `/this-week/<jurisdiction_id>` shows the latest edition.
+- `/this-week/<jurisdiction_id>/<week_start>` shows a given week, with previous and next links and the archive.
+- The place page and the header's place picker link to "This week".
+
+As built (#3514, 2026-12-13): `web_app/src/pages/ThisWeek.tsx` (tests in `ThisWeek.test.tsx`), data calls in
+`web_app/src/api/editions.ts`. `/this-week?state=&city=` resolves the header's place and redirects to
+`/this-week/<jurisdiction_id>`. The place page is the jurisdiction meetings page (`MeetingDocuments.tsx`); the picker
+link is built by `thisWeekHref` in `web_app/src/utils/headerPlace.ts`. A county roll-up groups its lines under each
+government's name.
+
+### Place paper (launch, #3555, 2026-12-14)
+
+The owner asked for "a super simple place summary in local newspaper format on launch", under each place. The place
+page (`/jurisdiction/:jurisdictionId/meetings`, `MeetingDocuments.tsx`) opens with a small box,
+`web_app/src/components/PlacePaper.tsx` (tests in `PlacePaper.test.tsx`), built from the same two routes:
+
+| Part | What it shows |
+|---|---|
+| Masthead | "[Place] · week of [dates]", for the latest edition with recorded meetings (the newest edition that isn't quiet); for example "Tuscaloosa, Alabama · week of 7–13 December 2026" |
+| Headline | the top decision's title, word for word; with no decision, the plain count ("4 meetings recorded") |
+| Decisions made | up to 3 decision titles, each linked to its meeting |
+| Meetings held | up to 3 meeting titles with their dates, each linked to the recording |
+| Coming up | up to 3 agenda titles with their dates, from the newest edition's next week (that is, this week), only items not yet past; each linked to the agenda |
+| Link | "Read the full edition" to `/this-week/<jurisdiction_id>/<week_start>` |
+
+- A section with no lines is left out. A place with no week of meetings shows only "No meetings recorded for [Place]
+  yet.": no numbers, no stand-in lines.
+- No summaries, topics or transcript passages on the paper, and no trend words.
+- A county roll-up starts each line with the government it came from ("Northport: City Council").
+- The place page shows the place's name, never its raw id: the meeting-documents name, else the editions list's
+  `display_name`. The old "This week in this place" link is replaced by the paper's "Read the full edition".
+
+The Places list links a place by its census geoid (`/jurisdiction/0177256/meetings`). Both edition routes now take a
+`jurisdiction_id` or a geoid and answer the canonical `jurisdiction_id`. A geoid can name two governments (a city's
+place code can equal a school district's NCES id: `0404720` is Avondale and Maricopa Unified), so the government with
+editions wins, then a city, a town, a county, a school district, the most populous on a tie. The list also answers
+`display_name` for a place with no editions.
+
+**Launch cleanup in the data (#3555).** `int_weekly_edition__source` now:
+
+- serves no topic `summary` and no upcoming `summary` or `body_name`. Transcript passages were garbled caption text and
+  named residents in full (AGENTS.md, Privacy and data ethics), and an upcoming row's passage for a scheduled meeting
+  was an earlier meeting's transcript. A test on `weekly_edition_item.summary` keeps them null; only decision lines
+  carry a summary. The full edition's "What came up" stays as plain counts;
+- keeps one upcoming row per government, date and agenda link (scheme, `www.` and case ignored), then one per
+  government, date and title, preferring the agenda row (on the local data, 1,241 items remain of 2,080 government and item pairs in `topic_upcoming`);
+- keeps only upcoming items with their own title: not a title that is only the body name (`council`, `planning`),
+  which `topic_upcoming` falls back to, and not organization events (`match_basis = 'hosted_by_org'`), which aren't the
+  government's agenda. A Granicus column header leaked into the title ("Name, City Council", "Meeting Name, ...") is
+  removed. `topic_upcoming`'s recurring calendar reaches 2030, but an edition only takes the week after its own.
+
+The edition models are `full_refresh=false`, so the cleanup reaches stored editions only after the two tables are
+dropped by hand and rebuilt (the local database; production has none yet).
+
+## Tests
+
+- **dbt:** keys and relationships on all three models; `section`, `edition_kind` and `source_kind` values; every
+  item has a `source_url`; a county roll-up contains its towns' and cities' lines; a quiet week produces an edition
+  with `is_quiet` true and no meeting lines.
+- **API:** both routes for a full week, a quiet week, a county roll-up, a place with no editions and an unknown week.
+- **Pages:** a full week, a quiet week, a county roll-up showing each line's government, and the empty state.
+
+## Order of work
+
+Each step is its own issue and pull request.
+
+1. [#3472](https://github.com/getcommunityone/open-navigator/issues/3472): decisions take their government from the meeting.
+2. `place_county`: load the Census relationship files and link places to counties.
+3. `weekly_edition` and `weekly_edition_item`, and the Monday workflow.
+4. The API routes and the pages.
+
+## Not in this design
+
+- The weekly email, sign-up, unsubscribe and alerts (project 2).
+- Embeds and partner API keys (project 3). Today `.huggingface/nginx.conf` sends `X-Frame-Options: SAMEORIGIN`, and
+  the CORS allowlist in `api/origins.py` also validates OAuth redirects, so embedding needs its own design.
+- AI-written top stories.
+- A printable PDF edition.

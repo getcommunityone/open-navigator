@@ -12,6 +12,7 @@ import {
   type TextMapSetter,
 } from '@opentelemetry/api'
 import { TRACER_NAME } from '../instrumentation'
+import { clearCachedAuthUser } from './authUserCache'
 
 /** Set `VITE_DEBUG_API=true` in `.env.local` to log every request in dev. */
 const DEBUG_API = import.meta.env.VITE_DEBUG_API === 'true'
@@ -49,14 +50,64 @@ function pageOrigin(): string {
   return origin && origin !== 'null' ? origin : 'http://localhost'
 }
 
-/** Is `url` a request to our API: under the configured base URL, or under `/api` on the page's own origin
- *  (where code calling `fetch` directly sends it; the dev server proxies it)? */
-function isApiUrl(url: URL): boolean {
-  return [API_BASE_URL, '/api'].some((root) => {
+/** The path of `url` under our API root (`/feed/config` for `/api/feed/config`), or undefined when `url` isn't a
+ *  request to our API: under the configured base URL, or under `/api` on the page's own origin (where code calling
+ *  `fetch` directly sends it; the dev server proxies it). */
+function apiRelativePath(url: URL): string | undefined {
+  for (const root of [API_BASE_URL, '/api']) {
     const base = new URL(root, pageOrigin())
     const basePath = base.pathname.replace(/\/+$/, '')
-    return url.origin === base.origin && (url.pathname === basePath || url.pathname.startsWith(`${basePath}/`))
-  })
+    if (url.origin === base.origin && (url.pathname === basePath || url.pathname.startsWith(`${basePath}/`))) {
+      const rest = url.pathname.slice(basePath.length) || '/'
+      // A base URL without `/api` (a dev `VITE_API_URL=http://localhost:8001`) leaves it on the path.
+      return rest === '/api' || rest.startsWith('/api/') ? rest.slice(4) || '/' : rest
+    }
+  }
+  return undefined
+}
+
+function isApiUrl(url: URL): boolean {
+  return apiRelativePath(url) !== undefined
+}
+
+// --- Which calls carry the sign-in token (#3542) ----------------------------------------------------------------
+// The API's response cache skips any request with an `Authorization` header, so a signed-in reader who sent the
+// token on every call never shared a cached answer. The token now goes only to the routes that read the user: every
+// route in `api/` with a `get_current_user`, `require_auth` or `require_admin` dependency, or that decodes the token
+// itself (the meeting chat). `/donations` and `/contact` are kept from the issue's list. A new route that reads the
+// user must add its prefix here, or it gets no token and answers as a guest (or 401).
+
+/** Path prefixes under `/api` whose routes read the signed-in user. A prefix matches itself and anything below it. */
+export const AUTH_PATH_PREFIXES: readonly string[] = [
+  '/auth', // routes/auth.py: /me, /profile, /logout (sign-in itself is a redirect, not this client)
+  '/feed', // routes/feed.py: /config
+  '/social', // routes/social.py: follows and stats
+  '/follows', // routes/follows.py: follow places, leaders and topics (#3569); /follows/count is public and gets it too
+  '/alerts', // routes/alerts.py: /proximity
+  '/people/claim', // routes/person_claims.py (the rest of /people is public)
+  '/admin', // application links, meeting kinds, read review, website lookup, Facebook meetings, news paste
+  '/chat', // routes/chat_meetings.py reads the token itself
+  '/batch-jobs', // routes/batch_jobs.py and batch_job_sources.py (require_admin)
+  '/deployments', // routes/deployments.py (require_admin)
+  '/data-requests', // routes/data_requests.py (require_admin)
+  '/donations',
+  '/contact',
+]
+
+/**
+ * Does a request to `path` need the sign-in token? `path` is the URL as sent (`/api/feed/config`, or a full URL on
+ * the API's origin). A URL on any other host never gets the token.
+ */
+export function needsAuth(path: string): boolean {
+  let rel: string | undefined
+  try {
+    rel = apiRelativePath(new URL(path, pageOrigin()))
+  } catch {
+    return false
+  }
+  if (rel === undefined) return false
+  const p = rel.replace(/\/+$/, '') || '/'
+  return AUTH_PATH_PREFIXES.some((prefix) => p === prefix || p.startsWith(`${prefix}/`))
 }
 
 const headersSetter: TextMapSetter<Headers> = { set: (carrier, key, value) => carrier.set(key, value) }
@@ -147,13 +198,14 @@ class APIClient {
     
     apiLog('[FETCH]', options.method || 'GET', fullUrl)
 
-    // Add auth token if available
-    const token = localStorage.getItem('auth_token')
+    // The sign-in token goes only to routes that read the user (needsAuth, #3542); every other call stays
+    // shareable in the server cache.
+    const token = needsAuth(fullUrl) ? localStorage.getItem('auth_token') : null
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
       ...(options.headers as Record<string, string>),
     }
-    
+
     if (token) {
       headers['Authorization'] = `Bearer ${token}`
     }
@@ -185,8 +237,10 @@ class APIClient {
       recordStatus(span, response.status)
 
       // Handle 401 unauthorized
-      if (response.status === 401) {
+      // A 401 to a call that sent the token means the token is no longer good.
+      if (response.status === 401 && token) {
         localStorage.removeItem('auth_token')
+        clearCachedAuthUser()
       }
 
       // Parse response

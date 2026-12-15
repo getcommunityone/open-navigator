@@ -15,7 +15,7 @@ import requests
 from bs4 import BeautifulSoup
 
 from scrapers.ballotpedia.ballotpedia_integration import BallotpediaDiscovery
-from scrapers.discovery.http_fetch import BROWSER_USER_AGENT
+from scrapers.discovery.http_fetch import USER_AGENT
 
 logger = logging.getLogger(__name__)
 
@@ -83,7 +83,7 @@ def discover_county_municipalities_page_url(
                     return found
 
     sess = session or requests.Session()
-    sess.headers.setdefault("User-Agent", BROWSER_USER_AGENT)
+    sess.headers["User-Agent"] = USER_AGENT
 
     candidates: list[str] = [homepage_url]
     for path in _MUNICIPALITIES_PROBE_PATHS + _GOVERNMENT_HUB_PATHS:

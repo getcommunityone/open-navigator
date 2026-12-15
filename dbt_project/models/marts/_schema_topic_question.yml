@@ -38,10 +38,11 @@ models:
         constraints:
           - type: not_null
       - name: proposition_slug
-        description: "The sub-question slug, the key meeting_reading_side and topic_place_reading use."
+        description: "The sub-question slug, the key meeting_reading_side and topic_place_reading use. Unique on its own, so topic_question_reason can declare a foreign key to it (#3566)."
         data_type: text
         constraints:
           - type: not_null
+          - type: unique
         tests: [unique, not_null]
       - name: label
         description: "What 'for' means: the question's verb phrase, shown in the Question menu."
@@ -63,3 +64,6 @@ models:
         data_type: text
         constraints:
           - type: not_null
+      - name: problem_statement
+        description: "The topic's problem statement (step 1 of a frame, #3595): one neutral sentence from the curated_topics seed, the same on every question of the topic; null where none is written (only active topics have one)."
+        data_type: text

@@ -48,6 +48,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core_lib.db import async_session
 from core_lib.logging import setup_logging
 from core_lib.pipeline import DataSourcePipeline, PipelineContext, RawRow
+from core_lib.http import USER_AGENT as SHARED_USER_AGENT
 
 
 BASE_URL = "https://www.fec.gov"
@@ -221,7 +222,7 @@ def fetch_bulk_index() -> str:
     import requests
 
     session = requests.Session()
-    session.headers.update({"User-Agent": "Mozilla/5.0 (FEC Bulk Downloader/1.0)"})
+    session.headers.update({"User-Agent": SHARED_USER_AGENT})
     response = session.get(BULK_DATA_URL, timeout=30)
     response.raise_for_status()
     return response.text
@@ -386,7 +387,7 @@ def download_files(
     download_log = _load_log(log_file)
 
     session = requests.Session()
-    session.headers.update({"User-Agent": "Mozilla/5.0 (FEC Bulk Downloader/1.0)"})
+    session.headers.update({"User-Agent": SHARED_USER_AGENT})
 
     def _is_downloaded(url: str, dest_path: Path) -> bool:
         if not resume or not dest_path.exists():

@@ -31,3 +31,29 @@ models:
         tests: [not_null]
       - name: turn_id
         tests: [not_null]
+      - name: speaker_name
+        description: >
+          The name Pass 2 gave the speaker, else (#3459) a name a non-official speaker says themselves ("my name is
+          ...") on their unbroken run of turns, when the run holds exactly one. Whole here; marts serve "First L.".
+      - name: speaker_name_source
+        description: "'read' (Pass 2 gave it), 'own_words' (the speaker said it, #3459) or null."
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['read', 'own_words']
+  - name: stg_meeting_side_reason
+    description: >
+      The side-reason tags (#3566), one row per (meeting_reading_side_id, reason_rank) from each side's latest tag.
+      Docs: web_docs/docs/development/side-reasons.md
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [meeting_reading_side_id, reason_rank]
+    columns:
+      - name: meeting_reading_side_id
+        tests: [not_null]
+      - name: reason_kind
+        tests: [{accepted_values: {values: ['reason', 'other', 'no_reason_given', 'off_topic']}}]
+      - name: cause
+        description: "What the speaker says causes the problem or what the policy will cause (#3595), side-level; null when none."
+      - name: moral_evaluation
+        description: "The speaker's judgment in one short plain sentence, in their direction (#3595), side-level; null when none."

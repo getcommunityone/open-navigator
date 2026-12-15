@@ -6,6 +6,7 @@ import type { MouseEvent, ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { docsUrl } from '../utils/docsLinks'
 import { EXPLORE_LINKS } from './footerLinks'
+import { releaseLink } from './releaseVersion'
 
 const MUTED = '#78716c'
 const ICON = '#57534e'
@@ -93,6 +94,9 @@ const LEGAL = [
   { label: 'Terms of Service', href: docsUrl('/legal/terms-of-service') },
   { label: 'Data Provider Terms', href: docsUrl('/legal/data-provider-terms') },
 ] as const
+
+// The release this build came from (#3594): shown only for a real release tag, otherwise nothing.
+const RELEASE = releaseLink(import.meta.env.VITE_APP_VERSION)
 
 export default function SiteFooter() {
   const navigate = useNavigate()
@@ -256,6 +260,21 @@ export default function SiteFooter() {
             EIN 42-2467803
           </a>{' '}
           · Tuscaloosa, Alabama
+          {RELEASE && (
+            <>
+              {' · '}
+              <a
+                href={RELEASE.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-testid="footer-release"
+                title={RELEASE.title}
+                style={{ color: 'inherit', textDecoration: 'underline' }}
+              >
+                {RELEASE.label}
+              </a>
+            </>
+          )}
         </span>
       </div>
     </footer>

@@ -8,7 +8,7 @@ import { STATE_FIPS_TO_CODE } from '../../utils/stateFips'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import { fitFrame } from '../home/shapeMeasure'
 import type { SurveyArea, TopicSurveyMap } from '../../api/topics'
-import { areaReadout, formatPeriod, surveyFill, surveyHowText, surveyLegend, surveyRange, surveyScopeLabel, surveyTitle } from './surveyMap'
+import { areaReadout, formatPeriod, surveyFill, surveyRampFor, surveyHowText, surveyLegend, surveyRange, surveyScopeLabel, surveyTitle } from './surveyMap'
 
 // The same cache keys the topic maps use, so a drill from the home map finds these shapes already loaded.
 const countiesTopo = { queryKey: ['us-atlas-counties-albers'], queryFn: () => fetchTopo(COUNTIES_ALBERS_TOPO), staleTime: 1000 * 60 * 60, retry: 1 }
@@ -74,6 +74,11 @@ export function SurveyMapFrame({ data, stateCode, feats, controls, labelledBy, o
       >
         <p className="m-0 mb-1 min-h-[1.25rem] text-xs text-stone-800" aria-live="polite" data-testid="survey-readout">
           {readout}
+          {shownArea?.poll_url && (
+            <a className="ml-2 underline" href={shownArea.poll_url} target="_blank" rel="noopener noreferrer" data-testid="survey-poll-link">
+              {shownArea.pollster ? `${shownArea.pollster}: the poll` : 'The poll'}
+            </a>
+          )}
           {pickCode && onPickState && (
             <button type="button" className="ml-2 underline" data-testid="survey-open-state" onClick={() => onPickState(pickCode)}>
               Open {STATE_CODE_TO_NAME[pickCode] ?? pickCode}
@@ -98,7 +103,7 @@ export function SurveyMapFrame({ data, stateCode, feats, controls, labelledBy, o
                 key={f.id}
                 d={path(f)}
                 data-fips={f.id}
-                fill={surveyFill(a?.value_pct, scale?.min ?? 0, scale?.max ?? 0)}
+                fill={surveyFill(a?.value_pct, scale?.min ?? 0, scale?.max ?? 0, surveyRampFor(m))}
                 stroke={active === f.id ? '#0f172a' : '#ffffff'}
                 strokeWidth={active === f.id ? 1.4 : level === 'county' && !stateCode ? 0.25 : 0.6}
                 strokeLinejoin="round"

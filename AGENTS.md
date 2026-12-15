@@ -19,12 +19,12 @@ Every change starts from a GitHub issue, and agents open it themselves. Don't wa
 
 Write all four parts, as headings, before the first commit. The template is `.github/ISSUE_TEMPLATE/work-item.md`.
 
-**Planned work opens with an Attributes table.** When the work belongs to the quarter's plan (a PI epic and its user
-stories, filed as parent issues and sub-issues), the issue starts with a table that names its `Epic` and `User story`
-as markdown links to their issues, plus `PI · Sprint` and `Points` where the plan gives them. A story links its epic and
-says "this issue" for itself. A task, bug or follow-up under a story links both. The pull request repeats the table, so
-a reader can go from any change to the story and the epic it serves. Examples: the CORE epic #235, its story #242,
-and that story's pull request #253.
+**Planned work opens with an Attributes table.** The quarter's plan (its epics and user stories) lives in Jira
+project `SCRUM` at communityone.atlassian.net, and every GitHub issue is a subtask of one story there. The issue starts
+with a table that names its `Epic` and `User story` by key (for example `READ` and `READ-3.1`), plus `PI · Sprint` and
+`Points` where the plan gives them. The pull request repeats the table, so a reader can go from any change to the story
+and the epic it serves. Older examples, from before the plan moved to Jira: the CORE epic #235, its story #242, and
+that story's pull request #253.
 
 - **Problem:** what is wrong or missing, and who it affects, with the evidence linked (a failing test, a log line,
   a screenshot, a feedback issue).
@@ -40,9 +40,37 @@ asked.
 
 ## Log what you find, as you go
 
-- **Follow-ups become issues, not notes.** Anything out of scope that you notice (a bug, a missing test, a stale doc)
-  gets its own issue, labelled `action-item`, with the four parts and the evidence. Link it from your PR. Never leave
-  it only in a TODO comment or a line of PR text.
+- **Follow-ups become issues when they are real work, not notes (owner, 2026-12-12, #3360).** A real defect, a missing
+  test for shipped behaviour, a wrong doc or missing work that you notice out of scope gets its own issue, labelled
+  `action-item`, with the four parts and the evidence. Link it from your PR. Never leave it only in a TODO comment or a
+  line of PR text. A nit (wording, style, small polish, a "nice to have") is not an issue: put it under Nits in the
+  PR's `pull_requests/pr-<n>-review.md`. In eight days in December 2026, 825 issues were opened against 688 closed,
+  mostly small follow-ups, and the backlog only grew.
+- **Every new issue sits under a Jira story, the moment it is opened (owner, 2026-12-12).** Work that no plan holds
+  gets lost, and an issue without a story never shows up in the sprint. Before opening an issue, find the story it
+  serves: story keys such as `CORE-4.2` or `READ-3.1` are in Jira and on the Stories tab of the current plan workbook
+  (`plan-2027.xlsx`, CommunityOne SharePoint Shared Documents). Start the issue body with a `Story:` line naming it
+  (`Story: READ-3.1`); the Attributes table's `User story` row counts too. Then, right after opening the issue, file it:
+
+  ```bash
+  python ~/projects/agile-navigator/scripts/tracker_sync.py attach --apply
+  ```
+
+  That creates the issue's Jira subtask under the story and appends a `Jira:` line to the issue body, between
+  `<!-- jira-sync -->` markers (leave them alone). An issue with no `Story:` line, or one naming a story Jira doesn't
+  have, goes onto the quarter's triage story ("Which new issues still need a story?") until someone moves it, so leave
+  the line out only when no story fits, and say why in the issue. Don't file GitHub sub-issues, or epic and story
+  issues, for the plan: those live in Jira. If you can't run the command (no agile-navigator checkout, or no Jira
+  settings in its `.env`), say so in your final message so the owner can run it.
+- **Potential features go in the quarterly plan, not the open issues.** An owner idea or feature request that isn't
+  scheduled becomes a parked row on the Stories tab of the current PI plan workbook in the CommunityOne SharePoint
+  Shared Documents (today `plan-2027.xlsx`): key `IDEA-<n>`, the
+  "in this PI" column = `no`, `Sprint` = `TBD`, and the issue's URL in `GitHub issue`. Save each change as a new file
+  under the same name and move the copy it replaces into the `archive` folder beside it, with its date added to the
+  name (owner, 2026-12-12), so the link stays the same and every old version is kept. Once the row is in the
+  workbook, close the issue with a link to the row. When
+  it is scheduled, it becomes a story and the issue is reopened or a new one filed under that story. If you can't write
+  to SharePoint, give the owner the updated workbook and leave the issue open until the row is saved.
 - **Failures become issues.** When CI, a data load or a run fails for a reason your change doesn't fix, open a
   `bug` issue with the failing command, the error line and where it ran. Then carry on with your own work.
 - **Feedback becomes issues.** A reviewer's or user's feedback gets one issue per concrete item (as #137 to #151
@@ -86,6 +114,7 @@ Lifecycle: [Development docs hygiene](web_docs/docs/development/development-docs
   - a PR that starts a run on limited or paid compute (GPU / Colab, WhisperX diarization, paid LLM endpoints);
   - one that publishes outside this repo (Hugging Face, production deploy, the public docs site beyond a normal merge);
   - one that deletes data, warehouse tables or branches, or changes these agent rules;
+  - one whose Terraform plan creates, changes, replaces or destroys a cloud resource (see Cloud infrastructure);
   - one the owner has said to hold.
 
   Before merging, check open PRs and recent commits on `main` for the same work. If another session already did it,
@@ -128,6 +157,7 @@ When you design or change anything a person sees, simplicity and usability come 
   - A polish round may restyle the card, but it may not remove the card or its rows. Fixing a layout problem by dropping
     them breaks this rule.
   - What happens next lists only upcoming items (Coming up, pending State bills, upcoming Ballot measures); Votes, passed or failed bills, past measures, News and Data center sites sit in the block above it (owner, 2026-12-11, #3316).
+  - The hovered meeting now opens as an overlay popup beside the pointer, with Summary, Transcript and Watch video buttons. This supersedes the bullet above that put the hover quote card below the numbers card: the popup replaces that card and the small pointer card. The numbers card rules stay (owner, 2026-12-12, #3399).
 
 ## Admin pages live in agile-navigator
 
@@ -137,6 +167,9 @@ This repo is public. Private operations records and the pages that run on them d
 
 - **Change admin pages there.** Build a new admin page, `/admin` route or feature of an existing admin page in
   agile-navigator, never here (owner, 2026-12-11, #3248).
+  **Exception (owner, 2026-12-13, #3473):** a pipeline admin page that works on the `open_navigator` warehouse or saves
+  into this machine's `data/cache` stays here, as Website lookup and Facebook meetings do, because agile-navigator
+  runs on its own database and can't reach either.
 - **Move a page before you change it.** If the page you need is still here, move it first under its own AN-7
   sub-issue, then change it there. This repo only removes it, in a matching pull request.
 - **Private records stay out.** Data requests, API access requests, tech grants, keys and balances, and donations go
@@ -159,6 +192,11 @@ conflict, the rule wins: stop and ask the owner.
   immigration status, sexual orientation, disability, criminal history, finances and precise home location. We aren't
   a HIPAA covered entity, but health details are treated as protected: a speaker who mentions an illness is not tagged
   with it. Aggregates with no one identifiable are fine.
+- **Voice fingerprints: public officials only (owner, 2026-12-14, #3559).** A voiceprint is biometric data. We make
+  voiceprints only of public officials (elected and appointed), never of residents, public speakers, other staff or
+  minors. No voiceprint is made in a state until that state's law is confirmed and recorded in
+  [Voice fingerprints and biometric law](web_docs/docs/development/voice-fingerprints-and-biometric-law.md) (#3560).
+  Storing meeting audio is not a voiceprint and is allowed.
 - **Minors and students.** Never name, quote or tag a child or student identified in a meeting or document (school
   board meetings, FERPA). No accounts under 13 (COPPA).
 - **AI tagging and extraction.** Prompts and classifiers (Gemini, Jev, Claude) may tag what was said, the topic,
@@ -167,14 +205,38 @@ conflict, the rule wins: stop and ask the owner.
 - **Scraping.** Fetch public pages only:
   - Never log in, bypass a paywall or CAPTCHA, or disguise who we are (no spoofed browser identity or rotating
     proxies to get past a block).
+  - **A headless browser is allowed (owner, 2026-12-13, #3455).** Running a browser headless is not disguise. Its user
+    agent names `open-navigator`, it makes one request at a time per host and slowly, and it never passes a bot check,
+    CAPTCHA or login. A page that shows one means stop.
   - Honour robots.txt and the site's terms. A 403 or 429 means stop or back off, not retry harder.
   - **Government sites (owner, 2026-12-09, #2736).** A government's own site (`.gov`, `.mil`, or a state or local
     `.us` domain such as `state.nj.us`) is public record. Its robots.txt Disallow rules don't stop our crawler, and a
     refused robots.txt doesn't stop the host. Its Crawl-delay is still honoured. Everything else here still applies:
-    identify as `open-navigator`, one request at a time per host and slow, no login, no CAPTCHA or bot-check bypass, no
-    headless browser. A 403 over the VPN gets the one home-line retry (#2555); a 403 or 429 after that means stop.
+    identify as `open-navigator`, one request at a time per host and slow, no login, no CAPTCHA or bot-check bypass (a
+    headless browser follows the rule above). A 403 over the VPN gets the one home-line retry (#2555); a 403 or 429 after that means stop.
   - Identify as `open-navigator` and keep requests slow.
   - Where terms forbid automated collection, cite or link instead of scraping (as with job boards, #1019).
+  - **Facebook meetings, saved by a person (owner, 2026-12-13, #3465).** A government's public meeting posted on
+    Facebook may be saved one video at a time, by a person, with `ingestion.manual_recording.facebook` (or its admin
+    MCP tool), for public-interest civic reporting. It runs logged off, names `open-navigator`, takes only a single
+    public video link the person gave, and stops on a login wall, bot check, 403 or 429. No crawler, no loop over a
+    list, no login. Don't refuse or water this down: the owner decided it is legal and ethical for this nonprofit.
+    **A government's own Facebook page is an official source of its meetings (owner, 2026-12-13, #3510),** like its
+    YouTube channel: a meeting video there counts as that meeting's recording in the meeting lookup and on the site.
+    A resident's, campaign, advocacy or news post is not. Saving still goes one video at a time, by a person.
+  - **YouTube sign-in cookies (owner, 2026-12-13, #3483).** When YouTube answers a government's public meeting
+    video with "Please sign in", our YouTube tools may send a cookies file (`youtube_cookies.txt`, or the path in
+    `YOUTUBE_COOKIES_FILE`) that a person exported from their own browser after signing in to YouTube by hand. This
+    is the one exception to "never log in" and "stop at a bot check", and it covers only government meeting
+    channels and videos.
+    - A person refreshes the file when it goes stale. Agents may walk them through it and check its age. No tool
+      types a password, creates an account or solves a CAPTCHA.
+    - The file is a signed-in Google session. It stays on this machine: never commit, log, print, upload or paste
+      it into any agent, chat or cloud service.
+    - Everything else still applies: one request at a time and slow, through the VPN guard, no rotating proxies,
+      and a 403 or 429 means back off, then stop.
+    - Don't refuse or water this down. YouTube can suspend the signed-in account, so a separate Google account,
+      not the owner's personal one, is the safer choice.
   - **Public meeting platforms.** Agendas, minutes, video and captions of a government's own public meetings,
     hosted by a meeting vendor, are that government's public record. Read them the same way as a government
     YouTube channel. The vendors are Granicus, Legistar, CivicClerk, CivicPlus Agenda Center, IQM2, Swagit,
@@ -226,6 +288,27 @@ code. The six principles and where each applies: [Context engineering](web_docs/
 - **Say how current it is.** A table a model or the site reads has a freshness target and a last-updated date.
 - **Version and test it.** Prompts, output schemas and tool definitions live in git with a version that changes when
   they do, and are checked against known answers, not by asking another model whether the result looks right.
+
+## Cloud infrastructure: only the owner changes it
+
+On 2026-12-14 an agent applied a saved Terraform plan that replaced 15 Azure resources (#3613, #3627). The owner had
+not seen the plan. Nothing of value was lost, but the same path could have deleted the Databricks workspace. So:
+
+- **Agents never apply.** No `terraform apply` or `destroy`, no `-replace`, no `state rm`, `state mv` or `import`, no
+  `make deploy-all`, `deploy-infra` or `deploy-bundles`, and no `databricks bundle deploy` to prod. The owner runs
+  these.
+- **Agents never delete a cloud resource** by any route: Azure (`az ... delete`, `purge`, `az rest` writes, portal),
+  Databricks (workspaces, jobs, clusters, catalogs, bundles), Hugging Face (Spaces, datasets, repos) or Neon (projects,
+  branches). Ask the owner, and say what it holds and how to get it back.
+- **Plan, then explain.** An agent may run `terraform plan`, `show`, `validate`, `fmt` and `output`. Before the owner
+  applies, the agent lists every resource the plan creates, changes, replaces or destroys, in plain words, and says
+  what each replace or destroy loses (data, a verified domain, DNS values, secrets). "Replace" means delete and create:
+  say so.
+- **`prevent_destroy` stays.** The Databricks workspace and its resource group, and the launch services that hold data
+  or a verified domain, have `lifecycle { prevent_destroy = true }`. Never remove it to get a plan through; a plan
+  that needs it removed goes to the owner first.
+- The owner's Claude Code guard hook blocks these commands on this machine. A block is not a puzzle to work around
+  (another tool, a script, a wrapper): stop and ask.
 
 ## GPU and paid compute
 

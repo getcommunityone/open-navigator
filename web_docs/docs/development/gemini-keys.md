@@ -11,7 +11,8 @@ free ones have run out.
 
 ## The order
 
-1. Keys are `GEMINI_API_KEY_1` to `GEMINI_API_KEY_7` in `.env`.
+1. Keys are every `GEMINI_API_KEY_n` set in `.env`, for any whole number `n`, with no upper limit
+   (`configured_key_numbers()`). Until #3592 both pools stopped at key 10, so key 11 was never tried.
 2. `GEMINI_KEY_TIER_n` tags key `n` as `free` or `paid`. A key with no tag counts as `paid`.
 3. `ordered_keys()` lists the `free` keys first, then the `paid` ones, each group in number order.
 4. A key that has run out is set aside, and the next key is tried.

@@ -18,6 +18,8 @@ from urllib.parse import urlparse
 
 import requests
 
+from scrapers.discovery.http_fetch import USER_AGENT as _USER_AGENT
+
 try:
     from bs4 import BeautifulSoup
 except ImportError:
@@ -25,7 +27,6 @@ except ImportError:
 
 logger = logging.getLogger(__name__)
 
-_USER_AGENT = "OpenNavigatorJurisdictionPilot/1.0"
 _TIMEOUT_S = 10
 _DUCKDUCKGO_API = "https://api.duckduckgo.com"
 
@@ -162,7 +163,7 @@ def search_duckduckgo_for_youtube(
         return []
 
     sess = session or requests.Session()
-    sess.headers.setdefault("User-Agent", _USER_AGENT)
+    sess.headers["User-Agent"] = _USER_AGENT
     sess.verify = False  # Skip SSL verification for government websites with cert issues
 
     # Construct DuckDuckGo search query for YouTube links on this domain
@@ -238,7 +239,7 @@ def crawl_website_for_youtube(
         return []
 
     sess = session or requests.Session()
-    sess.headers.setdefault("User-Agent", _USER_AGENT)
+    sess.headers["User-Agent"] = _USER_AGENT
     sess.verify = False  # Skip SSL verification for government websites with cert issues
 
     base_url = website_url.rstrip("/")

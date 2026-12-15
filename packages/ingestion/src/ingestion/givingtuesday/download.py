@@ -51,6 +51,7 @@ import httpx
 from loguru import logger
 
 from core_lib.logging import setup_logging
+from core_lib.http import USER_AGENT as SHARED_USER_AGENT
 
 
 CACHE_DIR = Path("data/cache/giving_tuesday")
@@ -201,7 +202,7 @@ async def download(
     written: list[Path] = []
 
     timeout = httpx.Timeout(60.0, read=300.0)
-    async with httpx.AsyncClient(timeout=timeout, headers={"User-Agent": "open-navigator/gt-datamarts"}) as client:
+    async with httpx.AsyncClient(timeout=timeout, headers={"User-Agent": SHARED_USER_AGENT}) as client:
         catalog = await list_datamarts(client)
 
         if download_all:

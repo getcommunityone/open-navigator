@@ -35,6 +35,7 @@ from models.meeting_event import (
     Location,
     Link,
 )
+from core_lib.http import USER_AGENT as SHARED_USER_AGENT
 
 # Bronze output directory — relative to the repo root, matching the
 # established ``data/bronze/<source>/`` convention.
@@ -93,7 +94,7 @@ class AsyncMunicipalClient:
         self.client = httpx.AsyncClient(
             base_url=self.base_url,
             timeout=httpx.Timeout(15.0),
-            headers={"User-Agent": "CommunityOne-Civic-Ingestion-Bot/1.0"},
+            headers={"User-Agent": SHARED_USER_AGENT},
         )
         self.semaphore = asyncio.Semaphore(max_concurrent)
         self.rate_limit_delay = 1.0 / requests_per_second

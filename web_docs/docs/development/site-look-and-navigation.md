@@ -231,6 +231,57 @@ shows" placement in the #3197 decision above; the rest of that decision stands.
 - **Code.** `MapQuoteControls.tsx` (`cardPosition`, `pointInWrap`, `useRestedPlace`), `StoryStatesMap.tsx`,
   `HomeShapeMap.tsx`; tests in `MapQuoteControls.test.tsx`.
 
+## Decision (12 Dec 2026, #3399): the hovered meeting is an overlay popup beside the pointer
+
+The owner: "The mouse-over in state drill-down is not showing the left-hand meeting as an overlay popup. It is too far
+down for people to see it. We also need to make sure they obviously drill down to the meeting summary, transcript and
+video previews." The meeting card sat at the foot of the left column (below the fold on a 1366 by 768 laptop), and the
+only way into the meeting was one small text link. This replaces the #3197 and #3221 placement of the quote card; the
+numbers card rules (#2630) stand.
+
+- **One popup.** Hovering a county on a drilled state, or a state on the national map, opens the meeting in the #3221 hover
+  card itself: the video preview, the quote with its speaker and position chip, the place and date, Previous / Next with
+  "1 of N quotes", the sound button and a close ✕ (#3269). The quote card is no longer in the left column. The numbers card
+  keeps all its KPI rows, and a hover still changes only its reading. A state with meetings but no quote keeps the
+  counts-only card in the column; a county's vote (Official votes layer) keeps its vote card there.
+- **Three labelled buttons.** **Summary** (`/meetings/:id#summary`), **Transcript** (`#transcript`) and **Watch video**
+  (`?t=<seconds>`, the quote's moment). With only a video id they go to `/meetings/video/:videoId`, which keeps the
+  `#anchor` and `?t=` when it forwards to the meeting page. A quote with no recording or meeting page gets the three
+  buttons disabled with the reason in plain words; no link is ever broken. `meetingPopupLinks` builds them.
+- **The meeting page.** `MeetingDetail` has `id="summary"` (the summary section) and `id="transcript"` (the transcript, in
+  `MeetingPlayer`), and scrolls to the hash once the page has loaded (`useScrollToHash`, which waits for the sections that
+  load late).
+- **Always on screen.** The popup's room is the map's box cut to what is on screen, less 8 px (`visibleRoom`). It sits right
+  of and below the pointer, `POPUP_GAP` = 18 px away, flips left or above when it would not fit, and is clamped to the room.
+  The pointer on the popup holds the place (`onHold`), so it can be reached; a click on the county still drills down.
+- **Phones.** No hover, so a tap on a county opens the same card as a bottom sheet (`sheet`) with the same buttons. The
+  national map still drills on a tap (a tap opens that state's counties); its sheet is not in this change.
+- **Code.** `MapQuoteControls.tsx` (`meeting`, `sheet`, `MeetingButtons`, `visibleRoom`), `meetingPopupLinks.ts`,
+  `StoryStatesMap.tsx`, `HomeShapeMap.tsx`, `MeetingDetail.tsx`, `MeetingByVideo.tsx`; tests in `meetingPopup.test.tsx`.
+
+## Decision (13 Dec 2026, #3494): the popup shows a still of the recording, never a player
+
+The owner saw YouTube's "Sign in to confirm you're not a bot" card fill the top half of the popup: an embedded player loads
+YouTube's page, and logged-off readers often get the bot check in its place. Owner: "show the video to the left and ...
+capture a thumbnail from each video and intelligently indicate if there is a play button".
+
+- **A still, on the left.** The popup is 540 px wide, so the quote card's row layout puts the image on the left and the
+  place, speaker and quote on the right; a narrow screen caps the width and the card stacks. The image is YouTube's own
+  thumbnail (`i.ytimg.com/.../hqdefault.jpg`, loaded by the reader's browser; our server never fetches it). No player
+  loads in the popup, so it has no sound button.
+- **A play badge only when it plays.** The badge, and a click on the image, open Watch video's page at the quote's moment
+  (`meetingPopupLinks(...).watch`, same tab). With no page to open there is no badge and nothing to click.
+- **No image box when there is no picture.** No thumbnail, one that fails to load, or YouTube's grey "video unavailable"
+  placeholder (`isYoutubePlaceholder`) leaves no image box.
+- **Other recordings.** A frame captured once from a non-YouTube recording (Granicus, Swagit, Open Publica) goes in the
+  same slot through `thumbnailUrl`; capturing and serving those frames is its own issue (#3500).
+- **The close button stays (#3508).** The ✕ is pinned in the popup's top-right corner while the popup scrolls
+  (`position: sticky`), white with a border so it reads on any background. The first row beside it (the "Click to
+  drill down" bar or the reading) keeps 36 px clear on the right; a meeting card as the first row starts below it
+  instead. Owner, 2026-12-13: "the close button in top right needs to always be there".
+- **Code.** `QuoteCard.tsx` (`thumbnailUrl`, `playHref`), `StoryStatesMap.tsx`, `QuoteCard.css`; tests in
+  `QuoteCard.test.tsx`.
+
 ## Decision (11 Dec 2026, #3275): the line over the map keeps its height
 
 The plain-words line over a topic map (`ReadsSummary`) changes with the place under the pointer. When its height changed
@@ -239,3 +290,95 @@ moved 19 px under a still mouse, onto a neighbouring county whose line had the o
 map "gyrate". The line now reserves two lines, and once a longer line has needed more it never gets shorter, so the map
 can move once at most and never back. Anything new drawn above a map follows the same rule: its height doesn't depend on
 the place under the pointer.
+
+## Decision (12 Dec 2026, #3406): a map draws its outline first, then its shading
+
+The owner saw a flat grey box where a drilled state's map goes, for a long time on a slow load. The box waited for the
+readings (`useQuestionReads`, which asks the state's read first and then the national read) before drawing anything,
+though the state and county shapes were in the browser a second or two before.
+
+- **Shapes first.** `MapSkeleton` (`web_app/src/components/stance/MapSkeleton.tsx`) draws the static shapes as soon as they
+  load: every state on the national map, or the drilled state's county lines (`stateCode`). They are the plain no-data
+  colour, breathing gently (still under reduced motion). The shading fills in when the readings arrive.
+- **No numbers while loading.** The box holds no count, caption, legend or card. A placeholder never carries a figure.
+- **One plain line.** After 2.5 s: "Loading Georgia's meetings…" (the national map: "Loading the meetings…"). A failure
+  says "The map could not be loaded right now." with Try again, over the outline.
+- **Faster server side.** `GET /api/topics/{topic}/question-readings` and `/outcomes` keep their answer for 60 s
+  (`api/ttl_cache.py`; concurrent callers share one run; errors are never kept; fields unchanged).
+- **Not done here.** On a drilled state the readings still wait for the national read, which only feeds the state's
+  fallback colour; splitting that wait needs the drilled map to colour from the state's own read alone.
+
+## Decision (13 Dec 2026, #3497): the left column takes the best of two layouts
+
+Owner, 13 Dec 2026, with two layouts of the home page's left column side by side (a compact one, and one built of
+cards): "combine the best features of these sidebars at national and state level". The same components draw the national
+map's column and a drilled state's, so each change holds at both levels. Every row of the numbers card stays (#2630).
+
+- **The question on top.** The sides row (`SidesKpiRow`) starts with the question it counts, in plain words (the reads'
+  `question_label`, through `withQuestion` in `questionReads.ts`). "5 want it here" then says what "it" is. The Question
+  menu over the map still picks the question; this line only names it beside the counts.
+- **A bar of the two counts.** Under the two counts of residents (still the #3307 filter buttons), a thin bar shows them
+  as shares, in the map's own colours. The swatches on the counts are its key. It's drawn only when at least one resident
+  took a side and both counts are known, so there's no colour without data.
+  The bar is part of the counts row, not a chart of its own: it repeats the two numbers printed above it, it's hidden
+  from screen readers (the row's sentence says it), and the question line and the ⓘ say what it measures. So it doesn't
+  get a `ChartFrame` of its own.
+- **Kept behind the ⓘ.** The meetings for, against and both stay in "How this is counted" (owner, #3481). The card layout's
+  second "Meetings" bar repeated the sides in another unit, so it isn't added.
+- **So far beside What happens next.** In the left column (`HomeKpiRows` with `layout="grid"`), the two groups sit side
+  by side, So far on the left, each under its own heading with the scope ("So far · National"), split by a thin rule.
+  On the drilled map's card and on a phone they stack as before.
+- **Not tracked, in words.** A row whose source isn't built for the topic reads "No votes tracked yet" (and so on) with no
+  number (`kpiRowReading`). A row that's still loading, or a count the API doesn't serve, keeps "—".
+- **Left out.** The card layout's "Divided" badge (the map's key already names Divided), a separate "See the calendar"
+  link (the Coming up row already opens the calendar), and a passed/failed bar under State bills (the row already says
+  "662 state bills passed, 3,197 failed").
+
+## Decision (14 Dec 2026, #3519): the sides lead the topic map, and the popup stays off the numbers card
+
+Owner, 14 Dec: "Maps and kpis and video flyout make it look good".
+
+- **Pale blue for meetings with no clear side.** `NO_SIDE_RAMP` (#2952) ran to a dark navy, so nearly every state read
+  mid-to-dark blue and the few states where residents took a side barely showed. It is now a pale ramp
+  (`#EEF3FA` to `#9AB6DA`), still blue so it never reads as teal ("for") or red ("against"), with its darkest step lighter
+  than the side colours. The key row is unchanged.
+- **The popup stays in the map's column.** On a wide screen the hover popup's left bound is the map's left edge
+  (`popupMinX`), so it never covers the numbers card; where the map column is narrower than the popup it falls back to
+  the screen edge.
+- **One solid button.** The drill bar and the Summary and Transcript buttons are outlined; Watch video is the one solid
+  button, so the quote leads the card.
+- **The reading sentence agrees.** "The 5 states we read were divided …", and the sides' key labels read lower case and
+  plural after a count ("7 meetings against the project, 2 want the project").
+
+## Decision (14 Dec 2026, #3521): on a phone the Question picker has its own row
+
+The Question and Compare pickers shared one row on every screen, so on a phone the question's select was squeezed to
+36 px and showed no words. Below the `md` breakpoint the question now takes a full row and Compare sits under it, both
+left-aligned; from `md` up the two share one row as before.
+
+## Decision (14 Dec 2026, #3523): no blank band under the popup's drill bar
+
+The meeting card under the drill bar kept a 14 px top margin from before the bar and the pinned close button (#3508),
+which with the popup's gap and the card's padding left a blank band about 32 px tall. The margin is now 0; a card that
+sits right under the close button still clears it (#3508's rule).
+## Decision (14 Dec 2026, #3524): on a state with reads, the popup leads with residents' sides
+
+The national map colours a read state by residents' sides, but its hover popup showed the topic's caption passages
+(`quotes_per_state`), which only mention the topic. Under Public comments, with a question whose sides compare, each
+read state's popup now steps through its residents' side quotes from the reads first (`areas[].quotes`, public speakers
+only, against and for in turn, "First L." as served), each with its side badge and its recording's moment, then its
+caption passages (`sidesFirstQuotes`). A state with no read side, All questions, the other Compare layers and the
+people-who-spoke filter (#3307, which already shows one side) are unchanged.
+
+## Decision (14 Dec 2026, #3530): a "spoke for / against" filter that matches no one is not applied
+
+The people-who-spoke filter (#3307) lives in the URL (`?spoke=for|against`), so it travels with the topic chips and a drill.
+On 14 December it came from Flock and license plate readers ("against the cameras") to Access to health care, where no
+one spoke against the question, and the whole national map drew empty.
+
+- **Where no area in the shown scope has a person on that side** (the national states, or the drilled state's counties),
+  the filter is not applied: the map draws as it does without it.
+- **The summary line says so** in plain words, "No one here spoke against it, so the map shows everyone", with a ✕ that
+  clears the parameter. The parameter stays in the URL otherwise, so it applies again on a topic or place where it
+  matches (the scope rule: a filter is never dropped silently).
+- Where at least one person spoke on that side, the filter works as before.

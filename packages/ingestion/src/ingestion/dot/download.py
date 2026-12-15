@@ -36,6 +36,7 @@ from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 from core_lib.http import BaseAsyncClient, HttpClientConfig
 from core_lib.logging import setup_logging
 from loguru import logger
+from core_lib.http import USER_AGENT  # the one open-navigator identity (#3561)
 
 
 # dot.txt is shipped alongside this module (the registry of state -> portal URL).
@@ -45,10 +46,6 @@ CACHE_DIR = Path("data/cache/dot")
 # Consider a cached file fresh for this long before re-fetching.
 CACHE_MAX_AGE_S = 7 * 24 * 60 * 60  # 7 days
 
-USER_AGENT = (
-    "OpenNavigatorDotResearch/1.0 (+https://github.com/getcommunityone/open-navigator-for-engagement; "
-    "state DOT public involvement snapshots)"
-)
 
 # Full state / DC name -> USPS (must match rows in dot.txt first column)
 STATE_NAME_TO_USPS: dict[str, str] = {

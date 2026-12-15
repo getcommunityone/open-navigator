@@ -25,7 +25,7 @@ def test_every_tier1_topic_has_its_questions_in_order() -> None:
         assert orders == list(range(1, len(orders) + 1))
     counts = {t: len(o) for t, o in per_topic.items()}
     assert len(counts) == 7
-    assert sorted(counts.values()) == [2, 2, 3, 3, 3, 4, 4]
+    assert sorted(counts.values()) == [2, 2, 3, 3, 3, 5, 5]
     assert len({r["proposition_slug"] for r in rows}) == len(rows)
     assert all(r["label"].strip() for r in rows)
 
@@ -51,6 +51,7 @@ KEPT_SLUGS = {
     "water-fluoridation.p1-fluoridate",
     "access-to-health-care.crisis-response",
     "access-to-health-care.harm-reduction",
+    "access-to-health-care.hospital-authority",
     "local-taxation.abatement",
     "jobs-and-workforce.labor-standards",
 }
@@ -82,5 +83,5 @@ def test_prompts_carry_side_names_and_the_opposition_rule() -> None:
     )
     system = build_sides_system(tier1_subquestions())
     for text in (prompt, system):
-        assert "side names: Wants it here / Not here" in text
+        assert "side names: For building it here / Against building it here" in text
         assert "not in our neighborhood" in text

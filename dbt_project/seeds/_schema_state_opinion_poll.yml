@@ -1,0 +1,51 @@
+version: 2
+
+seeds:
+  - name: state_opinion_poll
+    config:
+      column_types:
+        poll_id: text
+        measure_id: text
+        topic_key: text
+        question_slug: text
+        state_code: text
+        state: text
+        pollster: text
+        source_url: text
+        field_start: date
+        field_end: date
+        sample_size: integer
+        population: text
+        question_text: text
+        favor_label: text
+        favor_pct: numeric(5,2)
+        oppose_pct: numeric(5,2)
+        unsure_pct: numeric(5,2)
+        moe_pct: numeric(4,2)
+        terms_verdict: text
+        read_on: date
+    description: >
+      State-level opinion polls checked by hand against each pollster's own page or topline (#3444). One row per
+      poll, question and state. Every figure was read from the pollster's file on read_on; nothing is estimated.
+      survey_area_estimate maps each state's latest poll for a measure (owner, 2026-12-13: each state from its own
+      poll, its own wording shown with it). Review record: web_docs/docs/development/state-opinion-polls.md.
+    columns:
+      - name: poll_id
+        tests: [not_null]
+      - name: measure_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('survey_measure_seed')
+              field: measure_id
+      - name: state_code
+        tests: [not_null]
+      - name: question_text
+        tests: [not_null]
+      - name: oppose_pct
+        tests: [not_null]
+      - name: field_end
+        tests: [not_null]
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [poll_id, question_slug, state_code]

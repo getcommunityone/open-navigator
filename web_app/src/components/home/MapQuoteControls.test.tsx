@@ -1,7 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createRef } from 'react'
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import MapQuoteControls, { CARD_GAP, cardKey, cardPosition, cardSide, cardSideLabel, pointerCardReading, pointInWrap, quoteCardSide, type CardSide } from './MapQuoteControls'
+import MapQuoteControls, { CARD_GAP, cardKey, cardPosition, cardSide, cardSideLabel, pointerCardReading, pointInWrap, popupMinX, quoteCardSide, type CardSide } from './MapQuoteControls'
 
 // #3197, #3221: the quote card's Previous / Next / sound controls and the drill line are one hover card beside the pointer.
 describe('cardPosition', () => {
@@ -143,6 +144,29 @@ describe('close button (#3269)', () => {
     expect(html.indexOf('data-map-quote-close')).toBeLessThan(html.indexOf('data-hover-drill-cue'))
   })
 
+  it('pins the popup close button top right while the popup scrolls, clear of the first row (#3508)', () => {
+    const css = readFileSync(new URL('../stance/QuoteCard.css', import.meta.url), 'utf8')
+    const rule = (sel: string) => {
+      const i = css.indexOf(`${sel} {`)
+      expect(i, sel).toBeGreaterThan(-1)
+      return css.slice(i, css.indexOf('}', i))
+    }
+    const close = rule('.map-quote-controls--meeting .map-quote-close')
+    expect(close).toMatch(/position: sticky/)
+    expect(close).toMatch(/top: 0/)
+    expect(close).toMatch(/background: #fff/)
+    expect(close).toMatch(/width: 28px/)
+    expect(rule('.map-quote-controls--meeting .map-quote-close + *')).toMatch(/margin-right: 36px/)
+    expect(rule('.map-quote-controls--meeting .map-quote-close + .map-meeting-card')).toMatch(/margin-top: 32px/)
+  })
+
+  it('leaves no blank band under the drill bar (#3523)', () => {
+    const css = readFileSync(new URL('../stance/QuoteCard.css', import.meta.url), 'utf8')
+    const i = css.indexOf('.map-quote-controls--meeting .map-meeting-card {')
+    expect(i).toBeGreaterThan(-1)
+    expect(css.slice(i, css.indexOf('}', i))).toMatch(/margin-top: 0;/)
+  })
+
   it('keys a close on the place and its resting point, so another place shows the card again', () => {
     expect(cardKey('Texas', { x: 10, y: 10 })).toBe(cardKey('Texas', { x: 10, y: 10 }))
     expect(cardKey('Texas', { x: 10, y: 10 })).not.toBe(cardKey('Oklahoma', { x: 40, y: 12 }))
@@ -243,5 +267,14 @@ describe('pointer card for a county with no quotes', () => {
     const a = { x: 10, y: 10 }
     expect(cardKey('Chilton County', a)).not.toBe(cardKey('Calhoun County', a))
     expect(cardKey('Chilton County', a)).not.toBe(cardKey('Chilton County', { x: 80, y: 40 }))
+  })
+})
+
+describe('popupMinX (#3519)', () => {
+  it('keeps the popup in the map column when it fits there', () => {
+    expect(popupMinX({ minX: 8, maxX: 1432 }, 660, 540)).toBe(660)
+  })
+  it('falls back to the screen edge when the map column is too narrow', () => {
+    expect(popupMinX({ minX: 8, maxX: 1000 }, 660, 540)).toBe(8)
   })
 })

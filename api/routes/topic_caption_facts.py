@@ -36,7 +36,11 @@ from pydantic import BaseModel, Field
 
 from api import topic_readings as readings
 from api.routes.search_postgres import get_db_pool
-from api.routes.topics import _fetch_topic_places, _fetch_topic_state_counts
+from api.routes.topics import (
+    _fetch_topic_places,
+    _fetch_topic_state_counts,
+    _parse_keywords,
+)
 from api.topic_readings import TopicSide
 
 router = APIRouter(prefix="/api/topics", tags=["topics"])
@@ -189,6 +193,14 @@ class TopicCaptionFacts(BaseModel):
     topic_id: int
     scope: CaptionScope
     meetings: int | None = Field(None, description="Distinct meetings in scope; null when the count could not be read.")
+    phrases: list[str] | None = Field(
+        None,
+        description=(
+            "#1776: the phrases a meeting's transcript must use to count for the topic (civicsearch_topic.keyword_stats, "
+            "one hit links it). Curated topics only, data centers excepted (they count data_center_meeting_mention); "
+            "null otherwise."
+        ),
+    )
     states: list[CaptionStateCount] = Field(
         default_factory=list, description="Meetings per state for the whole country, largest first (never narrowed)."
     )
@@ -283,7 +295,7 @@ class TopicCaptionFacts(BaseModel):
 
 
 RESOLVE_SQL = (
-    "SELECT t.topic_id, t.query_id FROM civicsearch_topic t "
+    "SELECT t.topic_id, t.query_id, t.keyword_stats, t.source FROM civicsearch_topic t "
     "WHERE t.query_id = $1 OR t.topic_id::text = $1 ORDER BY t.topic_id LIMIT 1"
 )
 
@@ -796,6 +808,12 @@ async def topic_caption_facts(
                 topic_id = int(found[0]["topic_id"])
                 query_id = found[0]["query_id"] or slug
                 is_dc = topic_id == DATA_CENTERS_TOPIC_ID
+                # #1776: a curated topic counts a meeting when its transcript uses one of these phrases (int_topic_phrase).
+                phrases = (
+                    _parse_keywords(found[0].get("keyword_stats")) or None
+                    if found[0].get("source") == "curated" and not is_dc
+                    else None
+                )
                 tid = str(topic_id)
                 # #2077: data centers read the v4 proposition readings too (the maps' source); only a topic with none keeps v1.
                 choice = await readings.resolve_proposition(
@@ -1016,6 +1034,7 @@ async def topic_caption_facts(
             city=city_clean,
         ),
         meetings=meetings,
+        phrases=phrases,
         states=states,
         top_state=top_state,
         this_year=str(this_year) if year_rows is not None else None,

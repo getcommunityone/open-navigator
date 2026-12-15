@@ -29,7 +29,8 @@
         else null. A title and surname ("Mayor Marks") gives null.
     speaker_group is the role Pass 2 gave the speaker: public, official, staff or unknown. No trait is inferred.
 
-    PK : meeting_reading_side_id = md5(video_id|proposition_slug|turn_id|speaker_label)
+    PK : meeting_reading_side_id = md5(video_id|proposition_slug|turn_id|speaker_label). When Pass 2 lists two sides for one
+         key (two quotes in one long OpenPublica turn, #3418), the first one listed is kept.
     FK : (video_id, prompt_version) -> meeting_reading; topic_id -> civicsearch_topic; jurisdiction_id -> jurisdictions
 */
 
@@ -55,14 +56,19 @@ side as (
         s.value ->> 'quote'              as quote,
         s.value ->> 'turn_id'            as turn_id,
         s.value ->> 'speaker_label'      as speaker_label,
-        s.value ->> 'role'               as role,
-        nullif(s.value ->> 't0_sec', '')::integer as t0_sec
+        -- a role Pass 2 returns outside the allowed set (e.g. 'speaker') is unknown, never official (#3391)
+        case when s.value ->> 'role' in ('public', 'official', 'staff') then s.value ->> 'role' else 'unknown' end as role,
+        nullif(s.value ->> 't0_sec', '')::integer as t0_sec,
+        s.n                              as side_n
     from latest as l
-    cross join lateral jsonb_array_elements(l.sides_kept) as s(value)
+    cross join lateral jsonb_array_elements(l.sides_kept) with ordinality as s(value, n)
 ),
 
 kept as (
-    select s.video_id, s.prompt_version, s.transcript_id, s.loaded_at, s.proposition_slug, s.side, s.quote,
+    -- #3418: one row per (video, question, turn, speaker). An OpenPublica turn (#3410) can hold two quotes Pass 2 lists
+    -- for the same question: the first one listed is kept.
+    select distinct on (s.video_id, s.proposition_slug, s.turn_id, s.speaker_label)
+           s.video_id, s.prompt_version, s.transcript_id, s.loaded_at, s.proposition_slug, s.side, s.quote,
            s.turn_id, s.speaker_label, s.role, s.t0_sec
     from side as s
     where s.side in ('for', 'against', 'asked_question')
@@ -70,6 +76,7 @@ kept as (
       and not exists (
         select 1 from flagged as f where f.video_id = s.video_id and f.turn_id = s.turn_id
     )
+    order by s.video_id, s.proposition_slug, s.turn_id, s.speaker_label, s.side_n
 ),
 
 roster as (

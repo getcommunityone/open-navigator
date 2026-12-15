@@ -1,0 +1,86 @@
+version: 2
+
+# #3380: the registry of public venues. Built into gold; not served in public yet (#3362 wires display).
+
+models:
+  - name: public_venue
+    description: >
+      Public venues, one row per venue (PK venue_id): the curated public_venue_seed (the calendars the crawler reads)
+      unioned with venues discovered in our own meetings and on city websites (bronze_venue_candidate). A discovered
+      spelling of a seeded venue folds into the seed row, which keeps its stable venue_id so venue_event still joins.
+      source lists where it was found (seed, meeting, city_site). confidence is high, medium or low by venue-type name
+      and evidence (see the model). meeting_count is distinct meetings that name it, counted from meeting readings and
+      transcript phrase matches; a count is a size, not a trend.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+    columns:
+      - name: venue_id
+        description: "Primary key."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: primary_key
+        data_tests: [unique, not_null]
+      - name: venue_name
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: name_variants
+        data_type: text[]
+      - name: jurisdiction_id
+        description: "FK -> jurisdictions.jurisdiction_id (the city or county that runs or hosts the venue)."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: foreign_key
+            to: ref('jurisdictions')
+            to_columns: [jurisdiction_id]
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: state_code
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: state
+        data_type: text
+      - name: operator
+        data_type: text
+      - name: website_url
+        data_type: text
+      - name: calendar_url
+        description: "The venue's own calendar (seed), or the city calendar a discovered venue was found with."
+        data_type: text
+      - name: read_method
+        description: "How the crawler reads calendar_url (seed venues only; null for a discovered venue not yet crawled)."
+        data_type: text
+      - name: source
+        description: "Where the venue was found: seed, meeting, city_site, or a comma list."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: confidence
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['high', 'medium', 'low']
+      - name: meeting_count
+        data_type: integer
+        constraints:
+          - type: not_null
+      - name: venue_kind
+        description: "amphitheater, civic_center, park ... from the name; null for a seed venue or an unclassified city facility."
+        data_type: text
+      - name: address
+        data_type: text
+      - name: calendar_feed_url
+        description: "iCalendar or RSS feed of the city calendar, when its CivicPlus calendar offers one."
+        data_type: text

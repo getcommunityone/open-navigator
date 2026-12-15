@@ -14,6 +14,16 @@ from fastapi import FastAPI
 from api.routes import topic_outcomes as to
 
 
+@pytest.fixture(autouse=True)
+def _fresh_response_cache():
+    """#3406: the routes reuse an answer for a minute; every test starts with an empty cache."""
+    from api.ttl_cache import clear_ttl_cache
+
+    clear_ttl_cache()
+    yield
+    clear_ttl_cache()
+
+
 class _Conn:
     """Answers by the SQL it is handed (matched on a marker), recording the calls; missing relations raise."""
 
@@ -27,7 +37,7 @@ class _Conn:
         for table in self.missing:
             if table in sql:
                 raise asyncpg.exceptions.UndefinedTableError(table)
-        if sql is to._MEETINGS_SQL or sql is to._MEETINGS_DC_SQL:
+        if sql is to._MEETINGS_SQL or sql is to._MEETINGS_TRANSCRIPT_SQL or sql is to._MEETINGS_DC_SQL:
             return self.answers.get("meetings", [{"n": 0}])
         if sql is to._MEETINGS_EX_SQL:
             return self.answers.get("meetings_ex", [])
@@ -244,7 +254,7 @@ def test_live_counts_match_marts(monkeypatch, topic: str, state: str | None) -> 
                             " WHERE ($1::text IS NULL OR state_code = $1)", state)
                     else:
                         meetings = await c.fetchval(
-                            "SELECT count(DISTINCT video_id) FROM topic_transcript_link WHERE topic_id = $1"
+                            "SELECT coalesce(sum(meetings), 0) FROM topic_meeting_year WHERE topic_id = $1"
                             " AND ($2::text IS NULL OR state_code = $2)", tid, state)
                     bills = await c.fetchval(
                         "SELECT count(*) FROM topic_legislation_bill WHERE topic_id = $1"
@@ -315,3 +325,40 @@ def test_outcome_examples_exclude_student_events() -> None:
         assert "NOT EXISTS" in dc_sql
     assert not_student_event("k", "meeting_title") in to._MEETINGS_DC_SQL
     assert not_student_event("k", "meeting_title") in to._MEETINGS_DC_EX_SQL
+
+
+def test_outcomes_answer_is_reused_for_a_minute(monkeypatch) -> None:
+    """#3406: a second identical call is served from the short cache (no new queries), same body."""
+    conn = _Conn()
+    a = _get(monkeypatch, conn, "/api/topics/data-centers/outcomes", {"state": "AL"})
+    n = len(conn.calls)
+    b = _get(monkeypatch, conn, "/api/topics/data-centers/outcomes", {"state": "AL"})
+    assert a.status_code == b.status_code == 200
+    assert a.json() == b.json()
+    assert len(conn.calls) == n
+
+
+def test_outcomes_meetings_reads_topic_meeting_year_and_falls_back(monkeypatch) -> None:
+    """#3529: curated topics count meetings from pre-aggregated topic_meeting_year, falling back when absent."""
+    assert "topic_meeting_year" in to._MEETINGS_SQL
+    assert "topic_transcript_link" not in to._MEETINGS_SQL
+    assert "topic_transcript_link" in to._MEETINGS_TRANSCRIPT_SQL
+
+    conn_ok = _Conn({"meetings": [{"n": 99}]})
+    res_ok = _get(monkeypatch, conn_ok, "/api/topics/access-to-health-care/outcomes")
+    assert res_ok.status_code == 200
+    assert res_ok.json()["steps"]["meetings"]["count"] == 99
+    sqls_ok = [sql for sql, _ in conn_ok.calls]
+    assert to._MEETINGS_SQL in sqls_ok
+    assert to._MEETINGS_TRANSCRIPT_SQL not in sqls_ok
+
+    from api.ttl_cache import clear_ttl_cache
+
+    clear_ttl_cache()
+    conn = _Conn({"meetings": [{"n": 42}]}, missing=("topic_meeting_year",))
+    res = _get(monkeypatch, conn, "/api/topics/access-to-health-care/outcomes")
+    assert res.status_code == 200
+    assert res.json()["steps"]["meetings"]["count"] == 42
+    sqls = [sql for sql, _ in conn.calls]
+    assert to._MEETINGS_SQL in sqls
+    assert to._MEETINGS_TRANSCRIPT_SQL in sqls

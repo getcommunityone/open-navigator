@@ -97,6 +97,10 @@ finances and precise home location are never tied to an identifiable private per
   links a person to a condition. Counts with no one identifiable, such as "12 speakers raised water quality", are fine.
 - **Religion, schools, family.** A church or school may appear as an organization. We never record that a private
   person attends one.
+- **Voice fingerprints (owner, 2026-12-14, [#3559](https://github.com/getcommunityone/open-navigator/issues/3559)).**
+  A voiceprint is biometric data. We make voiceprints only of public officials, never of residents, public speakers,
+  other staff or minors, and only in a state whose law is confirmed. Storing meeting audio is not a voiceprint. The
+  laws and the per-state table: [Voice fingerprints and biometric law](voice-fingerprints-and-biometric-law.md).
 - **Quotes on sensitive topics (#1135).** On Drugs and overdoses, Domestic violence, Homelessness and shelters,
   Immigration and sanctuary, and Homeless encampments, a topic tile's evidence quote is dropped when a speaker talks
   about their own status in the first person: "I am homeless", "I'm undocumented", "I'm in recovery", "my husband beat
@@ -161,7 +165,9 @@ We collect public information the way a careful person would, only faster:
 - **Public pages only.** We never log in, bypass a paywall or solve a CAPTCHA to reach content.
 - **Who we are.** Requests identify as `open-navigator`. We don't spoof a browser or rotate proxies to get past a
   block. Retrying outside our VPN (see [Scraping with the VPN on](./scrape-vpn-direct-egress.md)) sends the request
-  from our ordinary address, which is not disguise. A 403 that still fails outside the VPN is final.
+  from our ordinary address, which is not disguise. A 403 that still fails outside the VPN is final. A headless
+  browser is not disguise either (owner, 2026-12-13, #3455), as long as its user agent names `open-navigator`, it
+  fetches slowly one request at a time, and it stops at any bot check, CAPTCHA or login rather than passing it.
 - **Slow down when asked.** A 429 ("too many requests") means back off, honouring `Retry-After` when sent. It is not
   a reason to retry from elsewhere.
 - **Terms and robots.txt.** Where a site's terms forbid automated collection, we cite or link instead. Job boards are
@@ -172,6 +178,19 @@ We collect public information the way a careful person would, only faster:
   read like a government YouTube channel (`AGENTS.md`). A vendor robots.txt that lets in only named search
   engines does not stop that read. We still identify as `open-navigator`, and a 403 or 429 still means stop or
   back off. American Sentiment, ProphecyGov and other hosts whose terms forbid competitors' use stay unfetched.
+- **Facebook meetings, saved by a person (owner, 2026-12-13, #3465).** Many towns post their meetings only on
+  Facebook. A person may save such a public government meeting one video at a time, for public-interest civic
+  reporting, with the tool in [Facebook meeting downloader](./facebook-meeting-downloader.md). It runs logged off,
+  names `open-navigator`, takes one public video link at a time and stops at a login wall, bot check, 403 or 429. We
+  never crawl Facebook or loop the tool over a list.
+- **YouTube sign-in cookies (owner, 2026-12-13, #3483).** YouTube now answers many government meeting videos with
+  "Please sign in". For government meeting channels and videos only, our YouTube tools may send a cookies file that a
+  person exported from their own browser after signing in by hand. It is the one exception to "we never log in" and
+  "we stop at a bot check". A person refreshes the file when it goes stale; no tool types a password, creates an
+  account or solves a CAPTCHA. The file is a signed-in Google session, so it stays on this machine and is never
+  committed, logged, uploaded or pasted into any agent, chat or cloud service. Requests stay slow, one at a time and
+  through the VPN guard, and a 403 or 429 still means back off, then stop. YouTube can suspend the signed-in account,
+  so a separate Google account is safer than a personal one.
 - **Public laws (#2328).** Enacted law is public: a government's codified code, ordinances, resolutions and
   official zoning map. The text of law can't be copyrighted in the US (*Georgia v. Public.Resource.Org*, 2020, the
   government edicts doctrine; *Veeck v. SBCCI*, 5th Cir. 2002, for model codes enacted as local law). We read it

@@ -6,7 +6,7 @@ sidebar_label: Terms of Service
 # Terms of Service
 
 **Effective Date:** April 28, 2026
-**Last Updated:** November 22, 2026
+**Last Updated:** December 14, 2026
 
 :::info[Important Legal Agreement]
 By accessing or using Open Navigator ("the Service"), you agree to be bound by these Terms of Service. If you do not agree to these terms, do not use the Service.
@@ -261,6 +261,7 @@ You agree to indemnify, defend, and hold harmless CommunityOne, its officers, di
 ### 11.1 Fair Use
 
 You agree to:
+- Respect the limits of our own API, set out in section 11.3
 - Respect all API rate limits imposed by data providers
 - Implement appropriate caching to minimize redundant requests
 - Use descriptive User-Agent headers identifying your application
@@ -273,6 +274,29 @@ Violations of rate limits may result in:
 - Permanent termination of access
 - Reporting to upstream data providers
 - Legal action if abuse is severe
+
+### 11.3 Our API Limits
+
+Our public API (`/api/...`) is free to use. To keep it fast for everyone, each client IP address is limited as follows:
+
+| Path | Limit per IP address |
+|---|---|
+| `/api/*` (default) | 120 requests a minute, bursts of up to 120 |
+| `/api/search` | 60 requests a minute, bursts of up to 30 |
+| `/api/document/proxy` | 30 requests a minute, bursts of up to 15 |
+| `/api/chat/meetings` | 20 requests a minute, bursts of up to 5 |
+| `/api/contact/submit` | 10 requests a minute, bursts of up to 3 |
+
+Every API response carries `RateLimit-Policy`, `RateLimit-Limit` and `RateLimit-Remaining` headers. Over a limit, the
+API answers `429 Too Many Requests` with a `Retry-After` header giving the seconds to wait.
+
+- You must wait at least the `Retry-After` time before trying again, and slow down rather than retry harder.
+- You may not spread requests across many IP addresses, proxies or accounts to get past these limits.
+- A client that keeps sending requests after `429` responses may be blocked by IP address, without notice.
+- We may change these limits at any time to protect the Service. For bulk or research access beyond them, contact us
+  instead of working around them.
+
+Details, including how blocking works: [Rate limits, IP blocking and IP logging](../development/rate-limits.md).
 
 ## 12. Termination
 

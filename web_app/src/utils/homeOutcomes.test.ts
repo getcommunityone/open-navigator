@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { outcomeCardHref, rowIsLink } from './homeOutcomes'
+import { kpiRowReading, NOT_TRACKED, outcomeCardHref, rowIsLink, type OutcomeCard } from './homeOutcomes'
 
 const AL = { stateCode: 'AL', city: null }
 
@@ -58,5 +58,34 @@ describe('past vs upcoming split (#3316)', () => {
   it('measures: missing counts are null', () => {
     expect(upcomingMeasures(undefined)).toBeNull()
     expect(pastMeasures(undefined).value).toBeNull()
+  })
+})
+
+// #3481: the compact row's number and phrase read together. Test stand-ins, not warehouse figures.
+describe('kpiRowReading (#3481)', () => {
+  const card = (o: Partial<OutcomeCard>): OutcomeCard => ({ key: 'votes', eyebrow: 'Votes', value: 0, line: '', screen: 'votes', group: 'past', ...o })
+  it('says one or many by the number', () => {
+    expect(kpiRowReading(card({ value: 36 }))).toEqual({ num: '36', label: 'votes' })
+    expect(kpiRowReading(card({ value: 1 }))).toEqual({ num: '1', label: 'vote' })
+    expect(kpiRowReading(card({ key: 'bills', eyebrow: 'State bills pending', value: 1 })).label).toBe('state bill pending')
+    expect(kpiRowReading(card({ key: 'upcoming', eyebrow: 'Coming up', value: 0 })).label).toBe('meetings coming up')
+    expect(kpiRowReading(card({ key: 'news', eyebrow: 'News', value: 7 })).label).toBe('news stories')
+    expect(kpiRowReading(card({ key: 'locations', eyebrow: 'Data center sites', value: 28 })).label).toBe('data center sites')
+    expect(kpiRowReading(card({ key: 'ballot', eyebrow: 'Ballot measures ahead', value: 0 })).label).toBe('ballot measures ahead')
+  })
+  it('a row the topic has no source for says so in words, with no number; a row still loading keeps "—" (#3497)', () => {
+    expect(kpiRowReading(card({ value: null, line: NOT_TRACKED }))).toEqual({ num: '', label: 'No votes tracked yet' })
+    expect(kpiRowReading(card({ key: 'ballot-past', eyebrow: 'Past ballot measures', value: null, line: NOT_TRACKED }))).toEqual({ num: '', label: 'No past ballot measures tracked yet' })
+    expect(kpiRowReading(card({ value: null, line: 'Loading…' }))).toEqual({ num: '\u2014', label: 'votes' })
+    // a real 0 stays a number even if the words say not tracked
+    expect(kpiRowReading(card({ value: 0, line: NOT_TRACKED })).num).toBe('0')
+  })
+  it('past bills say how many passed and failed in one phrase', () => {
+    expect(kpiRowReading(card({ key: 'bills-past', eyebrow: 'State bills passed \u00b7 failed', value: 5, passed: 3, failed: 2 }))).toEqual({ num: '3', label: 'state bills passed, 2 failed' })
+    expect(kpiRowReading(card({ key: 'bills-past', eyebrow: 'State bills passed \u00b7 failed', value: 0, passed: 0, failed: 0 }))).toEqual({ num: '0', label: 'state bills passed, 0 failed' })
+  })
+  it('a row still loading keeps the dash, never a made-up 0', () => {
+    expect(kpiRowReading(card({ value: null }))).toEqual({ num: '\u2014', label: 'votes' })
+    expect(kpiRowReading(card({ key: 'bills-past', eyebrow: 'State bills passed \u00b7 failed', value: null, passed: null }))).toEqual({ num: '\u2014', label: 'state bills passed or failed' })
   })
 })

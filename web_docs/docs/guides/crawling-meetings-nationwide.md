@@ -236,10 +236,22 @@ command, and only Tuscaloosa is set up:
 The nationwide crawl in step 2 already recognizes SuiteOne portals on any site and downloads their agendas. Don't
 add more cities by copying these commands. Improve the nationwide crawl instead.
 
+**Tuscaloosa's SuiteOne portal is retired.** The city's meetings moved to CivicClerk, which
+`scrapers.platforms.run --platform civicclerk` reads ([#2011](https://github.com/getcommunityone/open-navigator/issues/2011),
+[#2261](https://github.com/getcommunityone/open-navigator/issues/2261)). Both commands above now stop with a plain error
+and exit code `2` when a portal is gone, instead of failing every document
+([#394](https://github.com/getcommunityone/open-navigator/issues/394)):
+
+- `scrape` stops when the portal redirects off its own host (the vendor homepage then answers 403) or answers an HTTP
+  error, as Tuscaloosa's does (500 on every path, checked 12 Dec 2026).
+- `doctext` stops at the first SuiteOne link that redirects off the portal host, or after 5 downloads in a row from one
+  host fail (an HTTP error, or a web page where a PDF should be). A PDF that won't parse doesn't count. It writes no row
+  for the document that stopped it, and it keeps text already extracted for older documents.
+
 ## Suggested nightly order
 
 1. Agenda crawl for one or two states (step 2).
-2. Load those states' manifests (step 3), extract their text (step 3b), and run the SuiteOne scrape.
+2. Load those states' manifests (step 3) and extract their text (step 3b). Skip the SuiteOne scrape while Tuscaloosa's portal is retired.
 3. Promote new channels (step 4).
 4. YouTube national runner with `MAX_JURISDICTIONS` (step 5).
 5. dbt build, Neon dry run, Neon sync (step 6).

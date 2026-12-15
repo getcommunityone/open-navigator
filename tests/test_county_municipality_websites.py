@@ -11,11 +11,11 @@ from scrapers.discovery.county_municipality_websites import (
     extract_county_municipality_website_links,
     scrape_county_municipality_websites,
 )
-from scrapers.discovery.http_fetch import BROWSER_USER_AGENT
+from scrapers.discovery.http_fetch import USER_AGENT
 
 pytestmark = pytest.mark.live  # fetches live county sites
 
-_HEADERS = {"User-Agent": BROWSER_USER_AGENT}
+_HEADERS = {"User-Agent": USER_AGENT}
 _SHELBY_MUNI = "https://www.shelbyal.com/185/Municipalities"
 _SHELBY_HOME = "https://www.shelbyal.com/"
 
@@ -45,14 +45,14 @@ def test_shelby_municipalities_extract():
 
 def test_discover_shelby_municipalities_page():
     s = requests.Session()
-    s.headers["User-Agent"] = BROWSER_USER_AGENT
+    s.headers["User-Agent"] = USER_AGENT
     url = discover_county_municipalities_page_url(_SHELBY_HOME, session=s)
     assert url and "Municipalities" in url
 
 
 def test_scrape_county_municipality_websites_shelby():
     s = requests.Session()
-    s.headers["User-Agent"] = BROWSER_USER_AGENT
+    s.headers["User-Agent"] = USER_AGENT
     rows, page = scrape_county_municipality_websites(
         county_name="Shelby County",
         state_code="AL",

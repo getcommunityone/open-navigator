@@ -64,6 +64,14 @@ models:
         description: "Exception type of a failed call."
       - name: host_name
         description: "Machine that made the call."
+      - name: api_key_name
+        description: "Name of the configured API key used for the call (#3127)."
+      - name: api_key_tier
+        description: "Billing tier of the API key (e.g. free, paid; #3412)."
+      - name: list_usd
+        description: "List-price cost in USD recorded at call time (#3412)."
+      - name: billed_usd
+        description: "Billed cost in USD recorded at call time (0 on free-tier calls; #3412)."
 
   - name: stg_llm__gpu_run
     description: >

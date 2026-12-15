@@ -1,0 +1,13 @@
+family_slug,label,policy_frame_id,display_order
+cost_and_taxes,Cost and taxes,economic,1
+jobs_and_economy,Jobs and the economy,economic,2
+health_and_safety,Health and safety,health_and_safety,3
+safety_and_crime,Crime and policing,crime_and_punishment,4
+environment,"Land, water and power",quality_of_life,5
+privacy_and_rights,Privacy and rights,legality_constitutionality_jurisprudence,6
+fairness,Fairness,fairness_and_equality,7
+process_and_transparency,"Say, process and oversight",political,8
+quality_of_life,Neighbourhood and place,quality_of_life,9
+local_control,Local control,external_regulation_and_reputation,10
+need_and_effectiveness,"Is it needed, will it work",policy_prescription_and_evaluation,11
+other_places,What other places do,external_regulation_and_reputation,12

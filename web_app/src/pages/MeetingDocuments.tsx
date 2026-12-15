@@ -17,6 +17,9 @@ import { useDocumentTitle } from '../utils/useDocumentTitle'
 import PlaceGovernance from '../components/bodies/PlaceGovernance'
 import GetHelpHere from '../components/place/GetHelpHere'
 import OpenPublicaMeetingsSection from '../components/OpenPublicaMeetingsSection'
+import PlacePaper from '../components/PlacePaper'
+import FollowTargetButton from '../components/FollowTargetButton'
+import { fetchEditionList } from '../api/editions'
 
 /**
  * Jurisdiction-scoped "Meeting Documents" browser.
@@ -51,6 +54,9 @@ interface MeetingDocumentsResponse {
   document_count: number
   meetings: MeetingDocumentGroup[]
 }
+
+import { agendaOrMinutesSummary } from './meetingDocumentsSummary'
+export { agendaOrMinutesSummary }
 
 /** Derive the 4-digit calendar year (string) from an ISO-ish date. */
 function yearOf(docDate: string): string {
@@ -198,7 +204,14 @@ function MeetingDocumentsInner({ jurisdictionId }: { jurisdictionId: string }) {
     },
     enabled: Boolean(jurisdictionId),
   })
-  useDocumentTitle(data?.jurisdiction_name ? `${data.jurisdiction_name} — Meetings` : 'Meetings')
+  // Shares its cache with PlacePaper and ThisWeek; names the place when meeting-documents has no name for it.
+  const editions = useQuery({
+    queryKey: ['editions', 'list', jurisdictionId],
+    queryFn: () => fetchEditionList({ jurisdictionId }),
+    enabled: Boolean(jurisdictionId),
+  })
+  const placeName = data?.jurisdiction_name || editions.data?.display_name || null
+  useDocumentTitle(placeName ? `${placeName} — Meetings` : 'Meetings')
 
   // Group meetings by year (API already sorts newest-first). Preserve that order
   // both for the year headings and the meetings within each year.
@@ -231,18 +244,29 @@ function MeetingDocumentsInner({ jurisdictionId }: { jurisdictionId: string }) {
             Back to jurisdictions
           </Link>
           <h1 className="text-3xl font-bold text-gray-900">Meeting Documents</h1>
-          <p className="mt-1 text-gray-600">
-            {data?.jurisdiction_name || jurisdictionId}
-          </p>
+          {/* The place's name, never its raw id (#3555): the page's own, else the editions API's. */}
+          {placeName && <p className="mt-1 text-gray-600">{placeName}</p>}
+          {/* My Places (#3569): follow this place, with the real follower count. Keyed by the canonical
+              jurisdiction_id the editions API answers (the URL may carry a census geoid, #3555). */}
+          <div className="mt-3">
+            <FollowTargetButton
+              targetType="place"
+              targetId={editions.data?.jurisdiction_id || jurisdictionId}
+              name={placeName}
+            />
+          </div>
           {data && (
             <p className="mt-2 text-sm font-medium text-gray-500">
-              {data.meeting_count.toLocaleString()} meeting
-              {data.meeting_count === 1 ? '' : 's'} ·{' '}
-              {data.document_count.toLocaleString()} document
-              {data.document_count === 1 ? '' : 's'}
+              {/* meeting_count counts only meetings with scraped documents, not recordings.
+                  Use document_count with honest wording so residents with recordings
+                  don't see "0 meetings" (#3558). */}
+              {agendaOrMinutesSummary(data.document_count)}
             </p>
           )}
         </div>
+
+        {/* The place paper: the latest week with meetings, in local-newspaper form (#3555). */}
+        <PlacePaper jurisdictionId={jurisdictionId} fallbackName={data?.jurisdiction_name} />
 
         {/* Who governs the place and which officials were heard recently (#1446). */}
         <PlaceGovernance jurisdictionId={jurisdictionId} />

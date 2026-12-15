@@ -29,6 +29,15 @@ import os
 from scrapers.discovery.channel_government_mismatch import title_names_other_government
 from scrapers.discovery.scrape_http import async_get_with_vpn_bypass, make_scrape_async_client
 from scrapers.youtube.vpn_guard import VpnRequiredError, exit_if_vpn_off, require_vpn_for_url
+from core_lib.http import USER_AGENT as SHARED_USER_AGENT
+from scrapers.youtube.youtube_api_keys import (
+    KEY_ENV,
+    YouTubeKeyPool,
+    api_error_summary,
+    is_quota_error,
+)
+
+YOUTUBE_API_BASE = "https://www.googleapis.com/youtube/v3"
 
 
 def _response_block(response: Any) -> Optional[str]:
@@ -57,26 +66,26 @@ class YouTubeChannelDiscovery:
     5. Rank by video count and recency
     """
     
-    # Common channel handle patterns for cities
+    # Common channel handle patterns for cities (#3342: parameterized by state code & full state name)
     CITY_HANDLE_PATTERNS = [
-        "{city}City",           # TuscaloosaCity
-        "{city}CityAL",         # TuscaloosaCityAL  
-        "{city}City{state}",    # TuscaloosaCityAlabama
-        "CityOf{city}",         # CityOfTuscaloosa
-        "City{city}",           # CityTuscaloosa
-        "{city}Alabama",        # TuscaloosaAlabama
-        "{city}AL",             # TuscaloosaAL
-        "{city}Gov",            # TuscaloosaGov
-        "{city}Government",     # TuscaloosaGovernment
-        "Official{city}",       # OfficialTuscaloosa
+        "{city}City",               # TuscaloosaCity
+        "{city}City{state}",        # TuscaloosaCityAL
+        "{city}City{state_name}",   # TuscaloosaCityAlabama
+        "CityOf{city}",             # CityOfTuscaloosa
+        "City{city}",               # CityTuscaloosa
+        "{city}{state_name}",       # TuscaloosaAlabama
+        "{city}{state}",            # TuscaloosaAL
+        "{city}Gov",                # TuscaloosaGov
+        "{city}Government",         # TuscaloosaGovernment
+        "Official{city}",           # OfficialTuscaloosa
     ]
     
     # Common for counties
     COUNTY_HANDLE_PATTERNS = [
-        "{county}County",       # TuscaloosaCounty
-        "{county}CountyAL",     # TuscaloosaCountyAL
-        "{county}Co",           # TuscaloosaCo
-        "{county}CoAL",         # TuscaloosaCoAL
+        "{county}County",           # TuscaloosaCounty
+        "{county}County{state}",    # TuscaloosaCountyAL
+        "{county}Co",               # TuscaloosaCo
+        "{county}Co{state}",        # TuscaloosaCoAL
     ]
     
     def __init__(self, youtube_api_key: Optional[str] = None):
@@ -88,7 +97,10 @@ class YouTubeChannelDiscovery:
                             Get from: https://console.cloud.google.com/
                             Falls back to scraping if not provided
         """
-        self.api_key = youtube_api_key or os.getenv("YOUTUBE_API_KEY")
+        # Every configured key, rotated on quotaExceeded (#3563). ``api_key`` stays the "API is configured" flag.
+        self.key_pool = YouTubeKeyPool.from_env(preferred=youtube_api_key)
+        self.api_key = youtube_api_key or (KEY_ENV if self.key_pool.has_keys else None)
+        self.api_calls_skipped = 0
         # Each dict: channel_url, checked_at (UTC ISO), discovery_method,
         # outcome in found | not_found | error | skipped_invalid_url,
         # http_status?, reason?, channel_title? when found.
@@ -96,7 +108,7 @@ class YouTubeChannelDiscovery:
         self.client = make_scrape_async_client(
             timeout=20.0,
             follow_redirects=True,
-            headers={"User-Agent": "Mozilla/5.0 (compatible; OralHealthPolicyBot/2.0)"},
+            headers={"User-Agent": SHARED_USER_AGENT},
         )
         
         # Keywords for identifying policy/meeting-focused channels
@@ -346,8 +358,8 @@ class YouTubeChannelDiscovery:
                         discovered.append(channel_info)
                         logger.success(f"✓ Found: {url}")
         
-        # Strategy 3: YouTube API search (if key available)
-        if self.api_key:
+        # Strategy 3: YouTube API search (if a key is configured; all-out is logged as skipped, #3563)
+        if self.api_key and self.key_pool.has_keys:
             logger.info(f"Searching YouTube API for '{resolved_city_name}'...")
             api_channels = await self._search_youtube_api(resolved_city_name, state_code)
 
@@ -376,7 +388,7 @@ class YouTubeChannelDiscovery:
         # any channel surfaced this way is overwhelmingly the actual jurisdiction channel
         # — much higher precision than name-token matching (which collides with arbitrary
         # "Adams" / "John Adams" / "Mass B TV" results).
-        if self.api_key and homepage_url:
+        if self.api_key and self.key_pool.has_keys and homepage_url:
             domain_channels = await self._search_youtube_by_domain(homepage_url)
             if domain_channels:
                 logger.info(f"Domain search returned {len(domain_channels)} channel(s) for {homepage_url}")
@@ -451,10 +463,20 @@ class YouTubeChannelDiscovery:
         if not city_clean and not county_name:
             return []
 
+        from scrapers.youtube.pattern_match_gate import _USPS_TO_STATE_NAME
+
+        state_upper = (state_code or "").strip().upper()
+        raw_state_name = _USPS_TO_STATE_NAME.get(state_upper, "")
+        state_name_clean = "".join(w.capitalize() for w in raw_state_name.split())
+
         # City patterns (municipalities only — counties use county templates below).
         if include_city_patterns and city_clean:
             for pattern in self.CITY_HANDLE_PATTERNS:
-                _add(pattern.format(city=city_clean, state=state_code))
+                if "{state}" in pattern and not state_upper:
+                    continue
+                if "{state_name}" in pattern and not state_name_clean:
+                    continue
+                _add(pattern.format(city=city_clean, state=state_upper, state_name=state_name_clean))
 
         # County patterns
         if county_name:
@@ -462,7 +484,11 @@ class YouTubeChannelDiscovery:
             county_clean = self._compact_name_for_handles(cn)
             if county_clean:
                 for pattern in self.COUNTY_HANDLE_PATTERNS:
-                    _add(pattern.format(county=county_clean, state=state_code))
+                    if "{state}" in pattern and not state_upper:
+                        continue
+                    if "{state_name}" in pattern and not state_name_clean:
+                        continue
+                    _add(pattern.format(county=county_clean, state=state_upper, state_name=state_name_clean))
 
         return patterns
     
@@ -1072,7 +1098,7 @@ class YouTubeChannelDiscovery:
 
         user_agent = self.client.headers.get(
             "User-Agent",
-            "Mozilla/5.0 (compatible; OralHealthPolicyBot/2.0)",
+            SHARED_USER_AGENT,
         )
         try:
             html, reason, _final = await fetch_html_via_playwright(
@@ -1145,69 +1171,106 @@ class YouTubeChannelDiscovery:
 
         return f"https://www.youtube.com/{match.group(1)}"
     
+    async def _youtube_api_get(self, endpoint: str, params: Dict[str, Any], what: str) -> Optional[Dict[str, Any]]:
+        """GET a YouTube Data API endpoint with the key pool (#3563).
+
+        On ``quotaExceeded`` the key is set aside for the day and the call is retried on the next key. When every key
+        is out, the call is logged as SKIPPED and ``None`` is returned, never an empty result.
+        """
+        url = f"{YOUTUBE_API_BASE}/{endpoint}"
+        while True:
+            key = self.key_pool.current()
+            if not key:
+                self.api_calls_skipped += 1
+                self.key_pool.note_skipped(what)
+                return None
+            response = await async_get_with_vpn_bypass(self.client, url, params={**params, "key": key})
+            try:
+                data = response.json()
+            except Exception:  # noqa: BLE001 - an HTML error page: report it, don't parse it
+                data = None
+            if is_quota_error(data) or (data is None and is_quota_error(response)):
+                self.key_pool.mark_exhausted(key, f"{endpoint} for {what}")
+                continue
+            if not isinstance(data, dict):
+                logger.error(
+                    "YouTube API {} for {} answered HTTP {} with no JSON",
+                    endpoint, what, getattr(response, "status_code", "?"),
+                )
+                return None
+            if data.get("error"):
+                logger.error(
+                    "YouTube API {} failed on {} for {}: {}",
+                    endpoint, self.key_pool.label(key), what, api_error_summary(data),
+                )
+                return None
+            return data
+
+    async def _channel_stats(self, channel_ids: List[str], what: str) -> Dict[str, Dict[str, Any]]:
+        """``channels.list`` for up to 50 ids in one call (1 unit), keyed by channel id."""
+        out: Dict[str, Dict[str, Any]] = {}
+        ids = [c for c in dict.fromkeys(channel_ids) if c]
+        for i in range(0, len(ids), 50):
+            data = await self._youtube_api_get(
+                "channels",
+                {"part": "statistics,snippet", "id": ",".join(ids[i:i + 50]), "maxResults": 50},
+                what,
+            )
+            for item in (data or {}).get("items") or []:
+                if item.get("id"):
+                    out[item["id"]] = item
+        return out
+
     async def _search_youtube_api(
         self,
         city_name: str,
         state_code: str
     ) -> List[Dict]:
         """
-        Search YouTube API for channels matching city name.
-        
-        Requires YouTube Data API v3 key.
+        Search YouTube API for channels matching city name (``search.list``, 100 units).
+
+        Requires YouTube Data API v3 key. Statistics for every hit come from one ``channels.list`` call.
         """
-        if not self.api_key:
+        if not self.key_pool.has_keys:
             return []
-        
+
         channels = []
-        
+        what = f"name search {city_name}, {state_code}"
         try:
-            # Search for channels
-            search_query = f"{city_name} {state_code} government"
-            api_url = "https://www.googleapis.com/youtube/v3/search"
-            
-            params = {
-                "part": "snippet",
-                "q": search_query,
-                "type": "channel",
-                "maxResults": 10,
-                "key": self.api_key
-            }
-            
-            response = await async_get_with_vpn_bypass(self.client, api_url, params=params)
-            data = response.json()
-            
-            if "items" in data:
-                for item in data["items"]:
-                    channel_id = item["id"]["channelId"]
-                    title = item["snippet"]["title"]
-                    
-                    # Get channel statistics
-                    stats_url = "https://www.googleapis.com/youtube/v3/channels"
-                    stats_params = {
-                        "part": "statistics,snippet",
-                        "id": channel_id,
-                        "key": self.api_key
-                    }
-                    
-                    stats_response = await async_get_with_vpn_bypass(
-                        self.client, stats_url, params=stats_params
-                    )
-                    stats_data = stats_response.json()
-                    
-                    if "items" in stats_data and stats_data["items"]:
-                        stats = stats_data["items"][0]["statistics"]
-                        
-                        channels.append({
-                            "channel_url": f"https://www.youtube.com/channel/{channel_id}",
-                            "channel_id": channel_id,
-                            "channel_title": title,
-                            "video_count": int(stats.get("videoCount", 0)),
-                            "subscriber_count": int(stats.get("subscriberCount", 0)),
-                            "view_count": int(stats.get("viewCount", 0)),
-                            "discovery_method": "youtube_api",
-                            "confidence": 0.95
-                        })
-        
+            data = await self._youtube_api_get(
+                "search",
+                {
+                    "part": "snippet",
+                    "q": f"{city_name} {state_code} government",
+                    "type": "channel",
+                    "maxResults": 10,
+                },
+                what,
+            )
+            hits = [
+                (item.get("id", {}).get("channelId"), item.get("snippet", {}).get("title", ""))
+                for item in (data or {}).get("items") or []
+            ]
+            hits = [(cid, title) for cid, title in hits if cid]
+            stats_by_id = await self._channel_stats([cid for cid, _ in hits], what) if hits else {}
+            for channel_id, title in hits:
+                item = stats_by_id.get(channel_id)
+                if not item:
+                    continue
+                stats = item.get("statistics") or {}
+                channels.append({
+                    "channel_url": f"https://www.youtube.com/channel/{channel_id}",
+                    "channel_id": channel_id,
+                    "channel_title": title,
+                    "video_count": int(stats.get("videoCount", 0) or 0),
+                    "subscriber_count": int(stats.get("subscriberCount", 0) or 0),
+                    "view_count": int(stats.get("viewCount", 0) or 0),
+                    "discovery_method": "youtube_api",
+                    "confidence": 0.95
+                })
+
+        except VpnRequiredError:
+            raise
         except Exception as e:
             logger.warning(f"YouTube API search failed: {e}")
 
@@ -1226,7 +1289,7 @@ class YouTubeChannelDiscovery:
         ``confidence=0.98`` when the queried host appears in the channel description,
         else ``confidence=0.85``.
         """
-        if not self.api_key or not homepage_url:
+        if not self.key_pool.has_keys or not homepage_url:
             return []
 
         host = (urlparse(homepage_url).netloc or "").lower()
@@ -1235,40 +1298,26 @@ class YouTubeChannelDiscovery:
             return []
 
         channels: List[Dict[str, Any]] = []
+        what = f"domain search {host}"
         try:
-            search_resp = await async_get_with_vpn_bypass(
-                self.client,
-                "https://www.googleapis.com/youtube/v3/search",
-                params={
-                    "part": "snippet",
-                    "q": host,
-                    "type": "channel",
-                    "maxResults": 10,
-                    "key": self.api_key,
-                },
+            search_data = await self._youtube_api_get(
+                "search",
+                {"part": "snippet", "q": host, "type": "channel", "maxResults": 10},
+                what,
             )
-            search_data = search_resp.json()
-            for item in search_data.get("items", []):
-                cid = item.get("id", {}).get("channelId")
-                if not cid:
+            hits = [
+                (item.get("id", {}).get("channelId"), item.get("snippet", {}).get("title", ""))
+                for item in (search_data or {}).get("items") or []
+            ]
+            hits = [(cid, title) for cid, title in hits if cid]
+            # Full statistics + description in one call, so we can confirm the back-link.
+            stats_by_id = await self._channel_stats([cid for cid, _ in hits], what) if hits else {}
+            for cid, title in hits:
+                item = stats_by_id.get(cid)
+                if not item:
                     continue
-                title = item.get("snippet", {}).get("title", "")
-                # Pull full statistics + description so we can confirm the back-link
-                # without a second fetch from the enricher.
-                stats_resp = await async_get_with_vpn_bypass(
-                    self.client,
-                    "https://www.googleapis.com/youtube/v3/channels",
-                    params={
-                        "part": "statistics,snippet",
-                        "id": cid,
-                        "key": self.api_key,
-                    },
-                )
-                stats_items = stats_resp.json().get("items") or []
-                if not stats_items:
-                    continue
-                stats = stats_items[0].get("statistics", {})
-                snippet = stats_items[0].get("snippet", {})
+                stats = item.get("statistics", {})
+                snippet = item.get("snippet", {})
                 full_description = (snippet.get("description") or "").lower()
 
                 domain_in_description = host in full_description
@@ -1284,6 +1333,8 @@ class YouTubeChannelDiscovery:
                     "domain_search_host": host,
                     "domain_in_description": domain_in_description,
                 })
+        except VpnRequiredError:
+            raise
         except Exception as e:
             logger.warning(f"YouTube domain search failed for {host}: {e}")
 

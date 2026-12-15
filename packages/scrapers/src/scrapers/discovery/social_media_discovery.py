@@ -27,6 +27,7 @@ from bs4 import BeautifulSoup
 from loguru import logger
 
 from scrapers.discovery.scrape_http import async_get_with_vpn_bypass, make_scrape_async_client
+from scrapers.discovery.http_fetch import USER_AGENT
 
 
 class SocialMediaDiscovery:
@@ -92,7 +93,7 @@ class SocialMediaDiscovery:
             timeout=15.0,
             follow_redirects=True,
             headers={
-                "User-Agent": "Mozilla/5.0 (compatible; OralHealthPolicyBot/2.0)"
+                "User-Agent": USER_AGENT
             },
         )
         

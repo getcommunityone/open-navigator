@@ -49,4 +49,12 @@ describe('SiteCard details (#2663)', () => {
     expect(h).toContain('Location is approximate')
     expect(h).toMatch(/<a [^>]*href="https:\/\/example.org\/p"[^>]*>Reported by 2 sources<\/a>/)
   })
+  it('shows a looked-up address as "Near ..." under the name, with its credit (#3482)', () => {
+    const h = renderToStaticMarkup(<SiteCard sites={[{ ...site('a'), address: 'Industrial Avenue, Janesville', addressApproximate: true, addressSource: 'nominatim_reverse' }]} />)
+    expect(h).toContain('data-site-address="">Near Industrial Avenue, Janesville<')
+    expect(h).toContain('© OpenStreetMap contributors')
+    const own = renderToStaticMarkup(<SiteCard sites={[{ ...site('b'), address: '1 Data Way', addressApproximate: false, addressSource: 'source' }]} />)
+    expect(own).toContain('data-site-address="">1 Data Way<')
+    expect(own).not.toContain('data-address-credit')
+  })
 })

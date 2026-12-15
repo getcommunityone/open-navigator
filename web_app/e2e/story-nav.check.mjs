@@ -23,11 +23,12 @@ const base = arg('base', 'http://localhost:5173')
 const paths = (arg('path', '/stories/data-centers,/stories/data-centers?state=AL')).split(',')
 const shots = arg('shots', null)
 const TOL = 2
+const VIEW_H = 900
 
 // Software GL: on some machines (WSL after a restart) headless Chromium produces no frames with the default GPU path,
 // so screenshots and clicks wait forever.
 const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--disable-gpu', '--disable-software-rasterizer'] })
-const context = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+const context = await browser.newContext({ viewport: { width: 1440, height: VIEW_H } })
 let failures = 0
 
 // Answer without storing (see above): fulfil the vote POST from the real results GET, with the reader's answer set.
@@ -42,6 +43,54 @@ await context.route('**/api/stance/choices', async (route) => {
   results.your = { ...(results.your ?? {}), [body.moment]: body.choice }
   await route.fulfill({ json: { stance_choice_response: { ...body }, results } })
 })
+
+// Move the story to screen i and wait until it is the live one (#1249). The story pages one screen per key once it has
+// settled; a key sent while it is still settling is dropped, and under load a key can take seconds to land. So read which
+// screen is live, press toward screen i (ArrowLeft if an earlier, slow key overshot it), and press again only after both
+// the live screen and the scroll position have stayed put for SETTLE_MS since the last key. A key pressed during a glide
+// restarts it, which is how the old press-every-4s retry got stuck or skipped a screen.
+const SETTLE_MS = 3000
+const liveIndex = (page) =>
+  page.evaluate(() => {
+    const el = document.querySelector('section[data-panel][data-live]')
+    return el ? Number(el.getAttribute('data-panel')) : -1
+  })
+const where = (page) =>
+  page.evaluate(() => {
+    const el = document.querySelector('section[data-panel][data-live]')
+    return { live: el ? Number(el.getAttribute('data-panel')) : -1, y: Math.round(window.scrollY) }
+  })
+// The live mark moves before the scroll lands, so a screen can be live while its Back is still far below the window
+// (y 2278 on the 900px window, #1249). Landed = the screen's top is in the window and has not moved for 400ms.
+async function landed(page, i) {
+  const top = () =>
+    page.evaluate((i) => {
+      const el = document.querySelector(`section[data-panel="${i}"]`)
+      return el ? Math.round(el.getBoundingClientRect().top) : null
+    }, i)
+  const a = await top()
+  await page.waitForTimeout(400)
+  const b = await top()
+  return a !== null && a === b && b > -VIEW_H && b < VIEW_H
+}
+async function goTo(page, path, i, count) {
+  const deadline = Date.now() + 60_000
+  let last = await where(page)
+  let quietSince = 0 // press at once if the story is idle on another screen
+  while (Date.now() < deadline) {
+    const now = await where(page)
+    if (now.live === i && (await landed(page, i))) return
+    if (now.live !== last.live || now.y !== last.y) {
+      quietSince = Date.now() // still moving (a slow key's glide, a snap): let it finish before judging it
+    } else if (now.live !== i && Date.now() - quietSince >= SETTLE_MS) {
+      await page.keyboard.press(now.live >= 0 && now.live > i ? 'ArrowLeft' : 'ArrowRight')
+      quietSince = Date.now()
+    }
+    last = now
+    await page.waitForTimeout(200)
+  }
+  throw new Error(`${path}: screen ${i + 1} of ${count} never became live (live: ${(await liveIndex(page)) + 1})`)
+}
 
 for (const path of paths) {
   // A fresh page per story, so each starts on its first screen.
@@ -79,14 +128,7 @@ for (const path of paths) {
   const count = await page.locator('section[data-panel]').count()
   const rows = []
   for (let i = 0; i < count; i++) {
-    // Wait for screen i to be the live one. A key sent while the page is still settling on the last screen is dropped (the
-    // story pages one screen per key once it has settled), so press again only while the live screen has not moved.
-    for (let tries = 0; ; tries++) {
-      const live = await page.waitForSelector(`[data-panel="${i}"][data-live]`, { timeout: 4000 }).catch(() => null)
-      if (live) break
-      if (tries >= 4) throw new Error(`${path}: screen ${i + 1} of ${count} never became live`)
-      await page.keyboard.press('ArrowRight')
-    }
+    await goTo(page, path, i, count)
     await page.waitForTimeout(1200)
     if (i === count - 1) {
       // The last screen's primary action (the link to the records) shows once its question is answered.
@@ -112,7 +154,6 @@ for (const path of paths) {
     }, i)
     rows.push(r)
     if (shots) await page.screenshot({ path: `${shots}-${path.replace(/[^a-z0-9]+/gi, '_')}-${String(i + 1).padStart(2, '0')}-${r.id}.png` })
-    if (i < count - 1) await page.keyboard.press('ArrowRight')
   }
   const ref = rows[0]?.next
   const refBack = rows.find((r) => r.back)?.back

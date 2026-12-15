@@ -1,0 +1,32 @@
+version: 2
+
+# #3556: the Haiku meeting digests of text transcripts. Docs: web_docs/docs/development/meeting-digest.md
+
+models:
+  - name: stg_meeting_digest
+    description: >
+      One Haiku meeting digest (#3556, written by python -m llm.claude.meeting_digest collect), typed. One row per
+      (event_document_id, prompt_version) whose checks passed (status 'ok'). is_latest marks the newest ok digest per
+      event_document_id, the one the marts read.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [event_document_id, prompt_version]
+    columns:
+      - name: event_document_id
+        tests: [not_null]
+      - name: prompt_version
+        tests: [not_null]
+      - name: is_latest
+        tests: [not_null]
+  - name: stg_meeting_digest_statement
+    description: >
+      One FOR or AGAINST statement of a meeting digest (#3556). One row per (event_document_id, prompt_version,
+      ordinal).
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [event_document_id, prompt_version, ordinal]
+    columns:
+      - name: proposition_slug
+        tests: [not_null]
+      - name: side
+        tests: [not_null, {accepted_values: {values: ['for', 'against']}}]

@@ -83,6 +83,14 @@ COPY --from=docs-builder /build/build /app/static/docs
 # Set production environment variables for Vite
 ENV VITE_CANONICAL_DOMAIN=www.communityone.com
 ENV VITE_API_URL=/api
+# The product version (#3594, web_docs/docs/development/release-process.md). deploy-huggingface.sh rewrites these two
+# ARG defaults to the deployed tag's `git describe` and short sha; a build without it reports "dev" and no commit.
+ARG APP_VERSION=dev
+ARG APP_COMMIT=
+ENV APP_VERSION=${APP_VERSION} \
+    APP_COMMIT=${APP_COMMIT} \
+    VITE_APP_VERSION=${APP_VERSION} \
+    VITE_APP_COMMIT=${APP_COMMIT}
 # Cache bust: 2026-04-29-remove-axios
 ARG CACHE_BUST_FRONTEND=2026-04-29-remove-axios
 RUN cd /app/web_app && echo "Frontend build cache bust: $CACHE_BUST_FRONTEND" && npm run build

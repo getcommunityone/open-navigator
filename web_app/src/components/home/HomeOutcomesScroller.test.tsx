@@ -181,6 +181,15 @@ describe('HomeKpiRows (the drilled map card)', () => {
     expect(grid).toContain('class="home-kpi-rows is-grid"')
     for (const e of ['Coming up', 'Votes', 'State bills', 'Ballot measures', 'News', 'Data center sites']) expect(grid).toContain(e)
     expect(draw()).toContain('class="home-kpi-rows"')
+    // #3497: So far and What happens next are two columns, each under its own heading with the scope.
+    const past = grid.indexOf('data-kpi-group-col="past"')
+    const next = grid.indexOf('data-kpi-group-col="next"')
+    expect(past).toBeGreaterThan(-1)
+    expect(next).toBeGreaterThan(past)
+    expect(grid.slice(past, next)).toContain('So far · Alabama')
+    expect(grid.slice(next)).toContain('What happens next · Alabama')
+    expect(grid.slice(next)).toContain('data-kpi-eyebrow="Coming up"')
+    expect(grid.slice(past, next)).not.toContain('data-kpi-eyebrow="Coming up"')
   })
 })
 
@@ -282,7 +291,8 @@ describe('one place card (#3068)', () => {
     )
     const heading = /data-kpi-whose="">\s*What happens next · ([^<]*)</.exec(html)?.[1] ?? ''
     const out: Record<string, string> = {}
-    for (const m of html.matchAll(/<span class="home-kpi-num"[^>]*>([^<]*)<\/span><span class="home-kpi-text"><span class="home-kpi-eyebrow">([^<]*)<\/span>/g)) out[m[2]] = m[1]
+    // #3481: rows are keyed by their name (data-kpi-eyebrow); the visible label is the phrase after the number.
+    for (const m of html.matchAll(/data-kpi-eyebrow="([^"]*)"[^>]*>.*?<span class="home-kpi-num"[^>]*>([^<]*)<\/span>/g)) out[m[1].replace(/&#x27;/g, "'")] = m[2]
     return { heading, out, html }
   }
 

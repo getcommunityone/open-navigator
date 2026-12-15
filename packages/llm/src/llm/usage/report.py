@@ -6,7 +6,8 @@
     python -m llm.usage.report --json               # the same rows as JSON
 
 Model calls are grouped by day, model and API mode; GPU steps by day, step and
-GPU. A cost appears only where ``prices.yaml`` has a sourced, dated price for
+GPU. ``cost_usd`` is the list price; ``billed_usd`` is what was billed (0 for calls on a free-tier Gemini key, #3412) and
+``free_call_count`` counts those calls. A cost appears only where ``prices.yaml`` has a sourced, dated price for
 the model or GPU. Otherwise the column is blank: no cost is assumed.
 """
 
@@ -24,7 +25,7 @@ from llm.usage.prices import call_cost_usd, gpu_cost_usd, load_prices
 
 CALL_COLUMNS = [
     "day", "model", "api_mode", "call_count", "failed_call_count", "retried_call_count",
-    *TOKEN_COLUMNS, "avg_latency_seconds", "max_latency_seconds", "cost_usd",
+    *TOKEN_COLUMNS, "avg_latency_seconds", "max_latency_seconds", "cost_usd", "billed_usd", "free_call_count",
 ]  # fmt: skip
 GPU_COLUMNS = [
     "day", "step_name", "gpu_name", "run_count", "wall_seconds", "gpu_hours",
@@ -41,6 +42,15 @@ def _sum_cost(costs: list[float | None]) -> float | None:
     if not costs or any(c is None for c in costs):
         return None
     return round(sum(costs), 4)
+
+
+def _billed(row: dict[str, Any], prices: dict[str, Any]) -> float | None:
+    """What one call was billed: its logged ``billed_usd``, else 0 on a free-tier key, else the list price."""
+    if row.get("billed_usd") is not None:
+        return float(row["billed_usd"])
+    if row.get("api_key_tier") == "free" and row.get("provider", "gemini") == "gemini":
+        return 0.0
+    return call_cost_usd(row, prices)
 
 
 def summarize_calls(
@@ -74,6 +84,9 @@ def summarize_calls(
             round(sum(latencies) / len(latencies), 2) if latencies else None
         )
         summary["max_latency_seconds"] = max(latencies) if latencies else None
+        ok_rows = [r for r in members if r.get("is_ok")]
+        summary["billed_usd"] = _sum_cost([_billed(r, prices) for r in ok_rows])
+        summary["free_call_count"] = sum(1 for r in members if r.get("api_key_tier") == "free")
         # Failed calls report no tokens and are not billed, so they are left out of the cost.
         summary["cost_usd"] = _sum_cost(
             [call_cost_usd(r, prices) for r in members if r.get("is_ok")]

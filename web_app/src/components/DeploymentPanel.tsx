@@ -44,6 +44,7 @@ function StepRow({ job, step }: { job: DeploymentJob; step: DeploymentStep }) {
     enabled: open,
     // Keep the log fresh while the step is actively running.
     refetchInterval: open && step.status === 'running' ? 3_000 : false,
+    refetchIntervalInBackground: false,
   })
 
   return (
@@ -222,10 +223,12 @@ export default function DeploymentPanel({ group = 'deploy' }: { group?: Deployme
   const { data, isPending, isError, error, refetch } = useQuery({
     queryKey: ['deployments', group],
     queryFn: () => fetchDeployments(group),
+    // #3542: poll only while a job runs, and never in a background tab. A launch or cancel here refetches itself.
     refetchInterval: (q) => {
       const live = q.state.data?.jobs?.some((j) => j.live && j.status === 'running')
-      return live ? 3_000 : 15_000
+      return live ? 3_000 : false
     },
+    refetchIntervalInBackground: false,
     retry: 1,
   })
 

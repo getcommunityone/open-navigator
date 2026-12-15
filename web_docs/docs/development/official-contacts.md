@@ -72,3 +72,24 @@ dbt seed --select official_term
 dbt snapshot --select officials_roster_snapshot   # on every build, so changes are caught
 dbt build --select person_government_term
 ```
+
+## The extractor's regression test
+
+Decided 2026-12-12 in [#1746](https://github.com/getcommunityone/open-navigator/issues/1746).
+`tests/test_ga_contact_scraper_regression.py` re-runs `scrapers.discovery.contact_extract_from_html` and the contacts
+bundler over the saved pages of the first ten Georgia counties, then compares the result with a golden.
+
+- **The goldens live in git**, in `tests/fixtures/contact_extract/ga_goldens/<county>.json`, next to the extractor they
+  check. They used to be the crawl's own `contacts.json` inside `data/cache`. Nothing re-recorded those when the
+  extractor changed, so five counties drifted unnoticed from June to December 2026.
+- **A golden holds counts, names and hashed emails** (sha256, first 16 hex), never the addresses. Some appointed board
+  members list personal email addresses on their county's site.
+- **The saved pages aren't in git.** The crawl cache moved to Drive on 2026-12-08
+  (`data/cache/scraped_meetings/MOVED_TO_GOOGLE_DRIVE.txt`). To run the test, stream-extract only
+  `scraped_meetings/GA/county/<county>` into a folder outside `data/cache`, so the crawl loaders don't read a partial
+  tree, and set `GA_CONTACT_CACHE_DIR` to it. Without it, every test in the file skips, in CI too.
+- **Re-record after a reviewed extractor change**: run
+  `GA_CONTACT_RECORD=1 GA_CONTACT_CACHE_DIR=… pytest tests/test_ga_contact_scraper_regression.py -k first_10`, then
+  read the golden diff in the pull request.
+- The goldens record today's output, junk names included, so any change shows up. Rosters lost since June are
+  [#3376](https://github.com/getcommunityone/open-navigator/issues/3376).

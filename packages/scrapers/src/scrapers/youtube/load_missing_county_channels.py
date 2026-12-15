@@ -18,6 +18,7 @@ import subprocess
 import sys
 import threading
 from collections.abc import Awaitable, Callable, Iterable
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, TypeVar
 
@@ -60,7 +61,15 @@ def resolve_database_url(explicit: str | None, *, target: str = "dev") -> str:
     return resolve_target_database_url(target)  # type: ignore[arg-type]
 
 
-DEFAULT_RECHECK_AFTER_DAYS = 7
+# A place searched with no channel found is not searched again for 60 days (was 7; #3563).
+DEFAULT_RECHECK_AFTER_DAYS = 60
+# --load catalogs the last few meetings, not the channel's history (#3563).
+DEFAULT_MAX_VIDEOS = 5
+DEFAULT_DAYS = 30
+# Launch set (#3563): every county, and every city of this many people or more, in public.jurisdictions.
+DEFAULT_LAUNCH_MIN_POPULATION = 10_000
+ORDER_CHOICES: tuple[str, ...] = ("checked", "launch-first")
+LAUNCH_FILTERS: tuple[str, ...] = ("only", "exclude")
 DEFAULT_ENTITIES: tuple[str, ...] = ("counties", "municipalities")
 _ENTITY_SPEC: dict[str, tuple[str, str]] = {
     "counties": ("county", "bronze.bronze_jurisdictions_counties_scraped"),
@@ -89,8 +98,23 @@ def parse_entities(raw: str | Iterable[str] | None) -> tuple[str, ...]:
     return tuple(out)
 
 
+def launch_set_sql(alias: str = "p") -> str:
+    """SQL boolean: the ``public.jurisdictions`` row ``alias`` is in the launch set (#3563).
+
+    Every county, and every city of ``%(launch_pop)s`` people or more (3,146 counties and 3,133 cities today).
+    """
+    return (
+        f"COALESCE({alias}.is_government, false) AND ({alias}.jurisdiction_type = 'county' "
+        f"OR ({alias}.jurisdiction_type = 'city' AND COALESCE({alias}.population, 0) >= %(launch_pop)s))"
+    )
+
+
 def missing_jurisdictions_sql(
-    *, entity: str = "counties", with_cohort: bool, recheck_after_days: int
+    *,
+    entity: str = "counties",
+    with_cohort: bool,
+    recheck_after_days: int,
+    launch: str | None = None,
 ) -> str:
     """SQL for counties or municipalities Discover should search this run (#1591, #1593).
 
@@ -101,11 +125,19 @@ def missing_jurisdictions_sql(
     every run. Jurisdictions tried within ``recheck_after_days`` are skipped, and the
     rest come never-checked first, then oldest check, so a run that stops resumes
     where it left off instead of restarting at the top of the alphabet.
+
+    ``launch`` (#3563): ``"only"`` keeps the launch set (counties and cities of 10,000+), ``"exclude"`` keeps the
+    rest, ``None`` keeps both.
     """
+    if launch is not None and launch not in LAUNCH_FILTERS:
+        raise ValueError(f"Unknown launch filter {launch!r}; expected one of {', '.join(LAUNCH_FILTERS)}")
     key = (entity or "").strip().lower()
     if key not in _ENTITY_SPEC:
         raise ValueError(f"Unknown entity {entity!r}; expected one of {', '.join(DEFAULT_ENTITIES)}")
     jtype, scraped_table = _ENTITY_SPEC[key]
+    launch_join = (
+        "\n        LEFT JOIN public.jurisdictions p ON p.jurisdiction_id = j.jurisdiction_id" if launch else ""
+    )
     sql = f"""
         SELECT
             j.jurisdiction_id,
@@ -127,7 +159,7 @@ def missing_jurisdictions_sql(
         ) w ON true
         LEFT JOIN {scraped_table} s
           ON s.usps = j.state_code
-         AND s.geoid = j.geoid
+         AND s.geoid = j.geoid{launch_join}
         WHERE j.state_code = %(state)s
           AND j.jurisdiction_type = '{jtype}'
           AND COALESCE(NULLIF(s.youtube_channel_id, ''), NULLIF(s.youtube_channel_url, '')) IS NULL
@@ -144,6 +176,10 @@ def missing_jurisdictions_sql(
     """
     if with_cohort:
         sql += "          AND j.jurisdiction_id = ANY(%(jids)s)\n"
+    if launch == "only":
+        sql += f"          AND ({launch_set_sql('p')})\n"
+    elif launch == "exclude":
+        sql += f"          AND NOT COALESCE(({launch_set_sql('p')}), false)\n"
     sql += "        ORDER BY s.channel_checked_at ASC NULLS FIRST, j.name"
     return sql
 
@@ -164,6 +200,8 @@ def fetch_missing_jurisdictions(
     entity: str = "counties",
     data_center_jids: frozenset[str] | None = None,
     recheck_after_days: int = DEFAULT_RECHECK_AFTER_DAYS,
+    launch: str | None = None,
+    launch_min_population: int = DEFAULT_LAUNCH_MIN_POPULATION,
 ) -> list[dict[str, Any]]:
     recheck = max(0, int(recheck_after_days))
     key = (entity or "").strip().lower()
@@ -174,8 +212,13 @@ def fetch_missing_jurisdictions(
         entity=key,
         with_cohort=data_center_jids is not None,
         recheck_after_days=recheck,
+        launch=launch,
     )
-    params: dict[str, Any] = {"state": state_code, "recheck_days": recheck}
+    params: dict[str, Any] = {
+        "state": state_code,
+        "recheck_days": recheck,
+        "launch_pop": int(launch_min_population),
+    }
     if data_center_jids is not None:
         params["jids"] = list(data_center_jids)
 
@@ -218,8 +261,71 @@ def fetch_missing_counties(
     )
 
 
-def choose_scraped_channel(channels: Any) -> dict[str, Any]:
-    """Pick the best website-scraped candidate when available."""
+def _scraped_channel_needs_pattern_gate(channel: dict[str, Any]) -> bool:
+    """True when a stored scraped candidate is a pattern_match guess or has only a page-tab title (#3342)."""
+    from scrapers.youtube.pattern_match_gate import (
+        _JUNK_CHANNEL_TITLES,
+        is_pattern_match_discovery,
+    )
+
+    if is_pattern_match_discovery(channel):
+        return True
+    title_l = str(channel.get("channel_title") or "").strip().lower()
+    return title_l in _JUNK_CHANNEL_TITLES
+
+
+def _scraped_channel_rejection(
+    channel: dict[str, Any],
+    *,
+    jurisdiction_name: str,
+    jurisdiction_type: str,
+    state_code: str,
+    website_url: str,
+) -> tuple[str, str] | None:
+    """Return ``(outcome, reason)`` when a stored scraped candidate fails the pattern-match gate (#3342)."""
+    if not _scraped_channel_needs_pattern_gate(channel):
+        return None
+
+    from scrapers.discovery.channel_government_mismatch import (
+        title_names_other_government,
+    )
+    from scrapers.youtube.pattern_match_gate import passes_pattern_match_gate
+
+    title = str(channel.get("channel_title") or "")
+    description = str(channel.get("channel_description") or "")
+    if not passes_pattern_match_gate(
+        channel_title=title,
+        channel_description=description,
+        jurisdiction_name=jurisdiction_name,
+        jurisdiction_state_code=state_code,
+        jurisdiction_homepage=website_url or "",
+        external_links=channel.get("external_links"),
+        backlinks_to_jurisdiction=channel.get("back_links_to_jurisdiction_website"),
+    ):
+        return ("rejected_pattern_gate", "missing_state_backlink_or_meeting_signal")
+
+    other_gov = title_names_other_government(
+        title,
+        jurisdiction_name=jurisdiction_name,
+        jurisdiction_type=jurisdiction_type,
+        state_code=state_code,
+        channel_url=str(channel.get("channel_url") or ""),
+    )
+    if other_gov:
+        return ("rejected_other_government", other_gov)
+    return None
+
+
+def choose_scraped_channel(
+    channels: Any,
+    *,
+    jurisdiction_name: str = "",
+    jurisdiction_type: str = "county",
+    state_code: str = "",
+    website_url: str = "",
+    rejected_out: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """Pick the best website-scraped candidate that passes the pattern-match gate (#3342)."""
     if not isinstance(channels, list):
         return {}
 
@@ -234,7 +340,33 @@ def choose_scraped_channel(channels: Any) -> dict[str, Any]:
     if not usable:
         return {}
     usable.sort(key=score, reverse=True)
-    return usable[0]
+
+    for candidate in usable:
+        rejection = _scraped_channel_rejection(
+            candidate,
+            jurisdiction_name=jurisdiction_name,
+            jurisdiction_type=jurisdiction_type,
+            state_code=state_code,
+            website_url=website_url,
+        )
+        if rejection is not None:
+            outcome, reason = rejection
+            if rejected_out is not None:
+                rejected_out.append(
+                    {
+                        "channel_url": str(candidate.get("channel_url") or ""),
+                        "checked_at": datetime.now(UTC).isoformat(),
+                        "discovery_method": str(candidate.get("discovery_method") or "pattern_match"),
+                        "outcome": outcome,
+                        "http_status": None,
+                        "reason": reason,
+                        "channel_id": candidate.get("channel_id"),
+                        "channel_title": str(candidate.get("channel_title") or "")[:500],
+                    }
+                )
+            continue
+        return candidate
+    return {}
 
 
 async def _run_with_vpn_wait(
@@ -339,11 +471,24 @@ async def discover_channels(
             raw_type = str(row.get("jurisdiction_type") or row.get("entity") or "county").strip().lower()
             is_municipality = raw_type in ("municipality", "municipalities")
             jtype = "municipality" if is_municipality else "county"
-            website = str(row.get("website_url") or "").strip() or None
+            raw_website = str(row.get("website_url") or "").strip()
+            website = raw_website or None
             if skip_homepage_scrape:
                 website = None
 
-            scraped_top = choose_scraped_channel(row.get("scraped_youtube_channels"))
+            rejected_scraped: list[dict[str, Any]] = []
+            scraped_top = choose_scraped_channel(
+                row.get("scraped_youtube_channels"),
+                jurisdiction_name=county_name,
+                jurisdiction_type=jtype,
+                state_code=state_code,
+                website_url=raw_website,
+                rejected_out=rejected_scraped,
+            )
+            record_probe = getattr(discovery, "_record_channel_probe", None)
+            if callable(record_probe):
+                for probe in rejected_scraped:
+                    record_probe(probe)
             if scraped_top:
                 scraped_top = await _run_with_vpn_wait(
                     f"discover {county_name}, {state_code}",
@@ -353,6 +498,30 @@ async def discover_channels(
                         or "website_scrape",
                     ),
                 )
+                post_reject = _scraped_channel_rejection(
+                    scraped_top,
+                    jurisdiction_name=county_name,
+                    jurisdiction_type=jtype,
+                    state_code=state_code,
+                    website_url=raw_website,
+                )
+                if post_reject is not None:
+                    outcome, reason = post_reject
+                    if callable(record_probe):
+                        record_probe(
+                            {
+                                "channel_url": str(scraped_top.get("channel_url") or ""),
+                                "checked_at": datetime.now(UTC).isoformat(),
+                                "discovery_method": str(scraped_top.get("discovery_method") or "pattern_match"),
+                                "outcome": outcome,
+                                "http_status": None,
+                                "reason": reason,
+                                "channel_id": scraped_top.get("channel_id"),
+                                "channel_title": str(scraped_top.get("channel_title") or "")[:500],
+                            }
+                        )
+                    scraped_top = {}
+            if scraped_top:
                 out.append(
                     {
                         "jurisdiction_id": row["jurisdiction_id"],
@@ -379,6 +548,7 @@ async def discover_channels(
                     logger.info("Progress: {}/{}", idx, total)
                 continue
 
+            skipped_before = int(getattr(discovery, "api_calls_skipped", 0) or 0)
             try:
                 channels = await _run_with_vpn_wait(
                     f"discover {county_name}, {state_code}",
@@ -424,7 +594,13 @@ async def discover_channels(
                     "scraped_discovered_at": row.get("scraped_discovered_at", "") or "",
                 }
             )
-            report_checked(row)
+            quota_skipped = int(getattr(discovery, "api_calls_skipped", 0) or 0) > skipped_before
+            if quota_skipped and not top:
+                # Every API key was out of quota: this place was not really searched, so leave it unstamped
+                # and the next run (after the reset) tries it again instead of waiting out the recheck (#3563).
+                logger.warning("Not marking {} as checked: its YouTube API search was skipped (quota)", county_name)
+            else:
+                report_checked(row)
             if idx % 10 == 0 or idx == total:
                 logger.info("Progress: {}/{}", idx, total)
     return out
@@ -472,9 +648,10 @@ def load_candidates_for_state(
     state_code: str,
     *,
     python: str,
-    max_videos: int = 100,
+    max_videos: int = DEFAULT_MAX_VIDEOS,
     min_duration_seconds: int = 120,
     jurisdiction_type: str = "county",
+    days: int = DEFAULT_DAYS,
 ) -> int:
     """Load a state's candidate CSV into bronze; return subprocess exit code."""
     if not _LOAD_SCRIPT.is_file():
@@ -496,6 +673,8 @@ def load_candidates_for_state(
         str(max_videos),
         "--min-duration-seconds",
         str(min_duration_seconds),
+        "--days",
+        str(max(0, int(days))),
         "--python",
         python,
     ]
@@ -513,15 +692,19 @@ def discover_one_state(
     data_center_jids: frozenset[str] | None = None,
     load: bool = False,
     python: str | None = None,
-    max_videos: int = 100,
+    max_videos: int = DEFAULT_MAX_VIDEOS,
     min_duration_seconds: int = 120,
     recheck_after_days: int = DEFAULT_RECHECK_AFTER_DAYS,
     entities: Iterable[str] = DEFAULT_ENTITIES,
+    days: int = DEFAULT_DAYS,
+    launch: str | None = None,
+    launch_min_population: int = DEFAULT_LAUNCH_MIN_POPULATION,
 ) -> int:
     """Discover candidate channels for one state across ``entities``; returns # rows with a channel.
 
     When ``load`` is true, immediately catalogs each candidate with a channel_id
     so scraped bronze ``discovered_at`` advances during the run (#740, #1593).
+    ``launch`` limits the run to the launch set (``"only"``) or the rest (``"exclude"``) (#3563).
     """
     entity_list = parse_entities(entities)
     missing: list[dict[str, Any]] = []
@@ -532,8 +715,11 @@ def discover_one_state(
             entity=entity,
             data_center_jids=data_center_jids,
             recheck_after_days=recheck_after_days,
+            launch=launch,
+            launch_min_population=launch_min_population,
         )
-        logger.info("Missing {} mappings in {}: {}", entity, state_code, len(entity_rows))
+        scope = f" ({'launch set' if launch == 'only' else 'outside the launch set'})" if launch else ""
+        logger.info("Missing {} mappings in {}{}: {}", entity, state_code, scope, len(entity_rows))
         missing.extend(entity_rows)
     if not missing:
         logger.success("No missing jurisdiction mappings for {}", state_code)
@@ -587,6 +773,7 @@ def discover_one_state(
             max_videos=max_videos,
             min_duration_seconds=min_duration_seconds,
             jurisdiction_type=default_jtype,
+            days=days,
         )
         if ec != 0:
             logger.warning(
@@ -642,8 +829,35 @@ def main() -> int:
     p.add_argument(
         "--max-videos",
         type=int,
-        default=100,
-        help="When --load, max videos per channel cataloged (default: 100)",
+        default=DEFAULT_MAX_VIDEOS,
+        help=f"When --load, most recent videos per channel cataloged (default: {DEFAULT_MAX_VIDEOS}; #3563)",
+    )
+    p.add_argument(
+        "--days",
+        type=int,
+        default=DEFAULT_DAYS,
+        help=f"When --load, only videos from the last N days (default: {DEFAULT_DAYS}; 0 = no date limit; #3563)",
+    )
+    p.add_argument(
+        "--order",
+        choices=ORDER_CHOICES,
+        default="checked",
+        help=(
+            "checked (default): each state in turn, never-checked first, then oldest check. "
+            "launch-first: the launch set (counties and cities of --launch-min-population+) in every state first, "
+            "then everything else (#3563)"
+        ),
+    )
+    p.add_argument(
+        "--launch-only",
+        action="store_true",
+        help="Search only the launch set (counties and cities of --launch-min-population+) (#3563)",
+    )
+    p.add_argument(
+        "--launch-min-population",
+        type=int,
+        default=DEFAULT_LAUNCH_MIN_POPULATION,
+        help=f"City population that puts a city in the launch set (default: {DEFAULT_LAUNCH_MIN_POPULATION:,})",
     )
     p.add_argument(
         "--min-duration-seconds",
@@ -704,7 +918,7 @@ def main() -> int:
         states = [args.state.strip().upper()]
 
     multi = len(states) > 1
-    for state_code in states:
+    for launch, state_code in run_plan(states, order=args.order, launch_only=bool(args.launch_only)):
         wait_until_vpn_up(f"discover {state_code}")
         discover_one_state(
             state_code,
@@ -719,8 +933,26 @@ def main() -> int:
             min_duration_seconds=int(args.min_duration_seconds),
             recheck_after_days=int(args.recheck_after_days),
             entities=entities,
+            days=int(args.days),
+            launch=launch,
+            launch_min_population=int(args.launch_min_population),
         )
     return 0
+
+
+def run_plan(states: list[str], *, order: str = "checked", launch_only: bool = False) -> list[tuple[str | None, str]]:
+    """``[(launch_filter, state), ...]`` in run order (#3563).
+
+    ``checked``: each state once, everything in it. ``launch-first``: the launch set in every state, then the rest
+    in every state. ``launch_only``: the launch set in every state and nothing else.
+    """
+    if order not in ORDER_CHOICES:
+        raise ValueError(f"Unknown order {order!r}; expected one of {', '.join(ORDER_CHOICES)}")
+    if launch_only:
+        return [("only", s) for s in states]
+    if order == "launch-first":
+        return [("only", s) for s in states] + [("exclude", s) for s in states]
+    return [(None, s) for s in states]
 
 
 if __name__ == "__main__":

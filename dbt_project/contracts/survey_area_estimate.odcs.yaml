@@ -19,8 +19,8 @@ schema:
   name: survey_area_estimate
   physicalName: public.survey_area_estimate
   logicalType: object
-  description: 'One row per survey measure x area (#3112): the published figure for a state or county, matched to its jurisdictions row on FIPS. value_pct is the percent; ci_low and ci_high the publisher''s 95% interval where it gives one (CDC PLACES); sample_size the state''s respondent count where the publisher gives it (Household Pulse, all questions). Nothing is filled in: an area with no published estimate has no row.'
-  dataGranularityDescription: 'One row per survey measure x area (#3112): the published figure for a state or county, matched to its jurisdictions row on FIPS.'
+  description: 'One row per survey measure x area (#3112; state opinion polls #3444, where value_pct is the share opposed and the poll columns carry its wording and source): the published figure for a state or county, matched to its jurisdictions row on FIPS. value_pct is the percent; ci_low and ci_high the publisher''s 95% interval where it gives one (CDC PLACES); sample_size the state''s respondent count where the publisher gives it (Household Pulse, all questions). Nothing is filled in: an area with no published estimate has no row.'
+  dataGranularityDescription: 'One row per survey measure x area (#3112; state opinion polls #3444, where value_pct is the share opposed and the poll columns carry its wording and source): the published figure for a state or county, matched to its jurisdictions row on FIPS.'
   properties:
   - id: measure_id
     name: measure_id
@@ -92,3 +92,48 @@ schema:
     logicalType: integer
     physicalType: integer
     description: Respondents in the area where the publisher gives it.
+  - id: pollster
+    name: pollster
+    logicalType: string
+    physicalType: text
+    description: 'State polls only (#3444): who ran the poll. Null for other surveys.'
+  - id: question_text
+    name: question_text
+    logicalType: string
+    physicalType: text
+    description: 'State polls only: the question word for word, as the pollster published it. The wording differs by state, so it is shown with each state''s figure.'
+  - id: population
+    name: population
+    logicalType: string
+    physicalType: text
+    description: 'State polls only: who was polled (registered voters, likely voters, adults; a split half where only half were asked).'
+  - id: field_start
+    name: field_start
+    logicalType: date
+    physicalType: date
+    description: 'State polls only: first day of fieldwork.'
+  - id: field_end
+    name: field_end
+    logicalType: date
+    physicalType: date
+    description: 'State polls only: last day of fieldwork.'
+  - id: favor_label
+    name: favor_label
+    logicalType: string
+    physicalType: text
+    description: 'State polls only: the pollster''s word for the favouring answer (Support, Favor).'
+  - id: favor_pct
+    name: favor_pct
+    logicalType: number
+    physicalType: numeric(5,2)
+    description: 'State polls only: share in favour, as published (strongly plus somewhat where the pollster splits them).'
+  - id: unsure_pct
+    name: unsure_pct
+    logicalType: number
+    physicalType: numeric(5,2)
+    description: 'State polls only: share unsure, don''t know or refused, as published.'
+  - id: poll_url
+    name: poll_url
+    logicalType: string
+    physicalType: text
+    description: 'State polls only: the pollster''s own page or topline the figure was read from.'

@@ -551,3 +551,85 @@ models:
       - name: loaded_at
         description: "When the transcript turns reached bronze (freshness)."
         data_type: timestamptz
+  - name: meeting_reading_mention
+    description: >
+      What each turn of a Pass 2 read meeting mentions (#3264): places, roads and addresses, named features, organizations
+      and businesses, projects, roster officials and people, found by code (llm.mentions.extract, no model call). One row per
+      (video_id, turn_id, mention_kind, served text). Only turns meeting_reading_turn serves. A person not matched to an
+      official is "First L." or dropped; an official is the roster's name; a resident's spoken house number is cut. Feeds
+      the place page (#3354) and topic linking (#3256). Docs: web_docs/docs/development/meeting-mentions.md
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+      tags: ['marts', 'meetings', 'serving', 'meeting_reading']
+    constraints:
+      - type: primary_key
+        columns: [meeting_reading_mention_id]
+      - type: foreign_key
+        columns: [video_id, turn_id]
+        to: ref('meeting_reading_turn')
+        to_columns: [video_id, turn_id]
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    columns:
+      - name: meeting_reading_mention_id
+        description: "md5 of video_id, turn_id, mention_kind and the served text. Primary key."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [not_null, unique]
+      - name: video_id
+        description: "Source recording (FK with turn_id to meeting_reading_turn)."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [not_null]
+      - name: turn_id
+        description: "Pass 2 turn id (T1, T2 ...) the mention was heard in."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [not_null]
+      - name: start_seconds
+        description: "Second of the recording the turn starts."
+        data_type: integer
+      - name: mention_text
+        description: "As heard (Gemini's spelling), except a person is 'First L.', an official is the roster name and a resident's house number is cut."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: mention_kind
+        description: "place, road_address, organization, project, official or person."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - accepted_values:
+              values: [place, road_address, organization, project, official, person]
+      - name: matched_id
+        description: "jurisdiction_id, project or company id, or roster person_id the mention matched; null when none (never set for a person)."
+        data_type: text
+      - name: matched_text
+        description: "The gazetteer's spelling of the match; null when none."
+        data_type: text
+      - name: match_method
+        description: "gazetteer (name list, fuzzy spelling), pattern (road, feature, company suffix, brand, Project X rule) or ner (spaCy)."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - accepted_values:
+              values: [gazetteer, pattern, ner]
+      - name: jurisdiction_id
+        description: "The government the meeting is placed on (FK to jurisdictions); null when none."
+        data_type: text
+      - name: state_code
+        description: "2-letter state code of that government."
+        data_type: text
+      - name: state
+        description: "Full state name."
+        data_type: text

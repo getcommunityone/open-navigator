@@ -1131,17 +1131,31 @@ async def count_events(
                 if dm_where_sql
                 else ""
             )
-            sql = f"""
+            def count_sql(keyed: bool) -> str:
+                # #3271: count meetings (meeting_key), not copies, with search_events_pg's own fragments.
+                ed_key = search_postgres.meeting_key_sql("ed.video_id", keyed)
+                ed_where_k = (
+                    f"{ed_where_sql} AND {search_postgres.not_copy_of_sql('ed.video_id', 'event_meeting')}"
+                    if keyed
+                    else ed_where_sql
+                )
+                return f"""
                 SELECT
                     (SELECT count(*) FROM event_meeting em WHERE {em_where_sql})
-                  + (SELECT count(DISTINCT ed.video_id)
-                       FROM event_documents ed WHERE {ed_where_sql})
+                  + (SELECT count(DISTINCT {ed_key})
+                       FROM event_documents ed WHERE {ed_where_k})
                   {dm_count_sql}
             """
 
             pool = await search_postgres.get_db_pool()
             async with pool.acquire() as conn:
-                count = await conn.fetchval(sql, *params)
+                try:
+                    count = await conn.fetchval(count_sql(keyed=True), *params)
+                except Exception as map_err:  # only the missing map is retried
+                    if not search_postgres.is_missing_meeting_source_map(map_err):
+                        raise
+                    logger.warning("meeting_source_map not published; meetings counted per copy: {}", map_err)
+                    count = await conn.fetchval(count_sql(keyed=False), *params)
 
             count = int(count or 0)
             span.set_attribute("search.count", count)
@@ -1439,11 +1453,18 @@ async def count_documents(
                 idx += 1
 
             where_sql = " AND ".join(where_clauses) if where_clauses else "TRUE"
-            sql = f"SELECT count(*) FROM event_documents WHERE {where_sql}"
+            # #3271: an Open Publica copy whose meeting's main copy has a transcript isn't counted (nor listed).
+            keyed_where = f"{where_sql} AND {search_postgres.not_copy_of_sql('event_documents.video_id', 'event_documents')}"
 
             pool = await search_postgres.get_db_pool()
             async with pool.acquire() as conn:
-                count = await conn.fetchval(sql, *params)
+                try:
+                    count = await conn.fetchval(f"SELECT count(*) FROM event_documents WHERE {keyed_where}", *params)
+                except Exception as map_err:  # only the missing map is retried
+                    if not search_postgres.is_missing_meeting_source_map(map_err):
+                        raise
+                    logger.warning("meeting_source_map not published; transcripts counted per copy: {}", map_err)
+                    count = await conn.fetchval(f"SELECT count(*) FROM event_documents WHERE {where_sql}", *params)
 
             count = int(count or 0)
             span.set_attribute("search.count", count)

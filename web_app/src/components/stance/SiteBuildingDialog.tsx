@@ -7,7 +7,7 @@ import 'leaflet/dist/leaflet.css'
 import { useQuery } from '@tanstack/react-query'
 import { fetchDataCenterSiteStructure } from '../../api/dataCenters'
 import { SITE_INK, type MapSite } from './siteMarkers'
-import { APPROXIMATE_LINE, OUTLINE_CREDIT, buildingFactLines, capacityLines, countyLine, isApproximate, outlineLine, sourcesLine, statusLine } from './siteDetails'
+import { APPROXIMATE_LINE, OUTLINE_CREDIT, addressCreditLine, buildingFactLines, capacityLines, countyLine, isApproximate, outlineLine, siteAddressLine, sourcesLine, statusLine } from './siteDetails'
 import { ESRI_ATTRIBUTION, ESRI_IMAGERY_URL, googleDirectionsUrl, googleSatelliteUrl } from './siteLinks'
 import { OUTLINE_FILL, OUTLINE_STROKE } from './siteStreet'
 
@@ -88,6 +88,9 @@ export default function SiteBuildingDialog({ site, onClose }: { site: MapSite; o
         </div>
         <div className="site-building-facts">
           <h2>{site.name}</h2>
+          {/* #3482: the address under the name; a looked-up one reads "Near ..." with its credit. */}
+          {siteAddressLine(site.address, site.addressApproximate) && <p data-site-address="">{siteAddressLine(site.address, site.addressApproximate)}</p>}
+          {site.addressApproximate && addressCreditLine(site.addressSource) && <p className="stance-note" data-address-credit="">{addressCreditLine(site.addressSource)}</p>}
           {facts.length > 0 && <p>{facts.join(' · ')}</p>}
           {capacity.length > 0 && <p data-site-capacity="">{capacity.join(' · ')}</p>}
           {isApproximate(site.coordinatePrecision) && <p>{APPROXIMATE_LINE}</p>}

@@ -186,24 +186,73 @@ Plan: github.com/getcommunityone/open-navigator/issues/236 · 10
 
 Where it stands  
 Live, useful, and still uneven  
-Nonprofits  
-Meetings and events  
+Meetings with a transcript  
+State bills  
+Local ordinances and resolutions  
 Government officials  
 Decisions extracted by AI  
-1,926,908  
-153,235  
-34,289  
-4,495  
+356,679  
+1,205,027  
+24,597  
+91,767  
+13,605  
 Working today  
 The app, docs and API are live at communityone.com. Nationwide directories of jurisdictions and nonprofits; search, lenses, maps and policy questions.  
 Not there yet  
 Meeting analysis is deep in a few states and thin elsewhere. Jurisdiction counts in the stats aren’t right yet and are left out. Older scripts are being moved into tested packages.  
 A small nonprofit project with one maintainer. Help with data, review and pilot communities moves it fastest.  
-Figures: communityone.com/api/stats, snapshot dated June 5, 2026, read November 14, 2026 · 11  
+Figures: counts in the Open Navigator warehouse (event_documents, legislative_item, contact_official, event_policy_decision), read December 12, 2026 · 11  
 
-**Speaker notes:** An honest status. It's live: the app, the docs and the API at communityone.com, with nationwide directories and the search, lenses, maps and policy questions you've seen. It is not finished. Meeting analysis is deep in a few states and thin elsewhere, so coverage is uneven. The figures at the top come straight from the live stats endpoint; that snapshot is from June, and its jurisdiction count is wrong, so I leave that one out until it's fixed. And older scripts are being moved into tested packages. It's a small nonprofit project with one maintainer, which is why help matters.
+**Speaker notes:** An honest status. It's live: the app, the docs and the API at communityone.com, with nationwide directories and the search, lenses, maps and policy questions you've seen. It is not finished. Meeting analysis is deep in a few states and thin elsewhere, so coverage is uneven. The figures at the top are counts in our warehouse, read on December 12, 2026: meetings with a transcript, state bills, local ordinances and resolutions, officials and decisions extracted by AI. The next slide breaks them down by kind. The jurisdiction count is still wrong, so I leave it out until it's fixed. And older scripts are being moved into tested packages. It's a small nonprofit project with one maintainer, which is why help matters.
 
-## Slide 12: One map for every community.
+## Slide 12: Counted by kind
+
+What’s in it  
+Counted by kind  
+Legislation  
+State bills  
+1,205,027  
+State resolutions  
+233,120  
+Ballot measures  
+5,906  
+Local ordinances  
+9,110  
+Local resolutions  
+15,487  
+Organizations  
+Nonprofits  
+2,041,580  
+Churches  
+251,285  
+Governments  
+110,077  
+Health care  
+7,783  
+Businesses  
+5,846  
+Schools and colleges  
+1,227  
+Political  
+101  
+Other  
+9,570  
+Events  
+Meetings with a transcript  
+356,679  
+Meetings read in full by AI  
+378  
+Votes recorded in those reads  
+3,271  
+Organization events  
+157  
+Public venue events  
+2  
+Figures: Open Navigator warehouse, read December 12, 2026. Legislation: legislative_item. Organizations: mdm_organization, seen in a source in 2024 or later. Events: event_documents, meeting_reading, meeting_reading_vote, organization_event, venue_event · 12  
+
+**Speaker notes:** Here is what those totals are made of. Legislation: state bills and resolutions from every legislature, statewide ballot measures, and the local ordinances and resolutions we have read so far. Organizations: our master list, counted by type, keeping only those a source listed in 2024 or later: mostly nonprofits, then churches and governments. Events: meetings with a transcript, the few hundred we have read in full by AI and the votes recorded in them, plus organization events and public venue events, which we have only just started collecting.
+
+## Slide 13: One map for every community.
 
 The ask  
 One map for every community.  

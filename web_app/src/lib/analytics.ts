@@ -27,6 +27,14 @@ export type ConversionEvent =
   | 'share_health_center'
   | 'send_text'
   | 'sign_up'
+  | 'subscribe'
+
+/**
+ * `subscribe` (#3569): one key event for every subscription, so the GA key-event cap holds. `content_type` says what was
+ * followed. Fired only after the API confirms a new follow (its answer says `created`), never on the click and never for
+ * a follow that was already there. Later kinds (topic_alert, place_alert, weekly_email, meeting_reminder) reuse it.
+ */
+export type SubscribeContentType = 'place' | 'leader' | 'topic'
 
 /** Adding a meeting to a calendar, and sending it to someone, one pair per kind of meeting (#2325). */
 export type MeetingConversion =

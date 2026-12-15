@@ -199,6 +199,57 @@ from `OPEN_NAVIGATOR_CONTACT_EMAIL`. This follows the Wikimedia User-Agent polic
 - `WIKIDATA_USER_AGENT_POOL` is no longer read: nothing rotates user agents.
 - Keep the request rate low (`WIKIDATA_THROTTLE_RATE_PER_SEC=1.0`). A 429 means slow down, not change identity.
 
+## Discovery fetches (#3375)
+
+The website discovery helpers in `scrapers.discovery` (mayor and council pages, county commission and municipalities
+pages, the YouTube link search, social media discovery, the URL discovery agent, and `http_fetch.fetch_page_html` with
+its Playwright fallback) send the same honest User-Agent, `scrapers.discovery.http_fetch.USER_AGENT`, which is the
+shared `core_lib.http.USER_AGENT` since #3561 (below). They used to send a Chrome browser string
+(`BROWSER_USER_AGENT`, now removed).
+
+- A session the caller passes in has its `User-Agent` set to `USER_AGENT`, so a browser string set by the caller is
+  not sent either.
+- The legacy `scripts/datasources/jurisdiction_pilot/` runners import `USER_AGENT` instead.
+- `packages/scrapers/tests/test_discovery_user_agent_3375.py` fails if any of these requests, or any line in
+  `scrapers/discovery/`, carries `Mozilla/` without `open-navigator`.
+- The YouTube caption, audio and yt-dlp fetchers that still send a browser string are tracked on #3375 (see the
+  exceptions below).
+
+## One User-Agent (#3561)
+
+Every fetcher in `packages/scrapers`, `packages/ingestion` and `packages/core-lib` sends one User-Agent,
+`core_lib.http.USER_AGENT`:
+
+```text
+open-navigator/1.0 (communityone.com/about)
+```
+
+- It names us (`open-navigator` is also the robots.txt product token) and points a site owner at the About page, which
+  says how to reach us. It holds no scheme, no `+` and no email address.
+- Why so short: vendor and government firewalls refuse a User-Agent that holds a web address. Checked 14 Dec 2026,
+  Legistar's API answered `open-navigator/1.0 (+https://github.com/getcommunityone/open-navigator; public meeting index)`
+  (the website survey's old string) with 403 and this one with 200. The discovery audit counted 4,365 sites that
+  blocked the survey under the old string. `scrapers.platforms.http` records the same rule (#3236, #3237).
+- `core_lib.http.BaseAsyncClient` sends it unless the source sets its own `User-Agent`, so no client falls back to
+  `python-httpx/…`.
+- Retired identities, among them `OralHealthPolicyBot` (YouTube Discover), `CommunityOne-Civic-Ingestion-Bot`,
+  `Mozilla/5.0 (FEC Bulk Downloader/1.0)`, the Chrome strings in Ballotpedia and the homepage PDF browser, and about
+  forty per-module variants of `open-navigator (…)`.
+- `packages/scrapers/tests/test_one_user_agent_3561.py` fails if a source file in those packages hard-codes a browser
+  string or a User-Agent that doesn't name open-navigator, outside the exceptions below.
+
+Exceptions, each with its reason:
+
+| Where | What it sends | Why |
+|---|---|---|
+| `scrapers.platforms.http` (meeting platform reader) | `OpenNavigatorMeetingReader/1.0 (open-navigator)` | Tested against every vendor (#3236); its robots.txt product token is `OpenNavigatorMeetingReader` |
+| Wikidata (`ingestion.wikidata.download`, `scrapers.wikidata.wikidata_integration`) | `core_lib.http.honest_user_agent("WIKIDATA_USER_AGENT")` | Wikimedia's policy asks for a contact; the value is configurable but must name open-navigator (#2701) |
+| `ingestion.data_centers.site_address` | the contact email from `OPEN_NAVIGATOR_CONTACT_EMAIL` | The service asks automated clients for an email |
+| `ingestion.manual_recording.facebook` | `OpenNavigatorMeetingSaver/1.0 (open-navigator; …)` | The person-run one-video tool the owner reviewed (#3465) |
+| YouTube caption, audio and yt-dlp fetchers (six files in `scrapers.youtube`) | a Chrome string | Each needs a check that YouTube answers an honest identity first; tracked on #3375 |
+
+The frozen `scripts/` tree is not changed (`scripts/discovery/curated_sources.py` still says `OralHealthPolicyBot`).
+
 ## Wikipedia infoboxes (#2758)
 
 Many townships' and small towns' sites are named only in their Wikipedia article's infobox (`| website = ...`), not

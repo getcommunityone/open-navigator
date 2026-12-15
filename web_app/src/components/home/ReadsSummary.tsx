@@ -10,7 +10,7 @@ import type { SpokeSide } from './questionReads'
  * its height moves the map under a still pointer, onto a neighbouring place whose line has the other length, and back. It
  * reserves two lines, and it never gets shorter once a longer line has needed more, so the map stays put.
  */
-export default function ReadsSummary({ text, basis, spoke = null, onSpoke }: { text: string; basis: string; spoke?: SpokeSide | null; onSpoke?: (next: SpokeSide | null) => void }) {
+export default function ReadsSummary({ text, basis, spoke = null, unmatched = null, onSpoke }: { text: string; basis: string; spoke?: SpokeSide | null; unmatched?: SpokeSide | null; onSpoke?: (next: SpokeSide | null) => void }) {
   const ref = useRef<HTMLParagraphElement>(null)
   const tallest = useRef(0)
   useLayoutEffect(() => {
@@ -30,6 +30,15 @@ export default function ReadsSummary({ text, basis, spoke = null, onSpoke }: { t
         <span className="ml-2 inline-flex items-center gap-1 rounded-full border border-stone-300 bg-white px-2 py-0.5 text-xs text-stone-800" data-spoke-filter={spoke}>
           Only people who spoke {spoke}
           <button type="button" className="rounded px-1 font-bold leading-none text-stone-700 hover:bg-stone-100" aria-label="Show everyone" onClick={() => onSpoke(null)}>
+            <span aria-hidden="true">✕</span>
+          </button>
+        </span>
+      ) : null}
+      {/* #3530: the filter asked for matches no one here, so the map shows everyone; the ✕ clears it from the URL. */}
+      {!spoke && unmatched && onSpoke ? (
+        <span className="ml-2 inline-flex items-center gap-1 rounded-full border border-stone-300 bg-stone-50 px-2 py-0.5 text-xs text-stone-700" data-spoke-unmatched={unmatched}>
+          No one here spoke {unmatched} it, so the map shows everyone
+          <button type="button" className="rounded px-1 font-bold leading-none text-stone-700 hover:bg-stone-100" aria-label="Clear the filter" onClick={() => onSpoke(null)}>
             <span aria-hidden="true">✕</span>
           </button>
         </span>

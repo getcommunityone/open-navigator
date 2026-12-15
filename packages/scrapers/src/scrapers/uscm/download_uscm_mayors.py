@@ -29,6 +29,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import unquote
 
+from core_lib.http import USER_AGENT as SHARED_USER_AGENT
+
 _ROOT = Path(__file__).resolve().parent.parent.parent.parent
 _VENV_REEXEC = "_OPEN_NAVIGATOR_USCM_VENV_REEXEC"
 
@@ -70,7 +72,7 @@ MEET_THE_MAYORS_URL = "https://www.usmayors.org/mayors/meet-the-mayors/"
 CACHE_DIR = Path("data/cache/uscm")
 
 HEADERS = {
-    "User-Agent": "OpenNavigator/1.0 (Civic Research; https://github.com/getcommunityone/open-navigator)",
+    "User-Agent": SHARED_USER_AGENT,
     "Accept": "text/html,application/xhtml+xml",
 }
 

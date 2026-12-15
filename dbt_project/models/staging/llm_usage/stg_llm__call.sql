@@ -7,8 +7,10 @@
 */
 
 {%- set src = source('bronze', 'bronze_llm_call') -%}
-{%- set bronze_exists = execute and adapter.get_relation(
-        database=src.database, schema=src.schema, identifier=src.identifier) is not none -%}
+{%- set bronze_rel = adapter.get_relation(
+        database=src.database, schema=src.schema, identifier=src.identifier) if execute else none -%}
+{%- set bronze_exists = bronze_rel is not none -%}
+{%- set bronze_cols = (adapter.get_columns_in_relation(bronze_rel) | map(attribute='name') | map('lower') | list) if bronze_exists else [] -%}
 
 {% if bronze_exists %}
 
@@ -31,7 +33,11 @@ select
     cast(attempt_count as integer)            as attempt_count,
     cast(is_ok as boolean)                    as is_ok,
     cast(error_type as text)               as error_type,
-    cast(host_name as text)                as host_name
+    cast(host_name as text)                as host_name,
+    cast({{ 'api_key_name' if 'api_key_name' in bronze_cols else 'null' }} as text)    as api_key_name,
+    cast({{ 'api_key_tier' if 'api_key_tier' in bronze_cols else 'null' }} as text)    as api_key_tier,
+    cast({{ 'list_usd' if 'list_usd' in bronze_cols else 'null' }} as numeric)         as list_usd,
+    cast({{ 'billed_usd' if 'billed_usd' in bronze_cols else 'null' }} as numeric)     as billed_usd
 from {{ src }}
 
 {% else %}
@@ -55,7 +61,11 @@ select
     cast(null as integer)              as attempt_count,
     cast(null as boolean)              as is_ok,
     cast(null as text)                 as error_type,
-    cast(null as text)                 as host_name
+    cast(null as text)                 as host_name,
+    cast(null as text)                 as api_key_name,
+    cast(null as text)                 as api_key_tier,
+    cast(null as numeric)              as list_usd,
+    cast(null as numeric)              as billed_usd
 where false
 
 {% endif %}

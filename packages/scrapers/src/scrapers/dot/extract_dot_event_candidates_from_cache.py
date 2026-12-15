@@ -34,13 +34,10 @@ from bs4 import BeautifulSoup
 from loguru import logger
 
 from core_lib.paths import repo_root
+from core_lib.http import USER_AGENT  # the one open-navigator identity (#3561)
 REPO_ROOT = repo_root(__file__)
 DEFAULT_CACHE = REPO_ROOT / "data" / "cache" / "dot_public_involvement"
 
-USER_AGENT = (
-    "OpenNavigatorDotResearch/1.0 (+https://github.com/getcommunityone/open-navigator-for-engagement; "
-    "DOT event candidate extraction)"
-)
 
 # Match link URL or visible anchor text (not exhaustive — tune per adapter later)
 EVENT_LINK_HINT = re.compile(

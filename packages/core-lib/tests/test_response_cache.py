@@ -64,9 +64,9 @@ def scope(path="/api/topics", qs=b"", method="GET", headers=()):
     }
 
 
-def mw(app, clock=None, **cfg):
+def mw(app, clock=None, version=None, **cfg):
     config = ResponseCacheConfig(prefixes=cfg.pop("prefixes", ("/api/topics",)), **cfg)
-    return ResponseCacheMiddleware(app, config, clock=clock or Clock())
+    return ResponseCacheMiddleware(app, config, clock=clock or Clock(), version=version)
 
 
 async def _run(m, sc):
@@ -228,3 +228,194 @@ def test_from_env(monkeypatch):
     )
     monkeypatch.setenv("T_RESPONSE_CACHE_ENABLED", "false")
     assert ResponseCacheConfig.from_env("T", prefixes=("/x",)).enabled is False
+
+
+class Version:
+    """#3532: a data version the test sets; counts how often it is asked; raises when told to."""
+
+    def __init__(self, value=1):
+        self.value, self.calls, self.fail = value, 0, False
+
+    async def __call__(self):
+        self.calls += 1
+        if self.fail:
+            raise RuntimeError("database away")
+        return self.value
+
+
+def test_known_version_keeps_answers_past_the_plain_ttl():
+    app, clock, ver = App(), Clock(), Version()
+    m = mw(app, clock=clock, version=ver, ttl_s=300, versioned_ttl_s=21600)
+    call(m, scope())
+    clock.t += 3600
+    _, h, _ = call(m, scope())
+    assert app.calls == 1 and h["x-cache"] == "HIT"
+    # Browsers and CDNs can't see the version: their header keeps the plain ttl.
+    assert h["cache-control"] == "public, max-age=60, s-maxage=300"
+
+
+def test_a_changed_version_drops_every_answer():
+    app, clock, ver = App(), Clock(), Version()
+    m = mw(app, clock=clock, version=ver)
+    call(m, scope())
+    call(m, scope("/api/topics/x"))
+    ver.value = 2
+    clock.t += 61
+    # #3538: a HIT doesn't ask the version, so the stored answer is still served...
+    _, h, _ = call(m, scope())
+    assert h["x-cache"] == "HIT" and app.calls == 2
+    # ...until a miss asks it, sees the change and drops every answer.
+    _, h, _ = call(m, scope("/api/topics/y"))
+    assert h["x-cache"] == "MISS" and app.calls == 3
+    _, h, _ = call(m, scope())
+    assert h["x-cache"] == "MISS" and app.calls == 4
+    _, h, _ = call(m, scope("/api/topics/x"))
+    assert h["x-cache"] == "MISS" and app.calls == 5
+
+
+def test_hits_never_ask_the_version():
+    """#3538: N hits after a fill make 0 version calls, even long after `version_check_s`."""
+    app, clock, ver = App(), Clock(), Version()
+    m = mw(app, clock=clock, version=ver)
+    call(m, scope())
+    assert ver.calls == 1
+    for _ in range(20):
+        clock.t += 61
+        _, h, _ = call(m, scope())
+        assert h["x-cache"] == "HIT"
+    assert ver.calls == 1 and app.calls == 1
+
+
+def test_a_hit_on_a_failing_version_still_answers_without_asking():
+    app, clock, ver = App(), Clock(), Version()
+    m = mw(app, clock=clock, version=ver)
+    call(m, scope())
+    ver.fail = True
+    clock.t += 61
+    s, h, _ = call(m, scope())
+    assert s == 200 and h["x-cache"] == "HIT" and ver.calls == 1
+
+
+def test_version_is_asked_only_on_a_miss_at_most_once_a_minute():
+    app, clock, ver = App(), Clock(), Version()
+    m = mw(app, clock=clock, version=ver)
+    for i in range(5):
+        call(
+            m, scope(f"/api/topics/{i}")
+        )  # five misses within the minute: one version call
+    assert ver.calls == 1 and app.calls == 5
+    clock.t += 61
+    call(m, scope("/api/topics/0"))  # a hit after the minute: still no call
+    assert ver.calls == 1
+    call(m, scope("/api/topics/new"))  # a miss after the minute: exactly one call
+    assert ver.calls == 2
+    call(m, scope("/api/topics/newer"))
+    assert ver.calls == 2
+
+
+def test_a_request_the_cache_skips_never_asks_the_version():
+    app, clock, ver = App(), Clock(), Version()
+    m = mw(app, clock=clock, version=ver)
+    call(m, scope("/api/auth/me"))
+    call(m, scope(headers=[(b"authorization", b"Bearer x")]))
+    assert ver.calls == 0 and app.calls == 2
+
+
+def test_concurrent_misses_ask_the_version_once():
+    app, clock, ver = App(delay=0.01), Clock(), Version()
+    m = mw(app, clock=clock, version=ver)
+
+    async def go():
+        return await asyncio.gather(*(_run(m, scope()) for _ in range(5)))
+
+    asyncio.run(go())
+    assert ver.calls == 1 and app.calls == 1
+
+
+def test_failing_version_falls_back_to_the_plain_ttl_and_never_fails_a_request():
+    app, clock, ver = App(), Clock(), Version()
+    ver.fail = True
+    m = mw(app, clock=clock, version=ver, ttl_s=300, versioned_ttl_s=21600)
+    s, h, _ = call(m, scope())
+    assert s == 200 and h["x-cache"] == "MISS"
+    clock.t += 301
+    _, h, _ = call(m, scope())
+    assert h["x-cache"] == "MISS" and app.calls == 2
+
+
+def test_versioned_ttl_from_env(monkeypatch):
+    monkeypatch.setenv("T_RESPONSE_CACHE_VERSIONED_TTL_S", "7200")
+    assert ResponseCacheConfig.from_env("T", prefixes=("/a",)).versioned_ttl_s == 7200.0
+    monkeypatch.setenv("T_RESPONSE_CACHE_VERSIONED_TTL_S", "nope")
+    assert (
+        ResponseCacheConfig.from_env("T", prefixes=("/a",)).versioned_ttl_s == 21600.0
+    )
+
+
+def test_exact_paths_match_only_themselves():
+    """#3540: an exact path is cached; a longer path under it is not (/api/stats vs /api/stats/search)."""
+    app = App()
+    m = mw(app, prefixes=(), exact=("/api/stats",))
+    for _ in range(2):
+        call(m, scope("/api/stats"))
+    assert app.calls == 1
+    for _ in range(2):
+        _, h, _ = call(m, scope("/api/stats/search", qs=b"q=x"))
+    assert app.calls == 3 and "x-cache" not in h
+    call(m, scope("/api/statsx"))
+    call(m, scope("/api/statsx"))
+    assert app.calls == 5
+
+
+def test_exclude_vetoes_a_prefix_or_exact_match_and_the_answer_is_never_stored():
+    """#3540: live stance votes sit under the /api/stance prefix and must never be stored."""
+    app = App()
+    exclude = (r"^/api/stance/packs/[^/]+/(results|choice-results)$",)
+    m = mw(app, prefixes=("/api/stance",), exclude=exclude)
+    for path in ("/api/stance/packs/p1/results", "/api/stance/packs/p1/choice-results"):
+        for _ in range(2):
+            _, h, _ = call(m, scope(path))
+            assert "x-cache" not in h
+    assert app.calls == 4 and len(m.cache) == 0
+    # The pack itself, and the pack list, are still cached.
+    for _ in range(2):
+        call(m, scope("/api/stance/packs/p1"))
+        call(m, scope("/api/stance/packs"))
+    assert app.calls == 6 and len(m.cache) == 2
+    # An exclude also vetoes an exact path.
+    app2 = App()
+    m2 = mw(app2, prefixes=(), exact=("/api/x",), exclude=(r"^/api/x$",))
+    call(m2, scope("/api/x"))
+    call(m2, scope("/api/x"))
+    assert app2.calls == 2
+
+
+def test_config_matches_and_normalises_lists():
+    c = ResponseCacheConfig(prefixes=["/a/"], exact=["/b"], exclude=[r"/a/secret$"])
+    assert (c.prefixes, c.exact, c.exclude) == (("/a/",), ("/b",), (r"/a/secret$",))
+    assert c.matches("/a/x") and c.matches("/b")
+    assert not c.matches("/a/secret") and not c.matches("/b/x") and not c.matches("/c")
+    assert c == ResponseCacheConfig(prefixes=("/a/",), exact=("/b",), exclude=(r"/a/secret$",))
+
+
+def test_exact_and_exclude_from_env(monkeypatch):
+    c = ResponseCacheConfig.from_env("T", prefixes=("/x",), exact=("/e",), exclude=(r"^/x/no$",))
+    assert (c.exact, c.exclude) == (("/e",), (r"^/x/no$",))
+    monkeypatch.setenv("T_RESPONSE_CACHE_EXACT", "/a, /b")
+    monkeypatch.setenv("T_RESPONSE_CACHE_EXCLUDE", r"^/x/also$, ^/x/too$")
+    c = ResponseCacheConfig.from_env("T", prefixes=("/x",), exact=("/e",), exclude=(r"^/x/no$",))
+    # Exact paths from the environment replace the built-in list; excludes add to it, so a safety exclude stays.
+    assert c.exact == ("/a", "/b")
+    assert c.exclude == (r"^/x/no$", r"^/x/also$", r"^/x/too$")
+    assert c.enabled and not c.matches("/x/no") and not c.matches("/x/too") and c.matches("/x/yes")
+
+
+def test_a_bad_exclude_regex_turns_the_cache_off(monkeypatch):
+    monkeypatch.setenv("T_RESPONSE_CACHE_EXCLUDE", "([unclosed")
+    c = ResponseCacheConfig.from_env("T", prefixes=("/x",))
+    assert c.enabled is False
+    app = App()
+    m = ResponseCacheMiddleware(app, c, clock=Clock())
+    call(m, scope("/x"))
+    call(m, scope("/x"))
+    assert app.calls == 2

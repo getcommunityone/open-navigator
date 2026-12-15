@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
-  batchJobsStreamUrl,
+  openBatchJobsStream,
   batchJobsFetchErrorMessage,
   fetchBatchJobDetail,
   fetchBatchJurisdictions,
@@ -1064,8 +1064,6 @@ export default function BatchJobStatusPage() {
 
   useEffect(() => {
     const cohort = allScope
-    const url = batchJobsStreamUrl(cohort)
-    const es = new EventSource(url)
     let active = true
 
     const applyPayload = (payload: BatchJobsDashboardPayload) => {
@@ -1076,27 +1074,23 @@ export default function BatchJobStatusPage() {
       )
     }
 
-    es.onopen = () => {
-      if (active) setStreamLive(true)
-    }
-    es.addEventListener('summary', (ev) => {
-      try {
-        applyPayload(JSON.parse(ev.data) as BatchJobsDashboardPayload)
-      } catch {
-        /* ignore */
-      }
+    // fetch with the admin bearer token, not EventSource: the stream is admin-only (#3539).
+    const stop = openBatchJobsStream(cohort, {
+      onOpen: () => {
+        if (active) setStreamLive(true)
+      },
+      onSummary: applyPayload,
+      onError: () => {
+        if (!active) return
+        setStreamLive(false)
+        void refetch()
+      },
     })
-    es.onerror = () => {
-      if (!active) return
-      setStreamLive(false)
-      es.close()
-      void refetch()
-    }
 
     return () => {
       active = false
       setStreamLive(false)
-      es.close()
+      stop()
     }
   }, [queryClient, refetch, allScope])
 
@@ -1744,6 +1738,7 @@ export default function BatchJobStatusPage() {
               'discover',
               'videos',
               'transcripts',
+              'transcripts_diarized',
               'analyses_light',
               'reports_light',
               'analyses_full',
@@ -1753,6 +1748,7 @@ export default function BatchJobStatusPage() {
               discover: 'Discover',
               videos: 'Videos',
               transcripts: 'Transcripts',
+              transcripts_diarized: 'Speaker-labelled transcripts (Gemini)',
               analyses_light: 'Analysis light',
               reports_light: 'Reports light',
               analyses_full: 'Analysis full',
@@ -1777,6 +1773,20 @@ export default function BatchJobStatusPage() {
               jev: 'Jev reading',
               lite: 'Lite Part 1',
             }
+            // Where the Videos row's videos are hosted (#3475). A hand-saved recording shows its own platform name.
+            const platformLabel: Record<string, string> = {
+              youtube: 'YouTube',
+              granicus: 'Granicus',
+              civicclerk: 'CivicClerk / CivicPlus',
+              cablecast: 'Cablecast',
+              swagit: 'Swagit',
+              facebook: 'Facebook',
+              vimeo: 'Vimeo',
+              website: 'City website',
+              unknown: 'Open Publica, source not given',
+            }
+            const breakdownLabel = (stage: string): Record<string, string> =>
+              stage === 'discover' ? entityLabel : stage === 'videos' ? platformLabel : sourceLabel
             // A breakdown entry that is a count of its own, not a share of the stage's total.
             const countOnly = (stage: string, entity: string) => stage !== 'discover' || entity === 'openpublica'
             // Which runnable step each stage's "Run" button kicks off.
@@ -1826,7 +1836,8 @@ export default function BatchJobStatusPage() {
               {
                 n: 1,
                 stage: 'videos',
-                unit: 'attempted',
+                unit: 'videos',
+                sub: 'every meeting video held in this Filter, by where it is hosted; each video once',
                 pill: false,
                 drill: openReasons('videos'),
                 failTitle: 'Videos whose caption fetch failed — tap to see why',
@@ -1841,6 +1852,18 @@ export default function BatchJobStatusPage() {
                 drill: openReasons('transcripts'),
                 failTitle: 'Videos with no usable transcript — tap to see why',
                 inRunAll: true,
+              },
+              {
+                // #3493: counted, not launched here. The Gemini audio pass is a paid run
+                // that starts only on the owner's yes, so this row has no Run button.
+                n: 2,
+                stage: 'transcripts_diarized',
+                unit: 'videos',
+                sub: 'transcripts with speaker turns (who spoke, and in what role) from the Gemini audio pass ÷ transcripts in this Filter',
+                pill: false,
+                drill: null,
+                failTitle: '',
+                inRunAll: false,
               },
               {
                 n: 3,
@@ -2306,10 +2329,10 @@ export default function BatchJobStatusPage() {
                               countOnly(st.stage, b.entity) ? (
                                 <span
                                   key={b.entity}
-                                  title={`${(st.stage === 'discover' ? entityLabel : sourceLabel)[b.entity] ?? b.entity}: ${formatCompactNumber(b.done)}`}
+                                  title={`${breakdownLabel(st.stage)[b.entity] ?? b.entity}: ${formatCompactNumber(b.done)}`}
                                 >
                                   <span className="font-medium text-slate-600">
-                                    {(st.stage === 'discover' ? entityLabel : sourceLabel)[b.entity] ?? b.entity}
+                                    {breakdownLabel(st.stage)[b.entity] ?? b.entity}
                                   </span>{' '}
                                   <span className="tabular-nums text-slate-400">{formatCompactNumber(b.done)}</span>
                                 </span>
@@ -2384,7 +2407,7 @@ export default function BatchJobStatusPage() {
                             {stopping ? 'Stopping…' : '■ Stop'}
                           </button>
                         ) : null}
-                        {ls?.enabled && !stopStep ? (
+                        {ls?.enabled && !stopStep && stageStep[st.stage] ? (
                           <button
                             type="button"
                             disabled={

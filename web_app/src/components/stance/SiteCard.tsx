@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from 'react'
 import { OSM_COPYRIGHT_URL, OSM_GEOCODING_CREDIT, SITE_STYLE, type MapSite } from './siteMarkers'
-import { APPROXIMATE_LINE, capacityLines, countyLine, isApproximate, sourcesLine, statusLine } from './siteDetails'
+import { APPROXIMATE_LINE, addressCreditLine, capacityLines, countyLine, isApproximate, siteAddressLine, sourcesLine, statusLine } from './siteDetails'
 import { googleDirectionsUrl, googleSatelliteUrl } from './siteLinks'
 // #2599: the card's white background, border and shadow (qcard--card) live here; never rely on a quote card loading first.
 import './QuoteCard.css'
@@ -98,9 +98,13 @@ export default function SiteCard({ sites, onClose, aboveOpen = false, openSeq = 
             const line = [s.operator, statusText ?? status, s.city, county].filter(Boolean).join(' · ')
             const capacity = capacityLines(s.capacityMwPlanned, s.capacityMwOperational).join(' · ')
             const reported = sourcesLine(s.sourceCount)
+            // #3482: the street address under the name; a looked-up one reads "Near ..." and carries its credit.
+            const address = siteAddressLine(s.address, s.addressApproximate)
+            const addressCredit = s.addressApproximate ? addressCreditLine(s.addressSource) : null
             return (
               <li key={s.id} data-site-row={s.id} style={{ margin: '0 0 8px' }}>
                 <strong>{s.name}</strong>
+                {address && <div data-site-address="">{address}</div>}
                 {line && <div>{line}</div>}
                 {capacity && <div data-site-capacity="">{capacity}</div>}
                 {isApproximate(s.coordinatePrecision) && <div data-site-approximate="">{APPROXIMATE_LINE}</div>}
@@ -118,6 +122,7 @@ export default function SiteCard({ sites, onClose, aboveOpen = false, openSeq = 
                     {s.sourceName ? `Source: ${s.sourceName}` : 'Source'}
                   </a>
                 )}
+                {addressCredit && <div className="stance-note" style={{ margin: 0 }} data-address-credit="">{addressCredit}</div>}
                 {sites.length === 1 && <FromAbove key={`${s.id}-${openSeq}`} site={s} initiallyOpen={aboveOpen} />}
               </li>
             )

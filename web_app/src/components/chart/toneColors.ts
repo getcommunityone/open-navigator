@@ -3,8 +3,8 @@
  * (#1409). Mirrors the `.sc-tone-*` rules in stance/storyCharts.css; both read the same CSS variables.
  */
 export const TONE_COLOR: Record<string, string> = {
-  approved: 'var(--violet)',
-  for: 'var(--violet)',
+  approved: 'var(--for, #15803D)', // the map's green, as "Spoke for" (#3566)
+  for: 'var(--for, #15803D)',
   denied: 'var(--magenta)', // the map's red, as "Spoke against" (#1674)
   against: 'var(--magenta)',
   tabled: 'var(--ink-3)',

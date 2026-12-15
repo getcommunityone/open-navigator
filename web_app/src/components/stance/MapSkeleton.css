@@ -18,6 +18,45 @@
 .map-skeleton.is-stuck::after {
   content: none;
 }
+.map-skeleton.has-outline {
+  background: #faf9f7;
+}
+.map-skeleton-shapes {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+/* The plain no-data colour, breathing gently; the readings shade it when they arrive. */
+.map-skeleton-shapes path {
+  fill: #e7e5e4;
+  stroke: #fff;
+  stroke-width: 0.6;
+  vector-effect: non-scaling-stroke;
+  animation: map-skeleton-breathe 1.8s ease-in-out infinite;
+}
+.map-skeleton.has-outline::after {
+  content: none;
+}
+.map-skeleton-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 12px;
+  margin: 0;
+  text-align: center;
+  color: #57534e;
+  font-size: 14px;
+}
+.map-skeleton.has-outline .map-skeleton-msg {
+  inset: auto 0 12px 0;
+  background: rgba(250, 249, 247, 0.9);
+}
+@keyframes map-skeleton-breathe {
+  50% {
+    opacity: 0.55;
+  }
+}
 .map-skeleton-msg {
   position: absolute;
   inset: 0;
@@ -68,6 +107,9 @@
   opacity: 1;
 }
 @media (prefers-reduced-motion: reduce) {
+  .map-skeleton-shapes path {
+    animation: none;
+  }
   .map-skeleton::after,
   .map-fade-in {
     animation: none;

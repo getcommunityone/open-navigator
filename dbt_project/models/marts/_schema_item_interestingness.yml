@@ -39,11 +39,37 @@ models:
         description: "FK -> event_meeting.event_meeting_id (the analysis/meeting)."
         data_type: integer
       - name: jurisdiction_id
-        description: "Resolved jurisdiction id (name+state match to jurisdictions); NULL when unresolved (~17%)."
+        description: >
+          The decision's government, taken from its meeting first (#3472, int_civic__decision_place):
+          (1) meeting_video_jurisdiction for the meeting's video, (2) event_meeting.jurisdiction when it
+          is a valid jurisdictions id, (3) a name match on the meeting's and decision's free-text labels.
+          The most specific government wins: a county never replaces a city, town or school district in
+          it (unless the body that met is a county body), and a name match never falls back to a county.
+          NULL when nothing resolves: 132 of 12,532 (1.05%, 2026-12-13) on the local warehouse (was 7,158 of 11,520, 62%, with the name match alone). Those meetings
+          are listed in decision_place_review; assert_item_interestingness_jurisdiction_unmatched_share
+          fails above 5%.
         data_type: text
+        tests:
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+              config:
+                severity: warn
+      - name: jurisdiction_source
+        description: >
+          Where jurisdiction_id came from: meeting_video (the recording's government), meeting
+          (event_meeting.jurisdiction id), name_match (free-text label: geoid suffix or place name), or
+          NULL when unresolved.
+        data_type: text
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['meeting_video', 'meeting', 'name_match']
       - name: jurisdiction_name
         data_type: text
       - name: state_code
+        description: "State of the resolved government (#3472); else the decision's own state_code, then its meeting's."
         data_type: text
       - name: state
         data_type: text

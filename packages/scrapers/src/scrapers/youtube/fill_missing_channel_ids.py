@@ -33,11 +33,11 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from core_lib.http import USER_AGENT  # the one open-navigator identity (#3561)
 from loguru import logger
 
 BATCH = 50
 API_URL = "https://www.googleapis.com/youtube/v3/videos"
-USER_AGENT = "open-navigator (civic meeting catalog; +https://www.communityone.com)"
 
 SELECT_SQL = """
     SELECT DISTINCT y.video_id

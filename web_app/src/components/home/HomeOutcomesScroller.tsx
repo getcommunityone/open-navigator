@@ -9,7 +9,8 @@ import { ballotCardLine, newsCardLine, locationKind, locationCardLine } from '..
 import { useTopicUpcoming } from '../../hooks/useTopicUpcoming'
 import { useTopicOutcomes } from '../../hooks/useTopicOutcomes'
 import { upcomingCardLine } from '../../utils/topicUpcoming'
-import { outcomeCardHref, rowIsLink, pastBills, pastMeasures, upcomingMeasures, type OutcomeCard } from '../../utils/homeOutcomes'
+import { outcomeCardHref, rowIsLink, pastBills, pastMeasures, upcomingMeasures, kpiRowReading, NOT_TRACKED, type OutcomeCard } from '../../utils/homeOutcomes'
+import { CalendarClock, Cctv, Building2, Gavel, Newspaper, ScrollText, Vote, type LucideIcon } from 'lucide-react'
 import { HOME_CARD_QUERY } from '../../utils/homeWindow'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import { useHoverPlace } from './homePlaceHover'
@@ -49,8 +50,8 @@ function useShowLocations() {
     )
 }
 
-/** #2633: a card whose source was never built for the topic says so; it never prints 0, which would read as a fact. */
-export const NOT_TRACKED = 'Not tracked for this topic yet.'
+// #2633: a card whose source was never built for the topic says so (the words live with the row readings, #3497).
+export { NOT_TRACKED }
 
 /**
  * The home page's strip from the story to what happens next (#1302): Coming up first (where a reader can still act), then
@@ -173,6 +174,8 @@ function useHomeKpiCards({ topic, subject, stateCode: pageState, city: pageCity,
       eyebrow: 'State bills passed \u00b7 failed',
       value: billsDone.value,
       display: billsDone.display ?? undefined,
+      passed: billsDone.passed,
+      failed: billsDone.failed,
       line: outcomes.isPending
         ? 'Loading\u2026'
         : outcomes.isError
@@ -211,6 +214,8 @@ function useHomeKpiCards({ topic, subject, stateCode: pageState, city: pageCity,
       eyebrow: 'Past ballot measures',
       value: !stateCode || ballot.isPending || ballot.isError || !ballot.data?.available ? null : ballotDone.value,
       display: !stateCode || ballot.isPending || ballot.isError || !ballot.data?.available ? undefined : (ballotDone.display ?? undefined),
+      passed: ballotDone.passed,
+      failed: ballotDone.failed,
       line: !stateCode
         ? 'Statewide measures are by state. Pick a state to see them.'
         : ballot.isPending
@@ -334,15 +339,31 @@ export default function HomeOutcomesScroller(props: Props) {
  * (#2484, owner: the strip under the map is much harder to see than the card on the right). Same reads, same loading,
  * empty and error words as the strip; each row opens its screen of the story at the same place.
  */
+/** #3481: one subtle icon per row, in the rows' own grey. */
+const ROW_ICONS: Record<string, LucideIcon> = {
+  upcoming: CalendarClock,
+  votes: Gavel,
+  bills: ScrollText,
+  'bills-past': ScrollText,
+  ballot: Vote,
+  'ballot-past': Vote,
+  news: Newspaper,
+  locations: Building2,
+}
+
 export function HomeKpiRows(props: Props) {
   const { next, past, failed, retryFailed, scope, label } = useHomeKpiCards(props)
   const showLocations = useShowLocations()
   const renderRow = (c: OutcomeCard) => {
+    // #3481: an icon, the number and the phrase it starts ("36 votes"); the full sentence stays in the row's tooltip.
+    const reading = kpiRowReading(c)
+    const Icon = c.key === 'locations' && c.eyebrow === 'Cameras' ? Cctv : (ROW_ICONS[c.key] ?? ScrollText)
     const body = (
       <>
-        <span className="home-kpi-num" aria-busy={c.value == null || undefined}>{c.value == null ? '\u2014' : (c.display ?? fmt(c.value))}</span>
+        <Icon aria-hidden="true" className="home-kpi-icon" strokeWidth={1.75} />
+        <span className="home-kpi-num" aria-busy={c.value == null || undefined}>{reading.num}</span>
         <span className="home-kpi-text">
-          <span className="home-kpi-eyebrow">{c.eyebrow}</span>
+          <span className="home-kpi-eyebrow">{reading.label}</span>
         </span>
       </>
     )
@@ -350,32 +371,37 @@ export function HomeKpiRows(props: Props) {
     // #2594: the sites row switches the map beside it to its locations layer (no page change); a 0 or "—" row is plain text.
     if (rowIsLink(c) && c.screen === 'locations')
       return (
-        <button key={c.key} type="button" className="home-kpi-row home-kpi-btn" title={c.line} onClick={() => showLocations(locationKind(props.topic) === 'cameras' ? 'cameras' : 'sites')}>
+        <button key={c.key} type="button" className="home-kpi-row home-kpi-btn" data-kpi-eyebrow={c.eyebrow} title={c.line} onClick={() => showLocations(locationKind(props.topic) === 'cameras' ? 'cameras' : 'sites')}>
           {body}
         </button>
       )
     return href ? (
-      <Link key={c.key} to={href} className="home-kpi-row" title={c.line}>
+      <Link key={c.key} to={href} className="home-kpi-row" data-kpi-eyebrow={c.eyebrow} title={c.line}>
         {body}
       </Link>
     ) : (
-      <div key={c.key} className="home-kpi-row is-plain" title={c.line}>
+      <div key={c.key} className="home-kpi-row is-plain" data-kpi-eyebrow={c.eyebrow} title={c.line}>
         {body}
       </div>
     )
   }
   return (
     <div className={`home-kpi-rows${props.layout === 'grid' ? ' is-grid' : ''}`} data-home-kpis="" aria-label={`So far and what happens next, ${label}`}>
-      {/* #3316: what already happened first (directly under the meeting counts), then only what is still ahead. */}
-      <p className="home-kpi-whose" data-kpi-group="past" data-kpi-whose="">
-        So far · {label}
-      </p>
-      {past.map(renderRow)}
+      {/* #3316: what already happened first (directly under the meeting counts), then only what is still ahead. #3497: in the
+          left column (grid) the two groups sit side by side, So far on the left, each under its own heading. */}
+      <div className="home-kpi-group" data-kpi-group-col="past">
+        <p className="home-kpi-whose" data-kpi-group="past" data-kpi-whose="">
+          So far · {label}
+        </p>
+        {past.map(renderRow)}
+      </div>
       {/* #3068: the rows are the place the heading names: the state (or nation) at rest, the pointed-at county or state otherwise. */}
-      <p className="home-kpi-whose" data-kpi-group="next" data-kpi-whose="">
-        What happens next · {label}
-      </p>
-      {next.map(renderRow)}
+      <div className="home-kpi-group" data-kpi-group-col="next">
+        <p className="home-kpi-whose" data-kpi-group="next" data-kpi-whose="">
+          What happens next · {label}
+        </p>
+        {next.map(renderRow)}
+      </div>
       {failed && (
         <button type="button" className="home-kpi-retry" onClick={retryFailed}>
           Some could not be loaded. Try again

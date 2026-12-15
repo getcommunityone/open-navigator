@@ -12,10 +12,11 @@ from datetime import date, timedelta
 from typing import Any
 
 import httpx
+from core_lib.http import USER_AGENT  # the one open-navigator identity (#3561)
 from loguru import logger
 
 API_BASE = "https://api.usaspending.gov/api/v2"
-USER_AGENT = "open-navigator"
+
 ASSISTANCE_TYPES = ["02", "03", "04", "05"]  # block, formula, project, cooperative agreement
 PAGE_SIZE = 100
 MAX_ROWS_PER_WINDOW = 4000  # split a window rather than page very deep

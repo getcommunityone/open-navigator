@@ -29,6 +29,7 @@ from collections.abc import Callable, Iterable, Sequence
 from typing import Any
 
 from loguru import logger
+from core_lib.http import USER_AGENT as SHARED_USER_AGENT
 
 YOUTUBE_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
 
@@ -48,7 +49,7 @@ PENDING_SQL = """
 
 
 def _get_json(url: str) -> Any:
-    req = urllib.request.Request(url, headers={"User-Agent": "open-navigator"})
+    req = urllib.request.Request(url, headers={"User-Agent": SHARED_USER_AGENT})
     with urllib.request.urlopen(req, timeout=120) as r:
         return json.load(r)
 

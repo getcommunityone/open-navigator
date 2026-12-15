@@ -228,6 +228,13 @@ seeds:
           CivicSearch theme id(s) this curated topic replaces, pipe-delimited when it
           merges several themes (e.g. '110|97|109'). Empty for topics with no CivicSearch
           counterpart. Lets old theme links and pages redirect to the curated topic (#1850).
+      - name: problem_statement
+        description: >
+          Step 1 of a frame (frame-analysis.md, #3595): the topic as one neutral problem statement both sides would
+          accept, in plain words, with no facts or numbers. Written by hand for the active topics only
+          (topic_activation.csv); null for the rest. Served on public.topic_question and by
+          /api/topics/{topic}/question-readings. Adding the column needed
+          ALTER TABLE seeds.curated_topics ADD COLUMN IF NOT EXISTS problem_statement text before dbt seed.
 
   - name: curated_policy_questions
     description: >

@@ -1,0 +1,407 @@
+import { Fragment } from 'react'
+import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
+import { fetchEdition, fetchEditionList } from '../api/editions'
+import type { EditionDetail, EditionLine, EditionSectionKey, EditionSummary } from '../api/editions'
+import { highlightSnippet } from '../lib/highlight'
+import { useDocumentTitle } from '../utils/useDocumentTitle'
+
+/**
+ * "This week in <place>" (#3514; design: web_docs/docs/development/weekly-edition-design.md).
+ *
+ *   /this-week/:jurisdictionId              the latest edition
+ *   /this-week/:jurisdictionId/:weekStart   one week, with previous and next links and the archive
+ *   /this-week?state=&city=                 the header's saved place (it has no id): resolved, then redirected
+ *
+ * Reads GET /api/editions and GET /api/editions/{jurisdiction_id}/{week_start}. Every line is copied from a record and
+ * links to it; a missing piece is said to be missing ("No agenda posted yet"), never filled in. The page title names
+ * the place and the week (web_app/CLAUDE.md, scope label matches the filter). Topic lines are plain counts ("came up in
+ * 2 meetings"), never trends (CLAUDE.md, Trends Are Shares).
+ *
+ * Not every week has an edition (#3518): before the launch week only weeks with a recorded meeting do, so previous and
+ * next name the week they go to when it isn't the adjacent one. An edition lists its 10 most-discussed topics and says
+ * how many there were in all (topic_count).
+ */
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+
+function parseIsoDate(iso: string): Date {
+  const [y, m, d] = iso.split('-').map(Number)
+  return new Date(Date.UTC(y!, (m ?? 1) - 1, d ?? 1))
+}
+
+/** "7–13 December 2026"; "30 November – 6 December 2026"; "29 December 2025 – 4 January 2026". */
+export function weekLabel(weekStart: string): string {
+  const a = parseIsoDate(weekStart)
+  const b = new Date(a.getTime() + 6 * 86400000)
+  const [ad, am, ay] = [a.getUTCDate(), a.getUTCMonth(), a.getUTCFullYear()]
+  const [bd, bm, by] = [b.getUTCDate(), b.getUTCMonth(), b.getUTCFullYear()]
+  if (ay !== by) return `${ad} ${MONTHS[am]} ${ay} – ${bd} ${MONTHS[bm]} ${by}`
+  if (am !== bm) return `${ad} ${MONTHS[am]} – ${bd} ${MONTHS[bm]} ${by}`
+  return `${ad}–${bd} ${MONTHS[am]} ${ay}`
+}
+
+/** "3 December 2026" */
+export function dayLabel(iso: string | null | undefined): string | null {
+  if (!iso) return null
+  const d = parseIsoDate(iso)
+  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`
+}
+
+/**
+ * The text of a previous or next link: "← Previous week" when it goes to the adjacent week, otherwise the week it goes
+ * to ("← Previous edition: 14–20 September 2026"), because weeks with no edition are skipped (#3518).
+ */
+export function otherWeekLabel(current: string, target: string, direction: 'previous' | 'next'): string {
+  const days = Math.abs(parseIsoDate(target).getTime() - parseIsoDate(current).getTime()) / 86400000
+  if (direction === 'previous') return days === 7 ? '← Previous week' : `← Previous edition: ${weekLabel(target)}`
+  return days === 7 ? 'Next week →' : `Next edition: ${weekLabel(target)} →`
+}
+
+function plural(n: number, one: string, many = `${one}s`): string {
+  return `${n.toLocaleString()} ${n === 1 ? one : many}`
+}
+
+/** The record's link, at the moment in the recording when we have it (YouTube links take ?t=). */
+export function lineHref(line: Pick<EditionLine, 'source_url' | 'start_seconds'>): string {
+  const t = line.start_seconds
+  if (t == null || t <= 0) return line.source_url
+  if (!/youtube\.com\/watch|youtu\.be\//.test(line.source_url)) return line.source_url
+  return `${line.source_url}${line.source_url.includes('?') ? '&' : '?'}t=${t}`
+}
+
+/** Lines in display order, grouped by the government each came from (a county roll-up names each one). */
+export function groupByGovernment(lines: EditionLine[]): { id: string; name: string; lines: EditionLine[] }[] {
+  const groups: { id: string; name: string; lines: EditionLine[] }[] = []
+  const index = new Map<string, EditionLine[]>()
+  for (const line of [...lines].sort((x, y) => x.rank_in_section - y.rank_in_section)) {
+    let bucket = index.get(line.from_jurisdiction_id)
+    if (!bucket) {
+      bucket = []
+      index.set(line.from_jurisdiction_id, bucket)
+      groups.push({ id: line.from_jurisdiction_id, name: line.from_name ?? line.from_jurisdiction_id, lines: bucket })
+    }
+    bucket.push(line)
+  }
+  return groups
+}
+
+function DecisionLine({ line }: { line: EditionLine }) {
+  const votes =
+    line.votes_yes != null || line.votes_no != null ? `Yes ${line.votes_yes ?? '—'} · No ${line.votes_no ?? '—'}` : null
+  return (
+    <li className="py-3">
+      <a href={lineHref(line)} target="_blank" rel="noopener noreferrer" className="font-semibold text-gray-900 hover:underline">
+        {line.title ?? 'Decision'}
+      </a>
+      {line.summary && <p className="mt-1 text-sm text-gray-700">{line.summary}</p>}
+      <p className="mt-1 text-xs text-gray-500">
+        {[line.body_name, line.outcome, votes, dayLabel(line.occurred_on)].filter(Boolean).join(' · ')}
+      </p>
+    </li>
+  )
+}
+
+function MeetingLine({ line }: { line: EditionLine }) {
+  const decisions =
+    line.decision_count == null ? 'Still being analysed' : plural(line.decision_count, 'decision')
+  return (
+    <li className="py-3">
+      <a href={lineHref(line)} target="_blank" rel="noopener noreferrer" className="font-semibold text-gray-900 hover:underline">
+        {line.title ?? 'Meeting recording'}
+      </a>
+      <p className="mt-1 text-xs text-gray-500">{[dayLabel(line.occurred_on), 'Recording', decisions].filter(Boolean).join(' · ')}</p>
+    </li>
+  )
+}
+
+function TopicLine({ line }: { line: EditionLine }) {
+  return (
+    <li className="py-3">
+      <p className="text-gray-900">
+        <span className="font-semibold">{line.title}</span> came up in {plural(line.meeting_count ?? 1, 'meeting')}
+      </p>
+      {line.summary && <p className="mt-1 text-sm text-gray-700">{highlightSnippet(line.summary)}</p>}
+      <a href={lineHref(line)} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-xs font-medium text-[#1d6b5f] hover:underline">
+        Hear it in the meeting
+      </a>
+    </li>
+  )
+}
+
+function UpcomingLine({ line }: { line: EditionLine }) {
+  return (
+    <li className="py-3">
+      <a href={line.source_url} target="_blank" rel="noopener noreferrer" className="font-semibold text-gray-900 hover:underline">
+        {line.title ?? 'Agenda item'}
+      </a>
+      {line.summary && <p className="mt-1 text-sm text-gray-700">{highlightSnippet(line.summary)}</p>}
+      <p className="mt-1 text-xs text-gray-500">{[dayLabel(line.occurred_on), line.body_name, 'Agenda'].filter(Boolean).join(' · ')}</p>
+    </li>
+  )
+}
+
+function Line({ line }: { line: EditionLine }) {
+  if (line.source_kind === 'decision') return <DecisionLine line={line} />
+  if (line.source_kind === 'meeting') return <MeetingLine line={line} />
+  if (line.source_kind === 'topic') return <TopicLine line={line} />
+  return <UpcomingLine line={line} />
+}
+
+function Section({
+  title,
+  lines,
+  rollup,
+  empty,
+  testId,
+  note = null,
+}: {
+  title: string
+  lines: EditionLine[]
+  rollup: boolean
+  empty: string | null
+  testId: string
+  note?: string | null
+}) {
+  if (lines.length === 0 && empty == null) return null
+  return (
+    <section className="mb-6 rounded-lg border border-gray-200 bg-white p-5" data-testid={testId}>
+      <h2 className="mb-2 text-xl font-bold text-gray-900">{title}</h2>
+      {note && lines.length > 0 && (
+        <p className="mb-1 text-sm text-gray-600" data-testid={`${testId}-note`}>
+          {note}
+        </p>
+      )}
+      {lines.length === 0 ? (
+        <p className="text-sm text-gray-600">{empty}</p>
+      ) : rollup ? (
+        groupByGovernment(lines).map((g) => (
+          <Fragment key={g.id}>
+            <h3 className="mt-3 text-sm font-semibold text-gray-700" data-testid="government">
+              {g.name}
+            </h3>
+            <ul className="divide-y divide-gray-100">
+              {g.lines.map((l) => (
+                <Line key={l.weekly_edition_item_id} line={l} />
+              ))}
+            </ul>
+          </Fragment>
+        ))
+      ) : (
+        <ul className="divide-y divide-gray-100">
+          {lines.map((l) => (
+            <Line key={l.weekly_edition_item_id} line={l} />
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+function Archive({ jurisdictionId, editions, current }: { jurisdictionId: string; editions: EditionSummary[]; current: string }) {
+  if (editions.length === 0) return null
+  const years: { year: string; weeks: EditionSummary[] }[] = []
+  for (const e of editions) {
+    const y = e.week_start.slice(0, 4)
+    const last = years[years.length - 1]
+    if (last && last.year === y) last.weeks.push(e)
+    else years.push({ year: y, weeks: [e] })
+  }
+  return (
+    <section className="mb-6 rounded-lg border border-gray-200 bg-white p-5" data-testid="archive">
+      <h2 className="mb-2 text-xl font-bold text-gray-900">Archive</h2>
+      {years.map(({ year, weeks }) => (
+        <details key={year} open={year === current.slice(0, 4)} className="mb-2">
+          <summary className="cursor-pointer font-semibold text-gray-700">{year}</summary>
+          <ul className="mt-1 grid gap-1 sm:grid-cols-2">
+            {weeks.map((w) => (
+              <li key={w.week_start} className="text-sm">
+                {w.week_start === current ? (
+                  <span className="font-semibold text-gray-900">{weekLabel(w.week_start)}</span>
+                ) : (
+                  <Link to={`/this-week/${encodeURIComponent(jurisdictionId)}/${w.week_start}`} className="text-[#1d6b5f] hover:underline">
+                    {weekLabel(w.week_start)}
+                  </Link>
+                )}{' '}
+                <span className="text-gray-500">{w.is_quiet ? '· no meetings' : `· ${plural(w.meeting_count, 'meeting')}`}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      ))}
+    </section>
+  )
+}
+
+function Shell({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="min-h-screen page-bg">
+      <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6">{children}</div>
+    </div>
+  )
+}
+
+function Message({ children, testId }: { children: React.ReactNode; testId?: string }) {
+  return (
+    <Shell>
+      <div className="rounded-lg border border-gray-200 bg-white p-10 text-center text-gray-600" data-testid={testId}>
+        {children}
+      </div>
+    </Shell>
+  )
+}
+
+export function EditionView({ edition, archive }: { edition: EditionDetail; archive: EditionSummary[] }) {
+  const id = edition.jurisdiction_id
+  const rollup = edition.edition_kind === 'county_rollup'
+  const label = weekLabel(edition.week_start)
+  const place = edition.display_name
+  const shortPlace = place.split(',')[0] ?? place
+  const s = edition.sections
+  const section = (key: EditionSectionKey) => s[key] ?? []
+  const topicLines = section('topics').length
+  const topicNote =
+    edition.topic_count > topicLines
+      ? `The ${topicLines.toLocaleString()} most-discussed of ${plural(edition.topic_count, 'topic')} that came up.`
+      : null
+
+  return (
+    <Shell>
+      <header className="mb-6">
+        <p className="text-sm font-medium text-gray-500">
+          {rollup ? 'County edition: the county and every place in it' : 'Weekly edition'}
+        </p>
+        <h1 className="text-3xl font-bold text-gray-900">
+          This week in {place} · {label}
+        </h1>
+        {edition.is_quiet ? (
+          <p className="mt-2 text-gray-700" data-testid="quiet">
+            No meetings were recorded in {shortPlace} this week.
+          </p>
+        ) : (
+          <p className="mt-2 text-gray-700" data-testid="counts">
+            {plural(edition.meeting_count, 'meeting')} recorded · {plural(edition.decision_count, 'decision')} found
+          </p>
+        )}
+        {edition.pending_analysis_count > 0 && (
+          <p className="mt-1 text-sm text-gray-600">
+            {edition.pending_analysis_count === 1
+              ? '1 meeting is still being analysed'
+              : `${edition.pending_analysis_count.toLocaleString()} meetings are still being analysed`}
+          </p>
+        )}
+        <nav className="mt-3 flex flex-wrap gap-4 text-sm" aria-label="Other weeks">
+          {edition.previous_week_start ? (
+            <Link to={`/this-week/${encodeURIComponent(id)}/${edition.previous_week_start}`} className="text-[#1d6b5f] hover:underline">
+              {otherWeekLabel(edition.week_start, edition.previous_week_start, 'previous')}
+            </Link>
+          ) : null}
+          {edition.next_week_start ? (
+            <Link to={`/this-week/${encodeURIComponent(id)}/${edition.next_week_start}`} className="text-[#1d6b5f] hover:underline">
+              {otherWeekLabel(edition.week_start, edition.next_week_start, 'next')}
+            </Link>
+          ) : null}
+          <Link to={`/jurisdiction/${encodeURIComponent(id)}/meetings`} className="text-gray-600 hover:underline">
+            {shortPlace} meetings and documents
+          </Link>
+        </nav>
+      </header>
+
+      {edition.is_quiet ? (
+        <>
+          <Section title="Coming up next week" lines={section('next_week')} rollup={rollup} empty="No agenda posted yet." testId="next_week" />
+          <Section title="Analysed since last week" lines={section('analysed_since')} rollup={rollup} empty={null} testId="analysed_since" />
+          {edition.last_meeting_week_start && (
+            <p className="mb-6 text-sm" data-testid="last-meeting-week">
+              <Link to={`/this-week/${encodeURIComponent(id)}/${edition.last_meeting_week_start}`} className="text-[#1d6b5f] hover:underline">
+                The last week with meetings: {weekLabel(edition.last_meeting_week_start)}
+              </Link>
+            </p>
+          )}
+        </>
+      ) : (
+        <>
+          <Section title="Decisions made" lines={section('decisions')} rollup={rollup} empty="No decisions found in this week's analysed meetings." testId="decisions" />
+          <Section title="Meetings held" lines={section('meetings')} rollup={rollup} empty="No recording link for this week's meetings." testId="meetings" />
+          <Section title="What came up" lines={section('topics')} rollup={rollup} empty="No topics found in this week's meetings." testId="topics" note={topicNote} />
+          <Section title="Coming up next week" lines={section('next_week')} rollup={rollup} empty="No agenda posted yet." testId="next_week" />
+          <Section title="Analysed since last week" lines={section('analysed_since')} rollup={rollup} empty={null} testId="analysed_since" />
+        </>
+      )}
+
+      <Archive jurisdictionId={id} editions={archive} current={edition.week_start} />
+    </Shell>
+  )
+}
+
+function ResolveSavedPlace() {
+  const [params] = useSearchParams()
+  const state = (params.get('state') ?? '').trim().toUpperCase()
+  const city = (params.get('city') ?? '').trim()
+  const ok = state.length === 2 && city.length > 0
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ['editions', 'resolve', state, city],
+    queryFn: () => fetchEditionList({ state, city }),
+    enabled: ok,
+  })
+  useDocumentTitle(ok ? `This week in ${city}, ${state}` : 'This week')
+  if (!ok) return <Message testId="empty">Pick a place to see its weekly edition.</Message>
+  if (isLoading) return <Message>Loading…</Message>
+  if (isError) return <Message>We couldn't load this place's editions. Please try again.</Message>
+  if (data?.jurisdiction_id) return <Navigate to={`/this-week/${encodeURIComponent(data.jurisdiction_id)}`} replace />
+  return (
+    <Message testId="empty">
+      No weekly edition for {city}, {state} yet: {data?.reason ?? 'no editions yet for this place'}.
+    </Message>
+  )
+}
+
+/** The title names the place and the week shown (web_app/CLAUDE.md: the label matches the scope). */
+export function editionTitle(place: string | null | undefined, weekStart: string | null | undefined): string {
+  if (!place) return 'This week'
+  return weekStart ? `This week in ${place} · ${weekLabel(weekStart)}` : `This week in ${place}`
+}
+
+function PlaceEditions({ jurisdictionId, weekStart }: { jurisdictionId: string; weekStart?: string }) {
+  const list = useQuery({
+    queryKey: ['editions', 'list', jurisdictionId],
+    queryFn: () => fetchEditionList({ jurisdictionId }),
+  })
+  const week = weekStart ?? list.data?.editions[0]?.week_start
+  const edition = useQuery({
+    queryKey: ['editions', 'edition', jurisdictionId, week],
+    queryFn: () => fetchEdition(jurisdictionId, week!),
+    enabled: Boolean(week),
+  })
+  const listName = list.data?.display_name
+  useDocumentTitle(
+    edition.data ? editionTitle(edition.data.display_name, edition.data.week_start) : editionTitle(listName, weekStart),
+  )
+
+  if (list.isError || edition.isError) return <Message>We couldn't load this edition. Please try again.</Message>
+  if (list.isLoading || (week && edition.isLoading)) return <Message>Loading…</Message>
+  if (list.data && list.data.editions.length === 0) {
+    return (
+      <Message testId="empty">
+        No weekly edition for {listName ?? jurisdictionId} yet: {list.data.reason ?? 'no editions yet for this place'}.
+      </Message>
+    )
+  }
+  if (edition.data === null) {
+    return (
+      <Message testId="no-week">
+        No edition for {listName ?? jurisdictionId} in the week of {weekStart ? weekLabel(weekStart) : 'that date'}.{' '}
+        <Link to={`/this-week/${encodeURIComponent(jurisdictionId)}`} className="text-[#1d6b5f] hover:underline">
+          See the latest edition
+        </Link>
+      </Message>
+    )
+  }
+  if (!edition.data) return <Message>Loading…</Message>
+  return <EditionView edition={edition.data} archive={list.data?.editions ?? []} />
+}
+
+export default function ThisWeek() {
+  const { jurisdictionId, weekStart } = useParams<{ jurisdictionId?: string; weekStart?: string }>()
+  return jurisdictionId ? <PlaceEditions jurisdictionId={jurisdictionId} weekStart={weekStart} /> : <ResolveSavedPlace />
+}

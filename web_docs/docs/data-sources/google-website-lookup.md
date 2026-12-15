@@ -104,3 +104,8 @@ session, with no API calls; the owner can overrule on the page.
   **Not official** buttons on rows that passed the checks. The owner's click sets `reviewed_by = 'owner'` and wins over
   Claude's verdict (`POST /api/admin/website-lookup/answers/{answer_id}/review`).
 - Only `review_verdict = 'official'` feeds the website match (#2770); `verified` alone no longer does.
+
+## Meeting lookup
+
+The same paste-from-Google loop finds the meetings worth reading for each state and question. See
+[Meeting lookup from a Google paste](../development/meeting-lookup-paste.md) (#3422).

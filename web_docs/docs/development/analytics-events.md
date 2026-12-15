@@ -52,6 +52,7 @@ text message), `voice_script` (a script to read or leave as a voicemail), `copy`
 | `add_to_home_screen` | n/a | Adding the site to a phone (the browser's `appinstalled` event). | none |
 | `add_ai_assistant` | — | Copying the steps to add the MCP server to an AI assistant (#2307). Shown only once the hosted address is live. | `method` (the app: `claude`, `chatgpt`, `claude_code`, `codex`, `other`) |
 | `sign_up` | n/a | A reader signs in for the first time, creating an account (#2595). The API's OAuth callback says so in its redirect (`auth=sign_up`), and the app sends the event once, then removes the parameter. | `method` (the sign-in provider, such as `google`) |
+| `subscribe` | n/a | A signed-in reader follows a place, a local leader or a topic (#3569). Fired only after the API confirms a new follow (its answer says `created: true`), never on the click and never for a follow that was already there. One key event for every kind of subscription; later kinds (`topic_alert`, `place_alert`, `weekly_email`, `meeting_reminder`) reuse it with their own `content_type`. Check it against `public.follow_daily_count` ([Follows and subscriptions](./follows-and-subscriptions.md)). | `content_type` (`place`, `leader`, `topic`), `item_id` (the place's `jurisdiction_id` or topic slug; an official's id has a `/` and is dropped by `cleanParams`), `state_code` |
 | `send_text` | n/a | Every text message sent from an action, whatever it was about. `content_type` says what was sent (the meeting kind, such as `local_gov_meeting`, or `representative`, `shelter`, `health_center`). | `content_type`, `topic`, `state_code` |
 | `donation_completed` | n/a | A donation made through Every.org after an action (#2348). Sent by the server from Every.org's webhook, through the Measurement Protocol, on the session whose action prompted it. Needs `GA_MEASUREMENT_API_SECRET`. | `value`, `currency`, `content_type` (the action event), `method` (`communityone` or `nonprofit`), `topic`, `state_code` |
 
@@ -63,7 +64,7 @@ The meeting actions fire now: Add to calendar and Send to someone on every upcom
 Contact your officials fires `call_representative`, `email_representative` and `share_representative` (#2360). Shelters come with the rest of #2305, health centers with #2306, and conferences with their list.
 Funnel step 3 is `select_content` with `content_type=action_open` and `item_id` = the action family (`meeting`, `representative`).
 
-The kind is picked by `meetingConversion(kind, isShelter)` in `analytics.ts`. In all, 25 key events (the 24 actions and `donation_completed`), under GA4's limit
+The kind is picked by `meetingConversion(kind, isShelter)` in `analytics.ts`. In all, 26 key events (the 25 actions, `subscribe` among them, and `donation_completed`), under GA4's limit
 of 30 per property; a new kind of meeting adds two.
 
 ### Engagement (not conversions)

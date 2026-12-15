@@ -180,6 +180,24 @@ def test_required_query_failure_is_503(get):
     assert get(conn, "short-term-rentals").status_code == 503
 
 
+def test_curated_topic_sends_its_phrases(get):
+    """#1776: a curated topic's phrases come with the counts (JSONB arrives as text), so the caption can say what counts."""
+    topic = [{"topic_id": 100010, "query_id": "traffic-safety", "keyword_stats": '["traffic safety", "speed limit"]', "source": "curated"}]
+    d = get(topic_conn(routes={"FROM civicsearch_topic": topic}), "traffic-safety").json()
+    assert d["phrases"] == ["traffic safety", "speed limit"]
+
+
+def test_phrases_null_for_non_curated_and_data_centers(get):
+    theme = [{"topic_id": 7, "query_id": "budget", "keyword_stats": '["budget hearing"]', "source": "civicsearch"}]
+    assert get(topic_conn(routes={"FROM civicsearch_topic": theme}), "budget").json()["phrases"] is None
+    # An older row without the columns, and a curated topic with no phrases, send null, never [].
+    assert get(topic_conn(), "short-term-rentals").json()["phrases"] is None
+    empty = [{"topic_id": 100003, "query_id": "short-term-rentals", "keyword_stats": "[]", "source": "curated"}]
+    assert get(topic_conn(routes={"FROM civicsearch_topic": empty}), "short-term-rentals").json()["phrases"] is None
+    dc = [{"topic_id": 100001, "query_id": "data-centers", "keyword_stats": '["data center"]', "source": "curated"}]
+    assert get(dc_conn(routes={"FROM civicsearch_topic": dc}), "data-centers").json()["phrases"] is None
+
+
 def dc_conn(**extra) -> _Conn:
     routes = {
         "FROM civicsearch_topic": [{"topic_id": 100001, "query_id": "data-centers"}],

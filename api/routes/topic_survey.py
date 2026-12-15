@@ -44,7 +44,8 @@ _MEASURE_SQL = """
 
 #: $1 measure_id, $2 state_code (or null for every area).
 _AREAS_SQL = """
-    SELECT jurisdiction_id, fips_code, state_code, state, county_name, value_pct, ci_low, ci_high, sample_size
+    SELECT jurisdiction_id, fips_code, state_code, state, county_name, value_pct, ci_low, ci_high, sample_size,
+           pollster, question_text, population, field_start, field_end, favor_label, favor_pct, unsure_pct, poll_url
     FROM survey_area_estimate
     WHERE measure_id = $1::text
       AND ($2::text IS NULL OR state_code = $2::text)
@@ -81,6 +82,17 @@ class SurveyArea(BaseModel):
     ci_low: float | None = None
     ci_high: float | None = None
     sample_size: int | None = None
+    # State opinion polls only (#3444): each state's own poll, because the wording differs by state. value_pct is
+    # then the share opposed. Null for other surveys.
+    pollster: str | None = None
+    question_text: str | None = Field(None, description="The poll's question, word for word as the pollster published it.")
+    population: str | None = Field(None, description="Who was polled (registered voters, likely voters, adults).")
+    field_start: str | None = None
+    field_end: str | None = None
+    favor_label: str | None = Field(None, description="The pollster's word for the favouring answer (Support, Favor).")
+    favor_pct: float | None = None
+    unsure_pct: float | None = None
+    poll_url: str | None = Field(None, description="The pollster's own page or topline the figure was read from.")
 
 
 class TopicSurveyMap(BaseModel):
@@ -120,6 +132,9 @@ def shape_area(r: dict[str, Any]) -> SurveyArea:
         state=r.get("state"), county_name=r.get("county_name"), value_pct=_num(r.get("value_pct")),
         ci_low=_num(r.get("ci_low")), ci_high=_num(r.get("ci_high")),
         sample_size=None if r.get("sample_size") is None else int(r["sample_size"]),
+        pollster=r.get("pollster"), question_text=r.get("question_text"), population=r.get("population"),
+        field_start=_iso(r.get("field_start")), field_end=_iso(r.get("field_end")), favor_label=r.get("favor_label"),
+        favor_pct=_num(r.get("favor_pct")), unsure_pct=_num(r.get("unsure_pct")), poll_url=r.get("poll_url"),
     )
 
 
@@ -150,7 +165,7 @@ async def topic_survey_map(
         except (asyncpg.exceptions.UndefinedTableError, asyncpg.exceptions.UndefinedColumnError) as e:
             logger.warning("topic survey map: survey tables not published yet ({})", e)
             return TopicSurveyMap(topic_slug=key, state_code=state_code, available=False)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             logger.exception("topic survey map failed")
             span.record_exception(exc)
             raise HTTPException(status_code=503, detail="Survey results are unavailable right now.") from exc

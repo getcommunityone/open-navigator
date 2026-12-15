@@ -177,7 +177,10 @@ aliased as (
         )                                                             as source_url,
 
         -- NCSL/Power BI extras: raw keys Election, BallotTypeCombined, TOPICDESCRIPTION.
-        max(value) filter (where norm_key = 'ballottypecombined')     as ballot_label,
+        -- #3320: NCSL's ID is the ballot label ("Proposition 319", "Amendment 4"); BallotTypeCombined is the kind
+        -- (Amendment, Statutory). Exports parsed before #3320 put the label under BallotTypeCombined on most pages,
+        -- so they are re-parsed (*_reparsed-3320.csv) and the newest load per year wins.
+        max(value) filter (where norm_key = 'id')                     as ballot_label,
         max(value) filter (where norm_key = 'topicdescription')       as ncsl_topic,
         max(value) filter (where norm_key = 'election')               as election_kind
 
@@ -259,6 +262,33 @@ derived as (
     from aliased
 ),
 
+batch_year as (
+    -- #3320: an export can cover only some years (the NCSL dashboard now opens on the current year), and bronze keeps
+    -- every load. Each election year is read from the newest load that holds it, so a 2026-only refresh replaces the
+    -- older 2026 rows (renumbered labels included) and leaves earlier years on the full export. Newest = the UTC stamp
+    -- in the CSV file name, else the load time.
+    select
+        coalesce(election_year, '')                                  as year_key,
+        scrape_batch_id,
+        max(coalesce(
+            to_timestamp(substring(source_csv_path from '(\d{8}T\d{6})Z'), 'YYYYMMDD"T"HH24MISS')::timestamp
+                at time zone 'UTC',
+            scraped_at
+        ))                                                           as exported_at,
+        -- a re-parse of the same export carries the same stamp; the later load wins
+        max(scraped_at)                                              as loaded_at
+    from derived
+    group by 1, 2
+),
+
+newest_batch_per_year as (
+    select
+        year_key,
+        (array_agg(scrape_batch_id order by exported_at desc, loaded_at desc, scrape_batch_id))[1] as scrape_batch_id
+    from batch_year
+    group by year_key
+),
+
 final as (
     select
         bronze_id,
@@ -284,6 +314,11 @@ final as (
         scraped_at,
         current_timestamp as dbt_loaded_at
     from derived
+    where exists (
+        select 1 from newest_batch_per_year n
+        where n.year_key = coalesce(derived.election_year, '')
+          and n.scrape_batch_id = derived.scrape_batch_id
+    )
 )
 
 select * from final

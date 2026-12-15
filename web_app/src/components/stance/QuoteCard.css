@@ -659,12 +659,13 @@ div.qcard-media {
   justify-content: space-between;
   gap: 6px;
 }
+/* #3519: a quiet bar, so the quote leads the card. */
 .map-quote-drill {
-  border: 0;
+  border: 1px solid #e2e8f0;
   border-radius: 6px;
   padding: 4px 8px;
-  background: #1e3a5f;
-  color: #fff;
+  background: #f8fafc;
+  color: #1e3a5f;
   font-size: 13px;
   font-weight: 700;
   text-align: left;
@@ -672,7 +673,7 @@ div.qcard-media {
 }
 .map-quote-drill:hover,
 .map-quote-drill:focus-visible {
-  background: #14304f;
+  background: #eef2f7;
   outline: 2px solid #0f766e;
   outline-offset: 1px;
 }
@@ -722,4 +723,120 @@ div.qcard-media {
   font-size: 12.5px;
   line-height: 1.35;
   color: #44403c;
+}
+
+/* #3399: the hovered meeting as an overlay popup beside the pointer (and a bottom sheet on a phone): the quote card, then
+   Summary, Transcript and Watch video as labelled buttons. */
+.map-quote-controls--meeting {
+  position: fixed;
+  /* #3494: wide enough for the card's row layout (its container query at 380px): the still on the left, the place,
+     speaker and quote on the right. A narrow screen caps the width, and the card stacks. */
+  width: 540px;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  gap: 8px;
+  padding: 8px 10px 10px;
+  box-shadow: 0 6px 24px rgba(28, 25, 23, 0.32);
+  z-index: 20;
+}
+/* #3523: no extra space under the drill bar; the popup's gap and the card's padding are enough. */
+.map-quote-controls--meeting .map-meeting-card {
+  margin-top: 0;
+}
+/* #3508: the close button stays pinned in the top-right corner while the popup scrolls, and reads as a button on any
+   background. It's the popup's first child, so it takes its own space back (its height plus the gap) and the first
+   row beside it keeps clear of it on the right: nothing runs under it. */
+.map-quote-controls--meeting .map-quote-close {
+  position: sticky;
+  top: 0;
+  right: auto;
+  align-self: flex-end;
+  flex: none;
+  z-index: 3;
+  width: 28px;
+  height: 28px;
+  margin: 0 -2px -36px 0;
+  border: 1px solid #a8a29e;
+  background: #fff;
+  color: #1c1917;
+  font-size: 15px;
+  line-height: 26px;
+  box-shadow: 0 1px 3px rgba(28, 25, 23, 0.25);
+}
+.map-quote-controls--meeting .map-quote-close + * {
+  margin-right: 36px;
+}
+/* The meeting card as the first row keeps its full width and starts below the button instead. */
+.map-quote-controls--meeting .map-quote-close + .map-meeting-card {
+  margin-right: 0;
+  margin-top: 32px;
+}
+.map-quote-controls--meeting .map-meeting-card .qcard {
+  margin: 0;
+  box-shadow: none;
+  border: 0;
+  padding: 0;
+}
+/* #3494: a still with no recording to open has no badge and nothing to click. */
+.qcard-media--still::after {
+  content: none;
+}
+.map-meeting-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+/* #3519: Summary and Transcript outlined; Watch video is the one solid button. */
+.map-meeting-btn {
+  flex: 1 1 auto;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 6px 10px;
+  background: #fff;
+  color: #1e3a5f;
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+a.map-meeting-btn:hover,
+a.map-meeting-btn:focus-visible {
+  background: #f1f5f9;
+  outline: 2px solid #0f766e;
+  outline-offset: 1px;
+}
+a.map-meeting-btn[data-meeting-btn='watch'] {
+  border-color: #1e3a5f;
+  background: #1e3a5f;
+  color: #fff;
+}
+a.map-meeting-btn[data-meeting-btn='watch']:hover,
+a.map-meeting-btn[data-meeting-btn='watch']:focus-visible {
+  background: #14304f;
+}
+.map-meeting-btn:disabled {
+  background: #f5f5f4;
+  border-color: #d6d3d1;
+  color: #78716c;
+  cursor: not-allowed;
+}
+.map-meeting-why {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: #57534e;
+}
+.map-quote-sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  top: auto;
+  width: auto;
+  max-width: none;
+  max-height: 80vh;
+  border-radius: 14px 14px 0 0;
+  z-index: 60;
 }

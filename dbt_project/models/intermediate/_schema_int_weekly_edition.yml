@@ -1,0 +1,104 @@
+version: 2
+
+# Inputs of the weekly edition (#3511). See weekly_edition.sql and weekly-edition-design.md.
+
+models:
+  - name: int_weekly_edition__source
+    description: >
+      Every record a weekly edition can show (recorded meeting, scored decision, topic per government and week,
+      upcoming agenda item), placed on its government and week. One row per (source_kind, source_id,
+      jurisdiction_id). weekly_edition counts these rows and weekly_edition_item copies them.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [source_kind, source_id, jurisdiction_id]
+    columns:
+      - name: weekly_edition_source_id
+        description: "Primary key: md5 of source_kind, source_id and jurisdiction_id."
+        data_tests: [unique, not_null]
+      - name: source_kind
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['meeting', 'decision', 'topic', 'upcoming']
+      - name: source_id
+        data_tests: [not_null]
+      - name: jurisdiction_id
+        description: "The government the record belongs to. FK -> jurisdictions."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: week_start
+        description: "Monday of the record's week (for upcoming items, the week before the item's week)."
+        data_tests: [not_null]
+
+  - name: int_weekly_edition__member
+    description: "Whose lines go into whose edition: each place holds itself; a county holds itself and its places."
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [edition_jurisdiction_id, member_jurisdiction_id]
+    columns:
+      - name: edition_jurisdiction_id
+        data_tests: [not_null]
+      - name: member_jurisdiction_id
+        data_tests: [not_null]
+
+  - name: int_weekly_edition__spine
+    description: >
+      Every edition there should be, up to the last full week. One row per (jurisdiction_id, week_start). Before
+      the launch week (var weekly_edition_launch_week, default 2026-12-07) only weeks with at least one recorded
+      meeting of the place, or for a county roll-up of any of its members; from the launch week on, every week
+      (#3518).
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [jurisdiction_id, week_start]
+    columns:
+      - name: jurisdiction_id
+        data_tests: [not_null]
+      - name: week_start
+        data_tests: [not_null]
+      - name: edition_kind
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['place', 'county_rollup']
+
+  - name: int_weekly_edition__meeting
+    description: >
+      The recorded meetings a weekly edition counts: one row per meeting_source_map meeting_key, the same set
+      recorded_meeting_year counts, with its week (Monday) and recording link.
+    columns:
+      - name: meeting_key
+        description: "Primary key: meeting_source_map.meeting_key (the meeting's main copy id)."
+        data_tests: [unique, not_null]
+      - name: meeting_date
+        data_tests: [not_null]
+      - name: week_start
+        data_tests: [not_null]
+      - name: jurisdiction_id
+        description: "FK -> jurisdictions; null when the place doesn't resolve (no edition for it)."
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+
+  - name: int_weekly_edition__meeting_copy
+    description: "Every id a recorded meeting goes by (its key, its copies). One row per copy_id."
+    columns:
+      - name: copy_id
+        description: "Primary key: a meeting_key or a copy's source id."
+        data_tests: [unique, not_null]
+      - name: meeting_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('int_weekly_edition__meeting')
+                field: meeting_key

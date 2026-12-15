@@ -1,0 +1,160 @@
+/**
+ * Follow button for a place, a local leader or a topic (#3569), on the place page, the person page and People Finder.
+ *
+ * - Signed in: Follow / Following (hover or focus: Unfollow). The count beside it is the server's real number; while it
+ *   loads, or if it can't be loaded, nothing is shown (never a stand-in number).
+ * - Signed out: no count (so anonymous views never wake the database); the click opens a small sign-in prompt, and
+ *   signing in returns to this page.
+ * - A target the API doesn't serve (the count answers 404, for a signed-in reader) shows no button at all.
+ * - GA `subscribe` fires from `useFollow` only after the server confirms a new follow.
+ */
+import { useState } from 'react'
+import { CheckIcon } from '@heroicons/react/24/solid'
+import { UserPlusIcon, UserMinusIcon } from '@heroicons/react/24/outline'
+import { useAuth } from '../contexts/AuthContext'
+import { useFollow, type FollowTargetType } from '../lib/follows'
+
+// eslint-disable-next-line react-refresh/only-export-components
+export const SIGN_IN_PROVIDERS: { id: string; name: string }[] = [
+  { id: 'google', name: 'Google' },
+  { id: 'facebook', name: 'Facebook' },
+  { id: 'github', name: 'GitHub' },
+]
+
+const NOUN: Record<FollowTargetType, string> = {
+  place: 'place',
+  leader: 'leader',
+  topic: 'topic',
+}
+
+export interface FollowTargetButtonProps {
+  targetType: FollowTargetType
+  targetId: string | null | undefined
+  /** The target's name, for the button's accessible label ("Follow Testville"). */
+  name?: string | null
+  stateCode?: string | null
+  showCount?: boolean
+  compact?: boolean
+  /** Whether the reader follows it, when the page already loaded their follows (lists); otherwise asked per target. */
+  following?: boolean
+}
+
+/** What a click does: signed out opens the sign-in prompt; signed in follows or unfollows. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function followClickAction(signedIn: boolean, following: boolean): 'prompt' | 'follow' | 'unfollow' {
+  if (!signedIn) return 'prompt'
+  return following ? 'unfollow' : 'follow'
+}
+
+/** The sign-in prompt a signed-out click opens. Signing in comes back to this page (`returnTo`). */
+export function SignInToFollow({
+  who,
+  login,
+  returnTo,
+}: {
+  who: string
+  login: (provider: string, returnTo?: string) => void
+  returnTo: string
+}) {
+  return (
+    <div role="dialog" aria-label="Sign in to follow" className="rounded-lg border border-gray-200 bg-white p-3 shadow-sm">
+      <p className="text-sm text-gray-700 mb-2">Sign in to follow{who}. You&apos;ll come back to this page.</p>
+      <div className="flex flex-wrap gap-2">
+        {SIGN_IN_PROVIDERS.map((p) => (
+          <button
+            key={p.id}
+            type="button"
+            onClick={() => login(p.id, returnTo)}
+            className="min-h-[44px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-100"
+          >
+            Continue with {p.name}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function followerLabel(count: number): string {
+  return `${count.toLocaleString()} ${count === 1 ? 'follower' : 'followers'}`
+}
+
+export default function FollowTargetButton({
+  targetType,
+  targetId,
+  name,
+  stateCode,
+  showCount = true,
+  compact = false,
+  following: knownFollowing,
+}: FollowTargetButtonProps) {
+  const { isAuthenticated, isLoading: authLoading, login } = useAuth()
+  const [prompt, setPrompt] = useState(false)
+  const [hover, setHover] = useState(false)
+  const f = useFollow(targetType, targetId, {
+    signedIn: isAuthenticated,
+    stateCode,
+    showCount,
+    following: knownFollowing,
+  })
+
+  if (!targetId || !f.available) return null
+
+  const who = name ? ` ${name}` : ` this ${NOUN[targetType]}`
+  const onClick = () => {
+    if (followClickAction(isAuthenticated, f.following) === 'prompt') {
+      setPrompt((p) => !p)
+      return
+    }
+    f.toggle()
+  }
+
+  const following = f.following
+  const word = following ? (hover ? 'Unfollow' : 'Following') : 'Follow'
+  const Icon = following ? (hover ? UserMinusIcon : CheckIcon) : UserPlusIcon
+  const size = compact ? 'px-4 py-1.5 rounded-full text-sm' : 'px-4 py-2 rounded-lg text-sm min-h-[44px]'
+  const tone = following
+    ? hover
+      ? 'bg-red-50 border-red-300 text-red-700'
+      : 'bg-white border-gray-300 text-gray-700'
+    : 'bg-[#354F52] border-[#354F52] text-white hover:bg-[#2b4043]'
+
+  return (
+    <div className="inline-flex flex-col items-start gap-2">
+      <div className="inline-flex items-center gap-3">
+        <button
+          type="button"
+          onClick={onClick}
+          disabled={authLoading || f.busy}
+          aria-pressed={isAuthenticated ? following : undefined}
+          aria-label={`${following ? 'Unfollow' : 'Follow'}${who}`}
+          aria-expanded={!isAuthenticated ? prompt : undefined}
+          onMouseEnter={() => setHover(true)}
+          onMouseLeave={() => setHover(false)}
+          onFocus={() => setHover(true)}
+          onBlur={() => setHover(false)}
+          className={`inline-flex items-center gap-1.5 font-semibold border transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${size} ${tone}`}
+        >
+          {f.busy ? (
+            <span className="h-4 w-4 border-2 border-t-transparent border-current rounded-full animate-spin" aria-hidden="true" />
+          ) : (
+            <Icon className="h-4 w-4" aria-hidden="true" />
+          )}
+          <span>{word}</span>
+        </button>
+        {showCount && f.count !== null && (
+          <span className="text-sm text-gray-600" data-testid="follower-count">
+            {followerLabel(f.count)}
+          </span>
+        )}
+      </div>
+      {f.error && (
+        <p role="alert" className="text-sm text-red-700">
+          That didn&apos;t save. Please try again.
+        </p>
+      )}
+      {prompt && !isAuthenticated && <SignInToFollow who={who} login={login} returnTo={window.location.href} />}
+    </div>
+  )
+}

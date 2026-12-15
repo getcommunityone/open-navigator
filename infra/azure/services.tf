@@ -1,0 +1,6 @@
+# Launch services (#3570): storage for meeting audio and crawl results, Key Vault, email (Azure
+# Communication Services), Log Analytics and the Container Apps environment. Since #3604 they are a
+# module of this one root, so a single `terraform apply` here deploys everything.
+module "services" {
+  source = "./services"
+}
