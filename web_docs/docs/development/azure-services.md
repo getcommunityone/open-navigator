@@ -33,6 +33,7 @@ Details: `infra/azure/README.md`.
 | Communication Services + Email | `acs-opennav-prod-eastus-001`, `ecs-opennav-prod-eastus-001` | Sends the weekly place paper and alerts. |
 | Log Analytics (30 days, 0.5 GB/day cap) | `log-opennav-prod-eastus-001` | Logs for Container Apps. |
 | Container Apps environment (Consumption) | `cae-opennav-prod-eastus-001` | Base for crawl jobs. No jobs yet. |
+| Container registry (Basic) | `cropennavprodeus001` | Private images for the admin app (#3634) and, later, the site (#3630). |
 
 Rules the Terraform sets:
 
@@ -55,6 +56,19 @@ unless the subscription's credit covers it).
 | Email: $0.00025 an email; 50,000 a month | about $13 |
 | Log Analytics, capped at 0.5 GB a day | up to about $35, usually far less |
 | Container Apps environment with no jobs | $0 |
+| Container registry, Basic: $0.1666 a day, 10 GB included, then $0.10 per GB a month | about $5 |
+
+### Why Azure's registry and not a free one
+
+The owner chose Azure Container Registry on 2026-12-15
+([#3739](https://github.com/getcommunityone/open-navigator/issues/3739)). Docker Hub and GitHub Container Registry can
+be free, but:
+
+- The admin app's image has to be private: its repository is private and its documents are copied into the image.
+- A private image on Docker Hub or GitHub needs a stored login or token. If it expires, Azure can't download the image.
+  With Azure's registry, each app downloads its image with its own managed identity, so there is no password to renew.
+
+The registry has no admin user. To push an image, sign in with `az acr login -n cropennavprodeus001`.
 
 ## DNS at GoDaddy: what the owner adds for email
 
