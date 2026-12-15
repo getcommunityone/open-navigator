@@ -5,7 +5,7 @@ title: "perf(dbt): make meeting_passage_speaker incremental by video_id and add 
 author: jcbowyer
 reviewed_at: 2026-12-15
 reviewer: github-actions
-head_sha: ecc94cc8a2d1cdf64c34d91ac523f4c76ba5e6be
+head_sha: 39f8fa7a3e7bf7287bd2826abaea6ac2ef010c6f
 verdict: approve
 ---
 
@@ -18,13 +18,16 @@ Automated review (#648) for PR #3771 on `perf/3469-incremental-passage-speaker`.
 
 ## Scope of Change
 
+- `dbt_project.yml`
+- `dbt_project/dbt_project.yml`
 - `dbt_project/models/marts/meeting_passage_speaker.sql`
 - `dbt_project/profiles.yml.example`
+- `pull_requests/pr-3771-review.md`
 - `web_docs/docs/development/speaker-names-from-self-introductions.md`
 
 ## CI Status
 
-See the PR checks on `ecc94cc8a2d1`.
+See the PR checks on `39f8fa7a3e7b`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
