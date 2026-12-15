@@ -19,8 +19,8 @@ schema:
   name: topic_place_meeting
   physicalName: public.topic_place_meeting
   logicalType: object
-  description: 'One row per (topic, government): the distinct topic_transcript_link meetings whose recording is attached to that government (event_youtube_with_jurisdiction), when the government is in jurisdictions, in the link''s state, and is a county with a geoid or has coordinates. Meetings that can''t be placed are left out; the API reports them as unplaced (state total minus the sum here). The lean counts are the AI reading (topic_meeting_lean) of those meetings, with the same thresholds as /api/topics/{id}/state-map.'
-  dataGranularityDescription: 'One row per (topic, government): the distinct topic_transcript_link meetings whose recording is attached to that government (event_youtube_with_jurisdiction), when the government is in jurisdictions, in the link''s state, and is a county with a geoid or has coordinates.'
+  description: 'One row per (topic, government): the distinct meetings (meeting_key) on the topic, read from int_topic_meeting_key as topic_meeting_year reads them (#3716), whose recording is attached to that government (event_youtube_with_jurisdiction), when the government is in jurisdictions, in the meeting''s state, and is a county with a geoid or has coordinates. Meetings that can''t be placed are left out; the API reports them as unplaced (state total minus the sum here). The lean counts are the AI reading (topic_meeting_lean) of those meetings, with the same thresholds as /api/topics/{id}/state-map.'
+  dataGranularityDescription: 'One row per (topic, government): the distinct meetings (meeting_key) on the topic, read from int_topic_meeting_key as topic_meeting_year reads them (#3716), whose recording is attached to that government (event_youtube_with_jurisdiction), when the government is in jurisdictions, in the meeting''s state, and is a county with a geoid or has coordinates.'
   properties:
   - id: topic_place_meeting_id
     name: topic_place_meeting_id
@@ -64,7 +64,7 @@ schema:
     name: state_code
     logicalType: string
     physicalType: text
-    description: 2-letter state code (the government's, equal to the topic link's).
+    description: 2-letter state code (the government's, equal to the meeting's).
   - id: state
     name: state
     logicalType: string
@@ -99,7 +99,7 @@ schema:
     name: meetings
     logicalType: integer
     physicalType: integer
-    description: Distinct meetings (videos) on the topic attached to this government.
+    description: Distinct meetings (meeting_source_map.meeting_key) on the topic attached to this government.
   - id: lean_meetings
     name: lean_meetings
     logicalType: integer

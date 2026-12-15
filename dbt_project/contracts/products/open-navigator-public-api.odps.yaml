@@ -659,7 +659,7 @@ outputPorts:
   version: 1.0.0
   contractId: open-navigator-public-topic_place_meeting
   type: table
-  description: 'One row per (topic, government): the distinct topic_transcript_link meetings whose recording is attached to that government (event_youtube_with_jurisdiction), when the government is in jurisdictions, in the link''s state, and is a county with a geoid or has coordinates.'
+  description: 'One row per (topic, government): the distinct meetings (meeting_key) on the topic, read from int_topic_meeting_key as topic_meeting_year reads them (#3716), whose recording is attached to that government (event_youtube_with_jurisdiction), when the government is in jurisdictions, in the meeting''s state, and is a county with a geoid or has coordinates.'
 - name: meeting_video_jurisdiction
   version: 1.0.0
   contractId: open-navigator-public-meeting_video_jurisdiction
