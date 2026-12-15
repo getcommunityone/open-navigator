@@ -82,7 +82,7 @@ The admin app ([agile-navigator](https://github.com/getcommunityone/agile-naviga
 
 - Container Apps authentication (Entra ID) sends every request without a sign-in to the Microsoft sign-in page.
 - The Entra app `app-agilenav-auth-prod-001` lets in only users assigned to it, and the only user assigned is the owner
-  (the account that runs the apply).
+  (`agilenav_owner_object_id`, else the account that runs the apply).
 - The auth config's allowed identities also list only the owner's object id.
 
 **What it runs.** The image from `cropennavprodeus001`, pulled with the identity `id-agilenav-prod-eastus-001`
@@ -103,11 +103,15 @@ same identity (Key Vault Secrets User). The database is the app's own `agile_nav
    `docker build -t cropennavprodeus001.azurecr.io/agile-navigator:<date> .` and `docker push` that tag.
 2. Put the database URL in Key Vault:
    `az keyvault secret set --vault-name kv-opennav-prod-eus-001 -n agile-database-url --value '<url>'`.
-3. In `infra/azure`, run a plan with `-var agilenav_image=agile-navigator:<date>` and read what it creates: the identity, two
+3. In `infra/azure`, run a plan with `-var agilenav_image=agile-navigator:<date>` and
+   `-var agilenav_owner_object_id=$(az ad signed-in-user show --query id -o tsv)` (your own user, so a service principal
+   running the apply never becomes the one account let in), and read what it creates: the identity, two
    role assignments, the Entra app, its service principal and owner assignment, the Container App, its callback address
    and its auth config. A first apply creates the Entra app, and the Container App fails until step 4 is done.
 4. In the portal, under the Entra app `app-agilenav-auth-prod-001` (the `agilenav_auth_client_id` output), make a client
-   secret and store it as `agile-auth-client-secret`. It never goes in Terraform state. Then apply again.
+   secret and store it as `agile-auth-client-secret`. It never goes in Terraform state. Then apply again. If the first
+   revision fails to pull the image or read a secret, the new role assignments are still taking effect: wait a few
+   minutes and apply again.
 5. Open the `agilenav_url` output: it should show the Microsoft sign-in page, and a different account should be refused.
 
 To update the app, push a new tag and apply with the new `agilenav_image`. To stop paying for it, set `agilenav_image`

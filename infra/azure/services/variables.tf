@@ -33,3 +33,9 @@ variable "agilenav_image" {
   type        = string
   default     = ""
 }
+
+variable "agilenav_owner_object_id" {
+  description = "The owner's Entra user object id (az ad signed-in-user show --query id -o tsv): the one account the admin app lets in. Empty means whoever runs the apply (#3634)."
+  type        = string
+  default     = ""
+}

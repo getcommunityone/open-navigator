@@ -16,6 +16,9 @@ locals {
   agilenav_count    = var.agilenav_image == "" ? 0 : 1
   agilenav_port     = 8000 # agile-navigator Dockerfile: EXPOSE 8000
   agilenav_auth_key = "microsoft-provider-authentication-secret"
+  # The owner's own user object id. Without it, whoever runs the apply is taken: if that is a service principal
+  # (ARM_CLIENT_ID), the principal, not the owner, would be the one let in, and the owner locked out.
+  agilenav_owner = var.agilenav_owner_object_id != "" ? var.agilenav_owner_object_id : data.azuread_client_config.current.object_id
 }
 
 resource "azurerm_user_assigned_identity" "agilenav" {
@@ -35,7 +38,8 @@ resource "azurerm_role_assignment" "agilenav_acr_pull" {
   principal_type       = "ServicePrincipal"
 }
 
-# Read the two Key Vault secrets above, and nothing else in the vault is written by the app.
+# Read Key Vault secrets. Vault scope, so the app can read every secret in the vault (it reads only the two above):
+# scoping to the two secrets would need them to exist before the plan, which a first plan can't promise.
 resource "azurerm_role_assignment" "agilenav_kv_secrets" {
   count                = local.agilenav_count
   scope                = azurerm_key_vault.main.id
@@ -70,11 +74,11 @@ resource "azuread_service_principal" "agilenav_auth" {
   owners                       = [data.azuread_client_config.current.object_id]
 }
 
-# The owner (whoever runs the apply: the owner, per AGENTS.md) is the one user let in. Default access role.
+# The owner is the one user let in (`agilenav_owner_object_id`, else whoever runs the apply). Default access role.
 resource "azuread_app_role_assignment" "agilenav_owner" {
   count               = local.agilenav_count
   app_role_id         = "00000000-0000-0000-0000-000000000000"
-  principal_object_id = data.azuread_client_config.current.object_id
+  principal_object_id = local.agilenav_owner
   resource_object_id  = azuread_service_principal.agilenav_auth[0].object_id
 }
 
@@ -195,7 +199,7 @@ resource "azapi_resource" "agilenav_auth" {
             allowedAudiences = ["api://${azuread_application.agilenav_auth[0].client_id}"]
             defaultAuthorizationPolicy = {
               allowedPrincipals = {
-                identities = [data.azuread_client_config.current.object_id]
+                identities = [local.agilenav_owner]
               }
             }
           }

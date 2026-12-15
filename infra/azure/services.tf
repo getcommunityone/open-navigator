@@ -6,4 +6,5 @@ module "services" {
 
   custom_email_domain_verified = var.custom_email_domain_verified
   agilenav_image               = var.agilenav_image
+  agilenav_owner_object_id     = var.agilenav_owner_object_id
 }
