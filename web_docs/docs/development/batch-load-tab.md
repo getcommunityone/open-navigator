@@ -212,6 +212,14 @@ own record, so it loads. Before #820 any name difference was skipped, which drop
 map to the same name. It now moves that file into a `_superseded/` folder next to it, so no analysis is lost. A name
 already taken there gets the file's modified time added.
 
+## A launch that dies without an exit status (#3414)
+
+`GET /api/batch-jobs/launch` includes `launch_steps`. Each step has `state` (`running`, `exited`, or `vanished`) and `ended_reason`.
+
+`vanished` means the pid is gone and the launch left no numeric exit code. The page says **Stopped: the process ended without an exit status**, with the last log line and its time, and a **Resume** button. A step that is still running but quiet stays on the inactivity warning. A dead one does not.
+
+When auto-resume removes a row from `launch.json` it logs why: `process gone`, `resume limit`, or `stopped by the owner`. If the child died without writing `.exit`, the API writes one whose first line is `vanished` and whose second line is the reason. The launch wrapper also records an exit code if the shell itself is signalled. Two status polls take a lock on `launch.json` so one cannot overwrite a launch the other just resumed.
+
 ## Still open on #796
 
 - Storing the tier on each analysis in the database for display (a new column). It is tracked with the provenance
