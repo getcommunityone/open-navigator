@@ -57,3 +57,13 @@ None from automated heuristics.
 ## Verdict
 
 **approve**
+
+## Coordinator review
+
+2026-12-15, taken over after Antigravity stopped.
+
+- Fixed: the student-event check used `IN (a, b)` inside one `NOT EXISTS`, the shape behind the 9-hour build (#3697). It
+  is now two plain `NOT EXISTS`, as in `topic_meeting_year`.
+- Fixed: the pick between copies of one meeting had no final tie-break, so a rebuild could change it. It now ends on
+  `video_id`, as `topic_meeting_year` does.
+- Sources, date rules and the `excluded_no_item` filter match `topic_meeting_year`. No blocking findings.

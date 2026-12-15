@@ -87,14 +87,20 @@ link as (
     from all_meetings as m
     left join {{ ref('meeting_source_map') }} as k on k.source_id = m.video_id
     left join {{ ref('meeting_source_map') }} as km on km.source_id = k.meeting_key and k.meeting_key <> m.video_id
+    -- #3697: two plain NOT EXISTS, not one with IN (a, b): the planner can hash these. With IN it guessed 1 row and the
+    -- build ran for over 9 hours.
     where not exists (
+        select 1 from {{ ref('student_event_video') }} as sv where sv.video_id = m.video_id
+    )
+      and not exists (
         select 1 from {{ ref('student_event_video') }} as sv
-        where sv.video_id in (m.video_id, coalesce(k.meeting_key, m.video_id))
+        where sv.video_id = coalesce(k.meeting_key, m.video_id)
     )
     order by
         m.topic_id,
         coalesce(k.meeting_key, m.video_id),
-        (m.video_id = coalesce(k.meeting_key, m.video_id)) desc
+        (m.video_id = coalesce(k.meeting_key, m.video_id)) desc,
+        m.video_id
 ),
 
 video as (
