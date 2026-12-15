@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { fmtEta, stagePaceLabel } from '../lib/batchStagePace'
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
@@ -165,13 +166,6 @@ function baseName(p?: string): string {
   if (!p) return '—'
   const parts = p.split('/')
   return parts[parts.length - 1] || p
-}
-
-function fmtEta(hours: number): string {
-  if (!Number.isFinite(hours) || hours <= 0) return '—'
-  if (hours < 1) return `${Math.round(hours * 60)}m`
-  if (hours < 48) return `${Math.round(hours)}h`
-  return `${(hours / 24).toFixed(1)}d`
 }
 
 function mergeDashboardFromStream(
@@ -2400,6 +2394,15 @@ export default function BatchJobStatusPage() {
                             {formatCompactNumber(done)}
                           </span>{' '}
                           / {formatCompactNumber(total)} {st.unit} · {fmtPct(done, total)}
+                          {running && stagePaceLabel(done, total, effectiveSecs) ? (
+                            <span
+                              className={`ml-1 text-xs font-normal ${stalled ? 'text-amber-600' : 'text-slate-500'}`}
+                              data-testid={`stage-pace-${st.stage}`}
+                              title="This run's pace and estimated finish (expand the row for the timing details)"
+                            >
+                              · {stagePaceLabel(done, total, effectiveSecs)}
+                            </span>
+                          ) : null}
                           {isFetching ? (
                             <span className="ml-1 text-[10px] font-normal text-slate-400">
                               updating…

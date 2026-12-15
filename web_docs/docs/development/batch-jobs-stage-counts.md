@@ -80,6 +80,14 @@ Two of the new counts read whole tables: the readings take about 5 s and the tra
 warehouse. The page polls every few seconds while a run is live, so each count is held for two minutes
 (`_cached_counts`). Videos, failures and the YouTube stamps stay uncached.
 
+## The pace on the row
+
+While a stage runs, its row shows the run's pace and estimated finish next to the count, for example
+`1.7k / 35.2k places · 5% · 49/hr · done in ~28.5d` ([#3689](https://github.com/getcommunityone/open-navigator/issues/3689)).
+A slow run (Discover took 35 hours for 1,713 places) is visible without expanding the row. The pace is the same live
+seconds-per-file the expanded row uses, so it turns amber and slows every tick once the stage is stalled. A stage with no
+pace yet shows none. Code: `stagePaceLabel` in `web_app/src/lib/batchStagePace.ts`, tested in `batchStagePace.test.ts`.
+
 ## Times and zones
 
 Every time the page shows (Last activity, last file, the pace, "stalled" and the ETA) comes from the API as UTC
