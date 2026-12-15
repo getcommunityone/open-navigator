@@ -5,9 +5,17 @@
           {'columns': ["cause_id"], 'type': 'btree'},
           {'columns': ["video_id"], 'type': 'btree'}
         ],
+        pre_hook=[
+          "set local enable_bitmapscan = off",
+          "set local max_parallel_workers_per_gather = 4",
+          "set local jit = off",
+          "set local work_mem = '128MB'"
+        ],
         tags=['intermediate', 'browse', 'transcripts', 'cause', 'keyword-fts']
     )
 }}
+{#- #3648: the SET LOCALs make the keyword match one parallel scan of the transcripts (as in
+    int_transcript_keyword_topic, #2683) and keep the sorts in memory. They last only for this model's transaction. -#}
 
 /*
 int_transcript_keyword_cause — pure-SQL/dbt full-text CAUSE tagging of the FULL
@@ -36,14 +44,26 @@ cause-vocabulary terms co-occurring is a defensible signal. Multi-word phrases
 are matched as phrase queries; single words via plainto. Eyeballed
 mental-health/education samples: on-topic at this threshold.
 
-KEYWORD VOCABULARY: kept byte-for-byte in sync with int_meeting_cause's
-cause_keyword VALUES list (editorial civic vocabulary, NOT fabricated counts).
-If you edit one, edit both.
+KEYWORD VOCABULARY: the keywords and their sanitized tsqueries live in
+int_cause_phrase (#3648), kept byte-for-byte in sync with int_meeting_cause and
+int_decision_cause (editorial civic vocabulary, NOT fabricated counts).
 
 INJECTION SAFETY: each keyword goes through plainto_tsquery / phraseto_tsquery
-('english', <kw>); no raw keyword text becomes a tsquery operator.
+('english', <kw>) in int_cause_phrase; no raw keyword text becomes a tsquery
+operator.
 
-SOURCE : stg_everyorg__cause (cause id/name/icon/rank), event_documents
+PERFORMANCE (#3648): content_tsv lives in TOAST and Postgres does not keep a
+detoasted value between calls, so matching `d.content_tsv @@ <keyword>` read
+each transcript from TOAST once per keyword (119 times), rebuilt every keyword's
+tsquery for every pair, and ran on one core (a CTE in the join): 36 min for a
+full build on 2026-12-08. Now the tsqueries are a small table (int_cause_phrase),
+each transcript is detoasted once (`unnest(array[content_tsv])`), and the match
+reads event_documents directly, so it runs as one parallel scan. A hit counts
+only when it comes from the video's chosen transcript (`doc`, the longest), as
+before.
+
+SOURCE : int_cause_phrase (keyword tsqueries), stg_everyorg__cause (cause
+         id/name/icon/rank), event_documents
          (transcript, content_tsv, state_code, jurisdiction_name — read directly
          to avoid a DAG cycle with int_browse_entity_transcripts, which consumes
          this model).
@@ -51,99 +71,7 @@ TARGET : gold.int_transcript_keyword_cause (consumed by
          int_browse_entity_transcripts).
 */
 
--- Curated EveryOrg cause keyword vocabulary — KEEP IN SYNC with int_meeting_cause.
-with cause_keyword(cause_id, keyword) as (
-    select * from (values
-        ('animals', 'animal'), ('animals', 'animals'), ('animals', 'pet'),
-        ('animals', 'pets'), ('animals', 'animal shelter'), ('animals', 'wildlife'),
-        ('animals', 'veterinary'), ('animals', 'leash'),
-
-        ('arts', 'arts'), ('arts', 'culture'), ('arts', 'cultural'),
-        ('arts', 'museum'), ('arts', 'theater'), ('arts', 'theatre'),
-        ('arts', 'mural'), ('arts', 'gallery'), ('arts', 'public art'),
-
-        ('climate', 'climate'), ('climate', 'emissions'), ('climate', 'greenhouse gas'),
-        ('climate', 'carbon'), ('climate', 'sustainability'), ('climate', 'resilience'),
-        ('climate', 'renewable energy'), ('climate', 'solar'),
-
-        ('disasters', 'disaster'), ('disasters', 'emergency'), ('disasters', 'hurricane'),
-        ('disasters', 'tornado'), ('disasters', 'flood'), ('disasters', 'fema'),
-        ('disasters', 'evacuation'), ('disasters', 'disaster relief'),
-
-        ('education', 'education'), ('education', 'school'), ('education', 'schools'),
-        ('education', 'student'), ('education', 'students'), ('education', 'teacher'),
-        ('education', 'classroom'), ('education', 'curriculum'), ('education', 'literacy'),
-
-        ('environment', 'environment'), ('environment', 'environmental'),
-        ('environment', 'pollution'), ('environment', 'conservation'),
-        ('environment', 'recycling'), ('environment', 'wetland'),
-        ('environment', 'watershed'), ('environment', 'habitat'),
-
-        ('foodbanks', 'food bank'), ('foodbanks', 'hunger'),
-        ('foodbanks', 'food insecurity'), ('foodbanks', 'food pantry'),
-        ('foodbanks', 'nutrition'), ('foodbanks', 'meals'),
-
-        ('health', 'health'), ('health', 'healthcare'), ('health', 'hospital'),
-        ('health', 'clinic'), ('health', 'medical'), ('health', 'public health'),
-        ('health', 'vaccine'),
-
-        -- "oral health" is a synonym for "dental health"; both map to dental-health.
-        ('dental-health', 'dental health'), ('dental-health', 'oral health'),
-        ('dental-health', 'dental'), ('dental-health', 'dentist'),
-        ('dental-health', 'dental care'), ('dental-health', 'dental clinic'),
-        ('dental-health', 'tooth decay'), ('dental-health', 'oral hygiene'),
-
-        ('humanitarian', 'humanitarian'), ('humanitarian', 'refugee'),
-        ('humanitarian', 'humanitarian aid'), ('humanitarian', 'displaced'),
-
-        ('justice', 'justice'), ('justice', 'civil rights'), ('justice', 'equity'),
-        ('justice', 'discrimination'), ('justice', 'police reform'),
-        ('justice', 'reentry'),
-
-        ('lgbt', 'lgbtq'), ('lgbt', 'lgbt'), ('lgbt', 'transgender'),
-        ('lgbt', 'pride'),
-
-        ('mental-health', 'mental health'), ('mental-health', 'suicide'),
-        ('mental-health', 'counseling'), ('mental-health', 'behavioral health'),
-        ('mental-health', 'addiction'), ('mental-health', 'substance abuse'),
-
-        ('religion', 'church'), ('religion', 'faith'), ('religion', 'religious'),
-        ('religion', 'congregation'), ('religion', 'ministry'), ('religion', 'worship'),
-
-        ('seniors', 'senior'), ('seniors', 'seniors'), ('seniors', 'elderly'),
-        ('seniors', 'aging'), ('seniors', 'retirement'), ('seniors', 'medicare'),
-
-        ('water', 'drinking water'), ('water', 'wastewater'), ('water', 'sewer'),
-        ('water', 'watershed'), ('water', 'stormwater'), ('water', 'clean water'),
-
-        ('women', 'women'), ('women', 'gender'), ('women', 'maternal'),
-        ('women', 'domestic violence'),
-
-        ('youth', 'youth'), ('youth', 'children'), ('youth', 'juvenile'),
-        ('youth', 'after-school'), ('youth', 'childcare'), ('youth', 'recreation')
-    ) as v(cause_id, keyword)
-),
-
--- Sanitize each keyword to a tsquery (phraseto for multi-word ordered match,
--- plainto for single words). Drop keywords that sanitize to empty (stop-words).
-cause_query as (
-    select
-        ck.cause_id,
-        ck.keyword,
-        nullif(
-            case
-                when array_length(regexp_split_to_array(trim(ck.keyword), '\s+'), 1) >= 2
-                    then phraseto_tsquery('english', ck.keyword)::text
-                else plainto_tsquery('english', ck.keyword)::text
-            end,
-            ''
-        ) as pq
-    from cause_keyword ck
-),
-
-valid_query as (
-    select cause_id, keyword, pq from cause_query where pq is not null
-),
+with
 
 cause_meta as (
     select cause_id, cause_name, icon, popularity_rank
@@ -162,9 +90,11 @@ transcript_place as (
     order by d.video_id, d.content_length desc nulls last
 ),
 
+-- The chosen transcript per video (the longest), keys only: no tsvector rides through this sort.
 doc as (
     select distinct on (d.video_id)
-        d.video_id, d.content_tsv
+        d.video_id,
+        d.event_document_id
     from {{ ref('event_documents') }} d
     where d.document_type = 'transcript'
       and d.video_id is not null
@@ -172,23 +102,35 @@ doc as (
     order by d.video_id, d.content_length desc nulls last
 ),
 
-phrase_hit as (
+-- One row per (transcript document, cause, keyword) that hit. No CTE is referenced inside this join, so it can run on
+-- parallel workers. Hits from a video's other transcripts are dropped when joined to `doc` below.
+raw_hit as materialized (
     select
-        d.video_id,
-        vq.cause_id,
-        vq.keyword
-    from doc d
-    join valid_query vq
-        on d.content_tsv @@ vq.pq::tsquery
+        e.event_document_id,
+        cp.cause_id,
+        cp.keyword
+    from (
+        -- One TOAST fetch per transcript: a bare e.content_tsv in the join filter is fetched again for every keyword;
+        -- ARRAY[] detoasts it once and the set-returning unnest keeps the subquery from being flattened.
+        select e.event_document_id, unnest(array[e.content_tsv]) as tsv
+        from {{ ref('event_documents') }} e
+        where e.document_type = 'transcript'
+          and e.video_id is not null
+    ) e
+    join {{ ref('int_cause_phrase') }} cp
+        on e.tsv @@ cp.q
 ),
 
+-- Keep hits from each video's chosen transcript only; count DISTINCT keywords per (video, cause).
 scored as (
     select
-        video_id,
-        cause_id,
-        count(distinct keyword) as n_keyword_hits
-    from phrase_hit
-    group by video_id, cause_id
+        d.video_id,
+        h.cause_id,
+        count(distinct h.keyword) as n_keyword_hits
+    from raw_hit h
+    join doc d
+        on d.event_document_id = h.event_document_id
+    group by d.video_id, h.cause_id
 )
 
 select distinct
