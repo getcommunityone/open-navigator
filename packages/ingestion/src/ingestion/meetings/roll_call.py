@@ -53,6 +53,12 @@ _TITLE_START = re.compile(rf"^\s*(?P<title>{_TITLE_RE})\b\.?\s*", re.IGNORECASE)
 #: or a single capitalised surname in a roll call.
 _WORD = r"(?:[A-Z][a-z]+(?:[-'][A-Z]?[a-z]+)*|[A-Z]\.|Mc[A-Z][a-z]+|O'[A-Z][a-z]+)"
 _FULL_NAME = re.compile(rf"^(?P<name>{_WORD}(?:\s+{_WORD}){{1,3}})$")
+#: Staff job words. An item holding one is a staff member ("Planner Joe Smith"), never a carried-over member.
+_STAFF_WORDS = re.compile(
+    r"\b(?:planner|engineer|attorney|counsel|manager|clerk|administrator|treasurer|secretary|chief|officer|"
+    r"assistant|coordinator|superintendent|staff|recorder|auditor|deputy|inspector|librarian)\b",
+    re.IGNORECASE,
+)
 _SUFFIX = re.compile(r",?\s+(?:Jr|Sr|II|III|IV)\.?$")
 _SURNAME = re.compile(rf"^(?P<name>{_WORD}(?:\s+{_WORD}){{0,2}})$")
 
@@ -118,6 +124,8 @@ def from_minutes(text: str) -> list[RollCallMember]:
                     continue
             if title is None:
                 continue  # a name with no title is never taken (privacy)
+            if _STAFF_WORDS.search(item):
+                continue
             nm = _FULL_NAME.match(_SUFFIX.sub("", item))
             if not nm:
                 continue

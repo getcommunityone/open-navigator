@@ -95,3 +95,10 @@ def test_one_row_per_member_per_meeting():
 def test_name_key():
     assert rc.name_key("Dee O'Hara") == "dee ohara"
     assert rc.name_key("  Ed   McKay ") == "ed mckay"
+
+
+def test_staff_in_a_present_list_do_not_inherit_a_member_title():
+    rows = rc.from_minutes(
+        "Present: Council Members Al Bee and Cal Dee, Planner Joe Smith, City Attorney Ed Fox\n\n"
+    )
+    assert set(_by_key(rows)) == {"al bee", "cal dee"}
