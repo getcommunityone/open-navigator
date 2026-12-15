@@ -18,7 +18,9 @@ Routes (prefix ``/api/follows``):
 
 Weekly email (#3577, design: ``web_docs/docs/development/weekly-email-and-alerts-design.md``): a new place follow
 turns that place's weekly email on (``notify = true``) and says so (``weekly_email: true``); the follow button told the
-reader before the click. Follows made before migration 120 stay off: they are never backfilled. Turning it off from
+reader before the click. Topic alerts (#3578): a new topic follow turns that topic's alerts on the same way and says so
+(``topic_alerts: true``); the alerts go in the Monday email unless the reader chose daily (``/api/me/email-prefs``).
+Follows made before migration 120 (places) or before #3578 (topics) stay off: they are never backfilled. Turning it off from
 Settings records an ``email_unsubscribe_event`` with ``via='settings'``. These routes need migration 120 on the API
 database (``social_follows.notify``).
 
@@ -86,6 +88,9 @@ class FollowState(BaseModel):
     # True when the reader gets this place's weekly email (#3577): a new place follow turns it on. Always false for a
     # leader or a topic, and for a place followed before the weekly email existed until the reader turns it on.
     weekly_email: bool = False
+    # True when the reader gets alerts for this topic (#3578): a new topic follow turns them on. Always false for a
+    # place or a leader, and for a topic followed before alerts existed until the reader turns them on.
+    topic_alerts: bool = False
 
 
 class FollowItem(BaseModel):
@@ -251,6 +256,9 @@ async def follow(
     _require_target(db, body.target_type, target_id)
 
     is_place = body.target_type == "place"
+    # Places (weekly email, #3577) and topics (alerts, #3578) are on by default, said out loud: the button told the
+    # reader before the click.
+    emails = body.target_type in ("place", "topic")
     created = False
     if _get(db, current_user.user_id, body.target_type, target_id) is None:
         row = SocialFollow(
@@ -258,8 +266,7 @@ async def follow(
             target_type=body.target_type,
             target_uid=target_id,
         )
-        if is_place:
-            # On by default, said out loud (#3577): the button told the reader before the click.
+        if emails:
             row.notify = True
             row.notify_changed_at = datetime.now(UTC)
         created = _commit_follow_idempotent(db, row)
@@ -274,6 +281,8 @@ async def follow(
         # The stored value, not an assumption: a place followed before the weekly email existed stays off.
         weekly_email=is_place
         and _notify_on(db, current_user.user_id, "place", target_id),
+        topic_alerts=body.target_type == "topic"
+        and _notify_on(db, current_user.user_id, "topic", target_id),
     )
 
 

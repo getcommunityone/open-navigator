@@ -8,6 +8,7 @@
  * Design: web_docs/docs/development/weekly-email-and-alerts-design.md.
  */
 import { useFollowNotify } from '../lib/follows'
+import EmailSwitch from './EmailSwitch'
 
 export interface WeeklyEmailSwitchProps {
   targetId: string
@@ -25,40 +26,14 @@ export function weeklyEmailLabel(name?: string | null): string {
 export default function WeeklyEmailSwitch({ targetId, name, on: known }: WeeklyEmailSwitchProps) {
   const n = useFollowNotify('place', targetId, { enabled: true, known })
   if (n.on === null) return null
-  const label = weeklyEmailLabel(name)
   return (
-    <div className="inline-flex flex-col items-start gap-1" data-testid="weekly-email-switch">
-      <div className="inline-flex items-center gap-2 text-sm text-gray-700">
-        <button
-          type="button"
-          role="switch"
-          aria-checked={n.on}
-          aria-label={label}
-          // aria-disabled, not disabled: a disabled button loses keyboard focus, and with it the new state's announcement.
-          aria-disabled={n.busy}
-          onClick={() => {
-            if (!n.busy) n.set(!n.on)
-          }}
-          className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border-2 border-transparent transition-colors aria-disabled:opacity-50 ${
-            n.on ? 'bg-[#354F52]' : 'bg-gray-300'
-          }`}
-        >
-          <span
-            aria-hidden="true"
-            className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${
-              n.on ? 'translate-x-5' : 'translate-x-0'
-            }`}
-          />
-        </button>
-        <span>
-          {label}: <strong>{n.on ? 'on' : 'off'}</strong>
-        </span>
-      </div>
-      {n.error && (
-        <p role="alert" className="text-sm text-red-700">
-          That didn&apos;t save. Please try again.
-        </p>
-      )}
-    </div>
+    <EmailSwitch
+      label={weeklyEmailLabel(name)}
+      on={n.on}
+      busy={n.busy}
+      error={n.error}
+      onChange={n.set}
+      testId="weekly-email-switch"
+    />
   )
 }

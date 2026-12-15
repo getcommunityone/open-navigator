@@ -68,14 +68,12 @@ describe('the place follow button says it before the click', () => {
     expect(weeklyEmailPromise(null)).toBe("you'll get This week in this place by email on Mondays")
   })
 
-  it('a leader or topic follow promises no email', () => {
+  it('a leader follow promises no email', () => {
     auth.value = { ...auth.value, isAuthenticated: true }
-    for (const [t, id] of [
-      ['leader', 'ocd-person/test-0001'],
-      ['topic', 'data-centers'],
-    ] as const) {
+    for (const [t, id] of [['leader', 'ocd-person/test-0001']] as const) {
       const html = render(<FollowTargetButton targetType={t} targetId={id} />)
       expect(html).not.toContain('by email')
+      expect(html).not.toContain('you&#x27;ll get')
       expect(html).not.toContain('role="switch"')
     }
   })
@@ -160,6 +158,7 @@ describe('the notify call and GA', () => {
       follower_count: 1,
       created: true,
       weekly_email: true,
+      topic_alerts: false,
     }
     reportSubscribe(state, 'AL')
     expect(ga.events).toEqual([
@@ -176,6 +175,7 @@ describe('the notify call and GA', () => {
       follower_count: 1,
       created: true,
       weekly_email: false,
+      topic_alerts: false,
     }
     reportSubscribe(base)
     reportSubscribe({ ...base, created: false, weekly_email: true })

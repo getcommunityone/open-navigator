@@ -6,7 +6,7 @@ description: One follow model for places, local leaders and topics, the API, the
 # Follows and subscriptions
 
 The two launch products count success in follows. **My Places** counts subscriptions to places and follows of local
-leaders. **Data Stories** will count topic alerts, which build on the same model. This page describes that one model
+leaders. **Data Stories** counts topic alerts, which build on the same model (#3578). This page describes that one model
 (#3569, fix 2 of the 2026-12-14 conversion audit).
 
 ## The model
@@ -39,10 +39,11 @@ A follow is one row in `public.social_follows`, the table that already holds use
 
 | Method and path | Sign-in | Answer |
 |---|---|---|
-| `POST /api/follows` with body `{target_type, target_id}` | required | `{target_type, target_id, following: true, follower_count, created, weekly_email}`. `created` is true only when this call stored a new row. `weekly_email` is true when the reader gets this place's weekly email: a new place follow turns it on (#3577). |
+| `POST /api/follows` with body `{target_type, target_id}` | required | `{target_type, target_id, following: true, follower_count, created, weekly_email, topic_alerts}`. `created` is true only when this call stored a new row. `weekly_email` is true when the reader gets this place's weekly email: a new place follow turns it on (#3577). `topic_alerts` is true when the reader gets this topic's alerts: a new topic follow turns them on (#3578). |
 | `DELETE /api/follows?target_type=&target_id=` | required | `{…, following: false, follower_count, created: false}`. Unfollowing something you don't follow is not an error. It skips the target check, so a reader can always drop a follow. |
 | `GET /api/follows?target_type=&target_id=` | required | `{follows: [{target_type, target_id, label, url, created_at, notify}]}`, newest first. Both filters are optional. A page uses them to ask "do I follow this?". `label` and `url` are null for a target the site no longer serves. `notify` is whether a place's weekly email (or a topic's alerts) is on. |
 | `PUT /api/follows/notify` with body `{target_type, target_uid, on}` | required | `{target_type, target_uid, on, changed}`. `target_type` is `place` or `topic`. Turns one followed place's weekly email, or one topic's alerts, on or off (#3577). 404 when the reader doesn't follow that target. Turning it off records an `email_unsubscribe_event` with `via='settings'`, only when it changed something. |
+| `GET /api/me/email-prefs`, `PUT /api/me/email-prefs` with body `{alert_frequency?, all_off?}` | required | `{alert_frequency, all_off}` (`PUT` adds `changed`). `weekly` (the default) puts topic alerts in the Monday email; `daily` sends them on their own. `all_off` stops all email, recorded as an `email_unsubscribe_event` with `via='settings'` (#3578). |
 | `GET /api/follows/count?target_type=&target_id=` | public | `{target_type, target_id, follower_count}`: the real number of rows, 0 when there are none, and nothing about who. 404 for a target the site doesn't serve. |
 
 Without sign-in, the three private routes answer 401. `/api/social/*` now does the same: those routes used to answer 500
@@ -59,8 +60,14 @@ it to. None of these routes is on the response cache allowlist in `api/main.py`.
 `web_app/src/components/FollowTargetButton.tsx`, with the data hook in `web_app/src/lib/follows.ts`.
 
 - **Where it appears:** the place page (`/jurisdiction/:jurisdictionId/meetings`, under the place's name), the person
-  page (`/person/:id`, under the name), and every People Finder card (`/people`). Settings → Following lists followed
-  places and leaders, each with Unfollow, and each place with its weekly email switch (#3577).
+  page (`/person/:id`, under the name), every People Finder card (`/people`), and the Overview of every story page
+  (`/stories/:storyId`, a topic follow with no count, #3578). Settings → Following lists followed places, topics and
+  leaders, each with Unfollow, each place with its weekly email switch (#3577) and each topic with its alerts switch,
+  under the reader's email settings (#3578).
+- **Topic alerts (#3578):** on a story page, the button reads "Follow · you'll get an email when [topic] is on an agenda
+  in a place you follow" before the click. Once the reader follows, the switch "Alerts for [topic] by email: on/off"
+  (`TopicAlertSwitch.tsx`) shows under it, and "Follow a place to get alerts for this topic" when the reader follows no
+  place.
 - **Weekly email (#3577):** on the place page, the button reads "Follow · you'll get This week in [place] by email on
   Mondays" before the click. Once the reader follows, the switch "This week in [place] by email on Mondays: on/off"
   (`WeeklyEmailSwitch.tsx`) shows under it. The switch shows only the server's setting, and nothing while it loads.
@@ -82,7 +89,9 @@ it to. None of these routes is on the response cache allowlist in `api/main.py`.
   `state_code`. It fires only after the API answers `created: true`: never on the click, and never for a follow that was
   already there ([Analytics events](./analytics-events.md)). A new place follow that turned the weekly email on also
   sends `subscribe` with `content_type=weekly_email` and no id. The switch sends `subscribe` or `unsubscribe` with
-  `content_type=weekly_email` when the server says it changed. GA undercounts, because it doesn't load for Do Not Track or
+  `content_type=weekly_email` when the server says it changed. A new topic follow that turned its alerts on also sends
+  `subscribe` with `content_type=topic_alert`, and the topic switch sends `subscribe` or `unsubscribe` with
+  `topic_alert` (#3578). GA undercounts, because it doesn't load for Do Not Track or
   Global Privacy Control readers.
 - **Our own database:** the view `public.follow_daily_count` has one row per (`target_type`, `follow_date`), with
   columns `target_type`, `follow_date` (UTC) and `follows`. It holds no user ids, target ids or emails. It counts follows
@@ -143,11 +152,20 @@ default. Follows made before migration 120 stay off until the reader turns them 
 [Weekly email and alerts](weekly-email-and-alerts-design.md#as-built-3577). No real email goes out until the owner
 finishes the steps on that page.
 
+## Topic alerts (#3578)
+
+Built: a new topic follow turns that topic's alerts on, the follow button and switch on story pages and in Settings →
+Following, `GET`/`PUT /api/me/email-prefs`, "Your topics this week" in the Monday email, and the job
+`python -m core_lib.notify.alerts`, which records matches and sends the daily alert email to readers who chose daily.
+An alert is a confirmed agenda item only (`topic_upcoming.match_basis` `agenda_text` or `official_notice`) on a
+followed topic in a followed place; never a `place_discussed_before` guess. Each alert goes out once. There are no place
+alerts (a followed place has its weekly email) and no radius alerts (#2896's are dropped: an exact point is more
+personal data than a place). Details: [Weekly email and alerts](weekly-email-and-alerts-design.md#as-built-3578).
+
 ## Not built yet
 
 | What | Issue | Why not yet |
 |---|---|---|
-| Topic and place alerts on this model | #3578 (see also #2896) | Sending is built (above). Needs alert matching. Alerts go only for confirmed agenda items, not guesses. |
-| Follow button on story pages (topic follows) | #3578 | The API accepts `topic` today. The button comes with alerts, so a topic follow does something. |
+| The daily schedule for topic alerts | owner decision | `topic-alerts.yml` runs by hand until the owner approves it, with the Monday schedule. |
 | The Monday schedule for the weekly email | owner decision | The job runs by hand until the owner approves the schedule, the same rule as the editions. |
 | Limits: follows per reader, emails per week | owner decision | Listed in the audit's owner decisions. |
