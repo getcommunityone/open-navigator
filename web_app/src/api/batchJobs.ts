@@ -166,6 +166,17 @@ export type BatchJobsDashboardPayload = {
   detail?: 'summary' | 'full' | string
 }
 
+export type LaunchStepState = 'running' | 'exited' | 'vanished'
+
+/** One step on GET /api/batch-jobs/launch (#3414). */
+export type LaunchStepStatus = {
+  step: string
+  state: LaunchStepState
+  ended_reason?: string
+  last_line?: string
+  last_at?: string
+}
+
 export type LaunchStatus = {
   enabled: boolean
   busy: boolean
@@ -174,6 +185,8 @@ export type LaunchStatus = {
   running_steps: string[]
   /** Live but stalled (>1h no activity) — re-launchable. */
   stalled_steps: string[]
+  /** Per step: running, a numeric exit, or vanished (pid gone, no exit status). */
+  launch_steps?: LaunchStepStatus[]
   steps: string[]
   /** Operator warning when a live launch is inactive, VPN down, or billing exhausted. */
   warning?: string
