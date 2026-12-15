@@ -137,6 +137,32 @@ def _console_export_enabled() -> bool:
     }
 
 
+# Request-span attributes that carry the URL's query string (old and new HTTP semantic conventions).
+_URL_ATTRIBUTES = ("http.url", "http.target", "url.full", "url.query")
+
+
+def redact_request_span(span, scope) -> None:
+    """``server_request_hook`` for ``FastAPIInstrumentor``: blank credentials in the request span's URL (#3576).
+
+    The ASGI instrumentation records the full URL, query included, and only redacts a few cloud signature
+    parameters. An unsubscribe link carries ``?token=``, which must never reach a span (AGENTS.md "Our users' data").
+    """
+    if span is None or not span.is_recording():
+        return
+    query = scope.get("query_string") if isinstance(scope, dict) else None
+    if not query:
+        return
+    from core_lib.redact import redact_secrets
+
+    attributes = getattr(span, "attributes", None) or {}
+    for key in _URL_ATTRIBUTES:
+        value = attributes.get(key)
+        if isinstance(value, str):
+            cleaned = redact_secrets(value, known_values=[])
+            if cleaned != value:
+                span.set_attribute(key, cleaned)
+
+
 def setup_telemetry(app) -> None:
     """Configure tracing and instrument the FastAPI ``app``.
 
@@ -203,7 +229,7 @@ def setup_telemetry(app) -> None:
     # context, and parents the manual spans we open in the search path).
     from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 
-    FastAPIInstrumentor.instrument_app(app)
+    FastAPIInstrumentor.instrument_app(app, server_request_hook=redact_request_span)
 
     # One client span per database query, parented under the request span (#258).
     traced = instrument_databases()

@@ -43,6 +43,11 @@ RUNTIME_WRITTEN_TABLES: tuple[str, ...] = (
     "proximity_alerts",
     "person_claim",
     "person_profile_edit",
+    # email (#3576): unsubscribe writes the preference and event rows; the email jobs write sends and matches
+    "user_email_pref",
+    "email_send",
+    "alert_match",
+    "email_unsubscribe_event",
     # raw SQL writes
     "stance_response",  # api/routes/stance.py; /api/stance is not cached
     "stance_choice_response",  # api/routes/stance.py; /api/stance is not cached

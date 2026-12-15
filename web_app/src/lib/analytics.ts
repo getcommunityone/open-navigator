@@ -78,7 +78,18 @@ export function meetingConversion(kind: MeetingKind, isShelter = false): { add: 
  * `donate_start` (#2348): the reader opened an Every.org donate link after an action (engagement). The completed donation is
  * the key event `donation_completed`, reported by the server from Every.org's webhook, never from the page.
  */
-export type AnalyticsEvent = ConversionEvent | 'map_drill' | 'select_content' | 'share' | 'donate_start' | 'login'
+/**
+ * `unsubscribe` (#3576): the reader stopped email from a stop link, after the API confirmed it. `content_type` is
+ * `weekly_email`, `topic_alert` or `all_email`; never an id, a token or an address.
+ */
+export type AnalyticsEvent =
+  | ConversionEvent
+  | 'map_drill'
+  | 'select_content'
+  | 'share'
+  | 'donate_start'
+  | 'login'
+  | 'unsubscribe'
 
 /**
  * #2595: the sign-in the API's OAuth callback just finished, from its redirect (`auth=sign_up|login`, `auth_method=<provider>`).

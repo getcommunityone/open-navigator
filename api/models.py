@@ -2,8 +2,9 @@
 Database models for authentication, user management, and social features
 """
 from datetime import datetime, timezone
-from sqlalchemy import CheckConstraint, Column, Integer, String, DateTime, Boolean, Text, Float, ForeignKey, Identity, Index, UniqueConstraint, func, text
+from sqlalchemy import BigInteger, CheckConstraint, Column, Date, FetchedValue, Integer, String, DateTime, Boolean, Text, Float, ForeignKey, Identity, Index, UniqueConstraint, func, text
 from sqlalchemy.ext.declarative import declarative_base
+from sqlalchemy.orm import deferred
 
 Base = declarative_base()
 
@@ -151,6 +152,12 @@ class SocialFollow(Base):
               unique=True, postgresql_where=text('target_uid IS NULL')),
         Index('uq_social_follow_uid', 'follower_id', 'target_type', 'target_uid',
               unique=True, postgresql_where=text('target_uid IS NOT NULL')),
+        # Migration 120 (#3576): the weekly job reads the places and topics each reader has on.
+        Index('idx_social_follows_notify_on', 'follower_id', 'target_type',
+              postgresql_where=text('notify')),
+        # Migration 120 (#3576): only a place or a topic can have email on.
+        CheckConstraint("notify = false OR target_type IN ('place', 'topic')",
+                        name="ck_social_follows_notify_target"),
     )
 
     # Allowed target_type values. target_id keys user; target_uid keys
@@ -168,6 +175,14 @@ class SocialFollow(Base):
     target_id = Column(Integer, nullable=True, index=True)
     target_uid = Column(String, nullable=True, index=True)
     created_at = Column(DateTime, default=datetime.utcnow)
+    # Migration 120 (#3576): for a place, it is in the weekly email; for a topic, it alerts. Off by default, so follows
+    # made before 120 stay off. Deferred and server-defaulted, so the follow routes neither select nor insert them and
+    # keep working on a database that hasn't run 120 yet (tests/db/test_follows_db.py runs them without 120); the
+    # unsubscribe route and the email jobs read them.
+    notify = deferred(Column(Boolean, nullable=False, server_default=text("false")))
+    notify_changed_at = deferred(Column(DateTime(timezone=True), nullable=True, server_default=FetchedValue()))
+    # With eager defaults off, an insert neither sends these two columns nor asks for them back (RETURNING).
+    __mapper_args__ = {"eager_defaults": False}
 
     def __repr__(self):
         key = self.target_uid if self.target_uid is not None else self.target_id
@@ -390,3 +405,120 @@ class PersonProfileEdit(Base):
 
     def __repr__(self):
         return f"<PersonProfileEdit {self.person_profile_edit_id} {self.field} {self.status}>"
+
+
+# ============================================================================
+# EMAIL: WEEKLY EMAIL, ALERTS AND UNSUBSCRIBE (#3576)
+# ============================================================================
+# Migration packages/hosting/scripts/neon/migrations/120_email_and_alerts.sql creates the same tables with the same
+# constraint names (Base.metadata.create_all builds them too). No email address is stored in any of them: the jobs
+# read user.email at send time. Every row cascades with its user, so deleting the account deletes them all.
+# Design: web_docs/docs/development/weekly-email-and-alerts-design.md ("Data").
+
+
+class UserEmailPref(Base):
+    """One reader's email settings: how often alerts go, and whether all email is off (``all_off_at``)."""
+
+    __tablename__ = "user_email_pref"
+    __table_args__ = (
+        CheckConstraint(
+            "alert_frequency IN ('weekly', 'daily')", name="ck_user_email_pref_alert_frequency"
+        ),
+    )
+
+    user_id = Column(
+        Integer, ForeignKey("user.user_id", ondelete="CASCADE", name="fk_user_email_pref_user"), primary_key=True
+    )
+    alert_frequency = Column(Text, nullable=False, default="weekly", server_default=text("'weekly'"))
+    all_off_at = Column(DateTime(timezone=True), nullable=True)  # set = stop all email
+    updated_at = Column(
+        DateTime(timezone=True), nullable=False, default=_utcnow, onupdate=_utcnow, server_default=func.now()
+    )
+
+    def __repr__(self):
+        return f"<UserEmailPref user:{self.user_id} {self.alert_frequency} all_off:{self.all_off_at is not None}>"
+
+
+class EmailSend(Base):
+    """One weekly or daily-alert email to one reader for one period (the week's Monday, or the day).
+
+    The unique key (user_id, kind, period_key) is the claim: a second run, a retry or a parallel run can't send the same
+    period again. A failed send is stored as 'failed', with no address.
+    """
+
+    __tablename__ = "email_send"
+    __table_args__ = (
+        CheckConstraint("kind IN ('weekly', 'alert_daily')", name="ck_email_send_kind"),
+        CheckConstraint("status IN ('sent', 'failed')", name="ck_email_send_status"),
+        UniqueConstraint("user_id", "kind", "period_key", name="uq_email_send_user_kind_period"),
+    )
+
+    email_send_id = Column(BigInteger().with_variant(Integer, "sqlite"), Identity(), primary_key=True)
+    user_id = Column(
+        Integer, ForeignKey("user.user_id", ondelete="CASCADE", name="fk_email_send_user"), nullable=False
+    )
+    kind = Column(Text, nullable=False)
+    period_key = Column(Date, nullable=False)
+    status = Column(Text, nullable=False)
+    provider_message_id = Column(Text, nullable=True)
+    sent_at = Column(DateTime(timezone=True), nullable=False, default=_utcnow, server_default=func.now())
+
+    def __repr__(self):
+        return f"<EmailSend {self.email_send_id} {self.kind} {self.period_key} {self.status}>"
+
+
+class AlertMatch(Base):
+    """A confirmed agenda item (``topic_upcoming``) for a topic a reader follows, in a place they follow.
+
+    One row per (reader, item), so a match is never sent twice; ``email_send_id`` is the email that carried it.
+    """
+
+    __tablename__ = "alert_match"
+    __table_args__ = (
+        UniqueConstraint("user_id", "topic_upcoming_id", name="uq_alert_match_user_item"),
+        Index("idx_alert_match_email_send", "email_send_id"),
+    )
+
+    alert_match_id = Column(BigInteger().with_variant(Integer, "sqlite"), Identity(), primary_key=True)
+    user_id = Column(
+        Integer, ForeignKey("user.user_id", ondelete="CASCADE", name="fk_alert_match_user"), nullable=False
+    )
+    topic_slug = Column(Text, nullable=False)
+    topic_upcoming_id = Column(Text, nullable=False)
+    jurisdiction_id = Column(Text, nullable=False)
+    item_date = Column(Date, nullable=True)
+    matched_at = Column(DateTime(timezone=True), nullable=False, default=_utcnow, server_default=func.now())
+    email_send_id = Column(
+        BigInteger().with_variant(Integer, "sqlite"),
+        ForeignKey("email_send.email_send_id", ondelete="SET NULL", name="fk_alert_match_email_send"),
+        nullable=True,
+    )
+
+    def __repr__(self):
+        return f"<AlertMatch {self.alert_match_id} {self.topic_slug}>"
+
+
+class EmailUnsubscribeEvent(Base):
+    """The record that a reader stopped email: one place, one topic, or all, and how (link, one_click, settings)."""
+
+    __tablename__ = "email_unsubscribe_event"
+    __table_args__ = (
+        CheckConstraint("scope IN ('place', 'topic', 'all')", name="ck_email_unsubscribe_event_scope"),
+        CheckConstraint("via IN ('link', 'one_click', 'settings')", name="ck_email_unsubscribe_event_via"),
+        CheckConstraint("(scope = 'all') = (target_uid IS NULL)", name="ck_email_unsubscribe_event_target"),
+        Index("idx_email_unsubscribe_event_user", "user_id"),
+    )
+
+    email_unsubscribe_event_id = Column(BigInteger().with_variant(Integer, "sqlite"), Identity(), primary_key=True)
+    user_id = Column(
+        Integer,
+        ForeignKey("user.user_id", ondelete="CASCADE", name="fk_email_unsubscribe_event_user"),
+        nullable=False,
+    )
+    scope = Column(Text, nullable=False)
+    target_uid = Column(Text, nullable=True)
+    via = Column(Text, nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=_utcnow, server_default=func.now())
+
+    def __repr__(self):
+        return f"<EmailUnsubscribeEvent {self.email_unsubscribe_event_id} {self.scope} via {self.via}>"

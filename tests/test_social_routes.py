@@ -48,7 +48,8 @@ class _FakeSession:
         self.committed = False
 
     def query(self, model):
-        if model.__name__ == "User":
+        # Counts query a column (SocialFollow.id, #3576), which has no __name__.
+        if getattr(model, "__name__", "") == "User":
             return _FakeQuery(first_result=SimpleNamespace(user_id=2) if self._user_exists else None)
         return _FakeQuery(first_result=self._existing_follow, count_result=self._follower_count)
 

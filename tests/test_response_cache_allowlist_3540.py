@@ -74,6 +74,7 @@ NEVER_GET = (
     "/api/stance/packs/{pack_id}/choice-results",
     "/api/stance/packs/{pack_id}/results",
     "/api/stats/search",
+    "/api/unsubscribe",  # #3576: answers about one reader's signed link (a token)
 )
 
 # GET routes that are public but change before the next publish (final_verdict "cache_short" or "unverified").

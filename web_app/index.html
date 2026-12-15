@@ -66,11 +66,15 @@
         s.src = 'https://www.googletagmanager.com/gtag/js?id=' + id;
         document.head.appendChild(s);
         window.gtag('js', new Date());
-        window.gtag('config', id, {
+        // #3576: an unsubscribe link carries a token in its query. No automatic page_view there, so the token never
+        // reaches GA; the page moves the token out of the address bar before anything else is sent.
+        var config = {
           allow_google_signals: false,
           allow_ad_personalization_signals: false,
           debug_mode: debug || undefined
-        });
+        };
+        if (/^\/unsubscribe\/?$/.test(location.pathname)) config.send_page_view = false;
+        window.gtag('config', id, config);
       })();
     </script>
     
