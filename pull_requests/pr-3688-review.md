@@ -4,7 +4,7 @@ branch: fix/1678-one-screen-name
 title: "fix(stories): name each screen once on the progress bar (#1678)"
 author: jcbowyer
 reviewed_at: 2026-12-15
-reviewer: coordinator, against the rubric, AGENTS.md and CLAUDE.md
+reviewer: coordinator, against the rubric, AGENTS.md and CLAUDE.md; the automated stub is replaced by this review
 head_sha: 71367a6cedc56f015fdd303905de4e14f798de98
 verdict: approve-with-nits
 ---
@@ -20,7 +20,7 @@ On a wide screen each progress segment now shows its screen name, and that name 
 - Files changed: 5 (+122 / −10)
 - Areas touched: web_app, web_docs
 - Commits: `407385814` fix(stories): name each screen once on the progress bar (#1678); `71367a6ce` merge origin/main
-- Range reviewed: `origin/main..HEAD` (`71367a6cedc56f015fdd303905de4e14f798de98`)
+- Range reviewed: `origin/main..71367a6ce`
 
 ## CI Status
 
