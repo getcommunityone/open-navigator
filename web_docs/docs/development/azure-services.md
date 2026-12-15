@@ -106,8 +106,11 @@ The registry has no admin user. To push an image, sign in with `az acr login -n 
 there. Moving DNS to Cloudflare is **not** needed for Azure; it is an optional later step for bot protection
 ([Cloudflare in front of the Space](../deployment/cloudflare.md)).
 
-Email sends today from the Azure-managed domain (`…azurecomm.net`), for testing only. To send the weekly paper and
-alerts from `communityone.com`, add the records below.
+**Azure email ends on September 30, 2028.** Microsoft announced it on September 23, 2026
+([guide](https://learn.microsoft.com/en-us/azure/communication-services/acs-retirement-and-breaking-changes-guide)). We
+launch on it and move to Resend in early 2027: [Text and email providers](text-and-email-providers-decision.md) (#3766).
+
+Since 2026-12-15 email sends from `support@communityone.com`. The records below made that possible.
 
 ### What is there today (2026-12-14)
 
@@ -170,9 +173,16 @@ and DKIM2 when the owner applies. It passes only once the GoDaddy records above 
 3. Set `custom_email_domain_verified = true` (root variable, for example in a `*.auto.tfvars`) and apply again. That
    links the domain to the Communication Service and adds the sender `support@communityone.com` ("CommunityOne
    Navigator"). Azure refuses to link an unverified domain, which is why it waits.
-4. In Entra ID → **App registrations** → `app-opennav-email-smtp-prod-001` → **Certificates & secrets**, make a client
-   secret. Put it in Key Vault `kv-opennav-prod-eus-001` and the repository secret `SMTP_PASSWORD`. `SMTP_USER` is the
-   output `services.email_smtp_username`. The secret never goes in Terraform state.
+4. The owner makes the password for the SMTP app and stores it in Key Vault as `smtp-password`, with one command. It
+   never shows the password:
+
+   ```bash
+   P=$(az ad app credential reset --id 2c64f83a-a30a-4bb1-8ac9-a70630cd4b9e --append --display-name smtp --years 1 --query password -o tsv) && az keyvault secret set --vault-name kv-opennav-prod-eus-001 --name smtp-password --value="$P" --query name -o tsv; unset P
+   ```
+
+   Done on 2026-12-15, so **this password stops working on 2027-12-15**. Run the command again before then if email is
+   still on Azure. The sending jobs also need it as the repository secret `SMTP_PASSWORD`, and `SMTP_USER` is the output
+   `services.email_smtp_username`. The secret never goes in Terraform state.
 
 ### Google Workspace DKIM (separate, recommended)
 
@@ -187,6 +197,22 @@ Each record can be deleted in GoDaddy's DNS page (the bin icon). For the SPF, pu
 because its MX records are not touched.
 
 Bulk email follows CAN-SPAM (`AGENTS.md`): who it is from, why, a postal address, and a way to opt out.
+
+## Send a real test email (owner)
+
+The simplest test is in the browser:
+
+1. In the [Azure portal](https://portal.azure.com), open the Communication Service `acs-opennav-prod-eastus-001`.
+2. In the left menu, under **Email**, click **Try Email**.
+3. Pick the domain `communityone.com`, not the one ending in `azurecomm.net`.
+4. Fill in your own address, a subject and a short body, then click **Send**.
+5. Look in your inbox, then in Spam.
+
+The owner did this on 2026-12-15 and the email reached the Gmail inbox. It shows that mail from our domain is
+delivered. It does **not** test the stored password: that check runs from where the site runs, before launch (#3766).
+
+**Mail ports are blocked on the owner's machine.** Ports 25 and 587 time out there, most likely because of the VPN, so a
+script that sends over SMTP fails with `TimeoutError`. That doesn't mean the email service is broken.
 
 ## How to send a test email locally
 

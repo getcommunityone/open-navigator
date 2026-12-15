@@ -12,6 +12,9 @@ Issues: [#3576](https://github.com/getcommunityone/open-navigator/issues/3576) (
 project 2 of the [Weekly edition](weekly-edition-design.md) design; it builds on [Follows](follows-and-subscriptions.md)
 (#3569) and the Azure email service in [Azure services for launch](azure-services.md) (#3570).
 
+The sender moves from Azure to Resend in early 2027, and text alerts follow: [Text and email
+providers](text-and-email-providers-decision.md).
+
 Status: approved (owner delegated review, 2026-12-14). Built: #3576 (sending and unsubscribe), #3577 (the weekly
 place paper email; see "As built (#3577)") and #3578 (topic alerts; see "As built (#3578)"). No real email has gone
 out: the owner steps below come first.
