@@ -3470,7 +3470,7 @@ function UnifiedSearchInner() {
                     <div className="flex flex-wrap gap-3 mb-5">
                       {/* Type select */}
                       <div className="flex flex-col gap-1 min-w-[180px]">
-                        <label htmlFor="leg-type" className="text-xs font-semibold text-gray-500 uppercase tracking-wide">
+                        <label htmlFor="leg-type" className="text-xs font-semibold text-gray-500 tracking-wide">
                           Type
                         </label>
                         <select
@@ -3491,7 +3491,7 @@ function UnifiedSearchInner() {
                       {/* Subtype select — only shown when a type is selected and has subtypes */}
                       {legType && (legFacets?.types.find((t) => t.item_type === legType)?.subtypes.length ?? 0) > 1 && (
                         <div className="flex flex-col gap-1 min-w-[200px]">
-                          <label htmlFor="leg-subtype" className="text-xs font-semibold text-gray-500 uppercase tracking-wide">
+                          <label htmlFor="leg-subtype" className="text-xs font-semibold text-gray-500 tracking-wide">
                             Subtype
                           </label>
                           <select
