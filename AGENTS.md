@@ -9,6 +9,11 @@ documentation and commit rules, and they apply to every agent.
 Every change starts from a GitHub issue, and agents open it themselves. Don't wait to be asked.
 
 1. **Search open issues first.** If one already covers the work, use it. If not, open one before the first commit.
+   - **Skip issues labelled `cloud-agent` (owner, 2026-12-15).** A cloud Claude session has claimed them. Every local
+     agent (Claude Code, Cursor, Antigravity and others) checks the label before it starts. If you already have work on
+     one, stop and tell the owner what you have and where.
+   - **Say when you claim an issue.** Comment on it with your branch name. A cloud session can't see local work until
+     it's pushed.
 2. **Title:** `<type>(<scope>): <what changes>`, in the Conventional Commit style used for commits
    (for example `fix(census): Connecticut counties render blank on the county map`).
 3. **Labels:** `bug`, `enhancement`, `documentation`, or the feedback labels (`ux-friction`, `copy/content`,
