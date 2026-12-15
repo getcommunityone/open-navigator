@@ -9,14 +9,17 @@ Live updates: ``GET /api/batch-jobs/stream`` (Server-Sent Events).
 from __future__ import annotations
 
 import asyncio
+import fcntl
 import json
 import os
 import re
 import signal
 import subprocess
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, AsyncIterator, Dict, List, Optional
+from typing import Any, AsyncIterator, Dict, List, Literal, Optional
 
 # A "running" launch that has produced no pipeline activity for this long is
 # treated as stalled/timed-out, so the dashboard re-enables launching.
@@ -476,6 +479,11 @@ _FULL_FILTER_KEYS = frozenset({"has_decisions", "interestingness", "data_center"
 _LAUNCH_STEPS_NEED_VPN = frozenset(_LAUNCH_STEPS)
 _STATE_RE = re.compile(r"^[A-Z]{2}$")
 _VPN_EXIT_CODE = 5
+# A child that died without writing a numeric exit code (#3414). The first line
+# is not an integer, so ``_read_exit_code`` stays None and the step stays
+# ``vanished`` instead of looking like a clean finish.
+_VANISHED_MARKER = "vanished"
+_VANISHED_REASON = "process ended without an exit status"
 
 
 def _auto_resume_enabled() -> bool:
@@ -506,15 +514,130 @@ def _vpn_tunnel_up_for_resume() -> bool:
         return False
 
 
-def _read_exit_code(meta: Dict[str, Any]) -> Optional[int]:
+def _read_exit_record(meta: Dict[str, Any]) -> "tuple[Optional[int], str]":
+    """``(numeric code, reason)``. A vanished marker has no numeric code."""
     path = Path(str(meta.get("exit_path") or ""))
-    if not path.is_file():
-        return None
+    if not str(meta.get("exit_path") or "").strip() or not path.is_file():
+        return None, ""
     try:
-        text = path.read_text(encoding="utf-8").strip().splitlines()[0].strip()
-        return int(text)
-    except (OSError, ValueError, IndexError):
+        lines = [ln.strip() for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    except OSError:
+        return None, ""
+    if not lines:
+        return None, ""
+    rest = lines[1] if len(lines) > 1 else ""
+    if lines[0] == _VANISHED_MARKER:
+        return None, rest or _VANISHED_REASON
+    try:
+        return int(lines[0]), rest
+    except ValueError:
+        return None, lines[0]
+
+
+def _read_exit_code(meta: Dict[str, Any]) -> Optional[int]:
+    code, _reason = _read_exit_record(meta)
+    return code
+
+
+def _exit_path_of(meta: Dict[str, Any]) -> Optional[Path]:
+    raw = str(meta.get("exit_path") or "").strip()
+    if raw:
+        return Path(raw)
+    log = str(meta.get("log") or "").strip()
+    if not log:
         return None
+    path = Path(log)
+    if not path.is_absolute():
+        path = _repo_root() / path
+    if path.suffix != ".log":
+        return None
+    return path.with_suffix(".exit")
+
+
+def _exit_file_is_vanished(path: Path) -> bool:
+    try:
+        first = path.read_text(encoding="utf-8").splitlines()[0].strip()
+    except (OSError, IndexError):
+        return False
+    return first == _VANISHED_MARKER
+
+
+def _mark_vanished_exit(meta: Dict[str, Any]) -> bool:
+    """Write a vanished marker when the child left no ``.exit`` file."""
+    if _pid_alive(meta.get("pid")):
+        return False
+    path = _exit_path_of(meta)
+    if path is None or path.is_file():
+        return False
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(f"{_VANISHED_MARKER}\n{_VANISHED_REASON}\n", encoding="utf-8")
+    except OSError as exc:
+        logger.warning(
+            "could not write vanished exit step={}: {!r}", meta.get("step"), exc
+        )
+        return False
+    meta["exit_path"] = str(path)
+    logger.info(
+        "wrote vanished exit step={} pid={} path={} reason={}",
+        meta.get("step"),
+        meta.get("pid"),
+        path,
+        _VANISHED_REASON,
+    )
+    return True
+
+
+def _log_launch_drop(meta: Dict[str, Any], reason: str) -> None:
+    logger.info(
+        "dropping launch from launch.json step={} pid={} reason={}",
+        meta.get("step") or "",
+        meta.get("pid"),
+        reason,
+    )
+
+
+def _drop_reason(meta: Dict[str, Any]) -> str:
+    """Why a row is leaving ``launch.json`` (#3414)."""
+    if meta.get("stopped"):
+        return "stopped by the owner"
+    if meta.get("auto_resume") is False:
+        return "resume limit"
+    return "process gone"
+
+
+def _forget_dead_launch(meta: Dict[str, Any], *, mark_missing_exit: bool = True) -> None:
+    """Record a missing exit, then log why this dead row is leaving the file."""
+    if mark_missing_exit and not _pid_alive(meta.get("pid")):
+        path = _exit_path_of(meta)
+        if path is None or not path.is_file():
+            _mark_vanished_exit(meta)
+    _log_launch_drop(meta, _drop_reason(meta))
+
+
+@contextmanager
+def _launch_file_lock() -> Iterator[None]:
+    """One writer at a time for ``launch.json``.
+
+    Two status polls used to read the file, then each write its own copy, and
+    the slower one dropped a launch the other had just resumed (#3414).
+    """
+    path = _launch_meta_path().with_name("launch.lock")
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fh = open(path, "a+")
+    except OSError as exc:
+        logger.warning("launch lock unavailable: {!r}", exc)
+        yield
+        return
+    try:
+        fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+        yield
+    finally:
+        try:
+            fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+        finally:
+            fh.close()
 
 
 def _repo_root() -> Path:
@@ -721,6 +844,13 @@ def _kill_launch(meta: Dict[str, Any], *, sig: int = signal.SIGTERM) -> None:
     Launches start with ``start_new_session=True`` so the pid is its own process
     group leader; signalling the group reaches the whole pipeline subtree.
     """
+    # Logged so a later "Terminated" / exit 143 can be matched to our sender (#3414).
+    logger.info(
+        "signalling launch step={} pid={} sig={}",
+        meta.get("step"),
+        meta.get("pid"),
+        "SIGKILL" if sig == signal.SIGKILL else "SIGTERM",
+    )
     try:
         os.killpg(os.getpgid(int(meta["pid"])), sig)
     except Exception:
@@ -755,6 +885,16 @@ class LaunchRequest(BaseModel):
     days: Optional[int] = Field(default=None, ge=1, le=365)
 
 
+class LaunchStepStatus(BaseModel):
+    """One launch step on ``GET /api/batch-jobs/launch`` (#3414)."""
+
+    step: str
+    state: Literal["running", "exited", "vanished"] = "running"
+    ended_reason: str = ""
+    last_line: str = ""
+    last_at: str = ""
+
+
 class LaunchStatusResponse(BaseModel):
     enabled: bool
     busy: bool = False
@@ -772,6 +912,8 @@ class LaunchStatusResponse(BaseModel):
     # Steps the watchdog re-spawned on this status poll (#752).
     resumed_steps: List[str] = Field(default_factory=list)
     auto_resume_note: str = ""
+    # Per step: running, exited (numeric code), or vanished (pid gone, no code).
+    launch_steps: List[LaunchStepStatus] = Field(default_factory=list)
 
 
 class LaunchResponse(BaseModel):
@@ -1053,8 +1195,13 @@ def _spawn_launch(
     exit_path = log_dir / f"launch_{step}_{stamp}.exit"
     # Record exit code so auto-resume can tell clean finish (0) from VPN (5) / crash.
     inner = " ".join(shlex.quote(a) for a in argv)
+    exit_q = shlex.quote(str(exit_path))
+    # EXIT trap covers SIGTERM to the wrapper itself, which otherwise skips the
+    # echo and leaves no .exit file (#3414). A normal exit writes the code first;
+    # the trap does not overwrite a file that is already there.
     wrapper = (
-        f"{inner}; ec=$?; echo \"$ec\" > {shlex.quote(str(exit_path))}; exit \"$ec\""
+        f"ec=0; trap 'ec=$?; if [ ! -s {exit_q} ]; then printf \"%s\\n\" \"$ec\" > {exit_q}; fi' EXIT; "
+        f"{inner}; ec=$?; printf \"%s\\n\" \"$ec\" > {exit_q}; exit \"$ec\""
     )
     logf = open(log_path, "ab")
     # Header first so a fresh (or auto-resumed) launch never shows an empty log
@@ -1095,8 +1242,24 @@ def _spawn_launch(
 
 def _maybe_auto_resume_launches(freshest: str) -> "tuple[List[str], str]":
     """Re-spawn dead/stalled auto-resume launches. Returns (resumed_steps, note)."""
+    with _launch_file_lock():
+        return _auto_resume_launches_locked(freshest)
+
+
+def _auto_resume_launches_locked(freshest: str) -> "tuple[List[str], str]":
+    launches = _read_launches()
+    # A dead pid with no .exit file is vanished, whether or not we resume it.
+    for m in launches:
+        if _pid_alive(m.get("pid")):
+            continue
+        path = _exit_path_of(m)
+        if path is not None and path.is_file():
+            continue
+        _mark_vanished_exit(m)
     if not _auto_resume_enabled():
+        _write_launches(launches)
         return [], ""
+
     max_resumes = _auto_resume_max()
     vpn_up = _vpn_tunnel_up_for_resume()
     resumed: List[str] = []
@@ -1104,16 +1267,18 @@ def _maybe_auto_resume_launches(freshest: str) -> "tuple[List[str], str]":
     kept: List[Dict[str, Any]] = []
     live_steps = {
         str(m.get("step") or "")
-        for m in _read_launches()
+        for m in launches
         if _pid_alive(m.get("pid")) and not _launch_stalled(m, freshest)
     }
 
-    for m in _read_launches():
+    for m in launches:
         step = str(m.get("step") or "")
         if m.get("stopped") or m.get("auto_resume") is False:
             # Drop operator-stopped / capped tombstones once the PID is gone.
             if _pid_alive(m.get("pid")):
                 kept.append(m)
+            else:
+                _forget_dead_launch(m)
             continue
 
         alive = _pid_alive(m.get("pid"))
@@ -1131,12 +1296,13 @@ def _maybe_auto_resume_launches(freshest: str) -> "tuple[List[str], str]":
         # Clean successful finish — do not relaunch.
         if not alive and exit_code == 0:
             logger.info("launch finished ok step={} pid={} — not resuming", step, m.get("pid"))
+            _log_launch_drop(m, "process gone")
             continue
 
         count = int(m.get("resume_count") or 0)
         if count >= max_resumes:
             notes.append(f"{step}: auto-resume cap ({max_resumes}) reached")
-            kept.append({**m, "pid": None, "auto_resume": False, "awaiting_vpn": False})
+            _forget_dead_launch({**m, "auto_resume": False})
             continue
 
         needs_vpn = step in _LAUNCH_STEPS_NEED_VPN
@@ -1191,6 +1357,126 @@ def _maybe_auto_resume_launches(freshest: str) -> "tuple[List[str], str]":
     return resumed, note
 
 
+def _log_last_line_and_at(step: str) -> "tuple[str, str]":
+    """Last real log line and its UTC time for one launch step."""
+    last_line = ""
+    path = _latest_launch_log(step)
+    if path is not None:
+        for ln in reversed(_tail_lines(path, 40)):
+            text = ln.strip()
+            if not text or text.startswith("[launch] ") or text == "Terminated":
+                continue
+            last_line = text[:300]
+            break
+    last_at = str(_launch_log_signals(step).get("last_at") or "")
+    return last_line, last_at
+
+
+def _ended_from_exit(
+    path: Optional[Path], meta: Optional[Dict[str, Any]] = None
+) -> "tuple[Literal['exited', 'vanished'], str]":
+    """``state, ended_reason`` for a step whose pid is gone."""
+    record = dict(meta or {})
+    if path is not None and not str(record.get("exit_path") or "").strip():
+        record["exit_path"] = str(path)
+    missing = path is None or not path.is_file()
+    if missing or (path is not None and _exit_file_is_vanished(path)):
+        _code, reason = _read_exit_record(record) if not missing else (None, "")
+        return "vanished", reason or _VANISHED_REASON
+    if record.get("stopped"):
+        return "exited", "stopped by the owner"
+    code, reason = _read_exit_record(record)
+    if code == 0:
+        return "exited", "finished"
+    if code == 143:
+        return "exited", reason or f"terminated (exit {code})"
+    if code is not None:
+        return "exited", reason or f"exit {code}"
+    return "vanished", reason or _VANISHED_REASON
+
+
+def _launch_step_statuses() -> List[LaunchStepStatus]:
+    """Per-step running / exited / vanished for the launch page (#3414).
+
+    A step whose pid is gone and whose newest log has no numeric exit code is
+    ``vanished``, including after ``launch.json`` has already dropped the row.
+    """
+    by_step: Dict[str, Dict[str, str]] = {}
+    for m in _read_launches():
+        step = str(m.get("step") or "")
+        if not step:
+            continue
+        if _pid_alive(m.get("pid")):
+            state, ended = "running", ""
+        else:
+            state, ended = _ended_from_exit(_exit_path_of(m), m)
+        prev = by_step.get(step)
+        if prev and prev["state"] == "running" and state != "running":
+            continue
+        by_step[step] = {"state": state, "ended_reason": ended}
+
+    for step in _LAUNCH_STEPS:
+        prev = by_step.get(step)
+        if prev and prev["state"] == "running":
+            continue
+        log = _latest_launch_log(step)
+        if log is None:
+            continue
+        exit_path = log.with_suffix(".exit")
+        vanished_file = (not exit_path.is_file()) or _exit_file_is_vanished(exit_path)
+        if prev and prev["state"] == "vanished":
+            continue
+        if vanished_file or prev is None:
+            state, ended = _ended_from_exit(exit_path)
+            if vanished_file and state != "vanished":
+                state, ended = "vanished", _VANISHED_REASON
+            if prev is not None and not vanished_file:
+                continue
+            by_step[step] = {"state": state, "ended_reason": ended}
+
+    rows: List[LaunchStepStatus] = []
+    for step in _LAUNCH_STEPS:
+        item = by_step.get(step)
+        if not item:
+            continue
+        last_line, last_at = _log_last_line_and_at(step)
+        rows.append(
+            LaunchStepStatus(
+                step=step,
+                state=item["state"],  # type: ignore[arg-type]
+                ended_reason=item["ended_reason"],
+                last_line=last_line,
+                last_at=last_at,
+            )
+        )
+    return rows
+
+
+def _replace_steps_locked(
+    new_metas: List[Dict[str, Any]],
+    replace_steps: set[str],
+    freshest: str,
+) -> None:
+    """Write ``new_metas`` without clobbering other live launches (#3414)."""
+    with _launch_file_lock():
+        kept: List[Dict[str, Any]] = []
+        for m in _read_launches():
+            step = str(m.get("step") or "")
+            alive = _pid_alive(m.get("pid"))
+            stalled = alive and _launch_stalled(m, freshest)
+            if step in replace_steps or not alive or stalled:
+                if alive:
+                    _kill_launch(m)
+                    # Leave the .exit file to the wrapper trap; the next poll marks
+                    # vanished only if that trap never ran.
+                    _forget_dead_launch(m, mark_missing_exit=False)
+                else:
+                    _forget_dead_launch(m)
+                continue
+            kept.append(m)
+        _write_launches(kept + list(new_metas))
+
+
 @router.get("/launch", response_model=LaunchStatusResponse)
 async def launch_status() -> LaunchStatusResponse:
     """Per-step running/stalled state for the dashboard's Run buttons."""
@@ -1219,6 +1505,7 @@ async def launch_status() -> LaunchStatusResponse:
         inactive_seconds=signals.get("inactive_seconds"),
         resumed_steps=resumed_steps,
         auto_resume_note=resume_note,
+        launch_steps=await asyncio.to_thread(_launch_step_statuses),
     )
 
 
@@ -1327,11 +1614,8 @@ async def launch_pipeline(req: LaunchRequest) -> LaunchResponse:
             raise HTTPException(status_code=500, detail=f"launch failed: {exc}") from exc
 
         fan_steps = set(_RUN_ALL_PARALLEL_STEPS) | {"all"}
-        others = [
-            m for m in kept if str(m.get("step") or "") not in fan_steps
-        ]
         try:
-            _write_launches(others + metas)
+            _replace_steps_locked(metas, fan_steps, freshest)
         except Exception:
             pass
 
@@ -1378,12 +1662,8 @@ async def launch_pipeline(req: LaunchRequest) -> LaunchResponse:
 
     try:
         # Drop prior tombstones for this step so a fresh Run replaces them.
-        others = [
-            m
-            for m in kept
-            if str(m.get("step") or "") != step
-        ]
-        _write_launches(others + [meta])
+        # Re-read under the lock so a status poll cannot clobber this pid.
+        _replace_steps_locked([meta], {step}, freshest)
     except Exception:
         pass
 
@@ -1508,6 +1788,10 @@ async def stop_pipeline(req: StopRequest) -> StopResponse:
     sig = signal.SIGKILL if req.force else signal.SIGTERM
 
     def _do_stop() -> "tuple[List[str], List[int]]":
+        with _launch_file_lock():
+            return _do_stop_locked()
+
+    def _do_stop_locked() -> "tuple[List[str], List[int]]":
         kept: List[Dict[str, Any]] = []
         stopped_steps: List[str] = []
         stopped_pids: List[int] = []
@@ -1535,7 +1819,9 @@ async def stop_pipeline(req: StopRequest) -> StopResponse:
                 continue
             if alive or m.get("awaiting_vpn"):
                 kept.append(m)  # not targeted → keep tracking
+                continue
             # finished (exit 0) / unreaped dead without awaiting_vpn → drop
+            _forget_dead_launch(m)
         _write_launches(kept)
         return stopped_steps, stopped_pids
 

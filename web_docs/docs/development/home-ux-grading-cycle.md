@@ -1,0 +1,89 @@
+---
+title: Home page UX grading cycle
+description: "How we grade the home page map and its state drill-down: six views, a fixed A–D rubric, strict calibration, and fix rounds that remove before they add."
+---
+
+# Home page UX grading cycle
+
+Issue: [#3606](https://github.com/getcommunityone/open-navigator/issues/3606). The owner set these rules on
+2026-12-09, after scores fell in round 22 because elements were added faster than they were removed. Without a fixed
+rubric, a score change could simply mean a different judge.
+
+Run one round with `/ux-grade` (`.claude/commands/ux-grade.md`). Any agent can run it as a subagent. A grading round
+only scores; it never edits code.
+
+## The views
+
+Each view is the first screen only, on the real API. Screenshots come from `web_app/e2e/ux-grade-shots.mjs`.
+
+| View | Screen | Page |
+| --- | --- | --- |
+| D1 | Desktop 1440 × 900 | National map, `/` |
+| D2 | Desktop | State and city drill-down, `/?state=AL&city=Tuscaloosa` |
+| D3 | Desktop | State drill-down, `/?state=AL` |
+| P1 | Phone 390 × 844 | National map |
+| P2 | Phone | State and city drill-down |
+| P3 | Phone | State drill-down |
+
+Rounds 1 to 39 used D1, D2, P1 and P2 (then named the four views). D3 and P3 were added in round 40.
+
+## Scoring
+
+Score each view **from its screenshot only**, on four axes, each 1 to 10. The view's score is their average.
+
+| Axis | Question |
+| --- | --- |
+| A Clarity | Does a stranger get what this page answers? |
+| B Readability | Text size, contrast, plain words. |
+| C Map | Is the map legible and meaningfully coloured, with a colour key on the first screen? |
+| D Layout | Clutter and hierarchy; is anything covering something else or cut off? |
+
+Anchors:
+
+- **9**: a stranger gets it in 5 seconds and there's nothing to delete.
+- **8**: clear, with 1 or 2 small flaws.
+- **7**: clear but cluttered, or one real flaw.
+- **6**: you have to hunt for the answer.
+
+### Calibration: score strictly
+
+In round 27 our scores ran 1.0 to 1.8 points above the owner's three outside judges. Score against everything visible
+in the viewport, edges included. These always cost points:
+
+- anything cut off at the bottom edge, including the "What happens next" captions;
+- any "Loading…";
+- small grey 12 px lines;
+- a legend that repeats the question text;
+- a card covering the map;
+- a phone first screen with no colour key;
+- a topic chip clipped (for example to "H").
+
+If the owner's score for a view differs from ours by more than 0.5, their notes become the next round's problem list.
+
+### Rules every view must keep
+
+- The phone map's top edge sits above 45% of the screen height (`mapTop` under 380 px).
+- Above the map, only: the place control, the headline, one sentence of context, the Start button and the map controls.
+- Every fact appears once per view.
+- On desktop the numbers card stays, with its KPI rows, on every view (`AGENTS.md`, #2630).
+- Every map has a takeaway title and a colour legend ([chart title and legend rule](chart-title-and-legend-rule.md)).
+- The scope label matches the active place (`web_app/CLAUDE.md`).
+
+## Fix rounds
+
+- A fix is a **removal**, a **merge** of two elements into one, or a **re-layout**. No new elements, except ones the
+  rules above require (a scope label, a legend).
+- Never ship a round in which any view scores lower. Compare before and after images of every view.
+- Only one agent works on the home page at a time.
+- Each round gets one issue, one branch `fix/<issue>-round<N>-home-polish`, and one pull request with the before and
+  after images and the A–D table.
+- Report a round as "Round N: before → after per view, PR, what was removed".
+- Stop when every view reaches 9, or when what's left needs data or an API change. Those become `action-item` issues.
+
+Screenshots for each round go in `.playwright-mcp/r<N>/` (not in git).
+
+## Rounds
+
+| Round | Date | D1 | D2 | D3 | P1 | P2 | P3 | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 40 | 2026-12-14 | 5.3 | 6.5 | 6.5 | 6.8 | 6.0 | 6.0 | Grade only. D1's map was still loading, but the machine was heavily loaded (home API calls took 15–36 s), so re-grade D1 when it is idle. Phone mapTop 442–470 px, all above target. |

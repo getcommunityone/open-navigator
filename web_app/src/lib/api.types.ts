@@ -11022,6 +11022,8 @@ export interface components {
             enabled: boolean;
             /** Inactive Seconds */
             inactive_seconds?: number | null;
+            /** Launch Steps */
+            launch_steps?: components["schemas"]["LaunchStepStatus"][];
             /** Resumed Steps */
             resumed_steps?: string[];
             /**
@@ -11045,6 +11047,22 @@ export interface components {
              * @default
              */
             warning: string;
+        };
+        /** LaunchStepStatus */
+        LaunchStepStatus: {
+            /** Ended Reason */
+            ended_reason?: string;
+            /** Last At */
+            last_at?: string;
+            /** Last Line */
+            last_line?: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "running" | "exited" | "vanished";
+            /** Step */
+            step: string;
         };
         /**
          * LeanTotals

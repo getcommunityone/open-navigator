@@ -33,6 +33,10 @@ import {
   MAX_VIDEOS_PER_PLACE,
   parseWindowInput,
 } from '../components/batch/launchWindowLogic'
+import {
+  LAUNCH_VANISHED_STOP,
+  vanishedLaunchSteps,
+} from '../lib/launchVanished'
 import { LinkifiedText } from '../utils/linkifiedText'
 import {
   formatCompactHours,
@@ -1946,6 +1950,8 @@ export default function BatchJobStatusPage() {
             }
             const runningSteps = new Set(ls?.running_steps ?? [])
             const stalledSteps = new Set(ls?.stalled_steps ?? [])
+            const vanishedSteps = vanishedLaunchSteps(ls?.launch_steps)
+            const vanishedByStep = new Map(vanishedSteps.map((s) => [s.step, s]))
             const runningStages = new Set<PipelineStage>()
             runningSteps.forEach((s) => {
               if ((s === 'all' || s === 'each') && fullRunPhase) {
@@ -2039,13 +2045,15 @@ export default function BatchJobStatusPage() {
               ? 'Billing down'
               : vpnDown
                 ? 'VPN down'
-                : isActive
-                  ? launchWarning
-                    ? 'Running · warning'
-                    : 'Running'
-                  : anyStalled
-                    ? 'Stalled'
-                    : 'Idle'
+                : vanishedSteps.length > 0 && !isActive
+                  ? 'Stopped'
+                  : isActive
+                    ? launchWarning
+                      ? 'Running · warning'
+                      : 'Running'
+                    : anyStalled
+                      ? 'Stalled'
+                      : 'Idle'
             const statusDot = billingExhausted || vpnDown
               ? 'bg-rose-500'
               : isActive
@@ -2078,6 +2086,40 @@ export default function BatchJobStatusPage() {
                     </span>
                     <span className="mx-1.5 text-current/40">·</span>
                     <span>{launchWarning}</span>
+                  </div>
+                ) : null}
+                {vanishedSteps.length > 0 ? (
+                  <div
+                    role="status"
+                    data-testid="launch-vanished"
+                    className="border-b border-rose-200 bg-rose-50 px-4 py-2 text-sm text-rose-950"
+                  >
+                    <div className="font-semibold">{LAUNCH_VANISHED_STOP}</div>
+                    {vanishedSteps.map((s) => (
+                      <div key={s.step} className="mt-1 flex flex-wrap items-center gap-2 text-xs">
+                        <span className="font-medium">{s.step}</span>
+                        {s.last_line ? (
+                          <span className="min-w-0 max-w-xl truncate" title={s.last_line}>
+                            {s.last_line}
+                          </span>
+                        ) : null}
+                        {s.last_at ? (
+                          <span className="tabular-nums text-rose-800">
+                            {agoFromIso(s.last_at) ?? s.last_at}
+                          </span>
+                        ) : null}
+                        {ls?.enabled ? (
+                          <button
+                            type="button"
+                            disabled={launching}
+                            onClick={() => void runLaunch(s.step, launchScopeStates)}
+                            className="rounded-md border border-rose-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-rose-800 hover:bg-rose-100 disabled:opacity-50"
+                          >
+                            Resume
+                          </button>
+                        ) : null}
+                      </div>
+                    ))}
                   </div>
                 ) : null}
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
@@ -2266,6 +2308,7 @@ export default function BatchJobStatusPage() {
                     avgSecs != null &&
                     sinceLastSecs != null &&
                     sinceLastSecs > avgSecs * 3
+                  const vanished = vanishedByStep.get(stageStep[st.stage] ?? '')
                   return (
                     <Fragment key={st.stage}>
                     <div className={`${cols} border-t border-slate-100 px-4 py-3`}>
@@ -2287,6 +2330,18 @@ export default function BatchJobStatusPage() {
                             <span className="truncate" title={st.sub}>
                               {st.sub}
                             </span>
+                          </div>
+                        ) : null}
+                        {vanished ? (
+                          <div
+                            className="mt-0.5 text-[11px] font-medium text-rose-700"
+                            data-testid={`launch-vanished-${st.stage}`}
+                          >
+                            {LAUNCH_VANISHED_STOP}
+                            {vanished.last_line ? ` · ${vanished.last_line}` : ''}
+                            {vanished.last_at
+                              ? ` · ${agoFromIso(vanished.last_at) ?? ''}`
+                              : ''}
                           </div>
                         ) : null}
                       </button>
@@ -2424,7 +2479,7 @@ export default function BatchJobStatusPage() {
                             }
                             className="whitespace-nowrap rounded-md border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
                           >
-                            ▶ Run
+                            {vanished ? 'Resume' : '▶ Run'}
                           </button>
                         ) : null}
                         {/* Transcripts only: global mart-wide sweep (also reaches
