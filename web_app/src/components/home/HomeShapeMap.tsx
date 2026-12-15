@@ -448,7 +448,7 @@ export default function HomeShapeMap(p: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [p.siteLayer, p.shelterLayer, p.jobLayer, activeSitePoints, mapState],
   )
-  const hasLocations = p.siteLayer || p.shelterLayer || p.jobLayer
+  const hasLocations = Boolean(p.siteLayer || p.shelterLayer || p.jobLayer)
   const choice = resolveLayer({ requested: requestedLayer, hasSides: mapState ? hasSides || mode === 'loading' : nationalSides, hasSites: hasLocations && activeSitePoints.length > 0, hasCameras: Boolean(p.cameraLayer), hasHealth: Boolean(p.healthLayer) })
   const showSites = choice.layer === 'sites'
   // #2916: no sides anywhere: the regions (states, or a state's counties) shade by their meetings.
@@ -823,8 +823,12 @@ export default function HomeShapeMap(p: Props) {
   const focusKey: LegendItem[] = mine && !showSites ? [{ key: 'focus', label: `${p.scopeCity}’s county`, color: '#0f172a', shape: 'box' }] : []
   // #3478: for shelter/job layers, use their own bubble and cluster keys.
   const nationalBubbleKey = p.jobLayer ? JOB_STATE_BUBBLE_KEY : p.shelterLayer ? SHELTER_STATE_BUBBLE_KEY : STATE_BUBBLE_KEY
-  const clusterKey = p.jobLayer ? JOB_CLUSTER_KEY : p.shelterLayer ? SHELTER_CLUSTER_KEY : null
-  const { key: baseLegend, reading: readingKey } = paint && !showSites ? { key: [...focusKey, ...paint.legend], reading: [] as LegendItem[] } : meetingsView ? { key: [...focusKey, ...meetingsViewKey()], reading: [] as LegendItem[] } : nationalPlain ? { key: siteBubbles.length ? [nationalBubbleKey] : [], reading: [] as LegendItem[] } : showSites ? { key: (hasLocations && !p.siteLayer && clusterKey ? [...siteLayerKey(siteMarks, (mapState ? bunit * 7 : 5) * (mapState ? 3 : 5.2)), ...(siteMarks.length > 1 ? [clusterKey] : [])] : siteLayerKey(siteMarks, (mapState ? bunit * 7 : 5) * (mapState ? 3 : 5.2))), reading: [] as LegendItem[] } : withNoSideMeetings(splitCountyKey([...focusKey, ...fullKey], anySide), mapState && mode === 'counties' ? (shareOn ? shareKey(subject, { plain: countyPlainDrawn((id) => isSideless(fills.get(id))) }) : meetingsNoSideKey(subject, noSideMax)) : [])
+  const locationClusterKey: LegendItem | null = p.jobLayer ? JOB_CLUSTER_KEY : p.shelterLayer ? SHELTER_CLUSTER_KEY : null
+  const siteLayerItems = siteLayerKey(siteMarks, (mapState ? bunit * 7 : 5) * (mapState ? 3 : 5.2))
+  const showSiteKey: LegendItem[] = locationClusterKey != null && siteMarks.length > 1
+    ? ([...siteLayerItems, locationClusterKey] as LegendItem[])
+    : ([...siteLayerItems] as LegendItem[])
+  const { key: baseLegend, reading: readingKey } = paint && !showSites ? { key: [...focusKey, ...paint.legend], reading: [] as LegendItem[] } : meetingsView ? { key: [...focusKey, ...meetingsViewKey()], reading: [] as LegendItem[] } : nationalPlain ? { key: siteBubbles.length ? [nationalBubbleKey] : [], reading: [] as LegendItem[] } : showSites ? { key: showSiteKey, reading: [] as LegendItem[] } : withNoSideMeetings(splitCountyKey([...focusKey, ...fullKey], anySide), mapState && mode === 'counties' ? (shareOn ? shareKey(subject, { plain: countyPlainDrawn((id) => isSideless(fills.get(id))) }) : meetingsNoSideKey(subject, noSideMax)) : [])
   // #2563: on the street drill the key gains the building outline once one is drawn (never before: no colour without data).
   const legend: LegendItem[] = street && outlineCount > 0 ? [...baseLegend, { key: 'site-outline', label: OUTLINE_KEY_LABEL, color: OUTLINE_STROKE, shape: 'box' }] : baseLegend
 
