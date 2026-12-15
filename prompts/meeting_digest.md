@@ -44,7 +44,8 @@ names and terms are often misspelled, and speakers are not labelled.
     most 20 words), in their direction ("Tracking everyone who drives through town is wrong."). "" when the speaker
     makes no judgment.
   - `cause` and `moral_evaluation` must follow from the quote and what the speaker said around it. Never add a judgment,
-    cause, fact or number the speaker did not give, and never name anyone in them.
+    cause, fact or number the speaker did not give, never name anyone in them, and never mention the speaker's own
+    health, family, money, home or other personal details.
 
 ## Rules
 - Use only what the transcript says. Never invent a decision, a vote, a quote, a name or a number.

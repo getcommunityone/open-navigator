@@ -102,8 +102,8 @@ dbt run --select stg_meeting_side_reason meeting_reading_side_reason int_topic_p
 ```
 
 **Cost (14 December 2026, `count_tokens`, nothing sent).** With v2's cause and moral evaluation (#3595) the check set
-is 115 sides to tag: about $0.038 expected, $0.125 at worst (280,457 prompt tokens; v1 was $0.032 and $0.119 on
-250,557). All public sides with turns are 687: about $0.22 expected, $0.73 at worst (1,611,750 prompt tokens; v1 was
+is 115 sides to tag: about $0.038 expected, $0.126 at worst (283,217 prompt tokens; v1 was $0.032 and $0.119 on
+250,557). All public sides with turns are 687: about $0.22 expected, $0.74 at worst (1,628,238 prompt tokens; v1 was
 $0.18 and $0.70). The expected cost now assumes 170 output tokens per side (v1: 120). Claude credit, no real money.
 Nothing was tagged under v1, so nothing is paid twice.
 

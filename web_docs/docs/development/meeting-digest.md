@@ -42,13 +42,13 @@ tokens, $0.25 per million output tokens, cache reads $0.005 and cache writes $0.
 of 100,000 tokens or fewer).
 
 **Prompt version 2 (#3595, 14 December 2026).** Adding the cause and moral evaluation grew the system prompt and schema
-from 9,577 to 9,890 tokens, and the projection now assumes 1,200 output tokens per meeting until answers are measured
+from 9,577 to 9,914 tokens, and the projection now assumes 1,200 output tokens per meeting until answers are measured
 (1,000 before). `estimate` (free) gives, before and after:
 
 | | Version 1 | Version 2 |
 |---|---|---|
 | 500 meetings (the pilot): likely, cap basis, worst case | $0.70, $0.97, $1.36 | $0.72, $1.01, $1.37 |
-| 230,000 meetings: likely, cap basis, worst case | $298.83, $425.49, $603.51 | $310.69, $441.49, $608.01 |
+| 230,000 meetings: likely, cap basis, worst case | $298.83, $425.49, $603.51 | $310.72, $441.83, $608.35 |
 | Per meeting, likely and cap basis | $0.00130, $0.00185 | $0.00135, $0.00192 |
 
 No meeting was read under version 1, so nothing is paid twice. The table below is the first measurement, of version 1.

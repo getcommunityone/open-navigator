@@ -234,7 +234,8 @@ Rules:
 - moral_evaluation: THIS speaker's judgment of it, good or bad, fair or unfair, in one short plain sentence (at most
   {FRAME_TEXT_MAX_WORDS} words), in their direction ("Tracking everyone who drives through town is wrong."). null when
   the speaker makes no judgment. Never add a judgment, cause or fact the speaker did not give; never name anyone; no
-  numbers the speaker did not say. Both must be supported by the main reason's evidence_quote.
+  numbers the speaker did not say; never mention the speaker's own health, family, money, home or other personal
+  details. Both must be supported by the main reason's evidence_quote.
 - speaker_check says who is speaking: "resident" (a member of the public speaking for themselves or neighbours),
   "applicant_or_agent" (the applicant, owner, developer, company, or someone speaking on their behalf),
   "official_or_staff" (an elected official, staff or consultant presenting), or "unclear". Judge only from the words.
