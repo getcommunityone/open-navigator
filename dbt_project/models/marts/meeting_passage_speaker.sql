@@ -1,7 +1,15 @@
+-- depends_on: {{ ref('stg_bronze_meeting_speaker_intro') }}
+-- depends_on: {{ ref('int_transcript_keyword_topic') }}
 {{ config(
-    materialized='table',
+    materialized='incremental',
+    unique_key='meeting_passage_speaker_id',
+    incremental_strategy='merge',
+    on_schema_change='fail',
     tags=['marts', 'transcripts', 'speakers', 'serving'],
-    contract={'enforced': true}
+    contract={'enforced': true},
+    post_hook=[
+        "{% if is_incremental() %}delete from {{ this }} t where t.video_id in (select video_id from {{ ref('int_school_board_recording') }}) or not exists (select 1 from {{ ref('meeting_speaker_intro') }} i where i.meeting_speaker_intro_id = t.meeting_speaker_intro_id) or (t.topic_transcript_link_id is not null and not exists (select 1 from {{ ref('topic_transcript_link') }} l where l.topic_transcript_link_id = t.topic_transcript_link_id)) or (t.data_center_meeting_mention_id is not null and not exists (select 1 from {{ ref('data_center_meeting_mention') }} m where m.data_center_meeting_mention_id = t.data_center_meeting_mention_id)){% endif %}"
+    ]
 ) }}
 
 /*
@@ -24,13 +32,43 @@
 */
 
 {%- set window_chars = 2500 %}
+{%- set full_scan = (not is_incremental()) or var('full_run', false) %}
 
-with intro as (
+with
+{% if not full_scan %}
+watermark as (
+    select coalesce(max(attributed_at), '1970-01-01'::timestamp) as wm
+    from {{ this }}
+),
+
+changed_videos as (
+    -- #3469: on incremental runs, recompute only recordings whose introductions,
+    -- keyword-topic links, or transcripts changed since the last build.
+    select distinct s.video_id
+    from {{ ref('stg_bronze_meeting_speaker_intro') }} as s, watermark as w
+    where s.extracted_at > w.wm::timestamptz
+    union
+    select distinct k.video_id
+    from {{ ref('int_transcript_keyword_topic') }} as k, watermark as w
+    where k._scanned_at > w.wm::timestamptz
+    union
+    select distinct d.video_id
+    from {{ ref('event_documents') }} as d, watermark as w
+    where d.document_type = 'transcript'
+      and d.video_id is not null
+      and d.created_at > w.wm
+),
+{% endif %}
+
+intro as (
     select meeting_speaker_intro_id, video_id, char_offset, confidence, speaker_kind, speaker_display_name,
            speaker_role
     from {{ ref('meeting_speaker_intro') }}
     -- #3322: no speaker is attributed in a school board recording (the #3011 shared rule).
     where video_id not in (select video_id from {{ ref('int_school_board_recording') }})
+    {% if not full_scan %}
+      and video_id in (select video_id from changed_videos)
+    {% endif %}
 ),
 
 passage as (
@@ -204,6 +242,10 @@ per_passage as (
     from per_passage as p
     join {{ ref('meeting_speaker_intro') }} as i on i.meeting_speaker_intro_id = p.meeting_speaker_intro_id
     left join doc as d on d.video_id = p.video_id
+    -- #3469: filter before substr(d.content, ...) so rejected passages never read TOAST content.
+    where p.n_intros = 1
+      and p.n_unassigned = 0
+      and p.n_located = p.n_fragments
 ),
 
 ruled as (
@@ -246,6 +288,3 @@ select
     now()::timestamp                        as attributed_at
 from ruled as p
 join {{ ref('speaker_attribution_rules') }} as r on r.rule_key = p.rule_key
-where p.n_intros = 1
-  and p.n_unassigned = 0
-  and p.n_located = p.n_fragments

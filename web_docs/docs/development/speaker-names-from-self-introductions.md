@@ -144,3 +144,11 @@ Only 5 introductions matched an official, and none of them is next to a story qu
   shown for residents.
 - **Coverage.** Only topic passages and data-center passages whose recording has an introduction nearby can be named.
   Run the extractor over every transcript (no flag) to cover new story passages as they are added.
+
+## Incremental build and statement timeout (#3469)
+
+`meeting_passage_speaker` is materialized as `incremental` (`unique_key: meeting_passage_speaker_id`, `incremental_strategy: merge`):
+
+- On an incremental run, only recordings whose `stg_bronze_meeting_speaker_intro.extracted_at`, `int_transcript_keyword_topic._scanned_at`, or `event_documents.created_at` is newer than `max(attributed_at)` are recomputed. A post-hook deletes stale rows whose introduction, passage, or school-board status changed.
+- Pass `--vars '{full_run: true}'` or `--full-refresh` to recompute every recording (104,822 rows on the local warehouse, 2026-12-15, in 44m 16s; down from >26h). Steady-state incremental runs finish in seconds.
+- `dbt_project/profiles.yml.example` sets `options: "-c statement_timeout=3h"` on the `dev` target so runaway statements fail instead of holding locks for a day. Override it for a single known-long run with `PGOPTIONS="-c statement_timeout=0" dbt build ...`.

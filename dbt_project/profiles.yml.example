@@ -15,6 +15,9 @@ open_navigator:
       schema: public
       threads: 4
       keepalives_idle: 0
+      # #3469: fail runaway statements instead of holding locks for a day.
+      # Override for one known-long run with PGOPTIONS="-c statement_timeout=0".
+      options: "-c statement_timeout=3h"
       
     prod:
       type: postgres
