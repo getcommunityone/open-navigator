@@ -3340,6 +3340,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/email-prefs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Email Prefs
+         * @description The signed-in reader's email settings (the defaults when they never changed them).
+         */
+        get: operations["get_email_prefs_api_me_email_prefs_get"];
+        /**
+         * Put Email Prefs
+         * @description Change how often topic alerts go, or stop (or restart) all email.
+         */
+        put: operations["put_email_prefs_api_me_email_prefs_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/meeting/by-video/{video_id}": {
         parameters: {
             query?: never;
@@ -9518,6 +9542,50 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /**
+         * EmailPrefs
+         * @description The reader's email settings: ``weekly`` puts topic alerts in the Monday email, ``daily`` sends them on their
+         *     own. ``all_off`` is true when the reader stopped all email.
+         */
+        EmailPrefs: {
+            /**
+             * Alert Frequency
+             * @default weekly
+             * @enum {string}
+             */
+            alert_frequency: "weekly" | "daily";
+            /**
+             * All Off
+             * @default false
+             */
+            all_off: boolean;
+        };
+        /** EmailPrefsState */
+        EmailPrefsState: {
+            /**
+             * Alert Frequency
+             * @default weekly
+             * @enum {string}
+             */
+            alert_frequency: "weekly" | "daily";
+            /**
+             * All Off
+             * @default false
+             */
+            all_off: boolean;
+            /**
+             * Changed
+             * @default false
+             */
+            changed: boolean;
+        };
+        /** EmailPrefsUpdate */
+        EmailPrefsUpdate: {
+            /** Alert Frequency */
+            alert_frequency?: ("weekly" | "daily") | null;
+            /** All Off */
+            all_off?: boolean | null;
+        };
         /** Example */
         Example: {
             /** Date */
@@ -10024,6 +10092,11 @@ export interface components {
              * @enum {string}
              */
             target_type: "place" | "leader" | "topic";
+            /**
+             * Topic Alerts
+             * @default false
+             */
+            topic_alerts: boolean;
             /**
              * Weekly Email
              * @default false
@@ -11106,16 +11179,29 @@ export interface components {
              */
             warning: string;
         };
-        /** LaunchStepStatus */
+        /**
+         * LaunchStepStatus
+         * @description One launch step on ``GET /api/batch-jobs/launch`` (#3414).
+         */
         LaunchStepStatus: {
-            /** Ended Reason */
-            ended_reason?: string;
-            /** Last At */
-            last_at?: string;
-            /** Last Line */
-            last_line?: string;
+            /**
+             * Ended Reason
+             * @default
+             */
+            ended_reason: string;
+            /**
+             * Last At
+             * @default
+             */
+            last_at: string;
+            /**
+             * Last Line
+             * @default
+             */
+            last_line: string;
             /**
              * State
+             * @default running
              * @enum {string}
              */
             state: "running" | "exited" | "vanished";
@@ -24344,6 +24430,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LocationsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_email_prefs_api_me_email_prefs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailPrefs"];
+                };
+            };
+        };
+    };
+    put_email_prefs_api_me_email_prefs_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailPrefsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailPrefsState"];
                 };
             };
             /** @description Validation Error */

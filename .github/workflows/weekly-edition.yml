@@ -15,6 +15,9 @@
 # counts the readers who would get an email and writes nothing unless email_dry_run is turned off. It needs the
 # secrets API_DATABASE_URL, EDITIONS_DATABASE_URL, SMTP_PASSWORD and EMAIL_TOKEN_SECRET (and SMTP_USER to send);
 # without them it says so and stops. The Monday schedule waits on the owner, as above.
+# Since #3578 the same email holds "Your topics this week": the job first records new topic alert matches (from
+# topic_upcoming in the serving database) and then sends them to readers who keep alerts weekly. Daily alerts run from
+# topic-alerts.yml.
 name: Weekly edition
 
 on:

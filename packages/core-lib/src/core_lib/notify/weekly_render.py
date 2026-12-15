@@ -21,27 +21,24 @@ from core_lib.email import (
     one_click_url,
     unsubscribe_page_url,
 )
+from core_lib.notify.alert_render import (
+    SECTION_TITLE,
+    stop_links,
+    topics_html,
+    topics_text,
+)
 from core_lib.notify.editions import Line, PlaceWeek
+from core_lib.notify.render_common import (
+    INK,
+    LINK,
+    MONTHS,
+    MUTED,
+    SETTINGS_PATH,
+    day_label,
+)
+from core_lib.notify.topic_alerts import TopicAlerts
 
 MAX_PLACES = 10
-SETTINGS_PATH = "/settings?section=account&tab=following"
-MONTHS = (
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
-)
-INK = "#1f2937"
-MUTED = "#6b7280"
-LINK = "#1d6b5f"
 
 
 def week_label(week: date) -> str:
@@ -52,10 +49,6 @@ def week_label(week: date) -> str:
     if week.month != end.month:
         return f"{week.day} {MONTHS[week.month - 1]} – {end.day} {MONTHS[end.month - 1]} {end.year}"
     return f"{week.day}–{end.day} {MONTHS[week.month - 1]} {week.year}"
-
-
-def day_label(day: date | None) -> str | None:
-    return f"{day.day} {MONTHS[day.month - 1]} {day.year}" if day else None
 
 
 def edition_url(site: str, place: PlaceWeek, week: date) -> str:
@@ -96,7 +89,15 @@ def layout(places: list[PlaceWeek]) -> Layout:
     )
 
 
-def subject(lay: Layout, week: date) -> str:
+def subject(lay: Layout, week: date, topics: list[TopicAlerts] | None = None) -> str:
+    if not lay.with_news:
+        # Only topic alerts this week (#3578): the places, if any, were all quiet.
+        topics = topics or []
+        rest = len(topics) - 1
+        more = (
+            f" and {rest} more {'topic' if rest == 1 else 'topics'}" if rest > 0 else ""
+        )
+        return f"{SECTION_TITLE}: {topics[0].name}{more}"
     first = lay.with_news[0].name
     others = len(lay.shown) + lay.more - 1
     if others <= 0:
@@ -104,8 +105,16 @@ def subject(lay: Layout, week: date) -> str:
     return f"This week in {first} and {others} more {'place' if others == 1 else 'places'} · {week_label(week)}"
 
 
-def reason(lay: Layout) -> str:
+def reason(lay: Layout, topics: list[TopicAlerts] | None = None) -> str:
     total = len(lay.shown) + lay.more
+    if topics:
+        topic_part = topics[0].name if len(topics) == 1 else f"{len(topics)} topics"
+        if total == 0:
+            return f"You follow {topic_part} on Open Navigator, with alerts in your weekly email"
+        place_part = lay.shown[0].name if total == 1 else f"{total} places"
+        return (
+            f"You follow {place_part} and {topic_part} on Open Navigator, with email on"
+        )
     if total == 1:
         return f"You follow {lay.shown[0].name} on Open Navigator, with its weekly email on"
     return f"You follow {total} places on Open Navigator, with their weekly email on"
@@ -136,8 +145,17 @@ def _text_place(place: PlaceWeek, site: str, week: date) -> list[str]:
     return out
 
 
-def text_body(lay: Layout, site: str, week: date) -> str:
-    out = [f"This week in your places · {week_label(week)}", ""]
+def _heading(lay: Layout, week: date) -> str:
+    if lay.shown or lay.more:
+        return f"This week in your places · {week_label(week)}"
+    # Only topic alerts: those items are still to come, so the heading carries no past week's dates.
+    return SECTION_TITLE
+
+
+def text_body(
+    lay: Layout, site: str, week: date, topics: list[TopicAlerts] | None = None
+) -> str:
+    out = [_heading(lay, week), ""]
     for place in lay.with_news:
         out += _text_place(place, site, week)
     for place in lay.quiet:
@@ -149,6 +167,7 @@ def text_body(lay: Layout, site: str, week: date) -> str:
             f"And {lay.more} more {'place' if lay.more == 1 else 'places'} you follow: {site}{SETTINGS_PATH}",
             "",
         ]
+    out += topics_text(topics or [], site)
     return "\n".join(out)
 
 
@@ -199,11 +218,13 @@ def _html_place(place: PlaceWeek, site: str, week: date) -> str:
     return "".join(parts)
 
 
-def html_body(lay: Layout, site: str, week: date) -> str:
+def html_body(
+    lay: Layout, site: str, week: date, topics: list[TopicAlerts] | None = None
+) -> str:
     parts = [
         '<!DOCTYPE html><html><head><meta charset="utf-8"></head>',
         f'<body style="margin:0;padding:16px;font-family:Georgia,serif;color:{INK};max-width:640px">',
-        f'<h1 style="font-size:16px;margin:0 0 16px">This week in your places · {html.escape(week_label(week))}</h1>',
+        f'<h1 style="font-size:16px;margin:0 0 16px">{html.escape(_heading(lay, week))}</h1>',
     ]
     parts += [_html_place(p, site, week) for p in lay.with_news]
     if lay.quiet:
@@ -220,6 +241,7 @@ def html_body(lay: Layout, site: str, week: date) -> str:
         parts.append(
             f'<p style="font-size:14px">{_a(site + SETTINGS_PATH, f"And {lay.more} more {noun} you follow")}</p>'
         )
+    parts.append(topics_html(topics or [], site))
     parts.append("</body></html>")
     return "".join(parts)
 
@@ -235,11 +257,16 @@ def build_weekly_email(
     week: date,
     site: str,
     secret: str,
+    topics: list[TopicAlerts] | None = None,
 ) -> OutgoingEmail:
-    """The reader's weekly email. ``places`` must hold at least one place with news (the caller skips quiet weeks)."""
+    """The reader's weekly email. It needs at least one place with news or one topic alert (the caller skips quiet
+    weeks). ``topics`` are the reader's alerts not yet emailed, shown as "Your topics this week" (#3578)."""
+    topics = [t for t in (topics or []) if t.items]
     lay = layout(places)
-    if not lay.with_news:
-        raise ValueError("a weekly email needs at least one place with news")
+    if not lay.with_news and not topics:
+        raise ValueError(
+            "a weekly email needs at least one place with news or one topic alert"
+        )
     site = site.rstrip("/")
     all_token = make_token(user_id, "all", None, secret=secret)
     stops = tuple(
@@ -250,13 +277,13 @@ def build_weekly_email(
             ),
         )
         for p in lay.shown
-    )
+    ) + stop_links(user_id, topics, site=site, secret=secret)
     return OutgoingEmail(
         to=to,
-        subject=subject(lay, week),
-        text=text_body(lay, site, week),
-        html=html_body(lay, site, week),
-        reason=reason(lay),
+        subject=subject(lay, week, topics),
+        text=text_body(lay, site, week, topics),
+        html=html_body(lay, site, week, topics),
+        reason=reason(lay, topics),
         stop_links=stops,
         stop_all_url=unsubscribe_page_url(site, all_token),
         one_click_url=one_click_url(site, all_token),
