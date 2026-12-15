@@ -321,7 +321,12 @@ read it: if it is skipped, tonight's shares count yesterday's meetings. A failur
 above: stop before publishing.
 
 ```bash
-cd dbt_project && .venv_dbt/bin/dbt build --select int_recorded_meeting
+(cd dbt_project && .venv_dbt/bin/dbt build --select int_recorded_meeting)
+```
+
+Then build the served models and check them:
+
+```bash
 cd dbt_project && .venv_dbt/bin/dbt build --select tag:serving
 cd .. && .venv/bin/python -m hosting.serving_build_check --target-dir dbt_project/target
 ```
