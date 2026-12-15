@@ -70,6 +70,21 @@ address.
 
 Tests: time zones (including a date across a DST change), the all-day fallback, and a missing `location`.
 
+**Built (step 2, 2026-12-15).** `core_lib.meeting_calendar` builds the file and the two links;
+`api/routes/meeting_calendar.py` serves it. What the code settled:
+
+- **Which id.** `meeting_id` is a `topic_upcoming_id` (32 hex characters: the upcoming meeting, hearing or event on a
+  topic page or card) or an `event_meeting_id` (digits: a meeting page; those have a date but no time or venue, so they
+  are all-day). A meeting that has already happened, a deadline or bill action (nothing to attend), or an unknown id
+  answers 404.
+- **Which time zone.** No served column holds a place's time zone, so it comes from the state, and only for a state
+  wholly in one zone. In a state split across zones (AK, AZ for the Navajo Nation, FL, ID, IN, KS, KY, MI, NE, NV, ND,
+  OR, SD, TN, TX) the start is written as floating local time: calendars show it at the clock time the notice gave,
+  which is right for anyone who lives there, and nothing is shifted to a guessed zone. With a zone, the file carries a
+  `VTIMEZONE` built from the zone's real changes that year, as RFC 5545 requires.
+- **Which times are read.** Only a clear start time (`6:00 PM`, `6 p.m.`, `18:30`, `noon`). Anything else (`TBD`, a
+  phrase) makes an all-day entry.
+
 ## Conversion events
 
 One event per action step, named `conversion.<action>.<step>`:
