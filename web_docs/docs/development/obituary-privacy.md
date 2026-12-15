@@ -1,17 +1,65 @@
 ---
 title: Obituary privacy
-description: Who an obituary notice may name, what is kept private, and how the obituary and partner tables enforce it (#3238, #3239).
-sidebar_label: Obituary privacy
+description: How an obituary notice is made safe to serve before it goes live (living people as "First L.", grandchildren as counts, no home addresses) and what puts a notice in front of a moderator.
 ---
 
-# Obituary privacy (#3238, #3239)
+# Obituary privacy
 
-The obituary module lets funeral home partners and families publish a notice under an open licence (CC BY 4.0 or CC0),
-so local outlets, newsletters and neighbours can reuse it. Every other part of the site follows
-[Privacy and data ethics](./privacy-and-data-ethics.md): a private person is shown at most as "First L.". A notice is
-the one place where a private person is named in full, so the rule is written down here before anything is served.
+Epic: [#3238](https://github.com/getcommunityone/open-navigator/issues/3238). Redaction rules:
+[#3240](https://github.com/getcommunityone/open-navigator/issues/3240). The tables that store notices and their flags:
+[#3239](https://github.com/getcommunityone/open-navigator/issues/3239), below.
 
-## The decision (owner, 2026-12-11)
+Partner notices go live at once, so the privacy rule for living people
+([Privacy and data ethics](./privacy-and-data-ethics.md)) is applied by code before anything is served. The owner
+prefers code rules to a paid model per page, so nothing here calls a model, the network or a lookup about anyone.
+
+## The redaction rule (#3240)
+
+`core_lib.privacy.obituary.redact(text, deceased_name) -> RedactResult(text, flags)`
+(`packages/core-lib/src/core_lib/privacy/obituary.py`).
+
+| In the notice | What is served |
+|---|---|
+| The deceased's name, in any form (full, first and last, with a nickname in quotes or brackets, a middle name or initial, or a maiden name between the first name and the surname) | Kept in full, everywhere |
+| Any other person's name ("survived by his wife, Mary Smith") | "First L." ("Mary S."). Multi-part surnames take their first letter ("Maria De La Cruz" -> "Maria D."), and so do hyphenated ones ("Ann Lee-Park" -> "Ann L."). A suffix is dropped ("John Smith Jr." -> "John S."). |
+| A named list of grandchildren or great-grandchildren | A count ("grandchildren Emma, Liam and Ava" -> "three grandchildren"). A count already written ("five grandchildren, …") is kept. One named grandchild -> "her granddaughter" or "a grandson". |
+| A name marked as a minor ("Tyler (age 9)", "Tyler, 9,") | "a child (age 9)", and a `minor` flag |
+| A street address | Removed, unless it is the service venue: a sentence about the service, visitation, burial or memorial, or an address right after a church, chapel, funeral home, cemetery or hall |
+
+A name is found by rule:
+- a capitalised known given name (the aggregate list in `given_names.py`) followed by surname words; or
+- capitalised words right after a relationship word ("wife", "son", "sister", "survived by", "preceded in death by" …).
+
+A given name that is also an ordinary word or a month ("Grant", "Hope", "June"; `news_gate.ORDINARY_WORDS`) counts only
+when a surname follows it and it isn't a date ("June 3" stays). A name followed by, or containing, an organisation or
+place word is kept ("Hope Lutheran Church", "Grant County", "Johnson Funeral Home"). Like the meeting-text redactor
+(#1468), it is deliberately conservative: when a pair after a relationship word might be a name, it is shortened. The
+deceased's parents' names are shortened too.
+
+## Flags for a moderator
+
+Any flag puts the notice in front of a moderator within a day, even when it is already live. Excerpts are taken from the
+served text, so a stored flag never holds a name or address the notice no longer shows.
+
+| Kind | When |
+|---|---|
+| `health` | A cause-of-death or health word anywhere ("cancer", "long battle with", "dementia", "overdose" …), the deceased's own included |
+| `religion` | A church or faith word in a sentence that names a living person or a relative. A faith word about the deceased alone is not flagged. |
+| `minor` | A name marked with an age under 18 |
+| `address` | A street named without a number ("grew up on Magnolia Street"), outside the venue |
+| `unsure` | Capitalised words right after a relationship word that weren't shortened and aren't the deceased |
+
+## Tests
+
+`packages/core-lib/tests/test_privacy_obituary.py` has 18 notices written for the tests (none copied from a real
+obituary). They cover:
+- the tricky given names Grant, Hope and June;
+- hyphenated and multi-part surnames;
+- suffixes, nicknames and maiden names;
+- venue and home addresses;
+- each flag kind.
+
+## The decision (owner, 2026-12-11; #3239)
 
 - **The person who died is shown by full name**, with birth and death dates, age, town and service details. The family
   or funeral home chose to publish them, and confirmed they have the right to.
@@ -19,7 +67,7 @@ the one place where a private person is named in full, so the rule is written do
   - adults appear as "First L.";
   - children under 18 are not named;
   - no health condition, religion, home address or workplace is shown for them.
-- **We keep the submitted text privately and serve only the edited copy.** The automatic check (#3240) writes the
+- **We keep the submitted text privately and serve only the edited copy.** The redaction rule above (#3240) writes the
   served copy; a moderator sees both.
 - **A removal request takes the notice down at once**, from the site, the API and the feed (#1064 applies to notices
   too).
@@ -28,7 +76,7 @@ Why: a notice exists to be shared, and the family asked for it to be. Survivors 
 residents, some of them children. Health details about the person who died (a cause of death) are the family's choice
 to publish; health details about a living relative are never shown.
 
-## How the tables enforce it
+## How the tables enforce it (#3239)
 
 `api/models.py` (`ObituaryPartner`, `Obituary`), created by `Base.metadata.create_all` like `contact_submission`.
 Both are runtime-owned: the serving sync never copies them (`RUNTIME_OWNED` in `hosting.neon.sync_public_to_neon`),
@@ -48,7 +96,7 @@ and they are outside the data version hash (`RUNTIME_WRITTEN_TABLES` in `api/dat
 - `source_partner_id` points at `obituary_partner` (null for a family submission; set to null if the partner is
   removed). `submitter_email` is nullable so retention can clear it; it is used only for removal and verification.
 
-## Partner keys
+## Partner keys (#3239)
 
 An admin creates a partner with `POST /api/admin/obituary-partners` (`require_admin`), sending `{name, website_url,
 city, state_code}`. The response is `{partner_id, api_key}`: the key (prefixed `obp_`) is shown once and only its hash
