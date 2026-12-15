@@ -5,7 +5,7 @@ title: "feat(frames): problem statements, cause and moral evaluation per speaker
 author: jcbowyer
 reviewed_at: 2026-12-14
 reviewer: coordinator (agent; no reviewer subagent available in this run), over the github-actions heuristic pass
-head_sha: 9ac62cfea
+head_sha: 5bcb9cc60 (then a merge of origin/main and this update)
 verdict: approve-with-nits
 ---
 
@@ -32,6 +32,7 @@ all pass locally. Verdict: approve with nits.
   - 8261c8706 feat(frames): ODCS contracts, docs and formatting for the For / Against cards
   - 39335a50f docs(pr-3599): auto-write rubric review [skip review] (the bot)
   - 93162b224 fix(llm): cause and moral evaluation never mention a speaker's personal details
+  - 5bcb9cc60 docs(contracts): list topic_question_reason.policy_frame_id among the left-out keys
   - plus merges of origin/main and of the bot's commit
 - Range reviewed: `f6f968beb..9ac62cfea`
 
@@ -39,11 +40,11 @@ all pass locally. Verdict: approve with nits.
 
 | Check | Status |
 |---|---|
-| Frontend Build | pending at writing; merge waits for green |
-| Documentation Build | pending at writing; merge waits for green |
-| Backend Tests | pending at writing; merge waits for green |
-| API Types | pending at writing; merge waits for green |
-| PR conventions | pending at writing |
+| Frontend Build | pass on 5bcb9cc60 |
+| Documentation Build | pass on 5bcb9cc60 |
+| Backend Tests | pass on 5bcb9cc60 (failed on b6ee22904: the new left-out key `topic_question_reason.policy_frame_id` was not listed in `data-contracts.md`; fixed in 5bcb9cc60) |
+| API Types | pass on 5bcb9cc60 |
+| PR conventions | pass |
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
@@ -124,4 +125,5 @@ tags (none exist yet), checked once with the rolled-back transaction.
 
 ## Verdict
 
-approve-with-nits. Merge once the four required checks are green on the head commit.
+approve-with-nits. The four required checks are green; merge once they are green again on the final head (a merge of
+origin/main, which touched no file of this PR, and this review update).
