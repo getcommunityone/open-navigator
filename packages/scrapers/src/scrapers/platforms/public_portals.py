@@ -24,6 +24,7 @@ from urllib.parse import parse_qs, urlencode, urljoin, urlsplit, urlunsplit
 from bs4 import BeautifulSoup
 from loguru import logger
 
+from scrapers.platforms.dates import all_dates, url_date
 from scrapers.platforms.granicus import parse_date
 from scrapers.platforms.http import PlatformFetchError, PoliteClient, RobotsDisallowed
 from scrapers.platforms.model import PlatformMeeting, PortalResult
@@ -55,6 +56,42 @@ _SWAGIT_VIEW = re.compile(r"/views/\d+/", re.I)
 _ESCRIBE_MEETING = re.compile(r"Meeting\.aspx", re.I)
 _ESCRIBE_VIDEO = re.compile(r"VideoStream\.aspx", re.I)
 _CIVICCLERK_MAX_PAGES = 60
+# Containers that hold many meetings: a link's own row stops below these (#3562).
+_LIST_TAGS = frozenset({"table", "tbody", "thead", "ul", "ol", "body", "html", "[document]", "main", "form"})
+_ROW_DEPTH = 5
+_ROW_MAX_CHARS = 1500  # a meeting's row is short; a longer block is a list of meetings or a page section
+
+
+def link_date(tag: Any, url: Optional[str] = None) -> Optional[date]:
+    """The meeting date for one listing link (#3562).
+
+    In order: the link's text or its ``title``/``aria-label``; a date written in its URL
+    (``.../Agenda_12022025.pdf``); then the nearest enclosing row that names exactly one date.
+    Climbing stops at a list container, a block longer than a row, or the first ancestor naming
+    two or more dates, so one meeting's date never bleeds onto another's link.
+    """
+    for text in (tag.get_text(" "), tag.get("title"), tag.get("aria-label")):
+        if text:
+            found = parse_date(" ".join(str(text).split()))
+            if found:
+                return found
+    found = url_date(url)
+    if found:
+        return found
+    node = tag
+    for _ in range(_ROW_DEPTH):
+        node = node.parent
+        if node is None or node.name in _LIST_TAGS:
+            return None
+        text = node.get_text(" ")
+        if len(text) > _ROW_MAX_CHARS:
+            return None
+        dates = all_dates(text)
+        if len(dates) == 1:
+            return dates.pop()
+        if dates:
+            return None
+    return None
 
 
 def _host(url: str) -> str:
@@ -253,7 +290,7 @@ def meetings_from_escribe(
     jurisdiction_id: Optional[str] = None,
     state_code: Optional[str] = None,
 ) -> list[PlatformMeeting]:
-    """Published eScribe meetings. The listing rarely includes a date; the meeting page is the record."""
+    """Published eScribe meetings. The date comes from the link, its URL or its row (:func:`link_date`)."""
     host = _host(base)
     soup = BeautifulSoup(html, "html.parser")
     by_id: dict[str, PlatformMeeting] = {}
@@ -276,10 +313,12 @@ def meetings_from_escribe(
                 jurisdiction_id=jurisdiction_id,
                 state_code=state_code,
                 title=title,
-                meeting_date=parse_date(title) if title else None,
+                meeting_date=link_date(tag, url),
                 detail_url=url,
             )
             by_id[meeting_id] = meeting
+        elif meeting.meeting_date is None:
+            meeting.meeting_date = link_date(tag, url)
         if _ESCRIBE_VIDEO.search(href):
             meeting.video_url = url
             meeting.video_url_source = "escribe"
@@ -425,7 +464,7 @@ def meetings_from_listing(
             continue
         seen.add(url)
         title = " ".join(tag.get_text(" ").split()) or None
-        meeting_date = parse_date(title) if title else None
+        meeting_date = link_date(tag, url)
         if since and meeting_date and meeting_date < since:
             continue
         kind = url.lower()

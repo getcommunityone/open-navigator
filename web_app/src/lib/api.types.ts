@@ -1122,6 +1122,9 @@ export interface paths {
         /**
          * Stream Batch Jobs
          * @description SSE stream of dashboard JSON; pushes when DB revision changes.
+         *
+         *     Admin only (#3539): it queries every 1-3 s while open. The admin page reads it with fetch and the bearer token
+         *     (web_app/src/api/batchJobs.ts openBatchJobsStream), since EventSource can't send an Authorization header.
          */
         get: operations["stream_batch_jobs_api_batch_jobs_stream_get"];
         put?: never;
@@ -3995,7 +3998,11 @@ export interface paths {
          * @description Readiness (#2378): 200 only when the serving database answers a query; 503 otherwise.
          *
          *     `/api/health` stays a liveness check that never touches the database, so a platform that restarts on a failed health
-         *     check doesn't recycle containers during a database outage. Uptime monitoring watches this route instead (#2371).
+         *     check doesn't recycle containers during a database outage. Uptime monitoring watches `/api/health` (#3539).
+         *
+         *     When a real query on the serving pool succeeded within READY_RECENT_QUERY_SECONDS (default 60) and no connection
+         *     failure came after it, that result answers: no connection is opened, so a readiness poll never wakes a sleeping
+         *     Lakebase (#3539). Otherwise it probes with ``SELECT 1``.
          */
         get: operations["api_ready_check_api_ready_get"];
         put?: never;
@@ -22499,7 +22506,7 @@ export interface operations {
     list_editions_api_editions_get: {
         parameters: {
             query?: {
-                /** @description The place's jurisdiction_id. */
+                /** @description The place's jurisdiction_id, or its census geoid. */
                 jurisdiction_id?: string | null;
                 /** @description 2-letter state code, with city, when jurisdiction_id is not known. */
                 state?: string | null;
@@ -22537,7 +22544,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The place's jurisdiction_id. */
+                /** @description The place's jurisdiction_id, or its census geoid. */
                 jurisdiction_id: string;
                 /** @description Monday of the week, ISO date (yyyy-mm-dd). */
                 week_start: string;

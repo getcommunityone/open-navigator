@@ -55,7 +55,7 @@ decisions found, and how many meetings are still being analysed ("2 meetings are
    title and summary from the analysis, the outcome and vote where we have them, and the body that decided. It
    links to the meeting at the moment the decision was discussed, where we have the timestamp.
 2. **Meetings held.** Every meeting recorded that week: body, date, recording link and number of decisions.
-3. **What came up.** The 10 most-discussed topics that week (most meetings first, ties by topic name; #3518,
+3. **What came up.** *(Launch, #3555: plain counts only, no passage.)* The 10 most-discussed topics that week (most meetings first, ties by topic name; #3518,
    2026-12-14), with the full number on the edition ("The 10 most-discussed of 23 topics that came up"), as plain counts ("Housing came up in 2 meetings"). Words such as
    "rising" or "more than usual" appear only under the trends rule (`CLAUDE.md`, "Trends Are Shares"): at least 20
    recorded meetings in the period and place and 3 on the topic, compared as a share of meetings, never as raw counts.
@@ -246,6 +246,50 @@ As built (#3514, 2026-12-13): `web_app/src/pages/ThisWeek.tsx` (tests in `ThisWe
 `/this-week/<jurisdiction_id>`. The place page is the jurisdiction meetings page (`MeetingDocuments.tsx`); the picker
 link is built by `thisWeekHref` in `web_app/src/utils/headerPlace.ts`. A county roll-up groups its lines under each
 government's name.
+
+### Place paper (launch, #3555, 2026-12-14)
+
+The owner asked for "a super simple place summary in local newspaper format on launch", under each place. The place
+page (`/jurisdiction/:jurisdictionId/meetings`, `MeetingDocuments.tsx`) opens with a small box,
+`web_app/src/components/PlacePaper.tsx` (tests in `PlacePaper.test.tsx`), built from the same two routes:
+
+| Part | What it shows |
+|---|---|
+| Masthead | "[Place] · week of [dates]", for the latest edition with recorded meetings (the newest edition that isn't quiet); for example "Tuscaloosa, Alabama · week of 7–13 December 2026" |
+| Headline | the top decision's title, word for word; with no decision, the plain count ("4 meetings recorded") |
+| Decisions made | up to 3 decision titles, each linked to its meeting |
+| Meetings held | up to 3 meeting titles with their dates, each linked to the recording |
+| Coming up | up to 3 agenda titles with their dates, from the newest edition's next week (that is, this week), only items not yet past; each linked to the agenda |
+| Link | "Read the full edition" to `/this-week/<jurisdiction_id>/<week_start>` |
+
+- A section with no lines is left out. A place with no week of meetings shows only "No meetings recorded for [Place]
+  yet.": no numbers, no stand-in lines.
+- No summaries, topics or transcript passages on the paper, and no trend words.
+- A county roll-up starts each line with the government it came from ("Northport: City Council").
+- The place page shows the place's name, never its raw id: the meeting-documents name, else the editions list's
+  `display_name`. The old "This week in this place" link is replaced by the paper's "Read the full edition".
+
+The Places list links a place by its census geoid (`/jurisdiction/0177256/meetings`). Both edition routes now take a
+`jurisdiction_id` or a geoid and answer the canonical `jurisdiction_id`. A geoid can name two governments (a city's
+place code can equal a school district's NCES id: `0404720` is Avondale and Maricopa Unified), so the government with
+editions wins, then a city, a town, a county, a school district, the most populous on a tie. The list also answers
+`display_name` for a place with no editions.
+
+**Launch cleanup in the data (#3555).** `int_weekly_edition__source` now:
+
+- serves no topic `summary` and no upcoming `summary` or `body_name`. Transcript passages were garbled caption text and
+  named residents in full (AGENTS.md, Privacy and data ethics), and an upcoming row's passage for a scheduled meeting
+  was an earlier meeting's transcript. A test on `weekly_edition_item.summary` keeps them null; only decision lines
+  carry a summary. The full edition's "What came up" stays as plain counts;
+- keeps one upcoming row per government, date and agenda link (scheme, `www.` and case ignored), then one per
+  government, date and title, preferring the agenda row (on the local data, 1,241 items remain of 2,080 government and item pairs in `topic_upcoming`);
+- keeps only upcoming items with their own title: not a title that is only the body name (`council`, `planning`),
+  which `topic_upcoming` falls back to, and not organization events (`match_basis = 'hosted_by_org'`), which aren't the
+  government's agenda. A Granicus column header leaked into the title ("Name, City Council", "Meeting Name, ...") is
+  removed. `topic_upcoming`'s recurring calendar reaches 2030, but an edition only takes the week after its own.
+
+The edition models are `full_refresh=false`, so the cleanup reaches stored editions only after the two tables are
+dropped by hand and rebuilt (the local database; production has none yet).
 
 ## Tests
 

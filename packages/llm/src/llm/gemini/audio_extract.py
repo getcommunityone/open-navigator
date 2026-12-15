@@ -1785,18 +1785,30 @@ def _openpublica_item(m: dict[str, Any], ns: argparse.Namespace, ids: Sequence[s
     return row
 
 
+def _response_text(resp: httpx.Response) -> str:
+    """The body of an error response, or "" when it was streamed and never read: classifying a failure must never
+    raise (#3552: ``ResponseNotRead`` here ended a whole batch after one archive.org 502)."""
+    try:
+        return resp.text
+    except (httpx.ResponseNotRead, httpx.StreamError):
+        return ""
+
+
 def _exc_class(err: BaseException) -> str:
-    """The failure class of an exception that ended a transcribe run (#3412)."""
+    """The failure class of an exception that ended a transcribe run (#3412). An HTTP error from a recording's host
+    (archive.org, a government's site), not from Gemini, is a download failure: ``media`` (#3552)."""
     if getattr(err, "failure_class", None):
         return err.failure_class
     if isinstance(err, httpx.HTTPStatusError):
-        return fail.classify_http(err.response.status_code, err.response.text)
+        if err.request.url.host != httpx.URL(INTERACTIONS_URL).host:
+            return fail.MEDIA
+        return fail.classify_http(err.response.status_code, _response_text(err.response))
     if isinstance(err, httpx.TransportError):
         return fail.UNAVAILABLE
     if isinstance(err, httpx.HTTPError):
         return fail.UNAVAILABLE
-    if isinstance(err, RuntimeError):
-        return fail.MEDIA  # a download, cut or upload that failed
+    if isinstance(err, (RuntimeError, OSError)):
+        return fail.MEDIA  # a download, cut or upload that failed, or a disk error
     return fail.REFUSED
 
 
@@ -1997,7 +2009,8 @@ def run_batch(ns: argparse.Namespace) -> int:
                 out_path.write_text(json.dumps(done, indent=1))
                 logger.error("{}: {}; stopping the batch", m["video_id"], err)
                 return 1
-        except (httpx.HTTPError, ValueError) as err:
+        except (httpx.HTTPError, ValueError, OSError) as err:
+            # one meeting's failed download (an HTTP error, a disk error) fails that meeting; the batch goes on (#3552)
             err_class = _exc_class(err)
             logger.error("{}: transcribe stopped ({}): {}", m["video_id"], err_class, err)
             code = 9

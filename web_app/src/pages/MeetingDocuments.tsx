@@ -17,6 +17,8 @@ import { useDocumentTitle } from '../utils/useDocumentTitle'
 import PlaceGovernance from '../components/bodies/PlaceGovernance'
 import GetHelpHere from '../components/place/GetHelpHere'
 import OpenPublicaMeetingsSection from '../components/OpenPublicaMeetingsSection'
+import PlacePaper from '../components/PlacePaper'
+import { fetchEditionList } from '../api/editions'
 
 /**
  * Jurisdiction-scoped "Meeting Documents" browser.
@@ -198,7 +200,14 @@ function MeetingDocumentsInner({ jurisdictionId }: { jurisdictionId: string }) {
     },
     enabled: Boolean(jurisdictionId),
   })
-  useDocumentTitle(data?.jurisdiction_name ? `${data.jurisdiction_name} — Meetings` : 'Meetings')
+  // Shares its cache with PlacePaper and ThisWeek; names the place when meeting-documents has no name for it.
+  const editions = useQuery({
+    queryKey: ['editions', 'list', jurisdictionId],
+    queryFn: () => fetchEditionList({ jurisdictionId }),
+    enabled: Boolean(jurisdictionId),
+  })
+  const placeName = data?.jurisdiction_name || editions.data?.display_name || null
+  useDocumentTitle(placeName ? `${placeName} — Meetings` : 'Meetings')
 
   // Group meetings by year (API already sorts newest-first). Preserve that order
   // both for the year headings and the meetings within each year.
@@ -231,17 +240,8 @@ function MeetingDocumentsInner({ jurisdictionId }: { jurisdictionId: string }) {
             Back to jurisdictions
           </Link>
           <h1 className="text-3xl font-bold text-gray-900">Meeting Documents</h1>
-          <p className="mt-1 text-gray-600">
-            {data?.jurisdiction_name || jurisdictionId}
-          </p>
-          {/* The place's weekly edition (#3514). */}
-          <Link
-            to={`/this-week/${encodeURIComponent(jurisdictionId)}`}
-            className="mt-2 inline-block text-sm font-semibold text-[#1d6b5f] hover:underline"
-            data-testid="this-week-link"
-          >
-            This week in {data?.jurisdiction_name || 'this place'}
-          </Link>
+          {/* The place's name, never its raw id (#3555): the page's own, else the editions API's. */}
+          {placeName && <p className="mt-1 text-gray-600">{placeName}</p>}
           {data && (
             <p className="mt-2 text-sm font-medium text-gray-500">
               {data.meeting_count.toLocaleString()} meeting
@@ -251,6 +251,9 @@ function MeetingDocumentsInner({ jurisdictionId }: { jurisdictionId: string }) {
             </p>
           )}
         </div>
+
+        {/* The place paper: the latest week with meetings, in local-newspaper form (#3555). */}
+        <PlacePaper jurisdictionId={jurisdictionId} fallbackName={data?.jurisdiction_name} />
 
         {/* Who governs the place and which officials were heard recently (#1446). */}
         <PlaceGovernance jurisdictionId={jurisdictionId} />
