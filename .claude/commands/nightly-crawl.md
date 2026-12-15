@@ -149,6 +149,12 @@ number screened and the cost.
   3c), run `.venv/bin/python -m llm.usage.load_bronze` (safe to repeat). Rebuild `llm_call_cost` and
   `llm_cost_daily` in step 4 and read the cost from `gold.llm_cost_daily` (#2072).
 - Report the videos captioned and analyzed, and the Gemini cost if `packages/llm` usage reporting shows it.
+- **Where the catalog's channels come from (#2749).** Per place, the scraped table (`counties-scraped` for a county,
+  `municipalities-scraped` otherwise); when it has none, the union of `int_events_channels`, the channel registry and
+  the place's stored channels from `bronze_event_youtube` (channels the classifier gated, or stored under more than
+  one place, are left out). With `ROUND_ROBIN=0` the bulk
+  `auto` source is the union of `int_events_channels`, the channel registry and the stored channels. The run prints
+  "catalog: N place(s) with a channel; M with no channel from any source, left out": report M.
 
 ## 3b. News leads to the crawl (#1803)
 
