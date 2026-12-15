@@ -11,6 +11,11 @@ resource "azurerm_resource_group" "databricks" {
   name     = var.databricks_workspace.resource_group_name
   location = var.databricks_workspace.location
   tags     = var.common_tags
+
+  # Never destroyed or replaced by Terraform (#3627). A plan that would do it fails.
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 resource "azurerm_databricks_workspace" "this" {
@@ -28,4 +33,10 @@ resource "azurerm_databricks_workspace" "this" {
   }
 
   tags = var.common_tags
+
+  # The live workspace with every job, app and notebook. Never destroyed or replaced by Terraform, including by
+  # setting var.databricks_workspace to null (#3627). Removing it is the owner's job, in the portal.
+  lifecycle {
+    prevent_destroy = true
+  }
 }
