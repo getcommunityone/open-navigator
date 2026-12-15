@@ -17,7 +17,7 @@ matches the place: city, then county, then state.
 - **Source:** U.S. Census Bureau, Annual Survey of State & Local Government Finances and Census of Governments, via the
   Tax Policy Center. The response carries it as `source`.
 - **Year:** one fiscal year per government, the latest loaded, sent as a string (`fiscal_year`, CLAUDE.md "Calendar
-  Years"). On 2026-12-14 that was fiscal year 2023 for Tuscaloosa (direct expenditure $240.2M).
+  Years"). When #3470 was opened, Tuscaloosa was fiscal year 2023 (direct expenditure $240.2M).
 - **Spending areas:** `categories`, from `public.jurisdiction_finance_category`. These are our own broad groups (for
   example Public Safety, Administration & Government), each with its amount and `share_pct` of direct expenditure.
 - **Missing values:** a missing figure is JSON `null`, never 0. A place with no figures of its own falls back to the
