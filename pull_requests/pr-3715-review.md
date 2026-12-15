@@ -5,7 +5,7 @@ title: "feat(meetings): the video page shows the light AI summary of a recording
 author: claude (cloud worker 7)
 reviewed_at: 2026-12-15
 reviewer: coordinator
-head_sha: bda5c76
+head_sha: fdd84e88
 verdict: approve
 ---
 
@@ -28,7 +28,7 @@ coordinator from the diff and verified with tests; small, two-layer change.
 
 ## CI Status
 
-Locally: pytest 5 passed; vitest 7 passed; `tsc --noEmit` clean; ruff on the new test clean (`meetings.py` has the
+Locally: pytest 5 passed (and 458 meeting/video/headline tests, after a fix so the by-video answer omits unset headline fields, which the first CI run caught); vitest 7 passed; `tsc --noEmit` clean; ruff on the new test clean (`meetings.py` has the
 same 40 pre-existing findings as on main, none new). Required checks are read on the head commit before merge.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
