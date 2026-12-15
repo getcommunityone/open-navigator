@@ -11009,6 +11009,12 @@ export interface components {
         JurisdictionBodies: {
             /** Bodies */
             bodies: components["schemas"]["Body"][];
+            /** Governing Basis */
+            governing_basis?: string | null;
+            /** Governing Jurisdiction Id */
+            governing_jurisdiction_id?: string | null;
+            /** Governing Name */
+            governing_name?: string | null;
             /** Jurisdiction Id */
             jurisdiction_id: string;
             /** Jurisdiction Name */
@@ -15003,6 +15009,10 @@ export interface components {
             city?: string | null;
             /** Distance Miles */
             distance_miles?: number | null;
+            /** Faith Affiliation */
+            faith_affiliation?: string | null;
+            /** Is Faith Based */
+            is_faith_based?: boolean | null;
             /** Jurisdiction Id */
             jurisdiction_id?: string | null;
             /** Latitude */
@@ -18093,6 +18103,11 @@ export interface components {
         };
         /** TopicSummary */
         TopicSummary: {
+            /**
+             * Groups
+             * @default []
+             */
+            groups: string[];
             /**
              * Keywords
              * @default []
@@ -26038,6 +26053,8 @@ export interface operations {
                 page?: number;
                 /** @description Enable API enrichment (slower - fetches logos, causes from Every.org) */
                 enrich?: boolean;
+                /** @description Counts only (#1225): skip every row search (and its snippets) and return type_totals holding only the types a count query actually counted. A type with no count query here (e.g. jurisdictions, or leaders/persons/grants with no query or place) is omitted, never estimated from a capped row fetch; results stay empty. For the home 'Search in' picker badges. */
+                counts_only?: boolean;
                 /** @description Sort order: relevance, name-asc, name-desc, revenue-asc, revenue-desc, assets-asc, assets-desc */
                 sort?: string;
             };

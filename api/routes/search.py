@@ -2006,6 +2006,7 @@ async def unified_search(
     offset: int = Query(0, ge=0, description="Number of results to skip (for pagination)"),
     page: int = Query(1, ge=1, description="Page number (alternative to offset)"),
     enrich: bool = Query(False, description="Enable API enrichment (slower - fetches logos, causes from Every.org)"),
+    counts_only: bool = Query(False, description="Counts only (#1225): skip every row search (and its snippets) and return type_totals holding only the types a count query actually counted. A type with no count query here (e.g. jurisdictions, or leaders/persons/grants with no query or place) is omitted, never estimated from a capped row fetch; results stay empty. For the home 'Search in' picker badges."),
     sort: str = Query('relevance', description="Sort order: relevance, name-asc, name-desc, revenue-asc, revenue-desc, assets-asc, assets-desc")
 ):
     """
@@ -2315,6 +2316,12 @@ async def unified_search(
                 query=q, state=state, city=city, jurisdiction_id=jurisdiction_id
             )))
 
+        if counts_only:
+            # #1225: the picker needs only the counts; the row legs (meetings, documents) are the slow part on a common
+            # word. Close the unawaited coroutines so they are dropped cleanly.
+            for _, coro in search_tasks:
+                coro.close()
+            search_tasks = []
         labels = [label for label, _ in search_tasks]
         count_keys = [key for key, _ in count_tasks]
 
@@ -2463,6 +2470,10 @@ async def unified_search(
         for label in failed_searches:
             if label not in counted_ok:
                 type_totals.pop(label, None)
+
+        if counts_only:
+            # #1225: no rows were fetched, so a type without its own count query has no honest total: omit it.
+            type_totals = {k: v for k, v in type_totals.items() if k in counted_ok}
 
         # NOTE: the per-type counts are dispatched once, concurrently, in the
         # count_tasks gather above. There is intentionally NO sequential per-type
