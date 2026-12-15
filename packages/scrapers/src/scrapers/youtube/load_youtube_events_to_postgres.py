@@ -962,12 +962,14 @@ class YouTubeEventsLoader:
                         return channel_id, f"https://www.youtube.com/channel/{channel_id}"
                 except Exception as exc:
                     if self._is_youtube_api_quota_error(exc):
-                        self._youtube_api_quota_exceeded = True
-                        self.scraper.use_ytdlp_fallback = True
-                        logger.warning(
-                            "YouTube Data API quota exceeded — resolving @{} via yt-dlp only",
-                            handle,
-                        )
+                        rotate = getattr(self.scraper, "_rotate_key_after_quota", None)
+                        if rotate is None or not rotate(f"forHandle @{handle}"):
+                            self._youtube_api_quota_exceeded = True
+                            self.scraper.use_ytdlp_fallback = True
+                            logger.error(
+                                "YouTube Data API quota exceeded on every key — resolving @{} via yt-dlp only",
+                                handle,
+                            )
                     else:
                         logger.debug("forHandle lookup failed for @{}: {}", handle, exc)
 

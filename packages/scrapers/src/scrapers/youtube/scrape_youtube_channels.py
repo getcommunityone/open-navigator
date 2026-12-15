@@ -45,7 +45,7 @@ from googleapiclient.errors import HttpError
 from youtube_transcript_api import YouTubeTranscriptApi
 
 from scrapers.youtube.vpn_guard import VpnRequiredError, exit_if_vpn_off, require_vpn
-import os
+from scrapers.youtube.youtube_api_keys import YouTubeKeyPool, is_quota_error
 from dotenv import load_dotenv
 
 # Try to import yt-dlp for fallback when API quota exceeded
@@ -134,7 +134,9 @@ class MunicipalYouTubeScraper:
     """
     
     def __init__(self, api_key: Optional[str] = None, cookies_file: Optional[str] = None, proxy_url: Optional[str] = None):
-        self.api_key = api_key or os.getenv('YOUTUBE_API_KEY')
+        # Every configured key, rotated on quotaExceeded (#3563); ``api_key`` is the key in use.
+        self.key_pool = YouTubeKeyPool.from_env(preferred=api_key)
+        self.api_key = self.key_pool.current()
         self.cookies_file = cookies_file  # Path to cookies.txt for authenticated requests
         self.proxy_url = proxy_url  # Proxy URL to bypass IP blocks
         self.use_ytdlp_fallback = False  # Track if we should use fallback
@@ -149,7 +151,12 @@ class MunicipalYouTubeScraper:
                 logger.warning(f"YouTube API initialization failed: {e}")
                 self.youtube = None
         else:
-            logger.warning("No YOUTUBE_API_KEY found, will use yt-dlp fallback")
+            if self.key_pool.has_keys:
+                logger.error(
+                    "All {} YouTube API key(s) are out of quota for today; using yt-dlp", self.key_pool.size
+                )
+            else:
+                logger.warning("No YOUTUBE_API_KEY found, will use yt-dlp fallback")
             self.youtube = None
             self.use_ytdlp_fallback = True
         
@@ -199,8 +206,15 @@ class MunicipalYouTubeScraper:
                 logger.info(f"API quota cooldown active ({remaining:.1f} min remaining), using yt-dlp fallback")
                 return self.get_channel_videos_ytdlp(channel_id, max_results, published_after)
             else:
-                # Cooldown expired, reset and try API again
-                logger.info(f"Quota cooldown expired, attempting YouTube API again")
+                # Cooldown expired: try the API again only if a key is still in quota today (#3563).
+                key = self.key_pool.current()
+                if not key:
+                    self.quota_exceeded_at = datetime.now()
+                    return self.get_channel_videos_ytdlp(channel_id, max_results, published_after)
+                if key != self.api_key:
+                    self.youtube = build('youtube', 'v3', developerKey=key)
+                    self.api_key = key
+                logger.info("Quota cooldown expired, attempting YouTube API again on {}", self.key_pool.label(key))
                 self.quota_exceeded_at = None
                 self.use_ytdlp_fallback = False
         
@@ -208,64 +222,117 @@ class MunicipalYouTubeScraper:
         if self.use_ytdlp_fallback or not self.youtube:
             return self.get_channel_videos_ytdlp(channel_id, max_results, published_after)
         
+        while True:
+            try:
+                return self._get_channel_videos_api(channel_id, max_results, published_after)
+            except HttpError as e:
+                if self._is_quota_exceeded_error(e) and self._rotate_key_after_quota(f"channel {channel_id}"):
+                    continue  # retry the whole channel on the next key
+                if self._is_quota_exceeded_error(e) or e.resp.status == 403:
+                    logger.warning(f"YouTube API refused channel {channel_id} (HTTP {e.resp.status})")
+                    logger.warning(f"⏱️  Entering {self.quota_cooldown_minutes}-minute cooldown - will use yt-dlp fallback")
+                    self.use_ytdlp_fallback = True
+                    self.quota_exceeded_at = datetime.now()
+                    return self.get_channel_videos_ytdlp(channel_id, max_results, published_after)
+                # The error text quotes the request URL, which carries the API key (#878).
+                logger.error(f"YouTube API error for channel {channel_id}: {redact_secrets(str(e))}")
+                return []
+
+    def _rotate_key_after_quota(self, what: str) -> bool:
+        """Set the spent key aside for the day and rebuild the client on the next one (#3563). False when none left."""
+        next_key = self.key_pool.mark_exhausted(self.api_key, f"quotaExceeded on {what}")
+        if not next_key:
+            return False
+        try:
+            self.youtube = build('youtube', 'v3', developerKey=next_key)
+        except Exception as e:  # noqa: BLE001 - treat a broken client like no key left
+            logger.warning(f"YouTube API client for the next key failed: {e}")
+            return False
+        self.api_key = next_key
+        logger.info("YouTube API now on {}", self.key_pool.label(next_key))
+        return True
+
+    def get_videos_details(self, video_ids: List[str]) -> Dict[str, Dict]:
+        """``videos.list`` for up to 50 ids per call (1 unit per call), keyed by video id.
+
+        Raises ``HttpError`` so the caller can rotate keys; the per-video ``get_video_details`` stays for one-offs.
+        """
+        out: Dict[str, Dict] = {}
+        ids = [v for v in dict.fromkeys(video_ids) if v]
+        for i in range(0, len(ids), 50):
+            response = self.youtube.videos().list(
+                id=",".join(ids[i:i + 50]),
+                part='snippet,contentDetails,statistics,recordingDetails',
+                maxResults=50,
+            ).execute()
+            for item in response.get('items') or []:
+                video = self._video_dict_from_api_item(item)
+                if video:
+                    out[video['video_id']] = video
+        return out
+
+    def _get_channel_videos_api(
+        self,
+        channel_id: str,
+        max_results: int,
+        published_after: Optional[datetime],
+    ) -> List[Dict]:
+        """Uploads playlist (newest first), stopping at the first page that reaches ``published_after`` (#3563)."""
         videos: List[Dict] = []
         seen_ids: set[str] = set()
-        
-        try:
-            # Get channel's uploads playlist (Videos tab equivalent)
-            channel_response = self.youtube.channels().list(
-                id=channel_id,
-                part='contentDetails'
-            ).execute()
-            
-            if not channel_response.get('items'):
-                logger.warning(f"Channel {channel_id} not found")
-                return []
-            
-            uploads_playlist_id = channel_response['items'][0]['contentDetails']['relatedPlaylists']['uploads']
-            
-            # Get videos from uploads playlist
-            next_page_token = None
-            
-            while len(seen_ids) < max_results:
-                playlist_request = self.youtube.playlistItems().list(
-                    playlistId=uploads_playlist_id,
-                    part='snippet,contentDetails',
-                    maxResults=min(50, max_results - len(seen_ids)),
-                    pageToken=next_page_token
-                )
-                
-                playlist_response = playlist_request.execute()
-                
-                for item in playlist_response.get('items', []):
-                    snippet = item['snippet']
-                    
-                    # Parse published date
-                    published_at = datetime.fromisoformat(snippet['publishedAt'].replace('Z', '+00:00'))
-                    
-                    # Filter by date if specified
-                    if published_after and published_at < published_after:
-                        continue
-                    
-                    video_id = snippet['resourceId']['videoId']
-                    if video_id in seen_ids:
-                        continue
-                    
-                    # Get additional video details
-                    video_details = self.get_video_details(video_id)
-                    
-                    if video_details:
-                        seen_ids.add(video_id)
-                        videos.append(video_details)
-                
-                next_page_token = playlist_response.get('nextPageToken')
-                if not next_page_token:
-                    break
-                
-                # Rate limiting
-                time.sleep(0.5)
 
-            # Streams tab equivalent: completed live broadcasts not always in uploads order
+        # Get channel's uploads playlist (Videos tab equivalent)
+        channel_response = self.youtube.channels().list(
+            id=channel_id,
+            part='contentDetails'
+        ).execute()
+
+        if not channel_response.get('items'):
+            logger.warning(f"Channel {channel_id} not found")
+            return []
+
+        uploads_playlist_id = channel_response['items'][0]['contentDetails']['relatedPlaylists']['uploads']
+
+        next_page_token = None
+        reached_cutoff = False
+        while len(seen_ids) < max_results:
+            playlist_response = self.youtube.playlistItems().list(
+                playlistId=uploads_playlist_id,
+                part='snippet,contentDetails',
+                maxResults=min(50, max(1, max_results - len(seen_ids))),
+                pageToken=next_page_token
+            ).execute()
+
+            page_ids: List[str] = []
+            for item in playlist_response.get('items', []):
+                snippet = item['snippet']
+                published_at = datetime.fromisoformat(snippet['publishedAt'].replace('Z', '+00:00'))
+                if published_after and published_at < published_after:
+                    # The uploads list is newest first: nothing on later pages is newer than the cutoff.
+                    reached_cutoff = True
+                    continue
+                video_id = snippet['resourceId']['videoId']
+                if video_id in seen_ids or video_id in page_ids:
+                    continue
+                page_ids.append(video_id)
+
+            details = self.get_videos_details(page_ids) if page_ids else {}
+            for video_id in page_ids:
+                if len(seen_ids) >= max_results:
+                    break
+                video = details.get(video_id)
+                if video:
+                    seen_ids.add(video_id)
+                    videos.append(video)
+
+            next_page_token = playlist_response.get('nextPageToken')
+            if not next_page_token or reached_cutoff:
+                break
+            time.sleep(0.5)  # Rate limiting
+
+        # Streams tab equivalent: completed live broadcasts are archived in the uploads list, so the 100-unit
+        # search is only worth it when the uploads list did not already cover the whole date window (#3563).
+        if not reached_cutoff:
             streams_added = self._append_api_completed_live_videos(
                 channel_id=channel_id,
                 videos=videos,
@@ -275,21 +342,7 @@ class MunicipalYouTubeScraper:
             )
             if streams_added:
                 logger.info(f"  + {streams_added} video(s) from completed live streams (API)")
-        
-        except HttpError as e:
-            # Check if it's a quota error
-            if 'quotaExceeded' in str(e) or e.resp.status == 403:
-                logger.warning(f"YouTube API quota exceeded for channel {channel_id}")
-                logger.warning(f"⏱️  Entering {self.quota_cooldown_minutes}-minute cooldown - will use yt-dlp fallback")
-                self.use_ytdlp_fallback = True
-                self.quota_exceeded_at = datetime.now()
-                
-                # Try yt-dlp fallback
-                return self.get_channel_videos_ytdlp(channel_id, max_results, published_after)
-            else:
-                # The error text quotes the request URL, which carries the API key (#878).
-                logger.error(f"YouTube API error for channel {channel_id}: {redact_secrets(str(e))}")
-        
+
         return dedupe_videos_by_id(videos, max_results)
 
     def _is_quota_exceeded_error(self, error: Exception) -> bool:
@@ -300,7 +353,7 @@ class MunicipalYouTubeScraper:
             and getattr(error, "resp", None) is not None
             and int(getattr(error.resp, "status", 0)) == 403
             and (
-                "quotaExceeded" in msg
+                is_quota_error(error)
                 or "youtube.quota" in msg
                 or "exceeded your" in msg.lower()
             )
@@ -392,9 +445,44 @@ class MunicipalYouTubeScraper:
                     break
                 time.sleep(0.2)
         except HttpError as e:
-            logger.debug(f"Completed live stream search skipped for {channel_id}: {e}")
+            if self._is_quota_exceeded_error(e):
+                # The uploads already listed stand; the next channel starts on the next key (#3563).
+                self._rotate_key_after_quota(f"live-stream search {channel_id}")
+            else:
+                logger.debug(f"Completed live stream search skipped for {channel_id}: {redact_secrets(str(e))}")
         return added
     
+    def _video_dict_from_api_item(self, item: Dict[str, Any]) -> Optional[Dict]:
+        """One ``videos.list`` item as the loader's video dict."""
+        snippet = item.get('snippet') or {}
+        content_details = item.get('contentDetails') or {}
+        recording_details = item.get('recordingDetails', {}) or {}
+        video_id = item.get('id')
+        if not video_id or not snippet:
+            return None
+        # Parse duration (ISO 8601 format: PT1H2M10S). Live/upcoming videos
+        # have no contentDetails.duration — default to '' so one such video
+        # doesn't KeyError out the whole channel fetch.
+        duration_minutes = self.parse_duration(content_details.get('duration', ''))
+        statistics = item.get('statistics') or {}
+        return {
+            'video_id': video_id,
+            'title': snippet.get('title', ''),
+            'description': snippet.get('description', ''),
+            'published_at': snippet.get('publishedAt', ''),
+            'channel_id': snippet.get('channelId', ''),
+            'channel_title': snippet.get('channelTitle', ''),
+            'duration_minutes': duration_minutes,
+            'has_captions': content_details.get('caption', 'false') == 'true',
+            'view_count': int(statistics.get('viewCount', 0) or 0),
+            'like_count': int(statistics.get('likeCount', 0) or 0),
+            'meeting_type': self.detect_meeting_type(snippet.get('title', '')),
+            # Prefer audio language, fall back to default language
+            'language': snippet.get('defaultAudioLanguage') or snippet.get('defaultLanguage') or 'en',
+            'location_description': recording_details.get('locationDescription'),
+            'video_url': f"https://www.youtube.com/watch?v={video_id}"
+        }
+
     def get_video_details(self, video_id: str) -> Optional[Dict]:
         """Get detailed information about a video"""
         # Skip API if in quota cooldown
@@ -402,70 +490,34 @@ class MunicipalYouTubeScraper:
             time_since_quota_exceeded = (datetime.now() - self.quota_exceeded_at).total_seconds() / 60
             if time_since_quota_exceeded < self.quota_cooldown_minutes:
                 return self.get_video_details_ytdlp(video_id)
-        
-        try:
-            response = self.youtube.videos().list(
-                id=video_id,
-                part='snippet,contentDetails,statistics,recordingDetails'
-            ).execute()
-            
-            if not response.get('items'):
-                return None
-            
-            item = response['items'][0]
-            snippet = item['snippet']
-            content_details = item['contentDetails']
-            recording_details = item.get('recordingDetails', {})
-            
-            # Parse duration (ISO 8601 format: PT1H2M10S). Live/upcoming videos
-            # have no contentDetails.duration — default to '' so one such video
-            # doesn't KeyError out the whole channel fetch.
-            duration_str = content_details.get('duration', '')
-            duration_minutes = self.parse_duration(duration_str)
-            
-            # Check if captions available
-            has_captions = content_details.get('caption', 'false') == 'true'
-            
-            # Detect meeting type from title
-            meeting_type = self.detect_meeting_type(snippet['title'])
-            
-            # Extract language (prefer audio language, fallback to default language)
-            language = snippet.get('defaultAudioLanguage') or snippet.get('defaultLanguage') or 'en'
-            
-            # Extract location if available
-            location_description = recording_details.get('locationDescription')
-            location_coords = recording_details.get('location')  # {latitude, longitude}
-            
-            return {
-                'video_id': video_id,
-                'title': snippet['title'],
-                'description': snippet.get('description', ''),
-                'published_at': snippet['publishedAt'],
-                'channel_id': snippet['channelId'],
-                'channel_title': snippet['channelTitle'],
-                'duration_minutes': duration_minutes,
-                'has_captions': has_captions,
-                'view_count': int(item['statistics'].get('viewCount', 0)),
-                'like_count': int(item['statistics'].get('likeCount', 0)),
-                'meeting_type': meeting_type,
-                'language': language,
-                'location_description': location_description,
-                'video_url': f"https://www.youtube.com/watch?v={video_id}"
-            }
-        
-        except HttpError as e:
-            if self._is_quota_exceeded_error(e):
-                first_hit = self.quota_exceeded_at is None
-                self.use_ytdlp_fallback = True
-                self.quota_exceeded_at = datetime.now()
-                if first_hit:
-                    logger.warning(
-                        f"YouTube API quota exceeded while fetching {video_id}; switching to yt-dlp fallback for {self.quota_cooldown_minutes} minutes"
-                    )
-                return self.get_video_details_ytdlp(video_id)
+        if not self.youtube:
+            return self.get_video_details_ytdlp(video_id)
 
-            logger.error(f"Error getting details for video {video_id}: {e}")
-            return None
+        while True:
+            try:
+                response = self.youtube.videos().list(
+                    id=video_id,
+                    part='snippet,contentDetails,statistics,recordingDetails'
+                ).execute()
+                if not response.get('items'):
+                    return None
+                return self._video_dict_from_api_item(response['items'][0])
+
+            except HttpError as e:
+                if self._is_quota_exceeded_error(e):
+                    if self._rotate_key_after_quota(f"video {video_id}"):
+                        continue
+                    first_hit = self.quota_exceeded_at is None
+                    self.use_ytdlp_fallback = True
+                    self.quota_exceeded_at = datetime.now()
+                    if first_hit:
+                        logger.warning(
+                            f"YouTube API quota exceeded while fetching {video_id}; switching to yt-dlp fallback for {self.quota_cooldown_minutes} minutes"
+                        )
+                    return self.get_video_details_ytdlp(video_id)
+
+                logger.error(f"Error getting details for video {video_id}: {redact_secrets(str(e))}")
+                return None
     
     def parse_duration(self, duration_str: str) -> int:
         """Parse ISO 8601 duration to minutes"""

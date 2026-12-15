@@ -117,6 +117,7 @@ for raw_state in "${STATE_LIST[@]}"; do
       --state "$state"
       --jurisdiction-type "$JURISDICTION_TYPE"
       --max-videos "$MAX_VIDEOS"
+      --days "${DAYS:-0}"
       --min-duration-seconds "$MIN_DURATION_SECONDS"
       --python "$PYTHON"
     )

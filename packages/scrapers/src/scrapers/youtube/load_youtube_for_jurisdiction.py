@@ -10,7 +10,7 @@ Examples::
         --jurisdiction-name Tuscaloosa \\
         --state AL \\
         --channel-id UC74dczS0B3MhDhUHp2ZGRPA \\
-        --max-videos 100 \\
+        --max-videos 100 --days 0 \\
         --force
 
     # Then download meeting audio for that city only
@@ -43,6 +43,11 @@ from scrapers.youtube.discover_progress import (  # noqa: E402
     stamp_channel_checked_for_jurisdiction,
 )
 from scrapers.youtube.vpn_guard import exit_if_vpn_off, require_vpn  # noqa: E402
+from scrapers.youtube.youtube_api_keys import youtube_api_key
+
+# Discover loads only what a launch status needs: the last few meetings, not a channel's history (#3563).
+DEFAULT_MAX_VIDEOS = 5
+DEFAULT_DAYS = 30
 
 
 def _resolve_cookies_path(explicit: str | None) -> str | None:
@@ -89,14 +94,24 @@ def main() -> None:
         default="",
         help="Optional source priority tag (e.g. scraped_official_website, fallback_discovery)",
     )
-    parser.add_argument("--max-videos", type=int, default=100)
+    parser.add_argument(
+        "--max-videos",
+        type=int,
+        default=DEFAULT_MAX_VIDEOS,
+        help=f"Most recent videos to catalog per channel (default: {DEFAULT_MAX_VIDEOS}; #3563)",
+    )
     parser.add_argument(
         "--min-duration-seconds",
         type=int,
         default=120,
         help="Skip videos shorter than this many seconds (default: 120)",
     )
-    parser.add_argument("--days", type=int, default=None, help="Only videos newer than N days")
+    parser.add_argument(
+        "--days",
+        type=int,
+        default=DEFAULT_DAYS,
+        help=f"Only videos published in the last N days (default: {DEFAULT_DAYS}; 0 = no date limit; #3563)",
+    )
     parser.add_argument(
         "--title-regex",
         default=None,
@@ -174,10 +189,11 @@ def main() -> None:
 
     loader = YouTubeEventsLoader(
         database_url=db_url,
-        youtube_api_key=os.getenv("YOUTUBE_API_KEY"),
+        # First key still in quota today; the scraper rotates through the rest on quotaExceeded (#3563).
+        youtube_api_key=youtube_api_key(),
         max_videos_per_channel=args.max_videos,
         min_duration_seconds=args.min_duration_seconds,
-        days_lookback=args.days,
+        days_lookback=args.days if args.days and args.days > 0 else None,
         fetch_transcripts=not args.skip_transcripts,
         force_full_fetch=args.force,
         transcript_delay=args.transcript_delay,

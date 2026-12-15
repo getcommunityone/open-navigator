@@ -20,6 +20,7 @@ run_load() {
     --state "$state" \
     --channel-id "$channel" \
     --max-videos 150 \
+    --days 0 \
     --cookies "$COOKIES" \
     --transcript-delay 6 \
     --force || echo "WARN: load failed $name $channel"
