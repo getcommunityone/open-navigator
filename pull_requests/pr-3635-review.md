@@ -5,7 +5,7 @@ title: "fix(home): add shelter and job center locations layer to Homelessness an
 author: jcbowyer
 reviewed_at: 2026-12-15
 reviewer: github-actions
-head_sha: 35be24554151be8c25f6924bcee1525146e28fac
+head_sha: 8a8901e46b34a67225c2beb89b8144364862aaef
 verdict: approve
 ---
 
@@ -18,13 +18,14 @@ Automated review (#648) for PR #3635 on `fix/3478-home-shelter-job-layers`. Heur
 
 ## Scope of Change
 
+- `pull_requests/pr-3635-review.md`
 - `web_app/src/components/home/HomeShapeMap.tsx`
 - `web_app/src/components/home/topicMapProps.test.tsx`
 - `web_app/src/components/home/topicMapProps.tsx`
 
 ## CI Status
 
-See the PR checks on `35be24554151`.
+See the PR checks on `8a8901e46b34`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
