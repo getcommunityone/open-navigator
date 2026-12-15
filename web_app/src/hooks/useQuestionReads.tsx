@@ -6,6 +6,7 @@ import { fetchTopicSurveyMap, type TopicSurveyMap } from '../api/topics'
 import QuestionMenu from '../components/stance/QuestionMenu'
 import ReadsLayerMenu from '../components/stance/ReadsLayerMenu'
 import ReadsSummary from '../components/home/ReadsSummary'
+import ReadsMenus from '../components/home/ReadsMenus'
 import { sidedQuestions, activeSpoke, spokeWithin, writeSpoke, nationalSidesKpi, withQuestion, parseSpoke, readsBasis, readsHeadline, readsNationalPlace, sideWordsOf, readsStance, spokeQuotes, spokeStateQuotes, withSpokeControl, type SidesKpi, type SpokeSide } from '../components/home/questionReads'
 import { layerOptions, layerPaint, layerStance, parseReadsLayer, spokePaint, resolveReadsLayer, writeReadsLayer, type LayerPaint, type ReadsLayer } from '../components/home/compareLayers'
 import type { SideWords } from '../components/home/readingKey'
@@ -149,16 +150,8 @@ export function useQuestionReads({ topic, subject, mapState, sp, setSp }: { topi
   // The menu offers "All questions" first (#2592); with one question or none there is nothing to choose. Votes are on items,
   // not questions (#3195), so under Official votes the Question menu would change nothing and is not drawn.
   const questionMenu: ReactNode = questions.length > 0 && layer !== 'votes' && layer !== 'survey' ? <QuestionMenu propositions={questions} value={question ?? undefined} onChange={onQuestion} withAll /> : null
-  // One row on a wide screen: the question shrinks (its words end in "…", the full text is in the list), the Compare menu keeps
-  // its width, so the two menus don't push the map down a line.
-  const menu: ReactNode =
-    questionMenu || layerMenu ? (
-      <div className={`flex min-w-0 flex-wrap items-center justify-start gap-x-4 gap-y-1 md:flex-nowrap md:justify-end${questionMenu ? ' w-full' : ''}`} data-testid="reads-menus">
-        {/* #3521: on a phone the question takes its own row (sharing one squeezed it to nothing); one row from md up. */}
-        {questionMenu ? <div className="flex min-w-0 flex-1 basis-full justify-start md:basis-auto" data-reads-question="">{questionMenu}</div> : null}
-        {layerMenu ? <div className="shrink-0">{layerMenu}</div> : null}
-      </div>
-    ) : null
+  // #3351: one row when both menus fit; otherwise Compare wraps below and the question keeps its words (ReadsMenus).
+  const menu: ReactNode = questionMenu || layerMenu ? <ReadsMenus question={questionMenu} layer={layerMenu} /> : null
   const comparable = d?.sides_comparable === true
   // #3307: ignored (not cleared) where it means nothing: All questions, votes, divergence, survey.
   const askedSpoke = activeSpoke(parseSpoke(sp), { comparable, layer })
