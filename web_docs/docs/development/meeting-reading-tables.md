@@ -267,6 +267,39 @@ Alabama allowlist; the strings live only in the test), `assert_meeting_reading_t
 `assert_meeting_reading_turn_no_heard_private_name`, `assert_meeting_reading_turn_held_back_has_no_text` (no raw text
 column in gold or public).
 
+## One speaker label per person across slices (#3396)
+
+Pass 1 transcribes a meeting in 30-minute slices, and each slice labels its own speakers (`s1:S1`, `s3:S3`). The same
+person can therefore get two labels, as the Northport council president did in j4_vXWmIF2o. `llm.gemini.speaker_stitch`
+maps slice labels to meeting-wide labels `S1`, `S2`, … **from text cues only**:
+
+- **Same name:** the name heard for the speaker (a self-introduction, the chair calling on them, a roll call), with
+  titles such as "Mayor" or "Council President" removed. Surnames must match. First names must match when both
+  labels have one.
+- **Same side of the dais:** an official or staff name never merges with the same name heard from a member of the
+  public.
+- **Never within one slice:** two labels from the same slice stay two people, because Gemini already told those
+  voices apart.
+- **Never when it's ambiguous:** a bare "Smith" stays its own speaker when two different Smiths came earlier.
+- **Never without a name:** an unnamed speaker stays its own speaker.
+
+The map goes beside the turn file as `transcribe-<stamp>.speakers.json`:
+`{"version": 1, "labels": {"s1:S1": "S1", "s3:S3": "S1"}}`. `transcribe` and `restitch` write it, and
+`python -m llm.gemini.speaker_stitch <turn file> --write` makes one for an older run. The turn file keeps its five
+columns, and `speaker_label` stays the slice-local label for audit.
+
+**No biometrics.** Nothing in the stitch reads audio. No voice embedding, voiceprint or audio fingerprint of anyone is
+made or stored in any table or cache file. Residents are matched only within one meeting and only by the name the
+record shows. Officials are linked across meetings by the roster match (`speaker_roster_confirmed`), never by voice
+(AGENTS.md "Privacy and data ethics").
+
+**Still to come on #3396:**
+- feed the earlier slices' speaker list into each slice's Pass 1 prompt;
+- load `speaker_meeting_label` into `meeting_reading_turn` and `meeting_reading_side` (a dbt change), and count
+  meeting-wide speakers;
+- check j4_vXWmIF2o;
+- add the review rubric line.
+
 ## Place and coverage
 
 `meeting_reading.jurisdiction_id` comes from the first of these sources that knows the meeting (#3229):

@@ -47,6 +47,7 @@ import httpx
 from loguru import logger
 
 from llm.gemini import failures as fail
+from llm.gemini.speaker_stitch import write_speaker_map
 
 MODEL = "gemini-3.1-flash-lite"
 #: A per-minute 429 waits this long and retries the same key, up to this many times (#3127).
@@ -1793,6 +1794,7 @@ def _transcribe(ns: argparse.Namespace, media: dict[str, Any]) -> int:
         d for d in dropouts_found if not any(d[0] < b and a < d[1] for a, b in dropouts_left)
     ]
     (out_dir / f"transcribe-{stamp}.txt").write_text("\n".join(lines))
+    write_speaker_map(out_dir / f"transcribe-{stamp}.txt", lines)  # #3396: text cues only, never voice
     try:
         from llm.usage.calls import LLMCallUsage, record_llm_call
 
@@ -1917,6 +1919,7 @@ def run_restitch(ns: argparse.Namespace) -> int:
     lines = sort_lines(lines)
     path = out_dir / f"transcribe-{ns.stamp}.txt"
     path.write_text("\n".join(lines))
+    write_speaker_map(path, lines)  # meeting-wide labels from text cues, never voice (#3396)
     print(
         json.dumps(
             {"video_id": ns.video_id, "turns": len(lines), "file": str(path)}, indent=1
