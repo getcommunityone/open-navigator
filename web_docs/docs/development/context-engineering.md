@@ -81,9 +81,9 @@ and licensing must be properties of the data the model can reach.
 | Licensing, [Data center sites](./data-center-sites.md) | Epoch AI rows carry their CC BY 4.0 credit. Sources whose terms forbid scraping (the Brockovich map) are kept out entirely |
 
 **Gaps**
-- Agents and scripts with a warehouse connection string can read `gold` and `bronze`. The rule to use `public` is
-  written in `CLAUDE.md`, which is a prompt, not a control. A read-only role limited to `public` would make it a
-  property of the data.
+- Agents and scripts that still connect as the superuser can read `gold` and `bronze`. `public_reader` is the
+  control for a read-only login: serving relations in `public` only, not the API runtime tables (`user`,
+  `social_follows`, and the rest of `api/models.py`). See [Read-only database role](./read-only-database-role.md).
 - The legacy MCP server, `scripts/mcp/open_navigator_server.py`, should be checked for which schema it reads before
   any agent uses it.
 
