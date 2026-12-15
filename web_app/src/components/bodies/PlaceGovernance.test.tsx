@@ -48,4 +48,8 @@ describe('community pages say who governs them (#2762)', () => {
     expect(g.how).toContain('same area')
     expect(g.how).not.toContain('the county that holds')
   })
+
+  it('says nothing for a county governed by its towns and the state (basis none, no target)', () => {
+    expect(governedBy({ ...community, jurisdiction_name: 'Franklin County', governing_jurisdiction_id: null, governing_basis: 'none', governing_name: null })).toBeNull()
+  })
 })

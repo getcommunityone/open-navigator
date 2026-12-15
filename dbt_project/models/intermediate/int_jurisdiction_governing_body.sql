@@ -149,7 +149,8 @@ nongov_county as (
     select j.jurisdiction_id, j.geoid, b.geom, st_area(b.geom) as county_area
     from j
     inner join {{ ref('stg_census_boundary') }} as b on b.layer = 'county' and b.geoid = j.geoid
-    where j.jurisdiction_type = 'county' and coalesce(j.funcstat, '') not in ('A', 'B', 'C')
+    -- A county with no FUNCSTAT is left out: unknown is not "no government".
+    where j.jurisdiction_type = 'county' and j.funcstat is not null and j.funcstat not in ('A', 'B', 'C')
       and j.jurisdiction_id not in (select jurisdiction_id from {{ ref('jurisdiction_government_override') }})
 ),
 
