@@ -1456,3 +1456,31 @@ seeds:
               arguments:
                 to: ref('data_center_community_action_seed')
                 field: action_key
+
+  - name: localview_county_override
+    description: >
+      Reviewed LocalView (state_code, jurisdiction_name) -> 5-digit county GEOID overrides for county-typed
+      meetings whose st_fips is a 7-digit place code naming the county seat or channel town (#3337).
+      Read by int_events_localview ahead of the place match; verified by assert_localview_county_attribution.
+    config:
+      column_types:
+        state_code: text
+        jurisdiction_name: text
+        county_geoid: text
+        evidence: text
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [state_code, jurisdiction_name]
+    columns:
+      - name: state_code
+        description: "2-letter US state code as stored on bronze_events_localview."
+        tests: [not_null]
+      - name: jurisdiction_name
+        description: "Raw place name as stored on bronze_events_localview."
+        tests: [not_null]
+      - name: county_geoid
+        description: "5-digit Census county FIPS GEOID (text, preserving leading zeros)."
+        tests: [not_null]
+      - name: evidence
+        description: "Title, channel, or transcript evidence and review date."
+        tests: [not_null]
