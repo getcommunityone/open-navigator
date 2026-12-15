@@ -97,6 +97,16 @@ When a source's words don't map without guessing, `status` stays null and `statu
 - The same number in the same government from both sources is one item, with both meetings as actions.
 - Unnumbered mentions ("an ordinance amending chapter 5") aren't items: there's nothing to tell two of them apart. Each
   build reports how many were left out.
+- A plural list is one item per number ("Ordinances 4343 and 4344"). A suffix on the number stays (`2026-04.13-7B`).
+  A short letter-and-digit code (`SR1`, `R1`) is not an item unless the text says "No." or "Number", because those
+  codes repeat every meeting and collapse unrelated items. Titles drop markdown, a break onto the next bullet, and a
+  `)` glued to the number.
+- Second reading stays pending, except where `local_legislation_final_reading` says it is the final adoption and the
+  text is an adoption on that reading. The first row is New Jersey ordinances (N.J.S.A. 40:49-2: the ordinance is
+  read a second time at the public hearing and may then be passed). A city row wins over the state row. Blank
+  `jurisdiction_id` means the whole state; blank `item_type` means ordinances and resolutions.
+- The same state, name, type and number from both sources is one item when exactly one of them knows the
+  `jurisdiction_id`. Two different ids for the same name stay apart.
 
 ## Counts
 
