@@ -282,6 +282,12 @@ maps slice labels to meeting-wide labels `S1`, `S2`, … **from text cues only**
   voices apart.
 - **Never when it's ambiguous:** a bare "Smith" stays its own speaker when two different Smiths came earlier.
 - **Never without a name:** an unnamed speaker stays its own speaker.
+- **A name has to be enough to prove it:** a full name (a first name and a surname longer than an initial) proves who
+  it is. A bare surname proves it only for officials and staff, whom the chair calls by surname. A resident's
+  "First L." or a bare first name ("thank you, Jane") never merges anyone, because two residents can share it.
+  Accented names are compared whole ("José Núñez" is not "José Báez").
+- **The map never stops a run:** if the map can't be written, the run logs a warning and still records its usage and
+  result.
 
 The map goes beside the turn file as `transcribe-<stamp>.speakers.json`:
 `{"version": 1, "labels": {"s1:S1": "S1", "s3:S3": "S1"}}`. `transcribe` and `restitch` write it, and

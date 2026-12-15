@@ -65,9 +65,29 @@ def test_staff_and_official_can_be_one_person():
     assert m["s1:S1"] == m["s2:S2"]
 
 
-def test_resident_named_in_two_slices_is_one_speaker_within_the_meeting():
-    m = ss.stitch([(0, "s1:S3", "public", "Dana K."), (1900, "s2:S5", "public", "Dana K.")])
+def test_resident_with_a_full_name_in_two_slices_is_one_speaker_within_the_meeting():
+    m = ss.stitch([(0, "s1:S3", "public", "Dana Kowalski"), (1900, "s2:S5", "public", "Dana Kowalski")])
     assert m["s1:S3"] == m["s2:S5"]
+
+
+def test_first_l_or_a_bare_first_name_never_proves_a_resident():
+    # Review of #3866: two residents can both be "Jane D.", and "thank you, Jane" names no surname.
+    m = ss.stitch([(0, "s1:S3", "public", "Jane D."), (1900, "s2:S5", "public", "Jane D.")])
+    assert m["s1:S3"] != m["s2:S5"]
+    m = ss.stitch([(0, "s1:S3", "public", "Jane"), (1900, "s2:S5", "public", "Jane")])
+    assert m["s1:S3"] != m["s2:S5"]
+
+
+def test_accented_names_stay_whole():
+    assert ss.person_name("José Núñez") == ss.PersonName("josé", "núñez")
+    m = ss.stitch([(0, "s1:S1", "public", "José Núñez"), (1900, "s2:S1", "public", "José Báez")])
+    assert m["s1:S1"] != m["s2:S1"]
+    m = ss.stitch([(0, "s1:S1", "public", "José Núñez"), (1900, "s2:S1", "public", "JOSÉ NÚÑEZ")])
+    assert m["s1:S1"] == m["s2:S1"]
+
+
+def test_unicode_digits_are_not_turn_times():
+    assert ss.stitch_lines(["\u0663 | s1:S1 | public | - | x", "5 | s1:S2 | public | - | y"]) == {"s1:S2": "S1"}
 
 
 def test_turn_file_lines_and_sidecar(tmp_path: Path):
@@ -102,3 +122,14 @@ def test_module_reads_no_audio():
     ]
     for lib in ("librosa", "pyannote", "torch", "speechbrain", "whisperx", "soundfile", "numpy"):
         assert not any(lib in ln for ln in imports)
+
+
+def test_a_failed_speaker_map_never_stops_the_run(tmp_path: Path, monkeypatch):
+    from llm.gemini import audio_extract as ae
+
+    def boom(*_a, **_k):
+        raise OSError("read-only")
+
+    monkeypatch.setattr(ae, "write_speaker_map", boom)
+    ae._safe_speaker_map(tmp_path / "transcribe-x.txt", ["5 | s1:S1 | public | - | hi"])  # warns, no raise
+    ae._safe_speaker_map(tmp_path / "transcribe-y.txt", [])

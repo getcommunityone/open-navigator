@@ -7,7 +7,9 @@ so one person counts as two speakers.
 This module maps slice labels to meeting-wide labels ``S1``, ``S2``, … using only what the transcript says:
 
 * the name heard for the speaker (a self-introduction, the chair calling on them, a roll call), with titles such as
-  "Mayor" or "Council President" removed and compared by surname, and by first name when both have one;
+  "Mayor" or "Council President" removed and compared by surname, and by first name when both have one. A full name
+  proves identity; a bare surname does only for officials and staff; a resident's "First L." or a bare first name never
+  does;
 * the role the transcript gives (``official``, ``staff``, ``public``): a name heard as an official and the same name
   heard as a member of the public are kept apart.
 
@@ -31,6 +33,7 @@ import argparse
 import json
 import re
 import sys
+import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -70,16 +73,28 @@ def person_name(raw: str | None) -> PersonName | None:
     """The name heard, without titles: ``"Council President Jane Doe"`` → ``PersonName("jane", "doe")``.
 
     ``None`` when no name was heard (empty, ``unknown``, only titles)."""
-    text = str(raw or "").strip().lower()
+    text = unicodedata.normalize("NFC", str(raw or "")).strip().casefold()
     if text in _UNKNOWN:
         return None
-    words = [w for w in re.findall(r"[a-z][a-z'\-]*", text) if w.strip("'-") not in _TITLES]
-    words = [w.strip("'-") for w in words if w.strip("'-")]
+    # Letters in any script ("José Núñez" stays whole, never "jos ez"); digits and underscores split words.
+    words = [w.strip("'-.") for w in re.findall(r"[^\W\d_][^\W\d_'\-.]*(?:['\-.][^\W\d_]+)*\.?", text)]
+    words = [w for w in words if w and w not in _TITLES]
     if not words:
         return None
     if len(words) == 1:
         return PersonName(None, words[0])
     return PersonName(words[0], words[-1])
+
+
+def proves_identity(name: PersonName, role_groups: set[str]) -> bool:
+    """Whether a name alone is enough to say two slice labels are one person.
+
+    A full name (first name and a surname longer than an initial) is. A bare surname is only for officials and staff,
+    who are called by surname from the chair ("Councilman Lee"). A resident's "First L." or a bare first name ("thank
+    you, Jane") is not: two residents can share it, and a wrong merge joins two people's sides (#3396)."""
+    if name.first and len(name.last) > 1:
+        return True
+    return len(name.last) > 1 and bool(role_groups) and role_groups <= {"gov"}
 
 
 def slice_of(label: str) -> int | None:
@@ -118,6 +133,10 @@ def _collect(turns: Sequence[tuple[int, str, str, str]]) -> list[_Speaker]:
 
 def _same_person(a: _Speaker, b: _Speaker) -> bool:
     if not a.names or not b.names:
+        return False
+    if not any(proves_identity(n, a.role_groups) for n in a.names) or not any(
+        proves_identity(n, b.role_groups) for n in b.names
+    ):
         return False
     if a.role_groups and b.role_groups and not (a.role_groups & b.role_groups):
         return False
@@ -159,7 +178,7 @@ def stitch_lines(lines: Sequence[str]) -> dict[str, str]:
     rows: list[tuple[int, str, str, str]] = []
     for ln in lines:
         parts = [x.strip() for x in str(ln).split("|", 4)]
-        if len(parts) == 5 and parts[0].isdigit():
+        if len(parts) == 5 and parts[0].isascii() and parts[0].isdigit():
             rows.append((int(parts[0]), parts[1], parts[2], parts[3]))
     return stitch(rows)
 
