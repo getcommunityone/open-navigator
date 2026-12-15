@@ -1448,7 +1448,8 @@ def count_policy_files_for_jurisdiction(
     }
     if not cache_root.is_dir():
         return counts
-    by_jid = scan_jurisdiction_cache(cache_root)
+    # One place only (#3775): the full scan reads every place in the country, over a minute for each one.
+    by_jid = scan_jurisdiction_cache(cache_root, jurisdiction_id=jurisdiction_id)
     st = by_jid.get(jurisdiction_id)
     if st:
         counts["transcripts"] = st.transcripts
