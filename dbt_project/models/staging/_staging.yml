@@ -377,6 +377,11 @@ sources:
         description: "Texas Municipal League directory city profiles (ingestion.tml.directory, #2520). PK tml_city_id."
       - name: bronze_tml_official
         description: "TML directory officials, one row per city x individual x title. PK (tml_city_id, tml_individual_id, title); FK tml_city_id -> bronze_tml_city."
+      - name: bronze_jurisdiction_url_check
+        description: >
+          Append-only history of website URL checks (ingestion.jurisdiction_urls.check, #2537): one row per
+          (jurisdiction_id, url, checked_at) with status_code, final_url, error and source. PK (jurisdiction_id, url,
+          checked_at). Created by the first check run; staging reads an empty stand-in until then.
 
       - name: bronze_officials_civicpatch_membership
         description: >

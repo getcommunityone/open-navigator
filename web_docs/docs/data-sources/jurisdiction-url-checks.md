@@ -59,7 +59,19 @@ Follows AGENTS.md, "Scraping".
 - At most one request in flight per host and at least 2 seconds between requests to the same host. Different hosts run concurrently (8 at a time).
 - A 403 or 429 from a host is recorded and the checker makes no further requests to that host in the run (the rest are recorded as `host_blocked`).
 
+## In dbt
+
+- `staging.stg_jurisdiction_url_check` (view): the history, typed, one row per (`jurisdiction_id`, `url`,
+  `checked_at`). `is_checked` is false for `robots` and `host_blocked` rows, which were never fetched. `is_working` is
+  a 2xx or 3xx final status with no error. Until the first check run creates the bronze table, it reads an empty,
+  typed stand-in, so a build doesn't fail.
+- `intermediate.int_jurisdiction_website_check_latest`: one row per jurisdiction with at least one real check (PK
+  `jurisdiction_id`). Columns: `website_checked_at`, `website_status` (the latest check's status, null on a timeout),
+  `checked_url`, and `latest_working_url` / `latest_working_at` (the final URL of the most recent working check, null
+  when none worked).
+
 ## Follow-up (not built yet)
 
-dbt wiring: `jurisdictions.website_checked_at` (timestamptz) and `website_status`
-(integer), with `website_url` serving the latest working URL from this history.
+Wiring into the public mart: `jurisdictions.website_checked_at` (timestamptz) and `website_status` (integer) from
+`int_jurisdiction_website_check_latest`, with `website_url` serving `latest_working_url` when the current URL's
+latest check failed.
