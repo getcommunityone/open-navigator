@@ -494,3 +494,16 @@ an organisation's name, or an ordinary word starting a clause); the exceptions o
 
 Why each public speaker was for or against, tagged from their stored turns against a fixed reason list per question, is in
 `meeting_reading_side_reason` and `topic_place_reason`. See [Side reasons](side-reasons.md).
+
+## `topic_place_meeting` vs `topic_meeting_year` (#3178, 2026-12-15)
+
+`topic_place_meeting` (the per-government base for `topic_place_reading.meetings_discussed` and state county maps)
+now builds as a full table from the exact same meeting universe as `topic_meeting_year`:
+`data_center_meeting_mention` (minus `data_center_meeting_lean.excluded_no_item`) for `data-centers`,
+`int_transcript_keyword_topic` joined to dated `event_documents` (`<= current_date`) for every other topic,
+deduplicated by `meeting_source_map.meeting_key` (#3218), and excluding `student_event_video` (#2030).
+
+Any remaining difference between `sum(topic_place_meeting.meetings)` and `sum(topic_meeting_year.meetings)` for a state
+is strictly unplaced meetings whose recording has no mappable `jurisdiction_id` in `jurisdictions` (with a county
+`geoid` or coordinates). The dbt test `assert_topic_place_meeting_within_topic_meeting_year` enforces that placed
+meetings never exceed `topic_meeting_year` for any Tier 1 topic and state.
