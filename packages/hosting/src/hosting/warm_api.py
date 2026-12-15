@@ -9,9 +9,8 @@ Run after a rebuild:
   ``python -m hosting.warm_api``                       (the local API, http://localhost:8001)
   ``python -m hosting.warm_api --base-url http://localhost:8001 --timeout 120``
 
-#3532: the API runs several worker processes and each keeps its own response cache, so one call warms one worker. The
-paths are called ``--passes`` times (default 8, twice the local API's 4 workers, as requests don't spread evenly); the first pass reads the cold tables, the
-later ones are fast and fill the other workers' caches.
+#3537: all API worker processes share an on-disk second-level response cache, so one pass warms every worker
+(the default ``--passes`` is 1).
 """
 
 from __future__ import annotations
@@ -132,7 +131,7 @@ def main(argv: list[str] | None = None) -> int:
         "--timeout", type=float, default=120.0, help="seconds to wait for one path"
     )
     ap.add_argument(
-        "--passes", type=int, default=8, help="times to call every path (twice the API workers, #3532)"
+        "--passes", type=int, default=1, help="times to call every path (1 suffices with the shared worker cache, #3537)"
     )
     ns = ap.parse_args(argv)
     rows = warm(ns.base_url, warm_paths(), timeout=ns.timeout)
