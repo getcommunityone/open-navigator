@@ -928,8 +928,10 @@ seeds:
     config:
       column_types:
         feed_id: text
+        outlet_key: text
         outlet: text
         state_code: text
+        feed_kind: text
         feed_url: text
         robots_checked_on: date
         robots_allowed: boolean
@@ -950,12 +952,25 @@ seeds:
       - name: feed_id
         description: "Stable slug (PK), e.g. abc3340-local."
         tests: [unique, not_null]
+      - name: outlet_key
+        description: "The outlet the feed belongs to (FK to news_outlet.outlet_key, #1683)."
+        tests:
+          - not_null
+          - relationships:
+              to: ref('news_outlet')
+              field: outlet_key
       - name: outlet
         description: "The news outlet as it names itself."
         tests: [not_null]
       - name: state_code
         description: "Two-letter state the outlet covers."
         tests: [not_null]
+      - name: feed_kind
+        description: "rss (an RSS or Atom feed), news_sitemap or podcast_rss (#1683)."
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['rss', 'news_sitemap', 'podcast_rss']
       - name: feed_url
         description: "The feed URL; blank when the outlet publishes none."
       - name: robots_checked_on
@@ -968,6 +983,64 @@ seeds:
         tests: [not_null]
       - name: note
         description: "Why a feed is disabled or blank, or what kind of feed it is."
+
+  - name: news_outlet
+    config:
+      column_types:
+        outlet_key: text
+        outlet_name: text
+        website_url: text
+        outlet_type: text
+        state_code: text
+        home_jurisdiction_id: text
+        license: text
+        robots_checked_on: date
+        robots_allowed: boolean
+        transcribe: boolean
+        transcript_rights: text
+        rights_checked_on: date
+        rights_source_url: text
+    description: >
+      News outlets (#1683, news-podcast-linking-design.md): one row per outlet of
+      local_news_feeds.csv, keyed by outlet_key, so a news item can be tied to its outlet. The
+      news sitemap loader (`python -m ingestion.news.sitemaps`) reads website_url's robots.txt
+      for its Sitemap: lines. Columns we have not checked stay blank (outlet_type, home
+      jurisdiction, licence, the outlet-level robots check and the rights check): nothing is
+      guessed. transcribe is false until a show's rights are checked.
+    columns:
+      - name: outlet_key
+        description: "Primary key: a lowercase slug of the outlet name, e.g. abc-33-40."
+        tests: [unique, not_null]
+      - name: outlet_name
+        description: "The outlet as it names itself."
+        tests: [not_null]
+      - name: website_url
+        description: "The outlet's home page (scheme and host); its robots.txt lists the news sitemaps."
+      - name: outlet_type
+        description: "Kind of outlet (blank until checked)."
+      - name: state_code
+        description: "Two-letter state the outlet covers."
+        tests: [not_null]
+      - name: home_jurisdiction_id
+        description: "The outlet's home place in jurisdictions (blank until matched)."
+      - name: license
+        description: "An open licence the outlet publishes under, when it states one (blank when none found)."
+      - name: robots_checked_on
+        description: "Date the outlet's robots.txt was last checked (blank until checked)."
+      - name: robots_allowed
+        description: "Whether robots.txt allowed the news sitemap paths on that date."
+      - name: transcribe
+        description: "Whether the outlet's podcast audio may be transcribed (false until its rights are checked)."
+        tests: [not_null]
+      - name: transcript_rights
+        description: "permitted, unstated or forbidden (news-podcast-linking-design.md, 'Which shows, by rights')."
+        tests:
+          - accepted_values:
+              values: ['permitted', 'unstated', 'forbidden']
+      - name: rights_checked_on
+        description: "Date of the rights check."
+      - name: rights_source_url
+        description: "The page the rights check read."
 
   - name: data_center_hearing_lead
     config:
@@ -1383,3 +1456,31 @@ seeds:
               arguments:
                 to: ref('data_center_community_action_seed')
                 field: action_key
+
+  - name: localview_county_override
+    description: >
+      Reviewed LocalView (state_code, jurisdiction_name) -> 5-digit county GEOID overrides for county-typed
+      meetings whose st_fips is a 7-digit place code naming the county seat or channel town (#3337).
+      Read by int_events_localview ahead of the place match; verified by assert_localview_county_attribution.
+    config:
+      column_types:
+        state_code: text
+        jurisdiction_name: text
+        county_geoid: text
+        evidence: text
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [state_code, jurisdiction_name]
+    columns:
+      - name: state_code
+        description: "2-letter US state code as stored on bronze_events_localview."
+        tests: [not_null]
+      - name: jurisdiction_name
+        description: "Raw place name as stored on bronze_events_localview."
+        tests: [not_null]
+      - name: county_geoid
+        description: "5-digit Census county FIPS GEOID (text, preserving leading zeros)."
+        tests: [not_null]
+      - name: evidence
+        description: "Title, channel, or transcript evidence and review date."
+        tests: [not_null]

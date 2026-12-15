@@ -28,11 +28,78 @@ export function useInViewOnce(ref: RefObject<Element>, threshold = 0.12, rootMar
 }
 
 /**
- * When a title plays its entrance: once, when 20% of it is in view above the bottom 10% of the viewport. These are the
- * reference's own numbers (its `[data-reveal]` observer: threshold 0.20, rootMargin 0 0 -10% 0), applied to the title block
- * itself so a very tall section cannot delay it. Stays true afterwards: a filter change never replays it.
+ * Where an element is now (#920), for entrances that replay: `live` while at least `threshold` of it is in view (inside
+ * `rootMargin`) or it fills half the window, and `away` once it has been live and then left the window completely, until it
+ * is live again. An element that has never been live is neither. Without IntersectionObserver it is always live.
  */
-export const useTitleShown = (ref: RefObject<Element>): boolean => useInViewOnce(ref, 0.2, '0px 0px -10% 0px')
+export interface InViewState {
+  live: boolean
+  away: boolean
+  seen: boolean
+}
+type Seen = Pick<IntersectionObserverEntry, 'isIntersecting' | 'intersectionRatio' | 'intersectionRect' | 'rootBounds'>
+
+/** One observer reading applied to a screen's state (pure; `useInViewLive`). */
+export function inViewStep(cur: InViewState, e: Seen, threshold = 0.25): InViewState {
+  // A screen taller than four windows never shows a quarter of itself: it is live while it fills half the window.
+  const fills = e.rootBounds != null && e.intersectionRect.height >= e.rootBounds.height * 0.5
+  const live = e.isIntersecting && (e.intersectionRatio >= threshold || fills)
+  const seen = cur.seen || live
+  // Away holds until the screen is live again, so a returning figure's intro starts as the screen rises in, not under the fade.
+  const away = seen && (!e.isIntersecting || (cur.away && !live))
+  return cur.live === live && cur.away === away && cur.seen === seen ? cur : { live, away, seen }
+}
+
+/** One observer reading applied to a title (pure; `useTitleShown`): shown at 20% in view, back only once fully out. */
+export function titleStep(cur: boolean, e: Pick<IntersectionObserverEntry, 'isIntersecting' | 'intersectionRatio'>): boolean {
+  if (e.isIntersecting && e.intersectionRatio >= 0.2) return true
+  if (!e.isIntersecting) return false
+  return cur
+}
+
+export function useInViewLive(ref: RefObject<Element>, threshold = 0.25, rootMargin?: string): { live: boolean; away: boolean } {
+  const [state, setState] = useState<InViewState>(() => ({ live: typeof IntersectionObserver === 'undefined', away: false, seen: false }))
+  useEffect(() => {
+    const el = ref.current
+    if (!el || typeof IntersectionObserver === 'undefined') return
+    const io = new IntersectionObserver(
+      (entries) => {
+        const e = entries[entries.length - 1]
+        if (!e) return
+        setState((cur) => inViewStep(cur, e, threshold))
+      },
+      { threshold: [0, 0.02, 0.05, 0.1, 0.15, 0.2, threshold], rootMargin },
+    )
+    io.observe(el)
+    return () => io.disconnect()
+  }, [ref, threshold, rootMargin])
+  return { live: state.live, away: state.away }
+}
+
+/**
+ * When a title plays its entrance: when 20% of it is in view above the bottom 10% of the viewport. These are the reference's
+ * own numbers (its `[data-reveal]` observer: threshold 0.20, rootMargin 0 0 -10% 0), applied to the title block itself so a
+ * very tall section cannot delay it. Since #920 it goes back once the title has left the window completely, so the entrance
+ * replays when the reader returns; a filter change, which does not move the title, never replays it.
+ */
+export function useTitleShown(ref: RefObject<Element>): boolean {
+  const [shown, setShown] = useState(() => typeof IntersectionObserver === 'undefined')
+  useEffect(() => {
+    const el = ref.current
+    if (!el || typeof IntersectionObserver === 'undefined') return
+    const io = new IntersectionObserver(
+      (entries) => {
+        const e = entries[entries.length - 1]
+        if (!e) return
+        setShown((cur) => titleStep(cur, e))
+      },
+      { threshold: [0, 0.2], rootMargin: '0px 0px -10% 0px' },
+    )
+    io.observe(el)
+    return () => io.disconnect()
+  }, [ref])
+  return shown
+}
 
 /**
  * A chart height that fits the window: `preferred`, or what is left of the viewport after `reserve` px of header, story bar,

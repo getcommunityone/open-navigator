@@ -50,7 +50,7 @@ Common ones we use. Full list in the [CAF abbreviation reference](https://learn.
 | App Service plan | `asp` | `asp-opennav-prod-eastus-001` |
 | Web App / App Service | `app` | `app-opennav-prod-eastus-001` |
 | Function App | `func` | `func-opennav-prod-eastus-001` |
-| Container registry | `cr` | `cropennavprod001` ¹ |
+| Container registry | `cr` | `cropennavprodeus001` ¹ |
 | Virtual network | `vnet` | `vnet-opennav-prod-eastus-001` |
 | Subnet | `snet` | `snet-opennav-prod-eastus-001` |
 | Network security group | `nsg` | `nsg-opennav-prod-eastus-001` |

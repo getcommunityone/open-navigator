@@ -55,6 +55,42 @@ curated topic can be given one the same way.
 The reason: most topic maps and stories rest on readings that are thin or not yet validated. Showing five and
 auditing those first is safer than showing all of them.
 
+## Topic groups (#3131, 2026-12-15)
+
+Curated topics were a flat list. Groups put related topics together, and one topic can sit in more than one group:
+
+| Group (`topic_group`) | Members, in order (`topic_group_member`) |
+|---|---|
+| Entertainment | `public-libraries`, `events-and-celebrations`, `public-art`, `sports-facilities`, `swimming-pools`, `parks-funding`, `pickleball` |
+| Education | `public-libraries`, `children-youth-childcare` |
+| Environment | `waste-management` (leads it: trash and recycling), `climate-sustainability`, `tree-management`, `solar-farms`, `water-sewer-stormwater` |
+
+- **Seeds.** `topic_group` has one row per group (`group_id` PK, `name`, `sort_order`). `topic_group_member` has one row
+  per group and topic (PK `group_id` + `query_id`), with foreign keys to `topic_group` and `curated_topics.query_id`.
+  dbt tests check the keys and both relationships.
+- **API.** `GET /api/topics` gives each topic `groups`, its group ids in group order (`["entertainment", "education"]`
+  for public libraries; `[]` for a topic in no group). `api.topic_registry.TOPIC_GROUPS` reads the seeds.
+- **Groups switch nothing on.** A grouped topic is published only when `topic_activation.csv` lists it `active`. The
+  lists above are drawn from existing curated topics and wait for the owner to confirm them before any of these topics
+  is activated.
+- **Lists confirmed (owner, 2026-12-15).** The owner confirmed the lists and added sports facilities, swimming pools,
+  parks funding and pickleball to Entertainment, and solar farms and water, sewer and stormwater to Environment.
+  Confirming the lists still activates no topic.
+
+### What a library offers: the source (#3131)
+
+The owner's angle on libraries (2026-12-10) is that they are real public resources people already pay for and mostly
+leave unused. To say what each library system offers, the chosen source is the **IMLS Public Libraries Survey**
+(Institute of Museum and Library Services, yearly, a U.S. government work in the public domain). It lists every
+library system and its outlets (branches), with system-level counts of e-books, downloadable audio and video, and
+databases.
+
+- It doesn't say which services a library subscribes to (for example a particular e-book or streaming app). So the
+  site shows branches and counts from the survey, and never claims "your library has service X" unless a source we
+  may use says so for that library.
+- Nothing is loaded yet. A loader would be a package CLI under `packages/ingestion` that reads the published survey
+  files, with the survey year kept on every row.
+
 ## How to switch a topic on
 
 1. Add a row to `dbt_project/seeds/topic_activation.csv` with the topic's `query_id`, `active` = `true`, the date and a

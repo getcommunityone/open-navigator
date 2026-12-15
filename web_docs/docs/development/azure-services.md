@@ -33,6 +33,7 @@ Details: `infra/azure/README.md`.
 | Communication Services + Email | `acs-opennav-prod-eastus-001`, `ecs-opennav-prod-eastus-001` | Sends the weekly place paper and alerts. |
 | Log Analytics (30 days, 0.5 GB/day cap) | `log-opennav-prod-eastus-001` | Logs for Container Apps. |
 | Container Apps environment (Consumption) | `cae-opennav-prod-eastus-001` | Base for crawl jobs. No jobs yet. |
+| Container registry (Basic) | `cropennavprodeus001` | Private images for the admin app (#3634) and, later, the site (#3630). |
 
 Rules the Terraform sets:
 
@@ -41,6 +42,35 @@ Rules the Terraform sets:
 - The person who runs Terraform gets Storage Blob Data Contributor and Key Vault Secrets Officer. Cloud jobs will get
   their own managed identities when they are added.
 - The subscription budget alert in `infra/azure/budget.tf` already covers these resources. There is no second budget.
+
+## Reading and writing meeting audio and crawl results (#3633)
+
+Code: `hosting.azure.blob_store`. One setting picks where every writer stores audio and crawl results:
+
+| Setting | Values | Default |
+|---|---|---|
+| `STORAGE_TARGET` | `azure`, `gdrive` (the owner's Google Drive through rclone, the old path), `local` | `azure` |
+| `AZURE_STORAGE_ACCOUNT` | the storage account | `stopennavprodeus001` |
+| `STORAGE_LOCAL_ROOT` | the folder for `local` | `data/storage` |
+| `STORAGE_GDRIVE_REMOTE` | the rclone remote for `gdrive` | `gdrive` |
+
+Sign-in is Entra ID (`DefaultAzureCredential`): `az login` on the owner's machine, the managed identity in Azure. No
+account keys or connection strings. The signed-in identity needs the "Storage Blob Data Contributor" role on the
+account.
+
+Paths, the same on every target:
+
+- **Audio:** `meeting-audio/<state>/<jurisdiction_id>/<YYYY-MM-DD>_<title> [<video_id>].opus`.
+  `python -m scrapers.youtube.download_meeting_audio` writes there by default. It uploads, checks the stored size,
+  and only then deletes the temp copy. On a mismatch it removes the blob and keeps the file. `--storage gdrive` keeps
+  the old Google Drive folders, and the older `--target` flag still works and wins when given.
+- **Crawl results:** `crawl-results/<job>/<YYYY-MM-DD>/<file>`. Upload any crawl output with
+  `python -m hosting.azure.blob_store put --job nightly-crawl logs/crawl_catalog_a_20261215.log` (the size is
+  checked; add `--storage local` or `gdrive` to override the setting).
+
+To read one back: `az storage blob download --account-name stopennavprodeus001 --auth-mode login -c meeting-audio
+-n <state>/<jurisdiction_id>/<file> -f <local file>`. To list: `az storage blob list --account-name
+stopennavprodeus001 --auth-mode login -c crawl-results --prefix nightly-crawl/ -o table`.
 
 ## What it costs
 
@@ -55,6 +85,19 @@ unless the subscription's credit covers it).
 | Email: $0.00025 an email; 50,000 a month | about $13 |
 | Log Analytics, capped at 0.5 GB a day | up to about $35, usually far less |
 | Container Apps environment with no jobs | $0 |
+| Container registry, Basic: $0.1666 a day, 10 GB included, then $0.10 per GB a month | about $5 |
+
+### Why Azure's registry and not a free one
+
+The owner chose Azure Container Registry on 2026-12-15
+([#3739](https://github.com/getcommunityone/open-navigator/issues/3739)). Docker Hub and GitHub Container Registry can
+be free, but:
+
+- The admin app's image has to be private: its repository is private and its documents are copied into the image.
+- A private image on Docker Hub or GitHub needs a stored login or token. If it expires, Azure can't download the image.
+  With Azure's registry, each app downloads its image with its own managed identity, so there is no password to renew.
+
+The registry has no admin user. To push an image, sign in with `az acr login -n cropennavprodeus001`.
 
 ## DNS at GoDaddy: what the owner adds for email
 
