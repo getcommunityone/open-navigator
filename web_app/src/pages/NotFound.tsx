@@ -3,7 +3,7 @@ import { HomeIcon, MagnifyingGlassIcon, DocumentTextIcon, MapIcon } from '@heroi
 
 export default function NotFound() {
   return (
-    <div className="min-h-screen bg-gradient-to-b from-blue-50 to-white flex items-center justify-center px-4">
+    <main id="main-content" tabIndex={-1} className="min-h-screen bg-gradient-to-b from-blue-50 to-white flex items-center justify-center px-4 focus:outline-none">
       <div className="max-w-2xl w-full text-center">
         {/* 404 Graphic */}
         <div className="mb-8">
@@ -111,6 +111,6 @@ export default function NotFound() {
           </p>
         </div>
       </div>
-    </div>
+    </main>
   );
 }

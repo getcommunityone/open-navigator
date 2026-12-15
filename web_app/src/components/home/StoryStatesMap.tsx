@@ -54,7 +54,7 @@ import SiteCard, { useSiteCard } from '../stance/SiteCard'
 import { isTouchOnly, prefersStillMedia } from '../../utils/touchOnly'
 import { useFingerPress } from '../../hooks/useFingerPress'
 import { isCurrentPage } from '../../utils/currentPage'
-import { useMapKeyboard, westToEast } from '../../hooks/useMapKeyboard'
+import { pointerLeaveKeepsPlace, useMapKeyboard, westToEast } from '../../hooks/useMapKeyboard'
 import { STANCE_ORDER, bandSides, speakersOf, stanceCount, type Stance, type StanceCounts } from '../../utils/boxSplit'
 import { preferSpoken, quoteForTile, quoteRun, sameQuoteRun } from './quoteForTile'
 import { meetingPopupLinks } from './meetingPopupLinks'
@@ -482,13 +482,18 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   // Leaving the map hides the card after a moment, so the mouse can cross to the card (in the home page's text column,
   // #1277) and click its link; entering the map or the card again keeps it.
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // Latest `keyed` for the leave timer (#1177). The timer fires after this render, so it reads the ref, not a closure.
+  const keyboardKeyed = useRef(false)
   const keepCard = () => {
     if (hideTimer.current) clearTimeout(hideTimer.current)
     hideTimer.current = null
   }
   const hideSoon = () => {
     keepCard()
-    hideTimer.current = setTimeout(() => setHover(null), 400)
+    hideTimer.current = setTimeout(() => {
+      if (pointerLeaveKeepsPlace(keyboardKeyed.current)) return
+      setHover(null)
+    }, 400)
   }
   useEffect(() => keepCard, [])
   const touch = isTouchOnly()
@@ -614,6 +619,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
       else if (!isCurrentPage(href(code), location.pathname, location.search)) navigate(href(code), { state: DRILL_FROM_NATIONAL })
     },
   })
+  keyboardKeyed.current = keyNav.keyed
 
   // #3068: on the home page the numbers card describes the state under the pointer (the nation when none).
   const pointedCode = plainDrill && hover != null ? boxes?.[hover]?.code ?? null : null
