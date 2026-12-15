@@ -144,12 +144,17 @@ _DECISION_SQL = """
     WHERE d.event_decision_id = $1
 """
 
-# How the decision's analysis was made (#798). Best-effort: the table may not be published yet.
+# How the decision's analysis was made (#798, #3682). event_decision.analysis_id is the
+# stable meeting id (#2691), not bronze_events_analysis_ai.id, so the row is the preferred
+# analysis of this decision's meeting video. Best-effort: the table may not be published yet,
+# and a decision with no video has no provenance row.
 _PROVENANCE_SQL = """
     SELECT video_id, ai_model, generated_at, analysis_tier, prompt_name, prompt_sha,
            transcript_source, analyses_for_meeting
     FROM event_analysis_provenance
-    WHERE analysis_id = $1
+    WHERE video_id = $1
+    ORDER BY is_preferred DESC, generated_at DESC NULLS LAST
+    LIMIT 1
 """
 
 # Parsed agenda/minutes content for a decision's meeting. Keyed by event_meeting_id
@@ -500,9 +505,9 @@ async def get_decision(event_decision_id: str) -> DecisionDetail:
                         )
 
                 prov_row = None
-                if row["analysis_id"] is not None:
+                if row["meeting_video_id"]:
                     try:
-                        prov_row = await conn.fetchrow(_PROVENANCE_SQL, row["analysis_id"])
+                        prov_row = await conn.fetchrow(_PROVENANCE_SQL, row["meeting_video_id"])
                     except Exception as pv_err:  # noqa: BLE001 — never 500 the decision for the footer
                         logger.warning("provenance lookup failed for {}: {}", event_decision_id, pv_err)
 
