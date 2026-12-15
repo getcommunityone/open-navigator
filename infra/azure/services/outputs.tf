@@ -9,6 +9,10 @@ output "email_custom_domain_verification_records" {
 }
 output "container_app_environment_id" { value = azurerm_container_app_environment.main.id }
 output "container_registry_login_server" { value = azurerm_container_registry.main.login_server }
+output "dev_site_url" {
+  description = "The dev copy of the public site (#3843)."
+  value       = local.dev_site_url
+}
 output "email_sender_address" { value = "support@${var.custom_email_domain}" }
 output "email_smtp_client_id" { value = azuread_application.email_smtp.client_id }
 output "email_smtp_username" {
