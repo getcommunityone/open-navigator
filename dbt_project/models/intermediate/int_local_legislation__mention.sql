@@ -15,17 +15,23 @@
 
     A bare current year ("Resolution 2026-___", "Ordinance 2026 088" cut off) and placeholders ("26-XX") are not numbers.
     A resolution "number" like 8.4 is an agenda item number, not a resolution number, and is left out.
+    A short letter+digit code (SR1, R1) is a reading or agenda label, not an item, unless the text says "No." / "Number".
+    A plural list ("Ordinances 4343 and 4344") is one item per number. A trailing suffix ("2026-04.13-7B") is kept.
     Number: trimmed, upper-cased, "No." / "#" dropped, dash variants unified to "-". "2025-0038" and "2025-38" stay apart.
 
     Action (what happened to that number at that meeting), in order:
       the first outcome word after the number wins (adopted / failed / postponed / referred), like the vote model;
       "second reading" / "first reading" / "introduced" override an adopted outcome (an approval on a reading is not the
-      adoption); with no outcome word in the number's text, the item's outcome applies.
+      adoption), unless local_legislation_final_reading says second reading is final for that state or city and the
+      text is an adoption on second reading;
+      with no outcome word in the number's text, the item's outcome applies.
     enacted_signal is true only when the source says signed, effective or in effect.
+    The same name, state, type and number merge onto one jurisdiction_id when exactly one source knows it (#2890).
 */
 
 {%- set head = "(?:ordinance|ord|resolution|res)s?\\.?\\s*(?:(?:no|number|num)\\.?)?\\s*#?\\s*" -%}
-{%- set num = "[A-Za-z]{0,3}-?\\d[A-Za-z0-9]*(?:[-–—‑‐−./][A-Za-z0-9]+){0,2}" -%}
+{%- set num = "[A-Za-z]{0,3}-?\\d[A-Za-z0-9]*(?:[-./][A-Za-z0-9]+){0,3}" -%}
+{%- set on_second = "\\m(?:adopted|approved|passed)\\M(?:\\s+\\S+){0,8}\\s+on\\s+(?:the\\s+)?(?:second|2nd)\\s+read|(?:second|2nd)\\s+read(?:ing|ings)?\\s*\\)?\\s*(?:was\\s+|were\\s+|and\\s+)?(?:unanimously\\s+)?(?:adopted|approved|passed)\\M" -%}
 {%- set word_adopted = "\\m(approved|approves|approve|passed|passes|adopted|adopts|adopting|adopt|enacted|authorized|accepted|ratified|carried|granted|confirmed)\\M" -%}
 {%- set word_failed = "\\m(denied|denies|rejected|failed|fails|defeated|voted down|vetoed|withdrawn)\\M" -%}
 {%- set word_postponed = "\\m(postponed|continued|tabled|deferred|delayed)\\M" -%}
@@ -40,7 +46,8 @@ votes as (
         v.outcome,
         v.yes_count,
         v.no_count,
-        coalesce(v.outcome_text, v.item_label) as txt,
+        -- dash variants become "-" before the number pattern, which keeps an ASCII suffix such as -7B (#2890)
+        translate(coalesce(v.outcome_text, v.item_label), '–—‑‐−', '-----') as txt,
         v.item_label
     from {{ ref('openpublica_meeting_vote') }} v
     where coalesce(v.outcome_text, v.item_label) ~* '\m(ordinance|ord|resolution|res)s?\M'
@@ -77,7 +84,7 @@ mentions as (
     where p.ord > 1
 ),
 
-parsed as (
+parsed_one as (
     select
         m.openpublica_meeting_vote_id,
         m.meeting_id,
@@ -91,9 +98,48 @@ parsed as (
         upper(regexp_replace(translate(m.mt[2], '–—‑‐−', '-----'), '\s+', '', 'g')) as normalized_number,
         coalesce(right(m.prev_piece, 40), '') as prefix_tail,
         -- the law being changed, not the item voted on
-        (coalesce(right(m.prev_piece, 40), '') ~* '\m(amending|amends?|repealing|repeals?|replacing|supplementing|pursuant to|revising)\s+(the\s+)?(city\s+|town\s+|county\s+|village\s+)?(code\s+)?(of\s+)?$') as is_reference
+        (coalesce(right(m.prev_piece, 40), '') ~* '\m(amending|amends?|repealing|repeals?|replacing|supplementing|pursuant to|revising)\s+(the\s+)?(city\s+|town\s+|county\s+|village\s+)?(code\s+)?(of\s+)?$') as is_reference,
+        -- "Ordinance No. SR1" is a number; "ordinances SR1" is a reading label (#2890)
+        (m.mt[1] ~* '\m(?:no|number|num)\M') as says_number
     from mentions m
     where m.mt is not null
+),
+
+-- a plural head ("Ordinances 4343 and 4344") owns each following number of the same shape
+continuations as (
+    select
+        b.openpublica_meeting_vote_id,
+        b.meeting_id,
+        b.outcome,
+        b.yes_count,
+        b.no_count,
+        b.item_label,
+        b.ord,
+        b.piece,
+        b.item_type,
+        upper(regexp_replace(n.num[1], '\s+', '', 'g')) as normalized_number,
+        b.prefix_tail,
+        b.is_reference,
+        b.says_number
+    from parsed_one b
+    join lateral (
+        select (regexp_match(
+            b.piece,
+            '^(?:ordinances|resolutions)\.?\s*(?:(?:no|number|num)\.?)?\s*#?\s*'
+                || '{{ num }}'
+                || '((?:\s*(?:,\s*(?:and\s+)?|&|\mand\M|\mor\M)\s*' || '{{ num }}' || ')+)',
+            'i'
+        ))[1] as rest
+    ) lst on lst.rest is not null
+    cross join lateral regexp_matches(lst.rest, '({{ num }})', 'gi') as n(num)
+    where (n.num[1] ~ '[-./]') = (b.normalized_number ~ '[-./]')
+      and upper(regexp_replace(n.num[1], '\s+', '', 'g')) <> b.normalized_number
+),
+
+parsed as (
+    select * from parsed_one
+    union all
+    select * from continuations
 ),
 
 -- one row per (vote item, type, number): every mention's text joined, so a label and its body read as one
@@ -113,6 +159,7 @@ merged as (
     from parsed p
     where not p.is_reference and p.normalized_number !~ 'XX' and p.normalized_number !~ '^202[3-7]$'
       and not (p.item_type = 'resolution' and p.normalized_number ~ '^\d{1,2}\.\d{1,2}$')
+      and not (p.normalized_number ~ '^[A-Z]{1,3}[0-9]{1,2}$' and not p.says_number)
     group by p.openpublica_meeting_vote_id, p.meeting_id, p.item_type, p.normalized_number
 ),
 
@@ -186,7 +233,8 @@ op as (
         a.item_subtype,
         a.normalized_number,
         -- the label when it names the item, else the text around the number ("Approved" alone says nothing)
-        case when a.item_label ~* '\m(ordinance|ord|resolution|res)s?\M' and upper(a.item_label) like '%' || a.normalized_number || '%'
+        case when a.item_label ~* '\m(ordinance|ord|resolution|res)s?\M'
+                  and upper(translate(a.item_label, '–—‑‐−', '-----')) like '%' || a.normalized_number || '%'
              then a.item_label else left(trim(a.piece), 160) end               as title,
         a.action,
         case when a.tally is not null and (a.tally[1]::int + a.tally[2]::int) between 2 and 25
@@ -231,6 +279,10 @@ eb_src as (
             regexp_replace(trim(b.official_number),
                            '^(?:(?:ordinance|ord|resolution|res)s?\.?\s*)?(?:(?:no|number|num)(?:\.\s*|\s+|(?=[#\d]))\s*)?#?\s*', '', 'i'),
             '–—‑‐−', '-----'), '\s+', '', 'g'))                                 as num_raw,
+        (
+            trim(b.official_number) ~* '\m(?:no|number|num)\M'
+            or coalesce(b.title, '') ~* '\m(?:no|number|num)\.?\s*#?\s*[A-Za-z]{1,3}[0-9]{1,2}\M'
+        )                                                                       as says_number,
         em.event_meeting_id,
         em.video_id,
         em.meeting_date,
@@ -279,38 +331,12 @@ eb as (
         null::text                                                             as source_url,
         s.video_id
     from eb_src s
-    where s.num_raw ~ '^[A-Z]{0,3}-?[0-9][A-Z0-9]*([-./][A-Z0-9]+){0,2}$' and length(s.num_raw) <= 25 and s.num_raw !~ 'XX'
+    where s.num_raw ~ '^[A-Z]{0,3}-?[0-9][A-Z0-9]*([-./][A-Z0-9]+){0,3}$' and length(s.num_raw) <= 25 and s.num_raw !~ 'XX'
       and not (s.leg_type = 'resolution' and s.num_raw ~ '^\d{1,2}\.\d{1,2}$')
-)
+      and not (s.num_raw ~ '^[A-Z]{1,3}[0-9]{1,2}$' and not s.says_number)
+),
 
-select
-    md5(coalesce(u.jurisdiction_id, 'name:' || coalesce(u.state_code, '') || '|' || lower(trim(coalesce(u.jurisdiction_name, ''))))
-        || '|' || u.item_type || '|' || u.normalized_number)                   as local_legislation_id,
-    u.source,
-    u.source_row_id,
-    u.meeting_id,
-    u.event_meeting_id,
-    u.meeting_date,
-    u.jurisdiction_id,
-    u.jurisdiction_name,
-    u.state_code,
-    u.state,
-    -- one key per government: our jurisdiction when known, else the state and the name
-    coalesce(u.jurisdiction_id, 'name:' || coalesce(u.state_code, '') || '|' || lower(trim(coalesce(u.jurisdiction_name, '')))) as jurisdiction_key,
-    u.item_type,
-    u.item_subtype,
-    u.normalized_number,
-    initcap(u.item_type) || ' ' || u.normalized_number                         as identifier,
-    u.title,
-    u.action,
-    u.yes_count,
-    u.no_count,
-    u.action_text,
-    u.status_raw,
-    u.enacted_signal,
-    u.source_url,
-    u.video_id
-from (
+united as (
     select
         source, source_row_id, meeting_id, event_meeting_id, meeting_date, jurisdiction_id, jurisdiction_name,
         state_code, state, item_type, item_subtype, normalized_number, title, action,
@@ -324,4 +350,93 @@ from (
         state_code, state, item_type, item_subtype, normalized_number, title, action,
         yes_count, no_count, action_text, status_raw, enacted_signal, source_url, video_id
     from eb
-) u
+),
+
+-- one known jurisdiction_id for a name fills the rows that only have the name (#2890)
+shared_place as (
+    select
+        state_code,
+        lower(trim(jurisdiction_name)) as name_fold,
+        item_type,
+        normalized_number,
+        min(jurisdiction_id) as jurisdiction_id
+    from united
+    where jurisdiction_id is not null
+      and nullif(trim(jurisdiction_name), '') is not null
+    group by 1, 2, 3, 4
+    having count(distinct jurisdiction_id) = 1
+),
+
+placed as (
+    select
+        u.*,
+        coalesce(u.jurisdiction_id, s.jurisdiction_id) as jurisdiction_id_filled
+    from united u
+    left join shared_place s
+        on s.state_code is not distinct from u.state_code
+       and s.name_fold = lower(trim(coalesce(u.jurisdiction_name, '')))
+       and s.item_type = u.item_type
+       and s.normalized_number = u.normalized_number
+)
+
+select
+    md5(coalesce(p.jurisdiction_id_filled, 'name:' || coalesce(p.state_code, '') || '|' || lower(trim(coalesce(p.jurisdiction_name, ''))))
+        || '|' || p.item_type || '|' || p.normalized_number)                   as local_legislation_id,
+    p.source,
+    p.source_row_id,
+    p.meeting_id,
+    p.event_meeting_id,
+    p.meeting_date,
+    p.jurisdiction_id_filled                                                   as jurisdiction_id,
+    p.jurisdiction_name,
+    p.state_code,
+    p.state,
+    -- one key per government: our jurisdiction when known, else the state and the name
+    coalesce(p.jurisdiction_id_filled, 'name:' || coalesce(p.state_code, '') || '|' || lower(trim(coalesce(p.jurisdiction_name, '')))) as jurisdiction_key,
+    p.item_type,
+    p.item_subtype,
+    p.normalized_number,
+    initcap(p.item_type) || ' ' || p.normalized_number                         as identifier,
+    -- drop markdown, a line-break into the next bullet, and a ")" glued to the number (#2890)
+    nullif(btrim(
+        case when split_part(coalesce(p.title, ''), E'\n', 1) ~ '\)\.\s*$'
+             then regexp_replace(t.cleaned, '\.$', '')
+             else t.cleaned end
+    ), '')                                                                     as title,
+    case
+        when p.action = 'second_reading'
+             and rule.final_reading = 'second'
+             and p.action_text ~* '{{ on_second }}'
+        then 'adopted'
+        else p.action
+    end                                                                        as action,
+    p.yes_count,
+    p.no_count,
+    p.action_text,
+    p.status_raw,
+    p.enacted_signal,
+    p.source_url,
+    p.video_id
+from placed p
+cross join lateral (
+    select btrim(regexp_replace(regexp_replace(regexp_replace(regexp_replace(
+        regexp_replace(split_part(coalesce(p.title, ''), E'\n', 1),
+            '(\m(?:ordinance|ord|resolution|res)s?\.?\s*(?:(?:no|number|num)\.?\s*)?#?\s*[A-Z0-9][A-Z0-9./-]*)\)',
+            '\1', 'gi'),
+        '\*\*|__', '', 'g'),
+        '^\s*[-*]\s+', ''),
+        '[\s*(]+$', ''),
+        '\s{2,}', ' ', 'g')) as cleaned
+) t
+left join lateral (
+    select r.final_reading
+    from {{ ref('local_legislation_final_reading') }} r
+    where lower(r.final_reading) = 'second'
+      and (nullif(r.item_type, '') is null or r.item_type = p.item_type)
+      and (
+            (nullif(r.jurisdiction_id, '') is not null and r.jurisdiction_id = p.jurisdiction_id_filled)
+         or (nullif(r.jurisdiction_id, '') is null and r.state_code is not distinct from p.state_code)
+      )
+    order by (nullif(r.jurisdiction_id, '') is not null and r.jurisdiction_id = p.jurisdiction_id_filled) desc
+    limit 1
+) rule on true

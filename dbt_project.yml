@@ -54,6 +54,14 @@ models:
 seeds:
   open_navigator_dbt:
     +schema: seeds
+    local_legislation_final_reading:
+      # #2890: mirror of dbt_project/dbt_project.yml. Blank jurisdiction_id means the state.
+      +column_types:
+        state_code: text
+        jurisdiction_id: text
+        item_type: text
+        final_reading: text
+        citation: text
 
 snapshots:
   open_navigator_dbt:
