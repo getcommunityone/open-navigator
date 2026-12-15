@@ -10,6 +10,12 @@
 # Usage:
 #   ./deploy-huggingface.sh                    # Deploy with all tests
 #   ./deploy-huggingface.sh --skip-test        # Skip tests (not recommended)
+#   ./deploy-huggingface.sh --ref v1.0.0       # Deploy a release tag (or roll back to one), not main (#3594)
+#
+# Every deploy bakes the product version into the Space's Dockerfile: APP_VERSION is
+# `git describe --tags --always <ref>` (v1.0.0 on a tag, v1.0.0-12-gabc1234 off one) and APP_COMMIT
+# the short sha. The API reports them on GET /api/version and the footer links a release tag
+# (web_docs/docs/development/release-process.md).
 
 set -e
 
@@ -75,10 +81,20 @@ fi
 
 # Parse command line arguments
 SKIP_TEST=false
+DEPLOY_REF=main
 while [[ $# -gt 0 ]]; do
     case $1 in
         --skip-test)
             SKIP_TEST=true
+            shift
+            ;;
+        --ref)
+            # A release tag (v1.0.0, v1.0.0-rc.1) or branch to deploy in place of main (#3594).
+            DEPLOY_REF="${2:?--ref needs a tag or branch}"
+            shift 2
+            ;;
+        --ref=*)
+            DEPLOY_REF="${1#--ref=}"
             shift
             ;;
         *)
@@ -121,6 +137,23 @@ fi
 if [ -n "$HF_USERNAME_ARG" ]; then
     HF_USERNAME="$HF_USERNAME_ARG"
 fi
+
+# The ref to deploy and the version it carries (#3594). The isolated clone holds only the source
+# checkout's branches and the tags on them, so a tag or release branch it lacks is fetched from GitHub.
+if ! git rev-parse --verify -q "${DEPLOY_REF}^{commit}" >/dev/null; then
+    if [ -n "$HF_DEPLOY_LFS_REMOTE" ]; then
+        git fetch -q --tags "$HF_DEPLOY_LFS_REMOTE" || true
+        git fetch -q "$HF_DEPLOY_LFS_REMOTE" "refs/heads/${DEPLOY_REF}:refs/heads/${DEPLOY_REF}" 2>/dev/null || true
+    fi
+fi
+if ! git rev-parse --verify -q "${DEPLOY_REF}^{commit}" >/dev/null; then
+    echo "❌ Error: --ref ${DEPLOY_REF} is not a tag or branch here (git fetch --tags first?)"
+    exit 1
+fi
+APP_VERSION=$(git describe --tags --always "${DEPLOY_REF}")
+APP_COMMIT=$(git rev-parse --short "${DEPLOY_REF}^{commit}")
+echo "🏷️  Deploying ${DEPLOY_REF}: version ${APP_VERSION}, commit ${APP_COMMIT}"
+echo ""
 
 # Deploy to the Space with custom domain configured
 SPACE_NAME="open-navigator"
@@ -273,7 +306,7 @@ echo ""
 # Update cache-bust timestamps to force fresh build
 echo "🔄 Updating cache-bust timestamps to force fresh build..."
 TIMESTAMP=$(date +%Y-%m-%d-%H-%M)
-COMMIT_HASH=$(git rev-parse --short HEAD)
+COMMIT_HASH="$APP_COMMIT"
 CACHE_BUST="${TIMESTAMP}-${COMMIT_HASH}"
 
 echo "  Timestamp: $TIMESTAMP"
@@ -336,8 +369,8 @@ restore_working_state() {
 }
 trap restore_working_state EXIT
 
-# Make sure we're on main
-git checkout main
+# Build from the ref being deployed: main by default, or the release tag given with --ref (#3594)
+git checkout "$DEPLOY_REF"
 
 # Create a new orphan branch (no history) to avoid binary file issues
 git branch -D huggingface-deploy 2>/dev/null || true
@@ -346,6 +379,14 @@ git checkout --orphan huggingface-deploy
 # Copy Dockerfile for HF (they look for "Dockerfile" not "Dockerfile.huggingface")
 echo "📝 Configuring Dockerfile..."
 cp Dockerfile.huggingface Dockerfile
+# Bake the product version into the Space's build (#3594): HF builds the Dockerfile with no build
+# args, so the ARG defaults carry it into the API (ENV APP_VERSION) and the Vite build (VITE_APP_VERSION).
+if grep -q "^ARG APP_VERSION=" Dockerfile; then
+    sed -i "s|^ARG APP_VERSION=.*|ARG APP_VERSION=${APP_VERSION}|; s|^ARG APP_COMMIT=.*|ARG APP_COMMIT=${APP_COMMIT}|" Dockerfile
+    echo "  Version baked in: ${APP_VERSION} (${APP_COMMIT})"
+else
+    echo "⚠️  ${DEPLOY_REF}'s Dockerfile.huggingface has no ARG APP_VERSION line; the site will report \"dev\""
+fi
 
 # Copy README for Space description
 echo "📝 Configuring README..."
@@ -453,7 +494,7 @@ echo "✅ Binary files excluded: ${_bin}"
 echo "📦 Fetching Git LFS objects for the staged files..."
 # shellcheck source=packages/hosting/scripts/huggingface/lfs_objects.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lfs_objects.sh"
-lfs_fetch_staged "${HF_DEPLOY_LFS_REMOTE:-origin}" main
+lfs_fetch_staged "${HF_DEPLOY_LFS_REMOTE:-origin}" "$DEPLOY_REF"
 _lfs_dropped=$(lfs_drop_missing_staged)
 echo "✅ Git LFS files without an object, excluded: ${_lfs_dropped}"
 
