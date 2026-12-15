@@ -445,7 +445,7 @@ crosses a threshold.
   The comment in `budget.tf` makes an important point: an Azure budget is an alert, not a hard cap. It does not stop
   spending;
 - the workflow: [`azure-subscriptions.yml`](https://github.com/getcommunityone/open-navigator/blob/main/.github/workflows/azure-subscriptions.yml) runs `plan` on a pull
-  request and `apply` on merge;
+  request. A merge never runs `apply`: the owner reads the plan and starts that by hand;
 - conventions: [Azure naming conventions](./deployment/azure-naming-conventions.md),
   [Azure subscriptions setup](./deployment/azure-subscriptions-setup.md).
 
