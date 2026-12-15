@@ -67,6 +67,14 @@ python -m llm.claude.meeting_pass2 sides --video-id <id> --from-stored --cap-usd
   `sides_dropped`. Flags from both reads are kept. It adds `sides_recall`, `topic_speakers`, `side_speakers`,
   `sides_windows`, and `prompt_version` is `pass2-v3`. `cost_usd` is this pass only. Items, votes and the summary are
   not read again.
+- **Reason words (pass2-v4, #3581).** Since 15 December 2026 the sides pass writes `pass2-v4-<stamp>-report.json`.
+  The prompt asks for a quote that gives the speaker's reason, not only their position, and for an optional
+  `reason_words` per side: 5 to 30 consecutive words, exactly as said in the same turn, or null when the speaker gave no
+  reason. Code keeps `reason_words` only on a for, against or asked_question side whose turn holds those words whole and
+  in order; anything else becomes null with `reason_words_dropped` saying why, and the side itself stays. Reports from
+  `pass2-v3` and earlier have no `reason_words` and load as before. The prompt names no reason codes, so a change to the
+  side-reasons list never means reading a meeting again. Bronze keeps the field inside `report`; the dbt extraction to
+  `meeting_reading_side.reason_words` is the next step on #3581.
 - **Loading.** `llm.claude.load_pass2` loads it like any report. Its key is `(video_id, prompt_version, run_at)`, so
   the v1 and v2 reports sit side by side in bronze. The marts read one report per meeting: `stg_meeting_pass2.is_latest_passed` is the newest passed report for a `video_id` across prompt versions (#3260), so the v2 sides read replaces the v1 read and a meeting is never counted twice (a failed newer report does not win).
 
