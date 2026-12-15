@@ -61,9 +61,9 @@ Curated topics were a flat list. Groups put related topics together, and one top
 
 | Group (`topic_group`) | Members, in order (`topic_group_member`) |
 |---|---|
-| Entertainment | `public-libraries`, `events-and-celebrations`, `public-art` |
+| Entertainment | `public-libraries`, `events-and-celebrations`, `public-art`, `sports-facilities`, `swimming-pools`, `parks-funding`, `pickleball` |
 | Education | `public-libraries`, `children-youth-childcare` |
-| Environment | `waste-management` (leads it: trash and recycling), `climate-sustainability`, `tree-management` |
+| Environment | `waste-management` (leads it: trash and recycling), `climate-sustainability`, `tree-management`, `solar-farms`, `water-sewer-stormwater` |
 
 - **Seeds.** `topic_group` has one row per group (`group_id` PK, `name`, `sort_order`). `topic_group_member` has one row
   per group and topic (PK `group_id` + `query_id`), with foreign keys to `topic_group` and `curated_topics.query_id`.
@@ -73,6 +73,9 @@ Curated topics were a flat list. Groups put related topics together, and one top
 - **Groups switch nothing on.** A grouped topic is published only when `topic_activation.csv` lists it `active`. The
   lists above are drawn from existing curated topics and wait for the owner to confirm them before any of these topics
   is activated.
+- **Lists confirmed (owner, 2026-12-15).** The owner confirmed the lists and added sports facilities, swimming pools,
+  parks funding and pickleball to Entertainment, and solar farms and water, sewer and stormwater to Environment.
+  Confirming the lists still activates no topic.
 
 ### What a library offers: the source (#3131)
 

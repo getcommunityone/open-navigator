@@ -52,3 +52,6 @@ None.
 
 ## Verdict
 approve-with-nits: code-ready. Merge after the owner confirms the group lists (Done when).
+
+## Update (2026-12-15)
+The owner confirmed the group lists in the coordinator session and added six existing curated topics. Entertainment gains `sports-facilities`, `swimming-pools`, `parks-funding` and `pickleball`; Environment gains `solar-farms` and `water-sewer-stormwater`. The seed, the doc table and a dated decision line are updated. Every new member is in `curated_topics.csv`, which `test_every_member_is_a_curated_topic_and_a_group` checks. Nothing is activated. The verdict stands, and the owner hold is cleared.
