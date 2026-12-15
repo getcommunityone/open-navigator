@@ -5,7 +5,7 @@ title: "feat(follows): follow places, leaders and topics with real counts; fix P
 author: jcbowyer
 reviewed_at: 2026-12-15
 reviewer: github-actions
-head_sha: c97372f49c4d426dd4521f1b3ff60a06946aaf84
+head_sha: ae2489df865c7ec7459b3b90b535f162143fd875
 verdict: approve
 ---
 
@@ -24,6 +24,7 @@ Automated review (#648) for PR #3585 on `feat/3569-follows`. Heuristic rubric sc
 - `api/routes/social.py`
 - `api/topic_registry.py`
 - `packages/hosting/scripts/neon/migrations/118_follows_place_leader_topic.sql`
+- `pull_requests/pr-3585-review.md`
 - `tests/db/test_follows_db.py`
 - `tests/test_follows_routes.py`
 - `tests/test_response_cache_allowlist_3540.py`
@@ -45,7 +46,7 @@ Automated review (#648) for PR #3585 on `feat/3569-follows`. Heuristic rubric sc
 
 ## CI Status
 
-See the PR checks on `c97372f49c4d`.
+See the PR checks on `ae2489df865c`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
