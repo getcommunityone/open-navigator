@@ -11,7 +11,7 @@ import type { TopicCaptionFacts } from '../../api/topics'
 import type { StateQuote, StateStance } from './StoryStatesMap'
 import type { LegendItem } from '../chart/ChartFrame'
 import { sideReasonsView, type ReasonsData, type SideReasonsView } from './sideReasons'
-import { DISAGREEMENT_FLOOR, DIVIDED_COLOR, DIVIDED_FLOOR, DIVIDED_LABEL, POSITION_FLOOR, READING_WORDS, readingColor, disagreementShare, readingDivided, tooFewToCall, readingSquareCounts, readingThin, shownFill, type AreaReading, type SideWords } from './readingKey'
+import { DISAGREEMENT_FLOOR, DIVIDED_COLOR, DIVIDED_FLOOR, DIVIDED_LABEL, DIVIDED_MIN_RESIDENTS, POSITION_FLOOR, READING_WORDS, readingColor, disagreementShare, readingDivided, tooFewToCall, readingSquareCounts, readingThin, shownFill, type AreaReading, type SideWords } from './readingKey'
 import { areaMeasure, type AreaMeasure } from './shapeMeasure'
 import { shareBasis } from './shapeMeasure'
 import { readMeetingHref } from '../../lib/meetingHref'
@@ -218,7 +218,7 @@ export function sidesKpi(o: { place: string; counts: Partial<ReadCounts> | null 
   const speakersFor = ns(c?.public_speakers_for)
   const speakersAgainst = ns(c?.public_speakers_against)
   const basis = read
-    ? `${speakersAgainst == null || speakersFor == null ? 'We have not counted the residents who took a side here yet. ' : `${fmt(speakersAgainst)} residents spoke against it and ${fmt(speakersFor)} spoke for it, in the meetings we read in ${o.place}. `}Residents count each person once per meeting, so a person who spoke at two meetings counts twice. A meeting counts as for, against or both by the sides its residents took: for it in ${meetingsWord(k.for!)}, against it in ${meetingsWord(k.against!)} and both ways in ${meetingsWord(k.both!)}. The map's colours come from those meetings, not from the number of residents.`
+    ? `${speakersAgainst == null || speakersFor == null ? 'We have not counted the residents who took a side here yet. ' : `${fmt(speakersAgainst)} residents spoke against it and ${fmt(speakersFor)} spoke for it, in the meetings we read in ${o.place}. `}Residents count each person once per meeting, so a person who spoke at two meetings counts twice. A meeting counts as for, against or both by the sides its residents took: for it in ${meetingsWord(k.for!)}, against it in ${meetingsWord(k.against!)} and both ways in ${meetingsWord(k.both!)}. The map says Divided from the number of residents: the smaller side is ${Math.round(DIVIDED_FLOOR * 100)}% or more of at least ${DIVIDED_MIN_RESIDENTS} residents who took a side. Otherwise its colour is the side most of those meetings took, or most residents where the meetings don't settle it.`
     : ''
   const words = read
     ? `In the meetings we read in ${o.place}, the public spoke for it in ${fmt(k.for!)}, against it in ${fmt(k.against!)} and both ways in ${fmt(k.both!)}.`
@@ -288,8 +288,8 @@ export function readsHeadline(o: { place: string; subject: string; counts: ReadC
 export { DISAGREEMENT_FLOOR }
 
 /**
- * The smaller side's share of the meetings where the public took a side, counting a Divided meeting (both sides spoke) on
- * both sides, or null with no such meeting. 15 for, none against, none both: 0. 5 against, 1 for, 3 both: 4 of 9.
+ * The smaller side's share of the residents who took a side (#3747), or null where nobody did. Without counted residents it
+ * is the share of the sided meetings, a meeting where both sides spoke counting on both: 5 against, 1 for, 3 both: 4 of 9.
  */
 export function minoritySide(c: Partial<Pick<ReadCounts, 'public_for' | 'public_against' | 'public_both' | 'public_speakers_for' | 'public_speakers_against'>>): { share: number; smaller: number; sided: number; basis: 'residents' | 'meetings' } | null {
   // #3747: the share is `disagreementShare`'s (residents who took a side, else the sided meetings), the one the map draws.
@@ -308,7 +308,7 @@ export function sideCountsWords(c: Partial<Pick<ReadCounts, 'public_for' | 'publ
   const a = Math.max(0, c.public_against ?? 0)
   const b = Math.max(0, c.public_both ?? 0)
   const parts = [
-  // #3519: the seed's key labels ("Against the project") read lower case and plural after a count.
+    // #3519: the seed's key labels ("Against the project") read lower case and plural after a count.
     { n: a, text: w?.against ? peopleSideLabel(w.against) : 'against it' },
     { n: f, text: w?.for ? peopleSideLabel(w.for) : 'for it' },
     { n: b, text: 'both' },
@@ -353,8 +353,8 @@ function headlineText(o: { place: string; subject: string; counts: ReadCounts | 
     const larger = minority.basis === 'residents' ? ((c.public_speakers_for ?? 0) > (c.public_speakers_against ?? 0) ? 'for' : 'against') : ((c.public_for ?? 0) > (c.public_against ?? 0) ? 'for' : 'against')
     const [big, small] = larger === 'for' ? ['for', 'against'] : ['against', 'for']
     const bigN = minority.basis === 'residents' ? Math.max(c.public_speakers_for ?? 0, c.public_speakers_against ?? 0) : Math.max(c.public_for ?? 0, c.public_against ?? 0) + (c.public_both ?? 0)
-    const unit = minority.basis === 'residents' ? 'residents' : 'meetings'
-    return `most were ${big} ${q} ${inRead}: ${fmt(bigN)} ${unit} ${big} it and ${fmt(minority.smaller)} ${small} it.`.replace(/^most/, 'Most')
+    const most = minority.basis === 'residents' ? `most residents spoke ${big} it` : `most meetings had people ${big} it`
+    return `on ${q}, ${most} ${inRead}: ${fmt(bigN)} ${big} and ${fmt(minority.smaller)} ${small}.`
   }
   // #3519: "the 5 states we read were divided", "Alabama was divided".
   const verb = /^the \d/.test(o.place) ? 'were' : 'was'

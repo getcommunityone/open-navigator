@@ -384,7 +384,7 @@ describe('Divided is on residents, not meetings (#3747)', () => {
   })
   it('headline: 2 and 7 (22%) is not Divided and not "hardly anyone"; 1 and 14 is hardly anyone; 3 and 7 is divided (30%)', () => {
     const h = (f: number, a: number) => readsHeadline({ place: 'Texas', subject: 'x', counts: counts({ meetings_read: 9, public_both: 6, public_speakers_for: f, public_speakers_against: a }), comparable: true })
-    expect(h(2, 7)).toBe('Most were against this question in the meetings we read in Texas: 7 residents against it and 2 for it.')
+    expect(h(2, 7)).toBe('On this question, most residents spoke against it in the meetings we read in Texas: 7 against and 2 for.')
     expect(h(2, 7)).not.toMatch(/hardly anyone/i)
     expect(h(1, 14)).toMatch(/^Hardly anyone disagreed/)
     expect(h(3, 7)).toMatch(/^Texas was divided/)

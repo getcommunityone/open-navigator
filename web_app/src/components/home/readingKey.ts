@@ -195,8 +195,7 @@ export function readingSquareCounts(a: AreaReading | null | undefined, neutral: 
 /**
  * #3346 (owner: "I need the map to show disagreement"): an area where the public took both sides is drawn Divided, in the
  * plum of `BOX_COLORS.neutral` (the one third colour the palette has; the reads' maps draw no "Spoke, no side" in it).
- * Divided uses the headline's line: the smaller side, counting a meeting where both sides spoke (`split`) on both sides, is at
- * least `DISAGREEMENT_FLOOR` of the sided meetings. 14 only for and 1 only against is not divided (1 of 15); it keeps the
+ * Divided (#3747) needs the smaller side at `DIVIDED_FLOOR` or more of at least `DIVIDED_MIN_RESIDENTS` residents who took a side. 14 only for and 1 only against is not divided (1 of 15); it keeps the
  * for colour, as the headline says "hardly anyone disagreed".
  */
 export const DIVIDED_COLOR = BOX_COLORS.neutral
@@ -217,8 +216,8 @@ export interface DisagreementCounts {
 }
 
 /**
- * #3747 (owner, 2026-12-15: "why is this divided if it is 15 against and 1 for for texas"): the ONE place the 20% line is
- * worked out, so the map, the county map, the headline, the popup, the ⓘ and the card agree. The smaller side's share of
+ * #3747 (owner, 2026-12-15: "why is this divided if it is 15 against and 1 for for texas"): the ONE place the smaller side's
+ * share is worked out, so the map, the county map, the headline, the popup, the ⓘ and the card agree. The smaller side's share of
  * the RESIDENTS who took a side (`peopleFor`, `peopleAgainst`); where both people counts are missing, or their sum is 0 (an
  * old response, or no one counted), the share of the sided MEETINGS as before (a meeting where both sides spoke counts on
  * both sides). Null where nobody took a side.
