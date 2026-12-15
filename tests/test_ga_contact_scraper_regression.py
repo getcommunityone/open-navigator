@@ -35,7 +35,7 @@ from scrapers.discovery.contact_extract_from_html import (
     extract_structured_contacts_from_html,
     infer_profile_url_from_source_page,
 )
-from scripts.discovery.contacts_bundle import build_contacts_bundle
+from scrapers.discovery.contacts_bundle import build_contacts_bundle
 
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -104,10 +104,18 @@ def _regenerate_contacts_bundle(jurisdiction_dir: Path) -> Dict[str, Any]:
     """
     manifest = json.loads((jurisdiction_dir / "_manifest.json").read_text(encoding="utf-8"))
     homepage = str(manifest.get("homepage_url") or "").strip()
+    fetched_by_path: Dict[str, str] = {}
+    for fu in manifest.get("pages_fetched") or []:
+        fu_s = str(fu or "").strip()
+        if fu_s:
+            fp = urlparse(fu_s).path or "/"
+            fetched_by_path.setdefault(fp.rstrip("/") or "/", fu_s)
 
     structured: List[Dict[str, Any]] = []
     for snap in sorted((jurisdiction_dir / "_crawl_html").glob("page_*.html")):
         page_url = _snapshot_stem_to_page_url(homepage, snap.stem)
+        norm_path = (urlparse(page_url).path or "/").rstrip("/") or "/"
+        page_url = fetched_by_path.get(norm_path, page_url)
         html = snap.read_text(encoding="utf-8", errors="replace")
         cdir = classify_contact_directory_page(page_url, html)
         if not cdir.get("is_directory"):
@@ -415,7 +423,6 @@ _BULLOCH_EXPECTED_EMAILS = frozenset(
 
 
 @pytest.mark.skipif(not _GA_COUNTY_CACHE.is_dir(), reason="needs the local GA crawl cache under data/cache/scraped_meetings (not in git)")
-@pytest.mark.xfail(strict=True, reason="extractor lost this roster after June 2026; fails on main too (#3376)")
 def test_berrien_cache_proves_commissioners_page_was_crawled_and_extracted() -> None:
     """Offline regression on berrien_13019/: BOC page must yield exactly 5 commissioners.
 
@@ -526,9 +533,17 @@ def test_banks_cache_requires_danny_maxwell_full_contact_fields() -> None:
         f"for {_BANKS_DANNY_EXPECTED['email']}, got {row.get('phone')!r}"
     )
 
+    # #3376: Banks' board chairs on CivicPlus /board or /commission hcard pages must not be dropped.
+    by_name = {
+        str(r.get("person_name") or "").strip().lower(): r
+        for r in bundle.get("contacts", [])
+        if r.get("person_name")
+    }
+    assert "taylor griffith" in by_name, f"banks_13011: missing Chairman Taylor Griffith; got {sorted(by_name)}"
+    assert "anne moon" in by_name, f"banks_13011: missing Chairperson Anne Moon; got {sorted(by_name)}"
+
 
 @pytest.mark.skipif(not _GA_COUNTY_CACHE.is_dir(), reason="needs the local GA crawl cache under data/cache/scraped_meetings (not in git)")
-@pytest.mark.xfail(strict=True, reason="extractor lost this roster after June 2026; fails on main too (#3376)")
 def test_bulloch_cache_proves_commissioners_page_was_crawled_and_extracted() -> None:
     """Bulloch commissioners page must be crawled and yield commissioner emails.
 

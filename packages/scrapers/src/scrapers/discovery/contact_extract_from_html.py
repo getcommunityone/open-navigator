@@ -375,6 +375,22 @@ def extract_structured_contacts_from_html(
         if len(rows) >= max_rows:
             break
 
+    for efr in extract_elementor_flip_box_contacts_from_html(
+        html, page_url, max_rows=max(0, max_rows - len(rows))
+    ):
+        em = str(efr.get("email") or "").lower()
+        if em and em in emails_seen:
+            continue
+        if em:
+            emails_seen.add(em)
+        k = _structured_contact_row_key(efr)
+        if k in existing_keys:
+            continue
+        existing_keys.add(k)
+        rows.append(efr)
+        if len(rows) >= max_rows:
+            break
+
     for hgr in extract_hostinger_grid_textbox_officials_from_html(
         html, page_url, max_rows=max(0, max_rows - len(rows))
     ):
@@ -607,7 +623,12 @@ def extract_structured_contacts_from_html(
                 if place_m:
                     row["department"] = place_m.group(1).strip()
             continue
+        orig_title = str(row.get("title_or_role") or "").strip()
         normalize_structured_contact_row(row)
+        # #3376: keep "District 1".."District 5" in title_or_role on Elementor image-box rosters
+        # when normalize_structured_contact_row moves generic district labels into department.
+        if method == "elementor_image_box" and not row.get("title_or_role") and orig_title and is_generic_district_label(orig_title):
+            row["title_or_role"] = orig_title[:512]
     rows = clean_non_person_contact_rows(rows)
     rows = dedupe_structured_contact_rows(rows)
     return rows[:max_rows]
@@ -1222,7 +1243,11 @@ def dedupe_structured_contact_rows(rows: List[Dict[str, Any]]) -> List[Dict[str,
         return score
 
     for row in person_rows:
+        orig_title = str(row.get("title_or_role") or "").strip()
+        method = str(row.get("extraction_method") or "").strip().lower()
         normalize_structured_contact_row(row)
+        if method == "elementor_image_box" and not row.get("title_or_role") and orig_title and is_generic_district_label(orig_title):
+            row["title_or_role"] = orig_title[:512]
         em = str(row.get("email") or "").strip().lower()
         if not em:
             no_email.append(row)
@@ -1261,9 +1286,15 @@ def dedupe_structured_contact_rows(rows: List[Dict[str, Any]]) -> List[Dict[str,
         if not pu:
             still_no_email.append(row)
             continue
+        row_person = str(row.get("person_name") or "").strip().lower()
         merged_into_email = False
         for er in email_with_profile:
             if _profile_url_dedupe_key(str(er.get("profile_url") or "")) != pu:
+                continue
+            # #3376: multiple officials on the same roster page share source_page_url as profile_url;
+            # never merge two rows with different person names just because they came from the same page.
+            er_person = str(er.get("person_name") or "").strip().lower()
+            if row_person and er_person and row_person != er_person:
                 continue
             if _name_quality(row) > _name_quality(er):
                 _merge_supplemental_contact_fields(row, er)
@@ -1273,12 +1304,13 @@ def dedupe_structured_contact_rows(rows: List[Dict[str, Any]]) -> List[Dict[str,
             break
         if merged_into_email:
             continue
-        prev = by_profile.get(pu)
+        prof_key = f"{pu}\0{row_person}" if row_person and not is_generic_district_label(row_person) else pu
+        prev = by_profile.get(prof_key)
         if prev is None:
-            by_profile[pu] = row
+            by_profile[prof_key] = row
         elif _name_quality(row) > _name_quality(prev):
             _merge_supplemental_contact_fields(row, prev)
-            by_profile[pu] = row
+            by_profile[prof_key] = row
         else:
             _merge_supplemental_contact_fields(prev, row)
 
@@ -3792,6 +3824,93 @@ def extract_elementor_image_box_directory_contacts_from_html(
                 "profile_url": None,
                 "profile_image_url": profile_image_url,
                 "extraction_method": "elementor_image_box",
+                "raw_row": {
+                    "page_url": page_url,
+                    "raw_title": raw_name[:200],
+                    "description": description[:200],
+                },
+            }
+        )
+
+    return out
+
+
+def extract_elementor_flip_box_contacts_from_html(
+    html: str,
+    page_url: str,
+    *,
+    max_rows: int = 40,
+) -> List[Dict[str, Any]]:
+    """
+    Elementor ``flip-box`` widgets used for commissioner / official rosters (#3376).
+
+    Pattern (Bulloch County GA and similar WordPress + Elementor sites)::
+
+        <div class="elementor-flip-box">
+          <div class="elementor-flip-box__layer elementor-flip-box__front">
+            <h3 class="elementor-flip-box__layer__title">David Bennett</h3>
+            <div class="elementor-flip-box__layer__description">Chairman</div>
+          </div>
+          <div class="elementor-flip-box__layer elementor-flip-box__back">
+            <a class="elementor-flip-box__button" href="mailto:dbennett@bullochcounty.net">Email David</a>
+          </div>
+        </div>
+    """
+
+    out: List[Dict[str, Any]] = []
+    if not html or max_rows <= 0:
+        return out
+    soup = _parse_html(html)
+    seen: Set[Tuple[str, str]] = set()
+
+    for box in soup.select("div.elementor-flip-box"):
+        if len(out) >= max_rows:
+            break
+        front = box.select_one(".elementor-flip-box__front") or box
+        back = box.select_one(".elementor-flip-box__back") or box
+
+        title_el = front.select_one(".elementor-flip-box__layer__title")
+        desc_el = front.select_one(".elementor-flip-box__layer__description")
+        raw_name = re.sub(r"\s+", " ", (title_el.get_text(" ", strip=True) if title_el else "")).strip()
+        description = re.sub(r"\s+", " ", (desc_el.get_text(" ", strip=True) if desc_el else "")).strip()
+
+        email: Optional[str] = None
+        for a in back.select('a[href^="mailto:"]'):
+            m = _MAILTO_RE.search((a.get("href") or "").strip())
+            if m:
+                cleaned = _clean_mailto(m.group(1))
+                if cleaned and "@" in cleaned:
+                    email = cleaned[:512]
+                    break
+
+        phone: Optional[str] = None
+        for a in back.select('a[href^="tel:"]'):
+            raw_tel = (a.get("href") or "").split(":", 1)[-1].strip()
+            if raw_tel:
+                phone = raw_tel[:64]
+                break
+
+        name = _strip_image_box_honorific(raw_name)
+        if not name or not _looks_like_person_name_line(name):
+            if not email:
+                continue
+            name = ""
+
+        key = (name.lower(), (email or description).lower())
+        if key in seen:
+            continue
+        seen.add(key)
+
+        out.append(
+            {
+                "person_name": name[:512] or None,
+                "title_or_role": description[:512] or None,
+                "department": None,
+                "email": email,
+                "phone": phone,
+                "mailing_address": None,
+                "profile_url": None,
+                "extraction_method": "elementor_flip_box",
                 "raw_row": {
                     "page_url": page_url,
                     "raw_title": raw_name[:200],
