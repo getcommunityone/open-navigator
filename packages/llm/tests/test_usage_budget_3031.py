@@ -267,3 +267,35 @@ def test_report_month_flag(
     out = json.loads(capsys.readouterr().out)["month_to_date"]
     haiku = next(r for r in out if r["model"] == "claude-haiku-5-5")
     assert haiku["spent_usd"] == 2.5 and haiku["limit_usd"] == 45.0
+
+
+def test_suffixed_model_names_count_on_their_line() -> None:
+    assert budget.model_key("claude-haiku-5-5-20261201") == "claude-haiku-5-5"
+    assert budget.model_key("gemini-3.1-flash-lite-preview") == "gemini-3.1-flash-lite"
+    assert budget.model_key("claude-haiku-5-50") == "claude-haiku-5-50"
+    assert budget.model_monthly_limit("claude-haiku-5-5-20261201") == 45.0
+
+
+@pytest.mark.parametrize("raw", ["inf", "Infinity", "1e999", "nan"])
+def test_non_finite_env_values_keep_the_default(
+    monkeypatch: pytest.MonkeyPatch, raw: str
+) -> None:
+    monkeypatch.setenv("LLM_DAILY_BUDGET_USD", raw)
+    assert _check([], model="claude-haiku-5-5").allowed is False
+
+
+def test_called_at_with_an_offset_lands_on_its_utc_day(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("LLM_DAILY_BUDGET_USD", "2")
+    # 2026-12-14 20:00 in Chicago is 2026-12-15 02:00 UTC: today.
+    row = {**_row("claude-haiku-5-5", 2.0), "called_at": "2026-12-14T20:00:00-06:00"}
+    d = _check([row], model="claude-haiku-5-5")
+    assert d.daily_spent_usd == 2.0 and d.allowed is False
+
+
+def test_cli_soft_exits_zero_when_over_budget(tmp_path: Path) -> None:
+    rc = budget.main(
+        ["--model", "claude-haiku-5-5", "--log-dir", str(tmp_path), "--soft"]
+    )
+    assert rc == 0

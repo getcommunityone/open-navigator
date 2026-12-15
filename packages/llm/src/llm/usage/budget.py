@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import re
 import sys
@@ -37,6 +38,8 @@ from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+
+from loguru import logger
 
 from llm.usage.calls import usage_log_dir
 from llm.usage.prices import call_cost_usd, load_prices
@@ -105,14 +108,37 @@ def _env_usd(name: str, default: float | None) -> float | None:
     except ValueError:
         # A typo must not lift the limit: fall back to the default (0 for the daily budget).
         return default
+    if not math.isfinite(value):
+        # "inf" or "nan" would lift or confuse the limit: treat it as a typo.
+        return default
     return max(0.0, value)
+
+
+def _utc_stamp(called_at: Any) -> str:
+    """A row's ``called_at`` as a UTC ``YYYY-MM-DDTHH:MM:SS`` string ("" when it doesn't parse).
+
+    Rows from ``record_llm_call`` are already UTC; a caller-supplied time with another offset is converted
+    so it lands on the right UTC day and month."""
+    text = str(called_at or "").strip()
+    if not text:
+        return ""
+    try:
+        moment = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return text[:10] if len(text) >= 10 else ""
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=UTC)
+    return moment.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S")
 
 
 def model_key(model: str) -> str:
     """The budget line a model is counted on: its ``DEFAULT_MONTHLY_BY_MODEL`` key, else the model itself."""
     name = str(model or "")
     for key in DEFAULT_MONTHLY_BY_MODEL:
-        if name == key or (key.endswith("-") and name.startswith(key)):
+        # "jev-" covers every Jev version; "claude-haiku-5-5" also covers a dated
+        # or suffixed name such as "claude-haiku-5-5-20261201".
+        prefix = key if key.endswith("-") else key + "-"
+        if name == key or name.startswith(prefix):
             return key
     return name
 
@@ -172,7 +198,7 @@ def month_rows(log_dir: Path, now: datetime) -> Iterable[dict[str, Any]]:
                     continue  # the report warns about these; the guard just skips them
                 if (
                     isinstance(row, dict)
-                    and str(row.get("called_at") or "")[:7] == month
+                    and _utc_stamp(row.get("called_at"))[:7] == month
                 ):
                     yield row
 
@@ -194,7 +220,7 @@ def _tally(
     today, month = now.strftime("%Y-%m-%d"), now.strftime("%Y-%m")
     spend = _Spend()
     for row in rows:
-        called = str(row.get("called_at") or "")
+        called = _utc_stamp(row.get("called_at"))
         if called[:7] != month:
             continue
         key = model_key(str(row.get("model") or ""))
@@ -258,6 +284,15 @@ def check_budget(
         _over(f"monthly {key}", mm_limit, mm_spent)
 
     allowed = not blocked
+    unpriced = spend.unpriced_by_key.get(key, 0)
+    if unpriced:
+        # Unpriced calls add nothing we can prove, so the guard can't hold them: say so every time.
+        logger.warning(
+            "{} call(s) to {} this month have no sourced price in prices.yaml; "
+            "the budget can't count them",
+            unpriced,
+            key,
+        )
     reason = "within budget" if allowed else "skipped: " + "; ".join(reasons)
     return BudgetDecision(
         allowed=allowed,
@@ -328,6 +363,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--stage", default=None)
     parser.add_argument("--estimate-usd", type=float, default=0.0)
     parser.add_argument("--log-dir", default=None)
+    parser.add_argument(
+        "--soft",
+        action="store_true",
+        help="Exit 0 even when the call doesn't fit (print 'skipped: …'), for launchers that run with set -e",
+    )
     args = parser.parse_args(argv)
     decision = check_budget(
         model=args.model,
@@ -350,7 +390,7 @@ def main(argv: list[str] | None = None) -> int:
         print(
             f"{decision.unpriced_calls} call(s) this month have no sourced price and are not counted."
         )
-    return 0 if decision.allowed else EXIT_OVER_BUDGET
+    return 0 if decision.allowed or args.soft else EXIT_OVER_BUDGET
 
 
 if __name__ == "__main__":

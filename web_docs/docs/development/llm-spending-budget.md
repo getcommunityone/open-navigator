@@ -31,14 +31,19 @@ The owner's monthly split (2026-12-10, D9 and D10 on #3031):
 
 A month the owner raises is set by env for that month only. Remove the variable afterwards and the default comes back.
 
-A value that isn't a number is ignored and the default applies. A typo therefore never lifts a limit, and at the daily default of 0 it stops paid calls.
+A per-step limit **replaces** the daily limit for that step. With `LLM_DAILY_BUDGET_USD=0` and `LLM_BUDGET_USD_ANALYZE_LIGHT=5`, analyze-light may spend $5 a day and every other step still spends nothing. The monthly limits still hold it.
+
+A model name with a date or suffix counts on its line: `claude-haiku-5-5-20261201` is held by the `claude-haiku-5-5` limit.
+
+A value that isn't a finite number (a typo, `inf`, `nan`) is ignored and the default applies. A typo therefore never lifts a limit, and at the daily default of 0 it stops paid calls.
 
 ## How spend is counted
 
 - Spend is read from the usage logs (`llm_calls_YYYYMMDD.jsonl`) for the current UTC month, at what each call was billed. That is `billed_usd`: 0 on a free-tier Gemini key, the list price otherwise.
 - Days and months are UTC, the zone the usage rows are written in.
 - Failed calls cost nothing.
-- A successful call with no sourced price in `prices.yaml` adds nothing, because no cost is assumed. It is counted as `unpriced_calls`, so the gap shows.
+- A successful call with no sourced price in `prices.yaml` adds nothing, because no cost is assumed. It is counted as `unpriced_calls` and every check logs a warning, so the gap shows. Add the model's price to `prices.yaml` to bring it under the budget.
+- Days and months follow each call's time converted to UTC.
 
 ## Using it in code
 
@@ -58,6 +63,7 @@ except BudgetExceeded as exc:
 
 ```bash
 python -m llm.usage.budget --model claude-haiku-5-5 --stage analyze-light   # exit 0 fits, 3 doesn't
+python -m llm.usage.budget --model claude-haiku-5-5 --soft                   # always exit 0; prints "skipped: …" (for set -e launchers)
 python -m llm.usage.report --month                                          # month-to-date spend per model against its limit
 ```
 
