@@ -31,12 +31,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import re
 import sys
 import time
 import uuid
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -771,10 +772,13 @@ def _http(
     raise AssertionError("unreachable")
 
 
-def saved_slice(out_dir: Path, start: int) -> dict[str, Any] | None:
-    """A completed reply for this slice from an earlier run of the same video, so a rerun doesn't pay again."""
+def saved_slice(out_dir: Path, start: int | str) -> dict[str, Any] | None:
+    """A completed reply for this slice from an earlier run of the same video, so a rerun doesn't pay again.
+
+    ``start`` is the slice's start second, or its :func:`slice_tag` (a dropout retry)."""
+    tag = start if isinstance(start, str) else f"{start:05d}"
     for path in sorted(
-        out_dir.glob(f"transcribe-*-{start:05d}-raw.json"), reverse=True
+        out_dir.glob(f"transcribe-*-{tag}-raw.json"), reverse=True
     ):
         try:
             raw = json.loads(path.read_text())
@@ -1155,6 +1159,153 @@ def video_ended_before(
     )
 
 
+# --- Pass 1 dropouts (#3257) ----------------------------------------------------------------------------------------
+#
+# Gemini sometimes skips minutes of speech in the middle of a slice and still finishes ``completed`` (Huntsville
+# 2026-12-03: 6 stretches, 12 minutes, the longest 367 s of public comment; Birmingham 2026-04-28: 150 s of council
+# debate). Each finished run compares its turns with a reference transcript (the YouTube captions, or OpenPublica's
+# own transcript for an ``openpublica:`` meeting), re-asks once for every stretch the reference has speech in and
+# Pass 1 has none, and keeps ``complete`` false for a stretch still empty after that one retry.
+
+DROPOUT_MIN_GAP_S = 60  # a stretch this long with reference speech and no Pass 1 turn is a dropout
+DROPOUT_JOIN_S = 15  # reference speech pieces this close together count as one stretch
+DROPOUT_PAD_S = 15  # the retry slice starts and ends this far outside the stretch
+DROPOUT_SLICE_NO = 100  # retry slices label their speakers s101:, s102:, ... apart from the main slices
+CUE_MAX_S = 10.0  # a caption cue with no end counts as speech until the next cue, at most this long
+TURN_MIN_S = 5.0  # a Pass 1 turn covers at least this long after its start
+WORDS_PER_SECOND = 2.0  # ... and as long as its words take at a slow speaking pace
+
+
+def _merge_intervals(
+    intervals: Iterable[tuple[float, float]], join: float = 0.0
+) -> list[tuple[float, float]]:
+    out: list[list[float]] = []
+    for a, b in sorted(intervals):
+        if b <= a:
+            continue
+        if out and a <= out[-1][1] + join:
+            out[-1][1] = max(out[-1][1], b)
+        else:
+            out.append([a, b])
+    return [(a, b) for a, b in out]
+
+
+def find_dropouts(
+    turn_seconds: Sequence[int],
+    reference: Sequence[tuple[float, float]],
+    min_gap_s: int = DROPOUT_MIN_GAP_S,
+    *,
+    turn_ends: Sequence[float] | None = None,
+    join_s: float = DROPOUT_JOIN_S,
+) -> list[tuple[int, int]]:
+    """The (start, end) seconds the reference covers with speech and the Pass 1 turns don't, each at least
+    ``min_gap_s`` long.
+
+    A turn covers from its start to its end in ``turn_ends`` (same order as ``turn_seconds``), or to
+    ``TURN_MIN_S`` after its start when no ends are given, and never past the next turn's start. Reference speech is
+    joined across pauses of up to ``join_s`` seconds before the turns are taken out of it; a stretch with no reference
+    speech (a recess) is never a dropout, however long."""
+    if turn_ends is not None and len(turn_ends) != len(turn_seconds):
+        raise ValueError("turn_ends must match turn_seconds")
+    ends = list(turn_ends) if turn_ends is not None else [t + TURN_MIN_S for t in turn_seconds]
+    pairs = sorted(zip((float(t) for t in turn_seconds), (float(e) for e in ends), strict=True))
+    covered = _merge_intervals(
+        (t, max(t + 1.0, min(e, pairs[i + 1][0]) if i + 1 < len(pairs) else e))
+        for i, (t, e) in enumerate(pairs)
+    )
+    uncovered: list[tuple[float, float]] = []
+    j = 0
+    for a, b in _merge_intervals(reference, join_s):
+        while j < len(covered) and covered[j][1] <= a:
+            j += 1
+        cur = a
+        k = j
+        while k < len(covered) and covered[k][0] < b:
+            if covered[k][0] > cur:
+                uncovered.append((cur, covered[k][0]))
+            cur = max(cur, covered[k][1])
+            k += 1
+        if cur < b:
+            uncovered.append((cur, b))
+    return [
+        (math.floor(a), math.ceil(b))
+        for a, b in uncovered
+        if b - a >= min_gap_s
+    ]
+
+
+def reference_intervals(segments: Iterable[dict[str, Any]]) -> list[tuple[float, float]]:
+    """Speech intervals from transcript segments (``start``, optional ``end`` or ``duration``, ``text``).
+
+    A segment with no end counts as speech until the next segment starts, at most :data:`CUE_MAX_S`."""
+    rows = sorted(
+        (float(c["start"]), c)
+        for c in segments
+        if isinstance(c, dict) and c.get("start") is not None and str(c.get("text") or "").strip()
+    )
+    out = []
+    for i, (start, c) in enumerate(rows):
+        end = c.get("end")
+        if end is None and c.get("duration") is not None:
+            end = start + float(c["duration"])
+        if end is None:
+            nxt = rows[i + 1][0] if i + 1 < len(rows) else start + CUE_MAX_S
+            end = min(nxt, start + CUE_MAX_S)
+        out.append((start, max(float(end), start)))
+    return out
+
+
+def dropout_reference(video_id: str) -> list[tuple[float, float]] | None:
+    """The reference speech for the dropout check: the timed segments of the video's longest transcript in the
+    warehouse (YouTube captions, or OpenPublica's transcript for an ``openpublica:`` id). ``None`` when there is none
+    or the warehouse can't be read; the check is then skipped and the report says so."""
+    try:
+        import psycopg2
+
+        from llm.typesafe.screen_transcripts import _database_url
+
+        conn = psycopg2.connect(_database_url(""), connect_timeout=5)
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "select segments from gold.event_documents where video_id = %s and segments is not null "
+                    "order by content_length desc nulls last limit 1",
+                    (video_id,),
+                )
+                row = cur.fetchone()
+        finally:
+            conn.close()
+    except Exception as err:  # noqa: BLE001 - the check is skipped, never the paid transcript
+        logger.warning("No reference transcript for the dropout check ({}): {}", video_id, err)
+        return None
+    if not row or not row[0]:
+        return None
+    return reference_intervals(row[0]) or None
+
+
+def turn_spans(lines: Sequence[str]) -> tuple[list[int], list[float]]:
+    """Start seconds and estimated end seconds of stitched turns (``abs_sec | ...`` lines), for :func:`find_dropouts`."""
+    turns = parse_turns("\n".join(lines))
+    starts = [t.t0_sec for t in turns]
+    ends = [t.t0_sec + max(TURN_MIN_S, len(t.text.split()) / WORDS_PER_SECOND) for t in turns]
+    return starts, ends
+
+
+def sort_lines(lines: Sequence[str]) -> list[str]:
+    """Stitched turns in time order (stable), so a filled stretch sits where it was said."""
+    def at(ln: str) -> int:
+        head = ln.split("|", 1)[0].strip()
+        return int(head) if head.isdigit() else 0
+
+    return sorted(lines, key=at)
+
+
+def slice_tag(start: int, end: int, dropout: bool = False) -> str:
+    """The file-name tag of a slice: its start (``01800``), or ``dropout05033to05400`` for a dropout retry, which
+    :func:`saved_slice` for a main slice never matches."""
+    return f"dropout{start:05d}to{end:05d}" if dropout else f"{start:05d}"
+
+
 def run_transcribe(ns: argparse.Namespace) -> int:
     """Pass 1 for one meeting (see :func:`_transcribe`). A meeting given with ``ns.media_url`` (an OpenPublica
     recording on archive.org, #3217) has its audio downloaded, cut into the same slices, uploaded through the Gemini
@@ -1276,9 +1427,26 @@ def _transcribe(ns: argparse.Namespace, media: dict[str, Any]) -> int:
             if audio.seconds:
                 seconds = int(audio.seconds) + (0 if float(audio.seconds).is_integer() else 1)
 
-    for start in range(0, seconds, slice_len):
+    reference = getattr(ns, "dropout_reference", None)
+    if reference is None and not getattr(ns, "no_dropout_check", False):
+        reference = dropout_reference(ns.video_id)
+    dropouts_found: list[tuple[int, int]] = []
+
+    def windows() -> Iterator[tuple[int, int, int | None]]:
+        """The main slices, then (only once every one of them is read) one retry per dropout (#3257)."""
+        for s in range(0, seconds, slice_len):
+            yield s, min(s + slice_len, seconds), None
+        if not reference:
+            return
+        starts, ends = turn_spans(lines)
+        dropouts_found.extend(find_dropouts(starts, reference, turn_ends=ends))
+        for i, (a, b) in enumerate(dropouts_found):
+            logger.warning("Pass 1 has no speech at {}-{}s where the reference does: asking again", a, b)
+            yield max(0, a - DROPOUT_PAD_S), min(seconds, b + DROPOUT_PAD_S), i
+
+    for start, end, retry_no in windows():
         _run_cleanups(media["cleanups"])  # the previous slice's upload and local cut, once its request has ended
-        end = min(start + slice_len, seconds)
+        tag = slice_tag(start, end, retry_no is not None)
         prompt = transcribe_prompt(ns.place, ns.state, ns.date, ns.roster, end - start)
         body = {
             "model": MODEL,
@@ -1300,7 +1468,7 @@ def _transcribe(ns: argparse.Namespace, media: dict[str, Any]) -> int:
                 {"type": "text", "text": prompt},
             ],
         }
-        reused = saved_slice(out_dir, start)
+        reused = saved_slice(out_dir, tag)
         if reused is not None:
             raw = reused
             logger.info("slice {}-{}s: reusing the reply already paid for", start, end)
@@ -1328,7 +1496,7 @@ def _transcribe(ns: argparse.Namespace, media: dict[str, Any]) -> int:
                 media["cleanups"].append(cleanup)
 
             pending = PendingRequests(
-                out_dir / f"transcribe-{stamp}-{start:05d}-pending.json", worst
+                out_dir / f"transcribe-{stamp}-{tag}-pending.json", worst
             )
             unavailable_tries = minute_waits = 0
             slice_stop = False
@@ -1435,13 +1603,13 @@ def _transcribe(ns: argparse.Namespace, media: dict[str, Any]) -> int:
                     audio.in_flight = True  # its upload is kept until the request resolves
                 try:
                     raw = _poll(
-                        first, key, out_dir / f"transcribe-{stamp}-{start:05d}-poll.json"
+                        first, key, out_dir / f"transcribe-{stamp}-{tag}-poll.json"
                     )
                 except RuntimeError as err:
                     if isinstance(err, InteractionEnded):
                         # It finished without completing: its final state (usage included when it was billed) is saved
                         # for spent_on_disk, and the reservation is settled at the real cost.
-                        (out_dir / f"transcribe-{stamp}-{start:05d}-ended.json").write_text(
+                        (out_dir / f"transcribe-{stamp}-{tag}-ended.json").write_text(
                             json.dumps({**err.state, "api_key_name": key_name, "api_key_tier": tier}, indent=1)
                         )
                         ended_cost = gemini_usage_cost(err.state.get("usage") or {})
@@ -1500,7 +1668,7 @@ def _transcribe(ns: argparse.Namespace, media: dict[str, Any]) -> int:
             cost = gemini_usage_cost(usage)
             # saved before the reservation is settled: a crash between the two counts it twice, never not at all
             raw = {**raw, "api_key_name": key_name, "api_key_tier": tier}
-            (out_dir / f"transcribe-{stamp}-{start:05d}-raw.json").write_text(
+            (out_dir / f"transcribe-{stamp}-{tag}-raw.json").write_text(
                 json.dumps(raw, indent=1)
             )
             ns.unconfirmed_usd -= worst_billed
@@ -1521,7 +1689,7 @@ def _transcribe(ns: argparse.Namespace, media: dict[str, Any]) -> int:
                 )
                 over_worst_at = start
         if reused is not None:
-            (out_dir / f"transcribe-{stamp}-{start:05d}-raw.json").write_text(
+            (out_dir / f"transcribe-{stamp}-{tag}-raw.json").write_text(
                 json.dumps(raw, indent=1)
             )
         text = _find_text(raw)
@@ -1547,17 +1715,38 @@ def _transcribe(ns: argparse.Namespace, media: dict[str, Any]) -> int:
             u.get("total_input_tokens"),
             u.get("total_output_tokens"),
         )
-        lines.extend(
-            absolute_lines(
-                text, start, slice_no=start // slice_len + 1, slice_len=slice_len
+        if retry_no is None:
+            lines.extend(
+                absolute_lines(
+                    text, start, slice_no=start // slice_len + 1, slice_len=slice_len
+                )
             )
-        )
+        else:
+            # only the turns inside the stretch: the padding overlaps turns the main slice already has
+            a, b = dropouts_found[retry_no]
+            got = absolute_lines(
+                text, start, slice_no=DROPOUT_SLICE_NO + retry_no + 1, slice_len=end - start
+            )
+            lines.extend(
+                ln for ln in got if a <= int(ln.split("|", 1)[0]) < b
+            )
         if over_worst_at is not None:
             if end < seconds:
                 stopped_at = end
             break
     cost = round(run_list, 4)  # list price; ``billed_usd`` below is what the key tier bills
     billed = round(run_cost, 4)
+    lines = sort_lines(lines)
+    dropouts_left: list[tuple[int, int]] = []
+    if dropouts_found:
+        starts, ends = turn_spans(lines)
+        gaps = find_dropouts(starts, reference, turn_ends=ends)
+        dropouts_left = [g for g in gaps if any(g[0] < b and a < g[1] for a, b in dropouts_found)]
+        for a, b in dropouts_left:
+            logger.error("Pass 1 still has no speech at {}-{}s after one retry: the meeting stays incomplete", a, b)
+    dropouts_filled = [
+        d for d in dropouts_found if not any(d[0] < b and a < d[1] for a, b in dropouts_left)
+    ]
     (out_dir / f"transcribe-{stamp}.txt").write_text("\n".join(lines))
     try:
         from llm.usage.calls import LLMCallUsage, record_llm_call
@@ -1598,8 +1787,13 @@ def _transcribe(ns: argparse.Namespace, media: dict[str, Any]) -> int:
         "api_key_tier": tier,
         "api_key_names": ns.key_names,
         "free_requests": ns.free_requests,
-        "complete": stopped_at is None,
+        "complete": stopped_at is None and not dropouts_left,
         "stopped_at_cap_before_second": stopped_at,
+        # the dropout check (#3257): stretches with reference speech and no Pass 1 turn, and those a retry filled
+        "dropout_check": "skipped: no reference transcript" if not reference else "ran",
+        "dropouts_found": [list(d) for d in dropouts_found],
+        "dropouts_filled": [list(d) for d in dropouts_filled],
+        "dropouts_left": [list(d) for d in dropouts_left],
         "over_worst_case_slice_second": over_worst_at,
         "file": str(out_dir / f"transcribe-{stamp}.txt"),
     }
@@ -2059,6 +2253,8 @@ def run_batch(ns: argparse.Namespace) -> int:
         gem_list = t_res.get("list_usd", t_res.get("cost_usd")) or 0.0
         gem_billed = t_res.get("billed_usd", gem_list)
         row["transcript"] = t_ns.result["file"]
+        row["complete"] = t_res.get("complete")
+        row["dropouts_left"] = t_res.get("dropouts_left") or []  # still empty after one retry (#3257)
         c_ns = argparse.Namespace(
             video_id=m["video_id"], transcript=t_ns.result["file"]
         )
@@ -3134,6 +3330,11 @@ def main(argv: list[str] | None = None) -> int:
         help="an OpenPublica recording (archive.org) to download and send as audio, for a video id with no YouTube copy (#3217)",
     )
     t.add_argument("--fallback-url", help="the government's own recording, read only when archive.org has no copy")
+    t.add_argument(
+        "--no-dropout-check",
+        action="store_true",
+        help="skip the check for stretches the reference transcript has and Pass 1 lacks, and their retry (#3257)",
+    )
     c = sub.add_parser(
         "compare",
         help="pass 0 checks: snap a stored transcript to captions, report recall and match rate",
