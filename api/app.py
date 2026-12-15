@@ -731,6 +731,10 @@ app.include_router(homeless_resources_routes.router, prefix="/api")
 from api.routes import job_resources as job_resources_routes
 
 app.include_router(job_resources_routes.router, prefix="/api")
+# Public comment per decision by stance, for diverging bars (#854)
+from api.routes import decision_stance as decision_stance_routes
+
+app.include_router(decision_stance_routes.router, prefix="/api")
 # Open workforce grants for nonprofits on the Jobs and workforce story (#2835)
 from api.routes import funding_grants as funding_grants_routes
 
