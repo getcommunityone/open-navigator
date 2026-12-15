@@ -713,6 +713,10 @@ def _any_launch_pid_alive() -> bool:
         return False
 
 
+# Returned (by identity) when the totals query fails, so it is never cached (#3695).
+_RUNTIME_FAILED: tuple[int, str] = (0, "")
+
+
 def _dashboard_runtime() -> "tuple[int, str]":
     """(# running batch rows, freshest pipeline-activity ISO) in one DB hit."""
     try:
@@ -731,14 +735,16 @@ def _dashboard_runtime() -> "tuple[int, str]":
         )
         return running, freshest
     except Exception:
-        return 0, ""
+        return _RUNTIME_FAILED
 
 
 # Shared, short-lived copy of ``_dashboard_runtime`` (#3695). The totals query
 # took 3-30 s on a loaded machine, and the page polls ``GET /launch`` every 4 s,
 # so polls piled up and the page's 10 s timeout hid every Run button.
 _RUNTIME_TTL_SECONDS = 15.0
-_runtime_cache: dict[str, Any] = {"value": None, "at": 0.0}
+# Older than this, even a caller that needn't wait gets fresh totals.
+_RUNTIME_MAX_STALE_SECONDS = 300.0
+_runtime_cache: dict[str, Any] = {"value": None, "at": 0.0, "gen": 0}
 _runtime_task: asyncio.Task[tuple[int, str]] | None = None
 
 
@@ -747,13 +753,17 @@ def _reset_runtime_cache() -> None:
     global _runtime_task
     _runtime_cache["value"] = None
     _runtime_cache["at"] = 0.0
+    # A refresh already running belongs to the old generation and is dropped.
+    _runtime_cache["gen"] = int(_runtime_cache.get("gen") or 0) + 1
     _runtime_task = None
 
 
 async def _refresh_runtime() -> tuple[int, str]:
+    gen = _runtime_cache.get("gen")
     value = await asyncio.to_thread(_dashboard_runtime)
-    _runtime_cache["value"] = value
-    _runtime_cache["at"] = time.monotonic()
+    if value is not _RUNTIME_FAILED and _runtime_cache.get("gen") == gen:
+        _runtime_cache["value"] = value
+        _runtime_cache["at"] = time.monotonic()
     return value
 
 
@@ -762,20 +772,22 @@ async def _shared_dashboard_runtime(*, wait: bool) -> tuple[int, str]:
 
     A fresh cached value (under ``_RUNTIME_TTL_SECONDS``) is returned at once.
     Otherwise one refresh runs and every caller that needs it awaits that same
-    task. With ``wait=False`` a caller that already has a (stale) value gets it
-    back straight away while the refresh runs in the background; with nothing
-    cached yet it still waits, so ``running``/``busy`` are never guessed.
+    task. With ``wait=False`` a caller gets a stale value (up to
+    ``_RUNTIME_MAX_STALE_SECONDS``) straight away while the refresh runs in the
+    background; with nothing usable cached it still waits, so ``running``/``busy``
+    are never guessed. A failed query is returned but never cached.
     """
     global _runtime_task
     cached = _runtime_cache.get("value")
-    if cached is not None and time.monotonic() - float(_runtime_cache["at"]) < _RUNTIME_TTL_SECONDS:
+    age = time.monotonic() - float(_runtime_cache["at"])
+    if cached is not None and age < _RUNTIME_TTL_SECONDS:
         return cached
     loop = asyncio.get_running_loop()
     task = _runtime_task
     if task is None or task.done() or task.get_loop() is not loop:
         task = loop.create_task(_refresh_runtime())
         _runtime_task = task
-    if cached is not None and not wait:
+    if cached is not None and not wait and age < _RUNTIME_MAX_STALE_SECONDS:
         return cached
     return await asyncio.shield(task)
 

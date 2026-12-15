@@ -69,7 +69,7 @@ def test_no_live_launch_answers_from_last_totals_without_waiting(
         )
         first = await bj.launch_status()
         # Make the cache stale and the query slow; the poll must not wait for it.
-        bj._runtime_cache["at"] = 0.0
+        bj._runtime_cache["at"] = time.monotonic() - bj._RUNTIME_TTL_SECONDS - 1
         monkeypatch.setattr(
             bj, "_dashboard_runtime", _slow_runtime(calls, 2.0, (0, ""))
         )
@@ -101,7 +101,7 @@ def test_live_launch_waits_for_fresh_totals(
             bj, "_dashboard_runtime", _slow_runtime(calls, 0.01, (1, ""))
         )
         await bj.launch_status()
-        bj._runtime_cache["at"] = 0.0
+        bj._runtime_cache["at"] = time.monotonic() - bj._RUNTIME_TTL_SECONDS - 1
         monkeypatch.setattr(
             bj, "_dashboard_runtime", _slow_runtime(calls, 0.05, (4, ""))
         )
@@ -125,3 +125,71 @@ def test_fresh_totals_are_reused_within_ttl(
 
     asyncio.run(_exercise())
     assert len(calls) == 1
+
+
+def test_failed_totals_query_is_not_cached(
+    quiet_launch, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[int] = []
+    monkeypatch.setattr(bj, "_any_launch_pid_alive", lambda: True)
+
+    def _fail() -> tuple[int, str]:
+        calls.append(1)
+        return bj._RUNTIME_FAILED
+
+    monkeypatch.setattr(bj, "_dashboard_runtime", _fail)
+
+    async def _exercise():
+        await bj.launch_status()
+        monkeypatch.setattr(
+            bj, "_dashboard_runtime", _slow_runtime(calls, 0.0, (5, ""))
+        )
+        return await bj.launch_status()
+
+    res = asyncio.run(_exercise())
+    assert res.running == 5
+    assert len(calls) == 2
+
+
+def test_refresh_started_before_stop_does_not_land(
+    quiet_launch, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[int] = []
+    monkeypatch.setattr(bj, "_any_launch_pid_alive", lambda: True)
+
+    async def _exercise():
+        monkeypatch.setattr(
+            bj, "_dashboard_runtime", _slow_runtime(calls, 0.2, (7, ""))
+        )
+        old = asyncio.ensure_future(bj.launch_status())
+        await asyncio.sleep(0.05)
+        bj._reset_runtime_cache()  # what Stop does
+        monkeypatch.setattr(
+            bj, "_dashboard_runtime", _slow_runtime(calls, 0.0, (0, ""))
+        )
+        await old
+        return await bj.launch_status()
+
+    res = asyncio.run(_exercise())
+    assert res.running == 0 and res.busy is False
+
+
+def test_very_stale_totals_are_refreshed_even_without_a_live_launch(
+    quiet_launch, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[int] = []
+    monkeypatch.setattr(bj, "_any_launch_pid_alive", lambda: False)
+
+    async def _exercise():
+        monkeypatch.setattr(
+            bj, "_dashboard_runtime", _slow_runtime(calls, 0.0, (2, ""))
+        )
+        await bj.launch_status()
+        bj._runtime_cache["at"] = time.monotonic() - bj._RUNTIME_MAX_STALE_SECONDS - 1
+        monkeypatch.setattr(
+            bj, "_dashboard_runtime", _slow_runtime(calls, 0.0, (0, ""))
+        )
+        return await bj.launch_status()
+
+    res = asyncio.run(_exercise())
+    assert res.running == 0

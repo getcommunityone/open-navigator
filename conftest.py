@@ -37,15 +37,13 @@ def _reset_batch_jobs_runtime_cache():
         mod._reset_runtime_cache()
 
 
-try:
-    import pytest as _pytest
+import pytest as _pytest
 
-    @_pytest.fixture(autouse=True)
-    def _fresh_batch_jobs_runtime_cache():
-        """Each test sees a fresh launch-status totals cache (#3695), so one test's patched
-        ``_dashboard_runtime`` never answers for the next."""
-        _reset_batch_jobs_runtime_cache()
-        yield
-        _reset_batch_jobs_runtime_cache()
-except ImportError:  # pragma: no cover
-    pass
+
+@_pytest.fixture(autouse=True)
+def _fresh_batch_jobs_runtime_cache():
+    """Each test sees a fresh launch-status totals cache (#3695), so one test's patched
+    ``_dashboard_runtime`` never answers for the next."""
+    _reset_batch_jobs_runtime_cache()
+    yield
+    _reset_batch_jobs_runtime_cache()
