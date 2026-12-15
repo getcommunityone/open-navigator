@@ -13,7 +13,8 @@
           "set local enable_bitmapscan = off",
           "set local max_parallel_workers_per_gather = 4",
           "set local jit = off",
-          "set local work_mem = '128MB'"
+          "set local work_mem = '128MB'",
+          "set local statement_timeout = '2h'"
         ],
         post_hook=["{{ keyword_topic_sync() }}"],
         tags=['intermediate', 'browse', 'transcripts', 'topic', 'keyword-fts', 'incremental']

@@ -32,6 +32,11 @@ Rule from the owner (#1409): "We always need a colour legend to indicate what th
 - `web_app/e2e/chart-legends.check.mjs` (Playwright) opens the home page (national, Florida, Alabama; data centers and short-term rentals)
   and story screens at Pixel 7 and 1440 wide, and asserts that every chart `<svg>`/`<canvas>` has a visible title and a legend that fits.
 
+The check also finds Leaflet containers on the decisions and places pages, including maps drawn entirely with tiles and HTML pins.
+It checks the five matrix plots separately with a count metric so the stacked columns can render. The interactive chips form
+the key and keep their controls for hiding and highlighting series. The former Census map redirects to the Data Explorer map.
+`MapMatrixFrame.test.tsx` renders these maps and matrix plots with test fixtures.
+
 ## Picking the title
 
 `web_app/src/utils/chartInsight.ts` (`pickInsight`, unit-tested in `chartInsight.test.ts`) scores the findings the data supports and leads with

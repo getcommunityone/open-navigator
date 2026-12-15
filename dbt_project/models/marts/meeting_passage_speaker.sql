@@ -1,7 +1,8 @@
 {{ config(
     materialized='table',
     tags=['marts', 'transcripts', 'speakers', 'serving'],
-    contract={'enforced': true}
+    contract={'enforced': true},
+    pre_hook=["set local statement_timeout = '2h'"]
 ) }}
 
 /*

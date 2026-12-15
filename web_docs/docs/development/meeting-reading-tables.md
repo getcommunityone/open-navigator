@@ -313,9 +313,9 @@ test asserts every `topic_id` is in `topic_question.topic_id`. The votes stay in
 
 ## Which topic a question belongs to (#3077)
 
-`topic_question` lists the sub-questions Pass 2 asks for the 7 Tier 1 topics, in order: Traffic safety 4,
-Access to health care 4, Homelessness and shelters 3, Jobs and workforce 3, Data centers 3, License plate readers 2,
-Short-term rentals 2 (21 in all, the set in [Topic questions rule](topic-questions-rule.md), #3346). Each row also
+`topic_question` lists the sub-questions Pass 2 asks for the 8 Tier 1 topics, in order: Traffic safety 5,
+Access to health care 5, Homelessness and shelters 3, Jobs and workforce 3, Data centers 3, Entertainment 3, License
+plate readers 2, Short-term rentals 2 (26 in all, the set in [Topic questions rule](topic-questions-rule.md), #3346). Each row also
 carries `for_label` and `against_label`, the two plain side names. It is built from the seed `dbt_project/seeds/pass2_question.csv`, which
 `python -m llm.claude.question_seed --write` writes from `tier1_subquestions()` in `llm.gemini.audio_extract`; the
 seed's test (`packages/llm/tests/test_question_seed.py`) fails when the registry changes and the seed doesn't.
@@ -383,6 +383,33 @@ python -m llm.gemini.audio_extract batch --meetings m.json --out progress.json -
   characters, 6 items against 12), so a read from it can name fewer items. Members addressed only by "Mr." and a
   surname, or by a bare title, are left to Haiku. The known-answer test (#3410, PR #3411) is the reference for how close the
   role mix lands to a Gemini read.
+
+## How Pass 1 checks for dropouts (#3257)
+
+Gemini Pass 1 sometimes skips minutes of speech in the middle of a 30-minute slice and still finishes `completed`
+(Huntsville 2026-12-03: six stretches, about 12 minutes, the longest 367 s of residents' public comment; Birmingham
+2026-04-28: 150 s of council debate). Pass 2 can only read what Pass 1 wrote, so `transcribe` now checks every finished
+run against a reference transcript.
+
+- **Reference.** The timed segments of the meeting's longest transcript in `gold.event_documents`: the YouTube captions,
+  or OpenPublica's own transcript for an `openpublica:` meeting (`audio_extract.dropout_reference`). A segment with no end
+  counts as speech until the next one starts, at most 10 s; a cue that is only `[Music]`, `(applause)` or `♪` is not speech. With no reference (or no warehouse), the check is skipped and
+  the run report says `"dropout_check": "skipped: no reference transcript"`. `--no-dropout-check` skips it on purpose.
+- **What counts as a dropout.** `find_dropouts(turn_seconds, reference, min_gap_s=60)`: reference speech is joined across
+  pauses of up to 15 s, each Pass 1 turn is taken out of it (a turn covers at least 5 s, and as long as its words take at
+  2 words a second, never past the next turn), and every stretch of 60 s or more that is left is a dropout. A recess, where
+  the reference is silent too, is never one.
+- **One retry.** Once every main slice is read, each dropout is asked for again as its own short slice (the stretch plus
+  15 s each side, files tagged `dropout<start>to<end>`, speakers labelled `s101:`, `s102:` ...). Only the retry's turns
+  inside the stretch are kept, merged into the transcript by time. The retry is counted against `--cap-usd` like any
+  slice, and a rerun reuses a saved retry reply.
+- **Report.** The run report (`transcribe-*.json`) has `dropouts_found`, `dropouts_filled` and `dropouts_left` (each a list
+  of `[start, end]` seconds). A stretch still empty after its one retry keeps `complete` false and is never passed
+  silently; a batch progress row carries `complete` and `dropouts_left`. A run that stops on its last main slice (the
+  cap, a refused slice past the video's end) still measures its dropouts, with no retry
+  (`"dropout_check": "ran without retries: ..."`), so they land in `dropouts_left`. `restitch` keeps the filled stretches
+  (it reads the retry replies and the run report). The Batch API path (`llm.gemini.audio_batch`) doesn't run the check
+  yet.
 
 ## Failures and cost by key tier in the Gemini meeting read (#3412)
 

@@ -208,6 +208,7 @@ ACTIVE_TOPICS: tuple[str, ...] = (
     "traffic-safety",
     "access-to-health-care",
     "jobs-and-workforce",
+    "entertainment",
 )
 
 

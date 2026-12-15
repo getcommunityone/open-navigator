@@ -1,3 +1,4 @@
+import ChartFrame from '../chart/ChartFrame'
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { CENSUS_REGION_LABEL, type CensusRegionId } from '../../utils/censusRegions'
@@ -92,75 +93,82 @@ export default function ScatterSection({ ctx }: { ctx: MatrixCtx }) {
         <Empty>No data available — need at least 3 geographies with both metrics.</Empty>
       ) : (
         <div ref={host}>
-          <LegendChips
-            label="Regions"
-            items={REGIONS.map((id, i) => ({ key: id, label: CENSUS_REGION_LABEL[id], color: ctx.theme.series[i]! }))}
-            off={sv.off}
-            onToggle={sv.toggle}
-            onHot={sv.setHot}
-          />
-          <label className="inline-flex items-center gap-1 folio-note">
-            <input type="checkbox" checked={trend} style={{ accentColor: 'var(--violet-ink)' }} onChange={(e) => setTrend(e.target.checked)} /> Trend line
-          </label>
-          <svg viewBox={`0 0 ${w} ${H}`} width={w} height={H} role="img" aria-label={`${yl} versus ${xl} by state`} style={{ display: 'block', overflow: 'visible' }} onPointerLeave={tt.hide}>
-            {sy!.ticks.map((t) => (
-              <g key={`y${t}`}>
-                <line x1={pad.l} x2={w - pad.r} y1={Y(t)} y2={Y(t)} stroke="var(--rule)" />
-                <text x={pad.l - 8} y={Y(t) + 4} textAnchor="end" className="folio-svg-micro">
-                  {ctx.fmt(ySlug, t)}
-                </text>
-              </g>
-            ))}
-            {sx!.ticks.map((t) => (
-              <text key={`x${t}`} x={X(t)} y={H - pad.b + 16} textAnchor="middle" className="folio-svg-micro">
-                {ctx.fmt(xSlug, t)}
-              </text>
-            ))}
-            <line x1={pad.l} x2={w - pad.r} y1={H - pad.b} y2={H - pad.b} stroke="var(--ink)" />
-            <line x1={pad.l} x2={pad.l} y1={pad.t} y2={H - pad.b} stroke="var(--ink)" />
-            <text x={(w + pad.l) / 2} y={H - 6} textAnchor="middle" className="folio-svg-micro">
-              {xl}
-            </text>
-            <text transform={`translate(12 ${(H - pad.b) / 2}) rotate(-90)`} textAnchor="middle" className="folio-svg-micro">
-              {yl}
-            </text>
-            {fit && (
-              <line
-                x1={X(Math.min(...vis.map((p) => p.x)))}
-                x2={X(Math.max(...vis.map((p) => p.x)))}
-                y1={Y(fit.slope * Math.min(...vis.map((p) => p.x)) + fit.intercept)}
-                y2={Y(fit.slope * Math.max(...vis.map((p) => p.x)) + fit.intercept)}
-                stroke="var(--ink)"
-                strokeWidth={1.5}
-                strokeDasharray="5 4"
-                style={{ opacity: trend ? 1 : 0, transition: 'opacity 180ms var(--ease-std)', pointerEvents: 'none' }}
+          <ChartFrame
+            title={`${yl} versus ${xl} in ${vis.length} places`}
+            legendFirst
+            legend={<>
+              <LegendChips
+                label="Regions"
+                items={REGIONS.map((id, i) => ({ key: id, label: CENSUS_REGION_LABEL[id], color: ctx.theme.series[i]! }))}
+                off={sv.off}
+                onToggle={sv.toggle}
+                onHot={sv.setHot}
               />
-            )}
-            {pts.map((p) => {
-              const ri = REGIONS.indexOf((p.r.region ?? '') as CensusRegionId)
-              const on = sv.on(p.r.region ?? '')
-              const info = { cat: p.r.name, val: `${ctx.fmt(xSlug, p.x)} / ${ctx.fmt(ySlug, p.y)}`, sub: `${xl} / ${yl}${p.r.region ? ` · ${CENSUS_REGION_LABEL[p.r.region]}` : ''}` }
-              return (
-                <Link key={p.r.fips} to={ctx.mapHref} tabIndex={on ? 0 : -1} aria-hidden={!on} aria-label={`${p.r.name}: ${info.val}`} style={{ pointerEvents: on ? 'auto' : 'none' }}>
-                  <circle
-                    className="folio-pop"
-                    cx={X(p.x)}
-                    cy={Y(p.y)}
-                    r={5}
-                    fill={ri >= 0 ? ctx.theme.series[ri] : 'var(--ink-3)'}
-                    stroke="var(--ink)"
-                    strokeWidth={0.75}
-                    style={{
-                      ...delayVar(rowDelayMs(order.get(p.r.fips) ?? 0, pts.length, 12, 500)),
-                      opacity: on ? (hot && hot !== p.r.region ? 0.2 : 0.9) : 0,
-                      transition: 'opacity var(--d-3) var(--ease-std)',
-                    }}
-                    {...tt.bind(info)}
-                  />
-                </Link>
-              )
-            })}
-          </svg>
+              <label className="inline-flex items-center gap-1 folio-note">
+                <input type="checkbox" checked={trend} style={{ accentColor: 'var(--violet-ink)' }} onChange={(e) => setTrend(e.target.checked)} /> Dashed trend line
+              </label>
+            </>}
+          >
+            <svg viewBox={`0 0 ${w} ${H}`} width={w} height={H} role="img" aria-label={`${yl} versus ${xl} by state`} style={{ display: 'block', overflow: 'visible' }} onPointerLeave={tt.hide}>
+              {sy!.ticks.map((t) => (
+                <g key={`y${t}`}>
+                  <line x1={pad.l} x2={w - pad.r} y1={Y(t)} y2={Y(t)} stroke="var(--rule)" />
+                  <text x={pad.l - 8} y={Y(t) + 4} textAnchor="end" className="folio-svg-micro">
+                    {ctx.fmt(ySlug, t)}
+                  </text>
+                </g>
+              ))}
+              {sx!.ticks.map((t) => (
+                <text key={`x${t}`} x={X(t)} y={H - pad.b + 16} textAnchor="middle" className="folio-svg-micro">
+                  {ctx.fmt(xSlug, t)}
+                </text>
+              ))}
+              <line x1={pad.l} x2={w - pad.r} y1={H - pad.b} y2={H - pad.b} stroke="var(--ink)" />
+              <line x1={pad.l} x2={pad.l} y1={pad.t} y2={H - pad.b} stroke="var(--ink)" />
+              <text x={(w + pad.l) / 2} y={H - 6} textAnchor="middle" className="folio-svg-micro">
+                {xl}
+              </text>
+              <text transform={`translate(12 ${(H - pad.b) / 2}) rotate(-90)`} textAnchor="middle" className="folio-svg-micro">
+                {yl}
+              </text>
+              {fit && (
+                <line
+                  x1={X(Math.min(...vis.map((p) => p.x)))}
+                  x2={X(Math.max(...vis.map((p) => p.x)))}
+                  y1={Y(fit.slope * Math.min(...vis.map((p) => p.x)) + fit.intercept)}
+                  y2={Y(fit.slope * Math.max(...vis.map((p) => p.x)) + fit.intercept)}
+                  stroke="var(--ink)"
+                  strokeWidth={1.5}
+                  strokeDasharray="5 4"
+                  style={{ opacity: trend ? 1 : 0, transition: 'opacity 180ms var(--ease-std)', pointerEvents: 'none' }}
+                />
+              )}
+              {pts.map((p) => {
+                const ri = REGIONS.indexOf((p.r.region ?? '') as CensusRegionId)
+                const on = sv.on(p.r.region ?? '')
+                const info = { cat: p.r.name, val: `${ctx.fmt(xSlug, p.x)} / ${ctx.fmt(ySlug, p.y)}`, sub: `${xl} / ${yl}${p.r.region ? ` · ${CENSUS_REGION_LABEL[p.r.region]}` : ''}` }
+                return (
+                  <Link key={p.r.fips} to={ctx.mapHref} tabIndex={on ? 0 : -1} aria-hidden={!on} aria-label={`${p.r.name}: ${info.val}`} style={{ pointerEvents: on ? 'auto' : 'none' }}>
+                    <circle
+                      className="folio-pop"
+                      cx={X(p.x)}
+                      cy={Y(p.y)}
+                      r={5}
+                      fill={ri >= 0 ? ctx.theme.series[ri] : 'var(--ink-3)'}
+                      stroke="var(--ink)"
+                      strokeWidth={0.75}
+                      style={{
+                        ...delayVar(rowDelayMs(order.get(p.r.fips) ?? 0, pts.length, 12, 500)),
+                        opacity: on ? (hot && hot !== p.r.region ? 0.2 : 0.9) : 0,
+                        transition: 'opacity var(--d-3) var(--ease-std)',
+                      }}
+                      {...tt.bind(info)}
+                    />
+                  </Link>
+                )
+              })}
+            </svg>
+          </ChartFrame>
           <Tooltip tip={tt.tip} />
         </div>
       )}

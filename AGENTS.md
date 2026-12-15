@@ -61,6 +61,14 @@ asked.
   python ~/projects/agile-navigator/scripts/tracker_sync.py attach --apply
   ```
 
+  In a Claude Code cloud session (owner, 2026-12-15), the `JIRA_*` settings are already environment variables and the
+  Jira key is added by the network proxy, so clone agile-navigator into a temporary folder and run the same command:
+
+  ```bash
+  git clone --depth 1 https://github.com/getcommunityone/agile-navigator /tmp/agile-navigator
+  python /tmp/agile-navigator/scripts/tracker_sync.py attach --apply
+  ```
+
   That creates the issue's Jira subtask under the story and appends a `Jira:` line to the issue body, between
   `<!-- jira-sync -->` markers (leave them alone). An issue with no `Story:` line, or one naming a story Jira doesn't
   have, goes onto the quarter's triage story ("Which new issues still need a story?") until someone moves it, so leave
@@ -100,6 +108,13 @@ Lifecycle: [Development docs hygiene](web_docs/docs/development/development-docs
 - **Branch:** `<type>/<issue>-<slug>`, for example `fix/71-ct-county-map`. The type is a Conventional Commit type
   (`feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `perf`, `ci`, `build`, `revert`), then the issue number, then
   a lowercase slug of at most 40 characters. Branches a tool names (`dependabot/*`, `renovate/*`) stay as they are.
+- **Remove your linked worktree after its PR merges.** Confirm the PR merged and its head matches the worktree's
+  HEAD. Check `git worktree list --porcelain` and run `git status --short --untracked-files=all --ignored` there.
+  Keep it if anyone is using it, it is locked, it has unsaved edits or unmerged work, anyone needs untracked or
+  ignored files, or the owner still has a command to run there. If unsure, leave it and ask.
+  From another checkout, run `git worktree remove "<path>"` with the linked worktree's absolute path. Never force
+  removal. If Git refuses, stop. For another session's worktree, also get confirmation from that session or the
+  owner that it is finished and safe to remove. Leave the main checkout and branches alone.
 - **Pull request:** the description says `Closes #<issue>` (or `Refs #<issue>` for one part of a larger issue), so
   merging closes it.
 - **The `PR conventions` check** (`.github/scripts/pr_conventions.py`) enforces both on every pull request opened from
