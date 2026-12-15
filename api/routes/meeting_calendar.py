@@ -20,13 +20,14 @@ answers 404: Attend is only for a meeting still to come. Design:
 from __future__ import annotations
 
 import re
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
 import asyncpg
 from core_lib.meeting_calendar import (
     MeetingCalendarEvent,
     build_ics,
+    meeting_time_zone,
     parse_meeting_time,
     state_time_zone,
 )
@@ -41,7 +42,9 @@ router = APIRouter(prefix="/api/meetings", tags=["meetings"])
 tracer = trace.get_tracer(__name__)
 
 _UPCOMING_ID = re.compile(r"^[0-9a-f]{32}$")
-_EVENT_MEETING_ID = re.compile(r"^[1-9][0-9]{0,17}$")
+_EVENT_MEETING_ID = re.compile(r"^[1-9][0-9]{0,9}$")
+#: event_meeting_id is a Postgres integer.
+_INT4_MAX = 2**31 - 1
 
 #: topic_upcoming kinds a person can attend. A deadline or a bill action has no meeting to go to.
 ATTENDABLE_KINDS = ("meeting", "hearing", "event")
@@ -56,13 +59,13 @@ UPCOMING_SQL = """
     LIMIT 1
 """
 
+# event_date / meeting_date are text: the date is parsed and checked in Python (``_as_date``), never cast in SQL,
+# where a malformed value would raise.
 EVENT_MEETING_SQL = """
     SELECT event_meeting_id, body_name, jurisdiction_name, state_code,
            COALESCE(NULLIF(event_date, ''), NULLIF(meeting_date, '')) AS meeting_date
     FROM event_meeting
     WHERE event_meeting_id = $1
-      AND COALESCE(NULLIF(event_date, ''), NULLIF(meeting_date, '')) ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}'
-      AND left(COALESCE(NULLIF(event_date, ''), NULLIF(meeting_date, '')), 10)::date >= current_date
     LIMIT 1
 """
 
@@ -92,16 +95,23 @@ def _as_date(value: Any) -> date | None:
         return None
 
 
+def _is_upcoming(day: date | None) -> bool:
+    """On or after today, where today is the date in the westernmost US zone (UTC-10), so a meeting later today in
+    Hawaii still counts."""
+    today = (datetime.now(timezone.utc) - timedelta(hours=10)).date()
+    return day is not None and day >= today
+
+
 def event_from_upcoming(row: Any) -> MeetingCalendarEvent | None:
     meeting_date = _as_date(row["item_date"])
-    if meeting_date is None:
+    if not _is_upcoming(meeting_date):
         return None
     return MeetingCalendarEvent(
         meeting_id=row["topic_upcoming_id"],
         meeting_date=meeting_date,
         title=_summary(row["body_name"], row["title"], row["jurisdiction_name"]),
         start_time=parse_meeting_time(row["item_time"]),
-        time_zone=state_time_zone(row["state_code"]),
+        time_zone=meeting_time_zone(row["item_time"], row["state_code"]),
         location=(row["location"] or "").strip() or None,
         source_url=(row["source_url"] or "").strip() or None,
     )
@@ -109,7 +119,7 @@ def event_from_upcoming(row: Any) -> MeetingCalendarEvent | None:
 
 def event_from_event_meeting(row: Any) -> MeetingCalendarEvent | None:
     meeting_date = _as_date(row["meeting_date"])
-    if meeting_date is None:
+    if not _is_upcoming(meeting_date):
         return None
     return MeetingCalendarEvent(
         meeting_id=str(row["event_meeting_id"]),
@@ -151,7 +161,10 @@ async def meeting_calendar(
     ),
 ) -> Response:
     """The meeting as an ``.ics`` file, for "Add to calendar"."""
-    if not (_UPCOMING_ID.match(meeting_id) or _EVENT_MEETING_ID.match(meeting_id)):
+    is_event_meeting = (
+        bool(_EVENT_MEETING_ID.match(meeting_id)) and int(meeting_id) <= _INT4_MAX
+    )
+    if not (_UPCOMING_ID.match(meeting_id) or is_event_meeting):
         raise HTTPException(
             status_code=400,
             detail="meeting_id must be a topic_upcoming_id or an event_meeting_id",

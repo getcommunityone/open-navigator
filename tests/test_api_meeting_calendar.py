@@ -136,9 +136,37 @@ def test_unknown_past_or_unpublished_is_404(monkeypatch) -> None:
     )
 
 
+def test_zone_named_in_the_notice_wins(monkeypatch) -> None:
+    body = _get(
+        monkeypatch,
+        _Conn(_upcoming(item_time="6:00 PM ET")),
+        f"/api/meetings/{UID}/calendar.ics",
+    ).text
+    assert "DTSTART;TZID=America/New_York:20270112T180000" in body
+
+
+def test_past_or_malformed_event_meeting_date_is_404(monkeypatch) -> None:
+    for d in ("2020-01-01", "2026-13-45", "", None):
+        row = {
+            "event_meeting_id": 7,
+            "body_name": "Council",
+            "jurisdiction_name": "Mobile",
+            "state_code": "AL",
+            "meeting_date": d,
+        }
+        assert (
+            _get(monkeypatch, _Conn(row), "/api/meetings/7/calendar.ics").status_code
+            == 404
+        )
+
+
 def test_bad_id_is_400(monkeypatch) -> None:
     assert (
         _get(monkeypatch, _Conn(), "/api/meetings/not-an-id/calendar.ics").status_code
         == 400
     )
     assert _get(monkeypatch, _Conn(), "/api/meetings/0/calendar.ics").status_code == 400
+    assert (
+        _get(monkeypatch, _Conn(), "/api/meetings/99999999999/calendar.ics").status_code
+        == 400
+    )

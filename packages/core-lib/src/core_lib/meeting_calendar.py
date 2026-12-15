@@ -85,7 +85,20 @@ STATE_TIME_ZONES: dict[str, str] = {
 _TIME_12H = re.compile(
     r"^\s*(\d{1,2})(?:[:.](\d{2}))?\s*([ap])\.?\s*m\.?(?=$|[^a-z])", re.IGNORECASE
 )
-_TIME_24H = re.compile(r"^\s*(\d{1,2}):(\d{2})(?::\d{2})?(?=$|[^\d])")
+_TIME_24H = re.compile(r"^\s*(\d{2}):(\d{2})(?::\d{2})?(?=$|[^\d])")
+#: A US zone named after the time ("6:00 PM CST", "7 p.m. Eastern"). The notice's own zone wins over the state's.
+_ZONE_SUFFIX = re.compile(
+    r"\b(E[SD]?T|C[SD]?T|M[SD]?T|P[SD]?T|AK[SD]T|HST|Eastern|Central|Mountain|Pacific|Alaska|Hawaii)\b",
+    re.IGNORECASE,
+)
+_ZONE_NAMES = {
+    "E": "America/New_York",
+    "C": "America/Chicago",
+    "M": "America/Denver",
+    "P": "America/Los_Angeles",
+    "AK": "America/Anchorage",
+    "H": "Pacific/Honolulu",
+}
 _NOON = re.compile(r"^\s*noon\b", re.IGNORECASE)
 
 
@@ -97,8 +110,10 @@ def state_time_zone(state_code: str | None) -> str | None:
 def parse_meeting_time(text: str | None) -> time | None:
     """The start time a meeting notice wrote ("6:00 PM", "6 p.m.", "18:30", "noon"), or None when it isn't one.
 
-    Anything we can't read as one clear start time ("TBD", "after the work session", a range we can't split) is None,
-    and the meeting becomes an all-day entry: never a guessed time.
+    Anything we can't read as one clear start time is None, and the meeting becomes an all-day entry, never a guessed
+    time: "TBD", a phrase, a bare "7:00" with no am/pm (a council meeting at 7:00 is almost always 7 PM, but we don't
+    guess), and a range whose start has no am/pm of its own ("6:00 to 8:00 PM"). A 24-hour time is read only in its
+    unambiguous form: two-digit hour, as "18:30" or "09:00".
     """
     if not text:
         return None
@@ -114,10 +129,38 @@ def parse_meeting_time(text: str | None) -> time | None:
     m = _TIME_24H.match(text)
     if m:
         hour, minute = int(m.group(1)), int(m.group(2))
-        if hour > 23 or minute > 59:
-            return None
+        if (
+            hour > 23
+            or minute > 59
+            or 1 <= hour <= 12
+            and not m.group(1).startswith("0")
+        ):
+            return None  # "10:00" or "12:00" could be either half of the day
         return time(hour, minute)
     return None
+
+
+def time_zone_hint(text: str | None, state_code: str | None = None) -> str | None:
+    """The IANA zone a notice names after its time ("6:00 PM CST" -> America/Chicago), or None when it names none.
+
+    Mountain time in Arizona is America/Phoenix (no daylight saving).
+    """
+    m = _ZONE_SUFFIX.search(text or "")
+    if not m:
+        return None
+    word = m.group(1).upper()
+    key = {"ALASKA": "AK", "HAWAII": "H"}.get(word) or (
+        "AK" if word.startswith("AK") else word[0]
+    )
+    zone = _ZONE_NAMES.get(key)
+    if zone == "America/Denver" and (state_code or "").upper() == "AZ":
+        return "America/Phoenix"
+    return zone
+
+
+def meeting_time_zone(time_text: str | None, state_code: str | None) -> str | None:
+    """The zone for a meeting: the one its notice names, else the state's when the state is wholly in one zone."""
+    return time_zone_hint(time_text, state_code) or state_time_zone(state_code)
 
 
 @dataclass(frozen=True)
@@ -170,6 +213,7 @@ def _escape(text: str) -> str:
         .replace(";", "\\;")
         .replace(",", "\\,")
         .replace("\r\n", "\\n")
+        .replace("\r", "\\n")
         .replace("\n", "\\n")
     )
 
@@ -293,7 +337,7 @@ def build_ics(event: MeetingCalendarEvent, *, now: datetime | None = None) -> st
     if description:
         lines.append(f"DESCRIPTION:{_escape(description)}")
     if event.source_url:
-        lines.append(f"URL:{event.source_url}")
+        lines.append("URL:" + re.sub(r"[\r\n]", "", event.source_url))
     lines += ["END:VEVENT", "END:VCALENDAR"]
     return "\r\n".join(_fold(line) for line in lines) + "\r\n"
 

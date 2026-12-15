@@ -77,13 +77,14 @@ Tests: time zones (including a date across a DST change), the all-day fallback, 
   topic page or card) or an `event_meeting_id` (digits: a meeting page; those have a date but no time or venue, so they
   are all-day). A meeting that has already happened, a deadline or bill action (nothing to attend), or an unknown id
   answers 404.
-- **Which time zone.** No served column holds a place's time zone, so it comes from the state, and only for a state
-  wholly in one zone. In a state split across zones (AK, AZ for the Navajo Nation, FL, ID, IN, KS, KY, MI, NE, NV, ND,
+- **Which time zone.** A zone the notice writes after its time ("6:00 PM CST", "7 p.m. Eastern") wins. Otherwise,
+  since no served column holds a place's time zone, it comes from the state, and only for a state wholly in one zone. In a state split across zones (AK, AZ for the Navajo Nation, FL, ID, IN, KS, KY, MI, NE, NV, ND,
   OR, SD, TN, TX) the start is written as floating local time: calendars show it at the clock time the notice gave,
   which is right for anyone who lives there, and nothing is shifted to a guessed zone. With a zone, the file carries a
   `VTIMEZONE` built from the zone's real changes that year, as RFC 5545 requires.
-- **Which times are read.** Only a clear start time (`6:00 PM`, `6 p.m.`, `18:30`, `noon`). Anything else (`TBD`, a
-  phrase) makes an all-day entry.
+- **Which times are read.** Only a clear start time (`6:00 PM`, `6 p.m.`, `18:30`, `09:00`, `noon`). Anything else
+  makes an all-day entry: `TBD`, a phrase, a bare `7:00` or `10:00` with no am/pm, or a range whose start has no am/pm
+  of its own (`6:00 to 8:00 PM`).
 
 ## Conversion events
 

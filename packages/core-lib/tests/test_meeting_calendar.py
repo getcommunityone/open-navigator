@@ -11,9 +11,11 @@ from core_lib.meeting_calendar import (
     MeetingCalendarEvent,
     build_ics,
     google_calendar_url,
+    meeting_time_zone,
     outlook_calendar_url,
     parse_meeting_time,
     state_time_zone,
+    time_zone_hint,
 )
 
 NOW = datetime(2026, 12, 15, 12, 0, tzinfo=timezone.utc)
@@ -56,6 +58,12 @@ def _event(**kw) -> MeetingCalendarEvent:
         ("13:00 pm", None),
         ("25:00", None),
         ("after the work session", None),
+        ("7:00", None),
+        ("10:00", None),
+        ("12:00", None),
+        ("6:00 to 8:00 PM", None),
+        ("6 - 8 PM", None),
+        ("6:00 PM - 8:00 PM", time(18, 0)),
     ],
 )
 def test_parse_meeting_time_reads_only_a_clear_start(text, expected) -> None:
@@ -187,3 +195,24 @@ def test_long_lines_fold_at_75_octets_and_text_is_escaped() -> None:
         + chr(92) * 2
         + " é"
     )
+
+
+def test_a_zone_the_notice_names_wins_over_the_state() -> None:
+    assert time_zone_hint("6:00 PM CST") == "America/Chicago"
+    assert time_zone_hint("7 p.m. Eastern") == "America/New_York"
+    assert time_zone_hint("5:30 PM PDT") == "America/Los_Angeles"
+    assert time_zone_hint("6:00 PM MST", "AZ") == "America/Phoenix"
+    assert time_zone_hint("6:00 PM AKST") == "America/Anchorage"
+    assert time_zone_hint("6:00 PM") is None
+    # Phenix City, AL keeps Eastern time: the notice says so.
+    assert meeting_time_zone("6:00 PM ET", "AL") == "America/New_York"
+    assert meeting_time_zone("6:00 PM", "AL") == "America/Chicago"
+    assert meeting_time_zone("6:00 PM CT", "TX") == "America/Chicago"
+    assert meeting_time_zone("6:00 PM", "TX") is None
+
+
+def test_carriage_returns_cannot_split_a_line() -> None:
+    raw = build_ics(
+        _event(title="a\rb", source_url="https://example.gov/x\r\nX-EVIL:1"), now=NOW
+    )
+    assert not any(line.startswith("X-EVIL") for line in _lines(raw))
