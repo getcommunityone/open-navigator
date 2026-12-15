@@ -37,6 +37,8 @@ from loguru import logger
 #: The match bases that alert (Decision 6). Everything else is a guess or someone else's event.
 ALERT_BASES: tuple[str, ...] = ("agenda_text", "official_notice")
 FREQUENCIES: tuple[str, ...] = ("weekly", "daily")
+#: Lines one topic gets in an email; the rest are counted ("And N more on [topic]") and wait for the next email.
+MAX_ITEMS = 5
 
 # ---------------------------------------------------------------------------------------------------------- API DB
 
@@ -109,17 +111,33 @@ WHERE topic_slug = ANY($1::text[]) AND jurisdiction_id = ANY($2::text[])
   AND match_basis = ANY($3::text[]) AND item_date >= $4
 """
 
-# The basis is checked again: an item the mart now holds only as a guess no longer alerts.
+# The basis is checked again: an item the mart now holds only as a guess no longer alerts. The mart leaves
+# jurisdiction_name empty on agenda_text rows, so the government's name comes from the served jurisdictions table (the
+# one the editions read) when the row has none.
 DETAILS_SQL = """
+SELECT u.topic_upcoming_id, u.topic_slug, u.kind, u.item_date, u.item_time, u.jurisdiction_id,
+       coalesce(nullif(btrim(u.jurisdiction_name), ''), j.name) AS jurisdiction_name, u.state_code,
+       u.body_name, u.title, u.source_url, u.source_label, u.tentative
+FROM topic_upcoming u
+LEFT JOIN LATERAL (
+    SELECT coalesce(display_name, name) AS name FROM jurisdictions
+    WHERE jurisdiction_id = u.jurisdiction_id ORDER BY display_name NULLS LAST, name LIMIT 1
+) j ON true
+WHERE u.topic_upcoming_id = ANY($1::text[]) AND u.match_basis = ANY($2::text[])
+"""
+
+# The same without the names, for a serving database that has no jurisdictions table.
+DETAILS_PLAIN_SQL = """
 SELECT topic_upcoming_id, topic_slug, kind, item_date, item_time, jurisdiction_id, jurisdiction_name, state_code,
        body_name, title, source_url, source_label, tentative
 FROM topic_upcoming
 WHERE topic_upcoming_id = ANY($1::text[]) AND match_basis = ANY($2::text[])
 """
 
+# Curated topics only, as the mart and the follow keys are (curated_topics.csv query_id).
 TOPIC_NAMES_SQL = (
     "SELECT DISTINCT ON (query_id) query_id, name FROM civicsearch_topic "
-    "WHERE query_id = ANY($1::text[]) ORDER BY query_id, topic_id"
+    "WHERE query_id = ANY($1::text[]) AND source = 'curated' ORDER BY query_id, topic_id"
 )
 
 
@@ -152,8 +170,14 @@ class TopicAlerts:
     items: tuple[AlertItem, ...]
 
     @property
+    def shown(self) -> tuple[AlertItem, ...]:
+        """The items an email lists, soonest first; the rest are counted ("And N more") and wait for the next email."""
+        return self.items[:MAX_ITEMS]
+
+    @property
     def match_ids(self) -> list[int]:
-        return [i.match_id for i in self.items if i.match_id]
+        """The matches an email carries: only the items it lists."""
+        return [i.match_id for i in self.shown if i.match_id]
 
 
 @dataclass
@@ -360,7 +384,11 @@ async def load_details(serving: Any, upcoming_ids: Iterable[str]) -> dict[str, A
     try:
         rows = await serving.fetch(DETAILS_SQL, ids, list(ALERT_BASES))
     except asyncpg.UndefinedTableError:
-        return {}
+        try:
+            # No jurisdictions table: the rows' own names, and the state code where the mart has none.
+            rows = await serving.fetch(DETAILS_PLAIN_SQL, ids, list(ALERT_BASES))
+        except asyncpg.UndefinedTableError:
+            return {}
     return {r["topic_upcoming_id"]: r for r in rows}
 
 
@@ -370,8 +398,8 @@ async def load_names(serving: Any, slugs: Iterable[str]) -> dict[str, str]:
         return {}
     try:
         rows = await serving.fetch(TOPIC_NAMES_SQL, wanted)
-    except asyncpg.UndefinedTableError:
-        return {}
+    except (asyncpg.UndefinedTableError, asyncpg.UndefinedColumnError):
+        return {}  # the alert keeps the slug's words (topic_name)
     return {r["query_id"]: _one_line(r["name"]) for r in rows if _one_line(r["name"])}
 
 

@@ -110,7 +110,7 @@ class _Skip(Exception):
 
 @dataclass
 class RunCounts:
-    readers: int = 0  # readers with at least one place's weekly email on
+    readers: int = 0  # readers with a place's weekly email on, or a topic alert waiting for the Monday email
     to_send: int = 0  # readers with news who haven't had this week's email
     quiet: int = 0  # every place quiet that week: no email (Decision 9)
     already: int = 0  # this week's email already sent, or failed twice
@@ -130,7 +130,7 @@ class RunCounts:
             for n, k in sorted(self.places_per_email.items())
         )
         head = f"weekly email {week.isoformat()}"
-        common = f"{self.readers} readers with it on, {self.quiet} quiet, {self.already} already done"
+        common = f"{self.readers} readers with it on, {self.quiet} quiet, {self.already} already done"  # it: the email
         if self.alerts is not None and self.alerts.readers:
             common += f", {self.with_topics} with topic alerts"
         if dry_run:

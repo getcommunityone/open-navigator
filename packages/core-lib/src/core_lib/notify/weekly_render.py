@@ -148,7 +148,8 @@ def _text_place(place: PlaceWeek, site: str, week: date) -> list[str]:
 def _heading(lay: Layout, week: date) -> str:
     if lay.shown or lay.more:
         return f"This week in your places · {week_label(week)}"
-    return f"{SECTION_TITLE} · {week_label(week)}"
+    # Only topic alerts: those items are still to come, so the heading carries no past week's dates.
+    return SECTION_TITLE
 
 
 def text_body(

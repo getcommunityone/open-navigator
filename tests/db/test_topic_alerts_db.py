@@ -116,7 +116,7 @@ CREATE TABLE weekly_edition_item (
     from_jurisdiction_id TEXT, title TEXT, summary TEXT, source_kind TEXT, source_id TEXT, source_url TEXT,
     start_seconds INT, occurred_on DATE
 );
-CREATE TABLE civicsearch_topic (topic_id INT PRIMARY KEY, name TEXT, query_id TEXT);
+CREATE TABLE civicsearch_topic (topic_id INT PRIMARY KEY, name TEXT, query_id TEXT, source TEXT);
 CREATE TABLE topic_upcoming (
     topic_upcoming_id TEXT PRIMARY KEY, topic_id INT NOT NULL, topic_slug TEXT NOT NULL, kind TEXT NOT NULL,
     match_basis TEXT NOT NULL, item_date DATE NOT NULL, item_time TEXT, jurisdiction_id TEXT, jurisdiction_name TEXT,
@@ -133,10 +133,14 @@ INSERT INTO weekly_edition VALUES
 INSERT INTO weekly_edition_item VALUES
     ('d1', 'test_place_a', '2026-12-07', 'decisions', 1, 'test_place_a', 'Council approves the test budget',
      NULL, 'decision', 'dec-1', 'https://video.example.test/1', NULL, '2026-12-08');
-INSERT INTO civicsearch_topic VALUES (100001, 'Data centers', 'data-centers'), (100002, 'Housing', 'housing');
+-- A CivicSearch theme with the same slug and a lower id must not name the alert.
+INSERT INTO civicsearch_topic VALUES
+    (1, 'THEME NAME', 'data-centers', 'civicsearch'),
+    (100001, 'Data centers', 'data-centers', 'curated'),
+    (100002, 'Housing', 'housing', 'curated');
 INSERT INTO topic_upcoming VALUES
     ('u-agenda', 100001, 'data-centers', 'meeting', 'agenda_text', '2026-12-16', '6:00 PM', 'test_place_a',
-     'Testville', 'AL', 'Test City Council', 'Regular meeting', 'https://agenda.example.test/1', 'Agenda',
+     NULL, 'AL', 'Test City Council', 'Regular meeting', 'https://agenda.example.test/1', 'Agenda',
      'AGENDA PASSAGE about a <mark>data center</mark>', false),
     ('u-notice', 100001, 'data-centers', 'hearing', 'official_notice', '2026-12-18', NULL, 'test_place_a',
      'Testville', 'AL', NULL, 'Public hearing on the test rezoning', 'https://notice.example.test/1', 'Official notice',
@@ -147,13 +151,13 @@ INSERT INTO topic_upcoming VALUES
     ('u-org', 100001, 'data-centers', 'event', 'hosted_by_org', '2026-12-17', NULL, 'test_place_a',
      'Testville', 'AL', NULL, 'NONPROFIT EVENT', 'https://org.example.test/event', 'Event page', 'ORG PASSAGE', false),
     ('u-past', 100001, 'data-centers', 'meeting', 'agenda_text', '2026-12-10', NULL, 'test_place_a',
-     'Testville', 'AL', NULL, 'PAST MEETING', 'https://agenda.example.test/past', 'Agenda', 'PAST PASSAGE', false),
+     NULL, 'AL', NULL, 'PAST MEETING', 'https://agenda.example.test/past', 'Agenda', 'PAST PASSAGE', false),
     ('u-elsewhere', 100001, 'data-centers', 'meeting', 'agenda_text', '2026-12-16', NULL, 'test_place_c',
-     'Elsewhere', 'AL', NULL, 'ELSEWHERE MEETING', 'https://agenda.example.test/c', 'Agenda', 'C PASSAGE', false),
+     NULL, 'AL', NULL, 'ELSEWHERE MEETING', 'https://agenda.example.test/c', 'Agenda', 'C PASSAGE', false),
     ('u-housing', 100002, 'housing', 'meeting', 'agenda_text', '2026-12-16', NULL, 'test_place_a',
-     'Testville', 'AL', NULL, 'HOUSING MEETING', 'https://agenda.example.test/h', 'Agenda', 'H PASSAGE', false),
+     NULL, 'AL', NULL, 'HOUSING MEETING', 'https://agenda.example.test/h', 'Agenda', 'H PASSAGE', false),
     ('u-quiet', 100001, 'data-centers', 'meeting', 'agenda_text', '2026-12-17', NULL, 'test_place_q',
-     'Quietville', 'AL', 'Quietville Commission', NULL, 'https://agenda.example.test/q', 'Agenda', 'Q PASSAGE', false);
+     NULL, 'AL', 'Quietville Commission', NULL, 'https://agenda.example.test/q', 'Agenda', 'Q PASSAGE', false);
 """
 
 
@@ -337,7 +341,7 @@ def test_the_daily_email_goes_to_daily_readers_once(dbs, caplog):
         "Public hearing on the test rezoning (18 December 2026 (date tentative))"
         in text
     )
-    for absent in GUESSES + PASSAGES + ("<mark>",):
+    for absent in GUESSES + PASSAGES + ("<mark>", "THEME NAME"):
         assert absent not in text and absent not in body
     assert (
         "Stop alerts for Data centers: https://site.example.test/unsubscribe?token="
@@ -496,3 +500,38 @@ def test_without_topic_upcoming_the_weekly_email_still_goes(dbs, caplog):
     assert counts.alerts is not None and counts.alerts.unavailable
     assert "YOUR TOPICS THIS WEEK" not in _text(_by_to(fake)["reader-1@example.test"])
     assert "topic_upcoming not found" in caplog.text
+
+
+def test_items_past_the_fifth_wait_for_the_next_email(dbs):
+    """A topic shows 5 lines then "And N more"; only the listed items are marked, so the rest go in the next email."""
+    rows = ", ".join(
+        f"('u-more-{n}', 100001, 'data-centers', 'meeting', 'agenda_text', '2026-12-2{n}', NULL, 'test_place_a', "
+        f"NULL, 'AL', NULL, 'MORE MEETING {n}', 'https://agenda.example.test/more-{n}', 'Agenda', 'P', false)"
+        for n in range(5)
+    )
+    asyncio.run(_run(dbs[1], f"INSERT INTO topic_upcoming VALUES {rows}"))
+    fake = FakeTransport()
+    first = _daily(dbs, send_mode=True, transport=fake, only_user=2)
+    text = _text(fake.sent[0])
+    assert (
+        first.sent == 1
+        and fake.sent[0]["Subject"] == "Coming up on Data centers: 7 new items"
+    )
+    assert (
+        "And 2 more on Data centers: https://site.example.test/stories/data-centers"
+        in text
+    )
+    assert "MORE MEETING 3" not in text and "MORE MEETING 4" not in text
+    marked = [r for r in _matches(dbs[0]) if r[0] == 2]
+    assert sum(1 for r in marked if r[2] == "alert_daily") == 5
+    assert {r[1] for r in marked if r[2] is None} == {"u-more-3", "u-more-4"}
+    second = _daily(
+        dbs, day=TODAY + timedelta(days=1), send_mode=True, transport=fake, only_user=2
+    )
+    assert second.sent == 1
+    text2 = _text(fake.sent[1])
+    assert (
+        "MORE MEETING 3" in text2
+        and "MORE MEETING 4" in text2
+        and "Regular meeting" not in text2
+    )

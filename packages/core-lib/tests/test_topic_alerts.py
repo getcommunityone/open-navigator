@@ -86,6 +86,8 @@ def test_an_alert_line_is_copied_from_the_row() -> None:
         "Test City Council",
         None,
     )
+    # No government name on the row and none found: the state code alone, never a made-up name.
+    assert alert_item(7, _row(jurisdiction_name=None)).where == "AL"
     # Neither: what the link is.
     assert alert_item(7, _row(title=" ", body_name=None)).title == "Agenda"
 

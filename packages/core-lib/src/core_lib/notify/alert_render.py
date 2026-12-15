@@ -1,7 +1,8 @@
 """Topic alerts in an email (#3578): the "Your topics this week" section of the weekly email, and the daily alert email.
 
 Design: ``web_docs/docs/development/weekly-email-and-alerts-design.md`` (Decisions 5, 6 and 8). Each topic gets a
-heading (its name) and up to ``MAX_ITEMS`` lines, soonest first, then "And N more" linked to the topic's story page.
+heading (its name) and up to ``MAX_ITEMS`` lines, soonest first, then "And N more" linked to the topic's story page;
+those others are not marked as sent, so the next email lists them while they are still to come.
 Each line is copied from the item: the government (and board), its title, its date and time as the source wrote them,
 and the link to the agenda or notice. Nothing here writes text about a topic or a place.
 
@@ -23,9 +24,8 @@ from core_lib.email import (
     unsubscribe_page_url,
 )
 from core_lib.notify.render_common import INK, LINK, MUTED, SETTINGS_PATH, day_label
-from core_lib.notify.topic_alerts import AlertItem, TopicAlerts
+from core_lib.notify.topic_alerts import MAX_ITEMS, AlertItem, TopicAlerts
 
-MAX_ITEMS = 5
 SECTION_TITLE = "Your topics this week"
 DAILY_TITLE = "Coming up on your topics"
 
@@ -80,7 +80,7 @@ def topics_text(
     out = [title.upper(), ""] if title else []
     for topic in topics:
         out.append(topic.name)
-        for item in topic.items[:MAX_ITEMS]:
+        for item in topic.shown:
             out += [f"- {_who(item)}: {item.title} ({_when(item)})", f"  {item.url}"]
         more = len(topic.items) - MAX_ITEMS
         if more > 0:
@@ -119,7 +119,7 @@ def topics_html(
             f'<h3 style="margin:12px 0 4px;font-size:14px;color:{INK}">{html.escape(topic.name)}</h3>'
         )
         parts.append('<ul style="margin:0;padding-left:18px;font-size:14px">')
-        parts += [_html_item(i) for i in topic.items[:MAX_ITEMS]]
+        parts += [_html_item(i) for i in topic.shown]
         parts.append("</ul>")
         more = len(topic.items) - MAX_ITEMS
         if more > 0:

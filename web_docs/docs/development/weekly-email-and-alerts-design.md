@@ -140,7 +140,8 @@ Both run on GitHub Actions (free), never on paid compute.
 - `python -m core_lib.notify.alerts`: records new `alert_match` rows since the last run, then sends the daily alert
   emails for readers who chose daily. Same dry-run default.
 - Workflow: a second job in `.github/workflows/weekly-edition.yml`, after the editions are published. It is started by
-  hand with dry run on until the owner approves the Monday schedule, the same rule as the editions.
+  hand with dry run on until the owner approves the Monday schedule, the same rule as the editions. As built, the daily
+  alerts job has its own workflow, `.github/workflows/topic-alerts.yml` (see "As built (#3578)").
 
 ## Privacy
 
@@ -253,12 +254,15 @@ Both run on GitHub Actions (free), never on paid compute.
   `topic_alert` when the server says it changed. Stopping all email in Settings fires `unsubscribe` with `all_email`.
 - **"Your topics this week"** in the Monday email (`alert_render.py`, `weekly_render.py`). For readers who keep alerts
   weekly: their matches no email has carried yet, still dated today or later, grouped by topic, up to 5 lines a topic
-  soonest first, then "And N more on [topic]" linked to its story page. Each line is the government (and board), the
+  soonest first, then "And N more on [topic]" linked to its story page. Only the listed lines are marked as sent; the
+  others go in the next email while they are still to come. Each line is the government (and board), the
   item's title as the source wrote it (else the board, else what the link is), its date and time, "(date tentative)"
   when the source says so, and the link to the agenda or notice. No matched passage, no AI text. Each topic has its own
   stop link ("Stop alerts for [topic]", the same words the unsubscribe page uses). A week with a topic alert is not a
   quiet week (Decision 9): a reader whose places were all quiet, or whose places' weekly email is off, still gets the
-  email, with the subject "Your topics this week: [topic]". A send run of the weekly job records new matches first, so
+  email, with the subject "Your topics this week: [topic]" and no past week's dates in its heading. The mart leaves
+  `jurisdiction_name` empty on `agenda_text` rows, so the government's name comes from the served `jurisdictions`
+  table; topic names come from `civicsearch_topic` (curated rows), else the slug's words. A send run of the weekly job records new matches first, so
   it never depends on the daily job having run.
 - **Daily alerts** (`python -m core_lib.notify.alerts`). Records new matches, then sends one email to each reader who
   chose daily and has a match no email has carried yet ("Coming up on [topic] in [place]", or "Coming up on your topics:
