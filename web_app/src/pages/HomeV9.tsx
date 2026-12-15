@@ -130,8 +130,8 @@ html { scroll-behavior: smooth; }
 /* #2679: the tiles' eyebrow and line at 14px, like the rest of the hero column. */
 .v9 .home-outcome-eyebrow { font-size: 14px; }
 .v9 .home-outcome-line { font-size: 14px; }
-/* #2702: the card's "What happens next · Alabama" label at 14px (it was 12px), wrapping in balanced lines. */
-.v9 .home-kpi-whose { font-size: 14px; text-wrap: balance; }
+/* #2702, #2697: the card's "What happens next · Alabama" label at 14px in near-black, wrapping in balanced lines. */
+.v9 .home-kpi-whose { font-size: 14px; color: #1c1917; text-wrap: balance; }
 /* #2712: the national page's rows hold four-digit counts ("2,232"), so the number column is wide enough for them. */
 .v9 .home-kpi-num { flex-basis: 3.8rem; }
 /* #2635: the map's colour key at a readable size (ChartFrame draws it at 11px). */
