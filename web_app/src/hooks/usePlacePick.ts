@@ -1,5 +1,6 @@
 import { useCallback } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { queryFormLocation } from '../utils/storyPath'
 import { useLocation as useLocationContext, type LocationData } from '../contexts/LocationContext'
 import { placePickRemounts, searchAfterPick } from '../utils/headerPlace'
 import { markPlacePicked } from './useStickyPlace'
@@ -22,14 +23,16 @@ export function usePlacePick(): (loc: LocationData) => void {
       setLocation(loc)
       // #2426: entries from before this pick keep the picked place when reached with Back.
       markPlacePicked()
-      const before = new URLSearchParams(routerLocation.search)
-      const next = searchAfterPick(routerLocation.pathname, before, loc)
+      // A story's path URL (/stories/guns/alabama, #2216) reads as ?state=; StoryRoute moves the picked ?state= into the path.
+      const here = queryFormLocation(routerLocation.pathname, routerLocation.search)
+      const before = here.search
+      const next = searchAfterPick(here.pathname, before, loc)
       if (next.toString() !== before.toString()) {
         const qs = next.toString()
-        const home = !placePickRemounts(routerLocation.pathname)
+        const home = !placePickRemounts(here.pathname)
         // Off home, the navigation carries a pick marker; Layout remounts the page once this URL has committed
         // (never before it), and only when the scope in the address actually changed. Home stays mounted (#1511).
-        navigate(`${routerLocation.pathname}${qs ? `?${qs}` : ''}${routerLocation.hash}`, {
+        navigate(`${here.pathname}${qs ? `?${qs}` : ''}${routerLocation.hash}`, {
           replace: routerLocation.pathname === '/',
           state: home ? routerLocation.state : { [PLACE_PICK_STATE]: Date.now() },
         })

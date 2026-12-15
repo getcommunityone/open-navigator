@@ -75,6 +75,20 @@ REGISTRY_STORIES: dict[str, dict[str, str]] = STORY_COPY.get("stories", {})
 TOPIC_COPY: dict[str, dict[str, str]] = STORY_COPY.get("topics", {})
 # The one state-name map the server and the app share (web_app/src/data/seo/states.json): 50 states + DC.
 STATE_NAMES: dict[str, str] = _load_json("states.json")
+
+
+def state_slug(code: str) -> str:
+    """``"NY"`` -> ``"new-york"``: the state segment of a story's path URL (#2216), the app's ``stateSlug``."""
+    return re.sub(r"\s+", "-", STATE_NAMES[code].strip().lower())
+
+
+# "new-york" -> "NY", for the path URL /stories/<slug>/<state-slug> (#2216).
+STATE_CODE_BY_SLUG: dict[str, str] = {state_slug(c): c for c in STATE_NAMES}
+
+
+def story_state_url(story_url: str, state_code: str) -> str:
+    """``https://…/stories/guns/new-york``: a story's state page, the canonical form since #2216."""
+    return f"{story_url}/{state_slug(state_code)}"
 # Real detail routes (decisions, meetings, committees…): indexable. Meetings, committees, decisions and bills are
 # listed in their own sitemaps (api.seo_detail).
 INDEXABLE_PREFIXES: list[str] = ROUTES_DATA.get("indexablePrefixes", [])
@@ -330,9 +344,10 @@ def route_meta(
                 robots="noindex, nofollow",
             )
 
-    m = re.fullmatch(r"/stories/([^/]+)", p)
+    m = re.fullmatch(r"/stories/([^/]+)(?:/([^/]+))?", p)
     if m:
         slug = m.group(1)
+        path_state = m.group(2)
         catalog = stories if stories is not None else fallback_stories()
         story = catalog.get(slug)
         if story is None and stories is None and TOPIC_COPY.get(slug, {}).get("title"):
@@ -346,16 +361,25 @@ def route_meta(
                 f"{base}{p}",
                 robots=robots,
             )
-        # Only a real state (states.json) is a scope; anything else is ignored rather than named in the title.
-        state_code = (_first(query, "state") or "").upper() or None
-        if state_code not in STATE_NAMES:
-            state_code = None
         story_url = f"{base}/stories/{quote(slug)}"
-        state_url = (
-            f"{story_url}?{urlencode({'state': state_code})}"
-            if state_code
-            else story_url
-        )
+        # The state is the path segment (/stories/guns/new-york, #2216), else ?state=XX (still served; its canonical is
+        # the path URL). Only a real state (states.json) is a scope; anything else is ignored rather than named.
+        if path_state is not None:
+            state_code = STATE_CODE_BY_SLUG.get(path_state.lower())
+            if state_code is None:
+                # Not a state: the app shows the story without a scope, so it is not a page of its own.
+                return RouteMeta(
+                    page_title(story_page_title(story.title)),
+                    story.lede,
+                    story_url,
+                    robots="noindex, follow",
+                    og_type="article",
+                )
+        else:
+            state_code = (_first(query, "state") or "").upper() or None
+            if state_code not in STATE_NAMES:
+                state_code = None
+        state_url = story_state_url(story_url, state_code) if state_code else story_url
         label = STATE_NAMES.get(state_code) if state_code else None
         # A state with no meetings for this story is a real filter (the page says so) but a thin page: keep it out
         # of the index and point its canonical at the story. Only when the catalog loaded; never on a guess.
@@ -625,7 +649,7 @@ def sitemap_urls(
     stories: Mapping[str, Story] | None, static_lastmod: date | None = None
 ) -> list[SitemapUrl]:
     """Every indexable URL: the public routes flagged ``sitemap`` in routes.json, every live story, and each story's
-    state pages (``/stories/<slug>?state=XX``, the app's own scope pattern) for states with enough meetings.
+    state pages (``/stories/<slug>/<state-slug>``, #2216) for states with enough meetings.
 
     ``static_lastmod`` is the date the built app was deployed (index.html's mtime); a story's lastmod is the date of
     its newest linked meeting. A date that isn't known is left out."""
@@ -647,7 +671,7 @@ def sitemap_urls(
             if st.meetings >= SITEMAP_STATE_MIN_MEETINGS:
                 urls.append(
                     SitemapUrl(
-                        f"{story_url}?{urlencode({'state': code})}",
+                        story_state_url(story_url, code),
                         st.last_meeting,
                         "weekly",
                         "0.6",

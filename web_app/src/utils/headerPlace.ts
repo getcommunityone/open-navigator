@@ -116,7 +116,8 @@ export function placePickRemounts(pathname: string): boolean {
  * Null when there is nothing to reset.
  */
 /** A story (`/stories/:id`) walks its screens by `?screen=`; a new place starts it on its first one (#1450). */
-const isStoryPath = (pathname: string) => /^\/stories\/[^/]+\/?$/.test(pathname)
+// A story page in either form: /stories/guns or /stories/guns/alabama (#2216).
+const isStoryPath = (pathname: string) => /^\/stories\/[^/]+(\/[^/]+)?\/?$/.test(pathname)
 
 export function searchForNational(pathname: string, search: URLSearchParams, hasTown: boolean): URLSearchParams | null {
   const next = new URLSearchParams(search)

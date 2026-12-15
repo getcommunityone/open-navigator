@@ -34,12 +34,22 @@ describe('routeMeta (#1430)', () => {
     expect(routeMeta('/stories/data-centers').title).toBe('Data centers — Data story | CommunityOne')
   })
 
-  it('a state-scoped story keeps only ?state in its canonical and names the state', () => {
+  it('a state-scoped story (?state=) names the state, canonical to the path URL (#2216)', () => {
     const m = routeMeta('/stories/guns', '?state=al&screen=overview')
     expect(m.title).toBe('Gun control in Alabama — Data story | CommunityOne')
-    expect(m.canonical).toBe(`${BASE}/stories/guns?state=AL`)
+    expect(m.canonical).toBe(`${BASE}/stories/guns/alabama`)
     expect(m.description).toMatch(/^Alabama: /)
-    expect(m.breadcrumbs[m.breadcrumbs.length - 1]).toEqual({ name: 'Alabama', url: `${BASE}/stories/guns?state=AL` })
+    expect(m.breadcrumbs[m.breadcrumbs.length - 1]).toEqual({ name: 'Alabama', url: `${BASE}/stories/guns/alabama` })
+  })
+
+  it('the path URL has the same meta as ?state= (#2216)', () => {
+    const path = routeMeta('/stories/guns/new-york')
+    const query = routeMeta('/stories/guns', '?state=NY')
+    expect(path.title).toBe('Gun control in New York — Data story | CommunityOne')
+    expect(path).toEqual(query)
+    expect(path.canonical).toBe(`${BASE}/stories/guns/new-york`)
+    // A path segment that isn't a state names no state.
+    expect(routeMeta('/stories/guns/atlantis').title).toBe('Gun control — Data story | CommunityOne')
   })
 
   it('ignores a malformed or unknown state', () => {
