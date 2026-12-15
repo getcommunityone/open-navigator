@@ -2,11 +2,9 @@
 # databricks_workspace variable. Resources land in the provider's default
 # subscription (ARM_SUBSCRIPTION_ID = opennav-prod).
 #
-# CURRENTLY INACTIVE (variable defaults to null). The live workspace
-# dbw-opennav-prod-eastus-001 was created in the portal on the 14-day TRIAL sku and
-# is managed MANUALLY for now — same pattern as the subscription itself. To let
-# Terraform manage it, set databricks_workspace in subscriptions.auto.tfvars and
-# import the existing resources (see README), ideally after upgrading off trial.
+# ACTIVE since #3604: the live Premium workspace dbw-opennav-prod-eastus-001 (made in the portal in
+# June 2026) is set in subscriptions.auto.tfvars and imported (imports.tf). Its apps and jobs are
+# Databricks bundles under apps/*/databricks.yml, deployed by `make deploy-bundles`.
 
 resource "azurerm_resource_group" "databricks" {
   count    = var.databricks_workspace == null ? 0 : 1

@@ -28,3 +28,16 @@ output "databricks_workspace_url" {
   description = "Databricks workspace URL, if managed by Terraform."
   value       = length(azurerm_databricks_workspace.this) == 0 ? null : "https://${azurerm_databricks_workspace.this[0].workspace_url}"
 }
+
+output "services" {
+  description = "The launch services (#3570), from the services module."
+  value = {
+    resource_group_name                      = module.services.resource_group_name
+    storage_account_name                     = module.services.storage_account_name
+    key_vault_name                           = module.services.key_vault_name
+    communication_service_name               = module.services.communication_service_name
+    email_azure_managed_from_domain          = module.services.email_azure_managed_from_domain
+    email_custom_domain_verification_records = module.services.email_custom_domain_verification_records
+    container_app_environment_id             = module.services.container_app_environment_id
+  }
+}

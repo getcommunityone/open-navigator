@@ -6,8 +6,21 @@ description: The Azure storage, email, Key Vault and Container Apps base that Te
 # Azure services for launch
 
 Issue: [#3570](https://github.com/getcommunityone/open-navigator/issues/3570). Terraform:
-`infra/azure/services/`. Subscription: `opennav-prod`. Resource group: `rg-opennav-services-prod-eastus-001`
+`infra/azure/services/`, a module of the one root `infra/azure` since
+[#3604](https://github.com/getcommunityone/open-navigator/issues/3604). Subscription: `opennav-prod`. Resource group: `rg-opennav-services-prod-eastus-001`
 (East US).
+
+## Deploy everything
+
+One Terraform root, `infra/azure`, holds the budget, the Databricks workspace and these services. From the
+repository root, signed in with `az login` (and `databricks auth login -p opennav-prod` for the bundles):
+
+```bash
+make deploy-infra-plan   # what Terraform would change
+make deploy-all          # Terraform apply, then the Databricks bundles in BUNDLES
+```
+
+Details: `infra/azure/README.md`.
 
 ## What exists and why
 

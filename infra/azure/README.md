@@ -1,3 +1,32 @@
+# Azure infrastructure (Terraform)
+
+## Deploy everything (#3604)
+
+This folder is the **one Terraform root** for all Azure infrastructure:
+
+| What | Where |
+| --- | --- |
+| Monthly budget alert ($400) | `budget.tf` |
+| Subscriptions (none today) | `subscriptions.tf` |
+| Databricks workspace `dbw-opennav-prod-eastus-001` (Premium, made in the portal, imported) | `databricks.tf`, `imports.tf` |
+| Launch services: storage, Key Vault, email, logs, Container Apps env | `services.tf` -> `services/` |
+
+The Databricks apps and jobs are bundles under `apps/*/databricks.yml`. From the repository root:
+
+```bash
+az login                         # your own account; no keys in files
+databricks auth login -p opennav-prod --host https://adb-7405608833986267.7.azuredatabricks.net
+make deploy-infra-plan           # what Terraform would change
+make deploy-all                  # Terraform apply, then each bundle in BUNDLES
+```
+
+`BUNDLES` defaults to `agent-analysis-sync`, the bundle in use today. Name others to deploy them too, for example
+`make deploy-bundles BUNDLES="agent-analysis-sync lakebase-serving-sync"`. `lakebase-serving-sync` is the old
+Neon-to-Lakebase sync, `open-navigator-web` still points at Neon (production runs on Hugging Face), and
+`rag-chat-app` is a demo, so none of them deploy by default. State is local (`terraform.tfstate`, gitignored).
+
+The rest of this page covers the subscriptions part.
+
 # Azure subscriptions (Terraform)
 
 Creates and names Azure subscriptions data-driven from a single map, following the

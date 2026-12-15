@@ -53,3 +53,13 @@ subscription_budget = {
 #   no_public_ip                = true
 #   managed_resource_group_name = "databricks-rg-dbw-opennav-prod-eastus-001-ncht62dsp66ds"
 # }
+
+# The live Premium workspace, imported into this state (#3604; import blocks in imports.tf).
+databricks_workspace = {
+  name                        = "dbw-opennav-prod-eastus-001"
+  resource_group_name         = "rg-opennav-prod-eastus-001"
+  location                    = "eastus"
+  sku                         = "premium"
+  no_public_ip                = true
+  managed_resource_group_name = "databricks-rg-dbw-opennav-prod-eastus-001-ncht62dsp66ds"
+}
