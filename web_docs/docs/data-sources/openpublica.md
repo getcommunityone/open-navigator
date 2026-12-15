@@ -185,6 +185,11 @@ it matched exactly in 87.5% of 1,083 meetings. `gold.meeting_date_review` (not s
 opening states a different date: 170 on the first build, 19 of them confirmed by the weekday said. Nothing changes
 `event_meeting` automatically; a person checks the list.
 
+`int_event_meeting__spoken_date`, which reads those openings from our own transcripts, is incremental (#2276): a
+nightly build reads only transcripts landed or replaced since the last build, on `bronze_event_youtube_transcript`'s
+`last_updated`, instead of all of them (486 seconds for 24,533 transcripts on 2026-12-07). A replaced transcript that no
+longer states a date loses its old row. `dbt run --full-refresh -s int_event_meeting__spoken_date` rebuilds it whole.
+
 ## Rules we keep
 
 - **Fair use.** Requests identify as `open-navigator` and run at most one per second (the CLI refuses a faster setting).
