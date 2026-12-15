@@ -2080,6 +2080,14 @@ def _batch_summary(done: Sequence[dict[str, Any]], free_requests: int) -> dict[s
     }
 
 
+PASS2_PRICE_TIER_TOKENS = 100_000
+"""The Claude price tier a Pass 2 prompt must stay under; ``run_analyze`` sends nothing above it (#3443)."""
+PASS2_TOKENS_PER_SECOND_LOW = 6
+"""The lowest Pass 2 prompt rate seen, in tokens per second of meeting (Athens: 45k for 124 min is 6.05; Huntsville:
+103,882 for 213 min is 8.1). ``run_batch`` sets a meeting aside before transcribing only when even this rate puts its
+prompt over the tier (over about 277 minutes), so a meeting that might fit is never skipped on a guess (#3409)."""
+
+
 def run_batch(ns: argparse.Namespace) -> int:
     """Run transcribe, compare and analyze for each meeting in a JSON list, stopping before the total passes the cap.
 
@@ -2189,6 +2197,16 @@ def run_batch(ns: argparse.Namespace) -> int:
             out_path.write_text(json.dumps(done, indent=1))
             continue
         secs = m["minutes"] * 60
+        if secs * PASS2_TOKENS_PER_SECOND_LOW > PASS2_PRICE_TIER_TOKENS:
+            # even at the lowest prompt rate seen, Pass 2 would refuse it: spend nothing transcribing it (#3409)
+            logger.warning(
+                "{} {} {}: {:g} minutes is over the Pass 2 price tier even at {} prompt tokens a second; set aside "
+                "before transcribing",
+                m["video_id"], m["place"], m["date"], m["minutes"], PASS2_TOKENS_PER_SECOND_LOW,
+            )
+            done.append({**m, "status": "analyze_over_tier", "over_tier_estimated": True, "cost_usd": 0.0})
+            out_path.write_text(json.dumps(done, indent=1))
+            continue
         tps = AUDIO_TOKENS_PER_SECOND if m.get("media_url") else VIDEO_TOKENS_PER_SECOND
         gem = (
             secs * tps * p["audio_input_usd_per_1m"] / 1e6
@@ -2710,7 +2728,7 @@ def run_analyze(ns: argparse.Namespace) -> int:
             model=ns.model,
             system=system,
             user_text=user_text,
-            max_prompt_tokens=100_000,
+            max_prompt_tokens=PASS2_PRICE_TIER_TOKENS,
         )
     except ClaudePromptTooLongError as err:
         logger.error("Not sent: {}", getattr(err, "message", err))
@@ -3077,7 +3095,7 @@ def run_analyze_batch(ns: argparse.Namespace) -> int:
             continue
         try:
             tokens = guard_prompt_length(
-                counter, model=ns.model, system=system, user_text=user_text, max_prompt_tokens=100_000
+                counter, model=ns.model, system=system, user_text=user_text, max_prompt_tokens=PASS2_PRICE_TIER_TOKENS
             )
         except (ClaudePromptTooLongError, ClaudeCountTokensError, anthropic.APIError) as err:
             logger.error("{}: not sent: {}", v["video_id"], getattr(err, "message", err))

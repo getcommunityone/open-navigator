@@ -18,7 +18,7 @@ import subprocess
 import sys
 import threading
 from collections.abc import Awaitable, Callable, Iterable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, TypeVar
 
@@ -33,7 +33,9 @@ if str(_REPO_ROOT) not in sys.path:
 
 from scrapers.youtube.discover_progress import (
     ensure_channel_checked_column,
+    ensure_site_checked_column,
     stamp_channel_checked,
+    stamp_site_checked,
 )
 from scrapers.youtube.vpn_guard import (
     VpnRequiredError,
@@ -122,9 +124,12 @@ def missing_jurisdictions_sql(
     ``jurisdiction_id``) or a channel id/url on its scraped bronze row, which is
     the same "done" the dashboard counts. Ids are ``<slug>_<geoid>``; the old
     ``LIKE 'county_%'`` filter matched nothing, so every county was re-searched
-    every run. Jurisdictions tried within ``recheck_after_days`` are skipped, and the
-    rest come never-checked first, then oldest check, so a run that stops resumes
-    where it left off instead of restarting at the top of the alphabet.
+    every run. Jurisdictions whose site check and YouTube search both finished within
+    ``recheck_after_days`` (``channel_checked_at``) are skipped, and the rest come
+    never-checked first, then oldest check, so a run that stops resumes where it left
+    off instead of restarting at the top of the alphabet. A fresh ``site_checked_at``
+    does not drop the place: the website fetch is skipped later and the search stays
+    queued (#3693).
 
     ``launch`` (#3563): ``"only"`` keeps the launch set (counties and cities of 10,000+), ``"exclude"`` keeps the
     rest, ``None`` keeps both.
@@ -146,7 +151,8 @@ def missing_jurisdictions_sql(
             COALESCE(w.website_url, '') AS website_url,
             COALESCE(s.payload->'youtube_channels', '[]'::jsonb) AS scraped_youtube_channels,
             s.homepage_url AS scraped_homepage_url,
-            s.discovered_at
+            s.discovered_at,
+            s.site_checked_at
         FROM intermediate.int_jurisdictions j
         LEFT JOIN LATERAL (
             SELECT iw.website_url
@@ -223,8 +229,9 @@ def fetch_missing_jurisdictions(
         params["jids"] = list(data_center_jids)
 
     with psycopg2.connect(database_url) as conn:
-        # channel_checked_at is added by the progress writer; make sure it exists before we filter on it.
+        # Progress columns are added by the writer; make sure they exist before we filter and read them.
         ensure_channel_checked_column(conn)
+        ensure_site_checked_column(conn)
         with conn.cursor() as cur:
             cur.execute(sql, params)
             rows = cur.fetchall()
@@ -240,6 +247,7 @@ def fetch_missing_jurisdictions(
             "scraped_youtube_channels": r[4] or [],
             "scraped_homepage_url": r[5] or "",
             "scraped_discovered_at": r[6].isoformat() if r[6] else "",
+            "site_checked_at": r[7],
         }
         for r in rows
     ]
@@ -369,6 +377,40 @@ def choose_scraped_channel(
     return {}
 
 
+def _as_utc(value: Any) -> datetime | None:
+    if isinstance(value, datetime):
+        checked = value
+    elif isinstance(value, str):
+        text = value.strip()
+        if not text:
+            return None
+        if text.endswith("Z"):
+            text = text[:-1] + "+00:00"
+        try:
+            checked = datetime.fromisoformat(text)
+        except ValueError:
+            return None
+    else:
+        return None
+    if checked.tzinfo is None:
+        checked = checked.replace(tzinfo=UTC)
+    return checked.astimezone(UTC)
+
+
+def site_check_is_fresh(value: Any, recheck_after_days: int, *, now: datetime | None = None) -> bool:
+    """True when a website check is still inside the recheck window (#3693)."""
+    days = max(0, int(recheck_after_days))
+    if days <= 0 or value in (None, ""):
+        return False
+    checked = _as_utc(value)
+    if checked is None:
+        return False
+    moment = _as_utc(now) if now is not None else datetime.now(UTC)
+    if moment is None:
+        return False
+    return checked >= moment - timedelta(days=days)
+
+
 async def _run_with_vpn_wait(
     what: str,
     work: Callable[[], Awaitable[_T]],
@@ -395,17 +437,31 @@ async def discover_channels(
     *,
     skip_homepage_scrape: bool = False,
     on_checked: Callable[[dict[str, Any]], Any] | None = None,
+    on_site_checked: Callable[[dict[str, Any]], Any] | None = None,
+    recheck_after_days: int = DEFAULT_RECHECK_AFTER_DAYS,
 ) -> list[dict[str, Any]]:
-    """Search each jurisdiction for its channel. ``on_checked(row)`` runs after each jurisdiction, found or not (#770)."""
+    """Search each jurisdiction for its channel.
+
+    ``on_checked(row)`` runs when the site check and the YouTube search are both done (#770).
+    ``on_site_checked(row)`` runs when the website check finishes, including when the search
+    is skipped (#3693). A fresh ``site_checked_at`` skips the website fetch and still queues
+    the search.
+    """
     out: list[dict[str, Any]] = []
 
-    def report_checked(row: dict[str, Any]) -> None:
-        if on_checked is None:
+    def _report(callback: Callable[[dict[str, Any]], Any] | None, row: dict[str, Any]) -> None:
+        if callback is None:
             return
         try:
-            on_checked(row)
+            callback(row)
         except Exception as exc:  # noqa: BLE001 - progress bookkeeping never stops discovery
             logger.warning("Discover progress not recorded for {}: {}", row.get("geoid"), exc)
+
+    def report_checked(row: dict[str, Any]) -> None:
+        _report(on_checked, row)
+
+    def report_site_checked(row: dict[str, Any]) -> None:
+        _report(on_site_checked, row)
 
     def title_fallback(channel: dict[str, Any]) -> str:
         title = str(channel.get("channel_title") or "").strip()
@@ -548,17 +604,30 @@ async def discover_channels(
                     logger.info("Progress: {}/{}", idx, total)
                 continue
 
+            reuse_site = bool(website) and site_check_is_fresh(
+                row.get("site_checked_at"), recheck_after_days
+            )
+            if reuse_site:
+                logger.info(
+                    "Website already checked for {}; skipping the fetch and searching YouTube",
+                    county_name,
+                )
             skipped_before = int(getattr(discovery, "api_calls_skipped", 0) or 0)
+            site_finished = False
             try:
                 channels = await _run_with_vpn_wait(
                     f"discover {county_name}, {state_code}",
-                    lambda cn=county_name, ws=website, muni=is_municipality: discovery.discover_channels(
-                        city_name=cn if muni else None,
-                        county_name=None if muni else cn,
-                        state_code=state_code,
-                        homepage_url=ws,
+                    lambda cn=county_name, ws=website, muni=is_municipality, skip_site=reuse_site: (
+                        discovery.discover_channels(
+                            city_name=cn if muni else None,
+                            county_name=None if muni else cn,
+                            state_code=state_code,
+                            homepage_url=ws,
+                            skip_website_scrape=skip_site,
+                        )
                     ),
                 )
+                site_finished = bool(website) and not reuse_site
             except Exception as exc:
                 logger.warning("Discovery failed for {}: {}", county_name, exc)
                 channels = []
@@ -594,11 +663,17 @@ async def discover_channels(
                     "scraped_discovered_at": row.get("scraped_discovered_at", "") or "",
                 }
             )
+            if site_finished:
+                report_site_checked(row)
             quota_skipped = int(getattr(discovery, "api_calls_skipped", 0) or 0) > skipped_before
             if quota_skipped and not top:
-                # Every API key was out of quota: this place was not really searched, so leave it unstamped
-                # and the next run (after the reset) tries it again instead of waiting out the recheck (#3563).
-                logger.warning("Not marking {} as checked: its YouTube API search was skipped (quota)", county_name)
+                # Every API key was out of quota: the search did not run, so leave channel_checked_at unset
+                # and the next run (after the reset) tries the search again (#3563). The website check, when
+                # it finished, is already on site_checked_at so the restart skips that fetch (#3693).
+                logger.warning(
+                    "Not marking {} as channel-checked: its YouTube API search was skipped (quota)",
+                    county_name,
+                )
             else:
                 report_checked(row)
             if idx % 10 == 0 or idx == total:
@@ -741,6 +816,15 @@ def discover_one_state(
                 entity=str(row.get("entity") or "counties"),
             )
 
+    def on_site_checked(row: dict[str, Any]) -> None:
+        if progress_conn is not None:
+            stamp_site_checked(
+                progress_conn,
+                state_code=state_code,
+                geoid=str(row.get("geoid") or ""),
+                entity=str(row.get("entity") or "counties"),
+            )
+
     try:
         results = asyncio.run(
             discover_channels(
@@ -748,6 +832,8 @@ def discover_one_state(
                 state_code,
                 skip_homepage_scrape=skip_homepage_scrape,
                 on_checked=on_checked,
+                on_site_checked=on_site_checked,
+                recheck_after_days=recheck_after_days,
             )
         )
     finally:

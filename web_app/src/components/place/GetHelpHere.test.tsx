@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import { GetHelpView } from './GetHelpHere'
-import { streetOnly } from '../../api/homelessResources'
+import { faithLabel, streetOnly } from '../../api/homelessResources'
 import { helpPopupHtml } from '../../lib/helpPopup'
 import { DEFAULT_HELP_TAG, fetchHelpResources, helpParams, parseHelpTag, pinnable, type HelpResource } from '../../api/homelessResources'
 
@@ -28,6 +28,25 @@ describe('Get help here (#2314)', () => {
     expect(html).toContain('HUD Open Data')
     expect(html).toContain('Matched: Shelter')
     expect(html).toContain('data-help-pins="1"')
+  })
+
+  it('shows a neutral faith-based label next to the name, and nothing when unknown (#2319)', () => {
+    const html = view({
+      available: true,
+      total: 3,
+      items: [
+        row({ resource_id: 'a', name: 'Downtown Shelter' }),
+        row({ resource_id: 'b', name: 'Catholic Charities Shelter', is_faith_based: true, faith_affiliation: 'Catholic Charities' }),
+        row({ resource_id: 'c', name: 'First Church Pantry', is_faith_based: true, faith_affiliation: null }),
+      ],
+      note: null,
+    })
+    expect(html).toContain('Faith-based (Catholic Charities)')
+    expect(html.match(/data-help-faith/g)).toHaveLength(2)
+    // The order is the API's: never ranked by the flag.
+    expect(html.indexOf('Downtown Shelter')).toBeLessThan(html.indexOf('Catholic Charities Shelter'))
+    expect(faithLabel({ is_faith_based: null, faith_affiliation: null })).toBeNull()
+    expect(faithLabel({ is_faith_based: true, faith_affiliation: null })).toBe('Faith-based')
   })
 
   it('names the place and the active tag in the title', () => {
