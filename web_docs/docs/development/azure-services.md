@@ -114,13 +114,22 @@ dig +short CNAME selector2-azurecomm-prod-net._domainkey.communityone.com @ns33.
 dig +short TXT _dmarc.communityone.com @ns33.domaincontrol.com
 ```
 
-### Verify the domain in Azure
+### Verify the domain in Azure (automated, #3641)
 
-Azure portal → **Email Communication Service** `ecs-opennav-prod-eastus-001` → **Provision domains** →
-`communityone.com` → **Verify** for Domain, SPF, DKIM and DKIM2. Each turns to "Verified". Then the custom domain is
-linked to the Communication Service (a Terraform change: a second
-`azurerm_communication_service_email_domain_association` for `communityone.com`, added after verification because
-Azure refuses to link an unverified domain).
+Terraform presses Verify itself: `azapi_resource_action.verify_custom_domain` starts the check for Domain, SPF, DKIM
+and DKIM2 when the owner applies. It passes only once the GoDaddy records above resolve, so add them first.
+
+1. The owner applies the infrastructure (AGENTS.md "Cloud infrastructure": agents plan, the owner applies). That
+   starts verification and creates the SMTP app `app-opennav-email-smtp-prod-001`.
+2. Check: Azure portal → **Email Communication Service** `ecs-opennav-prod-eastus-001` → **Provision domains** →
+   `communityone.com` shows "Verified" for all four. If one failed because DNS wasn't there yet, press **Verify** on it
+   in the portal.
+3. Set `custom_email_domain_verified = true` (root variable, for example in a `*.auto.tfvars`) and apply again. That
+   links the domain to the Communication Service and adds the sender `support@communityone.com` ("CommunityOne
+   Navigator"). Azure refuses to link an unverified domain, which is why it waits.
+4. In Entra ID → **App registrations** → `app-opennav-email-smtp-prod-001` → **Certificates & secrets**, make a client
+   secret. Put it in Key Vault `kv-opennav-prod-eus-001` and the repository secret `SMTP_PASSWORD`. `SMTP_USER` is the
+   output `services.email_smtp_username`. The secret never goes in Terraform state.
 
 ### Google Workspace DKIM (separate, recommended)
 

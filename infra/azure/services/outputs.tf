@@ -8,3 +8,9 @@ output "email_custom_domain_verification_records" {
   value       = azurerm_email_communication_service_domain.custom.verification_records
 }
 output "container_app_environment_id" { value = azurerm_container_app_environment.main.id }
+output "email_sender_address" { value = "support@${var.custom_email_domain}" }
+output "email_smtp_client_id" { value = azuread_application.email_smtp.client_id }
+output "email_smtp_username" {
+  description = "SMTP_USER for core_lib.email: [ACS resource].[Entra app client id].[tenant id]."
+  value       = "${azurerm_communication_service.main.name}.${azuread_application.email_smtp.client_id}.${data.azurerm_client_config.current.tenant_id}"
+}

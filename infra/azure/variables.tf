@@ -106,3 +106,9 @@ variable "databricks_workspace" {
     error_message = "databricks_workspace.sku must be standard, premium, or trial."
   }
 }
+
+variable "custom_email_domain_verified" {
+  description = "Passed to the services module: true once communityone.com shows Verified for Domain, SPF, DKIM and DKIM2 (#3576)."
+  type        = bool
+  default     = false
+}
