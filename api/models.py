@@ -152,6 +152,9 @@ class SocialFollow(Base):
               unique=True, postgresql_where=text('target_uid IS NULL')),
         Index('uq_social_follow_uid', 'follower_id', 'target_type', 'target_uid',
               unique=True, postgresql_where=text('target_uid IS NOT NULL')),
+        # Migration 119 (#3576): the weekly job reads the places and topics each reader has on.
+        Index('idx_social_follows_notify_on', 'follower_id', 'target_type',
+              postgresql_where=text('notify')),
         # Migration 119 (#3576): only a place or a topic can have email on.
         CheckConstraint("notify = false OR target_type IN ('place', 'topic')",
                         name="ck_social_follows_notify_target"),

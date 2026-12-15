@@ -14,6 +14,7 @@ Routes (prefix ``/api/unsubscribe``), public:
   Scope ``place``/``topic`` sets ``social_follows.notify = false`` on that follow; scope ``all`` sets
   ``user_email_pref.all_off_at``. A stop that changes something is recorded in ``email_unsubscribe_event``.
 * A bad or altered token: 400, "This link isn't valid; sign in to change your email settings".
+* A database error: 503, with only the error's class name logged (its text quotes the user id and target).
 
 Every answer, the 400 included, sends ``Cache-Control: no-store``, and the route is not on the response cache allowlist
 (``tests/test_response_cache_allowlist_3540.py`` lists ``/api/unsubscribe`` as never). Answers are built here rather
@@ -36,7 +37,7 @@ from fastapi.responses import JSONResponse
 from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from api.database import get_db
@@ -49,6 +50,9 @@ tracer = trace.get_tracer(__name__)
 NO_STORE = {"Cache-Control": "no-store"}
 INVALID_LINK = "This link isn't valid; sign in to change your email settings"
 NOT_SET_UP = "Unsubscribe links aren't set up on this server yet."
+UNAVAILABLE = (
+    "We couldn't change your email settings just now. Please try again in a minute."
+)
 MAX_BODY = 8192
 Via = Literal["link", "one_click"]
 
@@ -88,6 +92,14 @@ def _claim(token: str | None) -> UnsubscribeClaim | JSONResponse:
         logger.info("unsubscribe: link not valid")
         return _answer(400, {"detail": INVALID_LINK})
     return claim
+
+
+def _db_failed(db: Session, exc: SQLAlchemyError) -> JSONResponse:
+    """A database error as a 503 with only its class name logged: its text quotes the bound parameters (the user id
+    and the target), which must never reach a log or a span."""
+    db.rollback()
+    logger.warning("unsubscribe: database error {}", type(exc).__name__)
+    return _answer(503, {"detail": UNAVAILABLE})
 
 
 def _what(db: Session, claim: UnsubscribeClaim) -> tuple[str | None, str]:
@@ -210,8 +222,14 @@ async def describe(token: str | None = Query(None), db: Session = Depends(get_db
         return claim
     with tracer.start_as_current_span("unsubscribe.describe") as span:
         span.set_attribute("unsubscribe.scope", claim.scope)
-        label, what = _what(db, claim)
-        stopped = _is_stopped(db, claim)
+        try:
+            label, what = _what(db, claim)
+            stopped = _is_stopped(db, claim)
+        except (
+            SQLAlchemyError
+        ) as exc:  # caught inside the span, so its text isn't recorded there either
+            span.set_attribute("unsubscribe.error", type(exc).__name__)
+            return _db_failed(db, exc)
     body = UnsubscribeAnswer(
         scope=claim.scope,
         target_id=claim.target,
@@ -236,8 +254,14 @@ async def unsubscribe(
     with tracer.start_as_current_span("unsubscribe.stop") as span:
         span.set_attribute("unsubscribe.scope", claim.scope)
         span.set_attribute("unsubscribe.via", via)
-        changed = _stop(db, claim, via)
-        label, what = _what(db, claim)
+        try:
+            changed = _stop(db, claim, via)
+            label, what = _what(db, claim)
+        except (
+            SQLAlchemyError
+        ) as exc:  # caught inside the span, so its text isn't recorded there either
+            span.set_attribute("unsubscribe.error", type(exc).__name__)
+            return _db_failed(db, exc)
     logger.info(
         "unsubscribe: {} via {} ({})",
         claim.scope,

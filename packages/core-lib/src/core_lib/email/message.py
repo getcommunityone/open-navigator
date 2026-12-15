@@ -26,6 +26,9 @@ from core_lib.email.settings import EmailSettings
 
 STOP_ALL_LABEL = "Stop all email from Open Navigator"
 ONE_CLICK_POST = "List-Unsubscribe=One-Click"
+# RFC 5322's line limit. With the default 78, Python can't fold the long List-Unsubscribe URL and writes it as RFC 2047
+# encoded words, which mail apps don't read as a URI, so one-click unsubscribe would never show.
+_POLICY = SMTP.clone(max_line_length=998)
 _ADDRESS = re.compile(r"^[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+$")
 
 
@@ -169,7 +172,7 @@ def _with_footer_html(body: str, footer: str) -> str:
 def build_mime(message: OutgoingEmail, settings: EmailSettings) -> EmailMessage:
     """The MIME message, with the required headers and footer, or ``EmailRefused`` when a part is missing."""
     _check(message, settings)
-    mime = EmailMessage(policy=SMTP)
+    mime = EmailMessage(policy=_POLICY)
     mime["From"] = settings.sender
     mime["To"] = message.to
     mime["Reply-To"] = settings.reply_to_header
@@ -181,8 +184,14 @@ def build_mime(message: OutgoingEmail, settings: EmailSettings) -> EmailMessage:
     for name, value in message.extra_headers.items():
         _no_newline(name, value)
         mime[name] = value
-    mime.set_content(message.text.rstrip("\n") + "\n" + footer_text(message, settings))
+    # Quoted-printable keeps both parts 7-bit (the footer has a "·"), so any SMTP server takes them unchanged.
+    mime.set_content(
+        message.text.rstrip("\n") + "\n" + footer_text(message, settings),
+        cte="quoted-printable",
+    )
     mime.add_alternative(
-        _with_footer_html(message.html, footer_html(message, settings)), subtype="html"
+        _with_footer_html(message.html, footer_html(message, settings)),
+        subtype="html",
+        cte="quoted-printable",
     )
     return mime

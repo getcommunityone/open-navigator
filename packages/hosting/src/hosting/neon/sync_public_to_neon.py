@@ -117,6 +117,9 @@ RUNTIME_OWNED = frozenset(
         "email_send",
         "alert_match",
         "email_unsubscribe_event",
+        # views over those personal tables (no identities in them, but they can't be restored without their tables)
+        "follow_daily_count",
+        "email_subscription_daily_count",
     }
 )
 

@@ -15,7 +15,8 @@
 --       Readers with email on, by kind (weekly_email | topic_alert) and the UTC day it was turned on. No user ids, no
 --       targets, no addresses. Readers who stopped all email are left out. Grain: one row per (kind, on_date).
 --       social_follows.created_at is a UTC timestamp without a zone (stored by the API), so notify_changed_at is
---       turned to UTC too before taking the date.
+--       turned to UTC too before taking the date. A reader who turned on two places on different days counts on both
+--       days, so a sum over days counts turn-ons, not readers.
 --
 -- No email address is copied anywhere: a job reads "user".email at send time. Every new row has a foreign key to
 -- "user" with ON DELETE CASCADE, so deleting the account deletes them all. Keys: every table has a primary key;

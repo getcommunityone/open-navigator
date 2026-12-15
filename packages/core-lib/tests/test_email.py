@@ -247,3 +247,13 @@ def test_smtp_transport_uses_starttls_and_login(monkeypatch):
         "send 1",
         "quit",
     ]
+
+
+def test_list_unsubscribe_goes_out_as_a_plain_uri_on_the_wire():
+    """Mail apps read the raw header: an RFC 2047 encoded word (=?utf-8?q?...) is not a URI (review of #3629)."""
+    message = _message()
+    raw = build_mime(message, SETTINGS).as_bytes().decode("ascii")
+    headers = raw.split("\r\n\r\n", 1)[0].split("\r\n")
+    assert f"List-Unsubscribe: <{message.one_click_url}>" in headers
+    assert "List-Unsubscribe-Post: List-Unsubscribe=One-Click" in headers
+    assert "=?utf-8?" not in raw.split("\r\n\r\n", 1)[0]

@@ -300,6 +300,30 @@ async def test_logs_hold_no_address_no_token_and_no_user_id(session, caplog) -> 
     assert "test_place_al" not in caplog.text
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize("method", ["get", "post"])
+async def test_a_database_error_is_503_and_logs_no_ids(
+    session, caplog, monkeypatch, method
+) -> None:
+    from sqlalchemy.exc import OperationalError
+
+    def broken(*_args, **_kwargs):
+        raise OperationalError(
+            "SELECT ...",
+            {"follower_id_1": 1, "target_uid_1": "test_place_al"},
+            Exception("gone"),
+        )
+
+    monkeypatch.setattr(unsubscribe, "_user_exists", broken)
+    token = make_token(1, "place", "test_place_al", secret=SECRET)
+    async with _client(_app(session)) as client:
+        r = await getattr(client, method)("/api/unsubscribe", params={"token": token})
+    assert r.status_code == 503 and r.headers["cache-control"] == "no-store"
+    assert "unsubscribe: database error OperationalError" in caplog.text
+    assert "test_place_al" not in caplog.text and "follower_id" not in caplog.text
+    assert token not in caplog.text
+
+
 def test_the_access_log_filter_blanks_the_token() -> None:
     token = make_token(1, "all", None, secret=SECRET)
     record = logging.LogRecord(
