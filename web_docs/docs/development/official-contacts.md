@@ -91,5 +91,8 @@ bundler over the saved pages of the first ten Georgia counties, then compares th
 - **Re-record after a reviewed extractor change**: run
   `GA_CONTACT_RECORD=1 GA_CONTACT_CACHE_DIR=… pytest tests/test_ga_contact_scraper_regression.py -k first_10`, then
   read the golden diff in the pull request.
-- The goldens record today's output, junk names included, so any change shows up. Rosters lost since June are
-  [#3376](https://github.com/getcommunityone/open-navigator/issues/3376).
+- The goldens record today's output, junk names included, so any change shows up. Rosters lost since June
+  ([#3376](https://github.com/getcommunityone/open-navigator/issues/3376)) are read again: Appling's photo-caption
+  lineup, Berrien's image boxes (the district stays the role), Bulloch's flip-box emails, and a Banks board chair
+  on a CivicPlus directory widget. The restored Appling crawl never saved `applingcountyga.org/?page_id=1464`;
+  that page is the fixture `tests/fixtures/contact_extract/applingcountyga_commissioners.html`.
