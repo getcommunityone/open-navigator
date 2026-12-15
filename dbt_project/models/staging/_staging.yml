@@ -831,11 +831,13 @@ sources:
       # in dbt by `int_nonprofits_unified` (IRS base LEFT JOIN NCCS on EIN) from
       # the three shard sources below. Consumers ref() that model instead.
       - name: bronze_organizations_nonprofits_irs
-        description: "IRS Business Master File (BMF) nonprofit data - 1.95M organizations"
+        description: "IRS Business Master File (BMF) nonprofit data: every organization loaded, including ones no longer on the IRS list (irs_list_date)"
         columns:
           - name: id
           - name: ein
             description: "Employer Identification Number (primary key)"
+          - name: irs_list_date
+            description: "Date of the newest IRS list the organization appeared in (ingestion.irs.bmf_refresh, #3789). Null: only the load before dated lists had it."
           - name: name
           - name: city
           - name: state_code
