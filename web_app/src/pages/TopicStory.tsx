@@ -102,7 +102,7 @@ import { useTopicUpcoming } from '../hooks/useTopicUpcoming'
 import { upcomingHeadline } from '../utils/topicUpcoming'
 import OutcomesChain from '../components/stance/OutcomesChain'
 import { useTopicOutcomes } from '../hooks/useTopicOutcomes'
-import { outcomesHeadline } from '../utils/topicOutcomes'
+import { outcomesHeadline, type ChainMeetings } from '../utils/topicOutcomes'
 import { actionLabels, shadeStates, STATUS_LABEL, yearSpan } from '../utils/topicPolicy'
 import '../styles/folio.css'
 import '../styles/stance.css'
@@ -111,6 +111,7 @@ import '../styles/topic-story.css'
 import { HOUSE_STYLE } from '../utils/houseTheme'
 import ScreenBoxes from '../components/stance/ScreenBoxes'
 import UpcomingBoxes from '../components/stance/UpcomingBoxes'
+import FollowTargetButton from '../components/FollowTargetButton'
 import { actionsBoxes, billsBoxes, decidedBoxes, nonprofitsBoxes, recapBoxes, saidBoxes } from '../utils/screenBoxes'
 
 // Lazy: the panel pulls in leaflet, which needs `window` at import and is only wanted on the Conferences screen.
@@ -621,6 +622,10 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
               {lead.subhead && <p className="stance-title-subhead">{lead.subhead}</p>}
               {lead.lede && <p className="stance-title-subhead topic-story-lede">{lead.lede}</p>}
               {!captionQ.isPending && !COUNTED_FROM.test(basis ?? '') && basis != null && <p className="stance-note">{COUNTED_LINE}</p>}
+              {/* #3578: follow the topic for alerts when it is on an agenda in a place the reader follows. */}
+              <div className="mt-3">
+                <FollowTargetButton targetType="topic" targetId={def.slug} name={def.subject} showCount={false} compact />
+              </div>
             </div>
           ),
           right: (
@@ -733,8 +738,20 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
         }
       case 'outcomes': {
         const w = actionLabels(def.slug)
+        // #2644: the Meetings figure is the caption facts' count, the same one as the map.
+        const chainMeetings: ChainMeetings | undefined = captionQ.isPending
+          ? undefined
+          : captionQ.isError
+            ? { status: 'error' }
+            : { status: 'ready', count: captionQ.data?.meetings ?? null }
+        const headline =
+          captionQ.isPending || outcomes.isPending
+            ? 'Loading outcomes…'
+            : outcomes.isError
+              ? 'The outcomes could not be loaded right now.'
+              : outcomesHeadline(outcomes.data, topicWord, label, chainMeetings)
         return {
-          headline: loadingOr(outcomes, 'outcomes', () => outcomesHeadline(outcomes.data, topicWord, label)),
+          headline,
           context:
             'From the meetings where it came up to what the public said, what local bodies did, the state bills and what is next. Tap a step to see its records.',
           right: (
@@ -746,6 +763,8 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
               subject={subject}
               actionWords={{ advanced: w.advanced, blocked: w.blocked }}
               dataCenterStory={false}
+              meetingsPending={captionQ.isPending}
+              countedMeetings={chainMeetings}
               onOpenScreen={(id) => {
                 const i = screens.findIndex((x) => x.id === id)
                 if (i >= 0) goTo(i)

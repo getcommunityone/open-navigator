@@ -97,6 +97,16 @@ When a source's words don't map without guessing, `status` stays null and `statu
 - The same number in the same government from both sources is one item, with both meetings as actions.
 - Unnumbered mentions ("an ordinance amending chapter 5") aren't items: there's nothing to tell two of them apart. Each
   build reports how many were left out.
+- A plural list is one item per number ("Ordinances 4343 and 4344"). A suffix on the number stays (`2026-04.13-7B`).
+  A short letter-and-digit code (`SR1`, `R1`) is not an item unless the text says "No." or "Number", because those
+  codes repeat every meeting and collapse unrelated items. Titles drop markdown, a break onto the next bullet, and a
+  `)` glued to the number.
+- Second reading stays pending, except where `local_legislation_final_reading` says it is the final adoption and the
+  text is an adoption on that reading. The first row is New Jersey ordinances (N.J.S.A. 40:49-2: the ordinance is
+  read a second time at the public hearing and may then be passed). A city row wins over the state row. Blank
+  `jurisdiction_id` means the whole state; blank `item_type` means ordinances and resolutions.
+- The same state, name, type and number from both sources is one item when exactly one of them knows the
+  `jurisdiction_id`. Two different ids for the same name stay apart.
 
 ## Counts
 
@@ -158,3 +168,37 @@ status.
 6. The Legislation tab and the place list.
 
 Steps 4 to 6 get their own issues when they start.
+
+## Legislation tab on /search (2026-12-15, #2894)
+
+The **Legislation** tab on `/search?tab=legislation` browses `legislative_item` through `/api/legislation` with
+dependent Type and Subtype dropdowns.
+
+### How it works
+
+- The tab is always visible in the sidebar and horizontal tab bar; it does not need keyword-search results to appear.
+- **Type** (`?type=`) selects the `item_type` (Bills, Resolutions, Ordinances, Ballot measures).  Options come from
+  `/api/legislation/facets`, each showing its count.
+- **Subtype** (`?subtype=`) selects the `item_subtype`.  It only appears when the chosen type has more than one
+  subtype.  Changing the type resets the subtype.
+- **State and city** are shared with the rest of the search page (`?state=&city=`).  When set, facet counts and
+  results reflect only that place.
+- The tab label (`tabLabel('legislation', …)`) names the active scope: "Joint resolution in Alabama", "Ordinances
+  in Tuscaloosa, Alabama", or "Legislation" when nothing is selected.
+- Pagination: 20 items per page; `?page=` resets on every filter change.
+
+### Files
+
+| Path | Role |
+|---|---|
+| `web_app/src/api/legislation.ts` | Types (`LegislationItem`, `LegislationFacets`), fetch helpers, `legislationScopeLabel` |
+| `web_app/src/api/legislation.test.ts` | Unit tests for `legislationScopeLabel` |
+| `web_app/src/pages/UnifiedSearch.tsx` | Tab definition, queries, `LegislationCard`, rendering |
+| `web_app/src/pages/UnifiedSearch.legislation.test.tsx` | Vitest: dependent filter + scope-label rule |
+
+### URL contract
+
+`/search?tab=legislation[&type=bill][&subtype=bill][&state=AL][&city=Birmingham]`
+
+The `type` and `subtype` params only apply to the Legislation tab; they are ignored by the other tabs.  Setting
+`type` from the Legislation tab clears `subtype` and resets `page`.

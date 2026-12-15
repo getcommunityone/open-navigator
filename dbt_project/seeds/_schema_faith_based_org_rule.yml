@@ -1,0 +1,39 @@
+version: 2
+
+seeds:
+  - name: faith_based_org_rule
+    config:
+      column_types:
+        rule_id: text
+        kind: text
+        pattern: text
+        affiliation: text
+        state_code: text
+        notes: text
+    description: >
+      Rules that flag faith-based help providers in homeless_resource (#2319), one row per rule, read by macro
+      faith_based_flag. `network` rules name an affiliation (Catholic Charities, The Salvation Army); `word` rules
+      are unambiguous words (church, parish, ministries, synagogue, mosque) with no affiliation; `exclude` rules
+      are cut out of the name before matching, to drop false positives (Church St, Falls Church, a Louisiana
+      parish). Patterns are Postgres regular expressions, matched case-insensitively. Ambiguous words such as
+      "mission" or "temple" are deliberately absent: they would need review. Known positives and false positives
+      are checked by tests/assert_faith_based_org_rule_cases.sql. This flags organizations, never a person's religion.
+    columns:
+      - name: rule_id
+        description: Primary key, prefixed by kind (net_, word_, ex_).
+        data_tests: [unique, not_null]
+      - name: kind
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['network', 'word', 'exclude']
+      - name: pattern
+        description: Postgres regular expression (case-insensitive; \m and \M are word boundaries).
+        data_tests: [not_null]
+      - name: affiliation
+        description: The stated affiliation a network rule sets; null for word and exclude rules.
+      - name: state_code
+        description: Two-letter state the rule applies to; null for every state.
+      - name: notes
+        description: Why the rule exists.

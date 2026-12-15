@@ -39,6 +39,7 @@ TOPICS: tuple[tuple[str, int], ...] = (
     ("traffic-safety", 100010),
     ("access-to-health-care", 100144),
     ("jobs-and-workforce", 100145),
+    ("entertainment", 100146),
 )
 
 #: Paths every home page load reads, whatever the topic (from ``logs/api.log``, 2026-12-14).

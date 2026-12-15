@@ -50,19 +50,27 @@ WITH domain_type_map AS (
 ),
 
 -- Normalized place name for GSA ↔ Census ``int_jurisdictions`` matching (see macro).
+-- #3671: every name-match leg (GSA, USCM, league, compact hint) reads ``name_norm`` / ``name_compact``
+-- from here, so the 6-regex macro runs once per jurisdiction, not once per (source row, place) pair.
+-- Referenced several times, so Postgres materializes it without an explicit hint.
 jurisdictions_name_normalized AS (
     SELECT
-        jurisdiction_id,
-        state_code,
-        jurisdiction_type,
-        -- #2577: cities and towns share one pool. GSA labels New England towns "City", and a
-        -- town's same-name census-designated place (funcstat S, no government) used to win.
-        CASE WHEN jurisdiction_type IN ('municipality', 'township') THEN 'local'
-             ELSE jurisdiction_type END                     AS pool_type,
-        COALESCE(funcstat IN ('A', 'B', 'C'), FALSE)        AS is_government,
-        area_sq_miles,
-        {{ normalize_jurisdiction_label_for_match('name') }} AS name_norm
-    FROM {{ ref('int_jurisdictions') }}
+        n.*,
+        REGEXP_REPLACE(n.name_norm, '[^a-z0-9]+', '', 'g') AS name_compact
+    FROM (
+        SELECT
+            jurisdiction_id,
+            state_code,
+            jurisdiction_type,
+            -- #2577: cities and towns share one pool. GSA labels New England towns "City", and a
+            -- town's same-name census-designated place (funcstat S, no government) used to win.
+            CASE WHEN jurisdiction_type IN ('municipality', 'township') THEN 'local'
+                 ELSE jurisdiction_type END                     AS pool_type,
+            COALESCE(funcstat IN ('A', 'B', 'C'), FALSE)        AS is_government,
+            area_sq_miles,
+            {{ normalize_jurisdiction_label_for_match('name') }} AS name_norm
+        FROM {{ ref('int_jurisdictions') }}
+    ) n
 ),
 
 state_ref AS (
@@ -134,7 +142,14 @@ gsa_cleaned AS (
 ),
 
 -- GSA ``jurisdiction_id``: same state + mapped domain_type as ``int_jurisdictions`` type, then tie-break
--- name match on organization (registrant) > agency > city, then prefix matches, then land area.
+-- name match on organization (registrant) > agency, then prefix matches, then land area.
+-- #3452: ``city`` is the registrant's mailing city, not the government the domain belongs to
+-- (lakevillagear.gov is filed in North Little Rock and was served as that city's website).
+-- A mailing-city match, and a longer agency or organization name that merely starts with the
+-- place ("Des Moines Water Works" -> ciww.gov), is kept only when the domain itself contains
+-- a word of that place's name (4 letters or more). A governing-body role after the place name
+-- ("Jefferson County Commission") still is that government, so an abbreviated domain such as
+-- jeffcowv.gov stays.
 jurisdiction_match AS (
     SELECT
         c.domain_name,
@@ -144,7 +159,7 @@ jurisdiction_match AS (
             ORDER BY
                 -- exact name matches first, then a real government over a statistical place,
                 -- then the GSA label's own type (City -> municipality, Township -> township)
-                CASE WHEN j.name_norm IN (c.organization_normalized, c.agency_normalized, c.city_normalized)
+                CASE WHEN j.name_norm IN (c.organization_normalized, c.agency_normalized)
                      THEN 0 ELSE 1 END,
                 j.is_government DESC,
                 (j.jurisdiction_type = dtm.jur_type) DESC,
@@ -154,19 +169,35 @@ jurisdiction_match AS (
                     WHEN j.name_norm = c.agency_normalized
                          AND c.agency_normalized IS NOT NULL THEN 1
                     WHEN j.name_norm = c.city_normalized
-                         AND c.city_normalized IS NOT NULL THEN 2
+                         AND c.city_normalized IS NOT NULL
+                         AND sn.domain_names_place THEN 2
                     WHEN j.name_norm LIKE c.organization_normalized || ' %'
                          AND c.organization_normalized IS NOT NULL THEN 3
                     WHEN c.organization_normalized LIKE j.name_norm || ' %'
-                         AND c.organization_normalized IS NOT NULL THEN 4
+                         AND c.organization_normalized IS NOT NULL
+                         AND sn.domain_names_place THEN 4
                     WHEN j.name_norm LIKE c.agency_normalized || ' %'
                          AND c.agency_normalized IS NOT NULL THEN 5
                     WHEN c.agency_normalized LIKE j.name_norm || ' %'
-                         AND c.agency_normalized IS NOT NULL THEN 6
+                         AND c.agency_normalized IS NOT NULL
+                         AND (
+                            sn.domain_names_place
+                            OR rest.agency_rest IN (
+                                'commission', 'commissioners', 'council', 'board', 'government', 'supervisors',
+                                'county commission', 'county commissioners', 'county council', 'county board',
+                                'county government', 'county supervisors',
+                                'city commission', 'city council', 'city board', 'city government',
+                                'town council', 'town board', 'town government',
+                                'village board', 'village council',
+                                'board of commissioners', 'board of supervisors'
+                            )
+                         ) THEN 6
                     WHEN j.name_norm LIKE c.city_normalized || ' %'
-                         AND c.city_normalized IS NOT NULL THEN 7
+                         AND c.city_normalized IS NOT NULL
+                         AND sn.domain_names_place THEN 7
                     WHEN c.city_normalized LIKE j.name_norm || ' %'
-                         AND c.city_normalized IS NOT NULL THEN 8
+                         AND c.city_normalized IS NOT NULL
+                         AND sn.domain_names_place THEN 8
                     ELSE 9
                 END,
                 j.area_sq_miles DESC NULLS LAST
@@ -178,6 +209,42 @@ jurisdiction_match AS (
         ON j.pool_type = CASE WHEN dtm.jur_type IN ('municipality', 'township') THEN 'local'
                               ELSE dtm.jur_type END
        AND j.state_code = c.state_code
+    CROSS JOIN LATERAL (
+        SELECT regexp_replace(
+            regexp_replace(lower(trim(c.domain_name)), '\.(gov|us)$', '', 'i'),
+            '[^a-z0-9]+',
+            '',
+            'g'
+        ) AS stem_all
+    ) sa
+    CROSS JOIN LATERAL (
+        SELECT
+            CASE
+                WHEN length(sa.stem_all) > 2
+                     AND right(sa.stem_all, 2) = lower(trim(c.state_code))
+                THEN substring(sa.stem_all, 1, length(sa.stem_all) - 2)
+                ELSE sa.stem_all
+            END AS stem_no_state
+    ) stem
+    CROSS JOIN LATERAL (
+        SELECT EXISTS (
+            SELECT 1
+            FROM regexp_split_to_table(j.name_norm, ' ') AS w(word)
+            WHERE length(w.word) >= 4
+              AND position(w.word IN stem.stem_no_state) > 0
+        ) AS domain_names_place
+    ) sn
+    CROSS JOIN LATERAL (
+        SELECT
+            CASE
+                WHEN c.agency_normalized LIKE j.name_norm || ' %'
+                THEN lower(regexp_replace(c.agency_normalized, '^' || j.name_norm || ' ', ''))
+            END AS agency_rest,
+            CASE
+                WHEN c.organization_normalized LIKE j.name_norm || ' %'
+                THEN lower(regexp_replace(c.organization_normalized, '^' || j.name_norm || ' ', ''))
+            END AS org_rest
+    ) rest
     WHERE j.name_norm IS NOT NULL
       AND (
             c.organization_normalized IS NOT NULL
@@ -185,34 +252,63 @@ jurisdiction_match AS (
          OR c.city_normalized IS NOT NULL
           )
       AND (
+            -- The organization or agency is that government (exact, or the place name is longer).
             j.name_norm = c.organization_normalized
          OR j.name_norm = c.agency_normalized
-         OR j.name_norm = c.city_normalized
          OR (
                 c.organization_normalized IS NOT NULL
-            AND (
-                    j.name_norm LIKE c.organization_normalized || ' %'
-                 OR c.organization_normalized LIKE j.name_norm || ' %'
-                )
+            AND j.name_norm LIKE c.organization_normalized || ' %'
             )
          OR (
                 c.agency_normalized IS NOT NULL
-            AND (
-                    j.name_norm LIKE c.agency_normalized || ' %'
-                 OR c.agency_normalized LIKE j.name_norm || ' %'
-                )
+            AND j.name_norm LIKE c.agency_normalized || ' %'
             )
          OR (
-                c.city_normalized IS NOT NULL
+                -- Mailing city, or a longer body whose name merely starts with the place,
+                -- and only when the domain itself names the place.
+                sn.domain_names_place
             AND (
-                    j.name_norm LIKE c.city_normalized || ' %'
-                 OR c.city_normalized LIKE j.name_norm || ' %'
+                    j.name_norm = c.city_normalized
+                 OR (
+                        c.city_normalized IS NOT NULL
+                    AND (
+                            j.name_norm LIKE c.city_normalized || ' %'
+                         OR c.city_normalized LIKE j.name_norm || ' %'
+                        )
+                    )
+                 OR (
+                        c.organization_normalized IS NOT NULL
+                    AND c.organization_normalized LIKE j.name_norm || ' %'
+                    )
+                 OR (
+                        c.agency_normalized IS NOT NULL
+                    AND c.agency_normalized LIKE j.name_norm || ' %'
+                    )
                 )
+            )
+         OR rest.agency_rest IN (
+                'commission', 'commissioners', 'council', 'board', 'government', 'supervisors',
+                'county commission', 'county commissioners', 'county council', 'county board',
+                'county government', 'county supervisors',
+                'city commission', 'city council', 'city board', 'city government',
+                'town council', 'town board', 'town government',
+                'village board', 'village council',
+                'board of commissioners', 'board of supervisors'
+            )
+         OR rest.org_rest IN (
+                'commission', 'commissioners', 'council', 'board', 'government', 'supervisors',
+                'county commission', 'county commissioners', 'county council', 'county board',
+                'county government', 'county supervisors',
+                'city commission', 'city council', 'city board', 'city government',
+                'town council', 'town board', 'town government',
+                'village board', 'village council',
+                'board of commissioners', 'board of supervisors'
             )
           )
 ),
 
-uscm_base AS (
+-- #3671: MATERIALIZED so the source-side normalization runs once per row, not per join pair.
+uscm_base AS MATERIALIZED (
     SELECT
         UPPER(TRIM(state_code))                           AS state_code,
         TRIM(municipality_name)                           AS municipality_name,
@@ -238,14 +334,14 @@ uscm_ranked AS (
                      j.area_sq_miles DESC NULLS LAST
         ) AS match_rank
     FROM uscm_base u
-    LEFT JOIN {{ ref('int_jurisdictions') }} j
+    LEFT JOIN jurisdictions_name_normalized j
         ON j.jurisdiction_type = 'municipality'
        AND j.state_code = u.state_code
        AND u.name_normalized IS NOT NULL
        AND (
-           ({{ normalize_jurisdiction_label_for_match('j.name') }}) = u.name_normalized
-           OR ({{ normalize_jurisdiction_label_for_match('j.name') }}) LIKE u.name_normalized || ' %'
-           OR u.name_normalized LIKE ({{ normalize_jurisdiction_label_for_match('j.name') }}) || ' %'
+           j.name_norm = u.name_normalized
+           OR j.name_norm LIKE u.name_normalized || ' %'
+           OR u.name_normalized LIKE j.name_norm || ' %'
        )
 ),
 
@@ -292,7 +388,8 @@ uscm_rows AS (
     WHERE NOT {{ uscm_league_county_portal_blocked('u.organization_name', 'u.domain_name') }}
 ),
 
-league_base AS (
+-- #3671: MATERIALIZED so the source-side normalization runs once per row, not per join pair.
+league_base AS MATERIALIZED (
     SELECT
         TRIM(l.row_key)                                   AS row_key,
         UPPER(TRIM(l.state_code))                         AS state_code,
@@ -326,7 +423,8 @@ league_ranked AS (
             ORDER BY (COALESCE(j_bronze.jurisdiction_id, jg.jurisdiction_id, j.jurisdiction_id) IS NOT NULL) DESC,
                      j_bronze.jurisdiction_id IS NOT NULL DESC,
                      jg.jurisdiction_id IS NOT NULL DESC,
-                     COALESCE(j.funcstat IN ('A', 'B', 'C'), FALSE) DESC,
+                     -- is_government = COALESCE(funcstat IN ('A','B','C'), FALSE); FALSE when j is unmatched
+                     COALESCE(j.is_government, FALSE) DESC,
                      j.area_sq_miles DESC NULLS LAST
         ) AS match_rank
     FROM league_base l
@@ -339,16 +437,16 @@ league_ranked AS (
        AND jg.jurisdiction_type IN ('municipality', 'township')
        AND jg.state_code = l.state_code
        AND jg.geoid = l.bronze_census_geoid
-    LEFT JOIN {{ ref('int_jurisdictions') }} j
+    LEFT JOIN jurisdictions_name_normalized j
         ON j_bronze.jurisdiction_id IS NULL
        AND jg.jurisdiction_id IS NULL
        AND j.jurisdiction_type IN ('municipality', 'township')
        AND j.state_code = l.state_code
        AND l.name_normalized IS NOT NULL
        AND (
-           ({{ normalize_jurisdiction_label_for_match('j.name') }}) = l.name_normalized
-           OR ({{ normalize_jurisdiction_label_for_match('j.name') }}) LIKE l.name_normalized || ' %'
-           OR l.name_normalized LIKE ({{ normalize_jurisdiction_label_for_match('j.name') }}) || ' %'
+           j.name_norm = l.name_normalized
+           OR j.name_norm LIKE l.name_normalized || ' %'
+           OR l.name_normalized LIKE j.name_norm || ' %'
        )
 ),
 
@@ -693,7 +791,8 @@ gsa_domain_compact_hint AS (
             END AS stem_no_state
     ) sn
     WHERE LENGTH(sn.stem_no_state) >= 6
-      AND REGEXP_REPLACE(j.name_norm, '[^a-z0-9]+', '', 'g') = sn.stem_no_state
+      -- #3671: precomputed in jurisdictions_name_normalized, so this is a hashable equi-join
+      AND j.name_compact = sn.stem_no_state
 ),
 
 -- GSA ``State or territory`` (and election variant): attach to the single state-government row
@@ -1154,32 +1253,54 @@ tml_city_rows AS (
 -- #2872: the website the Census 2022 Government Units list gives a county, city or township, matched by FIPS
 -- (county = state+county, city = state+place, township = state+county+county subdivision). Shared, social and
 -- directory URLs are dropped in staging. Ranked last: it fills gaps only.
-census_cog_rows AS (
-    SELECT
-        'census_cog|' || g.census_gov_id                                 AS website_record_key,
-        'census_cog'                                                     AS website_source,
-        NULLIF(LOWER(TRIM((regexp_match(regexp_replace(g.website_url, '^https?://', '', 'i'), '^([^/?#]+)'))[1])), '')
-                                                                         AS domain_name,
-        g.website_url                                                    AS website_url,
-        CAST(NULL AS VARCHAR)                                            AS domain_type,
-        j.jurisdiction_type                                              AS jurisdiction_category,
-        j.name                                                           AS organization_name,
-        CAST(NULL AS VARCHAR)                                            AS agency,
-        CAST(NULL AS VARCHAR)                                            AS city,
-        j.state_code,
-        j.state,
-        j.jurisdiction_id,
-        CURRENT_TIMESTAMP                                                AS ingestion_date,
-        CURRENT_TIMESTAMP                                                AS transformed_at
+-- #3671: one equi-join per unit type, joined with UNION ALL, instead of an OR join that forced a nested loop.
+-- The branches are disjoint by unit_type_code, so no row appears twice.
+census_cog_gov_unit AS (
+    SELECT g.*
     FROM {{ ref('stg_census__government_unit') }} g
-    JOIN {{ ref('int_jurisdictions') }} j
-        ON (g.unit_type_code = '1' AND j.jurisdiction_type = 'county' AND j.geoid = g.fips_state || g.fips_county)
-        OR (g.unit_type_code = '2' AND j.jurisdiction_type = 'municipality' AND j.geoid = g.fips_state || g.fips_place)
-        OR (g.unit_type_code = '3' AND j.jurisdiction_type = 'township'
-            AND j.geoid = g.fips_state || g.fips_county || g.fips_place)
     WHERE g.sheet = 'general_purpose'
       AND g.is_active
       AND g.website_url IS NOT NULL
+),
+
+census_cog_matched AS (
+    SELECT g.census_gov_id, g.website_url, j.jurisdiction_type, j.name, j.state_code, j.state, j.jurisdiction_id
+    FROM census_cog_gov_unit g
+    JOIN {{ ref('int_jurisdictions') }} j
+        ON j.jurisdiction_type = 'county' AND j.geoid = g.fips_state || g.fips_county
+    WHERE g.unit_type_code = '1'
+    UNION ALL
+    SELECT g.census_gov_id, g.website_url, j.jurisdiction_type, j.name, j.state_code, j.state, j.jurisdiction_id
+    FROM census_cog_gov_unit g
+    JOIN {{ ref('int_jurisdictions') }} j
+        ON j.jurisdiction_type = 'municipality' AND j.geoid = g.fips_state || g.fips_place
+    WHERE g.unit_type_code = '2'
+    UNION ALL
+    SELECT g.census_gov_id, g.website_url, j.jurisdiction_type, j.name, j.state_code, j.state, j.jurisdiction_id
+    FROM census_cog_gov_unit g
+    JOIN {{ ref('int_jurisdictions') }} j
+        ON j.jurisdiction_type = 'township' AND j.geoid = g.fips_state || g.fips_county || g.fips_place
+    WHERE g.unit_type_code = '3'
+),
+
+census_cog_rows AS (
+    SELECT
+        'census_cog|' || m.census_gov_id                                 AS website_record_key,
+        'census_cog'                                                     AS website_source,
+        NULLIF(LOWER(TRIM((regexp_match(regexp_replace(m.website_url, '^https?://', '', 'i'), '^([^/?#]+)'))[1])), '')
+                                                                         AS domain_name,
+        m.website_url                                                    AS website_url,
+        CAST(NULL AS VARCHAR)                                            AS domain_type,
+        m.jurisdiction_type                                              AS jurisdiction_category,
+        m.name                                                           AS organization_name,
+        CAST(NULL AS VARCHAR)                                            AS agency,
+        CAST(NULL AS VARCHAR)                                            AS city,
+        m.state_code,
+        m.state,
+        m.jurisdiction_id,
+        CURRENT_TIMESTAMP                                                AS ingestion_date,
+        CURRENT_TIMESTAMP                                                AS transformed_at
+    FROM census_cog_matched m
 ),
 
 combined AS (
@@ -1245,6 +1366,16 @@ domain_denylist AS (
     FROM {{ ref('jurisdiction_website_domain_denylist') }}
     WHERE domain IS NOT NULL
       AND btrim(domain) <> ''
+),
+
+-- #3656: hostnames wrong for ONE place but right for another (a neighbour's site stored on this place's
+-- directory row or Wikipedia infobox). Keyed by (jurisdiction_id, domain) so the owner keeps the site.
+domain_pair_denylist AS (
+    SELECT btrim(jurisdiction_id) AS jurisdiction_id, lower(btrim(domain)) AS domain
+    FROM {{ ref('jurisdiction_website_pair_denylist') }}
+    WHERE jurisdiction_id IS NOT NULL
+      AND domain IS NOT NULL
+      AND btrim(domain) <> ''
 )
 
 SELECT
@@ -1271,3 +1402,12 @@ WHERE NOT EXISTS (
     FROM domain_denylist d
     WHERE d.domain = lower(btrim(c.domain_name))
 )
+  AND NOT EXISTS (
+    SELECT 1
+    FROM domain_pair_denylist pd
+    WHERE pd.jurisdiction_id = COALESCE(ct.town_id, c.jurisdiction_id)
+      AND (
+          pd.domain = lower(btrim(c.domain_name))
+          OR pd.domain = lower(substring(c.website_url FROM '^(?:[a-zA-Z][a-zA-Z0-9+.-]*://)?([^/:?#]+)'))
+      )
+  )

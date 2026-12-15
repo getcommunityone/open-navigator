@@ -11,6 +11,10 @@
  * Weekly email (#3577): a new place follow turns that place's weekly email on (`weekly_email: true` in the answer), and
  * `PUT /follows/notify` turns it off or on again. The reader's current setting is the `notify` of their follow; it is
  * cached under `followKeys.notify` and comes only from the server, never assumed.
+ *
+ * Topic alerts (#3578): a new topic follow turns that topic's alerts on the same way (`topic_alerts: true`), and the
+ * same `PUT /follows/notify` turns them off or on. Alerts go only for confirmed agenda items in a place the reader
+ * follows; they land in the Monday email unless the reader chose daily (`lib/emailPrefs.ts`).
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import api from './api'
@@ -26,6 +30,8 @@ export interface FollowState {
   created: boolean
   /** True when the reader gets this place's weekly email (#3577); false for a leader or a topic. */
   weekly_email: boolean
+  /** True when the reader gets alerts for this topic (#3578); false for a place or a leader. */
+  topic_alerts: boolean
 }
 
 export interface FollowItem {
@@ -91,7 +97,8 @@ export async function setFollowNotify(t: NotifyTargetType, id: string, on: boole
 
 /**
  * The GA `subscribe` event, only for a follow the server just stored. A new place follow that the server says turned
- * the weekly email on also sends `subscribe` with `content_type=weekly_email` (no id, #3577).
+ * the weekly email on also sends `subscribe` with `content_type=weekly_email` (no id, #3577); a new topic follow that
+ * turned its alerts on sends `subscribe` with `content_type=topic_alert` (no id, #3578).
  */
 export function reportSubscribe(state: FollowState, stateCode?: string | null): void {
   if (!state.created) return
@@ -101,6 +108,7 @@ export function reportSubscribe(state: FollowState, stateCode?: string | null): 
     ...(stateCode ? { state_code: stateCode } : {}),
   })
   if (state.target_type === 'place' && state.weekly_email) track('subscribe', { content_type: 'weekly_email' })
+  if (state.target_type === 'topic' && state.topic_alerts) track('subscribe', { content_type: 'topic_alert' })
 }
 
 const EMAIL_CONTENT: Record<NotifyTargetType, string> = { place: 'weekly_email', topic: 'topic_alert' }
@@ -162,6 +170,7 @@ export function useFollow(
   const apply = (state: FollowState) => {
     qc.setQueryData(followKeys.mine(targetType, id), state.following)
     if (targetType === 'place') qc.setQueryData(followKeys.notify('place', id), state.weekly_email)
+    if (targetType === 'topic') qc.setQueryData(followKeys.notify('topic', id), state.topic_alerts)
     qc.setQueryData<FollowCount>(followKeys.count(targetType, id), {
       target_type: targetType,
       target_id: id,

@@ -197,7 +197,7 @@ def run_dbt_extraction(select_models: list[str], log_path: Path) -> int:
     run_subprocess(deps_cmd, log_path, cwd=DBT_PROJECT_DIR)
 
     run_cmd = [
-        dbt_cmd, "run",
+        sys.executable, "-m", "hosting.dbt_guard", "--", "run",  # one build at a time (#3751)
         "--select", *select_models,
         "--profiles-dir", str(DBT_PROJECT_DIR),
     ]

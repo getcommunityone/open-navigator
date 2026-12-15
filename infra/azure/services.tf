@@ -3,4 +3,6 @@
 # module of this one root, so a single `terraform apply` here deploys everything.
 module "services" {
   source = "./services"
+
+  custom_email_domain_verified = var.custom_email_domain_verified
 }

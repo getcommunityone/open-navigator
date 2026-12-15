@@ -69,10 +69,11 @@ def test_missing_activation_file_keeps_every_curated_topic_active(tmp_path, monk
 
 
 def test_active_topics_are_the_owner_list() -> None:
-    # Five for the first release (2026-12-06), plus access to health care (#2292) and jobs and workforce (#2312), 2026-12-07.
+    # Five for the first release (2026-12-06), plus access to health care (#2292) and jobs and workforce (#2312), 2026-12-07,
+    # and entertainment (#3770), 2026-12-15.
     assert reg.ACTIVE_CURATED == {
         "data-centers", "license-plate-readers", "short-term-rentals", "homelessness-and-shelters", "traffic-safety",
-        "access-to-health-care", "jobs-and-workforce",
+        "access-to-health-care", "jobs-and-workforce", "entertainment",
     }
     assert {s for i, s in reg.CURATED_IDS.items() if reg.topic_status(i).status == "active"} == reg.ACTIVE_CURATED
 

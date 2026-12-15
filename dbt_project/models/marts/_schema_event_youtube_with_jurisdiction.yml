@@ -27,6 +27,12 @@ models:
       that name no government, so a re-crawl that writes the old attribution back
       into bronze cannot bring it back into the served feed.
 
+      RETIRED PLACE IDS (#2924): a jurisdiction_id that is not a jurisdictions
+      row is replaced by the one live row with the same census type and geoid
+      (municipality_0155200 -> northport_0155200). A place and a school district
+      can share a 7-digit geoid, so the legacy prefix picks the type. When that
+      pair is not exactly one row, jurisdiction_id is null. No column is added.
+
       JUNK GATE: rows whose channel_id is positively classified as junk
       (is_junk = TRUE) or non-government (is_government = FALSE) in
       bronze.bronze_youtube_channel_classification are EXCLUDED here, so
@@ -45,7 +51,16 @@ models:
           - unique
           - not_null
       - name: jurisdiction_id
-        description: "Resolved canonical jurisdiction id (resolved model wins; raw bronze fallback)."
+        description: >
+          Resolved canonical jurisdiction id (reviewed attribution, then the
+          resolved model, then raw bronze). A legacy id jurisdictions no longer
+          has is the one live row of that census type and geoid, or null (#2924).
+        tests:
+          - relationships:
+              to: ref('jurisdictions')
+              field: jurisdiction_id
+              config:
+                where: "jurisdiction_id is not null"
       - name: jurisdiction_name
         description: "Resolved jurisdiction name (resolved model wins; raw bronze fallback)."
       - name: jurisdiction_type

@@ -180,9 +180,9 @@ def test_discovery_search_with_every_key_out_is_logged_as_skipped_not_empty(monk
 
     first, second, skipped = asyncio.run(run())
     assert first == [] and second == []
-    assert skipped == 2
-    assert sum("call SKIPPED" in e for e in errors) == 2
-    assert any("domain search foo.gov" in e for e in errors)
+    assert skipped == 2  # the second search is skipped silently, after the one loud line (#3689)
+    assert sum("call SKIPPED" in e for e in errors) == 1
+    assert any("name search Foo, AL" in e for e in errors)
 
 
 # -- loader (googleapiclient) --------------------------------------------------------------------------------

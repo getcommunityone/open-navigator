@@ -1,0 +1,24 @@
+version: 2
+
+# #3092: the owner's kinds of local body. Docs: web_docs/docs/development/governing-bodies.md
+
+seeds:
+  - name: body_type_group
+    description: >
+      One row per governing_body.body_type: its kind of local body (body_group) and default body_subtype. Name rules in
+      governing_body refine boards, committees, commissions and authorities (town meeting, select board, special
+      districts, advisory). Edited by hand; its PK (post-hook in dbt_project.yml) is body_type.
+    columns:
+      - name: body_type
+        description: "The governing_body.body_type (PK)."
+        tests: [unique, not_null]
+      - name: body_group
+        description: "governing | committee | board_commission | special_district | state"
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['governing', 'committee', 'board_commission', 'special_district', 'state']
+      - name: body_subtype
+        description: "The default finer kind for the type."
+        tests: [not_null]

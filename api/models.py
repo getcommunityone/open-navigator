@@ -226,6 +226,11 @@ class UserLocation(Base):
 
     created_at = Column(DateTime, default=datetime.utcnow)
 
+    # #2895: a place is saved once per user (favorites, /api/me/places). Rows with no jurisdiction_id don't collide.
+    __table_args__ = (
+        Index("uq_user_locations_user_jurisdiction", "user_id", "jurisdiction_id", unique=True),
+    )
+
     def __repr__(self):
         return f"<UserLocation user:{self.user_id} {self.name} ({self.shared_level})>"
 

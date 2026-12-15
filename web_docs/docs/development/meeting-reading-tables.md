@@ -284,8 +284,10 @@ GEOID (LocalView `st_fips`, or the YouTube catalog's `<type>_<geoid>` id), that 
 `int_events_localview`'s own place resolution is not used. It filed Alabama's Jackson County (GEOID 01071) under the
 city of Jackson until #3232 (2026-12-12): its place lookup is keyed on the name and prefers a city, so it now resolves a
 meeting LocalView types `county` by its 5-digit county GEOID (`st_fips`) first. A county-typed meeting whose `st_fips` is
-a 7-digit place code keeps the place match, because LocalView's own code names the town there (4,192 meetings, for
-example Hope Mills and Matthews, North Carolina). The test `assert_localview_county_attribution` checks the rule. Some of these recordings are another state's meeting that the topic maps already count in Alabama
+a 7-digit place code checks `localview_county_override` next (#3337, 2026-12-15: 55 reviewed places where the town is the
+county seat or channel host, e.g. Kootenai ID, Freedom OK -> Alfalfa County, Clearlake CA -> Lake County); unlisted
+7-digit places keep the place match (towns such as Hope Mills and Matthews, North Carolina, or mixed-jurisdiction places).
+The test `assert_localview_county_attribution` checks both rules. Some of these recordings are another state's meeting that the topic maps already count in Alabama
 (Montgomery County, Indiana and Jackson County, Michigan channels, #3008); they follow the maps and will move when #3008
 fixes the attribution. The test `assert_meeting_reading_placed_where_topic_maps_are` (warn) checks that every read
 meeting with a topic link has a government, in the state the maps count it in, and that a meeting the county map draws
@@ -311,9 +313,9 @@ test asserts every `topic_id` is in `topic_question.topic_id`. The votes stay in
 
 ## Which topic a question belongs to (#3077)
 
-`topic_question` lists the sub-questions Pass 2 asks for the 7 Tier 1 topics, in order: Traffic safety 4,
-Access to health care 4, Homelessness and shelters 3, Jobs and workforce 3, Data centers 3, License plate readers 2,
-Short-term rentals 2 (21 in all, the set in [Topic questions rule](topic-questions-rule.md), #3346). Each row also
+`topic_question` lists the sub-questions Pass 2 asks for the 8 Tier 1 topics, in order: Traffic safety 5,
+Access to health care 5, Homelessness and shelters 3, Jobs and workforce 3, Data centers 3, Entertainment 3, License
+plate readers 2, Short-term rentals 2 (26 in all, the set in [Topic questions rule](topic-questions-rule.md), #3346). Each row also
 carries `for_label` and `against_label`, the two plain side names. It is built from the seed `dbt_project/seeds/pass2_question.csv`, which
 `python -m llm.claude.question_seed --write` writes from `tier1_subquestions()` in `llm.gemini.audio_extract`; the
 seed's test (`packages/llm/tests/test_question_seed.py`) fails when the registry changes and the seed doesn't.
@@ -382,6 +384,33 @@ python -m llm.gemini.audio_extract batch --meetings m.json --out progress.json -
   surname, or by a bare title, are left to Haiku. The known-answer test (#3410, PR #3411) is the reference for how close the
   role mix lands to a Gemini read.
 
+## How Pass 1 checks for dropouts (#3257)
+
+Gemini Pass 1 sometimes skips minutes of speech in the middle of a 30-minute slice and still finishes `completed`
+(Huntsville 2026-12-03: six stretches, about 12 minutes, the longest 367 s of residents' public comment; Birmingham
+2026-04-28: 150 s of council debate). Pass 2 can only read what Pass 1 wrote, so `transcribe` now checks every finished
+run against a reference transcript.
+
+- **Reference.** The timed segments of the meeting's longest transcript in `gold.event_documents`: the YouTube captions,
+  or OpenPublica's own transcript for an `openpublica:` meeting (`audio_extract.dropout_reference`). A segment with no end
+  counts as speech until the next one starts, at most 10 s; a cue that is only `[Music]`, `(applause)` or `♪` is not speech. With no reference (or no warehouse), the check is skipped and
+  the run report says `"dropout_check": "skipped: no reference transcript"`. `--no-dropout-check` skips it on purpose.
+- **What counts as a dropout.** `find_dropouts(turn_seconds, reference, min_gap_s=60)`: reference speech is joined across
+  pauses of up to 15 s, each Pass 1 turn is taken out of it (a turn covers at least 5 s, and as long as its words take at
+  2 words a second, never past the next turn), and every stretch of 60 s or more that is left is a dropout. A recess, where
+  the reference is silent too, is never one.
+- **One retry.** Once every main slice is read, each dropout is asked for again as its own short slice (the stretch plus
+  15 s each side, files tagged `dropout<start>to<end>`, speakers labelled `s101:`, `s102:` ...). Only the retry's turns
+  inside the stretch are kept, merged into the transcript by time. The retry is counted against `--cap-usd` like any
+  slice, and a rerun reuses a saved retry reply.
+- **Report.** The run report (`transcribe-*.json`) has `dropouts_found`, `dropouts_filled` and `dropouts_left` (each a list
+  of `[start, end]` seconds). A stretch still empty after its one retry keeps `complete` false and is never passed
+  silently; a batch progress row carries `complete` and `dropouts_left`. A run that stops on its last main slice (the
+  cap, a refused slice past the video's end) still measures its dropouts, with no retry
+  (`"dropout_check": "ran without retries: ..."`), so they land in `dropouts_left`. `restitch` keeps the filled stretches
+  (it reads the retry replies and the run report). The Batch API path (`llm.gemini.audio_batch`) doesn't run the check
+  yet.
+
 ## Failures and cost by key tier in the Gemini meeting read (#3412)
 
 `python -m llm.gemini.audio_extract batch` loads `.env` (the working directory's, then the main checkout's), so a
@@ -406,6 +435,13 @@ writes the row as `analyze_over_tier` and goes on to the next meeting; the summa
 `over_price_tier`. A rerun skips that row like a passed one, so the
 meeting stays set aside until Pass 2 can split a long transcript. Before #3443 one such meeting stopped the whole batch
 (Huntsville 2026-04-23 and Birmingham 2026-06-09 in the Alabama lookup run, 2026-12-13).
+
+**A meeting certain to be over the tier is set aside before it is transcribed (#3409).** `run_batch` estimates the
+Pass 2 prompt from the meeting's minutes at the lowest rate seen (`PASS2_TOKENS_PER_SECOND_LOW`, 6 tokens a second:
+Athens, 45k tokens for 124 minutes). When even that is over 100,000 tokens (a meeting over about 277 minutes), the row
+is written as `analyze_over_tier` with `over_tier_estimated: true` and `cost_usd` 0, and no transcription is paid for.
+A shorter meeting that may still be over the tier (Huntsville: 103,882 tokens for 213 minutes, 8.1 a second) is
+transcribed, and the counted prompt decides, as above: the estimate never skips a meeting that might fit.
 
 **Cost is logged by tier.** A call on a key tagged `free` is billed $0 though it has a list price; a call on a paid or
 untagged key, and every Claude call, is billed at list price.

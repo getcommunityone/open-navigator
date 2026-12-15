@@ -1,4 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
+import { PlacesHandoff } from '../components/search/PlacesHandoff'
+import { placesHandoffMode } from '../lib/placesBrowseUrl'
 import { Link, useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import { useQuery, keepPreviousData } from '@tanstack/react-query'
 import api from '../lib/api'
@@ -41,6 +43,14 @@ import { parseSpeaker } from '../lib/speakers'
 import { DocumentViewerProvider, useDocumentViewer } from '../components/DocumentViewerContext'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
 import { ORG_SUBTYPES, orgTypesLabel, parseOrgTypes } from '../lib/searchCategories'
+import {
+  fetchLegislation,
+  fetchLegislationFacets,
+  legislationScopeLabel,
+  type LegislationItem,
+  type LegislationFacets,
+  type LegislationResponse,
+} from '../api/legislation'
 
 type SearchResultType =
   | 'leader'
@@ -208,6 +218,7 @@ const RESULT_TABS = [
   { key: 'documents', label: 'Videos' },
   { key: 'meeting_documents', label: 'Meeting Documents' },
   { key: 'bills', label: 'Bills' },
+  { key: 'legislation', label: 'Legislation' },
   { key: 'topics', label: 'Topics' },
   { key: 'questions', label: 'Questions' },
   { key: 'grants', label: 'Grants' },
@@ -493,6 +504,33 @@ function UnifiedSearchInner() {
       const p = new URLSearchParams(prev)
       if (next.length) p.set('org_type', next.join(','))
       else p.delete('org_type')
+      p.delete('page')
+      return p
+    })
+  }
+
+  // Legislation-tab filters: type and subtype (#2894).  Stored in the URL so
+  // the view survives reload / back-button.  Only meaningful when
+  // effectiveTab === 'legislation'.
+  const legType = searchParams.get('type') || ''
+  const legSubtype = searchParams.get('subtype') || ''
+  const setLegType = (next: string) => {
+    setCurrentPage(1)
+    setSearchParams((prev) => {
+      const p = new URLSearchParams(prev)
+      if (next) p.set('type', next)
+      else p.delete('type')
+      p.delete('subtype') // reset subtype when type changes
+      p.delete('page')
+      return p
+    })
+  }
+  const setLegSubtype = (next: string) => {
+    setCurrentPage(1)
+    setSearchParams((prev) => {
+      const p = new URLSearchParams(prev)
+      if (next) p.set('subtype', next)
+      else p.delete('subtype')
       p.delete('page')
       return p
     })
@@ -791,9 +829,36 @@ function UnifiedSearchInner() {
   // (Decisions first). Counts come straight from the counts call's per-type
   // type_totals — no fabricated numbers. `effectiveTab` is the user's selection
   // when it's still available, else the first available tab.
+  // Legislation browse queries (#2894) — run when the user has the Legislation
+  // tab selected.  Facets are fetched once per state/city; results are paged.
+  const isLegTab = activeTab === 'legislation'
+  const { data: legFacets } = useQuery<LegislationFacets>({
+    queryKey: ['legislation-facets', selectedState, selectedCity],
+    queryFn: () => fetchLegislationFacets({ state: selectedState || undefined, city: selectedCity || undefined }),
+    enabled: isLegTab,
+    staleTime: 5 * 60 * 1000,
+  })
+  const { data: legResults, isLoading: isLegLoading } = useQuery<LegislationResponse>({
+    queryKey: ['legislation', legType, legSubtype, selectedState, selectedCity, currentPage],
+    queryFn: () =>
+      fetchLegislation({
+        type: legType || undefined,
+        subtype: legSubtype || undefined,
+        state: selectedState || undefined,
+        city: selectedCity || undefined,
+        limit: 20,
+        page: currentPage,
+      }),
+    enabled: isLegTab,
+    placeholderData: keepPreviousData,
+  })
+
   const tabCounts: Record<string, number> = {}
   const availableTabs = tabCountsData
     ? RESULT_TABS.filter((t) => {
+        // The Legislation tab is always available — it is a browse interface,
+        // not a keyword-search result type, so it has no entry in type_totals.
+        if (t.key === 'legislation') return true
         if (!selectedTypes.includes(t.key)) return false
         const total = (tabCountsData.type_totals as Record<string, number | undefined> | undefined)?.[t.key] ?? 0
         if (total > 0) {
@@ -802,12 +867,25 @@ function UnifiedSearchInner() {
         }
         return false
       })
-    : []
+    : [RESULT_TABS.find((t) => t.key === 'legislation')!]
   const availableTabKeys: string[] = availableTabs.map((t) => t.key)
   // The Organizations tab names its sub-type scope when ?org_type= narrows it
   // ("Nonprofits", "Places of worship") — scope-label rule (#1221).
-  const tabLabel = (key: string, label: string): string =>
-    key === 'organizations' && orgTypesKey ? orgTypesLabel(orgTypes) : label
+  // The Legislation tab names the active type/subtype scope (#2894).
+  const tabLabel = (key: string, label: string): string => {
+    if (key === 'organizations' && orgTypesKey) return orgTypesLabel(orgTypes)
+    if (key === 'legislation' && (legType || legSubtype)) {
+      const tEntry = legFacets?.types.find((t) => t.item_type === legType)
+      const sEntry = tEntry?.subtypes.find((s) => s.item_subtype === legSubtype)
+      return legislationScopeLabel({
+        typeFacet: tEntry,
+        subtypeFacet: sEntry,
+        state: selectedState,
+        city: selectedCity,
+      })
+    }
+    return label
+  }
   // Default to the tab with the MOST results so the grand-total headline and the
   // tab actually shown line up — otherwise "license plates" lands on Meetings (1)
   // while the headline reads 82 (mostly Bills). Ties keep RESULT_TABS order.
@@ -816,6 +894,16 @@ function UnifiedSearchInner() {
     availableTabKeys[0] ?? '',
   )
   const effectiveTab = availableTabKeys.includes(activeTab) ? activeTab : largestTabKey
+  const placesHandoff = placesHandoffMode({
+    effectiveTab,
+    requestedTab: activeTab,
+    selectedTypes,
+    typesNarrowed,
+    jurisdictionsTotal: tabCountsData
+      ? ((tabCountsData.type_totals as Record<string, number | undefined> | undefined)?.jurisdictions ?? 0)
+      : undefined,
+    q: activeQuery,
+  })
 
   // Active-tab results — fetches ONLY the active tab's type, so `page`/`limit`
   // paginate within that single type instead of across a mixed result set.
@@ -847,7 +935,9 @@ function UnifiedSearchInner() {
         },
       )
     },
-    enabled: !!searchEnabled && !!effectiveTab,
+    // Skip the search API when on the Legislation browse tab — it has its own
+    // separate query (legResults) and the search API has no 'legislation' type.
+    enabled: !!searchEnabled && !!effectiveTab && effectiveTab !== 'legislation',
     // Keep the prior tab/page on screen while the next loads, so paging and
     // tab-switching don't blank the list to a full-page spinner.
     placeholderData: keepPreviousData,
@@ -1110,6 +1200,8 @@ function UnifiedSearchInner() {
         return <HeartIcon className="h-5 w-5" />
       case 'bill':
         return <DocumentTextIcon className="h-5 w-5" />
+      case 'legislation':
+        return <ScaleIcon className="h-5 w-5" />
       case 'document':
         return <DocumentMagnifyingGlassIcon className="h-5 w-5" />
       case 'topic':
@@ -1223,6 +1315,50 @@ function UnifiedSearchInner() {
   }
 
   // 3-column StoryCard grid (matches Browse Topics) for decision/meeting results.
+  /** Card for a single legislative item from /api/legislation (#2894). */
+  const LegislationCard = ({ item }: { item: LegislationItem }) => {
+    const statusColors: Record<string, string> = {
+      enacted: 'bg-green-100 text-green-700',
+      passed: 'bg-green-100 text-green-700',
+      signed: 'bg-green-100 text-green-700',
+      vetoed: 'bg-red-100 text-red-700',
+      failed: 'bg-red-100 text-red-700',
+      pending: 'bg-yellow-100 text-yellow-700',
+      introduced: 'bg-blue-100 text-blue-700',
+    }
+    const statusClass = item.status ? (statusColors[item.status.toLowerCase()] ?? 'bg-gray-100 text-gray-600') : 'bg-gray-100 text-gray-600'
+    return (
+      <Link
+        to={item.url}
+        className="block bg-white rounded-lg border border-gray-200 p-4 hover:shadow-md hover:border-gray-300 transition-all"
+      >
+        <div className="flex items-start justify-between gap-3 mb-1">
+          <span className="text-xs font-mono text-gray-500">{item.identifier}</span>
+          {item.status && (
+            <span className={`text-xs font-semibold px-2 py-0.5 rounded-full whitespace-nowrap ${statusClass}`}>
+              {item.status.charAt(0).toUpperCase() + item.status.slice(1)}
+            </span>
+          )}
+        </div>
+        <p className="text-sm font-medium text-gray-900 line-clamp-2 mb-2">{item.title}</p>
+        <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-gray-500">
+          {item.jurisdiction_name && <span>{item.jurisdiction_name}</span>}
+          {item.final_action_date && (
+            <span>
+              {new Date(`${item.final_action_date}T00:00:00`).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
+            </span>
+          )}
+          {!item.final_action_date && item.introduced_date && (
+            <span>
+              Introduced{' '}
+              {new Date(`${item.introduced_date}T00:00:00`).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
+            </span>
+          )}
+        </div>
+      </Link>
+    )
+  }
+
   const StoryResultGrid = ({ results }: { results: SearchResult[] }) => (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {results.map((result, idx) => (
@@ -2724,7 +2860,8 @@ function UnifiedSearchInner() {
         </div>
 
         {/* Search Results */}
-        {(activeQuery || selectedState || searchResults || tabCountsData) && (
+        {/* Also always show when the Legislation browse tab is active (#2894). */}
+        {(activeQuery || selectedState || searchResults || tabCountsData || activeTab === 'legislation') && (
           <div>
             {(isSearching || isCountsLoading) && (
               <div className="text-center py-12">
@@ -2749,6 +2886,11 @@ function UnifiedSearchInner() {
                   Try different keywords or adjust your filters
                 </p>
               </div>
+            )}
+
+            {/* #646: a link to the Places browser the person chooses (never a redirect). */}
+            {!isCountsLoading && placesHandoff && (
+              <PlacesHandoff mode={placesHandoff} q={activeQuery} state={selectedState} />
             )}
 
             {searchResults && searchResults.total_results !== undefined && searchResults.pagination && (
@@ -3333,6 +3475,108 @@ function UnifiedSearchInner() {
                         <ResultCard key={idx} result={result} />
                       ))}
                     </div>
+                  </div>
+                )}
+
+                {/* Legislation browse tab (#2894) — uses /api/legislation, not the
+                    keyword-search API.  Shows Type + Subtype dropdowns and a card
+                    list of matching items.  Always visible when tab=legislation. */}
+                {effectiveTab === 'legislation' && (
+                  <div className="mb-8">
+                    {/* Type / Subtype filter row */}
+                    <div className="flex flex-wrap gap-3 mb-5">
+                      {/* Type select */}
+                      <div className="flex flex-col gap-1 min-w-[180px]">
+                        <label htmlFor="leg-type" className="text-xs font-semibold text-gray-500 tracking-wide">
+                          Type
+                        </label>
+                        <select
+                          id="leg-type"
+                          value={legType}
+                          onChange={(e) => setLegType(e.target.value)}
+                          className="px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-primary-500"
+                        >
+                          <option value="">All types</option>
+                          {(legFacets?.types ?? []).map((t) => (
+                            <option key={t.item_type} value={t.item_type}>
+                              {t.label} ({t.count.toLocaleString()})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      {/* Subtype select — only shown when a type is selected and has subtypes */}
+                      {legType && (legFacets?.types.find((t) => t.item_type === legType)?.subtypes.length ?? 0) > 1 && (
+                        <div className="flex flex-col gap-1 min-w-[200px]">
+                          <label htmlFor="leg-subtype" className="text-xs font-semibold text-gray-500 tracking-wide">
+                            Subtype
+                          </label>
+                          <select
+                            id="leg-subtype"
+                            value={legSubtype}
+                            onChange={(e) => setLegSubtype(e.target.value)}
+                            className="px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-primary-500"
+                          >
+                            <option value="">All subtypes</option>
+                            {(legFacets?.types.find((t) => t.item_type === legType)?.subtypes ?? []).map((s) => (
+                              <option key={s.item_subtype} value={s.item_subtype}>
+                                {s.label} ({s.count.toLocaleString()})
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Scope label */}
+                    <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                      <ScaleIcon className="h-6 w-6 text-indigo-600" />
+                      {tabLabel('legislation', 'Legislation')}
+                      {legResults && (
+                        <span className="ml-auto text-sm font-normal text-gray-500">
+                          {legResults.total.toLocaleString()} item{legResults.total !== 1 ? 's' : ''}
+                        </span>
+                      )}
+                    </h3>
+
+                    {isLegLoading && (
+                      <div className="text-sm text-gray-500 py-8 text-center">Loading legislation…</div>
+                    )}
+
+                    {!isLegLoading && legResults && legResults.items.length === 0 && (
+                      <div className="text-sm text-gray-500 py-8 text-center">No legislation found for this filter.</div>
+                    )}
+
+                    {!isLegLoading && legResults && legResults.items.length > 0 && (
+                      <div className="grid grid-cols-1 gap-3">
+                        {legResults.items.map((item: LegislationItem) => (
+                          <LegislationCard key={item.legislative_item_id} item={item} />
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Pagination for legislation results */}
+                    {legResults && legResults.total > 20 && (
+                      <div className="mt-6 flex items-center justify-between">
+                        <button
+                          disabled={currentPage <= 1}
+                          onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                          className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg disabled:opacity-40 hover:bg-gray-50"
+                        >
+                          Previous
+                        </button>
+                        <span className="text-sm text-gray-600">
+                          Page {currentPage} of {Math.ceil(legResults.total / 20).toLocaleString()}
+                        </span>
+                        <button
+                          disabled={currentPage >= Math.ceil(legResults.total / 20)}
+                          onClick={() => setCurrentPage((p) => p + 1)}
+                          className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg disabled:opacity-40 hover:bg-gray-50"
+                        >
+                          Next
+                        </button>
+                      </div>
+                    )}
                   </div>
                 )}
 

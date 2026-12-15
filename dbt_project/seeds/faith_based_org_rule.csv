@@ -1,0 +1,25 @@
+rule_id,kind,pattern,affiliation,state_code,notes
+net_catholic_charities,network,\mcatholic charities\M,Catholic Charities,,
+net_salvation_army,network,\msalvation army\M,The Salvation Army,,
+net_svdp,network,\m(society of )?(st\.?|saint) vincent de paul\M,Society of St. Vincent de Paul,,
+net_jewish_family_services,network,\mjewish family( (and|&) children'?s)? services?\M,Jewish Family Services,,
+net_jewish_federation,network,\mjewish federation\M,Jewish Federation,,
+net_lutheran_services,network,\mlutheran (social|family|community) services?\M,Lutheran Social Services,,
+net_episcopal_community_services,network,\mepiscopal community services\M,Episcopal Community Services,,
+net_catholic_social_services,network,\mcatholic (social|community|family) services?\M,Catholic Social Services,,
+net_islamic_relief,network,\mislamic relief\M,Islamic Relief USA,,
+word_church,word,\mchurch(es)?\M,,,
+word_parish,word,\mparish\M,,,
+word_ministry,word,\mministr(y|ies)\M,,,
+word_synagogue,word,\msynagogue\M,,,
+word_mosque,word,\m(mosque|masjid)\M,,,
+word_catholic,word,\mcatholic\M,,,
+word_diocese,word,\m(arch)?diocese\M,,,
+word_gospel,word,\mgospel\M,,,
+ex_church_street,exclude,\mchurch (street|avenue|road|lane|hill|point)\M,,,"A street or place called Church, not a church"
+ex_church_st_abbrev,exclude,\mchurch (st|ave|rd|ln)\M(?!\.\s*[a-z]),,,"Church St / Church Ave; not ""Church St. Louis"""
+ex_falls_church,exclude,\mfalls church\M,,,"Falls Church, Virginia (a city)"
+ex_churchill,exclude,\mchurch(ill|ville|town)\M,,,Not the word church
+ex_la_parish,exclude,\mparish\M,,LA,"In Louisiana a parish is a county (Orleans Parish), not a church"
+ex_parish_government,exclude,\mparish (government|council|sheriff|school|schools|health unit|library|housing authority|council on aging|coroner|clerk|hospital|jail|human services)\M,,,"A Louisiana-style parish government office named outside LA"
+ex_ministry_of,exclude,\mministry of (health|defence|defense|education|justice|labou?r)\M,,,"A government ministry, not a religious one"

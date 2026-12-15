@@ -144,10 +144,11 @@ models:
   - name: mdm_bridge_event_analysis
     description: >
       MDM crosswalk linking the AI-extraction family to the golden record:
-      event_meeting (analysis) -> event (master). Joined on YouTube video_id
-      (unique in event). One row per analysis that surfaced in the golden record;
-      INNER join, so event_id is always present. Rebuilt in-run after `event` so
-      its FK tracks event's volatile ROW_NUMBER() surrogate. No c1_* dependency.
+      event_meeting -> event (master), joined on YouTube video_id. event_meeting_id
+      is the stable meeting id (#2691). A bronze analysis id reaches that meeting
+      through int_event_meeting_key (#2695). One row per meeting that surfaced in
+      the golden record; INNER join, so event_id is always present. Rebuilt in-run
+      after `event` so its FK tracks event's volatile ROW_NUMBER() surrogate. No c1_* dependency.
     config:
       materialized: table
       contract:
@@ -164,7 +165,7 @@ models:
     columns:
       - name: event_meeting_id
         data_type: integer
-        description: "Analysis id — PK here; FK -> event_meeting.event_meeting_id."
+        description: "Stable meeting id (#2691) — PK here; FK -> event_meeting.event_meeting_id. Not the bronze analysis id."
         constraints:
           - type: not_null
           - type: primary_key
@@ -346,3 +347,25 @@ models:
       - name: occurrence_count
         data_type: integer
         description: "Total occurrences across all transcripts (ts_stat nentry)."
+
+unit_tests:
+  # #2695: the bridge joins the meeting to the master event on video_id. Meeting 9000
+  # shares nothing with the recording, so it is not the row.
+  - name: mdm_bridge_joins_on_the_meeting_video
+    model: mdm_bridge_event_analysis
+    given:
+      - input: ref('event')
+        format: sql
+        rows: |
+          select 7::bigint as event_id, 'https://www.youtube.com/watch?v=goodvid'::text as video_url,
+                 'youtube'::text as source, 'goodvid'::text as datasource_id
+      - input: ref('event_meeting')
+        format: sql
+        rows: |
+          select 50::integer as event_meeting_id, 'goodvid'::text as video_id
+          union all
+          select 9000, 'wrongvid'
+    expect:
+      rows:
+        - {event_meeting_id: 50, event_id: 7, video_id: goodvid}
+

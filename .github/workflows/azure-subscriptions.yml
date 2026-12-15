@@ -8,6 +8,9 @@ name: Azure Subscriptions (Terraform)
 # And one repository SECRET (carries billing-account identifiers):
 #   AZURE_BILLING_SCOPE_ID
 # The SP needs Owner on the billing scope (+ Management Group Contributor if used).
+#
+# A merge never applies anything (#3699). Pull requests and pushes to main only check and plan. The one route to an
+# apply here is a manual run with `apply` ticked, and only the owner starts that (AGENTS.md, "Cloud infrastructure").
 
 on:
   pull_request:
@@ -50,6 +53,11 @@ jobs:
   terraform:
     name: Plan / Apply
     runs-on: ubuntu-latest
+    env:
+      # Plan and apply need the OIDC repo variables. Until they exist (#3584) the job
+      # still runs fmt, init and validate (no Azure login needed with local state) and
+      # skips plan/apply instead of failing every PR that touches infra/azure.
+      HAS_AZURE_OIDC: ${{ vars.AZURE_CLIENT_ID != '' && vars.AZURE_TENANT_ID != '' && vars.AZURE_SUBSCRIPTION_ID != '' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -57,7 +65,7 @@ jobs:
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v3
         with:
-          terraform_version: "~> 1.6"
+          terraform_version: "^1.9"
 
       - name: Format check
         run: terraform fmt -check -recursive
@@ -68,10 +76,15 @@ jobs:
       - name: Validate
         run: terraform validate -no-color
 
+      - name: Azure OIDC not configured
+        if: env.HAS_AZURE_OIDC != 'true'
+        run: echo "::notice::Skipping terraform plan/apply - repo variables AZURE_CLIENT_ID, AZURE_TENANT_ID and AZURE_SUBSCRIPTION_ID are not set (#3584)."
+
       - name: Plan
         id: plan
+        if: env.HAS_AZURE_OIDC == 'true'
         run: terraform plan -input=false -no-color
 
       - name: Apply
-        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.apply)
+        if: env.HAS_AZURE_OIDC == 'true' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.apply
         run: terraform apply -input=false -auto-approve -no-color

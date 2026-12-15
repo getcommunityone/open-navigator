@@ -256,6 +256,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/cache-version": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set Cache Version
+         * @description Update the response cache version and drop all response + inner caches (#3551).
+         */
+        post: operations["set_cache_version_api_admin_cache_version_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/facebook-meetings": {
         parameters: {
             query?: never;
@@ -3335,6 +3355,74 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/email-prefs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Email Prefs
+         * @description The signed-in reader's email settings (the defaults when they never changed them).
+         */
+        get: operations["get_email_prefs_api_me_email_prefs_get"];
+        /**
+         * Put Email Prefs
+         * @description Change how often topic alerts go, or stop (or restart) all email.
+         */
+        put: operations["put_email_prefs_api_me_email_prefs_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/places": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Places
+         * @description The reader's saved places, oldest first.
+         */
+        get: operations["list_places_api_me_places_get"];
+        put?: never;
+        /**
+         * Add Place
+         * @description Save a place. Saving one already saved is a no-op (200); an 11th is refused (422), never dropped.
+         */
+        post: operations["add_place_api_me_places_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/places/{jurisdiction_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Place
+         * @description Remove a saved place: 204, or 404 when the reader hasn't saved it.
+         */
+        delete: operations["remove_place_api_me_places__jurisdiction_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -6633,6 +6721,21 @@ export interface components {
             /** Items */
             items: components["schemas"]["BrowseTopItem"][];
         };
+        /** CacheVersionRequest */
+        CacheVersionRequest: {
+            /**
+             * Version
+             * @description New served data version identifier.
+             */
+            version: string;
+        };
+        /** CacheVersionResponse */
+        CacheVersionResponse: {
+            /** Dropped */
+            dropped: number;
+            /** Version */
+            version: string;
+        };
         /** CameraClusters */
         CameraClusters: {
             /**
@@ -6655,6 +6758,11 @@ export interface components {
              * @default false
              */
             individual: boolean;
+            /**
+             * Individual Zoom
+             * @default 17
+             */
+            individual_zoom: number;
             /**
              * License
              * @default ODbL
@@ -9518,6 +9626,50 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /**
+         * EmailPrefs
+         * @description The reader's email settings: ``weekly`` puts topic alerts in the Monday email, ``daily`` sends them on their
+         *     own. ``all_off`` is true when the reader stopped all email.
+         */
+        EmailPrefs: {
+            /**
+             * Alert Frequency
+             * @default weekly
+             * @enum {string}
+             */
+            alert_frequency: "weekly" | "daily";
+            /**
+             * All Off
+             * @default false
+             */
+            all_off: boolean;
+        };
+        /** EmailPrefsState */
+        EmailPrefsState: {
+            /**
+             * Alert Frequency
+             * @default weekly
+             * @enum {string}
+             */
+            alert_frequency: "weekly" | "daily";
+            /**
+             * All Off
+             * @default false
+             */
+            all_off: boolean;
+            /**
+             * Changed
+             * @default false
+             */
+            changed: boolean;
+        };
+        /** EmailPrefsUpdate */
+        EmailPrefsUpdate: {
+            /** Alert Frequency */
+            alert_frequency?: ("weekly" | "daily") | null;
+            /** All Off */
+            all_off?: boolean | null;
+        };
         /** Example */
         Example: {
             /** Date */
@@ -9820,6 +9972,38 @@ export interface components {
              */
             total: number;
         };
+        /** FavoritePlace */
+        FavoritePlace: {
+            /** Created At */
+            created_at?: string | null;
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /** Name */
+            name: string;
+            /** State */
+            state?: string | null;
+            /** State Code */
+            state_code?: string | null;
+        };
+        /** FavoritePlaceIn */
+        FavoritePlaceIn: {
+            /** City */
+            city?: string | null;
+            /** Jurisdiction Id */
+            jurisdiction_id?: string | null;
+            /** State Code */
+            state_code?: string | null;
+        };
+        /** FavoritePlaces */
+        FavoritePlaces: {
+            /**
+             * Limit
+             * @default 10
+             */
+            limit: number;
+            /** Places */
+            places: components["schemas"]["FavoritePlace"][];
+        };
         /**
          * FeedConfigIn
          * @description Full feed config submitted on save (full replace).
@@ -10024,6 +10208,11 @@ export interface components {
              * @enum {string}
              */
             target_type: "place" | "leader" | "topic";
+            /**
+             * Topic Alerts
+             * @default false
+             */
+            topic_alerts: boolean;
             /**
              * Weekly Email
              * @default false
@@ -11106,16 +11295,29 @@ export interface components {
              */
             warning: string;
         };
-        /** LaunchStepStatus */
+        /**
+         * LaunchStepStatus
+         * @description One launch step on ``GET /api/batch-jobs/launch`` (#3414).
+         */
         LaunchStepStatus: {
-            /** Ended Reason */
-            ended_reason?: string;
-            /** Last At */
-            last_at?: string;
-            /** Last Line */
-            last_line?: string;
+            /**
+             * Ended Reason
+             * @default
+             */
+            ended_reason: string;
+            /**
+             * Last At
+             * @default
+             */
+            last_at: string;
+            /**
+             * Last Line
+             * @default
+             */
+            last_line: string;
             /**
              * State
+             * @default running
              * @enum {string}
              */
             state: "running" | "exited" | "vanished";
@@ -11776,11 +11978,20 @@ export interface components {
          *
          *     ``video_id`` is the meeting's main copy (#3218): for an Open Publica id merged onto a YouTube meeting, that YouTube
          *     id. ``event_meeting_id`` is null when the main copy has no analysed meeting page; the link then goes to
-         *     ``/meetings/video/<video_id>``.
+         *     ``/meetings/video/<video_id>``. With no meeting page, the recording's light AI headline (``headline_*``, #1846,
+         *     #2602) comes back when ``meeting_headline`` holds one, so the video page can show it below the player, labelled.
          */
         MeetingByVideo: {
             /** Event Meeting Id */
             event_meeting_id?: number | null;
+            /** Headline Decisions */
+            headline_decisions?: components["schemas"]["HeadlineDecision"][] | null;
+            /** Headline Source */
+            headline_source?: "ai_headline" | null;
+            /** Headline Summary */
+            headline_summary?: string | null;
+            /** Headline Title */
+            headline_title?: string | null;
             /** Video Id */
             video_id: string;
         };
@@ -19487,6 +19698,41 @@ export interface operations {
             };
         };
     };
+    set_cache_version_api_admin_cache_version_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Cache-Admin"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CacheVersionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CacheVersionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     facebook_meetings_api_admin_facebook_meetings_get: {
         parameters: {
             query?: {
@@ -24345,6 +24591,155 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["LocationsResponse"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_email_prefs_api_me_email_prefs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailPrefs"];
+                };
+            };
+        };
+    };
+    put_email_prefs_api_me_email_prefs_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailPrefsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailPrefsState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_places_api_me_places_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FavoritePlaces"];
+                };
+            };
+        };
+    };
+    add_place_api_me_places_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FavoritePlaceIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FavoritePlace"];
+                };
+            };
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FavoritePlace"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    remove_place_api_me_places__jurisdiction_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jurisdiction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

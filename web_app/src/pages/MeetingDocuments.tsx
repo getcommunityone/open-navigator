@@ -19,6 +19,7 @@ import GetHelpHere from '../components/place/GetHelpHere'
 import OpenPublicaMeetingsSection from '../components/OpenPublicaMeetingsSection'
 import PlacePaper from '../components/PlacePaper'
 import FollowTargetButton from '../components/FollowTargetButton'
+import SaveFavoritePlaceButton from '../components/SaveFavoritePlaceButton'
 import { fetchEditionList } from '../api/editions'
 
 /**
@@ -248,10 +249,19 @@ function MeetingDocumentsInner({ jurisdictionId }: { jurisdictionId: string }) {
           {placeName && <p className="mt-1 text-gray-600">{placeName}</p>}
           {/* My Places (#3569): follow this place, with the real follower count. Keyed by the canonical
               jurisdiction_id the editions API answers (the URL may carry a census geoid, #3555). */}
-          <div className="mt-3">
+          <div className="mt-3 flex flex-wrap items-start gap-3">
             <FollowTargetButton
               targetType="place"
               targetId={editions.data?.jurisdiction_id || jurisdictionId}
+              name={placeName}
+            />
+            {/* #2895: save it to the reader's favorite places (up to 10), listed first in the header's place picker. */}
+            <SaveFavoritePlaceButton
+              target={
+                editions.data?.jurisdiction_id || jurisdictionId
+                  ? { jurisdiction_id: (editions.data?.jurisdiction_id || jurisdictionId)! }
+                  : null
+              }
               name={placeName}
             />
           </div>

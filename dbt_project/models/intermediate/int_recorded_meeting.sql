@@ -21,7 +21,7 @@
     A meeting in both is one row, placed by event_documents. Student-event videos and meetings with no date, or a date
     in the future, are left out, as in recorded_meeting_year. jurisdiction_id is kept only when jurisdictions knows it.
 
-    recorded_meeting_year still carries its own copy of this logic; moving it onto this model is a follow-up.
+    recorded_meeting_year aggregates this model (#2848), so the share denominator and this meeting list are one catalog.
 */
 
 with transcripts as (

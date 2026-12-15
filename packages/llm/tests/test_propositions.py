@@ -14,6 +14,7 @@ DOMESTIC_VIOLENCE_ID = 100013
 VIRAL_TOPIC_ID = 100902
 HEALTH_CARE_ACCESS_ID = 100144
 JOBS_WORKFORCE_ID = 100145
+ENTERTAINMENT_ID = 100146  # no Jev questions (#3770)
 
 # The 75 CivicSearch themes, by group, from the design doc (Part C).
 C1 = [
@@ -69,7 +70,7 @@ def test_every_proposition_is_well_formed() -> None:
 def test_every_curated_topic_is_covered() -> None:
     ids = {p.topic_id for p in pr.all_propositions()}
     for topic_id, query_id in _curated():
-        if topic_id in (DOMESTIC_VIOLENCE_ID, VIRAL_TOPIC_ID, HEALTH_CARE_ACCESS_ID, JOBS_WORKFORCE_ID):
+        if topic_id in (DOMESTIC_VIOLENCE_ID, VIRAL_TOPIC_ID, HEALTH_CARE_ACCESS_ID, JOBS_WORKFORCE_ID, ENTERTAINMENT_ID):
             assert query_id in pr.DESCRIPTIVE_TOPICS
             assert query_id not in pr.PROPOSITIONS
         else:

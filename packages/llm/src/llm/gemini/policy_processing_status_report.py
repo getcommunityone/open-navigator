@@ -346,8 +346,13 @@ def _tally_channel_dirs(
 
 def _iter_cache_jurisdiction_dirs(
     cache_root: Path,
+    *,
+    jurisdiction_id: Optional[str] = None,
 ) -> Iterable[Tuple[str, str, Path, List[Path]]]:
-    """Yield ``(state_code, cache_type, jurisdiction_dir, channel_dirs)``."""
+    """Yield ``(state_code, cache_type, jurisdiction_dir, channel_dirs)``.
+
+    With ``jurisdiction_id`` only that place's folders are opened (#3775); the others are skipped by name.
+    """
     if not cache_root.is_dir():
         return
 
@@ -362,6 +367,11 @@ def _iter_cache_jurisdiction_dirs(
                 continue
             cache_type = type_dir.name
             for jdir in type_dir.iterdir():
+                if (
+                    jurisdiction_id is not None
+                    and _folder_to_jurisdiction_id(jdir.name, cache_type) != jurisdiction_id
+                ):
+                    continue
                 if not jdir.is_dir():
                     continue
                 channels = [c for c in jdir.iterdir() if c.is_dir() and c.name.startswith("UC")]
@@ -372,6 +382,11 @@ def _iter_cache_jurisdiction_dirs(
         if not entry.is_dir() or entry.name.startswith("."):
             continue
         if re.fullmatch(r"[A-Z]{2}", entry.name):
+            continue
+        if (
+            jurisdiction_id is not None
+            and _folder_to_jurisdiction_id(entry.name, "") != jurisdiction_id
+        ):
             continue
         channels = [c for c in entry.iterdir() if c.is_dir() and c.name.startswith("UC")]
         if not channels:
@@ -394,8 +409,9 @@ def scan_jurisdiction_cache(
     *,
     stale_minutes: int = _DEFAULT_STALE_MINUTES,
     recent_minutes: int = 24 * 60,
+    jurisdiction_id: Optional[str] = None,
 ) -> Dict[str, JurisdictionCacheStats]:
-    """Scan the policy cache per jurisdiction.
+    """Scan the policy cache per jurisdiction, or (with ``jurisdiction_id``) that one place only.
 
     ``recent_minutes`` defines the rolling window (default 24h) used to populate
     ``analysis_recent`` / ``reports_recent`` from each file's mtime.
@@ -404,7 +420,9 @@ def scan_jurisdiction_cache(
     stale_cutoff = now - stale_minutes * 60
     recent_cutoff = now - recent_minutes * 60
     by_jid: Dict[str, JurisdictionCacheStats] = {}
-    for state, cache_type, jdir, channels in _iter_cache_jurisdiction_dirs(cache_root):
+    for state, cache_type, jdir, channels in _iter_cache_jurisdiction_dirs(
+        cache_root, jurisdiction_id=jurisdiction_id
+    ):
         _tally_channel_dirs(
             state,
             jdir,

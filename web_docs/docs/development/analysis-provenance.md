@@ -11,9 +11,17 @@ source recording. A fact the run did not record is left out, never filled in. Th
 machine-generated and should be checked against the recording, and says so when the meeting had several analyses and this
 one was chosen (see [analysis model preference](./analysis-model-preference.md)).
 
-On the meeting page the facts come from `GET /api/meeting/{event_meeting_id}` (`provenance`). It uses the same
-`build_provenance` lookup by `analysis_id` (= the meeting's `event_meeting_id`). If the lookup fails, the meeting page
-still loads, without the footer.
+On the meeting page the facts come from `GET /api/meeting/{event_meeting_id}` (`provenance`). The meeting's
+`event_meeting_id` is not the bronze analysis id ([Stable meeting ids](./event-meeting-stable-ids.md)), so the
+lookup is `event_analysis_provenance.video_id` for that meeting's video, preferred analysis first. If the lookup
+fails, the meeting page still loads, without the footer.
+
+On the decision page the facts come from `GET /api/decision/{event_decision_id}` (`provenance`). After
+[#2691](https://github.com/getcommunityone/open-navigator/issues/2691), `event_decision.analysis_id` is that
+same stable meeting id, not `event_analysis_provenance.analysis_id`. The lookup is
+`event_analysis_provenance.video_id` for the decision's meeting video (`event_meeting.video_id` on the same
+`c1_event_id`), preferred analysis first (`is_preferred`, then the newest `generated_at`). It does not use
+`event_decision.analysis_id`. A failed lookup never fails the decision.
 
 ## Where each fact comes from
 
@@ -32,13 +40,14 @@ predates migration `115_add_analysis_provenance_columns.sql`). Existing rows are
 ## Model and API
 
 dbt model `event_analysis_provenance` (gold, served in `public`): one row per publishable analysis, primary key
-`analysis_id` (= `bronze_events_analysis_ai.id`; `event_decision.analysis_id` for the shown analysis). Columns: `legacy_event_id`,
+`analysis_id` (= `bronze_events_analysis_ai.id`). Columns: `legacy_event_id`,
 `video_id`, `state_code`, `ai_model`, `generated_at`, `analysis_tier`, `prompt_name`, `prompt_sha`, `transcript_source`,
 `is_preferred`, `analyses_for_meeting`. It also holds the analyses that were not chosen, so it has no foreign key to `event_meeting`.
 
-`GET /api/decisions/{id}` returns `provenance: {model, generated_at, tier, prompt_name, prompt_version, transcript_source,
-video_url, analyses_for_meeting}`; every field is nullable and the whole object is null when nothing was recorded. A failed
-lookup never fails the decision.
+`GET /api/decision/{event_decision_id}` returns `provenance: {model, generated_at, tier, prompt_name, prompt_version, transcript_source,
+video_url, analyses_for_meeting}`; every field is nullable and the whole object is null when nothing was recorded. The
+row is the preferred analysis of the decision's video. A failed lookup never fails the decision.
 
 UI: `web_app/src/components/AnalysisProvenance.tsx`. Tests: `tests/test_provenance_798.py`,
+`tests/test_api_decision_provenance.py`, `tests/test_api_meeting_provenance.py`,
 `web_app/src/components/AnalysisProvenance.test.ts`.

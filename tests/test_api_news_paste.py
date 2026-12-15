@@ -104,7 +104,7 @@ def test_routes_are_admin_only():
     ).status_code in (401, 403)
 
 
-def test_topics_are_the_active_seven(monkeypatch):
+def test_topics_are_the_active_eight(monkeypatch):
     _as_admin()
     try:
         slugs = [
@@ -113,7 +113,7 @@ def test_topics_are_the_active_seven(monkeypatch):
         ]
     finally:
         app.dependency_overrides.pop(require_admin, None)
-    assert "data-centers" in slugs and len(slugs) == 7
+    assert "data-centers" in slugs and len(slugs) == 8
 
 
 def test_preview_parses_matches_and_flags_duplicates(monkeypatch):

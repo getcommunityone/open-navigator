@@ -15,8 +15,9 @@ MDM crosswalk: AI-extraction analysis <-> master golden-record event.
 
 This is the missing link between the two event families:
   - `event_meeting` (+ its partitioned children) — entities the LLM extracted
-    from analyzed meetings, keyed on the bronze analysis id and resolved to the
-    canonical OCD event (civic_event) lineage.
+    from analyzed meetings. event_meeting_id is stable per video (#2691). A bronze
+    analysis id reaches that meeting through int_event_meeting_key (#2695). The
+    meeting is resolved to the canonical OCD event (civic_event) lineage.
   - `event` — the MDM golden record, a video_url-deduped union of CDP + LocalView.
 
 The two never shared a key: `event`'s surrogate event_id is an unstable
@@ -25,13 +26,14 @@ to it. Like mdm_bridge_event_source, this bridge is a table model rebuilt in the
 same dbt run AFTER `event`, so its FK is recreated against the fresh event_id set
 every time — the only rebuild-safe way to enforce the link in Postgres.
 
-JOIN KEY: the YouTube video_id. `event_meeting` already carries video_id; for
+JOIN KEY: the YouTube video_id (#2695). `event_meeting` already carries video_id; for
 `event` it is parsed out of video_url with the same logic as int_events_union.
-video_id is unique in `event` (verified: 0 collisions), so each analysis resolves
-to at most one master event. INNER join — only analyses that actually surfaced in
-the golden record get a row (most analyses have no master event yet, by design).
+video_id is unique in `event` (verified: 0 collisions), so each meeting resolves
+to at most one master event. INNER join — only meetings that actually surfaced in
+the golden record get a row (most meetings have no master event yet, by design).
+The bronze analysis for a meeting is int_event_meeting_key, not event_meeting_id.
 
-Grain: one row per analysis that matched a master event. PK event_meeting_id,
+Grain: one row per meeting that matched a master event. PK event_meeting_id,
 FK event_meeting_id -> event_meeting, FK event_id -> event. No c1_* dependency.
 */
 

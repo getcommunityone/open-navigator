@@ -324,6 +324,12 @@ def _recent_union_sql(
             "NOT EXISTS (SELECT 1 FROM meeting_browse mb2 WHERE mb2.video_id = r.video_id)",
         ]
     )
+    # #3637: meeting_body_type has 340k+ rows; when no body_type filter is active, deferring
+    # the 1:1 lookup until after LIMIT (just like meeting_headline) avoids scanning the whole
+    # table twice per request (once in count_sql and once before LIMIT in list_sql).
+    mb_bt_join = "JOIN meeting_body_type bt ON bt.video_id = mb.video_id" if body_type else ""
+    r_bt_join = "JOIN meeting_body_type bt ON bt.video_id = r.video_id" if body_type else ""
+    bt_select = ", bt.body_type, bt.body_type_label" if body_type else ""
     union = f"""
         SELECT
             TRUE AS analyzed,
@@ -333,11 +339,10 @@ def _recent_union_sql(
             NULL::text AS evidence_label,
             NULL::numeric AS evidence_start_seconds,
             NULL::text AS op_meeting_id,
-            NULL::text AS op_url,
-            bt.body_type,
-            bt.body_type_label
+            NULL::text AS op_url
+            {bt_select}
         FROM meeting_browse mb
-        LEFT JOIN meeting_body_type bt ON bt.video_id = mb.video_id
+        {mb_bt_join}
         WHERE {mb_where}
         UNION ALL
         SELECT
@@ -357,11 +362,10 @@ def _recent_union_sql(
             r.evidence_label,
             r.evidence_start_seconds,
             NULL::text AS op_meeting_id,
-            NULL::text AS op_url,
-            bt.body_type,
-            bt.body_type_label
+            NULL::text AS op_url
+            {bt_select}
         FROM recent_transcribed_meeting r
-        LEFT JOIN meeting_body_type bt ON bt.video_id = r.video_id
+        {r_bt_join}
         WHERE {r_where}
     """
     if include_openpublica:
@@ -379,6 +383,16 @@ def _recent_union_sql(
                 "(o.video_id IS NULL OR NOT EXISTS (SELECT 1 FROM recent_transcribed_meeting r2 "
                 "WHERE r2.video_id = o.video_id))",
             ]
+        )
+        o_bt_join = (
+            """LEFT JOIN LATERAL (
+                SELECT b.body_type, b.body_type_label FROM meeting_body_type b
+                WHERE b.video_id = 'openpublica:' || o.meeting_id OR b.video_id = o.video_id
+                ORDER BY (b.video_id = o.video_id)
+                LIMIT 1
+            ) bt ON TRUE"""
+            if body_type
+            else ""
         )
         union += f"""
         UNION ALL
@@ -399,22 +413,31 @@ def _recent_union_sql(
             NULL::text AS evidence_label,
             NULL::numeric AS evidence_start_seconds,
             o.meeting_id AS op_meeting_id,
-            o.openpublica_url AS op_url,
-            bt.body_type,
-            bt.body_type_label
+            o.openpublica_url AS op_url
+            {bt_select}
         FROM (SELECT m.*, m.title AS meeting_title, m.jurisdiction_name AS city FROM meeting_openpublica m) o
-        LEFT JOIN LATERAL (
-            SELECT b.body_type, b.body_type_label FROM meeting_body_type b
-            WHERE b.video_id = 'openpublica:' || o.meeting_id OR b.video_id = o.video_id
-            ORDER BY (b.video_id = o.video_id)
-            LIMIT 1
-        ) bt ON TRUE
+        {o_bt_join}
         WHERE {o_where}
     """
     count_sql = f"SELECT COUNT(*) FROM ({union}) cards"
     n = len(params)
+    if body_type:
+        outer_bt_select = ""
+        outer_bt_join = ""
+    elif include_openpublica:
+        outer_bt_select = ", bt.body_type, bt.body_type_label"
+        outer_bt_join = """LEFT JOIN LATERAL (
+            SELECT b.body_type, b.body_type_label FROM meeting_body_type b
+            WHERE b.video_id = page.video_id
+               OR (page.op_meeting_id IS NOT NULL AND b.video_id = 'openpublica:' || page.op_meeting_id)
+            ORDER BY (b.video_id = page.video_id)
+            LIMIT 1
+        ) bt ON TRUE"""
+    else:
+        outer_bt_select = ", bt.body_type, bt.body_type_label"
+        outer_bt_join = "LEFT JOIN meeting_body_type bt ON bt.video_id = page.video_id"
     list_sql = f"""
-        SELECT page.*, {HEADLINE_COLS}
+        SELECT page.*{outer_bt_select}, {HEADLINE_COLS}
         FROM (
             SELECT * FROM ({union}) cards
             ORDER BY cards.meeting_date DESC NULLS LAST, cards.analyzed DESC,
@@ -422,6 +445,7 @@ def _recent_union_sql(
                      cards.op_meeting_id
             LIMIT ${n + 1} OFFSET ${n + 2}
         ) page
+        {outer_bt_join}
         {headline_join("page.video_id")}
         ORDER BY page.meeting_date DESC NULLS LAST, page.analyzed DESC,
                  page.event_meeting_id DESC NULLS LAST, page.video_id,

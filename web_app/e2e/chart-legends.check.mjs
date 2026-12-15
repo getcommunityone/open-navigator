@@ -37,6 +37,13 @@ const PAGES = [
     `/stories/data-centers?state=AL&screen=${sc}`,
   ]),
   ...['voices', 'over-time', 'meetings', 'decisions'].map((sc) => [`story short-term rentals ${sc}`, `/stories/short-term-rentals?state=FL&screen=${sc}`]),
+  ['decisions map', '/decisions-map', '.leaflet-container'],
+  ['place clusters', '/jurisdictions', '.leaflet-container'],
+  ...['trend', 'scatter', 'diverging', 'columns', 'dumbbell'].map((id) => [
+    `matrix ${id}`,
+    `/data-explorer/matrix?metric=total_population&layout=${id}`,
+    `[data-section="${id}"] .folio-figure svg`,
+  ]),
   ['data explorer map', '/data-explorer/map'],
 ]
 const VIEWPORTS = [
@@ -46,21 +53,21 @@ const VIEWPORTS = [
 
 const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--disable-gpu', '--disable-software-rasterizer'] })
 for (const [vname, vopts] of VIEWPORTS) {
-  for (const [name, path] of PAGES) {
+  for (const [name, path, selector] of PAGES) {
     if (only && !name.includes(only)) continue
     console.log(`\n${name} @ ${vname}`)
     const ctx = await browser.newContext({ ...vopts, reducedMotion: 'reduce' })
     const page = await ctx.newPage()
     await page.goto(base + path, { waitUntil: 'networkidle', timeout: 120_000 }).catch(() => {})
     await page.waitForTimeout(3500)
-    const probe = () => page.evaluate(() => {
+    const probe = () => page.evaluate((target) => {
       const vis = (el) => {
         const b = el.getBoundingClientRect()
         const cs = getComputedStyle(el)
         return b.width > 0 && b.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none'
       }
       // A chart region: a drawn <svg>/<canvas> at least 120x80 that isn't an icon or decoration.
-      const regions = [...document.querySelectorAll('svg, canvas')].filter((el) => {
+      const regions = [...document.querySelectorAll(target || 'svg, canvas')].filter((el) => {
         const b = el.getBoundingClientRect()
         return b.width >= 120 && b.height >= 80 && vis(el) && !el.closest('[aria-hidden="true"]') && !el.closest('header, footer, nav')
       })
@@ -83,7 +90,7 @@ for (const [vname, vopts] of VIEWPORTS) {
           })
           .filter((x) => !x.frame || !x.title || !x.legend || !x.fits),
       }
-    })
+    }, selector)
     let r = await probe()
     for (let k = 0; k < 6 && r.total === 0; k++) {
       await page.waitForTimeout(3000)

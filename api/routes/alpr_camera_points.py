@@ -78,6 +78,8 @@ class CameraClusters(BaseModel):
     zoom: int = 0
     # #3492: every camera came back on its own (street level, or few enough cameras in the box).
     individual: bool = False
+    # #2413: the zoom from which every camera comes back on its own; the map reads it instead of its own copy.
+    individual_zoom: int = INDIVIDUAL_ZOOM
     total: int = 0
     attribution: str = ATTRIBUTION
     source_url: str = "https://deflock.org/"

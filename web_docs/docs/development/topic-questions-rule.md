@@ -23,7 +23,7 @@ The evidence is the public and official sides per question in `gold.meeting_read
 [#3346](https://github.com/getcommunityone/open-navigator/issues/3346). A question that one side held alone is
 replaced. Questions on the same axis are merged. A contested subject with no reads yet is kept.
 
-The set is 21 questions across the 7 Tier 1 topics. Slugs that were kept have the same text as before, so their
+The set is 26 questions across the 8 Tier 1 topics. Slugs that were kept have the same text as before, so their
 stored reads stay valid.
 
 ## How the reads count sides
@@ -44,11 +44,21 @@ The home topic map draws one question at a time, from the meetings read (#3346).
   (`DIVIDED_COLOR` in `readingKey.ts`), and the key names it "Divided" only where it is drawn. Divided means a meeting
   where people spoke both ways, or one meeting only for and another only against, in the same area. An area where one side
   spoke keeps that side's colour. An area with no sides keeps the light-to-dark shading by its share of recorded meetings.
+  **2026-12-15 (owner, #3747): Divided is counted on residents, not meetings.** An area is Divided only when the smaller
+  side is at least 30% (`DIVIDED_FLOOR`) of the residents who took a side (`public_speakers_for`, `public_speakers_against`)
+  and at least 5 residents took a side (`DIVIDED_MIN_RESIDENTS`). Reason: Texas was drawn Divided with 14 residents against
+  and 1 for, because 1 of its 3 meetings had a resident for it (1 of 3 meetings, 1 of 15 residents). Below 5 residents with
+  the smaller side at 30% or more (1 for, 1 against) the area shows no side: grey, and the headline says it is too few to
+  say. Below 5 residents with a clear larger side (1 and 3) it keeps that side, light. Where a side is not clear from the
+  meetings (both-way meetings only), the residents' majority gives it. Where both people counts are missing or sum to 0
+  (an old response), the meeting counts decide, with the 30% line and no 5-resident minimum. One function
+  (`disagreementShare` and `readingDivided` in `readingKey.ts`) decides this for the map, the county map, the headline, the
+  popup and the ⓘ. Before this, the line was 20% of the meetings.
 - **The headline.** It takes the meetings in the scope where the public took a side. When the smaller side, counting a
-  meeting where people spoke both ways on each side, is under 20% of those meetings, it says "Hardly anyone disagreed
-  about the question in the meetings we read in Alabama." instead of "Most were for it: 15 of 15". At 20% or more it says
+  meeting where people spoke both ways on each side, is under 20% of the residents who took a side (of those meetings where residents were not counted), it says "Hardly anyone disagreed
+  about the question in the meetings we read in Alabama." instead of "Most were for it: 15 of 15", and adds the two counts of residents, larger first, so a reader sees which way they agreed. From 20% up to 30% it names the larger side and gives both counts ("On the question, most residents spoke against it in the meetings we read in [place]", then the two counts). At 30% or more it says
   "Alabama was divided on the question: 5 meetings against building it here, 3 both, 1 for building it here." Below 5 such meetings it says the
-  count and that it is too few to say. With none it keeps the "took no side" line. The counts and the 20% line are behind
+  count and that it is too few to say. With none it keeps the "took no side" line. The counts and the 20% and 30% lines are behind
   the headline's ⓘ. The API opens on the question where the public split most (`default_reason` `most_divided`).
 - **The Question menu (#3400).** It lists only the questions where residents took a side (for, against or both) in the
   scope (nation, state or county map), from `sided_by_question` in `GET /api/topics/{topic}/question-readings`

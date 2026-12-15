@@ -169,7 +169,8 @@ scrubbed as (
 
 {{ mr_state_allow_ctes() }},
 
-cut as (
+-- materialized (#3675): quote_cut is used several times below; computed once per row, not once per use
+cut as materialized (
     select
         s.*,
         {{ mr_cut_heard_names('s.quote_scrubbed', 'h.nonofficial_full_alt', 'h.nonofficial_sur_alt') }} as quote_cut,
@@ -190,7 +191,9 @@ cut as (
     left join heard_words as hw on hw.video_id = s.video_id
 ),
 
-filtered as (
+-- materialized (#3675): unsafe_official and unsafe_resident are each used twice in the final CASEs. Inlined, Postgres ran
+-- every name scan twice per row (no common-subexpression elimination); materialized, each runs once.
+filtered as materialized (
     select
         c.*,
         (c.role in ('official', 'staff')) as is_official_voice,

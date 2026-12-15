@@ -60,6 +60,11 @@ class Resource(BaseModel):
     location_withheld: bool = False
     distance_miles: float | None = None
     jurisdiction_id: str | None = None
+    # #2319: the organization is faith-based by its name (true), or unknown (null; never false). A neutral label
+    # only: results are never ordered or filtered by it.
+    is_faith_based: bool | None = None
+    # The named network it belongs to ("Catholic Charities"); null when none is named.
+    faith_affiliation: str | None = None
     source: str
     source_url: str
     attribution: str
@@ -81,8 +86,16 @@ _DIST = (
 
 _COLS = """
     resource_id, name, resource_type, service_tags, address, where_inside, city, state_code, zip, phone, website_url,
-    latitude, longitude, location_withheld, jurisdiction_id, source, source_url, attribution, last_updated_at
+    latitude, longitude, location_withheld, jurisdiction_id, is_faith_based, faith_affiliation, source, source_url,
+    attribution, last_updated_at
 """
+
+# Columns a served copy built before them may lack; the search serves the rest with these null (#2581, #2319).
+_LATE_COLUMNS = {
+    "where_inside": "NULL::text AS where_inside",
+    "is_faith_based": "NULL::boolean AS is_faith_based",
+    "faith_affiliation": "NULL::text AS faith_affiliation",
+}
 
 
 def build_query(
@@ -131,6 +144,19 @@ def build_query(
     return sql, params
 
 
+async def _fetch_tolerating_late_columns(conn, sql: str, params: list):
+    """Run the search; a served copy built before a late column (``_LATE_COLUMNS``) serves the rest with it null."""
+    for _ in range(len(_LATE_COLUMNS) + 1):
+        try:
+            return await conn.fetch(sql, *params)
+        except asyncpg.exceptions.UndefinedColumnError as e:
+            col = next((c for c in _LATE_COLUMNS if f'"{c}"' in str(e) and f"{c}," in sql), None)
+            if col is None:
+                raise
+            sql = sql.replace(f"{col},", f"{_LATE_COLUMNS[col]},", 1)
+    return await conn.fetch(sql, *params)
+
+
 def to_resource(r) -> Resource:
     dist = r["distance_miles"]
     return Resource(
@@ -150,6 +176,8 @@ def to_resource(r) -> Resource:
         location_withheld=bool(r["location_withheld"]),
         distance_miles=round(float(dist), 1) if dist is not None else None,
         jurisdiction_id=r["jurisdiction_id"],
+        is_faith_based=r.get("is_faith_based"),
+        faith_affiliation=r.get("faith_affiliation"),
         source=r["source"],
         source_url=r["source_url"],
         attribution=r["attribution"],
@@ -221,15 +249,7 @@ async def homeless_resources(
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
-                try:
-                    rows = await conn.fetch(sql, *params)
-                except asyncpg.exceptions.UndefinedColumnError as e:
-                    # A served copy built before #2581 has no where_inside: serve the rest, with it null.
-                    if "where_inside" not in str(e):
-                        raise
-                    rows = await conn.fetch(
-                        sql.replace("where_inside,", "NULL::text AS where_inside,", 1), *params
-                    )
+                rows = await _fetch_tolerating_late_columns(conn, sql, params)
         except (
             asyncpg.exceptions.UndefinedTableError,
             asyncpg.exceptions.UndefinedColumnError,

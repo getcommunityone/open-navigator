@@ -1256,6 +1256,7 @@ export default function Home() {
         )}
       </nav>
 
+      <main id="main-content" tabIndex={-1} className="focus:outline-none">
       {/* Money hook — "How much of your money is on the line?" Opens the
           interactive guess-and-reveal money game in a popup modal, wired to REAL
           /api/local-finance figures, plus the "Grandkids forecast" mobility panel
@@ -2413,6 +2414,8 @@ export default function Home() {
           </div>
         </div>
       </section>
+
+      </main>
 
       {/* Footer */}
       <footer className="py-12 px-4 bg-gray-900 text-white">
