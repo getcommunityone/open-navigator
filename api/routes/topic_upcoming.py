@@ -180,7 +180,8 @@ _TOPIC_SQL = """
         WHERE t.source = 'curated' AND (t.query_id = $1::text OR t.topic_id::text = $1::text)
     )
     SELECT max(topic_id) AS topic_id,
-           CASE WHEN max(topic_id) IS NOT NULL THEN (SELECT max(built_at) FROM topic_upcoming) END AS built_at
+           -- every row of one build carries the same built_at (now()), so any row gives it without a scan
+           CASE WHEN max(topic_id) IS NOT NULL THEN (SELECT built_at FROM topic_upcoming LIMIT 1) END AS built_at
     FROM topic
 """
 

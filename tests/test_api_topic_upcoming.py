@@ -237,7 +237,7 @@ def test_built_topic_with_nothing_upcoming_is_available_2672(monkeypatch) -> Non
     assert body["topic_id"] == 100042 and body["built_at"].startswith("2026-12-05")
     sql = topic_upcoming._TOPIC_SQL
     assert "FROM civicsearch_topic t" in sql and "t.source = 'curated'" in sql
-    assert "(SELECT max(built_at) FROM topic_upcoming)" in sql
+    assert "(SELECT built_at FROM topic_upcoming LIMIT 1)" in sql
 
 
 def test_unknown_topic_is_not_available_2672(monkeypatch) -> None:

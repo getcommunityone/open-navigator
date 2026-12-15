@@ -275,7 +275,8 @@ upcoming_counts as (
     from (
         select topic_id from upcoming_base
         union
-        select topic_id::integer from {{ ref('civicsearch_topic') }} where source = 'curated'
+        select topic_id::integer from {{ ref('civicsearch_topic') }}
+        where source = 'curated' and exists (select 1 from upcoming_base)  -- a build with no rows covers nothing
     ) as covered_topic
     union all
     select topic_id, null::char(2), 'upcoming'::text, 'pending_bills'::text,

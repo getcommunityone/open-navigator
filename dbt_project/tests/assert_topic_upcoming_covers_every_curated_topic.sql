@@ -2,8 +2,9 @@
 -- curated topic without one usable keyword can never get an upcoming meeting or agenda, and the home "Coming up" card
 -- would stay empty for it for good. Every curated topic must have at least one keyword that makes a non-empty tsquery.
 -- A topic that is meant to have none goes in the exclusion list below, with its reason.
-with excluded (topic_slug, reason) as (
-    values (null::text, null::text)  -- none yet
+with excluded as (
+    -- add rows as: select '<topic slug>'::text as topic_slug, '<reason>'::text as reason
+    select null::text as topic_slug, null::text as reason where false
 ),
 
 curated as (
@@ -24,4 +25,4 @@ usable as (
 select c.topic_id, c.topic_slug
 from curated as c
 where c.topic_id not in (select topic_id from usable)
-  and c.topic_slug not in (select topic_slug from excluded where topic_slug is not null)
+  and c.topic_slug not in (select topic_slug from excluded)
