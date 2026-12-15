@@ -5,7 +5,7 @@ title: "perf(api): add shared on-disk second-level response cache across API wor
 author: jcbowyer
 reviewed_at: 2026-12-15
 reviewer: github-actions
-head_sha: d763dca349f764ea8bd07ef0bb6eadfcf3316382
+head_sha: ae04e0261838606d9c16f2e510d96bb5a8d1eef5
 verdict: approve
 ---
 
@@ -21,13 +21,15 @@ Automated review (#648) for PR #3625 on `perf/3537-shared-response-cache`. Heuri
 - `packages/core-lib/src/core_lib/http/response_cache.py`
 - `packages/core-lib/tests/test_response_cache.py`
 - `packages/hosting/src/hosting/warm_api.py`
+- `pull_requests/pr-3625-review.md`
 - `tests/test_api_response_cache_2383.py`
+- `tests/test_data_version_3538.py`
 - `web_docs/docs/development/api-warm-up.md`
 - `web_docs/docs/development/rate-limits.md`
 
 ## CI Status
 
-See the PR checks on `d763dca349f7`.
+See the PR checks on `ae04e0261838`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
