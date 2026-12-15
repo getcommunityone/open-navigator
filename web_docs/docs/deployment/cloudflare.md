@@ -5,6 +5,13 @@ sidebar_position: 6
 
 # Cloudflare in front of the Space
 
+:::note[Status, 2026-12-14]
+Not done. DNS for communityone.com is still at GoDaddy (`ns33`/`ns34.domaincontrol.com`), and that is fine: nothing
+on Azure needs Cloudflare. This page is an optional step for bot protection and edge caching. The records email needs
+are added at GoDaddy: [Azure services, DNS at GoDaddy](../development/azure-services.md#dns-at-godaddy-what-the-owner-adds-for-email).
+If you do move DNS here later, copy every record from that page, the email ones included.
+:::
+
 **Why** ([#2385](https://github.com/getcommunityone/open-navigator/issues/2385)). In the 30 days to 7 Dec 2026, Google
 Analytics counted 15,000 active users from Singapore, 3,000 from China and 2,000 from the United States, at about one page
 each. That's bots running the site's JavaScript. Their API calls used up Neon's 5 GB of monthly network transfer, and
