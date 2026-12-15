@@ -1,3 +1,8 @@
+---
+title: "/api/stats aggregate sources"
+description: "Why gold.jurisdiction_state_aggregate counts recorded meetings from event_documents and bills from gold.bills, plus the three breakdown objects (#3404)."
+---
+
 # `/api/stats` aggregate sources (#3404)
 
 ## Decision
