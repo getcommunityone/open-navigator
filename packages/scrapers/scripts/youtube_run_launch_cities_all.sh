@@ -44,6 +44,7 @@ run_load() {
     --state "$state" \
     --channel-id "$channel" \
     --max-videos "$MAX_VIDEOS" \
+    --days "${DAYS:-0}" \
     --skip-transcripts \
     --force || echo "WARN: catalog failed $name $channel"
 }
