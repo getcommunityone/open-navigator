@@ -331,13 +331,15 @@ def test_screen_report_scores_v2_sides_and_votes_on_their_own_labels_3212():
     screens = {
         "m1": {
             "decision": "read",
+            "prompt_version": "topic-screen-v2",
             "topics": [{"topic_id": "traffic-safety", "kind": "public_side"}],
         },
         "m2": {
             "decision": "read",
+            "prompt_version": "topic-screen-v2",
             "topics": [{"topic_id": "traffic-safety", "kind": "public_side"}],
         },
-        "m3": {"decision": "skip", "topics": []},
+        "m3": {"decision": "skip", "prompt_version": "topic-screen-v2", "topics": []},
     }
     rep = svs.screen_report(
         screens,
@@ -368,3 +370,18 @@ def test_load_screen_rows_reads_one_version_only_3212(tmp_path):
     )
     assert set(svs.load_screen_rows(tmp_path)) == {"a", "c"}
     assert set(svs.load_screen_rows(tmp_path, "topic-screen-v2")) == {"b"}
+
+
+def test_screen_report_gives_v1_rows_no_meeting_by_kind_3212():
+    lab = {k: set() for k in svs.LABEL_KINDS}
+    m_label = {k: {"m1": True} for k in svs.LABEL_KINDS}
+    screens = {
+        "m1": {
+            "decision": "read",
+            "prompt_version": "topic-screen-v1",
+            "topics": [{"topic_id": "t", "kind": "vote"}],
+        }
+    }
+    assert "meeting_by_kind" not in svs.screen_report(
+        screens, ["m1"], [], lab, m_label, {"m1": True}
+    )

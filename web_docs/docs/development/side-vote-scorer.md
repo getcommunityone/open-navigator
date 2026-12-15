@@ -156,8 +156,9 @@ substantive":
 Each yes still needs a caption quote that code finds, and a topic can have one `public_side` row and one `vote` row. A
 yes of any other kind, or with a quote that isn't found, is kept as `unverified`, and the meeting is still read. Rows are
 saved as `topic-screen-v2-<model>-row.json`, so a v1 row is never reused for v2. The scorer reads one version at a time
-(`--screen-version`, default `topic-screen-v1`). For v2 it adds `meeting_by_kind`, which scores the screen's
-`public_side` yes against the side label, its `vote` yes against the vote label, and its read decision against either.
+(`--screen-version`, default `topic-screen-v1`). For v2 rows only it adds `meeting_by_kind`, which scores the
+screen's `public_side` yes against the side label, its `vote` yes against the vote label, and its read decision against
+either. v1 rows also carry a `vote` kind, but it meant something else, so they get none.
 
 **Not run yet.** The first run waits for the owner's yes. It is capped and covers the 271 read meetings, whose labels
 are in `public.meeting_reading_side` and `meeting_reading_vote`. v2 stays only if, after the free scorer, it skips more
@@ -165,7 +166,7 @@ empty reads than its own cost ($0.0025 a screen against $0.10 a read) at about 9
 
 ```bash
 # owner's yes first: a capped v2 screen of the read meetings, then score it beside the free scorer
-python -m llm.claude.topic_screen --meetings <read meetings json> --out data/cache/side_vote_score/screen-v2.json --cap-usd 1.00
+python -m llm.claude.topic_screen --meetings <json list of the read meetings' video_id, from public.meeting_reading_side> --out data/cache/side_vote_score/screen-v2.json --cap-usd 1.00
 python -m llm.claude.side_vote_score calibrate --out-dir data/cache/side_vote_score \
   --screen-dir data/cache/gemini_audio --screen-version topic-screen-v2
 ```

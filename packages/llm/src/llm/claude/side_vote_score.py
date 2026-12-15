@@ -1063,15 +1063,16 @@ def screen_report(
     }
     out["per_topic"] = _pair_table(pairs, {p: p in s_topics for p in pairs}, lab)
     # #3212: v2 says which it found. Its public_side yes is scored against the side label, its vote yes against the
-    # vote label, and its read decision against either. A v1 row has no such kinds, so its side and vote say no.
-    kinds = {
-        v: {t.get("kind") for t in screens[v].get("topics") or [] if isinstance(t, dict)} for v in ids
-    }
-    out["meeting_by_kind"] = {
-        "side": precision_recall([("public_side" in kinds[v]) for v in ids], [m_label["side"][v] for v in ids]),
-        "vote": precision_recall([("vote" in kinds[v]) for v in ids], [m_label["vote"][v] for v in ids]),
-        "either": precision_recall([s_read[v] for v in ids], [m_label["either"][v] for v in ids]),
-    }
+    # vote label, and its read decision against either. Only v2 rows count: a v1 row's "vote" kind meant a vote was
+    # the reason it looked substantive, not v2's question, so v1 gets no meeting_by_kind.
+    v2 = [v for v in ids if screens[v].get("prompt_version") == "topic-screen-v2"]
+    if v2:
+        kinds = {v: {t.get("kind") for t in screens[v].get("topics") or [] if isinstance(t, dict)} for v in v2}
+        out["meeting_by_kind"] = {
+            "side": precision_recall([("public_side" in kinds[v]) for v in v2], [m_label["side"][v] for v in v2]),
+            "vote": precision_recall([("vote" in kinds[v]) for v in v2], [m_label["vote"][v] for v in v2]),
+            "either": precision_recall([s_read[v] for v in v2], [m_label["either"][v] for v in v2]),
+        }
     both = [s_read[v] and meeting_read.get(v, False) for v in ids]
     out["scorer_then_screen"] = {
         k: precision_recall(both, [m_label[k][v] for v in ids]) for k in LABEL_KINDS

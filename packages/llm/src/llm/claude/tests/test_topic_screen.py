@@ -400,3 +400,20 @@ def test_a_saved_v1_row_is_never_reused_for_v2(env):
     assert (
         ae._cache_dir("vid1") / f"topic-screen-v2-{ts.DEFAULT_MODEL}-row.json"
     ).exists()
+
+
+def test_v2_a_malformed_kind_or_topic_is_unverified_not_a_crash(env):
+    reply = json.dumps(
+        {
+            "topics": [
+                {
+                    "topic_id": ["data-centers"],
+                    "kind": {"x": 1},
+                    "t": "0:40",
+                    "quote": "a proposed data center on county road nine",
+                }
+            ]
+        }
+    )
+    row = run_one(fake_client([reply]))
+    assert row["decision"] == "read" and row["topics"] == [] and row["unverified"]

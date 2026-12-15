@@ -242,7 +242,9 @@ def check_topics(
                 {"topic_id": None, "kind": None, "quote": str(row), "t_sec": None}
             )
             continue
-        kind = row.get("kind")
+        kind = row.get("kind") if isinstance(row.get("kind"), str) else None
+        if not isinstance(row.get("topic_id"), str):
+            row = {**row, "topic_id": None}
         if (row.get("topic_id"), kind) in seen:
             continue
         quote = str(row.get("quote") or "").strip()
