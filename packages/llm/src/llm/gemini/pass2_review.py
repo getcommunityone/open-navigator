@@ -423,20 +423,33 @@ def collect(cache_root: Path, meetings: list[dict[str, Any]]) -> list[dict[str, 
         compare_path = _latest(list(folder.glob("transcribe-*-compare.json")))
         compare = json.loads(compare_path.read_text()) if compare_path else {}
         outcomes = r.get("outcomes") or {}
-        items = [
-            {
-                "title": str(
-                    i.get("title") or ""
-                ),  # agenda items are public business, not speech
-                "citation": i.get("citation"),
-                "type": i.get("legislation_type"),
-                "topic": topic_of(i.get("topic_id")),
-                "outcome": outcomes.get(str(i.get("item_id")), "no_vote"),
-                "t": t0.get(str(i.get("turn_id"))),
-            }
-            for i in r.get("items") or []
-            if isinstance(i, dict)
-        ]
+        problems = r.get("problems") or []
+        disagree_notes: dict[str, str] = {}
+        for prob in problems:
+            if not isinstance(prob, str):
+                continue
+            m_prob = re.match(r"^([^:]+):\s*(\d+\s+votes disagree\s*\([^)]*\))$", prob.strip())
+            if m_prob:
+                disagree_notes[m_prob.group(1).strip()] = m_prob.group(2).strip()
+        items = []
+        for i in r.get("items") or []:
+            if not isinstance(i, dict):
+                continue
+            item_id = str(i.get("item_id"))
+            outcome = outcomes.get(item_id, "no_vote")
+            items.append(
+                {
+                    "title": str(
+                        i.get("title") or ""
+                    ),  # agenda items are public business, not speech
+                    "citation": i.get("citation"),
+                    "type": i.get("legislation_type"),
+                    "topic": topic_of(i.get("topic_id")),
+                    "outcome": outcome,
+                    "outcome_note": disagree_notes.get(item_id) if outcome == "unclear" else None,
+                    "t": t0.get(str(i.get("turn_id"))),
+                }
+            )
         sides = [
             {
                 "topic": topic_of(s.get("proposition_slug")),

@@ -422,10 +422,13 @@ def derive_outcome(vote: dict[str, Any]) -> tuple[str, str | None]:
 def derive_outcomes(data: dict[str, Any]) -> tuple[dict[str, str], list[str]]:
     """item_id -> derived outcome for every listed item; items with no vote are no_vote.
 
-    Also returns the problems, each of which escalates: a result that contradicts its tally; a vote on an item the
-    answer doesn't list (it is left out of the outcomes, so a summary claim about it is caught as an unknown item);
-    ``votes`` that isn't a list (a dict keyed by item, say: nothing in it is read); a vote that isn't an object; and two
-    votes on one item whose outcomes differ (the item's outcome is then ``unclear``, never one of the two picked)."""
+    Also returns the problems, each of which escalates to Sonnet and, if Sonnet answers the same way, to the review
+    queue: a result that contradicts its tally; a vote on an item the answer doesn't list (it is left out of the
+    outcomes, so a summary claim about it is caught as an unknown item); ``votes`` that isn't a list (a dict keyed by
+    item, say: nothing in it is read); a vote that isn't an object; and two votes on one item whose outcomes differ
+    (``I<n>: <k> votes disagree (<outcomes>)``). Two real outcomes on one item — an amendment failing before the main
+    motion passes, or a motion to table followed by a later vote — trigger this same check: the item is served as
+    ``unclear`` (never one of the two picked) until a person or a motion-level schema settles it (#3083)."""
     outcomes = {
         str(i.get("item_id")): "no_vote"
         for i in _as_list(data.get("items"))
