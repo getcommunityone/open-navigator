@@ -117,6 +117,12 @@ resource "azurerm_communication_service_email_domain_association" "azure_managed
   email_service_domain_id  = azurerm_email_communication_service_domain.azure_managed.id
 }
 
+# communityone.com, connected after its Domain, DKIM and DKIM2 checks passed on 2026-12-14 (#3636).
+resource "azurerm_communication_service_email_domain_association" "custom" {
+  communication_service_id = azurerm_communication_service.main.id
+  email_service_domain_id  = azurerm_email_communication_service_domain.custom.id
+}
+
 # ---------------------------------------------------------------- Container Apps base (crawl jobs come after launch)
 resource "azurerm_log_analytics_workspace" "main" {
   name                = "log-opennav-prod-eastus-001"
