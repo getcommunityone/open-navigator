@@ -1,6 +1,6 @@
 ---
 title: Home page UX grading cycle
-description: How we grade the home page map and its state drill-down: six views, a fixed A–D rubric, strict calibration, and fix rounds that remove before they add.
+description: "How we grade the home page map and its state drill-down: six views, a fixed A–D rubric, strict calibration, and fix rounds that remove before they add."
 ---
 
 # Home page UX grading cycle
