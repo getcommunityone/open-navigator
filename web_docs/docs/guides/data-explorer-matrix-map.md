@@ -267,6 +267,24 @@ The **choropleth maps** (Map view, the county and town drill-downs, and their le
 strictly darker at every step, so a darker area always has a higher value (#2258). Light grey means no figure on record.
 Blue is only for Census values, never for a side someone took in a meeting.
 
+## Where the national figure comes from
+
+A median, an index or a mean can't be added up from the states. These include median household income, home value, rent
+and age, the Gini index, rent as a share of income, and travel time to work. For those, the national figure is the
+**published United States estimate**: the Census `for=us:1` row of the same ACS 5-year table and vintage as the state
+rows (#2267).
+
+- The Census map export (`python -m ingestion.census.export_census_map_static`, run with `--fetch`) writes it into the
+  `national` block of `state_trends.json`: `{ "NAME": "United States", "<metric_slug>": { "<year>": value } }`, with years
+  as string keys, as in `by_state`.
+- A count (population, housing units, labor force) stays the **sum of the 50 states and DC**. Puerto Rico isn't in the
+  U.S. total.
+- If the export has no national row for a metric and year, nothing is filled in. The scorecard's "Compare vs U.S." falls
+  back to the population-weighted state composite. The design lab's place explorer falls back to the middle value across
+  the areas and says so.
+
+The Map view's "% vs national benchmark" already reads the same `us:1` value from the manifest's `national_ref`.
+
 ## Things to know
 
 - **Share and Columns work only on counts** (population, housing units, labor force and similar). In Columns, a metric that is a
