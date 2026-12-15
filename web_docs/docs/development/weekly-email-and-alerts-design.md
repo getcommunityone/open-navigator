@@ -12,9 +12,9 @@ Issues: [#3576](https://github.com/getcommunityone/open-navigator/issues/3576) (
 project 2 of the [Weekly edition](weekly-edition-design.md) design; it builds on [Follows](follows-and-subscriptions.md)
 (#3569) and the Azure email service in [Azure services for launch](azure-services.md) (#3570).
 
-Status: approved (owner delegated review, 2026-12-14). Built: #3576 (sending and unsubscribe) and #3577 (the weekly
-place paper email; see "As built (#3577)"). Not built yet: #3578 (topic alerts). No real email has gone out: the owner
-steps below come first.
+Status: approved (owner delegated review, 2026-12-14). Built: #3576 (sending and unsubscribe), #3577 (the weekly
+place paper email; see "As built (#3577)") and #3578 (topic alerts; see "As built (#3578)"). No real email has gone
+out: the owner steps below come first.
 
 ## What the owner asked for
 
@@ -43,9 +43,11 @@ steps below come first.
    or `official_notice`, in a place the reader follows. `place_discussed_before` and `hosted_by_org` are guesses or
    other people's events and never alert. A reader who follows topics but no place sees "Follow a place to get alerts
    for this topic" on the topic page.
-7. **No radius alerts.** #2896 asked for "anything within N miles of a point". Keeping a point breaks the rule that a
-   looked-up address is used, not stored, and a followed place already covers it. `POST /api/alerts/proximity` is left
-   as it is; deleting it is a separate owner call.
+7. **No radius alerts: #2896's radius alerts are dropped.** #2896 asked for "anything within N miles of a point". An
+   exact map point is more personal data than a jurisdiction: it can be a reader's home. Keeping one breaks AGENTS.md
+   "Our users' data" (collect only what a feature needs; a looked-up address is used, not stored), and a followed place
+   already covers the need. `POST /api/alerts/proximity` and the points it already stored are left as they are; nothing
+   calls the route, and retiring it (and deleting those rows) is a separate owner call.
 8. **Nothing new is written.** The email shows the same served fields as the web edition (#3555): the top decision's
    title word for word, up to 3 lines each of Decisions made, Meetings held and Coming up, each linked to its record.
    No AI text, no transcript passages, no speaker names.
@@ -166,7 +168,7 @@ Both run on GitHub Actions (free), never on paid compute.
 | --- | --- | --- |
 | 1 | #3576 | `core_lib.email`, tokens, unsubscribe routes and page, migration 120, Terraform for the sender name, domain link and SMTP app (applied by the owner). |
 | 2 | #3577 (built) | Weekly email job, `notify` on follow, `PUT /api/follows/notify`, the follow button line, Settings → Following switches, the workflow job. |
-| 3 | #3578 | Alert matching, daily alerts, `email-prefs`, "Your topics this week", the topic follow button. |
+| 3 | #3578 (built) | Alert matching, daily alerts, `email-prefs`, "Your topics this week", the topic follow button. |
 
 ## As built (#3577)
 
@@ -213,6 +215,74 @@ Both run on GitHub Actions (free), never on paid compute.
 - **Owner steps added by this build:** apply migrations 120 and 121 to the production API database before this API
   deploys (place follows write `notify`), and add the secret `SMTP_USER`.
 
+## As built (#3578)
+
+- **What alerts** (`packages/core-lib/src/core_lib/notify/topic_alerts.py`). A row of the serving database's
+  `public.topic_upcoming` with `match_basis` `agenda_text` or `official_notice`, dated today or later, on a topic the
+  reader follows with alerts on, in a place the reader follows. Any place follow counts, whether or not that place's
+  weekly email is on: the reader asked for the topic there. `place_discussed_before` and `hosted_by_org` never alert,
+  and the basis is checked again when the email is built, so an item the mart now holds only as a guess drops out.
+  Readers need a verified, active sign-in and no "stop all email".
+- **No new table, no migration.** Migration 120 already holds what alerts need: `social_follows.notify` for a topic,
+  `user_email_pref.alert_frequency`, `alert_match` (one row per reader and item, `UNIQUE (user_id,
+  topic_upcoming_id)`) and `email_send` kind `alert_daily`. `topic_upcoming_id` is `md5(topic_id | item_key)`, stable
+  across mart rebuilds, so a rebuilt mart doesn't make a sent item new again. The view
+  `email_subscription_daily_count` already counts `topic_alert` (topic follows with alerts on), with no identities.
+- **A topic follow turns its alerts on.** `POST /api/follows` for a topic stores `notify = true` and answers
+  `topic_alerts`, read back from the row, as places do with `weekly_email`. A topic followed before this shipped stays
+  off. The button says so before the click: "Follow · you'll get an email when [topic] is on an agenda in a place you
+  follow". Once followed, the switch "Alerts for [topic] by email: on/off" (`TopicAlertSwitch.tsx`) shows under it; if
+  the reader follows no place, "Follow a place to get alerts for this topic" links to the places list. The button sits
+  in the Overview of every story page (`TopicStory.tsx`, `DataStory.tsx`), without a count.
+- **API.** One topic's alerts go on or off with `PUT /api/follows/notify` (built in #3577). The issue's
+  `PUT /api/follows/alerts` contract was not built: this design's API section governs, and one route does both places
+  and topics. `GET` and `PUT /api/me/email-prefs` (`api/routes/email_prefs.py`): `{alert_frequency, all_off}`;
+  `PUT` takes either or both and answers `{alert_frequency, all_off, changed}`. A reader with no row has the defaults
+  (`weekly`, all on) and a `GET` writes nothing. `all_off: true` records `email_unsubscribe_event` (`scope='all'`,
+  `via='settings'`) when it changed something; `all_off: false` turns email back on with each place's and topic's own
+  setting as it was. Sign-in required, `Cache-Control: no-store`, never on the response cache allowlist. The web client
+  sends the token to `/me` (`AUTH_PATH_PREFIXES`).
+- **Settings → Following** shows the email settings above the tabs (topic alerts "In my Monday email" or "In a separate
+  email on days with something new", and "Email from Open Navigator: on/off"), and a Topics tab with each followed
+  topic's alerts switch.
+- **No place alerts.** The issue also named place alerts ("a new meeting record of the place"). This design gives a
+  followed place its weekly email instead (Decisions 1 and 2), so there is no separate place alert and no GA
+  `place_alert`.
+- **GA.** A new topic follow that the server says turned alerts on fires `subscribe` twice: `content_type=topic` (as
+  before) and `content_type=topic_alert` (no id). The topic switch fires `subscribe` or `unsubscribe` with
+  `topic_alert` when the server says it changed. Stopping all email in Settings fires `unsubscribe` with `all_email`.
+- **"Your topics this week"** in the Monday email (`alert_render.py`, `weekly_render.py`). For readers who keep alerts
+  weekly: their matches no email has carried yet, still dated today or later, grouped by topic, up to 5 lines a topic
+  soonest first, then "And N more on [topic]" linked to its story page. Each line is the government (and board), the
+  item's title as the source wrote it (else the board, else what the link is), its date and time, "(date tentative)"
+  when the source says so, and the link to the agenda or notice. No matched passage, no AI text. Each topic has its own
+  stop link ("Stop alerts for [topic]", the same words the unsubscribe page uses). A week with a topic alert is not a
+  quiet week (Decision 9): a reader whose places were all quiet, or whose places' weekly email is off, still gets the
+  email, with the subject "Your topics this week: [topic]". A send run of the weekly job records new matches first, so
+  it never depends on the daily job having run.
+- **Daily alerts** (`python -m core_lib.notify.alerts`). Records new matches, then sends one email to each reader who
+  chose daily and has a match no email has carried yet ("Coming up on [topic] in [place]", or "Coming up on your topics:
+  N new items"); nothing on a day with nothing new. It ends with "Get these in your Monday email instead", linked to
+  Settings. Dry run by default (`--dry-run` says so explicitly); `--send`, `--day YYYY-MM-DD`, `--only-user N`. The
+  issue's `python -m <lib>.alerts.match --dry-run` is this one command, as the design's Jobs section names it.
+- **A match goes out once.** The weekly and daily jobs share the claim from #3577 (`deliver` and `claim_and_send` in
+  `weekly_email.py`): the `email_send` row, the send, its record and `alert_match.email_send_id` are written in one
+  transaction, and the matches are read again and locked (`FOR UPDATE`) inside it, so a stop, an unfollow or a change
+  of frequency that came in during the run takes effect before that send. A failed send leaves its matches unmarked:
+  the one retry (a rerun the same day or week) or the next email carries them. An item whose date passed before any
+  email carried it is never sent.
+- **Pace.** The daily email uses the same pace and the same hourly count as the weekly email.
+- **Workflow.** `.github/workflows/topic-alerts.yml`: by hand only, `dry_run` on by default, inputs `day` and
+  `only_user`, the same secrets as the weekly email. The daily schedule is a commented-out cron until the owner
+  approves it. The weekly email job in `weekly-edition.yml` now records matches and sends "Your topics this week" too.
+- **If the serving database has no `topic_upcoming`,** the jobs log one warning and carry on without alerts; the
+  weekly place email still goes.
+- **Unsubscribe without sign-in.** The topic stop links and the `List-Unsubscribe` header use the tokens and routes
+  from #3576 (scope `topic` sets that follow's `notify` to false; RFC 8058 one-click stops all email). Nothing new.
+- **`POST /api/alerts/proximity`** is left as it is (Decision 7); its module now says why.
+- **Owner steps added by this build:** none beyond the ones above for the weekly email. Approve the daily schedule
+  for `topic-alerts.yml` when the Monday one is approved.
+
 ## Tests
 
 - Fake transport: the headers, the footer, the postal address, and refusal to send without them.
@@ -220,7 +290,11 @@ Both run on GitHub Actions (free), never on paid compute.
 - Opt-in: a new place follow is on; a follow from before migration 120 stays off; turning off stops the next send.
 - No email in a quiet week; no second email for the same week after a rerun.
 - Alerts: `agenda_text` matches; `place_discussed_before` never does; a topic in a place the reader doesn't follow
-  doesn't match; a match is never sent twice.
+  doesn't match; a match is never sent twice. As built: `tests/db/test_topic_alerts_db.py` (matching, the daily
+  email, the weekly section, a topic stop link, an unfollow during the run, a serving database without
+  `topic_upcoming`), `packages/core-lib/tests/test_topic_alerts.py` (lines, links, escaping, stop-link tokens),
+  `tests/test_email_prefs_routes.py`, `tests/test_follows_routes.py` (a topic follow turns alerts on) and
+  `web_app/src/components/TopicAlertSwitch.test.tsx`.
 - No address in logs (`caplog` holds no `@`).
 - Account deletion removes every row above.
 
