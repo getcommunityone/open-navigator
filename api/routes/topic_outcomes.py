@@ -39,7 +39,7 @@ from pydantic import BaseModel, Field
 
 from api.privacy_redaction import TEXT_FIELDS, redact_response
 from api.routes.search_postgres import get_db_pool
-from api.routes.topic_caption_facts import PUBLIC_STANCE_SQL
+from api.routes.topic_caption_facts import LEAN_COUNTED_SQL, PUBLIC_STANCE_SQL
 from api.routes.topic_policy import _iso, _state_code, _state_name, _topic_key
 from api.routes.topic_upcoming import _PENDING_SQL
 from api.student_events import not_student_event
@@ -214,19 +214,19 @@ _READING_DC = """
 """
 
 
-# The public's reading, one row per meeting, on caption-facts' definition (#1705): every meeting the AI read (keyword
-# false hits included, as its lean_meetings), the stance from the shared PUBLIC_STANCE_SQL. Place is matched like
+# The public's reading, one row per meeting, on caption-facts' definition (#1705): every meeting the AI read, less the
+# keyword false hits (LEAN_COUNTED_SQL, #1717), the stance from the shared PUBLIC_STANCE_SQL. Place is matched like
 # caption-facts across every step (#1719), so $3 is normalize_place_name(city).
 _PUBLIC_PLACE = _place_filter("l")
 _PUBLIC_READING_GENERIC = f"""
     SELECT l.video_id, l.state_code, l.jurisdiction_name, l.meeting_date, {PUBLIC_STANCE_SQL} AS stance
     FROM topic_meeting_lean l JOIN civicsearch_topic t ON t.topic_id = l.topic_id
-    WHERE (t.query_id = $1::text OR t.topic_id::text = $1::text) AND {_PUBLIC_PLACE}
+    WHERE (t.query_id = $1::text OR t.topic_id::text = $1::text) AND {_PUBLIC_PLACE} AND {LEAN_COUNTED_SQL}
 """
 _PUBLIC_READING_DC = f"""
     SELECT l.video_id, l.state_code, l.jurisdiction_name, l.meeting_date, {PUBLIC_STANCE_SQL} AS stance
     FROM data_center_meeting_lean l
-    WHERE $1::text IS NOT NULL AND {_PUBLIC_PLACE}
+    WHERE $1::text IS NOT NULL AND {_PUBLIC_PLACE} AND {LEAN_COUNTED_SQL}
 """
 
 
