@@ -64,6 +64,8 @@ Every command that changes something is a dry run unless `--apply` is given.
 - **New** (`feat`), **Fixes** (`fix`), **Faster** (`perf`), and **Reverted** (`revert`) if any. Each line is the PR
   title with a link to the PR.
 - `docs`, `chore`, `test`, `ci`, `build` and `refactor` are left out.
+- The notes cover the commits since the previous final release. `v1.0.0` has none before it, so its notes need
+  `--since <commit>` (for example the first commit of 2026-Q4), and its Highlights carry most of the story.
 - **Data:** the `data_version` that `/api/version` shows when the site runs the tag being published. When it can't be
   read, the notes say "not recorded", never a guess.
 

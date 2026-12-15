@@ -315,6 +315,7 @@ def cmd_publish(args: argparse.Namespace) -> int:
     v = Version.parse(args.tag)
     if not git("ls-remote", "--tags", "origin", f"refs/tags/{v}"):
         raise ReleaseError(f"{v} is not pushed; tag it first")
+    git("fetch", "-q", "origin", "--tags")  # the notes read the tag locally, so a tag pushed from elsewhere is here too
     notes = notes_for(str(v), args.since, str(v), args.highlights, args.api_url)
     if not args.apply:
         print(notes)
