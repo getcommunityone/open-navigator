@@ -9,7 +9,10 @@ Design: ``web_docs/docs/development/weekly-email-and-alerts-design.md`` ("Jobs",
   ``social_follows.notify`` on, and no ``user_email_pref.all_off_at``. Follows made before migration 120 are off and
   never backfilled. The address is read from ``"user".email`` inside the send, never copied or logged.
 * **What.** One email per reader with all their places, from the served editions for ``--week``
-  (``EDITIONS_DATABASE_URL``; ``core_lib.notify.editions``). No email when every place was quiet that week.
+  (``EDITIONS_DATABASE_URL``; ``core_lib.notify.editions``), then "Your topics this week": the reader's topic alerts
+  not yet emailed, for readers who keep alerts weekly (#3578; ``core_lib.notify.topic_alerts``). A send run records new
+  alert matches first. No email when every place was quiet that week and there is no topic alert. A reader whose
+  places' weekly email is off still gets the Monday email in a week with a topic alert.
 * **Never twice.** The send is claimed by inserting ``email_send (user_id, 'weekly', week Monday)`` in the same
   transaction that sends and records it; the unique key stops a rerun, a retry or a parallel run. A failed send is
   stored as ``failed`` (no address) and retried once on a later run (``attempts``, migration 121).
@@ -29,7 +32,7 @@ import os
 import sys
 import time
 from collections import Counter
-from collections.abc import Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
@@ -37,8 +40,17 @@ from typing import Any
 import asyncpg
 from loguru import logger
 
-from core_lib.email import EmailRefused, EmailSettings, Transport, get_transport, send
+from core_lib.email import (
+    EmailRefused,
+    EmailSettings,
+    OutgoingEmail,
+    Transport,
+    get_transport,
+    send,
+)
+from core_lib.notify import topic_alerts
 from core_lib.notify.editions import PlaceWeek, load_place_weeks
+from core_lib.notify.topic_alerts import MatchCounts, TopicAlerts
 from core_lib.notify.weekly_render import build_weekly_email
 
 KIND = "weekly"
@@ -109,6 +121,8 @@ class RunCounts:
         0  # not sent because the hour's limit was reached; the next run picks them up
     )
     places_per_email: Counter = field(default_factory=Counter)
+    with_topics: int = 0  # emails holding "Your topics this week" (#3578)
+    alerts: MatchCounts | None = None
 
     def summary(self, week: date, *, dry_run: bool) -> str:
         places = ", ".join(
@@ -117,6 +131,8 @@ class RunCounts:
         )
         head = f"weekly email {week.isoformat()}"
         common = f"{self.readers} readers with it on, {self.quiet} quiet, {self.already} already done"
+        if self.alerts is not None and self.alerts.readers:
+            common += f", {self.with_topics} with topic alerts"
         if dry_run:
             return f"{head} (dry run, nothing sent or written): {self.to_send} would get an email ({places or 'none'}); {common}"
         line = (
@@ -189,7 +205,8 @@ async def run(
     pace: Pace | None = None,
     sleep: Callable[[float], Any] = time.sleep,
 ) -> RunCounts:
-    """One run for ``week`` (a Monday). ``api`` and ``editions`` are asyncpg connections."""
+    """One run for ``week`` (a Monday). ``api`` and ``editions`` are asyncpg connections; ``editions`` is the serving
+    database, which also holds ``topic_upcoming`` for the topic alerts (#3578)."""
     if week.weekday() != 0:
         raise ValueError("week must be a Monday")
     today = today or datetime.now(UTC).date()
@@ -197,6 +214,19 @@ async def run(
     counts = RunCounts()
 
     readers = await _readers(api, only_user)
+    # Topic alerts for readers who keep them in the Monday email (#3578). A send run records new matches first; a dry
+    # run counts them and writes nothing.
+    gathered = await topic_alerts.gather(
+        api,
+        editions,
+        today=today,
+        frequency="weekly",
+        only_user=only_user,
+        record=send_mode,
+    )
+    counts.alerts = gathered.counts
+    for user_id in gathered.by_user:
+        readers.setdefault(user_id, [])
     counts.readers = len(readers)
     all_places = sorted({jid for jids in readers.values() for jid in jids})
     weeks = await load_place_weeks(editions, all_places, week, today=today)
@@ -208,7 +238,8 @@ async def run(
     queue: list[tuple[int, bool]] = []  # (user_id, is_retry)
     for user_id in sorted(readers):
         places = [weeks[j] for j in readers[user_id] if j in weeks]
-        if not any(p.has_news for p in places):
+        topics = gathered.by_user.get(user_id, [])
+        if not any(p.has_news for p in places) and not topics:
             counts.quiet += 1
             continue
         status, attempts = prior.get(user_id, (None, 0))
@@ -219,60 +250,82 @@ async def run(
         queue.append((user_id, status == "failed"))
         if not send_mode:
             counts.places_per_email[len(places)] += 1
+            counts.with_topics += int(bool(topics))
 
     if not send_mode:
         return counts
 
     settings = settings or EmailSettings.from_env()
-    secret = settings.require_token_secret()
-    site = settings.require_public_site_url()
-    if not (settings.sender_address and settings.reply_to_header):
-        raise EmailRefused(
-            "email not built, missing: From or Reply-To (EMAIL_FROM, EMAIL_REPLY_TO)"
-        )
-    if not settings.postal_address:
-        raise EmailRefused(
-            "email not built, missing: postal address (EMAIL_POSTAL_ADDRESS)"
-        )
+    secret, site = check_sender(settings)
     transport = transport or get_transport(settings)
 
-    budget = pace.per_hour - int(await api.fetchval(SENT_LAST_HOUR_SQL) or 0)
-    first = True
-    for user_id, is_retry in queue:
-        if budget <= 0:
-            counts.left += 1
-            continue
-        if not first:
-            sleep(pace.gap_seconds)
-        outcome = await _send_one(
-            api,
-            user_id,
-            is_retry,
+    compose = _weekly_compose(
+        api,
+        week=week,
+        weeks=weeks,
+        site=site,
+        secret=secret,
+        today=today,
+        gathered=gathered,
+    )
+
+    def on_sent(composed: Composed) -> None:
+        counts.places_per_email[composed.places] += 1
+        counts.with_topics += int(bool(composed.topics))
+
+    await deliver(
+        api,
+        queue,
+        kind=KIND,
+        period=week,
+        compose=compose,
+        counts=counts,
+        on_sent=on_sent,
+        settings=settings,
+        transport=transport,
+        pace=pace,
+        sleep=sleep,
+        label="weekly email",
+    )
+    return counts
+
+
+def _weekly_compose(
+    api: Any,
+    *,
+    week: date,
+    weeks: dict[str, PlaceWeek],
+    site: str,
+    secret: str,
+    today: date,
+    gathered: topic_alerts.Gathered | None = None,
+) -> Callable[[int], Awaitable[Composed | None]]:
+    """Build one reader's weekly email inside the claim. It re-reads the reader's places and topic alerts, so a stop
+    that came in during the run takes effect before this send; None when nothing is left to send."""
+    gathered = gathered or topic_alerts.Gathered()
+
+    async def compose(user_id: int) -> Composed | None:
+        row = await api.fetchrow(STILL_ON_SQL, user_id)
+        if row is None:
+            return None
+        places = [weeks[j] for j in (row["places"] or []) if j in weeks]
+        topics = await topic_alerts.claim_pending(
+            api, user_id, today=today, frequency="weekly", gathered=gathered
+        )
+        if not any(p.has_news for p in places) and not topics:
+            return None
+        message = build_weekly_email(
+            to=row["email"] or "",
+            user_id=user_id,
+            places=places,
             week=week,
-            weeks=weeks,
             site=site,
             secret=secret,
-            settings=settings,
-            transport=transport,
+            topics=topics,
         )
-        if outcome is None:
-            counts.already += 1
-            continue
-        first = False
-        budget -= 1
-        ok, n_places = outcome
-        counts.retried += int(is_retry)
-        if ok:
-            counts.sent += 1
-            counts.places_per_email[n_places] += 1
-        else:
-            counts.failed += 1
-    if counts.left:
-        logger.warning(
-            "weekly email: the hour's sending limit was reached; {} readers left for the next run",
-            counts.left,
-        )
-    return counts
+        return Composed(message=message, places=len(places), topics=topics)
+
+    return compose
 
 
 async def _send_one(
@@ -286,38 +339,148 @@ async def _send_one(
     secret: str,
     settings: EmailSettings,
     transport: Transport,
+    today: date | None = None,
+    gathered: topic_alerts.Gathered | None = None,
 ) -> tuple[bool, int] | None:
-    """Claim, send and record one reader's email in one transaction. None when there was nothing to send after all
-    (another run claimed it, or the reader stopped it during this run)."""
+    """One reader's weekly email: (sent, places in it), or None when there was nothing to send after all."""
+    compose = _weekly_compose(
+        api,
+        week=week,
+        weeks=weeks,
+        site=site,
+        secret=secret,
+        today=today or datetime.now(UTC).date(),
+        gathered=gathered,
+    )
+    outcome = await claim_and_send(
+        api,
+        user_id,
+        is_retry,
+        kind=KIND,
+        period=week,
+        compose=compose,
+        settings=settings,
+        transport=transport,
+        label="weekly email",
+    )
+    return None if outcome is None else (outcome[0], outcome[1].places)
+
+
+def check_sender(settings: EmailSettings) -> tuple[str, str]:
+    """(token secret, site) once at the start of a send run, or the refusal naming what is missing."""
+    secret = settings.require_token_secret()
+    site = settings.require_public_site_url()
+    if not (settings.sender_address and settings.reply_to_header):
+        raise EmailRefused(
+            "email not built, missing: From or Reply-To (EMAIL_FROM, EMAIL_REPLY_TO)"
+        )
+    if not settings.postal_address:
+        raise EmailRefused(
+            "email not built, missing: postal address (EMAIL_POSTAL_ADDRESS)"
+        )
+    return secret, site
+
+
+@dataclass
+class Composed:
+    """One reader's email, built inside the claim: the message, and what it carries (for the counts and the matches)."""
+
+    message: OutgoingEmail
+    places: int = 0
+    topics: list[TopicAlerts] = field(default_factory=list)
+
+
+async def deliver(
+    api: Any,
+    queue: list[tuple[int, bool]],
+    *,
+    kind: str,
+    period: date,
+    compose: Callable[[int], Awaitable[Composed | None]],
+    counts: Any,
+    on_sent: Callable[[Composed], None],
+    settings: EmailSettings,
+    transport: Transport,
+    pace: Pace,
+    sleep: Callable[[float], Any],
+    label: str,
+) -> None:
+    """Send the queue at Azure's pace, one claim at a time; stops at the hour's limit (the next run picks up the rest).
+    ``counts`` needs ``sent``, ``failed``, ``retried``, ``already`` and ``left``. Shared by the weekly email and the
+    daily alert email (#3578)."""
+    budget = pace.per_hour - int(await api.fetchval(SENT_LAST_HOUR_SQL) or 0)
+    first = True
+    for user_id, is_retry in queue:
+        if budget <= 0:
+            counts.left += 1
+            continue
+        if not first:
+            sleep(pace.gap_seconds)
+        outcome = await claim_and_send(
+            api,
+            user_id,
+            is_retry,
+            kind=kind,
+            period=period,
+            compose=compose,
+            settings=settings,
+            transport=transport,
+            label=label,
+        )
+        if outcome is None:
+            counts.already += 1
+            continue
+        first = False
+        budget -= 1
+        ok, composed = outcome
+        counts.retried += int(is_retry)
+        if ok:
+            counts.sent += 1
+            on_sent(composed)
+        else:
+            counts.failed += 1
+    if counts.left:
+        logger.warning(
+            "{}: the hour's sending limit was reached; {} readers left for the next run",
+            label,
+            counts.left,
+        )
+
+
+async def claim_and_send(
+    api: Any,
+    user_id: int,
+    is_retry: bool,
+    *,
+    kind: str,
+    period: date,
+    compose: Callable[[int], Awaitable[Composed | None]],
+    settings: EmailSettings,
+    transport: Transport,
+    label: str,
+) -> tuple[bool, Composed] | None:
+    """Claim, send and record one reader's email in one transaction, and mark the topic alerts it carried. None when
+    there was nothing to send after all (another run claimed it, or the reader stopped it during this run)."""
     try:
         async with api.transaction():
             if is_retry:
                 send_id = await api.fetchval(
-                    RETRY_SQL, user_id, KIND, week, MAX_ATTEMPTS
+                    RETRY_SQL, user_id, kind, period, MAX_ATTEMPTS
                 )
             else:
-                send_id = await api.fetchval(CLAIM_SQL, user_id, KIND, week)
+                send_id = await api.fetchval(CLAIM_SQL, user_id, kind, period)
             if send_id is None:
                 raise _Skip
-            row = await api.fetchrow(STILL_ON_SQL, user_id)
-            places = [weeks[j] for j in (row["places"] if row else []) if j in weeks]
-            if row is None or not any(p.has_news for p in places):
+            composed = await compose(user_id)
+            if composed is None:
                 raise _Skip
             try:
-                message = build_weekly_email(
-                    to=row["email"] or "",
-                    user_id=user_id,
-                    places=places,
-                    week=week,
-                    site=site,
-                    secret=secret,
-                )
-                result = send(message, settings=settings, transport=transport)
+                result = send(composed.message, settings=settings, transport=transport)
                 ok, provider_id = result.ok, result.provider_message_id
             except EmailRefused:
                 # The sender settings were checked at the start, so this is this reader's message (most likely a
                 # malformed address on the account): stored as failed, with no address, and nothing about it logged.
-                logger.warning("weekly email: one message refused by the builder")
+                logger.warning("{}: one message refused by the builder", label)
                 ok, provider_id = False, None
             await api.execute(
                 RECORD_SQL,
@@ -325,14 +488,17 @@ async def _send_one(
                 "sent" if ok else "failed",
                 provider_id if ok else None,
             )
-            return ok, len(places)
+            if ok:
+                # A failed send leaves its alerts unmarked, so the retry (or the next email) carries them.
+                await topic_alerts.attach(api, send_id, composed.topics)
+            return ok, composed
     except _Skip:
         return None
     except asyncpg.PostgresError as exc:
         # For example the account was deleted during the run (the claim's foreign key). The class name only: the
         # error's text quotes the user id. Rolled back; the reader is not counted as sent.
         logger.warning(
-            "weekly email: one claim failed in the database ({})", type(exc).__name__
+            "{}: one claim failed in the database ({})", label, type(exc).__name__
         )
         return None
 
@@ -391,6 +557,10 @@ async def _main(args: argparse.Namespace) -> RunCounts:
     line = counts.summary(week, dry_run=not args.send)
     logger.info(line)
     print(line)
+    if counts.alerts is not None:
+        alerts_line = counts.alerts.line(dry_run=not args.send)
+        logger.info(alerts_line)
+        print(alerts_line)
     return counts
 
 
