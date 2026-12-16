@@ -19,7 +19,8 @@ Tag rules (first match wins; a feature without a ``name`` is skipped, as is one 
 
 Each place lands once, keyed by (osm_type, osm_id), with a point (the feature's point, or the area centroid of
 its outline). ``first_seen_at`` is kept and ``last_seen_at`` moves to this run. Jurisdiction and state matching
-is dbt's job (the later ``entertainment_location`` mart). Venues and parks are places, not people; nothing
+is dbt's job (the ``entertainment_location`` mart). dbt shows only the newest load, so every ``--write`` must be
+a whole-country extract; ``--state`` is for dry runs and is refused with ``--write``. Venues and parks are places, not people; nothing
 personal is stored.
 """
 
@@ -308,7 +309,9 @@ def main(argv: list[str] | None = None) -> int:
         help="Local GeoJSON extract (no download).",
     )
     parser.add_argument(
-        "--state", default="", help="Keep only features tagged addr:state=ST."
+        "--state",
+        default="",
+        help="Dry run only: keep features tagged addr:state=ST.",
     )
     parser.add_argument(
         "--write", action="store_true", help="Upsert into bronze (default: dry run)."
@@ -320,6 +323,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
+    if args.write and args.state:
+        logger.error(
+            "--state can't be used with --write: dbt shows only the newest load, so one state would replace the country"
+        )
+        return 2
     if not args.extract.exists():
         logger.error("{} not found", args.extract)
         return 2

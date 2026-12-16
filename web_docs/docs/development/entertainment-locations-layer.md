@@ -131,7 +131,7 @@ meetings placed on the map still opens on the street map.
   green or red, which mean a side. Each kind merges on its own, so a number never mixes the two.
 - On the street map, a pin's card gives the name, kind, town and OpenStreetMap link (`lib/venuePopup.ts`). No meeting
   count yet: it is left out, not shown as 0.
-- Where `public.entertainment_location` isn't published, the map says "Venues and parks are not loaded yet" over the
+- Where `public.entertainment_location` isn't published, the map says "Venues and parks are not available yet" over the
   empty shapes: never a stand-in mark.
 - Tests: `venueLayer.test.tsx` (Entertainment only, Comments by default, the switch, the marks, the key, the card, the
   credit) and `pointLayers.test.tsx` (the shared drawing).
@@ -144,10 +144,11 @@ map's controls consistent.
 ## Still to build
 
 1. `venue_id` on the mart, matched to `public_venue`, and then a meeting count per place ([#4135](https://github.com/getcommunityone/open-navigator/issues/4135)).
-2. The live site: the layer says "not loaded yet" there until the owner next publishes the warehouse.
+2. The live site: the layer says "not available yet" there until the owner next publishes the warehouse.
 
 ## Refresh
 
 Run the four commands under "Bronze table" again and update "What is loaded". A place
 that has left OpenStreetMap stays in bronze with its old `last_seen_at`, and
-staging leaves it off the map.
+staging leaves it off the map. Every load must therefore be the whole country:
+a one-state load would take the other states off the map, so the loader refuses `--state` with `--write`.
