@@ -96,6 +96,11 @@ schema:
     logicalType: string
     physicalType: text
     description: 'The quote the public view serves (#3085): contact details removed. For anyone but an official or staff it is served only when every capitalised word is on the allowlist or is "I" or a sentence opener; null when held back (the side is still counted).'
+  - id: reason_words_served
+    name: reason_words_served
+    logicalType: string
+    physicalType: text
+    description: 'The reason words the public view serves (#3581): reason_words only when they appear inside quote_served, so they pass the same name filter as the quote; otherwise null.'
   - id: quote_name_filter
     name: quote_name_filter
     logicalType: string

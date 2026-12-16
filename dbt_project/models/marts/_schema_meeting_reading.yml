@@ -155,6 +155,16 @@ models:
           only when every capitalised word is on the allowlist or is "I" or a sentence opener; null when held back (the side is
           still counted).
         data_type: text
+      - name: reason_words
+        description: >
+          pass2-v4 (#3581): the speaker's own words that give the reason for the side, verbatim in that turn and 5 to 30 words
+          (checked in code). Null on older reads or when no reason was said. Gold only, like quote.
+        data_type: text
+      - name: reason_words_served
+        description: >
+          The reason words the public view serves (#3581): reason_words only when they appear inside quote_served, so they
+          pass the same name filter as the quote; otherwise null.
+        data_type: text
       - name: quote_name_filter
         description: >
           What the name filter did (allowlist rule): official (speaker is official or staff, contact details removed), kept (every

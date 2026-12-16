@@ -427,7 +427,7 @@
 {%- set projections = {
     'meeting_reading_side':
         'select meeting_reading_side_id, video_id, prompt_version, proposition_slug, topic_id, side, quote_served, '
-        'quote_name_filter, turn_id, '
+        'reason_words_served, quote_name_filter, turn_id, '
         'start_seconds, speaker_label, speaker_group, speaker_display, speaker_roster_confirmed, jurisdiction_id, '
         'state_code, state, video_url, loaded_at from gold.meeting_reading_side',
     'meeting_reading_side_reason':
