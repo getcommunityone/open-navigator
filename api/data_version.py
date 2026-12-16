@@ -89,6 +89,9 @@ RUNTIME_WRITTEN_TABLES: tuple[str, ...] = (
     # obituaries (#3239): the admin partner route writes partners; no cached route reads either table yet (the public
     # obituary API, #3242, moves `obituary` to RUNTIME_WRITTEN_SERVED_TABLES if its route is cached)
     "obituary_partner",
+    # community site takedowns (#3912): written by POST /api/community-sites/{id}/takedown; /api/community-sites is not a
+    # cached prefix, so a takedown hides the page at once without touching the hash
+    "community_site_takedown",
     "obituary",
     # raw SQL writes
     "stance_response",  # api/routes/stance.py; /api/stance is not cached
