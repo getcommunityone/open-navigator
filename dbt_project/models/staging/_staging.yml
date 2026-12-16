@@ -2871,6 +2871,25 @@ sources:
           - name: score
           - name: extracted_at
           - name: loaded_at
+      - name: bronze_meeting_speaker_capacity
+        description: >
+          The capacity a speaker states in a meeting transcript ("I'm a resident", "I own a bakery"), found by code
+          (llm.mentions.capacity, loaded by llm.mentions.capacity_load, #3390). PK (video_id, transcript_id,
+          speaker_label, speaker_capacity, org_key). No text column: only the evidence turn id and the rule.
+        loaded_at_field: loaded_at
+        columns:
+          - name: video_id
+          - name: transcript_id
+          - name: speaker_label
+          - name: speaker_capacity
+          - name: org_key
+          - name: speaker_org_name
+          - name: evidence_turn_id
+          - name: start_seconds
+          - name: rule
+          - name: version
+          - name: extracted_at
+          - name: loaded_at
       - name: bronze_proposition_validation
         description: >
           The #1792 known-answer harness result per (proposition, axis, question_version, generated_at), loaded from

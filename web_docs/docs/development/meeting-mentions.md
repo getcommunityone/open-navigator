@@ -116,8 +116,19 @@ What a public speaker says they are, from their own words, by code with no model
   `speaker_label`, `speaker_capacity` and `org_key` (the lower-cased group name, `''` when none; PK all five), with
   `speaker_org_name`, `evidence_turn_id`, `start_seconds`, `rule`, `version` and `extracted_at`. No text column. A row
   with a capacity outside `CAPACITIES` or no speaker is skipped. The mart picks the latest transcript per meeting.
-- Still to build: the `meeting_speaker_capacity` mart (with the nonprofit match and the dbt test that no sensitive value
-  is served) and the `speaker_capacity` / `speaker_org_name` columns on `meeting_reading_side`.
+- **Mart (2026-12-16):** `public.meeting_speaker_capacity` (`stg_meeting_speaker_capacity` over the bronze table). One
+  row per `video_id`, `speaker_label`, `speaker_capacity`; PK `meeting_speaker_capacity_id` = md5 of the three. It reads
+  the transcript of the meeting's latest passed Pass 2 read (the one `meeting_reading_turn` serves), and keeps a row only
+  when its `evidence_turn_id` is a turn that model serves (FK `(video_id, evidence_turn_id)`), so flagged and student turns
+  give nothing. Columns: `speaker_org_name` (only for business owner, nonprofit and advocacy group, else null),
+  `master_org_id` (nullable FK to `mdm_organization`), `rule`, `jurisdiction_id`, `state_code`, `state`.
+- **Nonprofit match:** a named `advocacy_group` becomes `nonprofit` when its name, run through `normalize_org_name`
+  (lower case, no punctuation, no "the" or Inc/LLC), equals the `org_name_norm` of exactly one `mdm_organization` row with
+  `org_type = 'nonprofit'` and an EIN. No match, or two or more, keeps `advocacy_group` and a null `master_org_id`. A
+  unique match also sets `master_org_id` for `business_owner` and `nonprofit` rows.
+- **No sensitive value is served:** `accepted_values` tests on `speaker_capacity` (staging and mart) allow only the ten
+  capacities above.
+- Still to build: the `speaker_capacity` / `speaker_org_name` columns on `meeting_reading_side`.
 - Tests: `packages/llm/src/llm/mentions/tests/test_capacity.py`, `test_capacity_load.py`.
 
 ## Setup
