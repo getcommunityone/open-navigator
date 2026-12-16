@@ -43,6 +43,8 @@ MAX_NOTE_CHARS = 4000
 MAX_NAME_CHARS = 200
 #: Open requests one user may hold on one comment, so the queue can't be flooded.
 MAX_OPEN_PER_COMMENT = 5
+#: Open requests one user may hold across all comments.
+MAX_OPEN_PER_USER = 20
 
 RequestedAction = Literal["claim", "correct", "hide", "remove", "feedback"]
 NEEDS_VERIFICATION = {"claim", "correct"}
@@ -132,16 +134,12 @@ async def claim_comment(
         source = await comment_source(comment_id)
         if source is None:
             raise HTTPException(status_code=404, detail="No quoted comment with that id")
-        open_count = (
-            db.query(SpeakerClaim)
-            .filter(
-                SpeakerClaim.public_comment_id == comment_id,
-                SpeakerClaim.user_id == user.user_id,
-                SpeakerClaim.status == "pending",
-            )
-            .count()
+        pending = db.query(SpeakerClaim).filter(
+            SpeakerClaim.user_id == user.user_id, SpeakerClaim.status == "pending"
         )
-        if open_count >= MAX_OPEN_PER_COMMENT:
+        if pending.count() >= MAX_OPEN_PER_USER:
+            raise HTTPException(status_code=429, detail="You have many open requests; we'll review them first")
+        if pending.filter(SpeakerClaim.public_comment_id == comment_id).count() >= MAX_OPEN_PER_COMMENT:
             raise HTTPException(status_code=429, detail="You already have several open requests on this comment")
         claim = SpeakerClaim(
             public_comment_id=comment_id,

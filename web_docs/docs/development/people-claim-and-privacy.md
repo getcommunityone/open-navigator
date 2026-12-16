@@ -70,7 +70,7 @@ both and records which (`comment_source`).
 | `feedback` | tell us how to improve | a `note` |
 
 Hide and remove need no verification, because a removal is honoured when the risk to the person is plausible; a
-moderator still decides. One user may hold at most five open requests on one comment (429 after that). The response
+moderator still decides. One user may hold at most five open requests on one comment and twenty across all comments (429 after that). The response
 never echoes what the person typed, and the logs record only the ids and the action.
 
 **Storage.** `speaker_claim`, app-owned like `person_claim` (created by `Base.metadata.create_all`, runtime-owned in

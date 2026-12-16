@@ -197,6 +197,13 @@ def test_open_requests_per_comment_are_capped(call, monkeypatch) -> None:
     assert call("POST", _url(), user_id=2, json={"requested_action": "hide"}).status_code == 201
 
 
+def test_open_requests_per_user_are_capped(call, monkeypatch) -> None:
+    monkeypatch.setattr(speaker_claims, "MAX_OPEN_PER_USER", 2)
+    assert call("POST", _url(PUBLIC_ID), user_id=1, json={"requested_action": "hide"}).status_code == 201
+    assert call("POST", _url(MEETING_ID), user_id=1, json={"requested_action": "hide"}).status_code == 201
+    assert call("POST", _url(PUBLIC_ID), user_id=1, json={"requested_action": "remove"}).status_code == 429
+
+
 def test_postgres_ddl_has_the_contract() -> None:
     ddl = str(CreateTable(SpeakerClaim.__table__).compile(dialect=postgresql.dialect()))
     assert "PRIMARY KEY (speaker_claim_id)" in ddl
