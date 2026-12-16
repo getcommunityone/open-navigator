@@ -90,3 +90,6 @@ New dbt singular test would have failed before (633,474 lines in multi-filing gr
 ## Verdict
 
 **approve-with-nits.** Mergeable once CI is green and the owner schedules the dbt rebuild.
+
+## Follow-up, 16 Dec 2026 (local rebuild)
+The first rebuild failed: the window over all ~10M wide lines passed `temp_file_limit` (5 GB). The latest filing is now found from the short list of filings and joined back. On every grantor whose EIN starts with 63 (42,472 lines), the old and new SQL give the same `grant_id`s and the same total. Claude made and checked this change (no second reader).

@@ -30,7 +30,9 @@
 
 with
 
-lines as (
+-- Read twice (the filing list, then the lines), so never materialized: a copy of ~10M wide lines passes the 5 GB
+-- temp_file_limit.
+lines as not materialized (
     select
         {{ dbt_utils.generate_surrogate_key([
             'grantor_ein', 'grantor_name', 'tax_year',
@@ -69,18 +71,30 @@ lines as (
 
 -- #3791: keep only the latest filing per grantor, tax year and form (an amended return replaces the original).
 -- Object ids are digit strings: compare by length first, then text, so a longer id never loses to a shorter one.
-latest_filing as (
-    select *
+-- It sorts the short list of filings and joins back: a window over all ~10M wide lines spilled past temp_file_limit.
+-- The keys are coalesced so the join can hash (a missing value matches a missing value, as a window partition does).
+best_filing as (
+    select distinct on (grantor_key, year_key, filing_form)
+        grantor_key, year_key, filing_form, object_key
     from (
-        select
-            *,
-            dense_rank() over (
-                partition by grantor_ein, tax_year, filing_form
-                order by length(filing_object_id) desc nulls last, filing_object_id desc nulls last
-            ) as _filing_rank
+        select distinct
+            coalesce(grantor_ein::text, '')  as grantor_key,
+            coalesce(tax_year::text, '')     as year_key,
+            filing_form,
+            coalesce(filing_object_id, '')   as object_key
         from lines
     ) f
-    where _filing_rank = 1
+    order by grantor_key, year_key, filing_form, length(object_key) desc, object_key desc
+),
+
+latest_filing as (
+    select l.*
+    from lines l
+    inner join best_filing b
+        on b.grantor_key = coalesce(l.grantor_ein::text, '')
+       and b.year_key = coalesce(l.tax_year::text, '')
+       and b.filing_form = l.filing_form
+       and b.object_key = coalesce(l.filing_object_id, '')
 ),
 
 -- Drop ONLY fully-identical duplicate lines (same grant_id = identical across every grain column).
