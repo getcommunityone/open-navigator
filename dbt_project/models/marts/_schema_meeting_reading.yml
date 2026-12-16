@@ -187,6 +187,12 @@ models:
         data_type: text
         constraints:
           - type: not_null
+      - name: speaker_meeting_label
+        description: >
+          Meeting-wide speaker label (S1, S2 ...) of the side's turn, from the text-cue speaker map (#3396): one label
+          per person across the meeting's 30-minute slices, by names heard and roles, never voice. Null without a map.
+          Topic speaker counts use it when present.
+        data_type: text
       - name: speaker_group
         description: "public, official, staff or unknown (the role Pass 2 gave)."
         data_type: text
@@ -525,6 +531,11 @@ models:
         data_type: integer
       - name: speaker_label
         description: "The transcript's own speaker label (diarization id, e.g. s1:S3); no name."
+        data_type: text
+      - name: speaker_meeting_label
+        description: >
+          Meeting-wide speaker label (S1, S2 ...) for this turn's slice label, from the text-cue speaker map (#3396):
+          names heard and roles only, never voice. Null without a map; speaker_label stays for audit.
         data_type: text
       - name: speaker_role
         description: "The role Pass 2 gave the speaker: official, staff, public, or unknown."

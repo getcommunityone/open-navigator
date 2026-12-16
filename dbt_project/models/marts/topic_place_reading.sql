@@ -74,7 +74,10 @@ place_read as (
 side as (
     select
         coalesce(q.topic_id, s.topic_id) as topic_id,
-        s.proposition_slug, m.jurisdiction_id, s.video_id, s.speaker_label, s.speaker_group, s.side
+        s.proposition_slug, m.jurisdiction_id, s.video_id,
+        -- #3396: one person across a meeting's 30-minute slices counts once when the speaker map joined their labels
+        coalesce(s.speaker_meeting_label, s.speaker_label) as speaker_label,
+        s.speaker_group, s.side
     from {{ ref('meeting_reading_side') }} as s
     join read_meeting as m on m.video_id = s.video_id and m.prompt_version = s.prompt_version
     left join {{ ref('topic_question') }} as q on q.proposition_slug = s.proposition_slug

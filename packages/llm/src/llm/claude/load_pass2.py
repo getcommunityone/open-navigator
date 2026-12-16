@@ -62,9 +62,11 @@ CREATE TABLE IF NOT EXISTS {TURN_TABLE} (
     speaker_name    text,
     start_seconds   integer     NOT NULL,
     turn_text       text,
+    speaker_meeting_label text,
     loaded_at       timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (video_id, transcript_id, turn_id)
-)
+);
+ALTER TABLE {TURN_TABLE} ADD COLUMN IF NOT EXISTS speaker_meeting_label text
 """
 
 REPORT_COLS = (
@@ -88,6 +90,7 @@ TURN_COLS = (
     "speaker_name",
     "start_seconds",
     "turn_text",
+    "speaker_meeting_label",
 )
 
 
@@ -128,12 +131,34 @@ def report_row(path: Path, report: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def meeting_labels(transcript_file: Path) -> dict[str, str]:
+    """Slice label → meeting-wide label from the transcript's ``<stem>.speakers.json`` (#3396), or {} without one.
+
+    The map is the text-cue stitch's (``llm.gemini.speaker_stitch``): names heard and roles, never voice. An
+    unreadable or unexpected file counts as no map, so the turns still load with ``speaker_meeting_label`` null.
+    """
+    from llm.gemini.speaker_stitch import sidecar_path
+
+    path = sidecar_path(transcript_file)
+    if not path.is_file():
+        return {}
+    try:
+        labels = json.loads(path.read_text(encoding="utf-8")).get("labels")
+    except (OSError, ValueError, AttributeError) as exc:
+        logger.warning("{}: speaker map unreadable ({}); loading without meeting labels", path.name, exc)
+        return {}
+    if not isinstance(labels, dict):
+        return {}
+    return {str(k): str(v) for k, v in labels.items() if str(k).strip() and str(v).strip()}
+
+
 def turn_rows(video_id: str, transcript_file: Path) -> list[dict[str, Any]]:
     """The turns of one stored transcript, numbered exactly as Pass 2 numbered them."""
     from llm.claude.meeting_pass2 import number_turns
     from llm.gemini.audio_extract import parse_turns
 
     turns = number_turns(parse_turns(transcript_file.read_text(encoding="utf-8")))
+    labels = meeting_labels(transcript_file)
     return [
         {
             "video_id": video_id,
@@ -145,6 +170,7 @@ def turn_rows(video_id: str, transcript_file: Path) -> list[dict[str, Any]]:
             "speaker_name": None if t.name in ("", "-") else t.name,
             "start_seconds": t.t0_sec,
             "turn_text": t.text,
+            "speaker_meeting_label": labels.get(t.speaker) if t.speaker else None,
         }
         for t in turns
     ]
