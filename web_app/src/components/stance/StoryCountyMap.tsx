@@ -58,12 +58,12 @@ import { MEETINGS_RAMP, countyShade, keepsCountyShading, meetingsKey, meetingsNo
 import type { TopicRecordedPlace } from '../../api/topics'
 import { rollUpCounties } from './countyRollup'
 import { drawableSites, featCentre, scaledUnit, siteKey, zoomFactor, zoomHelps, zoomSplits, zoomToBox, type MapSite, type SiteBox } from './siteMarkers'
-import { SHELTER_PRIVACY_NOTE, layerNote, ownLayer, resolveLayer, type MapLayer, type PickableLayer, type UnplacedSplit } from './mapLayer'
+import { SHELTER_PRIVACY_NOTE, layerNote, locationTopicSlug, ownLayer, resolveLayer, type MapLayer, type PickableLayer, type UnplacedSplit } from './mapLayer'
 import LayerSwitch from './LayerSwitch'
 import CameraLayerFrame from './CameraLayerFrame'
 import HealthLayerFrame from './HealthLayerFrame'
 import SiteMarks from './SiteMarks'
-import SiteCard, { useSiteCard } from './SiteCard'
+import SiteCard, { useSiteCard, useTopicPlaceSites } from './SiteCard'
 import SiteCreditLine from './SiteCreditLine'
 import { MAP_MIN_LABEL_PX, TALL_ASPECT, labelUnits, mapAspect } from '../../utils/mapFit'
 
@@ -233,6 +233,8 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const what = subject ?? 'a data center'
   const [hover, setHover] = useState<string | null>(null)
   const siteCard = useSiteCard()
+  // #3979: above the loading returns. A shelter card opened on Homelessness does not stay on another topic.
+  const placeSites = useTopicPlaceSites(locationTopicSlug({ shelterLayer, jobLayer, siteLayer: locationsLayer === 'sites' }), siteCard)
   // #2641: clicking a numbered site cluster zooms the map to its sites; each step is kept so Back steps out one level.
   const [siteZoom, setSiteZoom] = useState<SiteBox[]>([])
   useEffect(() => setSiteZoom([]), [stateCode])
@@ -702,9 +704,9 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   ) : null
   // One card in the slot at a time: the pager while a county is picked; hovering another county that has a passage shows that
   // county's hover card instead, and the pager comes back when the pointer leaves (the hover returns to the pick).
-  const siteCardNode = siteCard.sites && (
+  const siteCardNode = placeSites && (
     <div className="map-hover-wrap" onMouseEnter={() => { keepCard(); setOver(true) }} onMouseLeave={leaveMap}>
-      <SiteCard sites={siteCard.sites} onClose={siteCard.close} />
+      <SiteCard sites={placeSites} onClose={siteCard.close} />
     </div>
   )
   const slotCard = siteCardNode ? siteCardNode : pager && !(cardShown && hover !== picked) ? pager : cardShown
