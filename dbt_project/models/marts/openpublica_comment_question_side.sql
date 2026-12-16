@@ -1,6 +1,6 @@
 /*
     openpublica_comment_question_side (#3933): which side an Open Publica resident comment takes on a topic's OWN
-    questions, read by Claude Haiku (llm.claude.openpublica_question_side). openpublica_meeting_comment.side is about the
+    questions, read by Claude (llm.claude.openpublica_question_side). openpublica_meeting_comment.side is about the
     agenda item, so it can't be counted for a question; this can.
 
     GRAIN: one row per comment and question, the newest prompt version. Every question a comment was asked about has a
