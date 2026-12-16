@@ -38,6 +38,9 @@ It lands one row per place in `bronze.bronze_wikidata_place_image`:
   `license_url`.
 - **Size and date:** `width`, `height` and `fetched_at`.
 
+On 2026-12-16 one run at 10 seconds apart read all 27,255 places in about 1 hour 40 minutes with no 429, and saved
+27,156 rows (the rest were the same Wikidata item listed twice).
+
 `--dry-run` counts the places with a file and makes no request.
 
 ## Serving the photo (2026-12-16)
@@ -45,6 +48,8 @@ It lands one row per place in `bronze.bronze_wikidata_place_image`:
 `GET /api/jurisdiction/{jurisdiction_id}/photo` (`api/routes/place_photo.py`) answers
 `{jurisdiction_id, available, photo}`, where `photo` has the `place_photo` columns or is `null`.
 
+- The mart leaves out locator maps, flags, seals and documents (`is_map_or_flag` in `stg_wikidata__place_image`, from the
+  file's type and name). It also drops the few real photos with such a word in their name.
 - Until `place_photo` is published, `available` is `false` and `photo` is `null`.
 - A place with no row has `photo: null`, and the header shows a plain background.
 - The route checks the licence again: only public domain, CC0, CC BY and CC BY-SA (any version) are served. NC, ND,

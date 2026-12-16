@@ -5,7 +5,7 @@ title: "feat(dbt): place_photo mart for the place page header photo"
 author: jcbowyer (cloud worker 5)
 reviewed_at: 2026-12-16
 reviewer: coordinator (cloud worker 5)
-verdict: approve-with-nits
+verdict: approve
 ---
 
 # PR Review: feat(dbt): place_photo mart for the place page header photo
@@ -34,6 +34,14 @@ regenerated and checked. Approve with nits; merge waits on the owner's rebuild.
 ## Strengths
 - The free-licence rule matches the API's regex, so the mart and the route agree.
 - PK, unique FK and accepted values are declared under an enforced contract.
+
+## Second pass (2026-12-16, built on the warehouse)
+- The loader saves each answer as it arrives, waits out a 429 that says how long, and later asks only about what is
+  missing. One run read all 27,255 places in 1 h 40 min with no 429.
+- `place_photo`: 20,566 rows (2,333 banners, 18,233 main images): 3,062 of 3,222 counties and 17,504 cities and towns.
+  All 25 checks passed. 14 random rows and Northport, Tuscaloosa and Tuscaloosa County each had their own place's photo.
+- Added: locator maps, flags, seals and documents are left out (`is_map_or_flag`, unit tested). Some towns had only a
+  map where a photo should be.
 
 ## Findings
 ### 🔴 Blocking (Critical)

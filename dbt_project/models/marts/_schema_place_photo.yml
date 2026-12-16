@@ -93,3 +93,23 @@ models:
         data_type: timestamptz
         constraints:
           - type: not_null
+
+unit_tests:
+  - name: place_image_tells_photos_from_maps_and_flags
+    description: "#2327: a locator map, a flag and a drawing make no header photo; a town's photo does."
+    model: stg_wikidata__place_image
+    given:
+      - input: source('bronze', 'bronze_wikidata_place_image')
+        rows:
+          - {wikidata_id: Q1, file_name: "Deer Park Downtown.png", license: CC0}
+          - {wikidata_id: Q2, file_name: "OKMap-doton-HootOwl.PNG", license: CC0}
+          - {wikidata_id: Q3, file_name: "Burr Ridge Village Flag.png", license: CC0}
+          - {wikidata_id: Q4, file_name: "Marshall County Iowa Clemons.svg", license: CC0}
+          - {wikidata_id: Q5, file_name: "Flagstaff sunrise.jpg", license: CC BY-NC 2.0}
+    expect:
+      rows:
+        - {wikidata_id: Q1, is_map_or_flag: false, is_free_license: true}
+        - {wikidata_id: Q2, is_map_or_flag: true, is_free_license: true}
+        - {wikidata_id: Q3, is_map_or_flag: true, is_free_license: true}
+        - {wikidata_id: Q4, is_map_or_flag: true, is_free_license: true}
+        - {wikidata_id: Q5, is_map_or_flag: false, is_free_license: false}

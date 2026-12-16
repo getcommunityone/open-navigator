@@ -10,6 +10,9 @@
 
     is_free_license: public domain, CC0, CC BY or CC BY-SA, as Commons names them (the same rule as
     api/routes/place_photo.py is_free_license). NC, ND and unclear licences are false.
+
+    is_map_or_flag: the file is a drawing, a document, a locator map, a flag or a seal, by its file type or name
+    ("OKMap-doton-HootOwl.PNG", "... Highlighted.svg"), so it makes no header photo.
 */
 
 select
@@ -37,6 +40,12 @@ select
     coalesce(
         btrim(license) ~* '^(public domain|pd(-[a-z0-9.-]+)?|cc0( 1\.0)?|cc[ -]by( [0-9.]+)?([ -][a-z]{2})?|cc[ -]by-sa( [0-9.]+)?([ -][a-z]{2})?)$',
         false
-    )                                                                       as is_free_license
+    )                                                                       as is_free_license,
+    coalesce(
+        file_name ~* '\.(svg|pdf)$'
+        or file_name ~ '[A-Z]{2}Map-'
+        or file_name ~* '(^|[^a-z])(map|flag|seal|logo|locator|location|highlighted|highlighting|coat of arms)([^a-z]|$)',
+        false
+    )                                                                       as is_map_or_flag
 from {{ source('bronze', 'bronze_wikidata_place_image') }}
 where nullif(btrim(wikidata_id), '') is not null

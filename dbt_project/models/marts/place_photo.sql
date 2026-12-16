@@ -9,6 +9,7 @@
       (stg_wikidata__place_image). School districts and states get no photo here.
     - Only freely licensed files with a named author and https links: public domain, CC0, CC BY, CC BY-SA. A file
       without a clear licence is left out; the API checks again.
+    - No locator maps, flags, seals or documents (is_map_or_flag, from the file's type and name).
     - When several Wikidata items match one place, the banner (P948) wins over the main image (P18), then the wider
       file, then the lowest Wikidata id, so the choice is stable.
     - A place with no row gets a plain header background. Nothing is filled in or invented.
@@ -19,6 +20,7 @@ with img as (
     from {{ ref('stg_wikidata__place_image') }}
     where geoid is not null
       and is_free_license
+      and not is_map_or_flag
       and credit_author is not null
       and image_url like 'https://%'
       and commons_page_url like 'https://%'
