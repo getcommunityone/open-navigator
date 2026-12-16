@@ -91,6 +91,11 @@ python -m llm.usage.budget --model <the step's model>
   replaces the daily limit for that step and is compared with that step's own spend today. Without one, the check
   holds the daily limit for all steps and the monthly limits. The worker's own per-meeting check reads the same
   `LLM_USAGE_STEP`, so it sees the step's limit too.
+- Any check made inside a launched step reads `LLM_USAGE_STEP` the same way: when that step has its own limit, the step's
+  limit replaces a stage limit; when it has none, a stage limit (`LLM_BUDGET_USD_OPENPUBLICA_REWRITE`) still holds.
+- Rows written before the step label existed (before 16 Dec 2026) have no `step`. They count toward the daily and monthly
+  totals but not toward any step's own spend, so on the first day a step's limit can undercount what it spent earlier
+  that day.
 - When the call doesn't fit, the step makes no paid call. It writes one line,
   `STOP: budget: skipped: daily budget 0 (claude-haiku-5-5, exit 3); skipping the remaining jurisdictions`, then
   the spend against each limit. No later jurisdiction starts, and the step exits 0. The day's budget running out in the

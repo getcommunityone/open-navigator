@@ -116,3 +116,20 @@ def test_cli_takes_a_step(tmp_path, monkeypatch: pytest.MonkeyPatch, capsys) -> 
     out = capsys.readouterr().out
     assert code == 0, out
     assert "daily (reports-light): $1.00 of $2.00" in out
+
+
+def test_an_env_step_without_its_own_limit_leaves_a_stage_limit_alone(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A job that passes only ``stage`` (the Open Publica question-side job) keeps its stage limit even when it runs
+    under a launcher step, unless that step has a limit of its own."""
+    monkeypatch.setenv("LLM_USAGE_STEP", "analyze-light")
+    monkeypatch.setenv("LLM_BUDGET_USD_OPENPUBLICA_REWRITE", "1")
+    d = _check(ROWS, stage="openpublica-rewrite")
+    assert d.daily_scope == "openpublica-rewrite" and d.daily_spent_usd == 0.5
+
+
+def test_rows_from_before_the_step_label_count_only_toward_the_totals(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LLM_BUDGET_USD_ANALYZE_LIGHT", "10")
+    monkeypatch.setenv("LLM_DAILY_BUDGET_USD", "10")
+    old = [_row(4.0, stage="part1", step=None)]
+    assert _check(old, step="analyze-light").daily_spent_usd == 0.0
+    assert _check(old).daily_spent_usd == 4.0
