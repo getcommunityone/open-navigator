@@ -355,6 +355,52 @@ def month_to_date(
     return out
 
 
+def budget_summary(
+    rows: Iterable[dict[str, Any]] | None = None,
+    prices: dict[str, Any] | None = None,
+    *,
+    now: datetime | None = None,
+    log_dir: Path | None = None,
+) -> dict[str, Any]:
+    """Today's spend against the daily budget and this month's per model, for the batch-jobs page (#3031).
+
+    ``daily_limit_usd`` is the overall daily budget (0 means paid jobs refuse to start). ``lines`` are the
+    ``month_to_date`` rows without the total, which comes back as ``total``."""
+    now = now or datetime.now(UTC)
+    prices = prices if prices is not None else load_prices()
+    if rows is None:
+        rows = month_rows(log_dir or usage_log_dir(), now)
+    rows = list(rows)
+    spend = _tally(rows, prices, now)
+    d_limit, _scope = daily_limit(None)
+    lines = month_to_date(rows, prices, now=now)
+    total = next(r for r in lines if r["model"] == "total")
+    blocked_by: list[str] = []
+    if d_limit <= 0 or spend.today_total >= d_limit:
+        blocked_by.append("daily")
+    if total["limit_usd"] is not None and (total["limit_usd"] <= 0 or total["spent_usd"] >= total["limit_usd"]):
+        blocked_by.append("monthly")
+    # A model over its own monthly limit blocks only that model's jobs; it is named so the page can say which.
+    over_models = [
+        r["model"]
+        for r in lines
+        if r["model"] != "total" and r["limit_usd"] is not None and r["call_count"] > 0
+        and r["spent_usd"] >= r["limit_usd"]
+    ]
+    blocked_by += [f"monthly {m}" for m in over_models]
+    return {
+        "month": now.astimezone(UTC).strftime("%Y-%m"),
+        "day": now.astimezone(UTC).strftime("%Y-%m-%d"),
+        "daily_limit_usd": d_limit,
+        "daily_spent_usd": round(spend.today_total, 4),
+        # Every paid job is refused when the daily or monthly total is reached (a model's own limit stops only it).
+        "paid_jobs_blocked": "daily" in blocked_by or "monthly" in blocked_by,
+        "blocked_by": blocked_by,
+        "lines": [r for r in lines if r["model"] != "total"],
+        "total": total,
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Would a paid model call fit the spending budget? (#3031)"

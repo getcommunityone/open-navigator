@@ -114,6 +114,56 @@ def test_sides_prompt_names_every_subquestion_and_is_the_cached_block():
     assert block["text"] == p2.build_sides_system(subqs)  # the same bytes for every window
 
 
+# #3581: reason_words, the speaker's own words that give the reason for a side (pass2-v4).
+def test_sides_prompt_asks_for_the_reason_words_and_no_reason_codes():
+    text = p2.build_sides_system(ae.tier1_subquestions())
+    assert '"reason_words": str|null' in text
+    assert "reason_words is null" in text
+    assert "no_reason_given" not in text  # a reason-code list change must never mean re-reading a meeting
+
+
+def test_verbatim_reason_words_are_kept_on_the_side():
+    s2 = {**S2, "quote": "I am against the data center", "reason_words": "the noise would keep us awake at night"}
+    (kept,) = p2.check_sides({"sides": [s2]}, TURNS, SLUGS)[0]
+    assert kept["reason_words"] == "the noise would keep us awake at night"
+    assert "reason_words_dropped" not in kept
+
+
+def test_reason_words_not_in_the_turn_are_dropped_but_the_side_stays():
+    s3 = {**S3, "reason_words": "it will lower everyone's property taxes a lot"}
+    (kept,), dropped = p2.check_sides({"sides": [s3]}, TURNS, SLUGS)
+    assert dropped == []
+    assert kept["side"] == "for" and kept["reason_words"] is None
+    assert kept["reason_words_dropped"] == "reason_words not found in that turn"
+
+
+def test_reason_words_too_short_or_on_a_side_without_a_position_are_dropped():
+    short = {**S2, "reason_words": "the noise"}
+    no_side = {**S4, "reason_words": "have a question about the water"}
+    kept, _ = p2.check_sides({"sides": [short, no_side]}, TURNS, SLUGS)
+    assert [k["reason_words"] for k in kept] == [None, None]
+    assert kept[0]["reason_words_dropped"].startswith("reason_words not 5 to 30 words")
+    assert kept[1]["reason_words_dropped"] == "reason_words on a side that takes no position"
+
+
+def test_null_or_missing_reason_words_leave_older_reads_as_they_were():
+    (with_null,) = p2.check_sides({"sides": [{**S2, "reason_words": None}]}, TURNS, SLUGS)[0]
+    assert with_null["reason_words"] is None and "reason_words_dropped" not in with_null
+    (older,) = p2.check_sides({"sides": [S2]}, TURNS, SLUGS)[0]
+    assert "reason_words" not in older
+
+
+def test_keep_short_finds_an_older_v3_sides_report(tmp_path):
+    d = tmp_path / "vid1"
+    d.mkdir()
+    (d / "pass2-v3-20261211T000000Z-report.json").write_text(json.dumps({"passed": True}))
+
+    class NS:
+        video_id = "vid1"
+
+    assert p2.run_keep_short(NS(), audio_root=tmp_path) == 0
+
+
 class FakeAsk:
     """Returns the next canned reply per call and records the calls."""
 
@@ -252,9 +302,9 @@ def test_sides_cli_writes_a_loadable_report_that_keeps_items_and_votes(tmp_path)
     ask = FakeAsk([reply(S2, S3, S4)])
     args = ns()
     assert p2.run_sides(args, ask=ask, audio_root=tmp_path) == 0
-    (path,) = folder.glob("pass2-v3-*-report.json")
+    (path,) = folder.glob(f"{p2.SIDES_PROMPT_VERSION}-*-report.json")
     report = json.loads(path.read_text())
-    assert report["prompt_version"] == "pass2-v3"
+    assert report["prompt_version"] == p2.SIDES_PROMPT_VERSION == "pass2-v4"
     assert report["passed"] and report["problems"] == []
     assert report["items"] == PREVIOUS["items"] and report["summary"] == PREVIOUS["summary"]
     assert report["outcomes"] == PREVIOUS["outcomes"]
@@ -268,7 +318,7 @@ def test_sides_cli_writes_a_loadable_report_that_keeps_items_and_votes(tmp_path)
     from llm.claude import load_pass2 as lp
 
     row = lp.report_row(path, report)
-    assert row["prompt_version"] == "pass2-v3" and row["passed"] and row["transcript_id"] == "transcribe-20261210T100000Z"
+    assert row["prompt_version"] == "pass2-v4" and row["passed"] and row["transcript_id"] == "transcribe-20261210T100000Z"
 
 
 def test_a_failed_recall_reads_again_on_sonnet_and_keeps_its_answer(tmp_path):

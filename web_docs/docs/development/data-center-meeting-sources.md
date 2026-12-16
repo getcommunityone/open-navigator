@@ -227,16 +227,25 @@ crawl of ~36,000 sites. No extra page is read, and no model is called: the kind 
 | `bodies` | boards and commissions, committees | "Boards & Commissions", "Planning Commission" |
 | `legislation` | ordinances, resolutions, legislation search | "Ordinances", Legistar `Legislation.aspx` |
 | `code` | municipal or county code | Municode, American Legal, eCode360, Code Publishing, `*.elaws.us`, "Code of Ordinances" |
+| `public_comment` | how a resident takes part in a meeting (#2278): the public-comment page, a request-to-speak or speaker-card form, an eComment portal | "Public Comment", "Request to Speak", "eComment", `/public-comment` |
 
 - **Not saved:** news, jobs, "contact us" forms, paying a bill, applications, calendars, agendas and minutes (already
   meeting sources), meeting videos, social media, and PDF or image files.
 - **At most 10 links per kind per government**, the government's own site first and shorter paths first. `code`
   links are usually off-site (Municode, American Legal), so they are not pushed behind same-site links.
 - **Table `bronze.bronze_jurisdiction_page_link`**, one row per government x kind x url: `jurisdiction_id`,
-  `jurisdiction_type`, `state_code`, `kind` (check: `officials`, `directory`, `bodies`, `legislation`, `code`), `url`,
+  `jurisdiction_type`, `state_code`, `kind` (check: `officials`, `directory`, `bodies`, `legislation`, `code`, `public_comment`), `url`,
   `link_text`, `found_on`, `surveyed_at`. Primary key `(jurisdiction_id, kind, url)`.
 - `--apply` writes the links in the same transaction as the meeting-source rows, and a government's earlier links are
   replaced when it is surveyed again (also when the new survey finds none).
+- The kind check is rebuilt from `page_links.KINDS` on every `--apply` (drop and add the constraint), so a table made
+  before `public_comment` takes it without a manual migration. No rows change.
+- **`public_comment` (#2278).** A link counts only when its text says how to take part ("Public Comment", "Request to
+  Speak", "Speaker Card", "eComment", "How to speak at a meeting", "Addressing the Council") or its path is one of those
+  words. Words that make it a record or a single consultation rather than how to speak ("comment period", "draft",
+  "proposed", "received", "minutes", "news") leave it out. Where a site publishes no such link, nothing is recorded.
+  This is the first slice of #2278: the dbt model `meeting_body_public_comment`, the `public_comment_url` field on the
+  upcoming-meetings API and the homepage link are the next ones.
 - The summary, the printed report, each batch's progress line and `survey_<stamp>_links.csv` in the report directory
   give link counts by kind. The rules are rules, not a judgement: a few links will be misfiled (for example a
   "Council" link that is a youth council), so treat the table as a list of candidate pages to read next.

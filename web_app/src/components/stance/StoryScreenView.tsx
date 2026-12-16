@@ -358,7 +358,7 @@ export default function StoryScreenView(p: Props) {
                     ) : (
                       <DumbbellChart topic="data-centers" stateCode={scope.stateCode} scopeLabel={storyScopeLabel(scope)} subject="data centers" idBase={`story-${screen.id}`} />
                     )}
-                    <StatRow stats={stats} label={`What the records cover: ${storyScopeLabel(scope)}`} roll={p.active} screenId={screen.id} />
+                    <StatRow stats={stats} label={`What the records cover: ${storyScopeLabel(scope)}`} roll={p.active} screenId={screen.id} scope={scope} />
                     <p className="stance-note">{statsScopeNote(stats, scope, p.readMeetings)}</p>
                     </>)}
                   </div>

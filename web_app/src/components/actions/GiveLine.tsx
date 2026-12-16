@@ -1,33 +1,67 @@
 import { useQuery } from '@tanstack/react-query'
-import { fetchDonationConfig } from '../../api/donations'
+import { fetchDonationConfig, type DonationConfig } from '../../api/donations'
 import { gaClientId, track } from '../../lib/analytics'
-import { everyOrgDonateUrl, newPartnerDonationId } from '../../utils/donateLink'
+import { everyOrgDonateUrl, newPartnerDonationId, type Recipient } from '../../utils/donateLink'
+
+/** The organization an action is about, as served with its verified EIN or Every.org slug (#2364). */
+export interface GiveNonprofit {
+  ein: string | null
+  everyorgSlug: string | null
+  name: string
+}
 
 interface Props {
   /** The conversion event that just fired, e.g. `add_public_hearing`. */
   action: string
   topic: string
   stateCode: string | null
+  /** The action's nonprofit; "Give to <name>" shows only when it has an EIN or an Every.org slug (#2364). */
+  nonprofit?: GiveNonprofit | null
+}
+
+/**
+ * The Every.org identifier to give to: the slug when we know it, else the 9-digit EIN (dashes dropped). Null when the
+ * record has neither, or only a malformed one, so the line stays hidden rather than guessing (#2364).
+ */
+export function nonprofitIdentifier(n: GiveNonprofit | null | undefined): string | null {
+  if (!n || !n.name?.trim()) return null
+  const slug = n.everyorgSlug?.trim()
+  if (slug && /^[a-z0-9][a-z0-9-]{0,99}$/i.test(slug)) return slug
+  const ein = n.ein?.replace(/-/g, '').trim()
+  if (ein && /^\d{9}$/.test(ein)) return ein
+  return null
 }
 
 /**
  * "Support CommunityOne" after an action (#2348), through Every.org: we never touch card data or hold funds. Hidden until
  * the owner sets CommunityOne's Every.org page. The link is built at click time, so each click gets its own
  * `partner_donation_id`. Opening it is `donate_start` (engagement); the completed donation is reported by the server.
- * "Give to <organization>" waits for a verified EIN on the record (#2364).
+ * "Give to <organization>" joins it when the action's nonprofit has a verified EIN or Every.org slug (#2364); it waits
+ * for the same switch, so nothing about giving shows before the owner turns it on.
  */
-export default function GiveLine({ action, topic, stateCode }: Props) {
+export default function GiveLine({ action, topic, stateCode, nonprofit }: Props) {
   const q = useQuery({ queryKey: ['donations', 'config'], queryFn: fetchDonationConfig, staleTime: 60 * 60_000, retry: 0 })
-  const slug = q.data?.enabled ? q.data.communityone_slug : null
+  return <GiveLineView config={q.data} action={action} topic={topic} stateCode={stateCode} nonprofit={nonprofit} />
+}
+
+export function GiveLineView({
+  config,
+  action,
+  topic,
+  stateCode,
+  nonprofit,
+}: Props & { config: DonationConfig | undefined }) {
+  const slug = config?.enabled ? config.communityone_slug : null
   if (!slug) return null
-  const open = (e: React.MouseEvent<HTMLAnchorElement>) => {
+  const giveTo = nonprofitIdentifier(nonprofit)
+  const open = (identifier: string, recipient: Recipient) => (e: React.MouseEvent<HTMLAnchorElement>) => {
     const url = everyOrgDonateUrl({
-      identifier: slug,
+      identifier,
       action,
       topic,
       stateCode,
-      recipient: 'communityone',
-      webhookToken: q.data?.webhook_token ?? null,
+      recipient,
+      webhookToken: config?.webhook_token ?? null,
       gaClientId: gaClientId(),
       partnerDonationId: newPartnerDonationId(),
     })
@@ -36,15 +70,28 @@ export default function GiveLine({ action, topic, stateCode }: Props) {
       return
     }
     e.currentTarget.href = url
-    track('donate_start', { content_type: action, method: 'communityone', topic, state_code: stateCode ?? undefined })
+    track('donate_start', { content_type: action, method: recipient, topic, state_code: stateCode ?? undefined })
   }
+  const link = (identifier: string, recipient: Recipient, label: string) => (
+    <a
+      href={`https://www.every.org/${encodeURIComponent(identifier)}#donate`}
+      target="_blank"
+      rel="noopener noreferrer"
+      onClick={open(identifier, recipient)}
+      data-give={recipient}
+    >
+      {label} ↗
+    </a>
+  )
   return (
     <p className="ma-note ma-give" data-testid="give-line">
       Done. If this helped, you can{' '}
-      <a href={`https://www.every.org/${encodeURIComponent(slug)}#donate`} target="_blank" rel="noopener noreferrer" onClick={open}>
-        support CommunityOne ↗
-      </a>{' '}
-      through Every.org, which handles the payment.
+      {giveTo && nonprofit ? (
+        <>
+          {link(giveTo, 'nonprofit', `give to ${nonprofit.name.trim()}`)} or{' '}
+        </>
+      ) : null}
+      {link(slug, 'communityone', 'support CommunityOne')} through Every.org, which handles the payment.
     </p>
   )
 }

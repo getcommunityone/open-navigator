@@ -1,0 +1,21 @@
+version: 2
+
+models:
+  - name: int_meeting_passage_speaker_input
+    description: >
+      Per-recording clock-free MD5 input fingerprint for incremental meeting_passage_speaker
+      builds (#3900). Covers all meeting_speaker_intro fields (including suppressions),
+      topic_transcript_link and data_center_meeting_mention excerpts, chosen event_documents
+      metadata, speaker_attribution_rules, and speaker_attribution_version.
+    config:
+      materialized: table
+    columns:
+      - name: video_id
+        description: "Primary key. Non-school-board recording video_id with at least one meeting_speaker_intro."
+        data_tests:
+          - unique
+          - not_null
+      - name: input_hash
+        description: "MD5 fingerprint of all inputs that affect meeting_passage_speaker for this video_id."
+        data_tests:
+          - not_null

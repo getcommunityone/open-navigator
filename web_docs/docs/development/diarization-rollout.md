@@ -88,6 +88,30 @@ G13 summaries), scored on labels the owner confirms on the review page
 
 Within a step, the batch runner (#3121) fills each month up to the remaining Gemini limit and stops.
 
+### Building the month's queue (#3121)
+
+`python -m llm.gemini.audio_queue --candidates candidates.json --out queue.jsonl --submit-file meetings.json` builds
+the queue. Building it costs nothing and sends nothing.
+
+- **Order:** Alabama, then town meetings, councils and county commissions, planning and zoning, other boards, and
+  school boards last.
+  - Within a step, the newest meeting goes first.
+  - A candidate's `body_kind` sets its step. If it has none, the step is read from the body's name.
+- **Limit:** each meeting is priced at its worst case at the batch rate, the same rule `submit`'s cap uses. The queue
+  holds what is left of this month's Gemini budget: the smaller of the `gemini-3.1-flash-lite` monthly limit left and
+  the monthly total left, both read from the usage logs (`llm.usage.budget`, #3031). `--remaining-usd` can only lower
+  it.
+- **Stop:** the queue stops at the first meeting that doesn't fit. It never skips ahead to a cheaper, lower-priority
+  meeting.
+- **Output:**
+  - `queue.jsonl` has one `{source, video_id, meeting_id, diarization_route, priority, worst_usd, …}` per meeting.
+  - `meetings.json` holds the `youtube_url` meetings for `python -m llm.gemini.audio_extract submit --meetings
+    meetings.json --cap-usd <x>`.
+  - The archive.org and Open Publica routes wait for #3119 and #3120.
+- **Still to come:**
+  - the candidate list from the warehouse (`body_kind` from the jurisdiction and body tables);
+  - the first batch, after the 2-meeting check on whether batch accepts YouTube URLs (#3098, owner's yes).
+
 ## Safeguards
 
 - Every run has a cap, and the monthly per-model guard (#3031) holds the total. Probe a Gemini key before a run; some
@@ -99,7 +123,12 @@ Within a step, the batch runner (#3121) fills each month up to the remaining Gem
 
 ## Follow-up issues
 
-- [#3119](https://github.com/getcommunityone/open-navigator/issues/3119): `archive_audio` route.
+- [#3119](https://github.com/getcommunityone/open-navigator/issues/3119): `archive_audio` route. The download, slicing,
+  upload and clean-up came with #3217 and #3552 (`--media-url`). One item is read with
+  `python -m llm.gemini.audio_extract transcribe --archive-item <identifier> ...` (the item's file list comes from
+  `archive.org/metadata/<identifier>`), and every Pass 1 result now records its `diarization_route` (`youtube_url`,
+  `archive_audio`, or null for a recording the table above doesn't name). Still open: the first paid run, which
+  measures audio tokens per second, and the Pass 0 comparison against the Open Publica transcript.
 - [#3120](https://github.com/getcommunityone/open-navigator/issues/3120): Open Publica YouTube mirrors through the
   standard route, and the `openpublica_text` route for meetings with no video.
 - [#3121](https://github.com/getcommunityone/open-navigator/issues/3121): Gemini batch submit and collect, filling each

@@ -11,6 +11,9 @@
     decision or an uncontested item, #932), so a quote that doesn't itself say "data center"
     still shows why it is here; null for general public comment.
     is_counted: the one row counted for the speaker in that meeting.
+    stance_bucket is the side on data centers, not on the agenda item (#3748). On an item
+    that restricts data centers, for or against is kept only when the quote itself says
+    that side; praise for the rule is null, and the card shows no side.
     speaker_id is an opaque key (#3003): md5 of the meeting and the extraction's slug, which is the
     full name heard ("john_smith_resident"). It tells two people apart within a meeting (John Smith
     and John Stevens, both "John S.", are two keys) without serving the surname; the slug itself stays
@@ -28,7 +31,7 @@ select
     md5(c.event_meeting_id::text || '|speaker|' || c.speaker_id)::text as speaker_id,
     c.speaker_role::text                                        as speaker_role,
     {{ speaker_display_name('c.speaker_id', 'c.speaker_role') }}::text  as speaker_display_name,
-    c.stance_bucket::text                                       as stance_bucket,
+    {{ data_center_side_on_centers('c.stance_bucket', 'c.decision_headline', 'c.stance_evidence') }}::text as stance_bucket,
     c.stance_evidence::text                                     as quote,
     c.is_counted::boolean                                       as is_counted,
     coalesce(c.timestamp_start_seconds, mo.transcript_start_seconds)::numeric(12, 3) as start_seconds,

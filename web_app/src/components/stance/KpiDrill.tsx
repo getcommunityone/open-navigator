@@ -14,8 +14,12 @@ import {
   type DrillSpeaker,
   type DrillVoteDecision,
   type DrillDisagreementMeeting,
+  type DrillAgendaItem,
+  type DrillJobClaim,
+  type DrillSite,
+  type DrillProject,
 } from '../../api/storyDrill'
-import { internalMeetingUrl } from '../../lib/meetingHref'
+import { internalMeetingUrl, meetingPageHref } from '../../lib/meetingHref'
 import { hasQuoteText, highlightSnippet } from '../../lib/highlight'
 import { useIsMobile } from '../../hooks/useMediaQuery'
 import { StanceShapeChip } from './StanceShapeChip'
@@ -202,12 +206,123 @@ function DisagreementRow({ m }: { m: DrillDisagreementMeeting }) {
   )
 }
 
+/** #1292: an agenda that names a data center, with its verbatim excerpt (matched words marked) and the document. */
+function AgendaRow({ a }: { a: DrillAgendaItem }) {
+  return (
+    <li className="kpi-drill-row">
+      <p className="kpi-drill-title">
+        {a.meeting_title ?? a.body_name ?? 'Meeting agenda'}
+      </p>
+      {hasQuoteText(a.evidence) && <blockquote className="kpi-drill-quote">“{highlightSnippet(a.evidence)}”</blockquote>}
+      <p className="kpi-drill-meta">
+        {place(a.jurisdiction_name, a.state_code)}
+        {a.doc_date ? ` · ${a.doc_date}` : ' · date not on the agenda'}
+        {a.is_upcoming ? ' · upcoming' : ''}
+        {webHref(a.document_url) && (
+          <>
+            {' · '}
+            <a href={webHref(a.document_url)} target="_blank" rel="noopener noreferrer">
+              Open the agenda
+            </a>
+          </>
+        )}
+      </p>
+    </li>
+  )
+}
+
+/** An outside source link only when it is http(s): a served URL with any other scheme stays plain text. */
+const webHref = (u?: string | null) => (u && /^https?:\/\//i.test(u) ? u : undefined)
+
+const headcount = (lo?: number | null, hi?: number | null) =>
+  lo == null && hi == null ? null : lo != null && hi != null && lo !== hi ? `${fmt(lo)}–${fmt(hi)} jobs` : `${fmt((lo ?? hi) as number)} jobs`
+
+/** #1292: a jobs claim made in a meeting: the speaker's own words, the phase and the moment. */
+function ClaimRow({ c }: { c: DrillJobClaim }) {
+  const href = meetingPageHref({ meetingId: c.video_id ? null : c.event_meeting_id, videoId: c.video_id, startSeconds: c.start_seconds })
+  const n = headcount(c.headcount_low, c.headcount_high)
+  return (
+    <li className="kpi-drill-row">
+      <blockquote className="kpi-drill-quote">“{c.quote}”</blockquote>
+      <p className="kpi-drill-meta">
+        <strong>{who(c.speaker_name)}</strong>
+        {c.speaker_role ? ` · ${c.speaker_role}` : ''} · {c.phase === 'construction' ? 'Construction jobs' : 'Operations jobs'}
+        {n ? ` · ${n}` : ''}
+        {c.project_name ? ` · ${c.project_name}` : ''}
+        {c.body_name ? ` · ${c.body_name}` : ''}
+        {c.meeting_date ? ` · ${c.meeting_date}` : ''}
+        {href && (
+          <>
+            {' · '}
+            <Link to={href}>{c.start_seconds != null ? 'Open this moment' : 'Open the meeting'}</Link>
+          </>
+        )}
+      </p>
+    </li>
+  )
+}
+
+const siteStatus = (s?: string | null) => (s ? s.replace(/_/g, ' ') : 'status not published')
+
+/** #1292: a data center site on record, with its source named and linked. */
+function SiteRow({ s }: { s: DrillSite }) {
+  const where = [s.city, s.county, s.state_code].filter(Boolean).join(', ')
+  return (
+    <li className="kpi-drill-row">
+      <p className="kpi-drill-title">{s.site_name}</p>
+      <p className="kpi-drill-meta">
+        {siteStatus(s.status)}
+        {s.owner || s.operator ? ` · ${s.owner ?? s.operator}` : ''}
+        {where ? ` · ${where}` : ''}
+        {' · '}
+        {webHref(s.source_url) ? (
+          <a href={webHref(s.source_url)} target="_blank" rel="noopener noreferrer">
+            {s.source_name}
+          </a>
+        ) : (
+          s.source_name
+        )}
+      </p>
+    </li>
+  )
+}
+
+/** #1292: a data center project on record, with the passage that names it and its source. */
+function ProjectRow({ p }: { p: DrillProject }) {
+  const where = [p.city ?? p.county ?? p.area, p.state_code].filter(Boolean).join(', ')
+  return (
+    <li className="kpi-drill-row">
+      <p className="kpi-drill-title">{p.project_name}</p>
+      {hasQuoteText(p.source_excerpt) && <blockquote className="kpi-drill-quote">“{highlightSnippet(p.source_excerpt)}”</blockquote>}
+      <p className="kpi-drill-meta">
+        {where || 'Place not on record'}
+        {p.status ? ` · ${p.status.replace(/_/g, ' ')}` : ''}
+        {p.announced_on ? ` · announced ${p.announced_on}` : ''}
+        {' · '}
+        {webHref(p.source_url) ? (
+          <a href={webHref(p.source_url)} target="_blank" rel="noopener noreferrer">
+            {p.project_source === 'epoch' ? 'Epoch AI' : 'Source'}
+          </a>
+        ) : p.project_source === 'epoch' ? (
+          'Epoch AI'
+        ) : (
+          p.source_kind
+        )}
+      </p>
+    </li>
+  )
+}
+
 /** Rows of every loaded page. */
 function rowsOf(pages: DrillPage[]): ReactNode[] {
   return pages.flatMap((p) => {
     if (p.kind === 'speakers') return p.items.map((s) => <SpeakerRow key={s.public_comment_id} s={s} />)
     if (p.kind === 'votes') return p.items.map((d) => <VoteRow key={d.data_center_decision_id} d={d} />)
     if (p.kind === 'disagreement') return p.items.map((m) => <DisagreementRow key={m.video_id} m={m} />)
+    if (p.kind === 'agendas') return p.items.map((a) => <AgendaRow key={a.data_center_agenda_item_id} a={a} />)
+    if (p.kind === 'claims') return p.items.map((c) => <ClaimRow key={c.job_claim_id} c={c} />)
+    if (p.kind === 'sites') return p.items.map((s) => <SiteRow key={s.data_center_site_id} s={s} />)
+    if (p.kind === 'projects') return p.items.map((x) => <ProjectRow key={x.project_id} p={x} />)
     return p.items.map((c) => <CommentRow key={c.data_center_comment_id} c={c} />)
   })
 }
@@ -224,8 +339,19 @@ export function drillSummary(d: DrillKind, first: DrillPage | undefined, scopeLa
   // #1676: a meeting's reading carries no time, so the list says its links open the whole recording.
   if (first.kind === 'disagreement')
     return `${fmt(n)} ${n === 1 ? 'meeting' : 'meetings'} · ${scopeLabel} · each link opens the whole meeting; the moment is not on record`
+  if (first.kind in RECORD_NOUN) {
+    const [one, many] = RECORD_NOUN[first.kind as keyof typeof RECORD_NOUN]
+    return `${fmt(n)} ${n === 1 ? one : many} · ${scopeLabel}`
+  }
   return `${fmt(n)} ${n === 1 ? 'comment' : 'comments'} · ${scopeLabel}`
 }
+
+const RECORD_NOUN = {
+  agendas: ['agenda', 'agendas'],
+  claims: ['jobs claim', 'jobs claims'],
+  sites: ['site', 'sites'],
+  projects: ['project', 'projects'],
+} as const
 
 /**
  * The list behind a tapped number (#1288): inline under the tiles on a wide screen, a full-height bottom sheet on a phone
