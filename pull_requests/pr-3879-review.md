@@ -5,7 +5,7 @@ title: "fix(dbt): serve place and business names in meeting transcripts, keep pr
 author: jcbowyer (cloud worker 7)
 reviewed_at: 2026-12-15
 reviewer: data-dbt-specialist reviewer subagent and coordinator
-verdict: request-changes
+verdict: approve
 ---
 
 # PR Review: fix(dbt): serve place and business names in meeting transcripts, keep private names redacted
@@ -92,5 +92,10 @@ masked.
 - "Northport Shore" and "River Run Retreat" were not mentions at all, so the first version would have failed its own
   test. The extractor now reads Shore and Retreat as places ("Council Retreat" is not one).
 
+- Built on the warehouse 2026-12-16: 5,359 turns may show a phrase; 369,884 turns served, the same number as before.
+  Reading about 100 names now shown in residents' turns found no person's name, and one home address on a street named
+  like a place ("... Trail"). A name right after a number now stays masked (62 turns), with a fixture; rebuilt and none
+  is left.
+
 ## Verdict
-**approve**, once the local build passes its tests.
+**approve**
