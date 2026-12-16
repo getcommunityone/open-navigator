@@ -743,6 +743,10 @@ app.include_router(job_resources_routes.router, prefix="/api")
 from api.routes import jobs_near as jobs_near_routes
 
 app.include_router(jobs_near_routes.router, prefix="/api")
+# Where a state takes unemployment claims, on the jobs map (#3129)
+from api.routes import jobs_unemployment as jobs_unemployment_routes
+
+app.include_router(jobs_unemployment_routes.router, prefix="/api")
 # Open workforce grants for nonprofits on the Jobs and workforce story (#2835)
 from api.routes import funding_grants as funding_grants_routes
 
