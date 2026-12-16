@@ -101,7 +101,8 @@ def test_main_exits_nonzero_and_names_the_channel(monkeypatch, capsys):
         fresh, "load_channel_rows", lambda states: [row] if states == ["AL"] else []
     )
 
-    def fetch(channel_id: str) -> str:
+    def fetch(channel_id: str, *, raise_on_refusal: bool) -> str:
+        assert raise_on_refusal
         return "2026-11-24"
 
     monkeypatch.setattr(
@@ -112,6 +113,30 @@ def test_main_exits_nonzero_and_names_the_channel(monkeypatch, capsys):
     out = capsys.readouterr().out
     assert code == 1
     assert "AL\ttuscaloosa_0177256\tUC74\t2026-11-17\t2026-11-24" in out
+
+
+def test_a_refusal_stops_the_run_and_names_us(monkeypatch):
+    """AGENTS.md: a 403 or 429 means stop, so the second channel is never asked for."""
+    from scrapers.youtube import youtube_channel_page as page
+    from core_lib.http import USER_AGENT as SHARED_USER_AGENT
+
+    agents: list[str] = []
+
+    class Refused:
+        status_code = 429
+        text = "slow down"
+
+    def get(self, url, **_kwargs):
+        agents.append(self.headers["User-Agent"])
+        return Refused()
+
+    monkeypatch.setattr(page.requests.Session, "get", get)
+    monkeypatch.setattr(page, "require_vpn_for_url", lambda url: None)
+    rows = [fresh.ChannelRow(j, c, "AL", None) for j, c in (("a", "UC1"), ("b", "UC2"))]
+    monkeypatch.setattr(fresh, "load_channel_rows", lambda states: rows)
+    assert fresh.main(["--states", "AL", "--gap-seconds", "0"]) == fresh.REFUSED_EXIT_CODE
+    assert agents == [SHARED_USER_AGENT]
+    assert page.fetch_latest_upload_date_from_rss("UC1") is None  # a one-off read still just has no date
 
 
 def test_freshness_default_states_match_the_priority_script():

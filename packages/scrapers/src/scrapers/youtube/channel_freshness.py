@@ -3,12 +3,14 @@
 ``python -m scrapers.youtube.channel_freshness --states AL``
 
 One RSS request at a time, through the VPN, identified as ``open-navigator``.
-Exits 1 when any channel is behind, 0 when none are, and 5 when the VPN is down.
+Exits 1 when any channel is behind, 0 when none are, 5 when the VPN is down, and 6 when
+YouTube refuses (403 or 429): the run stops at once rather than asking for the next channel.
 """
 
 from __future__ import annotations
 
 import argparse
+import functools
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -31,6 +33,7 @@ ORDER BY state_code, jurisdiction_id, channel_id
 """
 
 REQUEST_GAP_SECONDS = 2.0
+REFUSED_EXIT_CODE = 6
 
 
 @dataclass(frozen=True)
@@ -155,7 +158,10 @@ def load_channel_rows(states: Sequence[str]) -> list[ChannelRow]:
 def main(argv: list[str] | None = None) -> int:
     """Print channels that are behind and return 1 when the list is not empty."""
     from scrapers.youtube.vpn_guard import VPN_EXIT_CODE, VpnRequiredError
-    from scrapers.youtube.youtube_channel_page import fetch_latest_upload_date_from_rss
+    from scrapers.youtube.youtube_channel_page import (
+        FeedRefused,
+        fetch_latest_upload_date_from_rss,
+    )
 
     parser = argparse.ArgumentParser(
         description=(
@@ -182,12 +188,15 @@ def main(argv: list[str] | None = None) -> int:
     try:
         behind = check_channels(
             rows,
-            fetch_latest_upload_date_from_rss,
+            functools.partial(fetch_latest_upload_date_from_rss, raise_on_refusal=True),
             gap_seconds=args.gap_seconds,
         )
     except VpnRequiredError as exc:
         logger.error("{}", exc)
         return VPN_EXIT_CODE
+    except FeedRefused as exc:
+        logger.error("{}: stopped. Try again later.", exc)
+        return REFUSED_EXIT_CODE
     print("state_code\tjurisdiction_id\tchannel_id\tbronze_published\trss_published")
     for row in behind:
         print(format_behind(row))
