@@ -405,6 +405,11 @@ outputPorts:
   contractId: open-navigator-public-place_law_area
   type: table
   description: One row per area inside a place where the place's own law sets a rule for a topic.
+- name: place_topic_contact
+  version: 1.0.0
+  contractId: open-navigator-public-place_topic_contact
+  type: table
+  description: 'One row per place and topic: the office phone or email the government''s own page gives for that topic.'
 - name: job_resource
   version: 1.0.0
   contractId: open-navigator-public-job_resource
