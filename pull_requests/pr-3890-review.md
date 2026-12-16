@@ -37,7 +37,7 @@ The fixture answers are unchanged (v1 = 5, v2 = 1). **dbt change: on hold (`hold
 
 ## Found and fixed on the first build (16 Dec 2026)
 - One run over all 311,000 meetings passed Postgres's 5 GB temp_file_limit and created nothing. A run now counts at most
-  20,000 meetings (`topic_mentions_max_videos`), those not counted yet or re-scanned since, and the next run carries on.
+  5,000 meetings (`topic_mentions_max_videos`), those not counted yet or re-scanned since, and the next run carries on.
   A second unit test covers the backlog and the cap.
 - Long transcripts lost more than half their mentions (no position past 16,383 in a tsvector). They are now read in
   pieces. Data center mentions on 119 long transcripts: 1,475 before, 3,327 after, about 3,305 in the text; on 195

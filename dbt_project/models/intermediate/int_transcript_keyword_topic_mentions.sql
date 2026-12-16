@@ -16,7 +16,7 @@
         tags=['intermediate', 'transcripts', 'topic', 'keyword-fts', 'incremental']
     )
 }}
-{%- set max_videos = var('topic_mentions_max_videos', 20000) | int -%}
+{%- set max_videos = var('topic_mentions_max_videos', 5000) | int -%}
 {%- set piece_chars = var('topic_mentions_piece_chars', 60000) | int -%}
 {#- raise it when the way mentions are counted changes: rows counted an older way are counted again -#}
 {%- set count_version = 2 -%}
@@ -46,9 +46,9 @@ topic_mentions_piece_chars characters (default 60,000, about 12,000 words) is re
 tsvector; a shorter one uses content_tsv. A phrase cut in two by a piece's edge is missed, so the count is still a floor.
 
 INCREMENTAL: a run counts the links not counted yet, re-scanned since (_scanned_at newer than the row's
-link_scanned_at) or counted an older way (count_version), for at most topic_mentions_max_videos meetings (default 20,000), so an unfinished backlog is picked up by
-the next run. The cap is there for disk: 20,000 meetings sort about 3 GB, and all 311,000 at once pass Postgres's 5 GB
-temp_file_limit (tried 2026-12-16). So the first count takes about 16 runs: repeat the run until it adds no rows. Until then
+link_scanned_at) or counted an older way (count_version), for at most topic_mentions_max_videos meetings (default 5,000), so an unfinished backlog is picked up by
+the next run. The cap is there for disk: some batches of 20,000 and of 10,000 meetings, with many long transcripts, passed
+Postgres's 5 GB temp_file_limit (2026-12-16). So the first count takes about 63 runs: repeat the run until it adds no rows. Until then
 a link with no row here is not counted yet; it never means zero mentions. A changed keyword list is counted again when
 int_transcript_keyword_topic re-scans the meeting. A link it drops leaves its row here (the consumer joins to the live
 links, so it is never served).

@@ -9,7 +9,7 @@ models:
       every curated topic link in int_transcript_keyword_topic. A mention nested in a longer one (data center inside
       hyperscale data center) counts once. A long transcript is read in
       pieces, because a tsvector keeps no position past 16,383; a phrase cut by a piece's edge is missed, so the count is a floor.
-      Each run counts at most topic_mentions_max_videos meetings (default 20,000), so a link with no row isn't counted yet.
+      Each run counts at most topic_mentions_max_videos meetings (default 5,000), so a link with no row isn't counted yet.
     tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
