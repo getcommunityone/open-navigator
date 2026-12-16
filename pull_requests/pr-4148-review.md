@@ -2,54 +2,26 @@
 pr: 4148
 branch: fix/4144-search-all-states
 title: "fix(search): the state filter lists every state and keeps the one you pick"
-author: jcbowyer
+issue: 4144
 reviewed_at: 2026-12-16
-reviewer: github-actions
-head_sha: ea966b03e602886c07b62b5fb6a6d30234b0da7a
-verdict: approve
+head_sha: 557cb58db0a754eb65cdcdce9a82baea124b8337
+verdict: approve-with-nits
 ---
 
-# PR Review: fix(search): the state filter lists every state and keeps the one you pick
+# Review of PR #4148
 
-## Summary
+**Verdict: approve with nits.** The author session wrote this review; no second reviewer has read the change.
 
-Automated review (#648) for PR #4148 on `fix/4144-search-all-states`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+## Scans
+- Secrets, fabricated data, personal data, destructive data changes: none found.
 
-## Scope of Change
+## Worth knowing
+- The page now treats "no state in the URL" as All States. Every control on the page that sets a state also writes the URL, so nothing relies on the old behaviour.
+- Choosing a state drops the old state's city, county and body. Before, the city stayed and could leave the new state with no results.
 
-- `web_app/src/lib/searchStateFilter.test.ts`
-- `web_app/src/lib/searchStateFilter.ts`
-- `web_app/src/pages/UnifiedSearch.tsx`
-- `web_app/src/pages/UnifiedSearchStateFilter.test.tsx`
+## 🔵 Nits
+- `handleSearch` still runs on a timer for a few other filters, so they can have the same old-value problem. This PR fixes the state, the state chip and Clear All.
 
-## CI Status
-
-See the PR checks on `ea966b03e602`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
-
-## Findings
-
-### 🔴 Blocking (Critical)
-
-None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+## Checks
+- 13 Search tests passed, 6 of them new. The new page test also passed on Node 20, the version CI uses.
+- In a browser on the local API: state to state, All States, Back, the chip's × and Clear All. The filter, the URL and the request agreed each time.

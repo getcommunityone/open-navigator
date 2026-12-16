@@ -5,6 +5,8 @@ import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('../lib/api', () => ({ default: { get: vi.fn(async () => ({ data: {} })) } }))
+// The PDF viewer needs Promise.withResolvers, which CI's Node 20 doesn't have; the filter doesn't use it.
+vi.mock('../components/DocumentViewer', () => ({ default: () => null }))
 
 import { STATE_CODES } from '../lib/usStates'
 import UnifiedSearch from './UnifiedSearch'
