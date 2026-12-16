@@ -42,6 +42,7 @@ from loguru import logger
 from llm.enrichment.analysis_load_gate import (
     DEFAULT_MIN_MEETING_P,
     SKIP_REASONS,
+    cache_folder_jurisdiction_id,
     decide_skip,
     fetch_video_info,
     is_untyped,
@@ -371,7 +372,13 @@ def run(cache_root: Path = CACHE_ROOT, database_url: str = DATABASE_URL,
                 row = info.get(video_id)
                 if row is None:
                     stats["unchecked_no_bronze_row"] += 1
-                reason = decide_skip(row, video_id in low_keep, min_meeting_p)
+                stamped = meta.get("jurisdiction_id") if isinstance(meta, dict) else None
+                folder_jid = cache_folder_jurisdiction_id(path)
+                reason = decide_skip(
+                    row, video_id in low_keep, min_meeting_p,
+                    stamped_jurisdiction_id=str(stamped).strip() if stamped else None,
+                    cache_jurisdiction_id=folder_jid,
+                )
                 if reason:
                     stats[f"skipped_{reason}"] += 1
                     logger.debug("Skip {} ({})", path.name, reason)
@@ -379,6 +386,11 @@ def run(cache_root: Path = CACHE_ROOT, database_url: str = DATABASE_URL,
                     if reason == "non_meeting_type" and row is not None:
                         # Show what the rule saw, so a wrongly skipped meeting can be spotted and overridden.
                         detail = f"typed {row.get('meeting_type') or 'blank'!r}; title: {row.get('title') or '(none)'}"
+                    elif reason == "wrong_jurisdiction" and row is not None:
+                        detail = (
+                            f"stamped {(stamped or folder_jid) or '(none)'!r}; "
+                            f"bronze {row.get('jurisdiction_id') or '(none)'!r}"
+                        )
                     note(path, "skipped", reason, video_id=video_id, detail=detail)
                     continue
                 if row is not None and is_untyped(row):
@@ -440,7 +452,8 @@ def run(cache_root: Path = CACHE_ROOT, database_url: str = DATABASE_URL,
     skipped_gate = sum(stats[f"skipped_{r}"] for r in SKIP_REASONS)
     logger.success(
         "Backfill done: loaded={loaded:,} of {discovered:,} (light {loaded_light:,}, full {loaded_full:,}); "
-        "skipped by gate={g:,} (excluded={ex:,}, junk={ju:,}, non-meeting={nm:,}, low keep-score={lk:,}); "
+        "skipped by gate={g:,} (excluded={ex:,}, junk={ju:,}, non-meeting={nm:,}, low keep-score={lk:,}, "
+        "wrong jurisdiction={wj:,}); "
         "no_event={skipped_no_event:,}, no_meta={skipped_no_meta:,}, meta_mismatch={skipped_meta_mismatch:,}, "
         "tier_mismatch={skipped_tier_mismatch:,}, no_video={skipped_no_video:,}, "
         "not judged (no bronze row)={unchecked_no_bronze_row:,}; "
@@ -448,7 +461,8 @@ def run(cache_root: Path = CACHE_ROOT, database_url: str = DATABASE_URL,
         "typed Other but kept: by a person={kept_other_by_override:,}, by Jev score={kept_other_by_keep_score:,}, "
         "by title={kept_other_by_title:,}",
         g=skipped_gate, ex=stats["skipped_policy_excluded"], ju=stats["skipped_junk_channel"],
-        nm=stats["skipped_non_meeting_type"], lk=stats["skipped_low_keep_score"], **stats,
+        nm=stats["skipped_non_meeting_type"], lk=stats["skipped_low_keep_score"],
+        wj=stats["skipped_wrong_jurisdiction"], **stats,
     )
     return stats
 

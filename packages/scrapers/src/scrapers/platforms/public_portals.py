@@ -8,8 +8,10 @@ Each reader uses only the public list that vendor serves, identified as
 - CivicPlus Agenda Center: ``/AgendaCenter/ViewFile/Agenda/_MMDDYYYY-<id>``
 - eScribe: ``/Meeting.aspx?Id=`` and ``/VideoStream.aspx``
 - Swagit: ``/videos/<id>`` on the view pages linked from the portal
-- CivicWeb, IQM2, PrimeGov, NovusAGENDA, Cablecast, Municode: the surveyed page,
-  keeping links whose path is a meeting, agenda, minutes or video
+- CivicWeb, IQM2, PrimeGov, Cablecast, Municode: the surveyed page,
+  keeping links whose path is a meeting, agenda, minutes or video.
+  NovusAGENDA's listing parser is the same, but the crawl does not open those
+  hosts: every one refused the connection (#3237).
 """
 
 from __future__ import annotations
@@ -30,6 +32,11 @@ from scrapers.platforms.http import PlatformFetchError, PoliteClient, RobotsDisa
 from scrapers.platforms.model import PlatformMeeting, PortalResult
 
 # Platforms this module can read. YouTube, Legistar, Granicus and SuiteOne have their own readers.
+# NovusAGENDA is not in the crawl (#3237). On 2026-12-11 all 12 surveyed hosts failed
+# before a page was read (`robots.txt unreachable ... ConnectError`). On 2026-12-15
+# https://capecoral.novusagenda.com/robots.txt still died in the TLS handshake
+# (SSL_ERROR_SYSCALL). The listing parser below still reads a saved page.
+DROPPED = frozenset({"novusagenda"})
 READABLE = frozenset({
     "civicclerk",
     "civicplus_agenda_center",
@@ -38,7 +45,6 @@ READABLE = frozenset({
     "civicweb",
     "iqm2",
     "primegov",
-    "novusagenda",
     "cablecast",
     "municode_meetings",
 })
