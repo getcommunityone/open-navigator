@@ -15041,6 +15041,16 @@ export interface components {
              * @description e.g. '2026-Q1' (a string, not a number).
              */
             quarter: string;
+            /**
+             * Recorded Meetings
+             * @description All recorded meetings in scope in this quarter (recorded_meeting_quarter, #1262).
+             */
+            recorded_meetings?: number | null;
+            /**
+             * Share
+             * @description meetings_with_mention / recorded_meetings; null when recorded_meetings is unavailable or 0.
+             */
+            share?: number | null;
         };
         /**
          * QuestionMeetingOut

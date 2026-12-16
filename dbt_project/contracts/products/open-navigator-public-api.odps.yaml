@@ -785,6 +785,11 @@ outputPorts:
   contractId: open-navigator-public-recorded_meeting_year
   type: table
   description: 'One row per (state_code, jurisdiction_id, jurisdiction_name, meeting_year): distinct recorded meetings (every dated transcript in event_documents plus the YouTube catalog''s transcribed videos), one per meeting_key in meeting_source_map (#3218), so a meeting held as both a YouTube video and an Open Publica copy counts once.'
+- name: recorded_meeting_quarter
+  version: 1.0.0
+  contractId: open-navigator-public-recorded_meeting_quarter
+  type: table
+  description: 'One row per (state_code, jurisdiction_id, jurisdiction_name, meeting_quarter): distinct recorded meetings (every dated transcript in event_documents plus the YouTube catalog''s transcribed videos), one per meeting_key in meeting_source_map (#3218), grouped by calendar quarter (e.g. ''2026-Q1'').'
 - name: recorded_meeting_county
   version: 1.0.0
   contractId: open-navigator-public-recorded_meeting_county

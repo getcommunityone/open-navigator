@@ -246,6 +246,7 @@
     'student_event_video':
         "_s.video_id in (select video_id from gold.topic_transcript_link where state_code in {{states}})",
     'recorded_meeting_year':               "_s.state_code in {{states}}",
+    'recorded_meeting_quarter':            "_s.state_code in {{states}}",
     'recorded_meeting_county':             "_s.state_code in {{states}}",
     'legislative_item':                    "_s.state_code in {{states}}",
     'local_legislation':                   "_s.state_code in {{states}}",
@@ -380,6 +381,7 @@
     'meeting_video_kind',
     'student_event_video',
     'recorded_meeting_year',
+    'recorded_meeting_quarter',
     'recorded_meeting_county',
     'legislative_item',
     'local_legislation',
