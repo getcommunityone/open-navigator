@@ -235,6 +235,10 @@ export function withSpokeControl(kpi: SidesKpi | null, ctl: SpokeControl | null 
   return kpi && ctl && !kpi.cells ? { ...kpi, spokeControl: ctl } : kpi
 }
 
+/** #3933: the ⓘ's credit where some of the counts come from Open Publica's summaries (the API's `includes_openpublica`). */
+export const OPENPUBLICA_NOTE =
+  'Some of these come from Open Publica (openpublica.com): AI read its summaries of what residents said, not the recordings, and may have some wrong. Each comment there counts as one person.'
+
 /** #3400: the one line that replaces a row of zeros. */
 export const NO_SIDE_LINE = 'Residents took no side on this topic in the meetings we read here.'
 
@@ -263,7 +267,7 @@ export function sidesKpi(o: { place: string; counts: Partial<ReadCounts> | null 
   const speakersFor = ns(c?.public_speakers_for)
   const speakersAgainst = ns(c?.public_speakers_against)
   const basis = read
-    ? `${speakersAgainst == null || speakersFor == null ? 'We have not counted the residents who took a side here yet. ' : `${fmt(speakersAgainst)} residents spoke against it and ${fmt(speakersFor)} spoke for it, in the meetings we read in ${o.place}. `}Residents count each person once per meeting, so a person who spoke at two meetings counts twice. A meeting counts as for, against or both by the sides its residents took: for it in ${meetingsWord(k.for!)}, against it in ${meetingsWord(k.against!)} and both ways in ${meetingsWord(k.both!)}. The map says Divided from the number of residents: the smaller side is ${Math.round(DIVIDED_FLOOR * 100)}% or more of at least ${DIVIDED_MIN_RESIDENTS} residents who took a side. Otherwise its colour is the side most of those meetings took, or most residents where the meetings don't settle it.`
+    ? `${speakersAgainst == null || speakersFor == null ? 'We have not counted the residents who took a side here yet. ' : `${fmt(speakersAgainst)} residents spoke against it and ${fmt(speakersFor)} spoke for it, in the meetings we read in ${o.place}. `}Residents count each person once per meeting, so a person who spoke at two meetings counts twice. A meeting counts as for, against or both by the sides its residents took: for it in ${meetingsWord(k.for!)}, against it in ${meetingsWord(k.against!)} and both ways in ${meetingsWord(k.both!)}. The map says Divided from the number of residents: the smaller side is ${Math.round(DIVIDED_FLOOR * 100)}% or more of at least ${DIVIDED_MIN_RESIDENTS} residents who took a side. Otherwise its colour is the side most of those meetings took, or most residents where the meetings don't settle it.${c?.includes_openpublica ? ` ${OPENPUBLICA_NOTE}` : ''}`
     : ''
   const words = read
     ? `In the meetings we read in ${o.place}, the public spoke for it in ${fmt(k.for!)}, against it in ${fmt(k.against!)} and both ways in ${fmt(k.both!)}.`
@@ -424,7 +428,7 @@ function headlineText(o: { place: string; subject: string; counts: ReadCounts | 
 export function readsBasis(o: {
   place: string
   subject: string
-  counts: Partial<Pick<ReadCounts, 'meetings_read' | 'public_for' | 'public_against' | 'public_both' | 'public_speakers_for' | 'public_speakers_against'>> | null | undefined
+  counts: Partial<Pick<ReadCounts, 'meetings_read' | 'public_for' | 'public_against' | 'public_both' | 'public_speakers_for' | 'public_speakers_against' | 'includes_openpublica'>> | null | undefined
   /** #3346: the question's sides in plain words, for the counts behind the headline. */
   sideWords?: SideWords | null
   mapMeetings?: number | null
@@ -440,7 +444,10 @@ export function readsBasis(o: {
   // map's own meeting count (`mapMeetings`) is on the map already; the ⓘ doesn't explain how the two counts differ.
   const lines = [
     read > 0
-      ? `We've listened to ${meetingsWord(read)} about ${o.subject} in ${o.place} so far.`
+      ? // #3933: where Open Publica's summaries are part of the counts, not every meeting was listened to.
+        o.counts?.includes_openpublica
+        ? `We've been through ${meetingsWord(read)} about ${o.subject} in ${o.place} so far. ${OPENPUBLICA_NOTE}`
+        : `We've listened to ${meetingsWord(read)} about ${o.subject} in ${o.place} so far.`
       : `We haven't listened to any meetings about ${o.subject} in ${o.place} yet.`,
     o.comparable && o.questionLabel
       ? `A place is coloured by which way the public leaned at its meetings on: ${o.questionLabel} (a lighter colour means fewer than ${POSITION_FLOOR} meetings).`
