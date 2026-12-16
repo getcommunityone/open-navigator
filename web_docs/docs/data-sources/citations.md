@@ -33,6 +33,10 @@ This page documents all data sources, standards, and research contributions used
  <strong> Public meeting search &amp; transcript services</strong><br/>
  <span style={{fontSize: '0.9em', color: '#666'}}>OpenPublica, SeeGov, Civic Sunlight, Alabama Record (OpenCity)</span>
  </a>
+ <a href="#local-news-networks" className="card" style={{textDecoration: 'none', padding: '15px', borderLeft: '4px solid #5D4037'}}>
+ <strong> Local news networks</strong><br/>
+ <span style={{fontSize: '0.9em', color: '#666'}}>Documenters Network, Axios Local, City Cast, Chalkbeat, States Newsroom, 6AM City, The Common News, TAPinto, Patch, Cityside</span>
+ </a>
  <a href="#proprietary-competitors" className="card" style={{textDecoration: 'none', padding: '15px', borderLeft: '4px solid #E91E63'}}>
  <strong> Proprietary competitors</strong><br/>
  <span style={{fontSize: '0.9em', color: '#666'}}>American Sentiment, ProphecyGov, GroundVue, USLege, Hamlet, GovWell, Curate, CivicTally</span>
@@ -1141,6 +1145,249 @@ These services transcribe, summarize and index local government meetings, the sa
 
 ---
 
+## Local news networks
+
+**In this section:**
+- [Sample newsletters](#sample-newsletters)
+- [Documenters Network (City Bureau)](#documenters-network-city-bureau)
+- [Axios Local](#axios-local)
+- [City Cast](#city-cast)
+- [Chalkbeat](#chalkbeat)
+- [States Newsroom](#states-newsroom)
+- [6AM City](#6am-city)
+- [The Common News](#the-common-news)
+- [TAPinto](#tapinto)
+- [Patch](#patch)
+- [Cityside](#cityside)
+
+These networks report on the same city councils, school boards and statehouses that Open Navigator follows. We credit them here and link to their work. We don't copy, scrape or republish it: each entry says what its terms allow, as read on **December 15, 2026**. "Not checked" means the site refuses automated visits or the page didn't load, so we haven't read its terms and treat the content as link-only.
+
+Coverage figures are the network's own unless another source is named.
+
+### Sample newsletters
+
+One public back issue from each, so you can see what a subscriber gets. "Email copy" is the browser version of the email itself. "Web copy" is the same or a similar issue on the publisher's site. Links were opened on December 15, 2026 unless marked †, which we found by search and did not open because the site refuses automated visits or its terms forbid them.
+
+| Network | How often | Email copy | Web copy |
+|---|---|---|---|
+| Documenters Network | Weekly (Chicago) | none found | [Chicago Newswire, Dec 9, 2026](https://www.citybureau.org/newswire/2026/12/09/newswire-chicago-has-thousands-of-vacant-jobs-why) ([back issues](https://www.citybureau.org/newswire)); [Detroit Documenters in Outlier's newsletter, Sep 23, 2026](https://outliermedia.org/newsletter/detroit-documenters-unleashed/) |
+| Axios Local | Daily | [Axios Nashville](https://link.axios.com/public/32757038)† | [Axios Nashville, first-anniversary issue](https://www.axios.com/newsletters/axios-nashville-48cdb458-f202-4e03-ab67-efdefb8d4474.html)† |
+| City Cast | Daily | none found | [City Cast Chicago, Dec 15, 2026](https://chicago.citycast.fm/newsletters/city-cast-chicago/2026-12-15) ([back issues](https://chicago.citycast.fm/newsletters/city-cast-chicago)) |
+| Chalkbeat | Weekly or more, by city | [Chalkbeat Colorado, Mar 27, 2026](https://newsletters.chalkbeat.org/newsletter/this-colorado-school-district-is-losing-students-will-new-preschool-options-help/) | [Chalkbeat Newark, Dec 9, 2026](https://cbnewsletters.chalkbeat.org/p/school-supply-inequities) ([back issues](https://cbnewsletters.chalkbeat.org/)) |
+| States Newsroom | Weekly (This Week In Commentary) | none found | [This Week In Commentary, Dec 13, 2026](https://newsletters.newsfromthestates.com/p/opinion-you-don-t-want-to-miss-f79cda05a5a284a4) ([back issues](https://newsletters.newsfromthestates.com/)) |
+| 6AM City | Weekly (BizBrief), daily (city editions) | [BizBrief Raleigh, Dec 14, 2026](https://link.6amcity.com/public/48876165); [RALtoday, Dec 15, 2026](https://link.6amcity.com/public/48902002) | [RALtoday back issues](https://6amcity.com/nc/raleigh/newsletter-archive) |
+| The Common News | Weekly | none found | [Chicago newsletter page](https://thecommonnews.com/newsletters/chicago)†, not a dated issue |
+| TAPinto | Weekly (The Weekend), daily | none found | [TAPinto's description of both](https://www.tapinto.net/towns/union/columns/tapinto-insider/articles/tapinto-announces-redesigned-daily-and-weekly-newsletters-24f2f1bf-0549-4446-a577-0cce7d07b490)†, not a dated issue |
+| Patch | Daily (Patch AM) | none found | [Patch AM for Copperhill, Tennessee](https://patch.com/tennessee/copperhill-tn)†, a page that changes, not a dated issue |
+| Cityside | Weekly (Oaklandside Weekly), daily | [Your weekly Oakland news](https://cityside.bluelena.io/index.php?action=social&chash=8a3363abe792db2d8761d6403605aeb7.995&s=bad97c655476f96a390a72c05a742011) (no date shown) | [Past issues](https://oaklandside.org/newsletters/) |
+
+**Meeting search services.** These have their own entries elsewhere on this page:
+
+| Service | How often | Sample |
+|---|---|---|
+| [CivicSearch](#civicsearch-school-board-meeting-platform) | Weekly recaps in spring 2025, occasional since | [May 2, 2025: Narcan, opioid settlement funds, fentanyl](https://civicsearch.org/feature/2025-05-02) ([all issues](https://civicsearch.org/feature/all)) |
+| [Hamlet](#hamlet) | No newsletter found | Its publication, [The District](https://www.myhamlet.com/district/articles/piedmonts-deliberation)†, has articles |
+| [Citizen Portal](#citizen-portal) | Offers a free email newsletter; how often is not confirmed | No public sample found. Its articles† carry the sign-up offer |
+
+**Similar services with newsletters:**
+
+- [CivicIndex](https://www.civicindex.io/): a free weekly digest of town votes, hearings and decisions, in English, Spanish or Portuguese. Nantucket, Massachusetts only so far. No public sample found.
+- [Data Center Watch](https://datacenterwatch.substack.com/archive): briefings on local and state fights over data centers. It calls them weekly, but its 2026 back issues are weeks apart. Sample: [August 12, 2026](https://datacenterwatch.substack.com/p/briefing-08122026).
+- [Civic Sunlight](#civic-sunlight): emails summaries of town meetings, mostly in Maine. No public sample found.
+
+### Documenters Network (City Bureau)
+
+**Organization:** City Bureau (Chicago), with a local partner in each community
+**What they do:** Train and pay residents to attend local government meetings and publish notes on what happened.
+
+- **Website:** https://www.documenters.org/
+- **Coverage:** 25 communities, more than 6,000 Documenters and more than 14,000 meetings covered ([City Bureau, June 18, 2026](https://www.citybureau.org/notebook/celebrating-new-documenters-programs-in-new-mexico-and-north-carolina-and-relaunched-programs-in-minnesota-and-pennsylvania)). Programs include Chicago, Detroit, Cleveland, Atlanta ([City Bureau, 2022](https://www.citybureau.org/notebook/2022/6/21/the-documenters-network-expands-beyond-the-midwest)) and Philadelphia (relaunched in 2026).
+- **Can we use the content?** Not checked. Link and credit only.
+- **See also:** [City Scrapers / Documenters.org](#city-scrapers--documentersorg), the network's open-source meeting scrapers.
+
+**BibTeX:**
+```bibtex
+@misc{documenters_network,
+ author = {{City Bureau}},
+ title = {Documenters Network},
+ url = {https://www.documenters.org/},
+ note = {Residents trained and paid to document local public meetings; reference-only. Coverage figures from City Bureau, June 18, 2026. Accessed 2026-12-15.}
+}
+```
+
+### Axios Local
+
+**Organization:** Axios Media, [acquired by Cox Enterprises in 2022](https://www.coxenterprises.com/news/cox-enterprises-acquires-axios)
+**What they do:** Short morning newsletters on city news, local business, schools and development.
+
+- **Website:** https://www.axios.com/local
+- **Coverage:** 35 cities in May 2026, with 43 planned by the end of 2026 ([Press Gazette](https://pressgazette.co.uk/newsletters/axios-local-newsletters-scale-cities-profit/)). In December 2026 Axios announced [14 more markets](https://axios.com/2026/12/09/openai-axios-local-expansion-14-new-markets).
+- **Can we use the content?** Not checked. Link and credit only.
+
+**BibTeX:**
+```bibtex
+@misc{axios_local,
+ author = {{Axios Media}},
+ title = {Axios Local},
+ url = {https://www.axios.com/local},
+ note = {Local morning newsletters in U.S. cities; reference-only. Accessed 2026-12-15.}
+}
+```
+
+### City Cast
+
+**Organization:** City Cast, owned by [Graham Holdings Company](https://podnews.net/press-release/city-cast-mcdaniel)
+**What they do:** Local podcasts, newsletters and social posts about city news and life.
+
+- **Website:** https://citycast.fm/
+- **Coverage:** 13 cities: Austin, Chicago, Washington DC, Denver, Las Vegas, Madison, Nashville, Philadelphia, Pittsburgh, Portland, Salt Lake City, Seattle and the Twin Cities.
+- **Can we use the content?** No. The [terms](https://citycast.fm/terms-and-conditions) keep it "the exclusive property of the Company and its licensors." Link and credit only.
+
+**BibTeX:**
+```bibtex
+@misc{city_cast,
+ author = {{City Cast}},
+ title = {City Cast},
+ url = {https://citycast.fm/},
+ note = {Local podcasts and newsletters in 13 U.S. cities; reference-only. Accessed 2026-12-15.}
+}
+```
+
+### Chalkbeat
+
+**Organization:** Civic News Company (nonprofit)
+**What they do:** Report on public education: school boards, funding and district decisions.
+
+- **Website:** https://www.chalkbeat.org/
+- **Coverage:** eight local newsrooms (Chicago, Colorado, Detroit, Indiana, Newark, New York, Philadelphia and Tennessee) and a national desk.
+- **Can we use the content?** Yes, whole stories with credit. They are free to republish under [CC BY-NC-ND 4.0](https://www.chalkbeat.org/pages/republishing/) unless marked otherwise: no commercial use, and no edits beyond time, place and style. We link rather than republish.
+
+**BibTeX:**
+```bibtex
+@misc{chalkbeat,
+ author = {{Civic News Company}},
+ title = {Chalkbeat},
+ url = {https://www.chalkbeat.org/},
+ note = {Nonprofit public education news; stories CC BY-NC-ND 4.0 unless noted. Accessed 2026-12-15.}
+}
+```
+
+### States Newsroom
+
+**Organization:** States Newsroom (nonprofit)
+**What they do:** Nonpartisan reporting on state government: bills, budgets and how policy reaches people. Its newsrooms include [Alabama Reflector](https://alabamareflector.com/).
+
+- **Website:** https://statesnewsroom.com/
+- **Coverage:** all 50 states, some through partner outlets rather than its own newsrooms.
+- **Can we use the content?** Not checked. Its [republishing guidelines](https://www.newsfromthestates.com/node/314438) didn't load for us, so read them before republishing anything. Link and credit only.
+
+**BibTeX:**
+```bibtex
+@misc{states_newsroom,
+ author = {{States Newsroom}},
+ title = {States Newsroom},
+ url = {https://statesnewsroom.com/},
+ note = {Nonprofit, nonpartisan statehouse news in 50 states, some through partners; reference-only. Accessed 2026-12-15.}
+}
+```
+
+### 6AM City
+
+**Organization:** 6AM City, Inc.
+**What they do:** Free daily city newsletters on events, food, real estate, history and business. BizBrief is a separate Monday edition on local deals and development.
+
+- **Website:** https://6amcity.com/ (city list: https://6amcity.com/subscribe)
+- **Coverage:** 514 markets with a daily newsletter, 12 of them with BizBrief. Many are small cities whose "AI-empowered newsletters" came from [Good Daily, which 6AM City bought in 2025](https://6amcity.com/6am-city-scales-local-media-good-daily-new-markets-more-revenue).
+- **Can we use the content?** No. The [terms](https://6amcity.com/legal/terms-of-service) say no part may be "copied, reproduced, distributed, republished." Link and credit only.
+
+**BibTeX:**
+```bibtex
+@misc{six_am_city,
+ author = {{6AM City, Inc.}},
+ title = {6AM City},
+ url = {https://6amcity.com/},
+ note = {Daily city newsletters in 514 U.S. markets, some AI-assisted; terms forbid copying; reference-only. Accessed 2026-12-15.}
+}
+```
+
+### The Common News
+
+**Organization:** The Common News LLC
+**What they do:** AI summaries of city council meetings and local government news.
+
+- **Website:** https://thecommonnews.com/
+- **Coverage:** its [city newsletter directory](https://thecommonnews.com/newsletters) is reported to span more than 1,000 cities. We saw that figure in search results and did not open the directory, so we haven't checked how many cities have regular summaries. At launch in 2025 the makers were "mainly focused on Chicago" ([Product Hunt](https://www.producthunt.com/products/the-common-news)).
+- **Can we use the content?** No. The [terms](https://thecommonnews.com/terms) forbid copying, republishing, and "any data mining, robots, or similar data gathering and extraction tools." Link and credit only. We don't fetch or copy its summaries.
+
+**BibTeX:**
+```bibtex
+@misc{the_common_news,
+ author = {{The Common News LLC}},
+ title = {The Common News},
+ url = {https://thecommonnews.com/},
+ note = {AI city council meeting summaries; terms forbid scraping and republishing; reference-only. Accessed 2026-12-15.}
+}
+```
+
+### TAPinto
+
+**Organization:** TAPinto, a franchise network: each site is locally owned
+**What they do:** Town-level news on councils, school boards, elections and community life.
+
+- **Website:** https://www.tapinto.net/
+- **Coverage:** 98 franchised sites, mostly in New Jersey, with others in New York, Pennsylvania and Florida ([Local Media Association, May 2024](https://localmedia.org/2024/05/empowering-local-journalism-how-tapinto-innovates-community-news-with-its-franchise-and-licensee-programs/)). This is the newest count we could confirm.
+- **Can we use the content?** Not checked. Link and credit only.
+
+**BibTeX:**
+```bibtex
+@misc{tapinto,
+ author = {{TAPinto}},
+ title = {TAPinto},
+ url = {https://www.tapinto.net/},
+ note = {Franchise network of local news sites, mostly in New Jersey; reference-only. Accessed 2026-12-15.}
+}
+```
+
+### Patch
+
+**Organization:** Planck, LLC, doing business as Patch Media
+**What they do:** Neighborhood news, alerts, events and community posts, by town.
+
+- **Website:** https://patch.com/ (community list: https://patch.com/map)
+- **Coverage:** Patch gives two figures. Its home page says "30,000 U.S. communities"; its community list says it is "currently in 17249 communities."
+- **Can we use the content?** No. The [terms](https://patch.com/terms) forbid "spiders, robots, data mining techniques" and using the content to train AI. Link and credit only: our news lists can show a Patch headline and link that the [GDELT](https://www.gdeltproject.org/) news index names, but we don't fetch or copy its articles.
+
+**BibTeX:**
+```bibtex
+@misc{patch_media,
+ author = {{Patch Media}},
+ title = {Patch},
+ url = {https://patch.com/},
+ note = {Town-level local news; terms forbid scraping and AI training; reference-only. Accessed 2026-12-15.}
+}
+```
+
+### Cityside
+
+**Organization:** Cityside (nonprofit)
+**What they do:** Local reporting in California's East Bay on city government, housing, public safety and community life.
+
+- **Website:** https://www.citysidejournalism.org/
+- **Coverage:** [Berkeleyside](https://www.berkeleyside.org/), [The Oaklandside](https://oaklandside.org/), [Richmondside](https://richmondside.org/) and [Nosh](https://www.berkeleyside.org/nosh), its food section.
+- **Can we use the content?** No reuse terms found in its [policies](https://citysidejournalism.org/policies/), so we don't assume permission. Link and credit only.
+
+**BibTeX:**
+```bibtex
+@misc{cityside,
+ author = {{Cityside}},
+ title = {Cityside: Berkeleyside, The Oaklandside, Richmondside and Nosh},
+ url = {https://www.citysidejournalism.org/},
+ note = {Nonprofit local news in California's East Bay; reference-only. Accessed 2026-12-15.}
+}
+```
+
+---
+
 ## Proprietary competitors
 
 **In this section:**
@@ -1799,6 +2046,19 @@ more than 8,000 community reports by later in the year.
   shown as "Near ...".
 - **License / use:** ODbL. Credit as: "© OpenStreetMap contributors".
 
+### OpenStreetMap data center building outlines
+
+**Organization:** OpenStreetMap Foundation and contributors
+**What they do:** Volunteers map building outlines, including buildings tagged `building=data_center` or
+`telecom=data_center`.
+
+- **Service:** the Overpass API, https://overpass-api.de/ (usage policy: https://dev.overpass-api.de/overpass-doc/en/preface/commons.html)
+- **How we use it:** one query per run for the United States (`python -m ingestion.osm.data_center_footprints`,
+  [#2642](https://github.com/getcommunityone/open-navigator/issues/2642)), identified as open-navigator, never retried
+  in a loop. Outlines land in `bronze.bronze_osm_data_center_footprint`. A multipolygon whose rings need joining
+  from open pieces is skipped, never guessed. Matching outlines to data center sites is a later step.
+- **License / use:** ODbL. Credit as: "© OpenStreetMap contributors" wherever an outline shows.
+
 ### USA Structures (FEMA and Oak Ridge National Laboratory)
 
 **Organization:** Oak Ridge National Laboratory (ORNL) and FEMA's Geospatial Response Office, published by Esri's
@@ -1814,7 +2074,10 @@ industrial, government and others), floor area, height and address. Checked for 
   - the non-residential building its point falls inside;
   - otherwise, the nearest non-residential building of at least 20,000 sq ft within 100 m;
   - otherwise none, and the site keeps its point.
-- **Later:** the same layer could give outlines for hospitals and other places we already hold as points.
+- **Hospitals (#2564, loader only so far):** `python -m ingestion.structures.near_points --points hospital` fetches the
+  buildings within 150 m of each HIFLD hospital the same way, into the same building table, with the pairs in
+  `bronze.bronze_hospital_structure_candidate`. The `hospital_structure` mart that picks one building per hospital
+  (never a residential one) waits for the hospital model (#2623).
 - **License / use:** CC BY 4.0. Credit as: "USA Structures: Oak Ridge National Laboratory and FEMA Geospatial Response
   Office."
 
@@ -4489,3 +4752,11 @@ Listed in the [state grants, budgets and ACFR inventory](../development/state-gr
 - **California State Controller, By The Numbers**: https://bythenumbers.sco.ca.gov/ . State open data terms. Recommended. Date reviewed: 27 Nov 2026.
 - **New York Office of the State Comptroller local government data**: https://data.ny.gov/ . Open Data terms. Recommended. Date reviewed: 27 Nov 2026.
 - **MSRB EMMA**: https://emma.msrb.org/ . Terms restrict automated collection; link out only, never ingested.
+
+### Wikimedia Commons place photos (#2327)
+
+- **Wikimedia Commons**: https://commons.wikimedia.org/ , file details from the API https://commons.wikimedia.org/w/api.php
+  (`prop=imageinfo`, `extmetadata`). Each file has its own free licence or public domain status. CC BY and CC BY-SA
+  files need the author, the licence and a link, so every place photo shows a credit line linking to its Commons page
+  ("[author] · [licence] · via Wikimedia Commons"). The files are chosen through Wikidata (P948 page banner, then P18
+  image), and Wikidata itself is CC0. Loader: `python -m ingestion.wikidata.place_images`. Date reviewed: 15 Dec 2026.

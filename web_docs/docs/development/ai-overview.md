@@ -1,7 +1,7 @@
 ---
 sidebar_position: 1
 title: How Open Navigator uses AI
-description: Where Open Navigator uses language models, what "noise" in a model's context means, and how model runs are traced (the usage log today, MLflow next).
+description: Where Open Navigator uses language models, what "noise" in a model's context means, and how model runs are traced (the usage log and MLflow traces).
 ---
 
 # How Open Navigator uses AI
@@ -23,8 +23,8 @@ produces that reaches the site has to trace back to the real record, with a verb
   replaced by a summary. Details can be lost, so anything that matters is written to a file, an issue or a PR, not
   left only in the conversation.
 - **Tracing** records what went into each model run and what came out. Today we record one usage row per model call
-  and the prompt version. Full MLflow traces exist for the agents package, not yet for transcript analysis
-  ([#451](https://github.com/getcommunityone/open-navigator/issues/451)).
+  and the prompt version, and one MLflow trace per analyzed meeting
+  ([#451](https://github.com/getcommunityone/open-navigator/issues/451)), whose ID is in the analysis's meta file.
 
 ## Where we use models
 
@@ -119,26 +119,43 @@ reading outputs. A trace is made of **spans**, one per step, nested inside each 
 | Usage log | `packages/llm/src/llm/usage/`, loaded into `bronze.bronze_llm_call` | One row per model call: model, API mode, token counts, latency, attempts, success, run ID, and labels (stage, video, jurisdiction). `python -m llm.usage.report` prices them | Inputs and outputs. By design only fixed labels can be logged, so a prompt or transcript never lands in it |
 | Prompt version | `bronze.bronze_events_analysis_ai.prompt_version`, each analysis's meta file (`prompt_sha256`) | Which prompt text produced each analysis | Older analyses say `@unrecorded` |
 | Jev screens | `bronze.bronze_transcript_screen_jev` | Each screen's answers, chunk counts, tokens and `question_version` | |
-| MLflow traces | `packages/agents/agents/mlflow_base.py` | Spans per agent run and request (`mlflow.start_span`), LangChain autologging, for the Databricks agent classes | Not used by transcript analysis |
+| MLflow traces (agents) | `packages/agents/agents/mlflow_base.py` | Spans per agent run and request (`mlflow.start_span`), LangChain autologging, for the Databricks agent classes | |
+| MLflow traces (transcript analysis) | `packages/llm/src/llm/tracing.py`, the store in `MLFLOW_TRACKING_URI`; trace ID in the meta file as `mlflow_trace_id` | One trace per analyzed meeting: transcript load, the model call (model, prompt file and hash, token counts), parse and save, with timings | Transcript and response text, unless the run sets `LLM_TRACE_TEXT=1`. Never keys or tokens |
 
 See [LLM usage tracking](./llm-usage-tracking.md) for the usage log.
 
 </details>
 
 <details>
-<summary>What's next: MLflow traces for transcript analysis</summary>
+<summary>MLflow traces for transcript analysis</summary>
 
-MLflow 3.12 is installed and has a tracing API and Gemini autologging. The plan
-([#451](https://github.com/getcommunityone/open-navigator/issues/451)):
+Built in [#451](https://github.com/getcommunityone/open-navigator/issues/451), in `packages/llm/src/llm/tracing.py`:
 
-- One trace per analyzed meeting, with spans for loading the transcript, screening it (Jev), the Gemini call (model,
-  prompt version, tokens) and parsing and saving the result.
-- The trace ID written to the analysis's meta file, so any row on the site can be traced back to its run.
-- A local MLflow store by default (`MLFLOW_TRACKING_URI`), or Databricks when the run happens there.
-- Scoring runs against a fixed set of checked meetings
-  ([#446](https://github.com/getcommunityone/open-navigator/issues/446)), so a prompt or model change gets a number,
-  not an opinion.
-- No keys or credentials in traces. Transcripts are public records, but traces keep inputs to IDs and sizes unless a
-  run opts in to full text.
+- **One trace per analyzed meeting.** `process_one_video` (the interactive run, `python -m
+  llm.gemini.meeting_transcript_policy`) opens a root span `transcript_analysis` with the video, jurisdiction and
+  whether a Jev gate was set, and inside it spans for `transcript_load`, `llm_call` (model, prompt file, prompt
+  SHA-256, token counts, whether the transcript was chunked) and `parse_and_save`. A Gemini batch collect
+  (`python -m llm.gemini.batch_backlog collect`) writes one trace per collected result, with the result's model,
+  tokens and the save step; the call itself ran on Google's side.
+- **Jev screening** happens before a video is picked (`--skip-jev-below`, `--skip-jev-meeting-below`), so a skipped
+  video has no trace. The trace of an analyzed meeting records whether a Jev gate was on (`jev_gate`) and
+  `jev_decision`: `kept` (the gate was on and let it through) or `not_screened`.
+- **Outcome** on the root span: `analyzed`, `no_transcript` or `transcript_only`. A `--transcript-only` run writes no
+  analysis meta file, so its trace id isn't stored anywhere but the store.
+- **The trace ID goes into the analysis's meta file** as `mlflow_trace_id`, so any analysis leads back to its run.
+- **Where traces go:** MLflow's own `MLFLOW_TRACKING_URI` (for example `sqlite:///mlflow.db`, `file:./mlruns`, or
+  `databricks`). Nothing in our code sets it.
+- **Off switch:** `LLM_TRACING=0`. Tracing is also off when MLflow is not installed (it comes with the workspace
+  through `communityone-agents`; `communityone-llm` doesn't depend on it). A tracing error is logged at debug level
+  and never stops an analysis.
+- **What a trace holds:** IDs, sizes, model names, prompt versions, token counts and timings. Transcript, prompt and
+  response text are recorded only as character counts unless the run sets `LLM_TRACE_TEXT=1`. Attributes whose name
+  looks like a credential (`api_key`, `token`, `password`, `secret`, `authorization`, `cookie`) are always dropped;
+  token counts are kept.
+- **Tests:** `packages/llm/tests/test_tracing_451.py` writes traces to a temporary SQLite store and reads them back.
+
+Still to do: scoring runs against a fixed set of checked meetings
+([#446](https://github.com/getcommunityone/open-navigator/issues/446)), so a prompt or model change gets a number,
+not an opinion.
 
 </details>

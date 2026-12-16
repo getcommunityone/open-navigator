@@ -28,6 +28,9 @@ Usage:
     python -m scrapers.platforms.doctext --platform granicus --min-interval 2
 
 Already-extracted documents are skipped, so the command resumes where it stopped.
+An upcoming meeting's agenda is read again once a day (#2026) as a conditional GET: the stored ETag and
+Last-Modified go back as ``If-None-Match`` / ``If-Modified-Since``, and a ``304 Not Modified`` keeps the stored text
+and moves only ``extracted_at`` (#3183).
 Text lands in ``event_meeting_document.content``, which is mirrored to Neon.
 """
 from __future__ import annotations
@@ -79,7 +82,9 @@ def url_sha256(url: str) -> str:
     return hashlib.sha256(url.encode("utf-8")).hexdigest()
 
 
-def build_select_sql(*, skip_done: bool = True, with_platforms: bool = False, upcoming_only: bool = False) -> str:
+def build_select_sql(
+    *, skip_done: bool = True, with_platforms: bool = False, upcoming_only: bool = False, with_source: bool = False
+) -> str:
     """Documents of dated, jurisdiction-tagged platform meetings that still need text.
 
     Mirrors the staging model's rows (a document URL on a meeting with a
@@ -91,6 +96,9 @@ def build_select_sql(*, skip_done: bool = True, with_platforms: bool = False, up
     #2026: an agenda is posted days before its meeting and often amended at the same URL, so a document of a meeting
     dated today or later is read again once its last read is ``%(reread_hours)s`` hours old. Past meetings keep the
     skip-if-done rule.
+
+    #3183: ``with_source`` also selects the ``source_etag`` and ``source_last_modified`` stored at the last read, so a
+    re-read can ask the server whether the document changed (it needs the table and its #2026 columns to exist).
     """
     done = (
         f"""
@@ -108,6 +116,12 @@ def build_select_sql(*, skip_done: bool = True, with_platforms: bool = False, up
     platforms = "AND m.platform = ANY(%(platforms)s)" if with_platforms else ""
     # #3180: "Coming up" needs only the agendas of meetings today or later; a full catch-up of past minutes can wait.
     upcoming = "AND k.meeting_date >= current_date" if upcoming_only else ""
+    source_cols = ",\n       s.source_etag, s.source_last_modified" if with_source else ""
+    source_join = (
+        f"\nLEFT JOIN {_TEXT_TABLE} s ON s.jurisdiction_id = k.jurisdiction_id AND s.url_sha256 = k.url_sha256"
+        if with_source
+        else ""
+    )
     return f"""
 WITH k AS (
     SELECT DISTINCT ON (m.jurisdiction_id, {URL_SHA256_SQL})
@@ -133,8 +147,8 @@ WITH k AS (
     ORDER BY m.jurisdiction_id, {URL_SHA256_SQL}, m.meeting_date DESC
 )
 SELECT k.platform, k.jurisdiction_id, k.census_geoid, k.state_code, k.url, k.url_sha256,
-       k.doc_type, k.meeting_date
-FROM k
+       k.doc_type, k.meeting_date{source_cols}
+FROM k{source_join}
 WHERE k.census_geoid IS NOT NULL
   {upcoming}
   {done}
@@ -152,6 +166,18 @@ class PortalDoc:
     url_sha256: str
     doc_type: str
     meeting_date: date
+    #: what the server said at the last read (#2026), sent back on a re-read as a conditional GET (#3183)
+    source_etag: str | None = None
+    source_last_modified: str | None = None
+
+    def conditional_headers(self) -> dict[str, str]:
+        """``If-None-Match`` / ``If-Modified-Since`` from the stored stamp; empty for a document never read."""
+        headers: dict[str, str] = {}
+        if self.source_etag:
+            headers["If-None-Match"] = self.source_etag
+        if self.source_last_modified:
+            headers["If-Modified-Since"] = self.source_last_modified
+        return headers
 
 
 def host_of(url: str) -> str:
@@ -180,7 +206,11 @@ def rewrite_s3_underscore_url(url: str) -> str:
 
 
 class _Getter(Protocol):
-    def get(self, url: str) -> Any: ...
+    def get(self, url: str, **kw: Any) -> Any: ...
+
+
+#: 304 Not Modified: the document is unchanged since the stamp sent in a conditional GET (#3183).
+NOT_MODIFIED = 304
 
 
 class PoliteFetcher:
@@ -204,8 +234,11 @@ class PoliteFetcher:
     def is_stopped(self, url: str) -> bool:
         return host_of(url) in self.stopped_hosts
 
-    def get(self, url: str) -> Any | None:
+    def get(self, url: str, headers: dict[str, str] | None = None) -> Any | None:
         """The response, or None when the host is stopped (no request is made).
+
+        ``headers`` are sent on every hop (#3183: ``If-None-Match`` / ``If-Modified-Since``); a ``304 Not Modified``
+        is returned as is, not raised.
 
         Follows redirects manually (expecting a client with ``follow_redirects=False``) so
         underscore-bucket S3 redirects can be rewritten to path-style before the TLS handshake
@@ -224,7 +257,11 @@ class PoliteFetcher:
             hop_host = host_of(current)
             if hop_host in self.stopped_hosts:
                 return None
-            resp = get_with_direct_fallback(self.client, current)
+            resp = (
+                get_with_direct_fallback(self.client, current, headers=headers)
+                if headers
+                else get_with_direct_fallback(self.client, current)
+            )
             if resp.status_code in REDIRECT_STATUSES:
                 location = resp.headers.get("location")
                 if not location:
@@ -235,6 +272,8 @@ class PoliteFetcher:
                 self.stopped_hosts[hop_host] = resp.status_code
                 logger.warning("HTTP {} from {}: no more requests to this host in this run", resp.status_code, hop_host)
                 return None
+            if resp.status_code == NOT_MODIFIED:
+                return resp
             resp.raise_for_status()
             return resp
         raise httpx.TooManyRedirects(f"Exceeded {MAX_REDIRECTS} redirects for {url}")
@@ -287,12 +326,21 @@ def source_stamp(resp: Any) -> SourceStamp:
     return SourceStamp(etag=headers.get("etag"), last_modified=headers.get("last-modified"), length=length)
 
 
-def process(doc: PortalDoc, fetcher: PoliteFetcher) -> tuple[str, int | None, str, SourceStamp] | None:
-    """Read one document. None means the host is stopped: write nothing, retry next run."""
+#: :func:`process` result for a document the server says is unchanged (304): keep its text and stamp (#3183).
+UNCHANGED = "unchanged"
+
+
+def process(doc: PortalDoc, fetcher: PoliteFetcher) -> tuple[str, int | None, str, SourceStamp] | str | None:
+    """Read one document. None means the host is stopped: write nothing, retry next run.
+
+    A document with a stored stamp is asked for conditionally; :data:`UNCHANGED` means the server answered 304, so
+    the stored text stays and only the read time moves (#3183)."""
     try:
-        resp = fetcher.get(doc.url)
+        resp = fetcher.get(doc.url, headers=doc.conditional_headers() or None)
         if resp is None:
             return None
+        if resp.status_code == NOT_MODIFIED:
+            return UNCHANGED
         return (*read_document(resp), source_stamp(resp))
     except Exception as exc:  # noqa: BLE001 — one bad document must not abort the run
         logger.warning("Read failed {} {}: {}", doc.jurisdiction_id, doc.url, exc)
@@ -341,6 +389,12 @@ ON CONFLICT (jurisdiction_id, url_sha256) DO UPDATE SET
 #: little earlier than the night before still re-reads it.
 REREAD_HOURS = 20
 
+#: #3183: a 304 re-read moves only the read time; the text, method and stamp stay as they were.
+_TOUCH_UNCHANGED = f"""
+UPDATE {_TEXT_TABLE} SET extracted_at = now()
+WHERE jurisdiction_id = %s AND url_sha256 = %s
+"""
+
 
 def select_docs(
     cur: Any,
@@ -350,8 +404,11 @@ def select_docs(
     skip_done: bool,
     reread_hours: int = REREAD_HOURS,
     upcoming_only: bool = False,
+    with_source: bool = False,
 ) -> list[PortalDoc]:
-    sql = build_select_sql(skip_done=skip_done, with_platforms=bool(platforms), upcoming_only=upcoming_only)
+    sql = build_select_sql(
+        skip_done=skip_done, with_platforms=bool(platforms), upcoming_only=upcoming_only, with_source=with_source
+    )
     cur.execute(sql, {"platforms": list(platforms), "doc_types": list(doc_types), "reread_hours": reread_hours})
     return [PortalDoc(*row) for row in cur.fetchall()]
 
@@ -370,7 +427,7 @@ def run(
     import psycopg2
 
     conn = psycopg2.connect(dsn)
-    processed = with_text = upcoming_read = 0
+    processed = with_text = upcoming_read = unchanged = 0
     today = date.today()
     try:
         if dry_run:
@@ -384,7 +441,10 @@ def run(
                 cur.execute(_DDL)  # idempotent; recreates the table lost in the 2026-11-30 drop
                 cur.execute(_SOURCE_DDL)
             with conn.cursor() as cur:
-                docs = select_docs(cur, platforms=platforms, doc_types=doc_types, skip_done=True, upcoming_only=upcoming_only)
+                docs = select_docs(
+                    cur, platforms=platforms, doc_types=doc_types, skip_done=True, upcoming_only=upcoming_only,
+                    with_source=True,
+                )
         if limit:
             docs = docs[:limit]
         by_host = Counter((d.platform, host_of(d.url)) for d in docs)
@@ -403,6 +463,11 @@ def run(
                 result = process(doc, fetcher)
                 if result is None:
                     continue
+                if result == UNCHANGED:
+                    unchanged += 1
+                    with conn, conn.cursor() as cur:
+                        cur.execute(_TOUCH_UNCHANGED, (doc.jurisdiction_id, doc.url_sha256))
+                    continue
                 text, pages, method, stamp = result
                 processed += 1
                 with_text += bool(text)
@@ -415,6 +480,7 @@ def run(
                         stamp.etag, stamp.last_modified, stamp.length,
                     ))
         logger.info("Documents of meetings today or later read this run (new or re-read, #2026): {}", upcoming_read)
+        logger.info("Documents unchanged since their last read (304 Not Modified, kept as they were, #3183): {}", unchanged)
         if fetcher.stopped_hosts:
             logger.warning("Hosts stopped this run (rerun later): {}", fetcher.stopped_hosts)
         return processed, with_text

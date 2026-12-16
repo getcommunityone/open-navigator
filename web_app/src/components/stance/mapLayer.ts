@@ -4,12 +4,12 @@
  * shade by real meetings (#2916). Dots appear only on a locations layer (data center sites, cameras, shelters, job
  * centers), which the reader picks with `?layer=`. Never more than one.
  */
-export type MapLayer = 'comments' | 'sites' | 'cameras' | 'shelters' | 'jobs' | 'health'
+export type MapLayer = 'comments' | 'sites' | 'cameras' | 'shelters' | 'jobs' | 'health' | 'rules'
 
 /** The layers a reader can pick on the switch. */
-export type PickableLayer = 'comments' | 'sites' | 'cameras' | 'shelters' | 'jobs' | 'health'
+export type PickableLayer = 'comments' | 'sites' | 'cameras' | 'shelters' | 'jobs' | 'health' | 'rules'
 
-const LAYERS: readonly MapLayer[] = ['comments', 'sites', 'cameras', 'shelters', 'jobs', 'health']
+const LAYERS: readonly MapLayer[] = ['comments', 'sites', 'cameras', 'shelters', 'jobs', 'health', 'rules']
 
 /** #2916: an old `?layer=cities` link is a request for Comments now. */
 const LEGACY_CITIES = 'cities'
@@ -42,8 +42,8 @@ export interface UnplacedSplit {
  * #2405: a requested locations layer the topic doesn't have is no request at all. `?layer=sites` stays in the link when
  * the reader moves from data centers to another topic, and must not bring a data center layer with it.
  */
-export function ownLayer(requested: MapLayer | null, locations: 'sites' | 'cameras' | 'shelters' | 'jobs' | 'health' | null): MapLayer | null {
-  if ((requested === 'sites' || requested === 'cameras' || requested === 'shelters' || requested === 'jobs' || requested === 'health') && requested !== locations) return null
+export function ownLayer(requested: MapLayer | null, locations: 'sites' | 'cameras' | 'shelters' | 'jobs' | 'health' | 'rules' | null): MapLayer | null {
+  if ((requested === 'sites' || requested === 'cameras' || requested === 'shelters' || requested === 'jobs' || requested === 'health' || requested === 'rules') && requested !== locations) return null
   return requested
 }
 
@@ -53,15 +53,19 @@ export const SHELTERS_SLUG = 'homelessness-and-shelters'
 export const JOBS_SLUG = 'jobs-and-workforce'
 /** #2960: the Access to health care story's locations layer is HRSA health centers, drawn as its own server-clustered map (like cameras). */
 export const HEALTH_SLUG = 'access-to-health-care'
+/** #3102: the Short-term rentals story's second layer: where a place's own law allows them, by area. */
+export const RENTALS_SLUG = 'short-term-rentals'
 export type SiteKind = 'datacenters' | 'shelters' | 'jobs'
 
 /** Shown with the shelter layer: domestic violence shelters are never mapped or counted. */
 export const SHELTER_PRIVACY_NOTE = 'Domestic violence shelters are left out to keep their locations private.'
 
 
-export function resolveLayer(o: { requested: MapLayer | null; hasSides: boolean; hasSites: boolean; hasCameras?: boolean; hasHealth?: boolean; sitesPending?: boolean; unplacedSides?: boolean }): LayerChoice {
+export function resolveLayer(o: { requested: MapLayer | null; hasSides: boolean; hasSites: boolean; hasCameras?: boolean; hasHealth?: boolean; hasRules?: boolean; sitesPending?: boolean; unplacedSides?: boolean }): LayerChoice {
   // #2960: `?layer=health` is the health center map; a topic without it never gets here (ownLayer), and Comments stays the default.
   if (o.requested === 'health') return o.hasHealth ? { layer: 'health', fellBack: false } : resolveLayer({ ...o, requested: null })
+  // #3102: `?layer=rules` shows only where a place's law has been read; anywhere else the map stays on Comments.
+  if (o.requested === 'rules') return o.hasRules ? { layer: 'rules', fellBack: false } : resolveLayer({ ...o, requested: null })
   // #2675: `?layer=shelters` is the locations layer, drawn as `sites`.
   if (o.requested === 'shelters' || o.requested === 'jobs') return resolveLayer({ ...o, requested: 'sites' })
   // #2400: sides the national map shows but no town can carry. Never an empty comments map: the counties shade by their
@@ -98,7 +102,7 @@ export function layerNote(c: LayerChoice, placeName?: string | null, split?: Unp
   return null
 }
 
-export const LAYER_WORDS: Record<PickableLayer, string> = { comments: 'Comments', sites: 'Data center locations', cameras: 'Camera locations', shelters: 'Shelter locations', jobs: 'Job centers', health: 'Health center locations' }
+export const LAYER_WORDS: Record<PickableLayer, string> = { comments: 'Comments', sites: 'Data center locations', cameras: 'Camera locations', shelters: 'Shelter locations', jobs: 'Job centers', health: 'Health center locations', rules: 'Where it’s allowed' }
 
 /** "Across Alabama: 6 against, 9 for; not yet placed on towns." (#2400). A side with no speakers is left out. */
 export function unplacedSplitNote(split: UnplacedSplit, placeName?: string | null): string {
@@ -112,5 +116,33 @@ export function unplacedSplitNote(split: UnplacedSplit, placeName?: string | nul
  */
 export function topicSites<T>(topicSlug: string | null | undefined, sites: T[] | null | undefined): T[] | null {
   return topicSlug === 'data-centers' || topicSlug === SHELTERS_SLUG || topicSlug === JOBS_SLUG ? (sites ?? null) : null
+}
+
+/** A place the left column might show. Only `status` decides which topic it belongs to. */
+export interface PlaceCardSite {
+  status: string | null
+}
+
+/**
+ * #3979: the home map stays mounted when the reader changes topic, so a shelter card opened on
+ * Homelessness and shelters used to remain under "So far" and "What happens next" on Entertainment.
+ * The card shows only when every place belongs to this topic. A topic with no locations layer, and a
+ * fresh load that has not opened a place, show none.
+ */
+export function topicPlaceCard<T extends PlaceCardSite>(slug: string | null | undefined, sites: readonly T[] | null | undefined): readonly T[] | null {
+  if (!slug || !sites || sites.length === 0) return null
+  const kind = slug === SHELTERS_SLUG ? 'shelter' : slug === JOBS_SLUG ? 'job_center' : slug === 'data-centers' ? 'data_center' : null
+  if (!kind) return null
+  const belongs = (s: PlaceCardSite) =>
+    kind === 'shelter' ? s.status === 'shelter' : kind === 'job_center' ? s.status === 'job_center' : s.status !== 'shelter' && s.status !== 'job_center'
+  return sites.every(belongs) ? sites : null
+}
+
+/** The topic a map's location flags stand for, when that map is not given a slug. */
+export function locationTopicSlug(o: { shelterLayer?: boolean; jobLayer?: boolean; siteLayer?: boolean }): string | null {
+  if (o.shelterLayer) return SHELTERS_SLUG
+  if (o.jobLayer) return JOBS_SLUG
+  if (o.siteLayer) return 'data-centers'
+  return null
 }
 

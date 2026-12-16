@@ -1272,7 +1272,7 @@ export function heroCaption(pending: boolean, picked: Caption, scope: StoryScope
 
 /** #2604: the hero H1's reserved height while the neutral title shows (two lines at the headline's line-height), so the swap doesn't jump. Never `visibility: hidden`. */
 export function heroTitleStyle(pending: boolean): { minHeight: string } | undefined {
-  return pending ? { minHeight: '2.16em' } : undefined
+  return pending ? { minHeight: '2.24em' } : undefined
 }
 
 export function captionText(caption: Caption, topic: string): string {
@@ -1332,8 +1332,3 @@ export function storyStartLabel(topicKey: string, label: string, fallback?: stri
   const name = /^[A-Z][a-z]/.test(raw) && !CAPTION_COPY[topicKey] ? raw[0]!.toLowerCase() + raw.slice(1) : raw
   return `Start the ${name} story${label && label !== 'National' ? ` for ${label}` : ''}`
 }
-
-/** A title past this many characters (a long count title such as "Tuscaloosa, Alabama talked about Flock and license plate
- * readers in 12 meetings.") is set smaller, so it never runs past three lines beside the map (#1182). */
-export const LONG_TITLE_CHARS = 60
-export const isLongTitle = (t: string) => t.length > LONG_TITLE_CHARS

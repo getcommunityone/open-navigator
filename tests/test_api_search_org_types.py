@@ -141,16 +141,29 @@ def test_org_search_without_sub_type_still_excludes_other(monkeypatch):
 # ---- counts + facets -------------------------------------------------------------
 
 
-def test_count_organizations_mirrors_join_and_filter(monkeypatch):
+def test_count_organizations_filters_on_the_master(monkeypatch):
     search._count_cache.clear()
     conn = _Conn(total=42)
     _patch_pool(monkeypatch, conn)
     n = asyncio.run(search.count_organizations(state="AL", org_types=["government"]))
     assert n == 42
     sql, params = conn.calls[0]
-    assert "LEFT JOIN mdm_organization_nonprofit s" in sql
+    assert "JOIN mdm_organization_nonprofit" not in sql
+    assert "FROM mdm_organization m" in sql
     assert "(m.org_type = 'government')" in sql
     assert params == ("AL",)
+
+
+def test_count_organizations_looks_up_ntee_by_primary_key(monkeypatch):
+    search._count_cache.clear()
+    conn = _Conn(total=7)
+    _patch_pool(monkeypatch, conn)
+    asyncio.run(search.count_organizations(state="AL", ntee_code="E"))
+    sql, params = conn.calls[0]
+    assert "JOIN mdm_organization_nonprofit" not in sql
+    assert "sat.master_org_id = m.master_org_id" in sql
+    assert "sat.ntee_code" in sql
+    assert params == ("AL", "E%")
 
 
 def test_count_organization_types_returns_facets_and_selected(monkeypatch):
@@ -166,6 +179,11 @@ def test_count_organization_types_returns_facets_and_selected(monkeypatch):
     sql = conn.calls[0][0]
     assert "AS foundation" in sql and "AS selected" in sql
     assert "plainto_tsquery('english', $1)" in sql
+    # A state (or name) facet must not join the whole nonprofit satellite (#2148).
+    assert "JOIN mdm_organization_nonprofit" not in sql
+    assert "FROM mdm_organization m" in sql
+    assert "sat.foundation_code" in sql
+    assert "sat.master_org_id = m.master_org_id" in sql
 
 
 def test_count_organization_types_times_out_to_none(monkeypatch):

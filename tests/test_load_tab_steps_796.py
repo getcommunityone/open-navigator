@@ -77,7 +77,9 @@ def test_load_step_argv_uses_the_loader_and_dbt_run(orch, monkeypatch):
     assert load[0] == sys.executable
     assert load[1:] == ["-m", "llm.enrichment.load_analysis_cache_to_bronze"]
     gold = orch._step_argv("dbt-gold")
-    assert gold[:2] == ["/opt/dbt/bin/dbt", "run"]
+    # #3751: through the build lock, which runs the dbt named in the step's environment
+    assert gold[:5] == [sys.executable, "-m", "hosting.dbt_guard", "--", "run"]
+    assert orch._child_env()["DBT_BIN"] == "/opt/dbt/bin/dbt"
     assert "int_preferred_event_analysis+" in gold and "bronze_decisions_from_ai+" in gold
     # #836: every bronze_*_from_ai model is selected with its descendants, so no mart is built from a
     # stale or out-of-date bronze table. Adding a new one without selecting it here fails this test.

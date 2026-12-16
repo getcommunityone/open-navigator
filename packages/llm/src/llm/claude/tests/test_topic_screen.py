@@ -79,7 +79,7 @@ def yes(quote="rezoning request for a proposed data center", t="0:40"):
             "topics": [
                 {
                     "topic_id": "data-centers",
-                    "kind": "agenda_item",
+                    "kind": "vote",
                     "t": t,
                     "quote": quote,
                 }
@@ -94,7 +94,7 @@ def test_a_verified_quote_reads_and_t_sec_comes_from_the_captions(env):
     assert row["topics"] == [
         {
             "topic_id": "data-centers",
-            "kind": "agenda_item",
+            "kind": "vote",
             "quote": "rezoning request for a proposed data center",
             "t_sec": 40,
         }
@@ -324,3 +324,96 @@ def test_an_unreadable_reservation_stops_the_run(env):
     (ae._cache_dir("a") / f"{ts.PROMPT_VERSION}-x-pending.json").write_text("{not json")
     with pytest.raises(RuntimeError, match="unreadable pending"):
         ts.spent_on_disk(["a"], ts.DEFAULT_MODEL)
+
+
+# --- v2 (#3212): a public side or a yes/no vote, each backed by a found quote -------------------------------------
+
+
+def test_v2_asks_for_a_public_side_or_a_vote_not_substance():
+    system = ts.build_system()
+    assert ts.PROMPT_VERSION == "topic-screen-v2"
+    assert ts.ASKED_KINDS == ("public_side", "vote")
+    assert "public_side" in system and "yes/no vote" in system
+    assert "SUBSTANTIVELY" not in system
+    assert set(ts.V1_KINDS) | set(ts.ASKED_KINDS) == set(ts.KINDS)
+
+
+def test_v2_keeps_a_side_and_a_vote_on_the_same_topic(env):
+    reply = json.dumps(
+        {
+            "topics": [
+                {
+                    "topic_id": "data-centers",
+                    "kind": "public_side",
+                    "t": "1:15",
+                    "quote": "three residents signed up to speak",
+                },
+                {
+                    "topic_id": "data-centers",
+                    "kind": "vote",
+                    "t": "2:00",
+                    "quote": "motion to approve second all in favor",
+                },
+            ]
+        }
+    )
+    row = run_one(fake_client([reply]))
+    assert row["decision"] == "read"
+    assert [(t["kind"], t["t_sec"]) for t in row["topics"]] == [
+        ("public_side", 75),
+        ("vote", 120),
+    ]
+
+
+def test_v2_a_kind_it_did_not_ask_for_is_unverified_and_still_reads(env):
+    reply = json.dumps(
+        {
+            "topics": [
+                {
+                    "topic_id": "data-centers",
+                    "kind": "sustained_discussion",
+                    "t": "0:40",
+                    "quote": "a proposed data center on county road nine",
+                }
+            ]
+        }
+    )
+    row = run_one(fake_client([reply]))
+    assert row["decision"] == "read" and row["topics"] == []
+    assert row["unverified"][0]["kind"] == "sustained_discussion"
+
+
+def test_a_saved_v1_row_is_never_reused_for_v2(env):
+    (ae._cache_dir("vid1") / f"topic-screen-v1-{ts.DEFAULT_MODEL}-row.json").write_text(
+        json.dumps(
+            {
+                "video_id": "vid1",
+                "decision": "skip",
+                "topics": [],
+                "prompt_version": "topic-screen-v1",
+            }
+        )
+    )
+    client = fake_client(['{"topics": []}'])
+    row = run_one(client)
+    assert len(client.sent) == 1 and row["prompt_version"] == "topic-screen-v2"
+    assert (
+        ae._cache_dir("vid1") / f"topic-screen-v2-{ts.DEFAULT_MODEL}-row.json"
+    ).exists()
+
+
+def test_v2_a_malformed_kind_or_topic_is_unverified_not_a_crash(env):
+    reply = json.dumps(
+        {
+            "topics": [
+                {
+                    "topic_id": ["data-centers"],
+                    "kind": {"x": 1},
+                    "t": "0:40",
+                    "quote": "a proposed data center on county road nine",
+                }
+            ]
+        }
+    )
+    row = run_one(fake_client([reply]))
+    assert row["decision"] == "read" and row["topics"] == [] and row["unverified"]

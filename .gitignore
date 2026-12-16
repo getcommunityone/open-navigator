@@ -45,6 +45,7 @@ env/
 ENV/
 .venv
 .venv-dbt
+.venv-diarize
 .venv-intel
 
 # IDE
@@ -214,3 +215,7 @@ diagrams/youtube-api-audit/_build/__pycache__/
 # Local screenshots: kept on Google Drive (open-navigator-screenshots), not in git/LFS
 .playwright-mcp/
 web_app/public/design-lab/muse-wonder/shots/
+
+# MLflow local trace stores (#451)
+mlruns/
+mlflow.db

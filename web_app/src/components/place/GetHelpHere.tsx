@@ -15,7 +15,7 @@ import {
 } from '../../api/homelessResources'
 
 import HelpActions from '../actions/HelpActions'
-import { streetOnly } from '../../api/homelessResources'
+import { faithLabel, streetOnly } from '../../api/homelessResources'
 import { track } from '../../lib/analytics'
 import { asOfDate, helpEvents } from '../../utils/helpScripts'
 
@@ -42,12 +42,21 @@ function Empty() {
 function Row({ r, tag }: { r: HelpResource; tag: HelpTag }) {
   const site = safeUrl(r.website_url)
   const source = safeUrl(r.source_url)
+  // #2319: a neutral note on the organization (no colour, icon or ordering); nothing when unknown.
+  const faith = faithLabel(r)
   // A withheld row (a domestic violence shelter) shows its name, city and phone: never an address.
   const address = r.location_withheld ? null : [streetOnly(r.address, r.where_inside), r.city, r.state_code, r.zip].filter(Boolean).join(', ')
   return (
     <li className="px-5 py-4" data-help-row={r.resource_id} data-withheld={r.location_withheld ? 'true' : undefined}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <span className="font-semibold text-gray-900">{r.name}</span>
+        <span>
+          <span className="font-semibold text-gray-900">{r.name}</span>
+          {faith && (
+            <span className="ml-2 text-xs text-gray-600" data-help-faith="">
+              {faith}
+            </span>
+          )}
+        </span>
         {r.service_tags.includes(tag) && (
           <span className="rounded bg-gray-100 px-2 py-0.5 text-xs text-gray-700" data-help-match="">
             Matched: {helpTagLabel(tag)}

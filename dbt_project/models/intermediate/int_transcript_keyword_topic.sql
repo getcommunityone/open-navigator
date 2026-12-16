@@ -13,7 +13,8 @@
           "set local enable_bitmapscan = off",
           "set local max_parallel_workers_per_gather = 4",
           "set local jit = off",
-          "set local work_mem = '128MB'"
+          "set local work_mem = '128MB'",
+          "set local statement_timeout = '2h'"
         ],
         post_hook=["{{ keyword_topic_sync() }}"],
         tags=['intermediate', 'browse', 'transcripts', 'topic', 'keyword-fts', 'incremental']
@@ -174,19 +175,25 @@ non_public_meeting as (
     where meeting_kind not in ('government_meeting', 'town_hall')
 ),
 
--- One row per (transcript document, topic, phrase) that hit. No CTE is referenced inside these joins, so each leg can
--- run on parallel workers (#2683). Hits from a video's other transcripts are dropped when joined to `doc` below.
-raw_hit as materialized (
+-- One row per (transcript document, topic, phrase) candidate. No CTE is referenced inside the scan joins,
+-- so each leg can run on parallel workers (#2683, #3648).
+-- #3049: Postgres tsvector caps lexeme positions at 16,383, so phraseto_tsquery (<->) cannot match a multi-word
+-- phrase past ~16,000 words (~2 hours). On long transcripts (content_length >= 60,000 chars, safely below 16,383
+-- words), we also pass multi-word phrases whose plainto_tsquery (unordered AND) matches the already-detoasted tsvector
+-- and verify them with a verbatim word-start regex (kw_regex) against event_documents.content via PK lookup.
+raw_hit_candidates as materialized (
     select
         e.event_document_id,
         vp.topic_id,
         vp.topic_name,
         vp.topic_source,
-        vp.keyword
+        vp.keyword,
+        vp.kw_regex,
+        (e.tsv @@ vp.q) as phrase_ok
     from (
         -- #3648: one TOAST fetch per transcript. A bare e.content_tsv in the join filter is fetched again for every
         -- phrase; ARRAY[] detoasts it once and the set-returning unnest keeps the subquery from being flattened.
-        select e.event_document_id, unnest(array[e.content_tsv]) as tsv
+        select e.event_document_id, e.content_length, unnest(array[e.content_tsv]) as tsv
         from {{ ref('event_documents') }} e
         where e.document_type = 'transcript'
           and e.video_id is not null
@@ -197,6 +204,7 @@ raw_hit as materialized (
     ) e
     join {{ ref('int_topic_phrase') }} vp
         on e.tsv @@ vp.q
+        or (e.content_length >= 60000 and vp.is_multi_word and e.tsv @@ vp.q_plain)
     {% if not full_scan %}
 
     union all
@@ -208,10 +216,12 @@ raw_hit as materialized (
         vp.topic_id,
         vp.topic_name,
         vp.topic_source,
-        vp.keyword
+        vp.keyword,
+        vp.kw_regex,
+        (e.tsv @@ vp.q) as phrase_ok
     from (
         -- #3648: one TOAST fetch per transcript, as in leg 1.
-        select e.event_document_id, unnest(array[e.content_tsv]) as tsv
+        select e.event_document_id, e.content_length, unnest(array[e.content_tsv]) as tsv
         from {{ ref('event_documents') }} e
         where e.document_type = 'transcript'
           and e.video_id is not null
@@ -221,9 +231,43 @@ raw_hit as materialized (
     ) e
     join {{ ref('int_topic_phrase') }} vp
         on e.tsv @@ vp.q
+        or (e.content_length >= 60000 and vp.is_multi_word and e.tsv @@ vp.q_plain)
     -- An array computed once (an InitPlan), not an IN subquery, so the scan still runs on parallel workers.
     where vp.topic_id::text = any ({{ changed_topics }})
     {% endif %}
+),
+
+-- Keep direct phrase hits without reading content; verify long-transcript plainto_tsquery fallbacks with kw_regex (#3049).
+-- Detoast event_documents.content once per candidate document (same ARRAY[]/unnest pattern as #3648).
+raw_hit as (
+    select
+        c.event_document_id,
+        c.topic_id,
+        c.topic_name,
+        c.topic_source,
+        c.keyword
+    from raw_hit_candidates c
+    where c.phrase_ok
+
+    union all
+
+    select
+        c.event_document_id,
+        c.topic_id,
+        c.topic_name,
+        c.topic_source,
+        c.keyword
+    from (
+        select d.event_document_id, unnest(array[d.content]) as content
+        from {{ ref('event_documents') }} d
+        where d.event_document_id in (
+            select distinct event_document_id from raw_hit_candidates where not phrase_ok
+        )
+    ) d
+    join raw_hit_candidates c
+        on c.event_document_id = d.event_document_id
+       and not c.phrase_ok
+    where d.content ~* c.kw_regex
 ),
 
 -- Keep hits from each video's chosen transcript only; count DISTINCT phrases per (video, topic).

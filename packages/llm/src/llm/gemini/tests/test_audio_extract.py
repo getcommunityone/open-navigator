@@ -1,5 +1,8 @@
 """Offline tests for the Gemini audio pass helpers (#3042): offsets are added in code, turns snap to captions."""
 
+import json
+from pathlib import Path
+
 from llm.gemini import audio_extract as ae
 from llm.gemini.audio_extract import (
     Turn,
@@ -785,6 +788,182 @@ def test_batch_cli_accepts_ranked(monkeypatch):
     assert ae.main(["batch", "--meetings", "m.json", "--out", "o.json", "--cap-usd", "1", "--ranked", "s.jsonl"]) == 0
     assert seen["ranked"] == "s.jsonl"
 
+
+# --- Pass 1 dropouts (#3257) ----------------------------------------------------------------------------------------
+
+
+def _speech(a, b, step=4.0):
+    """Reference cues every ``step`` seconds from ``a`` to ``b``."""
+    out, t = [], float(a)
+    while t < b:
+        out.append((t, min(t + step, b)))
+        t += step
+    return out
+
+
+def test_find_dropouts_finds_a_mid_slice_stretch_and_not_a_recess():
+    # turns every 10 s from 0 to 600, none from 600 to 900, then again to 1200
+    turns = list(range(0, 600, 10)) + list(range(900, 1200, 10))
+    ends = [t + 9 for t in turns]
+    # the reference has speech the whole time: 600-900 is a dropout
+    assert ae.find_dropouts(turns, _speech(0, 1200), turn_ends=ends) == [(599, 900)]
+    # a recess: the reference is silent from 600 to 900 too, so nothing is missing
+    recess = _speech(0, 600) + _speech(900, 1200)
+    assert ae.find_dropouts(turns, recess, turn_ends=ends) == []
+
+
+def test_find_dropouts_ignores_short_gaps_and_joins_pauses():
+    turns = [0, 100]
+    ends = [70, 160]  # a 30 s hole is under the 60 s floor
+    assert ae.find_dropouts(turns, _speech(0, 160), turn_ends=ends) == []
+    # reference speech with 10 s pauses inside a 120 s hole still counts as one stretch
+    turns, ends = [0, 200], [40, 260]
+    ref = _speech(0, 60) + _speech(70, 120) + _speech(130, 260)
+    assert ae.find_dropouts(turns, ref, turn_ends=ends) == [(40, 200)]
+
+
+def test_find_dropouts_without_ends_and_at_the_edges():
+    # no ends given: each turn covers TURN_MIN_S; the reference runs past the last turn
+    assert ae.find_dropouts([0, 5], _speech(0, 200)) == [(10, 200)]
+    # no turns at all: the whole reference is missing
+    assert ae.find_dropouts([], _speech(30, 120)) == [(30, 120)]
+
+
+def test_reference_intervals_end_at_the_next_cue_or_the_cap():
+    segs = [{"start": 0, "text": "a"}, {"start": 3, "text": "b"}, {"start": 40, "text": "c"},
+            {"start": 50, "end": 55, "text": "d"}, {"start": 60, "text": "  "}]
+    assert ae.reference_intervals(segs) == [(0.0, 3.0), (3.0, 13.0), (40.0, 50.0), (50.0, 55.0)]
+
+
+class DropoutGemini(FakeGemini):
+    """The main slice writes turns every 10 s but leaves 600-900 empty; a retry slice may fill it."""
+
+    def __init__(self, *, fill=True):
+        super().__init__(out_tokens=1000)
+        self.fill = fill
+
+    def poll(self, first, key, trace, **kw):
+        raw = super().poll(first, key, trace, **kw)
+        proc = first["body"]["input"][0]["processing"]
+        start = int(proc["start_offset"][:-1])
+        end = int(proc["end_offset"][:-1])
+        if start == 0:
+            times = [t for t in range(0, end, 10) if not 600 <= t < 900]
+        elif self.fill:
+            times = list(range(start, end, 10))  # video times, as gemini-3.1-flash-lite writes after slice 1
+        else:
+            times = []
+        text = "\n".join(f"{t // 60:02d}:{t % 60:02d} | S1 | public | - | word word word word" for t in times)
+        raw["steps"] = [{"type": "model_output", "content": [{"type": "text", "text": text or "NO_AUDIO"}]}]
+        return raw
+
+
+def test_transcribe_retries_a_dropout_and_merges_it_by_time(tmp_path, monkeypatch):
+    fake = DropoutGemini(fill=True)
+    _fake_env(monkeypatch, tmp_path, fake)
+    ns = _transcribe_ns(20, 10)
+    ns.dropout_reference = _speech(0, 1200)
+    assert ae.run_transcribe(ns) == 0
+    assert len(fake.posts) == 2  # the slice, then one retry for the stretch
+    retry = fake.posts[1]["input"][0]["processing"]
+    assert (retry["start_offset"], retry["end_offset"]) == ("580s", "915s")  # (595, 900) padded by 15 s
+    r = ns.result
+    assert r["dropout_check"] == "ran"
+    assert r["dropouts_found"] and r["dropouts_found"] == r["dropouts_filled"]
+    assert r["dropouts_left"] == [] and r["complete"] is True
+    secs = [int(ln.split("|")[0]) for ln in Path(r["file"]).read_text().splitlines()]
+    assert secs == sorted(secs) and any(600 <= s < 900 for s in secs)
+    assert len(secs) == len(set(secs))  # the padding's turns are not written twice
+    saved = json.loads((tmp_path / Path(r["file"]).name.replace(".txt", ".json")).read_text())
+    assert saved["dropouts_filled"] == r["dropouts_filled"]
+    # a rerun reuses the saved retry reply and pays nothing more
+    fake2 = DropoutGemini(fill=True)
+    _fake_env(monkeypatch, tmp_path, fake2)
+    ns2 = _transcribe_ns(20, 10)
+    ns2.dropout_reference = _speech(0, 1200)
+    assert ae.run_transcribe(ns2) == 0 and fake2.posts == [] and ns2.result["complete"]
+
+
+def test_a_dropout_still_empty_after_the_retry_keeps_the_meeting_incomplete(tmp_path, monkeypatch):
+    fake = DropoutGemini(fill=False)
+    _fake_env(monkeypatch, tmp_path, fake)
+    ns = _transcribe_ns(20, 10)
+    ns.dropout_reference = _speech(0, 1200)
+    ae.run_transcribe(ns)
+    assert len(fake.posts) == 2  # retried once, never more
+    r = ns.result
+    assert r["dropouts_found"] and r["dropouts_filled"] == []
+    assert r["dropouts_left"] and r["complete"] is False
+
+
+def test_a_recess_in_the_reference_sends_no_retry(tmp_path, monkeypatch):
+    fake = DropoutGemini()
+    _fake_env(monkeypatch, tmp_path, fake)
+    ns = _transcribe_ns(20, 10)
+    ns.dropout_reference = _speech(0, 600) + _speech(900, 1200)
+    assert ae.run_transcribe(ns) == 0 and len(fake.posts) == 1
+    assert ns.result["dropouts_found"] == [] and ns.result["complete"] is True
+
+
+def test_no_reference_skips_the_check_and_says_so(tmp_path, monkeypatch):
+    fake = DropoutGemini()
+    _fake_env(monkeypatch, tmp_path, fake)
+    ns = _transcribe_ns(20, 10)  # conftest: the warehouse gives no reference
+    assert ae.run_transcribe(ns) == 0 and len(fake.posts) == 1
+    assert ns.result["dropout_check"] == "skipped: no reference transcript"
+    assert ns.result["dropouts_found"] == [] and ns.result["complete"] is True
+
+
+def test_a_retry_reply_is_never_reused_as_a_main_slice(tmp_path):
+    (tmp_path / "transcribe-x-dropout01790to01800-raw.json").write_text(
+        json.dumps({"status": "completed", "steps": [{"type": "model_output", "content": [{"type": "text", "text": "x"}]}]})
+    )
+    assert ae.saved_slice(tmp_path, 1800) is None
+    assert ae.saved_slice(tmp_path, ae.slice_tag(1790, 1800, True)) is not None
+
+
+def test_a_run_stopped_on_its_last_main_slice_still_measures_the_dropouts(tmp_path, monkeypatch):
+    fake = DropoutGemini()
+    fake.out = None  # each slice writes to its output cap, so the cap stops before the second one
+    _fake_env(monkeypatch, tmp_path, fake)
+    worst = ae.slice_worst_usd(1800, ae.slice_max_output_tokens(1800))
+    ns = _transcribe_ns(60, 1.5 * worst)
+    ns.dropout_reference = _speech(0, 3600)
+    assert ae.run_transcribe(ns) == 4 and len(fake.posts) == 1
+    r = ns.result
+    assert r["dropout_check"].startswith("ran without retries")
+    assert r["dropouts_found"] and r["dropouts_left"] and r["complete"] is False
+
+
+def test_a_retry_near_the_start_reads_its_times_the_right_way():
+    # a stretch at 45-145 s: video times 50..140 and clip times 5..95 overlap under the 60 s margin
+    video = "\n".join(f"{t // 60:02d}:{t % 60:02d} | S1 | public | - | w" for t in range(50, 141, 10))
+    clip = "\n".join(f"{t // 60:02d}:{t % 60:02d} | S1 | public | - | w" for t in range(5, 96, 10))
+    as_video = [int(ln.split("|")[0]) for ln in ae.dropout_lines(video, 45, 145, 0, (45, 145))]
+    as_clip = [int(ln.split("|")[0]) for ln in ae.dropout_lines(clip, 45, 145, 0, (45, 145))]
+    assert as_video == list(range(50, 141, 10))
+    assert as_clip == list(range(50, 141, 10))
+
+
+def test_music_cues_are_not_speech():
+    segs = [{"start": 0, "text": "[Music]"}, {"start": 5, "text": "(applause)"}, {"start": 9, "text": "♪♪"},
+            {"start": 12, "text": "Call to order."}]
+    assert ae.reference_intervals(segs) == [(12.0, 22.0)]
+
+
+def test_restitch_keeps_the_filled_stretches(tmp_path, monkeypatch):
+    import argparse
+
+    fake = DropoutGemini(fill=True)
+    _fake_env(monkeypatch, tmp_path, fake)
+    ns = _transcribe_ns(20, 10)
+    ns.dropout_reference = _speech(0, 1200)
+    assert ae.run_transcribe(ns) == 0
+    first = Path(ns.result["file"]).read_text()
+    stamp = Path(ns.result["file"]).stem[len("transcribe-"):]
+    Path(ns.result["file"]).unlink()
+    assert ae.run_restitch(argparse.Namespace(video_id="v1", stamp=stamp, slice_minutes=30)) == 0
+    assert Path(ns.result["file"]).read_text() == first
 
 # --- #3409: one meeting over the Pass 2 price tier is set aside; the batch goes on --------------------------------
 

@@ -97,4 +97,6 @@ the artifact contents, the single PR comment and the OIDC guard.
 
 ## Verdict
 
-**approve-with-nits.** Nothing blocking. Leave open for the owner: merge #3753 first, then this.
+**approve-with-nits.** Nothing blocking. #3753 merged on 2026-12-15. Re-checked on 2026-12-16 with main merged in: the
+`AGENTS.md` change is already on main, a merge still changes nothing in Azure, and 26 tests pass. The owner asked for this
+PR to be merged (2026-12-16).

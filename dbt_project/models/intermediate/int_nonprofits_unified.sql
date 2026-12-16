@@ -20,9 +20,9 @@ sources so the consolidated grain is fully owned by dbt.
 
 Build
 -----
-IRS Business Master File (1.95M orgs, one row per EIN) is the base; NCCS Core
-(one row per EIN) is LEFT JOINed on EIN for geographic enrichment
-(census_county_name). EIN is unique in BOTH shards (verified), so the join does
+IRS Business Master File (organizations on the newest IRS list, one row per EIN) is the base; NCCS Core
+(its history table, newest year per EIN) is LEFT JOINed on EIN for geographic enrichment
+(census_county_name). One row per EIN on both sides, so the join does
 not fan out — grain stays one row per IRS EIN.
 
 Columns are named to match the legacy phantom table EXACTLY so the two consumer
@@ -52,14 +52,22 @@ WITH irs_base AS (
         revenue_amt AS irs_revenue_amt
     FROM {{ source('bronze', 'bronze_organizations_nonprofits_irs') }}
     WHERE ein IS NOT NULL
+      -- #3789: only organizations on the newest IRS list. One that left the list keeps its row and older date in
+      -- bronze. Before the first dated load every date is null, and every row counts.
+      AND irs_list_date IS NOT DISTINCT FROM (
+          SELECT max(irs_list_date) FROM {{ source('bronze', 'bronze_organizations_nonprofits_irs') }}
+      )
 ),
 
 nccs_enrichment AS (
-    SELECT
-        ein,
+    -- #3827: from the history table, newest year per EIN. bronze_organizations_nonprofits_nccs was rebuilt in December
+    -- 2026 without its Census columns, so every county came out blank. NCCS drops an EIN's leading zeros; IRS keeps them.
+    SELECT DISTINCT ON (lpad(ein, 9, '0'))
+        lpad(ein, 9, '0') AS ein,
         census_county_name
-    FROM {{ source('bronze', 'bronze_organizations_nonprofits_nccs') }}
+    FROM {{ source('bronze', 'bronze_organizations_nonprofits_nccs_history') }}
     WHERE ein IS NOT NULL
+    ORDER BY lpad(ein, 9, '0'), org_year_last DESC NULLS LAST, id DESC
 )
 
 SELECT

@@ -281,15 +281,127 @@ def test_rclone_listing_missing_folder_is_empty(monkeypatch):
     assert dma.RcloneTarget().listing() == {}
 
 
-def test_defaults_point_at_google_drive_youtube_audio():
-    args = dma.parse_args(["--data-centers-2026"])
-    target = dma.build_target(args)
+def test_default_storage_is_azure(monkeypatch):
+    """#3633: with no flag and no STORAGE_TARGET, audio goes to the Azure meeting-audio container."""
+    monkeypatch.delenv("STORAGE_TARGET", raising=False)
+    target = dma.build_target(dma.parse_args(["--data-centers-2026"]))
+    assert isinstance(target, dma.AzureAudioTarget) and dma.target_layout(target) == "jurisdiction"
+    assert target.display("al/x.opus") == "https://stopennavprodeus001.blob.core.windows.net/meeting-audio/al/x.opus"
+
+
+def test_storage_gdrive_keeps_the_old_google_drive_path(monkeypatch):
+    monkeypatch.delenv("STORAGE_TARGET", raising=False)
+    target = dma.build_target(dma.parse_args(["--data-centers-2026", "--storage", "gdrive"]))
     assert isinstance(target, dma.RcloneTarget)
     assert target.display("") == "gdrive:CommunityOne/youtube_audio"
-    other = dma.build_target(dma.parse_args(["--source", "suiteone"]))
+    other = dma.build_target(dma.parse_args(["--storage", "gdrive", "--source", "suiteone"]))
     assert other.display("") == "gdrive:CommunityOne/suiteone_audio"
+    # The older --target flag still means the same and wins over the setting.
+    monkeypatch.setenv("STORAGE_TARGET", "azure")
+    assert isinstance(dma.build_target(dma.parse_args(["--target", "gdrive"])), dma.RcloneTarget)
+
+
+def test_storage_target_setting_and_local(monkeypatch, tmp_path: Path):
+    monkeypatch.setenv("STORAGE_TARGET", "local")
+    monkeypatch.setenv("STORAGE_LOCAL_ROOT", str(tmp_path))
+    target = dma.build_target(dma.parse_args([]))
+    assert isinstance(target, dma.LocalTarget) and target.output_dir == tmp_path / "meeting-audio"
+
+
+class _FakeStore:
+    def __init__(self):
+        self.blobs: dict[str, bytes] = {}
+
+    def put(self, path, local_file):
+        self.blobs[path] = Path(local_file).read_bytes()
+        return len(self.blobs[path])
+
+    def list(self, prefix):
+        return {p: len(b) for p, b in self.blobs.items() if p.startswith(prefix)}
+
+    def remove(self, path):
+        self.blobs.pop(path, None)
+
+    def display(self, path):
+        return f"az://{path}"
+
+
+def test_azure_target_uploads_to_state_jurisdiction_path_checks_size_and_deletes_temp(tmp_path: Path):
+    store = _FakeStore()
+    target = dma.AzureAudioTarget(store=store)
+    row = _row(jurisdiction_id="grand_forks_3832060")
+    rel = dma.target_relpath(row, dma.target_layout(target))
+    assert rel.startswith("nd/grand_forks_3832060/2026-01-05_GFPS")
+    assert rel.endswith(" [Am_yPVh-Rik].opus") and rel.count("/") == 2
+    local = tmp_path / "a.opus"
+    local.write_bytes(b"x" * 1000)
+    assert dma.store_verified(target, local, rel, move=True) == 1000
+    assert not local.exists()  # the temp copy goes only after the size check
+    assert store.blobs[f"meeting-audio/{rel}"] == b"x" * 1000
+    assert target.listing() == {rel: 1000}
+
+
+def test_azure_size_mismatch_removes_the_blob_and_keeps_the_local_file(tmp_path: Path):
+    class Short(_FakeStore):
+        def put(self, path, local_file):
+            super().put(path, local_file)
+            return 1
+
+    store = Short()
+    target = dma.AzureAudioTarget(store=store)
+    local = tmp_path / "a.opus"
+    local.write_bytes(b"x" * 10)
+    with pytest.raises(RuntimeError, match="size mismatch"):
+        dma.store_verified(target, local, "nd/x/a.opus", move=True)
+    assert store.blobs == {} and local.exists()
 
 
 def test_local_target_still_works(tmp_path: Path):
     args = dma.parse_args(["--target", "local", "--output-dir", str(tmp_path)])
     assert isinstance(dma.build_target(args), dma.LocalTarget)
+
+
+# --- all-meetings scope (#2970) ---
+
+
+def test_all_meetings_scope_reads_every_catalogued_government_video():
+    sql = dma.scope_sql("all-meetings")
+    assert "FROM bronze.bronze_event_youtube" in sql.split("),")[0]
+    assert "jurisdiction_id IS NOT NULL" in sql
+    assert "data_center_meeting" not in sql
+    # Same tail as the data-centers scope: non-meetings drop out, tracking aggregated per video.
+    assert "COALESCE(k.is_public_meeting, true)" in sql
+    assert sql.split("y0 AS")[1] == dma.scope_sql("data-centers").split("y0 AS")[1]
+
+
+def test_scope_flag_accepts_all_meetings_and_picks_its_bitrate():
+    args = dma.parse_args(["--scope", "all-meetings", "--year", "2025", "--dry-run"])
+    assert args.scope == "all-meetings" and args.year == 2025
+    assert args.opus_bitrate == 24
+    assert 16 <= args.opus_bitrate <= 24
+
+
+def test_transcode_is_mono_at_the_scope_bitrate(tmp_path: Path, monkeypatch):
+    src = tmp_path / "a.opus"
+    src.write_bytes(b"x")
+    calls = []
+
+    def fake_run(argv, check):
+        calls.append(argv)
+        Path(argv[-1]).write_bytes(b"y")
+
+    monkeypatch.setattr(dma, "audio_bitrate_kbps", lambda p: 120.0)
+    monkeypatch.setattr(dma.subprocess, "run", fake_run)
+    dma.transcode_if_needed(src, 24)
+    argv = calls[0]
+    assert argv[argv.index("-ac") + 1] == "1"
+    assert argv[argv.index("-b:a") + 1] == "24k"
+
+
+def test_default_bitrate_is_24_kbps_mono_on_every_scope():
+    """#3898: 64 kbps made files about three times the 16-24 kbps plan (#2970)."""
+    assert dma.DEFAULT_OPUS_KBPS == 24
+    assert dma.parse_args(["--data-centers-2026"]).opus_bitrate == 24
+    for scope in dma.SCOPES:
+        assert dma.parse_args(["--scope", scope]).opus_bitrate == 24
+    assert dma.parse_args(["--data-centers-2026", "--opus-bitrate", "16"]).opus_bitrate == 16

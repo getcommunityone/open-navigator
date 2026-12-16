@@ -13,6 +13,11 @@ Each run **clears tombstones** for the jurisdiction (use ``--no-clear-tombstones
 retries with **cookies** (``youtube_cookies.txt``) plus **yt-dlp** fallback after the caption API.
 IP blocks are **not** tombstoned (transient).
 
+Videos of a **gated** channel are left out (#3788): ``bronze.bronze_youtube_channel_classification``
+says ``is_junk`` true or ``is_government`` false, the same rule the served meetings apply
+(``int_youtube_gated_channel``, #1771). A place whose only channel is gated gets no caption fetches.
+``--include-gated-channels`` turns this off.
+
 YouTube is only contacted through the VPN (#488): the run checks
 ``scrapers.youtube.vpn_guard.require_vpn`` before the first YouTube request and again
 before each caption fetch (at most every 120 s). With the VPN off it exits with code
@@ -228,6 +233,17 @@ def row_needs_backfill(
     return False
 
 
+# The junk-channel gate (#1771, #3788): a channel the classifier flags positively. A channel with no verdict is
+# not gated. Same rule as ``int_youtube_gated_channel`` and ``catalog_channels._excluded_channels_sql``.
+GATED_CHANNEL_CLAUSE = """
+          AND NOT EXISTS (
+            SELECT 1 FROM bronze.bronze_youtube_channel_classification gc
+            WHERE gc.channel_id = y.channel_id
+              AND (gc.is_junk IS TRUE OR gc.is_government IS FALSE)
+          )
+"""
+
+
 def fetch_pending_videos(
     database_url: str,
     jurisdiction_id: str,
@@ -238,6 +254,7 @@ def fetch_pending_videos(
     video_id: Optional[str] = None,
     prefer_untried: bool = True,
     days: Optional[int] = None,
+    exclude_gated_channels: bool = True,
 ) -> List[Dict[str, Any]]:
     import psycopg2
     from psycopg2.extras import RealDictCursor
@@ -266,6 +283,8 @@ def fetch_pending_videos(
           AND BTRIM(y.video_url) <> ''
     """
     params: list[Any] = [jurisdiction_id]
+    if exclude_gated_channels:
+        sql += GATED_CHANNEL_CLAUSE
     if video_id:
         sql += " AND y.video_id = %s"
         params.append(video_id.strip())
@@ -1167,6 +1186,7 @@ def run(args: argparse.Namespace) -> int:
                 order_by=args.order_by,
                 prefer_untried=prefer_untried,
                 days=getattr(args, "days", None),
+                exclude_gated_channels=not getattr(args, "include_gated_channels", False),
             )
             local_pf = (
                 ensure_policy_folder()
@@ -1200,6 +1220,7 @@ def run(args: argparse.Namespace) -> int:
                 order_by=args.order_by,
                 prefer_untried=prefer_untried,
                 days=getattr(args, "days", None),
+                exclude_gated_channels=not getattr(args, "include_gated_channels", False),
             )
             if args.skip_local_existing:
                 local_pf = ensure_policy_folder()
@@ -1934,6 +1955,14 @@ def main() -> None:
         "--no-clear-tombstones",
         action="store_true",
         help="Do not delete existing tombstone:* rows before fetching (default: clear and retry)",
+    )
+    parser.add_argument(
+        "--include-gated-channels",
+        action="store_true",
+        help=(
+            "Also fetch captions for videos of channels the classifier flags as junk or not a "
+            "government's (default: leave them out, #3788)."
+        ),
     )
     parser.add_argument(
         "--no-prefer-untried",

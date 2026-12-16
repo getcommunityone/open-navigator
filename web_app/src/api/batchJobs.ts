@@ -142,6 +142,14 @@ export type LaunchLog = {
   current_since: string
   /** Operator blocker from the log tail (billing / VPN) (#699). */
   blocker?: string | null
+  /** False when this log's run has ended, so the page says "Not running" above it (#3967). */
+  is_live?: boolean
+  /** When the run started (ISO), from the log's name. */
+  started_at?: string | null
+  /** Exit code from the `.exit` file beside the log; null while running or when the run left none. */
+  exit_code?: number | null
+  /** Plain reason the run ended ("finished", "exit 127"); empty while live. */
+  ended_reason?: string
 }
 
 export async function fetchLaunchLog(step: string): Promise<LaunchLog> {
@@ -164,6 +172,10 @@ export type BatchJobsDashboardPayload = {
   source?: 'database' | 'files'
   /** ``summary`` = metrics only; ``full`` = all per-video rows included. */
   detail?: 'summary' | 'full' | string
+  /** True for the copy saved before the API restarted, while new counts run (#3903). */
+  from_saved?: boolean
+  /** With from_saved: the last try at new counts failed. */
+  update_failed?: boolean
 }
 
 export type LaunchStepState = 'running' | 'exited' | 'vanished'
@@ -786,6 +798,8 @@ export type DataSourceRow = {
   last_state: string | null
   running: boolean
   blocked_reason: string | null
+  /** #2183: openstates_monthly only — the dump month of the OpenStates copy in use; null when unknown. */
+  dump_month?: string | null
 }
 export type DataSourcesPayload = { sources: DataSourceRow[]; disk_free_gb: number | null; launch_enabled: boolean }
 export type RefreshResult = { job_id: string | null; dry_run: boolean; commands: string[][]; started: boolean }
@@ -811,7 +825,17 @@ export type DiscoverMissStatus =
   | 'site_error'
   | 'searched_no_match'
 
-export type DiscoverMissEntity = 'counties' | 'municipalities'
+/** The four government types Discover counts (#3072, #3947), in the order the page shows them. */
+export const DISCOVER_MISS_ENTITIES = ['counties', 'cities', 'townships', 'school_districts'] as const
+
+export type DiscoverMissEntity = (typeof DISCOVER_MISS_ENTITIES)[number]
+
+/** Older links say `municipalities`; that is the cities type (#3947). Unknown values read as no filter. */
+export function normalizeDiscoverMissEntity(value: string | null | undefined): DiscoverMissEntity | '' {
+  const v = (value || '').trim().toLowerCase()
+  const e = v === 'municipalities' ? 'cities' : v
+  return (DISCOVER_MISS_ENTITIES as readonly string[]).includes(e) ? (e as DiscoverMissEntity) : ''
+}
 
 export type DiscoverMissRow = {
   jurisdiction_id: string
@@ -896,4 +920,41 @@ export async function fetchSpend(days = 30): Promise<SpendResponse> {
   })
   if (!r.ok) throw new Error(`HTTP ${r.status}`)
   return (await r.json()) as SpendResponse
+}
+
+/** One budget line this month (#3031): a model (or "jev-" for every Jev version) against its monthly limit. */
+export type BudgetLine = {
+  model: string
+  call_count: number
+  /** Calls with no sourced price: not counted in spent_usd. */
+  unpriced_call_count: number
+  spent_usd: number
+  /** null when the line has no limit of its own. */
+  limit_usd: number | null
+}
+
+/** Spend against the budget the batch jobs' guard checks before a paid call (#3031). */
+export type BudgetResponse = {
+  /** UTC month, "YYYY-MM". */
+  month: string
+  /** UTC day, "YYYY-MM-DD". */
+  day: string
+  /** 0 (the default) means paid jobs refuse to start. */
+  daily_limit_usd: number
+  daily_spent_usd: number
+  /** Every paid job is refused (the daily or monthly total is reached). */
+  paid_jobs_blocked: boolean
+  /** Limits reached: "daily", "monthly", or "monthly <model>" (that model's jobs only). */
+  blocked_by: string[]
+  lines: BudgetLine[]
+  total: BudgetLine
+}
+
+export async function fetchLlmBudget(): Promise<BudgetResponse> {
+  const r = await tracedFetch('/api/batch-jobs/llm-budget', {
+    headers: authHeaders(),
+    signal: AbortSignal.timeout(15_000),
+  })
+  if (!r.ok) throw new Error(`HTTP ${r.status}`)
+  return (await r.json()) as BudgetResponse
 }

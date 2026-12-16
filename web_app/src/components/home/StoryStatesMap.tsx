@@ -43,14 +43,14 @@ import { fetchShelterPoints } from '../../api/shelters'
 import { fetchJobResourcePoints } from '../../api/jobResources'
 import { CLUSTER_KEY, JOB_CLUSTER_KEY, JOB_STATE_BUBBLE_KEY, SHELTER_CLUSTER_KEY, SHELTER_STATE_BUBBLE_KEY, STATE_BUBBLE_KEY, drawableSites, featCentre, siteCredit, siteKey, stateSiteBubbles, toJobSite, toShelterSite } from '../stance/siteMarkers'
 import SiteCreditLine from '../stance/SiteCreditLine'
-import { SHELTER_PRIVACY_NOTE, layerNote, ownLayer, parseLayer, resolveLayer, type LayerChoice, type PickableLayer } from '../stance/mapLayer'
+import { SHELTER_PRIVACY_NOTE, layerNote, locationTopicSlug, ownLayer, parseLayer, resolveLayer, type LayerChoice, type PickableLayer } from '../stance/mapLayer'
 import CameraLayerFrame from '../stance/CameraLayerFrame'
 import type { TopicSurveyMap } from '../../api/topics'
 import HealthLayerFrame from '../stance/HealthLayerFrame'
 import SurveyMap from '../stance/SurveyMap'
 import LayerSwitch from '../stance/LayerSwitch'
 import SiteMarks, { StateSiteBubbles } from '../stance/SiteMarks'
-import SiteCard, { useSiteCard } from '../stance/SiteCard'
+import SiteCard, { useSiteCard, useTopicPlaceSites } from '../stance/SiteCard'
 import { isTouchOnly, prefersStillMedia } from '../../utils/touchOnly'
 import { useFingerPress } from '../../hooks/useFingerPress'
 import { isCurrentPage } from '../../utils/currentPage'
@@ -78,6 +78,8 @@ import type { ColourWords } from '../../utils/allQuestionsWords'
 import { DIVERGENCE_COLORS, NOT_CHECKED, readingColor, topicReadingKey, type SideWords } from './readingKey'
 import NotCheckedPattern from './NotCheckedPattern'
 import { stateHasRecord } from '../stance/positionPlaces'
+import TerritoryPills, { MAP_PILL_CODES, pillAction, type TerritoryPill } from './TerritoryPills'
+import { TERRITORY_NAMES } from '../../lib/usStates'
 
 export interface StateMarker {
   state_code: string
@@ -177,6 +179,8 @@ interface Props {
   onStateHover?: (stateCode: string) => void
   /** #2712 (owner): the home page hides the count title on a phone; its count is in the page's context sentence. */
   phoneTitleHidden?: boolean
+  /** #1137: a row of pills under the national map for DC and the territories (PR, GU, VI, AS, MP). On by default. */
+  territories?: boolean
   /** A license plate reader topic (#2229): the switch offers Camera locations, drawn as clustered pins. */
   cameraLayer?: boolean
   /** #2960: the Access to health care story's locations layer, clustered HRSA health centers. */
@@ -436,7 +440,7 @@ const StateBox = memo(function StateBox(p: StateBoxProps) {
   )
 })
 
-export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, stanceLoading = false, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, positionReading = null, compareControl = null, readsMode = false, layerPaint = null, survey = null, readingNotes = null, strongVerbNote = null, cardSlot: cardSlotProp = null, kpiSlot = null, sides = null, zoom = null, insightExtras, officialsTotal, siteLayer = false, shelterLayer = false, jobLayer = false, cameraLayer = false, healthLayer = false, onMapState, plainDrill = false, onStateHover, phoneTitleHidden = false }: Props) {
+export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, stanceLoading = false, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, positionReading = null, compareControl = null, readsMode = false, layerPaint = null, survey = null, readingNotes = null, strongVerbNote = null, cardSlot: cardSlotProp = null, kpiSlot = null, sides = null, zoom = null, insightExtras, officialsTotal, siteLayer = false, shelterLayer = false, jobLayer = false, cameraLayer = false, healthLayer = false, onMapState, plainDrill = false, onStateHover, phoneTitleHidden = false, territories = true }: Props) {
   // The home page's place for the card, else a story screen's (#1768).
   const cardSlot = useMapCardSlot(cardSlotProp)
   const byMeetings = stanceUnit === 'meetings'
@@ -479,6 +483,8 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   const mapBoxRef = useRef<HTMLDivElement>(null)
   const [sound, toggleSound] = useCardSound()
   const siteCard = useSiteCard()
+  // #3979: above the loading returns. The national map stays mounted across topics, so a place card from the previous topic is left out.
+  const placeSites = useTopicPlaceSites(locationTopicSlug({ shelterLayer, jobLayer, siteLayer }), siteCard)
   // Leaving the map hides the card after a moment, so the mouse can cross to the card (in the home page's text column,
   // #1277) and click its link; entering the map or the card again keeps it.
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -702,6 +708,30 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   // #1693: the case of a state with no meeting on the topic. Only states whose recorded count is served are told apart.
   const caseOf = (code: string | null | undefined) => (code ? coverageCase(meetings.get(code) ?? 0, recorded.get(code)) : 'unknown')
   const anyQuiet = quietCodes.some((c) => caseOf(c) === 'quiet')
+  // #1137: DC and the territories as pills under the national map, each in the colour one box of its own would have.
+  const pillBox = (code: string): Box => {
+    const st = stanceBy.get(code)
+    const side = (st?.readingSquares ? bandSides(st.readingSquares, 1) : st?.readingFill ? [st.readingFill] : bandSides(st, 1))[0] ?? null
+    const official = !byMeetings && speakersOf(st) === 0 && (st?.public_against_meetings ?? 0) <= 0 ? (officialBands(st, meetings.get(code) ?? 0, 1)[0] ?? null) : null
+    return { x: 0, y: 0, code, rank: 0, stateCount: 1, side, bandRank: 0, bandCount: 1, official, notChecked: st?.readingNotChecked === true, thin: st?.readingThin === true }
+  }
+  const pills: TerritoryPill[] =
+    territories && !grid.zoomed && !showSites
+      ? MAP_PILL_CODES.map((code) => ({ code, name: TERRITORY_NAMES[code] ?? stateName(code), meetings: meetings.get(code) ?? 0, fill: colorOf(pillBox(code)) }))
+      : []
+  // A pill opens the place's story, as a box does. DC has boxes, so it does exactly what a DC box does; a territory has no
+  // shape here and no county map on this page, so it always opens its story.
+  const onPill = (code: string) => {
+    const first = firstBox.get(code)
+    const action = pillAction(meetings.get(code) ?? 0, first != null, isCurrentPage(href(code), location.pathname, location.search))
+    if (action === 'box' && first != null) onBox(first)
+    else if (action === 'story') {
+      onDrillStart?.(code)
+      void navigate(href(code), { state: DRILL_FROM_NATIONAL })
+    }
+  }
+  // #1137: a territory's story has no shape to zoom to, so the national map is drawn and says so.
+  const noTerritoryMap = zoom && !grid.zoomed && TERRITORY_NAMES[zoom.stateCode] ? TERRITORY_NAMES[zoom.stateCode] : null
   const anyNone = quietCodes.some((c) => caseOf(c) === 'none')
 
   const listed = [...new Set([...byState.filter((s) => s.meetings > 0).map((s) => s.state_code), ...split.map((s) => s.state_code)])]
@@ -934,9 +964,9 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
       {card}
     </div>
   )
-  const siteCardNode = siteCard.sites && (
+  const siteCardNode = placeSites && (
     <div className="map-hover-wrap" onMouseEnter={keepCard} onMouseLeave={hideSoon}>
-      <SiteCard sites={siteCard.sites} onClose={siteCard.close} />
+      <SiteCard sites={placeSites} onClose={siteCard.close} />
     </div>
   )
   const cardShown = siteCardNode || quoteCardShown
@@ -1058,9 +1088,11 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   ]
   // #2122 (owner, 2026-12-06): when the map draws sides, the grey 'no side known' scale leaves the key for
   // "How to read this map"; it stays in the key when it is the map's only colour scale.
+  // #1137: the key names every colour drawn, the pills' included (a territory can be the only place with a colour).
+  const drawnFills = new Set([...boxes.map(colorOf), ...pills.filter((p) => p.meetings > 0).map((p) => p.fill)])
   const anySide = Boolean(positionReading) || (hasStance && split.length > 0) || (hasLean && leanStates.length > 0)
   // #3077: the reads' key: the side rows only where drawn, and the no-side meetings ramp in place of "Unknown".
-  const readsKey = layerPaint && !showSites ? { key: layerPaint.legend, reading: [] as LegendItem[] } : readsMode && !showSites ? withNoSideMeetings(splitCountyKey(readsDrawnKey(fullKey, new Set(boxes.map(colorOf)), restrict), true), shareOn ? shareKey(subject, { plain: boxes.some((b) => colorOf(b) === MEETINGS_NONE) }) : meetingsNoSideKey(subject, maxNoSide)) : null
+  const readsKey = layerPaint && !showSites ? { key: layerPaint.legend, reading: [] as LegendItem[] } : readsMode && !showSites ? withNoSideMeetings(splitCountyKey(readsDrawnKey(fullKey, drawnFills, restrict), true), shareOn ? shareKey(subject, { plain: drawnFills.has(MEETINGS_NONE) }) : meetingsNoSideKey(subject, maxNoSide)) : null
   const { key: legend, reading: readingKey } = readsKey ?? (siteBubblesOn ? { key: siteBubbles.length > 0 ? [jobLayer ? JOB_STATE_BUBBLE_KEY : shelterLayer ? SHELTER_STATE_BUBBLE_KEY : STATE_BUBBLE_KEY] : [], reading: [] as LegendItem[] } : showSites ? { key: [...siteKey(siteMarks.map((m) => m.site)), ...(siteMarks.length > 1 ? [jobLayer ? JOB_CLUSTER_KEY : shelterLayer ? SHELTER_CLUSTER_KEY : CLUSTER_KEY] : [])], reading: [] as LegendItem[] } : splitCountyKey(fullKey, anySide))
   // #2675: domestic violence shelters are never mapped or counted, and the layer says so.
   const layerLine = shelterLayer && showSites ? [layerNote(choice), SHELTER_PRIVACY_NOTE].filter(Boolean).join(' ') : layerNote(choice)
@@ -1282,6 +1314,12 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
         )}
       </svg>
       {quotePill}
+      {noTerritoryMap && (
+        <p className="mt-1 text-xs text-stone-600" data-no-territory-map="">
+          {`No map of ${noTerritoryMap} is available yet, so the whole country is shown. ${noTerritoryMap}: ${plural(meetings.get(zoom!.stateCode) ?? 0, 'meeting', 'meetings')} on record.`}
+        </p>
+      )}
+      <TerritoryPills pills={pills} onPick={onPill} current={highlight ?? null} />
       {grid.zoomed && (
         <p className="mt-1 text-xs text-stone-600" data-zoom-note="">
           {`${stateName(zoom!.stateCode)}: ${plural(meetings.get(zoom!.stateCode) ?? 0, 'meeting', 'meetings')} on record. These meetings aren't mapped by county or town yet, so the state is drawn as its outline.`}

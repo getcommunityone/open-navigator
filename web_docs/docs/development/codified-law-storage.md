@@ -94,10 +94,58 @@ its parents; a whole-code fetch adds the rest with the same IDs.
 | `decided_by` | text | `code_rule`, `jev`, `person` |
 | `checked_at` | timestamptz | |
 
+### `place_law_area`: one row per area inside a place
+
+Some laws treat parts of a town differently, so one rule per place isn't enough. Tuscaloosa's zoning ordinance sets three
+sets of short-term rental rules inside the city (#3102). `place_law_area` holds one row per area, with the rule and its
+shape.
+
+- **PK** `place_law_area_id`; **FK** `jurisdiction_id` → `jurisdictions`; `rule_type` comes from `law_rule_type`.
+- **The rule** comes from the seed `place_law_area_rule`: one row per (`jurisdiction_id`, `topic_slug`, `area_kind`), read
+  from the enacted code itself, with `section_cite`, `law_url`, `law_effective_on`, `checked_on` and `decided_by`
+  (`agent` means a coding agent read it and no person has confirmed it yet).
+- **The shape** comes from the government's own map layers, listed in the seed `law_area_boundary_layer` and landed by
+  `python -m ingestion.law_areas.boundaries` in `bronze.bronze_law_area_boundary`. A boundary the government removed stays
+  in bronze; dbt uses only each layer's latest read.
+- **Areas never overlap.** Historic districts are cut out of the Tourist Overlay, and both out of the city, the order the
+  ordinance uses. `area_kind = 'everywhere'` is a rule for the whole place and has no shape.
+- **Served** by `GET /api/short-term-rentals/rule-areas?state_code=`, and drawn as the "Where it's allowed" tab
+  (`?layer=rules`) on the short-term rentals map. The tab shows only in a state where a place's law has been read.
+
+**What Tuscaloosa's ordinance says** (version effective 2025-01-01, read 2026-12-15):
+
+| Area | Rule | Section |
+|---|---|---|
+| Historic districts | Every home needs a special exception | 25-101.c.4.iv(b)(1) |
+| Tourist Overlay (downtown and campus) | Any home, up to 45 days a year; more needs a special exception | 25-101.c.4.iv(b)(2) |
+| Rest of the city | Homes in buildings of five or more units, student housing excluded, up to 45 days a year; every other home needs a special exception | 25-101.c.4.iv(b)(3) |
+| Anywhere in the city | An accessory dwelling unit can't be a short-term rental, nor can the main house when its owner lives in the unit | 25-107.a |
+
+The ordinance's word is "multifamily dwelling", which it defines as five or more units and not student-oriented housing. A
+unit in one also needs the condo association's or property manager's authorization ((c)(2)).
+
+**Limits.** The ordinance leaves "historic district" to City Code Sec. 20-15.26(f), which we haven't read. The map draws
+the city's named historic districts and its Historic Overlay zoning, which agree on about 94% of their land. The rule text is the adopted ordinance PDF on the city's site. Municode, which holds the current codified
+version, answered our request with a block page, so it was not read, and a later amendment could be missing. A city staff
+report from September 2025 still quotes the same section. The map's ⓘ says this. Land outside the city limits isn't shaded,
+because the section covers only the city.
+
+**To add a place:** read its code, add its rows to both seeds, run the loader, then build `place_law_area`. The mart
+cuts areas for the kinds in use today (`historic_district`, `tourist_overlay`, `rest_of_city`). A place that divides
+its land another way needs a new kind in the mart.
+
 Seed **`law_rule_type`**: one row per (`topic_slug`, `rule_type`) with `label`, `sort_order` and `palette_key`, so the
 map legend and colours come from the same rows (ChartFrame rule). Short-term rentals start with `banned`,
 `allowed_with_permit`, `allowed_in_some_zones`, `owner_occupied_only`, `capped`, `allowed_no_rule` and
-`no_rule_found`. A new topic adds seed rows, not a table.
+`no_rule_found`; #3102 added `special_exception_only`, `apartments_up_to_days` and `allowed_up_to_days`. A new topic adds seed rows, not a table.
+
+**Built (2026-12-15):** `dbt_project/seeds/law_rule_type.csv`, with tests in `_schema_law_rule_type.yml`. The primary
+key is (`topic_slug`, `rule_type`), `sort_order` is unique within a topic, and `topic_slug` is an FK to
+`curated_topics.query_id`. The short-term rental rows run from most to least restrictive: banned, owner-occupied
+only, zoning board approval, capped, some zones, apartments only for limited days, limited days, permit, no special rule,
+then `no_rule_found`. `palette_key` is a colour role, one of
+`strict`, `limited`, `partial`, `permit`, `open` or `unknown`. Two rules may share a role (owner-occupied only and
+capped are both `limited`), and the frontend maps each role to a palette constant.
 
 ## What we fetch, for now
 
@@ -108,5 +156,6 @@ change when that scope grows.
 
 ## Not in this design
 
-- Zoning map geometry (a later `law_zoning_district` table keyed to `law_code_section`).
+- Every zoning district's geometry (a later `law_zoning_district` table keyed to `law_code_section`). `place_law_area`
+  holds only the areas where a topic's rule differs.
 - State statutes beyond the `code_kind` value reserved for them.

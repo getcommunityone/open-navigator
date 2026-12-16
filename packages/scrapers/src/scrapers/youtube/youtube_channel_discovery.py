@@ -44,6 +44,13 @@ from scrapers.youtube.youtube_api_keys import (
 )
 
 YOUTUBE_API_BASE = "https://www.googleapis.com/youtube/v3"
+YOUTUBE_OEMBED_URL = "https://www.youtube.com/oembed"
+# #772: a video id in an embed, watch or short link (anchors and iframes alike); ids are 11 characters.
+_VIDEO_ID_RE = re.compile(
+    r"(?:youtube(?:-nocookie)?\.com/(?:embed/|watch\?(?:[^\"'\s<>#]*?(?:&|&amp;|;))?v=)|youtu\.be/)"
+    r"([A-Za-z0-9_-]{11})(?![A-Za-z0-9_-])",
+    re.IGNORECASE,
+)
 _API_429_MAX_WAIT_SECONDS = 30.0
 
 
@@ -117,6 +124,8 @@ class YouTubeChannelDiscovery:
         self.api_calls_skipped = 0
         # Set once the API answers 429 or every key is out of quota: later searches are skipped for the run (#3689).
         self.api_search_stopped = False
+        # #772: video ids embedded on the pages the last website scrape read (page order, no repeats)
+        self.last_embedded_video_ids: list[str] = []
         # Each dict: channel_url, checked_at (UTC ISO), discovery_method,
         # outcome in found | not_found | error | skipped_invalid_url,
         # http_status?, reason?, channel_title? when found.
@@ -377,6 +386,17 @@ class YouTubeChannelDiscovery:
                     if channel_info:
                         discovered.append(channel_info)
                         logger.success(f"✓ Found: {url}")
+
+            if not scraped_channels:
+                # #772: the site links no channel, but it may embed the government's own videos
+                for channel_info in await self._channels_from_embeds(
+                    jurisdiction_name=j_display_name,
+                    jurisdiction_type=j_type_for_guard,
+                    state_code=state_code,
+                    tested_urls=tested_urls,
+                ):
+                    discovered.append(channel_info)
+                    logger.success("✓ Found via an embedded video: {}", channel_info.get("channel_url"))
         
         # Strategy 3: YouTube API search (if a key is configured; all-out is logged as skipped, #3563)
         if self.api_key and self.key_pool.has_keys:
@@ -627,6 +647,8 @@ class YouTubeChannelDiscovery:
                 "confidence": (
                     0.9
                     if discovery_method == "website_scrape"
+                    else 0.8  # a video the government's own site embeds (#772)
+                    if discovery_method == "website_embed"
                     else 0.1
                     if discovery_method == "pattern_match"
                     else 0.5
@@ -897,6 +919,13 @@ class YouTubeChannelDiscovery:
         """
         channels: list[str] = []
         seen: set[str] = set()
+        # #772: video ids embedded on the pages read, for when no page links a channel
+        self.last_embedded_video_ids = []
+
+        def add_embeds(html: str) -> None:
+            for vid in self._extract_youtube_video_ids_from_html(html):
+                if vid not in self.last_embedded_video_ids:
+                    self.last_embedded_video_ids.append(vid)
 
         def add_channels(items: list[str]) -> None:
             for item in items:
@@ -912,6 +941,7 @@ class YouTubeChannelDiscovery:
         home_status = "" if homepage_html else (home_err or "fetch_failed")
         if homepage_html:
             add_channels(self._extract_youtube_links_from_html(homepage_html, base_url=url))
+            add_embeds(homepage_html)
         elif is_blocked_reason(home_err):
             # The host refuses automated access: record it and move on (issue #443).
             return channels, home_status
@@ -936,6 +966,7 @@ class YouTubeChannelDiscovery:
                 if not page_html:
                     continue
                 add_channels(self._extract_youtube_links_from_html(page_html, base_url=follow_url))
+                add_embeds(page_html)
                 if channels:
                     logger.info(
                         "YouTube channel(s) from follow-up page {follow} (seed {seed})",
@@ -1191,6 +1222,84 @@ class YouTubeChannelDiscovery:
 
         return channels
 
+    def _extract_youtube_video_ids_from_html(self, html: str) -> list[str]:
+        """Video ids in ``/embed/<id>``, ``watch?v=<id>``, ``youtu.be/<id>`` and ``youtube-nocookie.com/embed/<id>``
+        links, anchors and iframes alike, without repeats, in page order (#772)."""
+        out: list[str] = []
+        for m in _VIDEO_ID_RE.finditer(html or ""):
+            if m.group(1) not in out:
+                out.append(m.group(1))
+        return out
+
+    async def _channel_from_video_id(self, video_id: str) -> str | None:
+        """The channel that uploaded ``video_id``: YouTube oEmbed's ``author_url``, normalized; ``None`` when oEmbed
+        has no answer (a private, removed or non-embeddable video, or any refusal). Through the VPN guard (#488)."""
+        watch = f"https://www.youtube.com/watch?v={video_id}"
+        url = f"{YOUTUBE_OEMBED_URL}?url={quote_plus(watch)}&format=json"
+        require_vpn_for_url(url)
+        try:
+            response = await async_get_with_vpn_bypass(self.client, url)
+        except VpnRequiredError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - one video's lookup must not stop discovery
+            logger.debug("oEmbed failed for {}: {}", video_id, exc)
+            return None
+        if response.status_code != 200:
+            logger.debug("oEmbed HTTP {} for {}", response.status_code, video_id)
+            return None
+        try:
+            author_url = str((response.json() or {}).get("author_url") or "")
+        except ValueError:
+            return None
+        return self._normalize_youtube_channel_url(author_url)
+
+    async def _channels_from_embeds(
+        self,
+        *,
+        jurisdiction_name: str,
+        jurisdiction_type: str,
+        state_code: str,
+        tested_urls: set[str],
+    ) -> list[dict]:
+        """Channels of up to ``YOUTUBE_EMBED_RESOLVE_MAX`` (default 3, ``0`` off) videos the last scraped site embeds,
+        each with ``discovery_method`` ``website_embed`` (#772). A channel whose title names another government (a news
+        station's video on a county page) is left out (#514, #515)."""
+        limit = self._youtube_int_env("YOUTUBE_EMBED_RESOLVE_MAX", 3)
+        found: list[dict] = []
+        for vid in self.last_embedded_video_ids[:limit]:
+            url = await self._channel_from_video_id(vid)
+            if not url or url in tested_urls:
+                continue
+            tested_urls.add(url)
+            info = await self._check_channel_exists(url, "website_embed")
+            if not info:
+                continue
+            other_gov = title_names_other_government(
+                str(info.get("channel_title") or ""),
+                jurisdiction_name=jurisdiction_name,
+                jurisdiction_type=jurisdiction_type,
+                state_code=state_code,
+                channel_url=url,
+            )
+            if other_gov:
+                self._record_channel_probe(
+                    {
+                        "channel_url": url,
+                        "checked_at": datetime.now(timezone.utc).isoformat(),
+                        "discovery_method": "website_embed",
+                        "outcome": "rejected_other_government",
+                        "http_status": None,
+                        "reason": other_gov,
+                        "channel_id": info.get("channel_id"),
+                        "channel_title": str(info.get("channel_title") or "")[:500],
+                    }
+                )
+                logger.info("✗ Embedded video's channel names another government ({}): {}", other_gov, url)
+                continue
+            info["embedded_video_id"] = vid
+            found.append(info)
+        return found
+
     def _normalize_youtube_channel_url(self, url: str) -> Optional[str]:
         candidate = (url or "").strip()
         if not candidate:
@@ -1351,7 +1460,8 @@ class YouTubeChannelDiscovery:
                     "subscriber_count": int(stats.get("subscriberCount", 0) or 0),
                     "view_count": int(stats.get("viewCount", 0) or 0),
                     "discovery_method": "youtube_api",
-                    "confidence": 0.95
+                    "confidence": 0.95,
+                    "channel_description": (item.get("snippet") or {}).get("description") or "",
                 })
 
         except VpnRequiredError:
@@ -1418,6 +1528,7 @@ class YouTubeChannelDiscovery:
                     "confidence": 0.98 if domain_in_description else 0.85,
                     "domain_search_host": host,
                     "domain_in_description": domain_in_description,
+                    "channel_description": snippet.get("description") or "",
                 })
         except VpnRequiredError:
             raise

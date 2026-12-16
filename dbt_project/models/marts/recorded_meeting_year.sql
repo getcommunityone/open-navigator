@@ -52,8 +52,12 @@ with keyed as (
     where m0.meeting_date is not null
       -- #2030, every copy of a student event included (#3218).
       and not exists (
+          select 1 from {{ ref('student_event_video') }} as sv where sv.video_id = m0.video_id
+      )
+      -- #3697: a second plain NOT EXISTS, not IN (a, b), so the planner can hash both.
+      and not exists (
           select 1 from {{ ref('student_event_video') }} as sv
-          where sv.video_id in (m0.video_id, coalesce(k.meeting_key, m0.video_id))
+          where sv.video_id = coalesce(k.meeting_key, m0.video_id)
       )
 ),
 

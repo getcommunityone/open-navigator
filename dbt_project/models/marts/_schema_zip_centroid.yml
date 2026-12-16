@@ -1,0 +1,73 @@
+version: 2
+
+models:
+  - name: zip_centroid
+    description: >
+      #2375: the point to search around for a ZIP code, one row per Census ZIP Code Tabulation Area (ZCTA), from the
+      ZCTA gazetteer's internal point (public domain). state_code / state come from the HUD USPS ZIP-county crosswalk
+      (the state of the ZIP's largest residential share), null when HUD has no row. Read by
+      /api/health-centers/nearby (api/routes/health_centers_nearby.py). Reads empty stand-ins until the bronze tables
+      are loaded.
+    config:
+      materialized: table
+      contract:
+        enforced: true
+      tags: ['marts', 'help']
+    constraints:
+      - type: primary_key
+        columns: [zip]
+    columns:
+      - name: zip
+        description: "5-character ZCTA code (text, leading zeros kept). Primary key."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - unique
+          - not_null
+      - name: latitude
+        description: "Latitude of the ZCTA's internal point."
+        data_type: double precision
+        constraints:
+          - type: not_null
+        tests: [not_null]
+      - name: longitude
+        description: "Longitude of the ZCTA's internal point."
+        data_type: double precision
+        constraints:
+          - type: not_null
+        tests: [not_null]
+      - name: state_code
+        description: "2-letter state code of the ZIP's largest residential share (HUD crosswalk); null when unknown."
+        data_type: text
+      - name: state
+        description: "Full state name."
+        data_type: text
+
+unit_tests:
+  - name: zip_centroid_pads_zips_and_takes_the_main_state
+    description: >
+      Leading zeros are restored; the state with the larger residential share wins a split ZIP; a ZIP HUD doesn't
+      list keeps a null state; a bad code or an out-of-range point is left out.
+    model: zip_centroid
+    given:
+      - input: source('bronze', 'bronze_jurisdictions_zcta')
+        rows:
+          - {geoid: '02108', intptlat: 42.357, intptlong: -71.064}
+          - {geoid: '3601', intptlat: 32.4, intptlong: -86.3}
+          - {geoid: '42223', intptlat: 36.6, intptlong: -87.5}
+          - {geoid: '99999', intptlat: 61.2, intptlong: -149.9}
+          - {geoid: 'ABCDE', intptlat: 10.0, intptlong: 10.0}
+          - {geoid: '11111', intptlat: 95.0, intptlong: 10.0}
+      - input: source('bronze', 'bronze_jurisdictions_zip_county')
+        rows:
+          - {zip: '02108', usps_zip_pref_state: MA, res_ratio: 1.0, tot_ratio: 1.0}
+          - {zip: '03601', usps_zip_pref_state: nh, res_ratio: 1.0, tot_ratio: 1.0}
+          - {zip: '42223', usps_zip_pref_state: TN, res_ratio: 0.3, tot_ratio: 0.3}
+          - {zip: '42223', usps_zip_pref_state: KY, res_ratio: 0.7, tot_ratio: 0.7}
+    expect:
+      rows:
+        - {zip: '02108', state_code: MA, state: Massachusetts}
+        - {zip: '03601', state_code: NH, state: New Hampshire}
+        - {zip: '42223', state_code: KY, state: Kentucky}
+        - {zip: '99999', state_code: null, state: null}

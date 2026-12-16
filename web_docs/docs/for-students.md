@@ -242,9 +242,19 @@ whereas logistic regression **learns** them from labelled data.
 - [`mdm/linker.py`](https://github.com/getcommunityone/open-navigator/blob/main/packages/ingestion/src/ingestion/mdm/linker.py): where predictions above a
   probability threshold are kept, with `match_probability` and `match_weight` written out for each pair.
 
-**Not built yet: a trained logistic regression.** The repo doesn't have one, so it's a good first contribution: fit
-scikit-learn's `LogisticRegression` on real data here, report odds ratios and test-set precision, recall and ROC AUC
-([#373](https://github.com/getcommunityone/open-navigator/issues/373), labelled `good first issue`).
+**A trained logistic regression on our data** ([#373](https://github.com/getcommunityone/open-navigator/issues/373)):
+[`llm/learn/logistic_minutes.py`](https://github.com/getcommunityone/open-navigator/blob/main/packages/llm/src/llm/learn/logistic_minutes.py)
+asks whether a government usually publishes its meeting minutes within 30 days. The label comes from
+`public.jurisdiction_minutes_publish_lag`; the features are a population tier and the government type, from
+`public.jurisdictions`. Run `python -m llm.learn.logistic_minutes` against the local warehouse. It prints:
+- the class balance and the baseline (always guess the larger class);
+- each coefficient as an odds ratio;
+- accuracy, precision, recall and ROC AUC on a held-out test set.
+
+It refuses to fit with fewer than 30 labelled governments, and says so. The minutes mart covers only the cities whose
+calendars we crawl, so expect that refusal until coverage grows. The test
+(`packages/llm/tests/test_logistic_minutes_373.py`) runs it on a small synthetic frame where bigger places publish
+faster by construction, so you can check that the fitted odds ratios point the right way.
 
 </details>
 

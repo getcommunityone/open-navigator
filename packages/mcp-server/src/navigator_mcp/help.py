@@ -14,11 +14,11 @@ import math
 import re
 from typing import Any
 
-from navigator_mcp.actions import directions_url
+from navigator_mcp.actions import directions_url, trip_plan
 from navigator_mcp.api import APIError
 from navigator_mcp.scripts import know_before_you_go
 
-FIND_HELP_VERSION = "1.0.0"
+FIND_HELP_VERSION = "1.1.0"
 
 # need -> the service tag in homeless_resource.service_tags
 NEED_TAGS: dict[str, str] = {
@@ -82,10 +82,24 @@ def _hotlines(need: str) -> list[dict[str, Any]]:
     return [LINE_988, LINE_CRISIS_TEXT, LINE_211] if need in CRISIS_NEEDS else [LINE_211]
 
 
+def faith_label(is_faith_based: Any, affiliation: Any) -> str | None:
+    """The neutral label shown next to a faith-based provider's name (#2319): "Faith-based (Catholic Charities)".
+
+    None when the flag isn't true (unknown is not "secular", and nothing is said). Describes the organization only.
+    """
+    if is_faith_based is not True:
+        return None
+    return f"Faith-based ({affiliation})" if affiliation else "Faith-based"
+
+
 def _item(row: dict[str, Any]) -> dict[str, Any]:
     withheld = bool(row.get("location_withheld"))
     return {
         "name": row.get("name"),
+        # #2319: the organization's faith-based flag (true, or null when unknown) and named network; never a ranking.
+        "faith_based": True if row.get("is_faith_based") is True else None,
+        "faith_affiliation": row.get("faith_affiliation") if row.get("is_faith_based") is True else None,
+        "faith_label": faith_label(row.get("is_faith_based"), row.get("faith_affiliation")),
         "kind": row.get("resource_type"),
         "url": row.get("website_url"),
         "phone": row.get("phone"),
@@ -97,6 +111,12 @@ def _item(row: dict[str, Any]) -> dict[str, Any]:
         "directions_url": None if withheld else directions_url(
             row.get("name"), row.get("address"), row.get("city"), row.get("state_code"),
             row.get("latitude"), row.get("longitude"),
+        ),
+        # #2565: "Plan your trip": a link per travel mode, and the place's own phone to ask about parking. Never for a
+        # withheld (domestic violence) location.
+        "trip": None if withheld else trip_plan(
+            row.get("name"), row.get("address"), row.get("city"), row.get("state_code"),
+            row.get("latitude"), row.get("longitude"), office_phone=row.get("phone"), kind="service",
         ),
         "city": row.get("city"),
         "state_code": row.get("state_code"),
@@ -177,7 +197,8 @@ def find_help(
 
 # --- local_issue (#2294, step 2) -------------------------------------------------------------------------------------
 
-LOCAL_ISSUE_VERSION = "1.1.0"  # 1.1.0 (#2523): a ``sites`` section for data-centers
+# 1.1.0 (#2523): a ``sites`` section for data-centers; 1.2.0 (#2565): a ``trip`` on each upcoming meeting
+LOCAL_ISSUE_VERSION = "1.2.0"
 # The active curated topics (dbt_project/seeds/topic_activation.csv). A test keeps this list in step with the seed.
 ACTIVE_TOPICS: tuple[str, ...] = (
     "data-centers",
@@ -187,6 +208,7 @@ ACTIVE_TOPICS: tuple[str, ...] = (
     "traffic-safety",
     "access-to-health-care",
     "jobs-and-workforce",
+    "entertainment",
 )
 
 
@@ -398,6 +420,10 @@ def local_issue(
     for m in out["next"]["items"]:  # #2522: directions to the meeting place, when the source gives one
         m["directions_url"] = directions_url(m.get("body"), m.get("location"), m.get("government") or where.name,
                                              where.state_code)
+        # #2565: "Plan your trip" beside the old link. The upcoming record carries no parking sentence, office phone
+        # or online sign-up flag yet, so parking is left out and the arrival note shows.
+        m["trip"] = trip_plan(m.get("body"), m.get("location"), m.get("government") or where.name, where.state_code,
+                              kind="meeting" if (m.get("kind") or "meeting") == "meeting" else "service")
     out["groups"] = _section(lambda: get(f"/api/topics/{slug}/local-groups", scope), _groups)
     out["who_decides"] = _section(
         lambda: get("/api/officials/contacts", {**scope, "limit": limit}) if where.state_code else {}, _officials
@@ -423,20 +449,83 @@ def local_issue(
 
 # --- get_service (#2294, step 3) -------------------------------------------------------------------------------------
 
-GET_SERVICE_VERSION = "1.0.0"
+GET_SERVICE_VERSION = "1.1.0"
 # The owner-approved services (#2357). public_service_link holds a row per place and service.
-SERVICES: tuple[str, ...] = ("311", "boat_registration")
-SERVICE_LABELS = {"311": "a 311 or city service request line", "boat_registration": "boat registration"}
+PUBLIC_SERVICES: tuple[str, ...] = ("311", "boat_registration")
+# Care services (#2897): where to check a wait or book a visit, from /api/help/care-links. Links only, never live numbers.
+CARE_SERVICES: dict[str, str] = {"emergency_room": "er", "urgent_care": "urgent", "doctor": "clinic"}
+SERVICES: tuple[str, ...] = PUBLIC_SERVICES + tuple(CARE_SERVICES)
+SERVICE_LABELS = {
+    "311": "a 311 or city service request line",
+    "boat_registration": "boat registration",
+    "emergency_room": "emergency room waits",
+    "urgent_care": "urgent care waits",
+    "doctor": "doctor's or clinic appointments",
+}
+# The same words as the API's notice (api/routes/care_links.py): every care answer starts with it, even on an error.
+EMERGENCY_NOTICE = "In an emergency, call 911 or go to the nearest emergency room. Don't wait on a website."
+NOT_MEDICAL_ADVICE = "This isn't medical advice. Wait times change quickly; the facility's own page or phone is the source."
+
+
+def _service_key(service: str) -> str:
+    """'Urgent care', 'urgent-care' and 'urgent_care' are the same service."""
+    return "_".join((service or "").strip().lower().replace("-", " ").split())
+
+
+def _care_service(ctx, where, service: str) -> dict[str, Any]:
+    """Ways to check a wait or book a visit near a place (#2897), with the 911 notice first. Nothing about the person."""
+    from navigator_mcp.tools import _with_attribution
+
+    out: dict[str, Any] = {
+        "version": GET_SERVICE_VERSION,
+        "service": service,
+        "place": {"jurisdiction_id": where.jurisdiction_id, "name": where.name, "state": where.state},
+        "emergency_notice": EMERGENCY_NOTICE,
+        "not_medical_advice": NOT_MEDICAL_ADVICE,
+        "available": False,
+        "facilities": [],
+    }
+    notes = [EMERGENCY_NOTICE, NOT_MEDICAL_ADVICE]
+    try:
+        body = ctx.api.get_json(
+            "/api/help/care-links", {"jurisdiction_id": where.jurisdiction_id, "kind": CARE_SERVICES[service]}
+        )
+    except APIError as exc:
+        out["note"] = f"Wait-time and booking links are unavailable right now ({exc}). Call the facility to ask."
+        return _with_attribution(out, notes)
+    body = body or {}
+    facilities = []
+    for f in body.get("facilities") or []:
+        links = [
+            {k: link.get(k) for k in ("link_kind", "label", "url_or_phone", "publisher", "checked_on")}
+            for link in f.get("links") or []
+            if (link.get("url_or_phone") or "").strip()
+        ]
+        if not links:
+            continue
+        facilities.append(
+            {"facility_name": f.get("facility_name"), "ccn": f.get("ccn"), "links": links, "fallback": f.get("fallback")}
+        )
+    if not body.get("available") or not facilities:
+        out["note"] = body.get("note") or (
+            f"We don't have checked links for {SERVICE_LABELS[service]} in {where.name} yet. Call the facility to ask."
+        )
+        return _with_attribution(out, notes)
+    out.update(available=True, facilities=facilities)
+    notes.append("Each link is the facility's or its health system's own page, with the date we last checked it.")
+    return _with_attribution(out, notes)
 
 
 def get_service(ctx, place: str, service: str) -> dict[str, Any]:
     """The official portal, steps, documents and fees for one public service where a person lives."""
     from navigator_mcp.tools import ToolError, _place, _with_attribution
 
-    service = (service or "").strip().lower()
+    service = _service_key(service)
     if service not in SERVICES:
         raise ToolError(f"service must be one of: {', '.join(SERVICES)}")
     where = _place(ctx, place)
+    if service in CARE_SERVICES:
+        return _care_service(ctx, where, service)
     out: dict[str, Any] = {
         "version": GET_SERVICE_VERSION,
         "service": service,

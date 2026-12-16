@@ -1,0 +1,70 @@
+version: 2
+
+models:
+  - name: topic_outcome_count
+    description: >
+      Precomputed national and per-state counts for GET /api/topics/{topic}/outcomes (#3533). One row per
+      (topic_id, state_code, step, label), with state_code NULL for national. Replaces the eleven count and
+      coverage queries in _topic_outcomes_uncached with a single indexed lookup.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+      tags: ['marts', 'topics', 'serving']
+    constraints:
+      - type: primary_key
+        columns: [topic_outcome_count_id]
+      - type: foreign_key
+        columns: [topic_id]
+        to: ref('civicsearch_topic')
+        to_columns: [topic_id]
+    columns:
+      - name: topic_outcome_count_id
+        description: "md5(topic_id|coalesce(state_code,'')|step|label). Primary key."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [unique, not_null]
+      - name: topic_id
+        description: "Topic id (civicsearch_topic.topic_id). Foreign key."
+        data_type: integer
+        constraints:
+          - type: not_null
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('civicsearch_topic')
+                field: topic_id
+      - name: state_code
+        description: "2-letter US state code, or NULL for the national total."
+        data_type: char(2)
+      - name: step
+        description: "Outcome chain step: meetings, public_lean, official_action, bills, links, or upcoming."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['meetings', 'public_lean', 'official_action', 'bills', 'links', 'upcoming']
+      - name: label
+        description: "Bucket label within the step (e.g. total, against, advanced, pending, method:transcript, covered)."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [not_null]
+      - name: n
+        description: "Positive count for this (topic, state, step, label)."
+        data_type: integer
+        constraints:
+          - type: not_null
+        tests: [not_null]
+      - name: loaded_at
+        description: "Timestamp when this mart was built."
+        data_type: timestamptz
+        constraints:
+          - type: not_null
+        tests: [not_null]

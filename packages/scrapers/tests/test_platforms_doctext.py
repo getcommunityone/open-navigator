@@ -328,3 +328,127 @@ def test_upcoming_flag_reads_only_agendas_of_meetings_today_or_later(monkeypatch
     monkeypatch.setattr(doctext, "_resolve_dsn", lambda: "postgresql://local/test")
     doctext.main(["--upcoming"])
     assert seen["upcoming_only"] is True and tuple(seen["doc_types"]) == ("agenda",)
+
+
+# --- #3183: conditional GET on a re-read -------------------------------------------------------------------------
+
+
+class _HeaderClient(_FakeClient):
+    """Records the request headers of every hop."""
+
+    def __init__(self, responses: dict[str, _Resp]) -> None:
+        super().__init__(responses)
+        self.headers: list[dict[str, str] | None] = []
+
+    def get(self, url: str, headers: dict[str, str] | None = None) -> _Resp:  # type: ignore[override]
+        self.headers.append(headers)
+        return super().get(url)
+
+
+def _doc(url: str, etag: str | None = None, modified: str | None = None) -> doctext.PortalDoc:
+    import datetime
+
+    return doctext.PortalDoc(
+        "legistar", "j_1", "1", "AL", url, doctext.url_sha256(url), "agenda", datetime.date(2026, 12, 20),
+        etag, modified,
+    )
+
+
+def test_a_reread_sends_the_stored_stamp_and_a_304_keeps_the_text() -> None:
+    url = "https://city.legistar.com/View.ashx?M=A&ID=1"
+    client = _HeaderClient({url: _Resp(304)})
+    f = doctext.PoliteFetcher(client, min_interval=0, sleep=lambda s: None)
+    doc = _doc(url, '"v1"', "Tue, 08 Dec 2026 10:00:00 GMT")
+    assert doctext.process(doc, f) == doctext.UNCHANGED
+    assert client.headers == [{"If-None-Match": '"v1"', "If-Modified-Since": "Tue, 08 Dec 2026 10:00:00 GMT"}]
+
+
+def test_only_the_stamp_the_server_gave_is_sent_and_a_new_document_is_unconditional() -> None:
+    assert _doc("https://a.example/x", etag='"e"').conditional_headers() == {"If-None-Match": '"e"'}
+    assert _doc("https://a.example/x", modified="Mon, 07 Dec 2026 09:00:00 GMT").conditional_headers() == {
+        "If-Modified-Since": "Mon, 07 Dec 2026 09:00:00 GMT"
+    }
+    url = "https://a.example/new.pdf"
+    client = _HeaderClient({url: _Resp(200, b"%PDF-1.4", headers={"etag": '"n"'})})
+    f = doctext.PoliteFetcher(client, min_interval=0, sleep=lambda s: None)
+    f.get(url, headers=_doc(url).conditional_headers() or None)
+    assert client.headers == [None]
+
+
+def test_a_changed_document_is_read_in_full() -> None:
+    url = "https://a.example/agenda.html"
+    html = ("<html><body><p>" + "Amended agenda item. " * 25 + "</p></body></html>").encode()
+    client = _HeaderClient({url: _Resp(200, html, "text/html", headers={"etag": '"v2"'})})
+    f = doctext.PoliteFetcher(client, min_interval=0, sleep=lambda s: None)
+    text, _pages, method, stamp = doctext.process(_doc(url, '"v1"'), f)
+    assert method == "html_text" and "Amended agenda item." in text and stamp.etag == '"v2"'
+    assert client.headers == [{"If-None-Match": '"v1"'}]
+
+
+def test_the_conditional_headers_go_through_a_redirect_hop_and_a_304_there_is_unchanged() -> None:
+    origin = "https://manassascity.granicus.com/AgendaViewer.php?view_id=1&clip_id=2230"
+    bad_s3 = "https://granicus_production_attachments.s3.amazonaws.com/manassascity/8b5b.pdf"
+    good_s3 = "https://s3.amazonaws.com/granicus_production_attachments/manassascity/8b5b.pdf"
+    client = _HeaderClient({origin: _Resp(302, headers={"location": bad_s3}), good_s3: _Resp(304)})
+    f = doctext.PoliteFetcher(client, min_interval=0, sleep=lambda s: None)
+    assert doctext.process(_doc(origin, '"s3etag"'), f) == doctext.UNCHANGED
+    assert client.calls == [origin, good_s3]
+    assert client.headers == [{"If-None-Match": '"s3etag"'}] * 2
+
+
+def test_the_reread_query_selects_the_stored_stamp_and_a_304_moves_only_the_read_time() -> None:
+    sql = doctext.build_select_sql(with_source=True)
+    assert "s.source_etag, s.source_last_modified" in sql
+    assert "LEFT JOIN bronze.bronze_meeting_document_text s ON" in sql
+    assert "source_etag" not in doctext.build_select_sql()  # a dry run on an old table never names the new columns
+    touch = " ".join(doctext._TOUCH_UNCHANGED.split())
+    assert touch.startswith("UPDATE bronze.bronze_meeting_document_text SET extracted_at = now() WHERE")
+    assert "content" not in touch and "source_" not in touch
+
+
+def test_run_counts_a_304_as_unchanged_and_writes_no_text(monkeypatch) -> None:
+    url = "https://city.legistar.com/View.ashx?M=A&ID=9"
+    row = ("legistar", "j_1", "1", "AL", url, doctext.url_sha256(url), "agenda",
+           __import__("datetime").date(2026, 12, 20), '"v1"', None)
+    executed: list[tuple[str, tuple]] = []
+
+    class Cur:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def execute(self, sql, params=None):
+            executed.append((sql, params))
+
+        def fetchall(self):
+            return [row]
+
+    class Conn(Cur):
+        def cursor(self):
+            return Cur()
+
+        def close(self):
+            pass
+
+    import psycopg2
+
+    monkeypatch.setattr(psycopg2, "connect", lambda dsn: Conn())
+
+    class Client(_HeaderClient):
+        def __init__(self, **kw):
+            super().__init__({url: _Resp(304)})
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    monkeypatch.setattr(doctext.httpx, "Client", Client)
+    assert doctext.run(dsn="x", platforms=(), min_interval=0) == (0, 0)
+    writes = [(sql, p) for sql, p in executed if isinstance(p, tuple)]
+    assert len(writes) == 1 and writes[0][0] == doctext._TOUCH_UNCHANGED
+    assert writes[0][1] == ("j_1", doctext.url_sha256(url))
+    assert not any(sql == doctext._UPSERT_WITH_SOURCE for sql, _ in executed)

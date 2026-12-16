@@ -1,20 +1,45 @@
 name: Deploy to Hugging Face Spaces
 
+# #1189: production deploys run from the owner's machine, not from here.
+# The census maps read generated static JSON (web_app/public/data, gitignored). It is exported from
+# data/cache parquet (python -m ingestion.census.export_census_map_static --all-years), which a GitHub
+# runner never has, so a deploy from this workflow can only ship gray maps. The push trigger on the
+# `deploy` branch is gone, and a manual run stops unless deploy_without_maps is ticked on purpose.
+# How to deploy: web_docs/docs/deployment/huggingface-spaces.md ("Production deploys run locally").
+
 on:
-  push:
-    branches:
-      - deploy
   workflow_dispatch:
     inputs:
+      deploy_without_maps:
+        description: "Deploy WITHOUT census map data (every census map gray). Production deploys run locally."
+        required: true
+        default: false
+        type: boolean
       HF_USERNAME:
         description: "Hugging Face username (overrides HF_USERNAME secret)"
         required: false
         type: string
 
 jobs:
-  # First: Run all CI tests
+  # First: stop unless a no-maps deploy was chosen on purpose (#1189).
+  local-only:
+    name: Production deploys run locally
+    runs-on: ubuntu-latest
+    steps:
+      - name: Stop unless deploying without maps on purpose
+        env:
+          DEPLOY_WITHOUT_MAPS: ${{ inputs.deploy_without_maps }}
+        run: |
+          if [ "$DEPLOY_WITHOUT_MAPS" != "true" ]; then
+            echo "::error::Production deploys run locally (#1189). A GitHub runner has no census map data (web_app/public/data is generated from data/cache). Deploy from the owner's machine with packages/hosting/scripts/huggingface/deploy-huggingface.sh, or re-run this workflow with deploy_without_maps ticked to ship gray maps on purpose."
+            exit 1
+          fi
+          echo "::warning::Deploying WITHOUT census map data: every census map will be gray."
+
+  # Then: Run all CI tests
   ci-tests:
     name: Run CI Tests Before Deploy
+    needs: local-only
     uses: ./.github/workflows/ci-build-test.yml
 
   # Then: Deploy only if tests pass
@@ -61,6 +86,8 @@ jobs:
           HF_USERNAME: ${{ inputs.HF_USERNAME || secrets.HF_USERNAME }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           GIT_LFS_SKIP_SMUDGE: "1"
+          # Only reached when deploy_without_maps was ticked (local-only job above).
+          HF_DEPLOY_ALLOW_NO_MAP_DATA: "1"
         run: |
           chmod +x ./packages/hosting/scripts/huggingface/deploy-huggingface.sh
           ./packages/hosting/scripts/huggingface/deploy-huggingface.sh

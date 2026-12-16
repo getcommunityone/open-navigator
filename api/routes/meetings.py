@@ -241,12 +241,13 @@ class MeetingOpenPublicaCopy(BaseModel):
     openpublica_url: str
 
 
-class MeetingByVideo(BaseModel):
+class MeetingByVideo(HeadlineFields):
     """The meeting page for one recording (#3090): ``/meetings/video/:videoId`` redirects to it.
 
     ``video_id`` is the meeting's main copy (#3218): for an Open Publica id merged onto a YouTube meeting, that YouTube
     id. ``event_meeting_id`` is null when the main copy has no analysed meeting page; the link then goes to
-    ``/meetings/video/<video_id>``.
+    ``/meetings/video/<video_id>``. With no meeting page, the recording's light AI headline (``headline_*``, #1846,
+    #2602) comes back when ``meeting_headline`` holds one, so the video page can show it below the player, labelled.
     """
     video_id: str
     event_meeting_id: Optional[int] = None
@@ -385,6 +386,18 @@ _MEETING_BY_VIDEO_SQL = """
 
 # The main copy of a meeting (#3218): an Open Publica id ('openpublica:<id>') or another copy resolves to the
 # meeting_key meeting_source_map gives it, so its link lands on the one meeting page.
+# The light AI headline of a recording with no meeting page (#2602), shown on /meetings/video/:videoId.
+_HEADLINE_BY_VIDEO_SQL = f"""
+    SELECT {HEADLINE_COLS}
+    FROM (SELECT $1::text AS video_id) v
+    {headline_join('v.video_id')}
+"""
+
+# The recording's place, so its headline is redacted with the place's rules (a school board's stricter ones, #2602).
+_PLACE_BY_VIDEO_SQL = """
+    SELECT state_code, jurisdiction_name FROM recent_transcribed_meeting WHERE video_id = $1 LIMIT 1
+"""
+
 _MEETING_KEY_SQL = """
     SELECT meeting_key FROM meeting_source_map WHERE source_id = $1
 """
@@ -675,7 +688,7 @@ async def get_meeting_turns(event_meeting_id: int = Path(..., ge=1)) -> list[Mee
     return turns
 
 
-@router.get("/by-video/{video_id}", response_model=MeetingByVideo)
+@router.get("/by-video/{video_id}", response_model=MeetingByVideo, response_model_exclude_unset=True)
 async def get_meeting_by_video(
     video_id: str = Path(..., description="YouTube video id, or 'openpublica:<id>', of a meeting recording"),
 ) -> MeetingByVideo:
@@ -698,12 +711,30 @@ async def get_meeting_by_video(
                 except Exception as k_err:  # noqa: BLE001 - map not published: the recording is its own meeting
                     logger.warning("meeting_source_map lookup failed for {}: {}", video_id, k_err)
                 emid = await conn.fetchval(_MEETING_BY_VIDEO_SQL, key) if _VIDEO_ID_RE.match(key) else None
+                headline: dict[str, Any] = {}
+                place_row: Any = None
+                if emid is None and _VIDEO_ID_RE.match(key):
+                    try:
+                        row = await conn.fetchrow(_HEADLINE_BY_VIDEO_SQL, key)
+                        headline = headline_fields(row) if row is not None else {}
+                    except Exception as h_err:  # noqa: BLE001 - no headline table: the page shows "No summary yet"
+                        logger.warning("meeting_headline lookup failed for {}: {}", key, h_err)
+                if headline:
+                    try:
+                        place_row = await conn.fetchrow(_PLACE_BY_VIDEO_SQL, key)
+                    except Exception as p_err:  # noqa: BLE001 - redacted with no place: the default rules
+                        logger.warning("place lookup failed for {}: {}", key, p_err)
         except Exception as e:  # noqa: BLE001
             span.record_exception(e)
             logger.error("Meeting by-video lookup failed for {}: {}", video_id, e)
             raise HTTPException(status_code=500, detail="Failed to look up the meeting")
     if emid is not None:
         return MeetingByVideo(video_id=key, event_meeting_id=int(emid))
-    if key != video_id and _VIDEO_ID_RE.match(key):
-        return MeetingByVideo(video_id=key, event_meeting_id=None)
+    if headline or (key != video_id and _VIDEO_ID_RE.match(key)):
+        # AI text is redacted like every other served headline (privacy: speaker names as "First L.")
+        return await redact_response(
+            MeetingByVideo(video_id=key, event_meeting_id=None, **headline),
+            state_code=place_row["state_code"] if place_row is not None else None,
+            jurisdiction=place_row["jurisdiction_name"] if place_row is not None else None,
+        )
     raise HTTPException(status_code=404, detail="No meeting page for this recording")

@@ -90,6 +90,14 @@ after another. The fix, with no change to fields or parameters:
 No index change: the plan showed none that would help (`proposition_meeting_reading` is read by `topic_id` with an
 existing index and returns about 24,000 rows).
 
+**Warm-up after a restart (2026-12-16).** The first call per (topic, state, side) after a restart still pays the cold
+reads, and under load those took 3.7 to 22 s. `api/routes/topic_places_prewarm.py` fills the cache in the background once
+the API is up, by calling the route itself for every state (the 50 states and DC), two reads at a time. It is off unless
+`TOPIC_PLACES_PREWARM` lists topic ids (`TOPIC_PLACES_PREWARM=100001`), because a boot must not wake the database
+unless asked (#3539). `TOPIC_PLACES_PREWARM_SIDES` picks the sides (default `public,council`) and
+`TOPIC_PLACES_PREWARM_CONCURRENCY` the reads at once (default 2). A state that fails is logged and skipped, so its first
+reader reads live. The live p95 check for all 50 states waits for the next deploy.
+
 ## The numbers card counts people who spoke (#3286)
 
 The left card's public row used to count meetings ("1 for it, 5 against it, 3 both ways"), and a reader took the 5 as five
@@ -106,3 +114,40 @@ line above the map gives (for example "6 of 76 meetings were on data centers; th
 Previous and Next appear only when the county has more than one quote, and Sound only with video. A county with no
 meetings gets no card, and nothing is made up. The ✕ hides the card for that county's resting point only; resting on
 another county shows it again (`cardKey`). The national map's card is unchanged.
+
+## OpenPublica comment sides in `topic_place_reading` (#3294)
+
+For the `data-centers` topic (`proposition_slug = 'all'`), `topic_place_reading` combines public speaker counts from
+two sources:
+
+- **`reads`** — Claude Pass 2 meeting reads (`meeting_reading_side`).
+- **`openpublica`** — Open Publica public comments with a clear side (`for` or `against` in
+  `data_center_openpublica_comment`; `concerns_only` and `unclear` are never counted as a side).
+- **`both`** — places that have both Claude Pass 2 reads and non-overlapping Open Publica comments.
+
+Each row carries `speakers_source` (`'reads'`, `'openpublica'`, or `'both'`). A meeting covered by both sources
+(matched by `'openpublica:' || meeting_id`, `meeting_openpublica.video_id`, or `(jurisdiction_id, meeting_date)`) is
+counted once from the Claude read, never double counted (enforced by
+`assert_topic_place_reading_no_double_count_openpublica`).
+
+## Timed captions for LocalView meetings (#3034)
+
+LocalView's 243,885 meeting transcripts have text but no timings, so the comment splitter can't split them. Each has a
+YouTube `video_id`, so YouTube's own timed captions can be fetched for them.
+
+- **The job.** `python -m scrapers.youtube.fetch_localview_captions` (a new module, not an extension of the older
+  caption loaders, which work from YouTube event rows rather than LocalView documents). It lists LocalView meetings in
+  `gold.event_documents` that have no timed transcript, puts tracked-topic meetings first (`--topic-first`, from
+  `public.topic_transcript_link`), then the priority states (AL, GA, IN, MA, WA, WI), then the newest. It fetches one
+  video at a time with the shared transcript client (Webshare forced off, no client-side retry), at least 6 seconds apart, and reports `fetched`, `no_captions`,
+  `failed` and `blocked`, with LocalView coverage (timed meetings, meetings with comments) before and after.
+- **Storage.** A video with no transcript row gets a new row in `bronze.bronze_event_youtube_transcript`
+  (`transcript_source = 'youtube_transcript_api'`). A video whose row already has text keeps its text and source, and
+  only its `segments` are filled, so its topic links don't change.
+- **Resumable.** A stored video leaves the list. A video with no caption track is written to
+  `bronze.bronze_transcript_fetch_attempts` and skipped for 30 days (`--retry-days`).
+- **Blocks.** A `RequestBlocked` or `IpBlocked` waits `--backoff` seconds (default 300) and retries that one video. A
+  second block stops the run. There is no home-line VPN retry for YouTube (#2014).
+- **Then split.** `--write-fetched ids.txt` writes the newly timed ids. Run `ingestion.meetings.comment_segments` with a
+  `--video-id` for each, so only new meetings are split and no existing comment id changes (#2983).
+- **Not done by the job.** The job doesn't run on a schedule. The owner starts it on their machine, behind the VPN guard.

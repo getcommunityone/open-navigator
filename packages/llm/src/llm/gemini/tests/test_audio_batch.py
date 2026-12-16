@@ -352,3 +352,147 @@ def test_input_over_reserved_with_no_output_count_still_blocks_submit(env, tmp_p
     assert manifest["results"]["vidB:0"] == "saved_over_worst_case"
     assert ab.over_worst_case_jobs() != []
     assert ae.spent_on_disk(["vidB"]) >= _worst() - 1e-4  # the reservation is kept, not settled
+
+
+# --- #3146: output overrun, release, provisional manifest ---------------------------------------------------------
+
+
+def _overrun_line(key, out=32768, thoughts=20000, video=28.3, secs=1800):
+    n = int(secs * video)
+    return json.dumps({
+        "key": key,
+        "response": {
+            "candidates": [{"content": {"parts": [{"text": "00:05 | S1 | official | - | Hello."}]}, "finishReason": "MAX_TOKENS"}],
+            "usageMetadata": {"promptTokenCount": n + 228, "candidatesTokenCount": out, "thoughtsTokenCount": thoughts},
+        },
+    })
+
+
+def _release(job, key=None, dry=False):
+    return ab.run_release(argparse.Namespace(job=job, key=key, dry_run=dry))
+
+
+def test_an_output_overrun_blocks_submit_until_released_not_by_a_rate_raise(env, tmp_path, caplog):
+    assert _submit(tmp_path, 5.0, meetings=[MEETINGS[1]]) == 0
+    job = _job(tmp_path)
+    env.results = _overrun_line("vidB:0").encode()  # input within its reservation, output + thinking past the cap
+    assert ab.run_collect(argparse.Namespace(job=job)) == 5
+    manifest = json.loads((tmp_path / f"{job}.json").read_text())
+    assert manifest["results"]["vidB:0"] == ab.OUTPUT_OVERRUN
+    assert ab.output_overrun_jobs() == {job: ["vidB:0"]}
+    old = ae.VIDEO_TOKENS_PER_SECOND
+    try:
+        ae.VIDEO_TOKENS_PER_SECOND = manifest["video_tokens_per_second"] + 1  # the old way out: must not clear it
+        assert ab.over_worst_case_jobs() == []
+        assert ab.output_overrun_jobs() == {job: ["vidB:0"]}
+        assert _submit(tmp_path, 5.0, meetings=[MEETINGS[0]]) == 5
+    finally:
+        ae.VIDEO_TOKENS_PER_SECOND = old
+    assert len(env.created) == 1
+    assert _release(job, "vidB:0", dry=True) == 0
+    assert ab.output_overrun_jobs() == {job: ["vidB:0"]}  # a dry run changes nothing
+    assert _release(job, "vidB:0") == 0
+    assert ab.output_overrun_jobs() == {}
+    manifest = json.loads((tmp_path / f"{job}.json").read_text())
+    assert manifest["results"]["vidB:0"] == "released_output_overrun"
+    assert [r["key"] for r in manifest["release_log"]] == ["vidB:0"]
+    assert manifest["release_log"][0]["reason"] == ab.OUTPUT_OVERRUN
+    assert _submit(tmp_path, 5.0, meetings=[MEETINGS[0]]) == 0
+
+
+def test_an_empty_reply_billed_past_the_output_cap_is_an_overrun_too(env, tmp_path):
+    assert _submit(tmp_path, 5.0, meetings=[MEETINGS[1]]) == 0
+    env.results = json.dumps({
+        "key": "vidB:0",
+        "response": {
+            "candidates": [{"content": {"parts": []}, "finishReason": "MAX_TOKENS"}],
+            "usageMetadata": {"promptTokenCount": 51000, "candidatesTokenCount": 30000, "thoughtsTokenCount": 20000},
+        },
+    }).encode()
+    assert ab.run_collect(argparse.Namespace(job=_job(tmp_path))) == 5
+    assert ab.output_overrun_jobs() != {}
+
+
+def test_release_settles_kept_reservations_after_a_dry_run_listing(env, tmp_path, capsys):
+    assert _submit(tmp_path, 5.0, meetings=[MEETINGS[1]]) == 0
+    job = _job(tmp_path)
+    env.results = json.dumps({"key": "vidB:0"}).encode()  # no response, no error: the reservation is kept
+    assert ab.run_collect(argparse.Namespace(job=job)) == 6
+    assert ae.spent_on_disk(["vidB"]) == pytest.approx(_worst(), abs=1e-4)
+    capsys.readouterr()
+    assert _release(job, dry=True) == 0
+    listing = json.loads(capsys.readouterr().out)
+    assert [r["key"] for r in listing["slices"]] == ["vidB:0"] and listing["dry_run"] is True
+    assert listing["slices"][0]["reason"].startswith("failed_no_usage")
+    assert ae.spent_on_disk(["vidB"]) == pytest.approx(_worst(), abs=1e-4)  # unchanged
+    assert _release(job) == 0
+    assert ae.spent_on_disk(["vidB"]) == 0.0
+    manifest = json.loads((tmp_path / f"{job}.json").read_text())
+    assert [r["key"] for r in manifest["release_log"]] == ["vidB:0"]
+    assert manifest["release_log"][0]["released_at"]
+    capsys.readouterr()
+    assert _release(job) == 0  # a second run finds nothing left
+    assert json.loads(capsys.readouterr().out)["slices"] == []
+
+
+def test_release_refuses_a_running_job_and_unknown_names(env, tmp_path):
+    assert _submit(tmp_path, 5.0, meetings=[MEETINGS[1]]) == 0
+    job = _job(tmp_path)
+    assert _release("no-such-job") == 2
+    assert _release(job, "vidB:9999") == 2
+    assert _release(job) == 3  # not collected: its requests may still be billed
+    assert ae.spent_on_disk(["vidB"]) == pytest.approx(_worst(), abs=1e-4)
+
+
+def test_release_settles_a_job_that_ended_without_results(env, tmp_path):
+    assert _submit(tmp_path, 5.0, meetings=[MEETINGS[1]]) == 0
+    job = _job(tmp_path)
+    env.state = "JOB_STATE_EXPIRED"
+    assert ab.run_collect(argparse.Namespace(job=job)) == 3
+    assert _release(job) == 0
+    assert ae.spent_on_disk(["vidB"]) == 0.0
+
+
+def test_a_crash_between_create_job_and_the_manifest_leaves_a_provisional_one(env, tmp_path, monkeypatch):
+    def crash(c, requests_file, *, model, display_name):
+        # the manifest already names every reservation before the job is created
+        manifest = json.loads(next(tmp_path.glob("2*.json")).read_text())
+        assert manifest["job_name"] is None and manifest["provisional"] is True
+        assert list(manifest["slices"]) == ["vidB:0"]
+        raise ConnectionError("process died")  # may have created the job: nothing is released
+
+    monkeypatch.setattr(bb, "create_job", crash)
+    with pytest.raises(ConnectionError):
+        _submit(tmp_path, 5.0, meetings=[MEETINGS[1]])
+    job = _job(tmp_path)
+    manifest = json.loads((tmp_path / f"{job}.json").read_text())
+    assert manifest["job_name"] is None
+    assert ae.spent_on_disk(["vidB"]) == pytest.approx(_worst(), abs=1e-4)
+    assert ab.run_collect(argparse.Namespace(job=job)) == 3  # no name to collect
+    assert _release(job) == 0  # after the operator checked the console
+    assert ae.spent_on_disk(["vidB"]) == 0.0
+    assert json.loads((tmp_path / f"{job}.json").read_text())["release_log"][0]["reason"] == "job name lost at submit"
+
+
+def test_a_created_job_fills_in_its_name_and_drops_provisional(env, tmp_path):
+    assert _submit(tmp_path, 5.0, meetings=[MEETINGS[1]]) == 0
+    manifest = json.loads(next(tmp_path.glob("2*.json")).read_text())
+    assert manifest["job_name"] == "batches/fake-1" and "provisional" not in manifest
+
+
+def test_release_is_a_cli_command():
+    with pytest.raises(SystemExit) as e:
+        ae.main(["release", "--help"])
+    assert e.value.code == 0
+
+
+def test_releasing_an_overrun_keeps_the_rate_block_when_input_was_over_too(env, tmp_path):
+    assert _submit(tmp_path, 5.0, meetings=[MEETINGS[1]]) == 0
+    job = _job(tmp_path)
+    env.results = _overrun_line("vidB:0", video=45).encode()  # over its input reservation and its output cap
+    assert ab.run_collect(argparse.Namespace(job=job)) == 5
+    assert ab.over_worst_case_jobs() == [job]
+    assert _release(job, "vidB:0") == 0
+    assert ab.output_overrun_jobs() == {}
+    assert ab.over_worst_case_jobs() == [job]  # the overrun is cleared, the too-low token rate is not
+    assert _submit(tmp_path, 5.0, meetings=[MEETINGS[0]]) == 5

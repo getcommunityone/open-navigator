@@ -16,10 +16,17 @@ from loguru import logger
 
 MASK = "***"
 
-# Query-string and form parameters that carry a credential.
+# Query-string and form parameters that carry a credential, or a looked-up street address (#244: a reader's address
+# is used for the lookup, never logged).
 _PARAM = re.compile(
-    r"(?i)((?:^|[?&\s\"'(])(?:key|api_key|apikey|api-key|access_token|refresh_token|token|client_secret|password)=)"
+    r"(?i)((?:^|[?&\s\"'(])(?:key|api_key|apikey|api-key|access_token|refresh_token|token|client_secret|password"
+    r"|address)=)"
     r"[^&\s\"'<>)]+"
+)
+# Query parameters that carry where a reader is (#2375): a ZIP code, a point or an address. AGENTS.md "Our users' data":
+# never log exact locations. Masked in the access log, where request URLs land.
+_LOCATION_PARAM = re.compile(
+    r"(?i)((?:^|[?&])(?:zip|zip_code|zipcode|postal_code|lat|lon|lng|latitude|longitude|address)=)[^&\s\"'<>)]+"
 )
 # "Authorization: Bearer abc", "x-api-key: abc", "Bearer abc".
 _HEADER = re.compile(r"(?i)\b((?:authorization|x-api-key|xi-api-key|api-key)\s*[:=]\s*(?:bearer\s+|token\s+)?)[^\s\"',;]+")
@@ -34,6 +41,11 @@ _SHAPES = (
 # Environment variables whose values are credentials, by name.
 _SECRET_ENV_NAME = re.compile(r"(?i)(?:_KEY|_KEY_\d+|_TOKEN|_SECRET|PASSWORD|_PASS)$")
 _MIN_ENV_SECRET_LEN = 12
+
+
+def redact_locations(text: str) -> str:
+    """``text`` with reader-location query parameters (``zip=``, ``lat=``, ``lon=``, ``address=`` …) replaced by ``***``."""
+    return _LOCATION_PARAM.sub(lambda m: m.group(1) + MASK, text) if text else text
 
 
 def env_secret_values(env: Mapping[str, str] | None = None) -> list[str]:
@@ -94,9 +106,11 @@ class RedactingLogFilter(logging.Filter):
 
     def filter(self, record: logging.LogRecord) -> bool:
         if isinstance(record.msg, str):
-            record.msg = redact_secrets(record.msg, known_values=[])
+            record.msg = redact_locations(redact_secrets(record.msg, known_values=[]))
         if isinstance(record.args, tuple):
-            record.args = tuple(redact_secrets(a, known_values=[]) if isinstance(a, str) else a for a in record.args)
+            record.args = tuple(
+                redact_locations(redact_secrets(a, known_values=[])) if isinstance(a, str) else a for a in record.args
+            )
         return True
 
 

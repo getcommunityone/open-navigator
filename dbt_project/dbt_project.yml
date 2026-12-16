@@ -16,6 +16,8 @@ profile: 'open_navigator'
 # marts on every run. Guarded: no-op until the partitioned parent is bootstrapped
 # (dbt run-operation bootstrap_event_people). See macros/event_extractions.sql.
 on-run-start:
+  # one build at a time on the local warehouse; stops before any model when the lock isn't held (#3751)
+  - "{{ require_build_guard() }}"
   # pg_trgm before any model builds: trigram indexes are declared in models' `indexes`
   # config, which dbt builds on the tmp table before the swap, ahead of any hook (#938).
   - "create extension if not exists pg_trgm"
@@ -71,13 +73,183 @@ clean-targets:         # directories to be removed by `dbt clean`
 
 models:
   open_navigator_dbt:
+    # #3697: cancel a query whose plan went wrong (60 min by default; a model raises it in its own pre_hook), and give
+    # every new table planner statistics before the next model reads it.
+    +pre-hook: "{{ build_time_limit() }}"
+    +post-hook:
+      - sql: "{{ ensure_table_statistics() }}"
+        transaction: false
+    # Models in models/bronze (#1825: only the protected tags below)
+    bronze:
+      # Protected after the 2026-11-30 bronze drop (#1825): their bronze inputs are lossy or partial, so the
+      # nightly selector nightly_safe (selectors.yml) never builds them. The list is the one in
+      # web_docs/docs/development/bronze-rebuild-plan-2026-11-30.md; a test keeps the two equal.
+      bronze_ballot_measures_nist: {+tags: [protected_after_drop]}
+      bronze_bills_from_ai: {+tags: [protected_after_drop]}
+      bronze_causes_from_ai: {+tags: [protected_after_drop]}
+      bronze_decisions_from_ai: {+tags: [protected_after_drop]}
+      bronze_event_youtube: {+tags: [protected_after_drop]}
+      bronze_financial_items_from_ai: {+tags: [protected_after_drop]}
+      bronze_jurisdiction_tpc: {+tags: [protected_after_drop]}
+      bronze_meetings_from_ai: {+tags: [protected_after_drop]}
+      bronze_organizations_from_ai: {+tags: [protected_after_drop]}
+      bronze_persons_from_ai: {+tags: [protected_after_drop]}
+      bronze_places_from_ai: {+tags: [protected_after_drop]}
+      bronze_public_participation_from_ai: {+tags: [protected_after_drop]}
+      bronze_topics_from_ai: {+tags: [protected_after_drop]}
+      bronze_uncontested_items_from_ai: {+tags: [protected_after_drop]}
     # Staging models - bronze data cleaning
     staging:
+      # Protected after the 2026-11-30 bronze drop (#1825): their bronze inputs are lossy or partial, so the
+      # nightly selector nightly_safe (selectors.yml) never builds them. The list is the one in
+      # web_docs/docs/development/bronze-rebuild-plan-2026-11-30.md; a test keeps the two equal.
+      stg_acs_property_tax: {+tags: [protected_after_drop]}
+      stg_aspep__employment: {+tags: [protected_after_drop]}
+      stg_aspep__unit: {+tags: [protected_after_drop]}
+      stg_bronze_event_youtube_transcript: {+tags: [protected_after_drop]}
+      stg_bronze_events_cdp: {+tags: [protected_after_drop]}
+      stg_bronze_meeting_speaker_intro: {+tags: [protected_after_drop]}
+      stg_bronze_persons_scraped: {+tags: [protected_after_drop]}
+      stg_bronze_platform_meeting: {+tags: [protected_after_drop]}
+      stg_bronze_platform_meeting_caption: {+tags: [protected_after_drop]}
+      stg_contributions__person: {+tags: [protected_after_drop]}
+      stg_data_commons__jurisdiction: {+tags: [protected_after_drop]}
+      stg_google_civic__election_record: {+tags: [protected_after_drop]}
+      stg_grants_gov__opportunity: {+tags: [protected_after_drop]}
+      stg_hifld__location: {+tags: [protected_after_drop]}
+      stg_hud_cdbg__activity: {+tags: [protected_after_drop]}
+      stg_irs__org: {+tags: [protected_after_drop]}
+      stg_jev__speaker_topic_stance: {+tags: [protected_after_drop]}
+      stg_jev__transcript_screen: {+tags: [protected_after_drop]}
+      stg_jev__transcript_topic_lean: {+tags: [protected_after_drop]}
+      stg_jev__video_meeting_kind: {+tags: [protected_after_drop]}
+      stg_jurisdiction_document: {+tags: [protected_after_drop]}
+      stg_jurisdiction_finance: {+tags: [protected_after_drop]}
+      stg_legistar__office_record: {+tags: [protected_after_drop]}
+      stg_locations__address: {+tags: [protected_after_drop]}
+      stg_locations__org: {+tags: [protected_after_drop]}
+      stg_nccs__org: {+tags: [protected_after_drop]}
+      stg_nccs__organization: {+tags: [protected_after_drop]}
+      stg_openstates__person: {+tags: [protected_after_drop]}
+      stg_org_events__website: {+tags: [protected_after_drop]}
+      stg_orgs_ai__org: {+tags: [protected_after_drop]}
+      stg_osf_ledb__person: {+tags: [protected_after_drop]}
+      stg_parcels__address: {+tags: [protected_after_drop]}
+      stg_parcels__org: {+tags: [protected_after_drop]}
+      stg_parcels__person: {+tags: [protected_after_drop]}
+      stg_persons_ai__person: {+tags: [protected_after_drop]}
+      stg_places__address: {+tags: [protected_after_drop]}
+      stg_platform_meeting__whisper_queue: {+tags: [protected_after_drop]}
+      stg_platform_meeting_documents: {+tags: [protected_after_drop]}
+      stg_scraped__official: {+tags: [protected_after_drop]}
+      stg_scraped_official__person: {+tags: [protected_after_drop]}
+      stg_usaspending__award: {+tags: [protected_after_drop]}
+      stg_wikidata__enrichment: {+tags: [protected_after_drop]}
+      stg_youtube__event: {+tags: [protected_after_drop]}
+      data_centers:
+        stg_data_center_facility_registry: {+tags: [protected_after_drop]}
+        stg_data_center_hearing_tracker_lead: {+tags: [protected_after_drop]}
+        stg_data_center_news_item: {+tags: [protected_after_drop]}
+        stg_data_center_public_record: {+tags: [protected_after_drop]}
+        stg_data_center_state_count: {+tags: [protected_after_drop]}
+        stg_job_claim_ai: {+tags: [protected_after_drop]}
+      llm_usage:
+        stg_llm__call: {+tags: [protected_after_drop]}
+        stg_llm__gpu_run: {+tags: [protected_after_drop]}
+      meetings:
+        stg_meeting_comment_segment: {+tags: [protected_after_drop]}
+      ordinances:
+        stg_ordinance_amendments: {+tags: [protected_after_drop]}
+        stg_ordinances: {+tags: [protected_after_drop]}
+      policy_questions:
+        stg_question_instance: {+tags: [protected_after_drop]}
       +materialized: view
       +schema: staging
       
     # Intermediate models - deduplication and matching  
     intermediate:
+      # Protected after the 2026-11-30 bronze drop (#1825): their bronze inputs are lossy or partial, so the
+      # nightly selector nightly_safe (selectors.yml) never builds them. The list is the one in
+      # web_docs/docs/development/bronze-rebuild-plan-2026-11-30.md; a test keeps the two equal.
+      int_990_officers__org_linked: {+tags: [protected_after_drop]}
+      int_addresses__clustered: {+tags: [protected_after_drop]}
+      int_addresses__unioned: {+tags: [protected_after_drop]}
+      int_aspep_unit__jurisdiction_match: {+tags: [protected_after_drop]}
+      int_bills__sponsor_person_linked: {+tags: [protected_after_drop]}
+      int_body_member__candidate: {+tags: [protected_after_drop]}
+      int_browse_entity_transcripts: {+tags: [protected_after_drop]}
+      int_business_mention__source: {+tags: [protected_after_drop]}
+      int_civic__item_signal_norms: {+tags: [protected_after_drop]}
+      int_civic__item_signals: {+tags: [protected_after_drop]}
+      int_data_center__public_comment: {+tags: [protected_after_drop]}
+      int_data_center_community_event__item: {+tags: [protected_after_drop]}
+      int_data_center_community_event__recording: {+tags: [protected_after_drop]}
+      int_data_center_facility_registry__site: {+tags: [protected_after_drop]}
+      int_data_center_hearing_lead: {+tags: [protected_after_drop]}
+      int_data_center_news_item__match: {+tags: [protected_after_drop]}
+      int_data_center_project__base: {+tags: [protected_after_drop]}
+      int_data_center_project__figure: {+tags: [protected_after_drop]}
+      int_data_center_project__jurisdiction: {+tags: [protected_after_drop]}
+      int_data_center_site__jurisdiction: {+tags: [protected_after_drop]}
+      int_decision_cause: {+tags: [protected_after_drop]}
+      int_decision_topic: {+tags: [protected_after_drop]}
+      int_event_decision__jurisdiction: {+tags: [protected_after_drop]}
+      int_event_youtube__jurisdiction_resolved: {+tags: [protected_after_drop]}
+      int_events_channels_enriched: {+tags: [protected_after_drop]}
+      int_events_channels_registry: {+tags: [protected_after_drop]}
+      int_events_civicsearch__localview_xref: {+tags: [protected_after_drop]}
+      int_events_localview: {+tags: [protected_after_drop]}
+      int_events_localview_enriched: {+tags: [protected_after_drop]}
+      int_events_union: {+tags: [protected_after_drop]}
+      int_google_civic__election_ids: {+tags: [protected_after_drop]}
+      int_hud_cdbg_grantee__jurisdiction_match: {+tags: [protected_after_drop]}
+      int_jurisdiction_homepage_youtube_channels: {+tags: [protected_after_drop]}
+      int_jurisdiction_websites: {+tags: [protected_after_drop]}
+      int_jurisdictions__datacommons_enriched: {+tags: [protected_after_drop]}
+      int_jurisdictions_clean: {+tags: [protected_after_drop]}
+      int_jurisdictions_linked: {+tags: [protected_after_drop]}
+      int_jurisdictions_scraped_discoveries: {+tags: [protected_after_drop]}
+      int_localview_channel_geography: {+tags: [protected_after_drop]}
+      int_localview_jurisdiction_geography: {+tags: [protected_after_drop]}
+      int_meeting_body__matched: {+tags: [protected_after_drop]}
+      int_meeting_cause: {+tags: [protected_after_drop]}
+      int_meeting_comment__flags: {+tags: [protected_after_drop]}
+      int_meeting_comment__stance_shape: {+tags: [protected_after_drop]}
+      int_meeting_comment__turns: {+tags: [protected_after_drop]}
+      int_meeting_speaker__heat: {+tags: [protected_after_drop]}
+      int_meeting_speaker__stance_shape: {+tags: [protected_after_drop]}
+      int_meeting_topic_civicsearch: {+tags: [protected_after_drop]}
+      int_nccs__current_orgs: {+tags: [protected_after_drop]}
+      int_nonprofits_combined: {+tags: [protected_after_drop]}
+      int_nonprofits_unified: {+tags: [protected_after_drop]}
+      int_nonprofits_with_county_fips: {+tags: [protected_after_drop]}
+      int_organizations__clustered: {+tags: [protected_after_drop]}
+      int_organizations__unioned: {+tags: [protected_after_drop]}
+      int_persons__clustered: {+tags: [protected_after_drop]}
+      int_persons__unioned: {+tags: [protected_after_drop]}
+      int_persons_scraped: {+tags: [protected_after_drop]}
+      int_preferred_event_analysis: {+tags: [protected_after_drop]}
+      int_topic_organization__named_in_meeting: {+tags: [protected_after_drop]}
+      int_topic_organization__rule_match: {+tags: [protected_after_drop]}
+      int_transcript_keyword_cause: {+tags: [protected_after_drop]}
+      int_transcript_keyword_topic: {+tags: [protected_after_drop]}
+      int_trending_causes_by_jurisdiction: {+tags: [protected_after_drop]}
+      int_usaspending_recipient__jurisdiction_match: {+tags: [protected_after_drop]}
+      int_wikidata__jurisdictions_enriched: {+tags: [protected_after_drop]}
+      int_youtube__attribution_override: {+tags: [protected_after_drop]}
+      int_youtube__events: {+tags: [protected_after_drop]}
+      policy_questions:
+        int_policy_question_rollup: {+tags: [protected_after_drop]}
+        int_question_transcript_link__evidence: {+tags: [protected_after_drop]}
+        int_question_transcript_link__match: {+tags: [protected_after_drop]}
+      trending_terms:
+        int_trending_term__candidate: {+tags: [protected_after_drop]}
+        int_trending_term__hot: {+tags: [protected_after_drop]}
+        int_trending_term__jurisdiction_year: {+tags: [protected_after_drop]}
+        int_trending_term__meeting: {+tags: [protected_after_drop]}
+        int_trending_term__name_lexicon: {+tags: [protected_after_drop]}
+        int_trending_term__official_name: {+tags: [protected_after_drop]}
+        int_trending_term__sample_term: {+tags: [protected_after_drop]}
       +materialized: table
       +schema: intermediate
       
@@ -87,6 +259,178 @@ models:
     # publish_public_serving (on-run-end) for ONLY the API-served relations.
     # generate_schema_name.sql is pass-through, so +schema: gold => literal `gold`.
     marts:
+      # Protected after the 2026-11-30 bronze drop (#1825): their bronze inputs are lossy or partial, so the
+      # nightly selector nightly_safe (selectors.yml) never builds them. The list is the one in
+      # web_docs/docs/development/bronze-rebuild-plan-2026-11-30.md; a test keeps the two equal.
+      area_concern: {+tags: [protected_after_drop]}
+      ballot_measures: {+tags: [protected_after_drop]}
+      bill_sponsorship: {+tags: [protected_after_drop]}
+      bills: {+tags: [protected_after_drop]}
+      body_membership: {+tags: [protected_after_drop]}
+      body_recent_speaker: {+tags: [protected_after_drop]}
+      browse_directory_summary: {+tags: [protected_after_drop]}
+      browse_entity_place_transcript_count: {+tags: [protected_after_drop]}
+      browse_entity_state_transcript_count: {+tags: [protected_after_drop]}
+      browse_transcript_count: {+tags: [protected_after_drop]}
+      business: {+tags: [protected_after_drop]}
+      business_mention: {+tags: [protected_after_drop]}
+      cdbg_activity: {+tags: [protected_after_drop]}
+      cdbg_activity_summary: {+tags: [protected_after_drop]}
+      cdbg_allocation: {+tags: [protected_after_drop]}
+      company_grant: {+tags: [protected_after_drop]}
+      contact_official: {+tags: [protected_after_drop]}
+      data_center_agenda_item: {+tags: [protected_after_drop]}
+      data_center_comment: {+tags: [protected_after_drop]}
+      data_center_comment_place: {+tags: [protected_after_drop]}
+      data_center_community_event: {+tags: [protected_after_drop]}
+      data_center_community_event_recording: {+tags: [protected_after_drop]}
+      data_center_community_event_source: {+tags: [protected_after_drop]}
+      data_center_decision: {+tags: [protected_after_drop]}
+      data_center_hearing: {+tags: [protected_after_drop]}
+      data_center_hearing_verified: {+tags: [protected_after_drop]}
+      data_center_meeting_lean: {+tags: [protected_after_drop]}
+      data_center_meeting_mention: {+tags: [protected_after_drop]}
+      data_center_meeting_position: {+tags: [protected_after_drop]}
+      data_center_project: {+tags: [protected_after_drop]}
+      data_center_project_company: {+tags: [protected_after_drop]}
+      data_center_project_figure: {+tags: [protected_after_drop]}
+      data_center_project_jurisdiction: {+tags: [protected_after_drop]}
+      data_center_project_mention: {+tags: [protected_after_drop]}
+      data_center_public_comment: {+tags: [protected_after_drop]}
+      data_center_public_record: {+tags: [protected_after_drop]}
+      data_center_site: {+tags: [protected_after_drop]}
+      data_center_site_source: {+tags: [protected_after_drop]}
+      data_center_site_timeline: {+tags: [protected_after_drop]}
+      decision_company_mention: {+tags: [protected_after_drop]}
+      decision_nearby_data_center_site: {+tags: [protected_after_drop]}
+      decision_place_label: {+tags: [protected_after_drop]}
+      decision_public_stance: {+tags: [protected_after_drop]}
+      decision_speakers: {+tags: [protected_after_drop]}
+      dim_candidate_contests: {+tags: [protected_after_drop]}
+      dim_election_divisions: {+tags: [protected_after_drop]}
+      dq_jurisdiction_mapping_summary: {+tags: [protected_after_drop]}
+      dq_jurisdiction_mapping_summary_by_acs_income_level: {+tags: [protected_after_drop]}
+      dq_jurisdiction_mapping_summary_by_acs_population_tier: {+tags: [protected_after_drop]}
+      dq_jurisdiction_mapping_summary_municipality_places: {+tags: [protected_after_drop]}
+      event: {+tags: [protected_after_drop]}
+      event_analysis_provenance: {+tags: [protected_after_drop]}
+      event_bill: {+tags: [protected_after_drop]}
+      event_decision: {+tags: [protected_after_drop]}
+      event_decision_place: {+tags: [protected_after_drop]}
+      event_document_lexicon: {+tags: [protected_after_drop]}
+      event_documents: {+tags: [protected_after_drop]}
+      event_financial_item: {+tags: [protected_after_drop]}
+      event_meeting: {+tags: [protected_after_drop]}
+      event_meeting_document: {+tags: [protected_after_drop]}
+      event_organization: {+tags: [protected_after_drop]}
+      event_person: {+tags: [protected_after_drop]}
+      event_place: {+tags: [protected_after_drop]}
+      event_place_geocoded: {+tags: [protected_after_drop]}
+      event_policy_bill: {+tags: [protected_after_drop]}
+      event_policy_decision: {+tags: [protected_after_drop]}
+      event_topic: {+tags: [protected_after_drop]}
+      event_uncontested_item: {+tags: [protected_after_drop]}
+      event_youtube_with_jurisdiction: {+tags: [protected_after_drop]}
+      events_channels_search: {+tags: [protected_after_drop]}
+      events_text_search: {+tags: [protected_after_drop]}
+      fct_ballot_measures_civic: {+tags: [protected_after_drop]}
+      fct_candidacies: {+tags: [protected_after_drop]}
+      fct_elections: {+tags: [protected_after_drop]}
+      federal_award: {+tags: [protected_after_drop]}
+      governing_body: {+tags: [protected_after_drop]}
+      grant: {+tags: [protected_after_drop]}
+      grant_opportunity: {+tags: [protected_after_drop]}
+      item_flags: {+tags: [protected_after_drop]}
+      item_interestingness: {+tags: [protected_after_drop]}
+      job_claim: {+tags: [protected_after_drop]}
+      jurisdiction_county_crosswalk: {+tags: [protected_after_drop]}
+      jurisdiction_document: {+tags: [protected_after_drop]}
+      jurisdiction_federal_funding: {+tags: [protected_after_drop]}
+      jurisdiction_finance: {+tags: [protected_after_drop]}
+      jurisdiction_finance_category: {+tags: [protected_after_drop]}
+      jurisdiction_mapping_analysis: {+tags: [protected_after_drop]}
+      jurisdiction_mapping_analysis_sources: {+tags: [protected_after_drop]}
+      jurisdiction_property_tax_rate: {+tags: [protected_after_drop]}
+      jurisdiction_public_payroll: {+tags: [protected_after_drop]}
+      jurisdiction_public_payroll_latest: {+tags: [protected_after_drop]}
+      jurisdiction_state_aggregate: {+tags: [protected_after_drop]}
+      jurisdictions: {+tags: [protected_after_drop]}
+      legislator: {+tags: [protected_after_drop]}
+      llm_usage_daily: {+tags: [protected_after_drop]}
+      mdm_address: {+tags: [protected_after_drop]}
+      mdm_bridge_address_county: {+tags: [protected_after_drop]}
+      mdm_bridge_address_xref: {+tags: [protected_after_drop]}
+      mdm_bridge_event_analysis: {+tags: [protected_after_drop]}
+      mdm_bridge_event_source: {+tags: [protected_after_drop]}
+      mdm_bridge_org_address: {+tags: [protected_after_drop]}
+      mdm_bridge_org_jurisdiction: {+tags: [protected_after_drop]}
+      mdm_bridge_person_address: {+tags: [protected_after_drop]}
+      mdm_bridge_person_jurisdiction: {+tags: [protected_after_drop]}
+      mdm_bridge_person_organization: {+tags: [protected_after_drop]}
+      mdm_organization: {+tags: [protected_after_drop]}
+      mdm_organization_data_center: {+tags: [protected_after_drop]}
+      mdm_organization_government: {+tags: [protected_after_drop]}
+      mdm_organization_nonprofit: {+tags: [protected_after_drop]}
+      mdm_organization_short_term_rental: {+tags: [protected_after_drop]}
+      mdm_person: {+tags: [protected_after_drop]}
+      mdm_person_source_link: {+tags: [protected_after_drop]}
+      meeting_bill_link: {+tags: [protected_after_drop]}
+      meeting_body: {+tags: [protected_after_drop]}
+      meeting_browse: {+tags: [protected_after_drop]}
+      meeting_cause_link: {+tags: [protected_after_drop]}
+      meeting_comment: {+tags: [protected_after_drop]}
+      meeting_passage_speaker: {+tags: [protected_after_drop]}
+      meeting_policy_question_jev: {+tags: [protected_after_drop]}
+      meeting_question_link: {+tags: [protected_after_drop]}
+      meeting_speaker_intro: {+tags: [protected_after_drop]}
+      meeting_speaker_position: {+tags: [protected_after_drop]}
+      meeting_speaker_topic_side: {+tags: [protected_after_drop]}
+      meeting_speaker_turn: {+tags: [protected_after_drop]}
+      meeting_topic_link: {+tags: [protected_after_drop]}
+      meeting_video_kind: {+tags: [protected_after_drop]}
+      nonprofit_sector_revenue: {+tags: [protected_after_drop]}
+      opioid_settlement_spending: {+tags: [protected_after_drop]}
+      ordinance_amendments: {+tags: [protected_after_drop]}
+      ordinances: {+tags: [protected_after_drop]}
+      organization_event: {+tags: [protected_after_drop]}
+      organization_nonprofit_compensation: {+tags: [protected_after_drop]}
+      organizations_nonprofits: {+tags: [protected_after_drop]}
+      pending_mdm_person: {+tags: [protected_after_drop]}
+      person_government: {+tags: [protected_after_drop]}
+      person_government_term: {+tags: [protected_after_drop]}
+      platform_meeting: {+tags: [protected_after_drop]}
+      policy_question: {+tags: [protected_after_drop]}
+      policy_question_trend: {+tags: [protected_after_drop]}
+      public_comment: {+tags: [protected_after_drop]}
+      question_instance: {+tags: [protected_after_drop]}
+      question_transcript_link: {+tags: [protected_after_drop]}
+      recent_transcribed_meeting: {+tags: [protected_after_drop]}
+      recorded_meeting_year: {+tags: [protected_after_drop]}
+      rpt_bill_map_aggregate: {+tags: [protected_after_drop]}
+      segmented_meeting: {+tags: [protected_after_drop]}
+      serving_grant: {+tags: [protected_after_drop]}
+      serving_mdm_bridge_org_jurisdiction: {+tags: [protected_after_drop]}
+      serving_mdm_organization: {+tags: [protected_after_drop]}
+      serving_mdm_organization_nonprofit: {+tags: [protected_after_drop]}
+      short_term_rental_company_mention: {+tags: [protected_after_drop]}
+      tag_organization: {+tags: [protected_after_drop]}
+      topic_company: {+tags: [protected_after_drop]}
+      topic_company_mention: {+tags: [protected_after_drop]}
+      topic_heat_year: {+tags: [protected_after_drop]}
+      topic_legislation_bill: {+tags: [protected_after_drop]}
+      topic_meeting_lean: {+tags: [protected_after_drop]}
+      topic_meeting_year: {+tags: [protected_after_drop]}
+      topic_money_and_talk: {+tags: [protected_after_drop]}
+      topic_organization: {+tags: [protected_after_drop]}
+      topic_organization_count: {+tags: [protected_after_drop]}
+      topic_organization_serving: {+tags: [protected_after_drop]}
+      topic_place_meeting: {+tags: [protected_after_drop]}
+      topic_place_ranking: {+tags: [protected_after_drop]}
+      topic_top_concern: {+tags: [protected_after_drop]}
+      topic_transcript_link: {+tags: [protected_after_drop]}
+      topic_upcoming: {+tags: [protected_after_drop]}
+      trending_term: {+tags: [protected_after_drop]}
+      trending_term_evidence: {+tags: [protected_after_drop]}
       +materialized: incremental
       +schema: gold
       # append_new_columns (not sync_all_columns): contracted incremental models
@@ -98,6 +442,10 @@ models:
 seeds:
   open_navigator_dbt:
     +schema: seeds
+    # #3697: small seeds never reach autovacuum's 50-row threshold, so analyze them here.
+    +post-hook:
+      - sql: "{{ ensure_table_statistics() }}"
+        transaction: false
     llm_model_price:
       # #2072: generated from prices.yaml by `python -m llm.usage.price_seed --write`.
       +column_types:

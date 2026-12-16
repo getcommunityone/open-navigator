@@ -337,3 +337,10 @@ def test_counties_give_each_county_its_count_centre_and_bounds(monkeypatch) -> N
     assert conn.calls[0][1] == ("AL",)
     assert _get_counties(monkeypatch, _Conn(missing=True), {"state": "AL"}).json()["available"] is False
     assert _get_counties(monkeypatch, _Conn(), {}).status_code == 422
+
+
+def test_the_response_names_its_street_level_zoom() -> None:
+    """#2413: the camera map reads the street-level zoom from the API instead of keeping its own copy."""
+    out = cp.build_clusters([], "AL", 5)
+    assert out.individual_zoom == cp.INDIVIDUAL_ZOOM == 17
+    assert cp.CameraClusters().individual_zoom == cp.INDIVIDUAL_ZOOM

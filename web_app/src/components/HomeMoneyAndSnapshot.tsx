@@ -28,6 +28,7 @@ import {
 import api from '../lib/api'
 import { fetchPolicyQuestions } from '../api/policyQuestions'
 import MoneyGameModal from './MoneyGameModal'
+import WhereTheMoneyGoes from './WhereTheMoneyGoes'
 
 const FONT = { fontFamily: "'DM Sans', sans-serif" } as const
 const SERIF = { fontFamily: "'Fraunces', serif" } as const
@@ -373,6 +374,13 @@ export function MoneyHook({
           </div>
         </div>
       </div>
+
+      {/* "Where the money goes" (#3470): the same real figures as a plain table, once a place is known. */}
+      {canPlay && stateCode && (
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pb-10 md:pb-14 -mt-4 md:-mt-8">
+          <WhereTheMoneyGoes stateCode={stateCode} city={city} county={county} requestedLabel={locationLabel} />
+        </div>
+      )}
 
       {/* The interactive money game — real /api/local-finance figures, scoped to
           the user's location. Only mounted/opened once a real state is known. */}

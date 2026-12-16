@@ -65,7 +65,7 @@ import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, List, Optional, Sequence
+from typing import Any, Callable, List, Optional, Sequence
 
 from dotenv import load_dotenv
 from loguru import logger
@@ -547,13 +547,90 @@ def load_policy_prompt(prompt_path: Path) -> str:
 
 
 def _prepare_part1_prompt(prompt_text: str) -> str:
-    """Part 1 uses YouTube via MEDIA CONTEXT — drop placeholder transcript block."""
+    """Part 1 prompt before a video's transcript is known (dry run, logging).
+
+    The real send fills the ``<transcript>`` slot with the warehouse captions (``part1_prompt_with_transcript``,
+    #626); this placeholder only says where they will go.
+    """
     return re.sub(
         r"<transcript>.*?</transcript>",
-        "Use the YouTube recording in MEDIA CONTEXT as the transcript source.",
+        "<transcript>\n(the meeting's warehouse transcript is inserted here for each video)\n</transcript>",
         prompt_text,
         flags=re.DOTALL | re.IGNORECASE,
     ).strip()
+
+
+# Browser paste is unreliable for very long text; captions past this are cut with a note (#626).
+BROWSER_TRANSCRIPT_MAX_CHARS = 40_000
+
+_TRANSCRIPT_SLOT_RE = re.compile(r"<transcript>.*?</transcript>", re.DOTALL | re.IGNORECASE)
+
+
+def _fmt_seconds(value: Any) -> str:
+    try:
+        total = max(0, int(float(value or 0)))
+    except (TypeError, ValueError):
+        total = 0
+    h, rem = divmod(total, 3600)
+    m, sec = divmod(rem, 60)
+    return f"{h:02d}:{m:02d}:{sec:02d}"
+
+
+def browser_transcript_block(
+    yt: Optional[dict[str, Any]], *, max_chars: int = BROWSER_TRANSCRIPT_MAX_CHARS
+) -> Optional[str]:
+    """The warehouse transcript as the text Part 1 reads (#626), or None when there is nothing usable.
+
+    ``yt`` is ``llm.gemini.transcript_db.fetch_db_transcript``'s dict. Timed segments become ``[HH:MM:SS] text``
+    lines; an untimed row falls back to its raw text. Longer than ``max_chars``, the text is cut at a line break
+    and the block says so, so the model knows the end of the meeting is missing.
+    """
+    if not yt:
+        return None
+    segments = [s for s in (yt.get("segments") or []) if str((s or {}).get("text") or "").strip()]
+    if segments:
+        body = "\n".join(f"[{_fmt_seconds(s.get('start'))}] {str(s.get('text')).strip()}" for s in segments)
+    else:
+        body = str(yt.get("raw_text") or "").strip()
+    if not body:
+        return None
+    note = ""
+    if max_chars > 0 and len(body) > max_chars:
+        cut = body.rfind("\n", 0, max_chars)
+        body = body[: cut if cut > 0 else max_chars].rstrip()
+        note = (
+            f"\n\n(Transcript cut at {max_chars:,} characters for the browser; the rest of the meeting is not shown. "
+            "Do not report items from the missing part.)"
+        )
+    kind = "auto-generated captions" if yt.get("is_auto_generated") else "captions"
+    source = str(yt.get("transcript_source") or "warehouse")
+    timing = f"{len(segments)} timed segments" if segments else "untimed text"
+    return (
+        "=== TRANSCRIPT SOURCE ===\n"
+        f"YouTube {kind} from the warehouse (bronze.bronze_event_youtube_transcript, {source}, {timing}). "
+        "No speaker labels: infer speakers only from what is said.\n\n"
+        f"=== TRANSCRIPT ===\n{body}{note}"
+    )
+
+
+def part1_prompt_with_transcript(prompt_text: str, transcript_block: str) -> str:
+    """Put ``transcript_block`` in the prompt's ``<transcript>`` slot, or append one when the prompt has none."""
+    block = f"<transcript>\n{transcript_block.strip()}\n</transcript>"
+    if _TRANSCRIPT_SLOT_RE.search(prompt_text):
+        return _TRANSCRIPT_SLOT_RE.sub(lambda _m: block, prompt_text, count=1).strip()
+    return f"{prompt_text.strip()}\n\n{block}"
+
+
+def load_browser_transcript(database_url: str, video_id: str) -> Optional[str]:
+    """Fetch one video's warehouse captions and render them for Part 1; None means skip the video."""
+    from llm.gemini.transcript_db import fetch_db_transcript
+
+    try:
+        yt = fetch_db_transcript(database_url, video_id)
+    except Exception as exc:  # noqa: BLE001 - a DB hiccup skips one video, not the batch
+        logger.warning("Transcript lookup failed for {}: {!r}", video_id, exc)
+        return None
+    return browser_transcript_block(yt)
 
 
 def _diagram_lines_to_mermaid(value: Any) -> str:
@@ -872,6 +949,7 @@ def build_user_message(
     media_source_id: str = "MS001",
     task_line: Optional[str] = None,
     jurisdiction_label: Any = _FROM_VIDEO,
+    transcript_in_prompt: bool = False,
 ) -> str:
     """Full Gemini user turn: policy instructions + MEDIA CONTEXT for one recording.
 
@@ -889,12 +967,26 @@ def build_user_message(
             "\n  (Opus audio on disk; use the YouTube URL below as the canonical recording if you cannot open the local file.)"
         )
 
+    if transcript_in_prompt:
+        # #626: Gemini often can't open a YouTube link; the warehouse transcript is the analysis source.
+        source_lines = (
+            "Analyze **one** governance meeting from the transcript in the `<transcript>` block below. "
+            "That transcript is the analysis source. The YouTube URL is metadata for `media_sources[]`: "
+            "do not try to watch it.\n"
+            "Set `meeting.input_modality` to `transcript_text`. Timestamps in `[HH:MM:SS]` are positions in the "
+            "recording; use them for `media_citation.timestamp_start`."
+        )
+        local_note = ""
+    else:
+        source_lines = (
+            "Analyze **one** governance meeting recording. Use the YouTube watch URL as the primary source.\n"
+            "Set `meeting.input_modality` to `video_recording` (or `audio_recording` if only audio is available)."
+        )
     media_block = f"""
 ---
 ## MEDIA CONTEXT (required for this analysis)
 
-Analyze **one** governance meeting recording. Use the YouTube watch URL as the primary source.
-Set `meeting.input_modality` to `video_recording` (or `audio_recording` if only audio is available).
+{source_lines}
 Populate `meeting.media_sources[]` from this block exactly — do not invent URLs.
 
 | Field | Value |
@@ -2541,6 +2633,35 @@ def _try_parse_json_from_response(text: str) -> Optional[Any]:
     return None
 
 
+def _youtube_only_prompt(prompt_text: str) -> str:
+    """The prompt with its transcript slot pointing at the YouTube recording (no warehouse transcript)."""
+    return _TRANSCRIPT_SLOT_RE.sub(
+        "Use the YouTube recording in MEDIA CONTEXT as the transcript source.", prompt_text
+    ).strip()
+
+
+def _prompts_for_video(
+    video: VideoRow,
+    *,
+    part1_prompt: str,
+    policy_prompt: str,
+    two_part: bool,
+    transcript_loader: Optional[Callable[[str], Optional[str]]],
+) -> "tuple[Optional[str], str, bool]":
+    """``(part 1 prompt, single-prompt text, transcript_in_prompt)`` for one video (#626).
+
+    A None part 1 prompt means the video has no usable transcript and is skipped.
+    """
+    if transcript_loader is None:
+        return _youtube_only_prompt(part1_prompt), policy_prompt, False
+    block = transcript_loader(video.video_id)
+    if not block:
+        return None, policy_prompt, True
+    if two_part:
+        return part1_prompt_with_transcript(part1_prompt, block), policy_prompt, True
+    return part1_prompt, part1_prompt_with_transcript(policy_prompt, block), True
+
+
 def run_video_batch(
     videos: List[VideoRow],
     policy_prompt: str,
@@ -2568,8 +2689,13 @@ def run_video_batch(
     part2_prompt: str = "",
     prompt_part1_path: Optional[Path] = None,
     prompt_part2_path: Optional[Path] = None,
+    transcript_loader: Optional[Callable[[str], Optional[str]]] = None,
 ) -> int:
-    """One browser session; loop URLs → prompt(s) → save response for each video."""
+    """One browser session; loop URLs → prompt(s) → save response for each video.
+
+    With ``transcript_loader`` (video_id → transcript block, #626), each prompt carries the meeting's warehouse
+    transcript and a video with none is skipped, not sent. Without it, the prompts point Gemini at the YouTube URL.
+    """
     from playwright.sync_api import sync_playwright
 
     saved = 0
@@ -2600,6 +2726,19 @@ def run_video_batch(
             for i, video in enumerate(videos, 1):
                 logger.info("=" * 72)
                 logger.info("[{}/{}] {}", i, len(videos), video.video_url)
+                video_part1, video_policy, in_prompt = _prompts_for_video(
+                    video,
+                    part1_prompt=part1_prompt,
+                    policy_prompt=policy_prompt,
+                    two_part=two_part,
+                    transcript_loader=transcript_loader,
+                )
+                if video_part1 is None:
+                    logger.warning(
+                        "Skipping {}: no usable warehouse transcript (caption backfill is a separate step)",
+                        video.video_id,
+                    )
+                    continue
                 if i > 1:
                     if new_tab_per_video:
                         logger.info("Opening new browser tab for next video …")
@@ -2621,9 +2760,10 @@ def run_video_batch(
                         if not prompt_part1_path or not prompt_part2_path:
                             raise RuntimeError("two_part mode requires prompt_part1_path and prompt_part2_path")
                         part1_message = build_user_message(
-                            part1_prompt,
+                            video_part1,
                             video,
                             media_source_id=f"MS{i:03d}",
+                            transcript_in_prompt=in_prompt,
                             task_line=(
                                 "Apply **Step 1** (part 1) instructions below. "
                                 "Output **only** the JSON object — no markdown summary. "
@@ -2689,9 +2829,10 @@ def run_video_batch(
                         )
                     else:
                         user_message = build_user_message(
-                            policy_prompt,
+                            video_policy,
                             video,
                             media_source_id=f"MS{i:03d}",
+                            transcript_in_prompt=in_prompt,
                             task_line=(
                                 "Apply the policy analysis instructions below. "
                                 "Document 1: debated votes in `decisions[]`, routine votes in "
@@ -3132,6 +3273,18 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--database-url", default=None)
     parser.add_argument("--limit", type=int, default=None)
     parser.add_argument("--video-id", default=None, help="Single YouTube video_id")
+    parser.add_argument(
+        "--newest",
+        type=int,
+        default=0,
+        metavar="N",
+        help="Drip mode: the N newest videos that have a warehouse transcript (implies --only-has-transcript)",
+    )
+    parser.add_argument(
+        "--only-has-transcript",
+        action="store_true",
+        help="Pick only videos the warehouse marks has_transcript (videos without one are skipped anyway)",
+    )
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument(
         "--output-dir",
@@ -3206,11 +3359,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     args = parser.parse_args(argv)
 
     db_url = _database_url(args.database_url)
+    newest = int(args.newest or 0)
     videos = fetch_videos(
         db_url,
         args.jurisdiction_id,
-        limit=args.limit,
+        limit=newest if newest > 0 else args.limit,
         video_id=args.video_id,
+        only_has_transcript=bool(args.only_has_transcript or newest > 0),
+        order_by="published_at" if newest > 0 else "last_updated",
     )
     if not videos:
         logger.error("No videos found for jurisdiction_id={}", args.jurisdiction_id)
@@ -3287,6 +3443,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             part2_prompt=part2_prompt,
             prompt_part1_path=part1_path,
             prompt_part2_path=part2_path,
+            transcript_loader=lambda vid: load_browser_transcript(db_url, vid),
         )
     else:
         prompt_path = args.prompt_file.resolve()
@@ -3310,6 +3467,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             gemini_model_override=args.gemini_model,
             select_model=args.select_model,
             save_raw_response=args.save_raw_response,
+            transcript_loader=lambda vid: load_browser_transcript(db_url, vid),
         )
     return 0
 

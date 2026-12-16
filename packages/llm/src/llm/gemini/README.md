@@ -152,10 +152,18 @@ It reads audio from the Databricks landing volume and writes `crawl/diarized/<ru
 
 **WhisperX on this machine** (`HF_TOKEN` + `requirements-transcript-diarize.txt`):
 
-Don't install that file into the main `.venv`, and don't pin NumPy 1 there. It pins `numpy<2`, and `pyarrow` 26
-refuses to import beside NumPy 1, so every parquet read in the main venv would fail (#1632; see "NumPy 2" in
-`web_docs/docs/development/python-packaging.md`). Use the Colab path above. A local recipe in a venv of its own is
-not written yet: #1742.
+Install it into a venv of its own, `.venv-diarize`, never the main `.venv`: WhisperX 3.8 and the `llm` package's
+`sentence-transformers` need incompatible `huggingface-hub` versions (#1742). Don't pin NumPy 1 anywhere: `pyarrow` 26
+refuses to import beside it (#1632). The full recipe and what was checked: "WhisperX venv" in
+`web_docs/docs/development/python-packaging.md`.
+
+```bash
+uv venv -p 3.11 .venv-diarize
+uv pip install --python .venv-diarize/bin/python -r requirements-transcript-diarize.txt
+uv pip install --python .venv-diarize/bin/python --no-deps -e packages/core-lib -e packages/llm
+```
+
+With WhisperX, run the commands below with `.venv-diarize/bin/python` instead of `.venv/bin/python`.
 
 Tuscaloosa meeting Opus is usually already under:
 

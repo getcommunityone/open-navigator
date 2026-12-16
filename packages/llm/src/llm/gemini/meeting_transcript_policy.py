@@ -223,6 +223,8 @@ from llm.gemini.transcript_cache_paths import (
 )
 from llm.gemini.transcript_fetch import fetch_youtube_transcript
 from llm.prompt_version import prompt_file_sha256
+from llm.tracing import meeting_trace, with_trace_id
+from llm.tracing import span as trace_span
 from llm.usage.calls import llm_call_context
 from llm.usage.gpu import gpu_run
 
@@ -1527,6 +1529,29 @@ def _run_part1_chunks(
     return json.dumps(merged, ensure_ascii=False), _sum_usage(usages), {"chunked": {"chunks": len(roots)}}
 
 
+# Usage rows for Part 1 carry stage "part1", so LLM_BUDGET_USD_PART1 is this step's own daily limit (#3031).
+BUDGET_STAGE = "part1"
+
+
+def budget_stop_reason(args: argparse.Namespace, *, check: Any = None) -> str | None:
+    """Why the next meeting's Part 1 call must not go out, or None when it fits the spending budget (#3031).
+
+    Asked before every meeting, so a run that reaches the day's or month's limit stops at the next meeting rather than
+    at the next jurisdiction. Spend is read from the usage logs, which each call appends as it finishes, so this run's
+    own calls count. No check when nothing is sent (``--transcript-only``). Gemini is left to its key pool, which picks
+    a free or paid key per call (``genai_text_client``); the analyze launcher's per-jurisdiction check still holds it.
+    """
+    if getattr(args, "transcript_only", False):
+        return None
+    model = (getattr(args, "model", None) or default_flash_lite_model()).strip()
+    if model.lower().startswith("gemini"):
+        return None
+    if check is None:
+        from llm.usage.budget import check_budget as check
+    decision = check(model=model, stage=BUDGET_STAGE)
+    return None if decision.allowed else decision.reason
+
+
 def process_one_video(
     video: VideoRow,
     args: argparse.Namespace,
@@ -1535,15 +1560,56 @@ def process_one_video(
     known: list[dict[str, str]],
     api_key: str,
 ) -> Path | None:
-    """Fetch transcript (and optional policy JSON) for one video. Returns analysis path if any."""
-    request = prepare_part1_request(
-        video,
-        args,
-        speaker_hints=speaker_hints,
-        known=known,
-        build_message=not args.transcript_only,
+    """Fetch transcript (and optional policy JSON) for one video. Returns analysis path if any.
+
+    #451: one MLflow trace per meeting (``llm.tracing``), with spans for the transcript load, the model call and the
+    save; its id goes into the meta file as ``mlflow_trace_id``. A no-op when tracing is off.
+    """
+    jev_gate = (
+        getattr(args, "skip_jev_below", None) is not None or getattr(args, "skip_jev_meeting_below", None) is not None
     )
+    with meeting_trace(
+        video.video_id.strip(),
+        stage="part1",
+        jurisdiction_id=video.jurisdiction_id,
+        transcript_only=bool(args.transcript_only),
+        jev_gate=jev_gate,
+        # The Jev screen runs before a video is picked: a video it skips never reaches here, so a traced video with
+        # the gate on was kept by it. With the gate off the screen wasn't used.
+        jev_decision="kept" if jev_gate else "not_screened",
+    ) as trace:
+        return _process_one_video_traced(
+            video, args, speaker_hints=speaker_hints, known=known, api_key=api_key, trace=trace
+        )
+
+
+def _process_one_video_traced(
+    video: VideoRow,
+    args: argparse.Namespace,
+    *,
+    speaker_hints: str,
+    known: list[dict[str, str]],
+    api_key: str,
+    trace: Any,
+) -> Path | None:
+    with trace_span("transcript_load", span_type="RETRIEVER") as load_span:
+        request = prepare_part1_request(
+            video,
+            args,
+            speaker_hints=speaker_hints,
+            known=known,
+            build_message=not args.transcript_only,
+        )
+        load_span.set(found=request is not None)
+        if request is not None:
+            load_span.set_text("transcript", getattr(request, "transcript_block", None))
+            load_span.set(
+                agenda_blocks=len(getattr(request, "agenda_blocks", None) or []),
+                state_code=getattr(request, "state_code", None),
+                caption_source=(getattr(request, "transcript_meta", None) or {}).get("source"),
+            )
     if request is None:
+        trace.set(outcome="no_transcript")
         return None
     video = request.video
     video_id = video.video_id.strip()
@@ -1567,16 +1633,33 @@ def process_one_video(
         transcript_meta["formatted_transcript"] = transcript_block
         path.write_text(json.dumps(transcript_meta, indent=2) + "\n", encoding="utf-8")
         logger.info("Wrote transcript {}", path)
+        trace.set(outcome="transcript_only")
         return path
 
     logger.info("Calling {} ({})", model, "AI Studio API")
-    with llm_call_context(stage="part1", video_id=video_id, jurisdiction_id=jurisdiction_id):
-        response_text, usage, chunk_meta = call_part1_maybe_chunked(request, args, api_key)
+    prompt_path = getattr(request, "prompt_path", None)
+    prompt_sha = prompt_file_sha256(prompt_path) if prompt_path else None
+    with trace_span(
+        "llm_call",
+        span_type="LLM",
+        model=model,
+        prompt_file=prompt_path.name if prompt_path else None,
+        prompt_sha256=prompt_sha,
+    ) as call_span:
+        call_span.set_text("user_message", getattr(request, "user_message", None))
+        with llm_call_context(stage="part1", video_id=video_id, jurisdiction_id=jurisdiction_id):
+            response_text, usage, chunk_meta = call_part1_maybe_chunked(request, args, api_key)
+        call_span.set(usage=usage, chunked=bool(chunk_meta))
+        call_span.set_text("response", response_text)
 
     save_kwargs: dict[str, Any] = {"usage": usage}
-    if chunk_meta:
-        save_kwargs["extra_meta"] = chunk_meta
-    analysis_path = save_part1_response(request, response_text, args, **save_kwargs)
+    extra_meta = with_trace_id(chunk_meta, trace.trace_id)
+    if extra_meta:
+        save_kwargs["extra_meta"] = extra_meta
+    with trace_span("parse_and_save", span_type="PARSER") as save_span:
+        analysis_path = save_part1_response(request, response_text, args, **save_kwargs)
+        save_span.set(saved=analysis_path is not None)
+    trace.set(outcome="analyzed", model=model, prompt_sha256=prompt_sha)
     if args.run_part_2 and analysis_path is not None:
         try:
             raw_analysis = json.loads(analysis_path.read_text(encoding="utf-8"))
@@ -1944,6 +2027,11 @@ def run_pipeline(args: argparse.Namespace) -> None:
             return
 
         for video in iter_videos_to_analyze(videos, args, jurisdiction_id, state_code):
+            stop = budget_stop_reason(args)
+            if stop:
+                # The launcher reads this line; the run ends cleanly (exit 0) with the meetings done so far.
+                logger.warning("STOP: budget: {} (before {})", stop, video.video_id)
+                return
             try:
                 process_one_video(
                     video, args, speaker_hints=speaker_hints, known=known, api_key=api_key
@@ -2014,6 +2102,10 @@ def run_pipeline(args: argparse.Namespace) -> None:
         print(f"  analysis file: {planned}")
         return
 
+    stop = budget_stop_reason(args)
+    if stop:
+        logger.warning("STOP: budget: {} (before {})", stop, video.video_id)
+        return
     process_one_video(
         video, args, speaker_hints=speaker_hints, known=known, api_key=api_key
     )

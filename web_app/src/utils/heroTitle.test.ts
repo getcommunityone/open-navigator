@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { captionText, heroCaption, heroTitleStyle, pickCaption } from './storyCaption'
 import type { StoryScope } from './dataStory'
@@ -16,5 +18,18 @@ describe('hero title at once (#2604)', () => {
   it('is the data title once the facts are loaded', () => {
     expect(heroCaption(false, picked, national)).toBe(picked)
     expect(heroTitleStyle(false)).toBeUndefined()
+  })
+})
+
+describe('the title has one size (#3763, owner: it "starts big and ugly and then snaps to a smaller" size)', () => {
+  const read = (f: string) => readFileSync(join(__dirname, '..', f), 'utf8')
+  it('has the same class whatever the words, so nothing changes when the facts arrive', () => {
+    for (const f of ['components/home/HomeTopicStoryCard.tsx', 'components/home/HomeDataStories.tsx', 'components/home/HomeCandidateTopicCard.tsx']) {
+      const classes = [...read(f).matchAll(/className=(\S*[^>]*?home-story-headline[^"`]*["`])/g)].map((m) => m[1])
+      expect(classes, f).toEqual(['"font-display home-story-headline"'])
+    }
+  })
+  it('no size rule depends on how long the title is', () => {
+    expect(read('pages/HomeV9.tsx')).not.toMatch(/home-story-headline\.[\w-]+/)
   })
 })

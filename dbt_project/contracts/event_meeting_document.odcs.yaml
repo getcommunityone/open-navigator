@@ -19,7 +19,7 @@ schema:
   name: event_meeting_document
   physicalName: public.event_meeting_document
   logicalType: object
-  description: 'public.event_meeting_document — scraped meeting AGENDA / MINUTES PDFs linked to the meeting they belong to (public.event_meeting), so the API can show document links on a decision / meeting. One row per document. Matched on jurisdiction (census geoid embedded in event_meeting.jurisdiction) + date + canonical body key. event_meeting_id is NULL for orphan documents and for meetings whose agenda/minutes is not yet published. Sources: the SuiteOne municipal-calendar crawl (source=''suiteone'') and the nationwide jurisdiction homepage crawl''s day-dated agenda/minutes PDFs for counties and municipalities in every state (source=''scraped_meetings'', #392), and Granicus / Legistar meetings (source=''legistar'' | ''granicus'', #536) whose content is the agenda / minutes text the platform serves.'
+  description: 'public.event_meeting_document — scraped meeting AGENDA / MINUTES PDFs linked to the meeting they belong to (public.event_meeting), so the API can show document links on a decision / meeting. One row per document. Matched on jurisdiction (census geoid embedded in event_meeting.jurisdiction) + date + canonical body key. event_meeting_id is NULL for orphan documents and for meetings whose agenda/minutes is not yet published. Sources: the SuiteOne municipal-calendar crawl (source=''suiteone'') and the nationwide jurisdiction homepage crawl''s day-dated agenda/minutes PDFs for counties, municipalities, and school districts in every state (source=''scraped_meetings'', #392, #400), and Granicus / Legistar meetings (source=''legistar'' | ''granicus'', #536) whose content is the agenda / minutes text the platform serves.'
   dataGranularityDescription: One row per document.
   properties:
   - id: event_meeting_document_id
@@ -56,6 +56,28 @@ schema:
     physicalType: text
     description: Canonical jurisdiction id (e.g. 'tuscaloosa_0177256').
     required: true
+  - id: jurisdiction_type
+    name: jurisdiction_type
+    logicalType: string
+    physicalType: text
+    description: Government type — 'county', 'municipality', or 'school_district' (#400).
+    required: true
+    quality:
+    - type: library
+      metric: nullValues
+      mustBe: 0
+      dimension: completeness
+      severity: error
+    - type: library
+      metric: invalidValues
+      arguments:
+        validValues:
+        - county
+        - municipality
+        - school_district
+      mustBe: 0
+      dimension: conformity
+      severity: error
   - id: census_geoid
     name: census_geoid
     logicalType: string
@@ -88,7 +110,7 @@ schema:
     name: doc_date
     logicalType: date
     physicalType: date
-    description: Meeting date the document is for (real DATE).
+    description: Meeting date the document is for (real DATE). Null when unknown, or when the source's date is more than a year ahead or is on minutes dated after today (#4041).
   - id: body_name
     name: body_name
     logicalType: string
@@ -118,7 +140,7 @@ schema:
     name: source
     logicalType: string
     physicalType: text
-    description: 'Scrape source — ''suiteone'' (SuiteOne portal listing), ''scraped_meetings'' (nationwide homepage crawl), or ''legistar'' / ''granicus'' (meeting platforms, #536).'
+    description: 'Scrape source — ''suiteone'' (SuiteOne portal listing), ''scraped_meetings'' (nationwide homepage crawl), or the meeting platform''s name (''legistar'', ''granicus'', ..., #536, the same list as stg_platform_meetings).'
     required: true
     quality:
     - type: library
@@ -131,7 +153,15 @@ schema:
         - granicus
         - civicclerk
         - civicplus_agenda_center
+        - escribe
         - swagit
+        - civicweb
+        - iqm2
+        - primegov
+        - novusagenda
+        - municode_meetings
+        - cablecast
+        - vimeo
       mustBe: 0
       dimension: conformity
       severity: error

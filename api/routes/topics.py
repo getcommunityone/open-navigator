@@ -48,7 +48,7 @@ from api.routes.jurisdiction_match import fetch_matched_places, jurisdiction_mat
 from api.routes.search_postgres import get_db_pool
 from api.student_events import not_student_event
 from api.topic_readings import NeutralMode, TopicSide
-from api.topic_registry import resolve_slug, topic_status
+from api.topic_registry import TOPIC_GROUPS, resolve_slug, topic_status
 
 router = APIRouter(prefix="/api/topics", tags=["topics"])
 tracer = trace.get_tracer(__name__)
@@ -71,6 +71,9 @@ class TopicSummary(BaseModel):
     # include_inactive=true adds merged and retired themes and inactive curated topics, with merged_into = the curated slug a merged theme maps to.
     status: Literal["active", "merged", "retired", "inactive"] = "active"
     merged_into: Optional[str] = None
+    # Topic groups the topic sits in (#3131, seeds topic_group / topic_group_member), in group order; a topic can be in
+    # several (public libraries: entertainment and education). Empty when it is in none.
+    groups: List[str] = []
 
 
 # Sorted by transcript occurrences (most-discussed first) so the browse flyout's
@@ -205,6 +208,7 @@ async def list_topics(
                 meeting_count=r["meeting_count"],
                 status=topic_status(r["topic_id"]).status,
                 merged_into=topic_status(r["topic_id"]).merged_into,
+                groups=list(TOPIC_GROUPS.get(r["query_id"] or "", [])),
             )
             for r in rows
         ]
@@ -508,11 +512,16 @@ _LEAN_V1_CTE = """    lean AS (
 
 def _lean_v4_cte(side: TopicSide, proposition: str) -> str:
     """The meeting's stance for ``side`` from the v4 readings (#2016, api/topic_readings.py) in place of the
-    topic_meeting_lean CTE. No five-position reading and no vote there, so those stay NULL."""
-    return f"""    {readings.v4_stance_ctes(side, readings.proposition_literal(proposition))},
+    topic_meeting_lean CTE. No five-position reading and no vote there, so those stay NULL.
+
+    #2625: push ``r.video_id IN (SELECT video_id FROM scoped)`` into ``v4_axis`` so single-place
+    lookups use the ``proposition_meeting_reading(video_id)`` index instead of aggregating every
+    meeting nationwide before filtering.
+    """
+    return f"""    {readings.v4_stance_ctes(side, readings.proposition_literal(proposition), extra_where="AND r.video_id IN (SELECT video_id FROM scoped)")},
     lean AS (
         SELECT s.video_id, s.stance AS public_stance, NULL::text AS public_position, NULL::text AS vote
-        FROM v4_stance s WHERE s.video_id IN (SELECT video_id FROM scoped)
+        FROM v4_stance s
     ),
 """
 

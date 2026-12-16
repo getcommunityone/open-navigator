@@ -86,6 +86,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent))
 import pandas as pd
 import psycopg2
 from psycopg2.extras import execute_batch, RealDictCursor
+from core_lib.http import USER_AGENT
 from loguru import logger
 from dotenv import load_dotenv
 from youtube_transcript_api import YouTubeTranscriptApi
@@ -114,6 +115,7 @@ from scrapers.discovery.channel_government_mismatch import (  # noqa: E402
     title_names_jurisdiction,
 )
 from scrapers.youtube.pattern_match_gate import PATTERN_MATCH_UNVERIFIED_METHOD  # noqa: E402
+from scrapers.youtube import catalog_channels  # noqa: E402
 from llm.gemini.transcript_cache_paths import resolve_meeting_event_date
 
 # Pilot priority states. Must equal DEFAULT_PRIORITY_STATES in
@@ -872,10 +874,7 @@ class YouTubeEventsLoader:
             return None
 
         headers = {
-            "User-Agent": (
-                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-            ),
+            "User-Agent": USER_AGENT,
             "Accept-Language": "en-US,en;q=0.9",
         }
         cookie_header = self._youtube_cookie_header()
@@ -1371,26 +1370,78 @@ class YouTubeEventsLoader:
         *,
         channel_source: str = "auto",
     ) -> List[Dict]:
-        """Get jurisdictions that have YouTube channels.
+        """Get jurisdictions that have YouTube channels (sources: ``scrapers.youtube.catalog_channels``, #2749).
 
-        ``channel_source=counties-scraped``: ``bronze.bronze_jurisdictions_counties_scraped``.
-        ``channel_source=municipalities-scraped``: ``bronze.bronze_jurisdictions_municipalities_scraped``.
-        Otherwise: golden ``intermediate.int_events_channels``, then ``int_events_channels_registry``,
-        then ``bronze.bronze_event_youtube``.
+        ``counties-scraped`` / ``municipalities-scraped``: the scraped tables; for one place with no channel there,
+        its stored channels instead. ``stored``: channels on the place's stored videos (not gated, not shared by
+        several places). ``auto``: the union of ``intermediate.int_events_channels``, the channel registry and the
+        stored channels.
         """
-        if channel_source == "counties-scraped":
-            return self.get_jurisdictions_from_counties_scraped(
-                states_filter, jurisdiction_id=jurisdiction_id
-            )
-        if channel_source == "municipalities-scraped":
-            return self.get_jurisdictions_from_municipalities_scraped(
-                states_filter, jurisdiction_id=jurisdiction_id
-            )
+        if channel_source in ("counties-scraped", "municipalities-scraped"):
+            if channel_source == "counties-scraped":
+                rows = self.get_jurisdictions_from_counties_scraped(states_filter, jurisdiction_id=jurisdiction_id)
+            else:
+                rows = self.get_jurisdictions_from_municipalities_scraped(states_filter, jurisdiction_id=jurisdiction_id)
+            if rows or not jurisdiction_id:
+                return rows
+            # The same union as `auto`, so a place the run's pre-filter counted as having a channel finds it here.
+            fallback = self._union_channel_rows(states_filter, jurisdiction_id)
+            if fallback:
+                logger.info(
+                    "No channel for {} on the {} table; using {} channel(s) from the verified, registry and stored "
+                    "sources (#2749)",
+                    jurisdiction_id, channel_source, fallback[0]["youtube_channel_count"],
+                )
+            else:
+                logger.warning("No channel for {} from the {} table or any other source", jurisdiction_id, channel_source)
+            return fallback
+        if channel_source == "stored":
+            rows = self._stored_channel_rows(states_filter, jurisdiction_id)
+            logger.info("Found {} jurisdictions with YouTube channels (source=stored videos)", len(rows))
+            return rows
 
+        return self._union_channel_rows(states_filter, jurisdiction_id)
+
+    def _union_channel_rows(self, states_filter: Optional[List[str]], jurisdiction_id: Optional[str]) -> List[Dict]:
+        """``auto``: verified, registry and stored channels, merged per place (#2749)."""
+        verified = self._verified_channel_rows(states_filter, jurisdiction_id)
         cursor = self.conn.cursor(cursor_factory=RealDictCursor)
-        
         try:
-            # Preferred source: golden verified county/municipality channels.
+            registry = catalog_channels.registry_channel_rows(cursor, states_filter, jurisdiction_id)
+        except Exception:  # noqa: BLE001 - a missing or stale registry must not stop the catalog
+            self.conn.rollback()
+            logger.exception("Channel registry unavailable")
+            registry = []
+        finally:
+            cursor.close()
+        stored = self._stored_channel_rows(states_filter, jurisdiction_id)
+        merged = catalog_channels.merge_channel_rows(verified, registry, stored)
+        logger.info(
+            "Found {} jurisdictions with YouTube channels ({} verified, {} registry, {} stored)",
+            len(merged), len(verified), len(registry), len(stored),
+        )
+        return merged
+
+    def _stored_channel_rows(self, states_filter: Optional[List[str]], jurisdiction_id: Optional[str]) -> List[Dict]:
+        cursor = self.conn.cursor(cursor_factory=RealDictCursor)
+        try:
+            # The excluded set is one scan of the video table: computed once per loader, not per place.
+            if getattr(self, "_excluded_channel_ids", None) is None:
+                self._excluded_channel_ids = catalog_channels.excluded_channel_ids(cursor)
+            return catalog_channels.stored_channel_rows(
+                cursor, states_filter, jurisdiction_id, excluded=self._excluded_channel_ids
+            )
+        except Exception:  # noqa: BLE001
+            self.conn.rollback()
+            logger.exception("Stored channels unavailable")
+            return []
+        finally:
+            cursor.close()
+
+    def _verified_channel_rows(self, states_filter: Optional[List[str]], jurisdiction_id: Optional[str]) -> List[Dict]:
+        """Golden verified county/municipality channels (``intermediate.int_events_channels``)."""
+        cursor = self.conn.cursor(cursor_factory=RealDictCursor)
+        try:
             query_int = """
                 SELECT
                     j.jurisdiction_id,
@@ -1431,59 +1482,14 @@ class YouTubeEventsLoader:
             """
 
             cursor.execute(query_int, params_int)
-            jurisdictions = cursor.fetchall()
-            if jurisdictions:
-                logger.info(
-                    f"Found {len(jurisdictions)} jurisdictions with YouTube channels (source=intermediate.int_events_channels)"
-                )
-                return jurisdictions
-            logger.warning("No channel mappings in intermediate.int_events_channels; falling back to bronze.bronze_event_youtube")
+            return [dict(r) for r in cursor.fetchall()]
+        except Exception as exc:  # noqa: BLE001
+            self.conn.rollback()
+            logger.warning("Verified channel source unavailable: {}", exc)
+            return []
+        finally:
+            cursor.close()
 
-        except Exception as exc:
-            logger.warning(f"Intermediate channel source unavailable, falling back to bronze: {exc}")
-
-        # Fallback source: existing bronze video rows.
-        query = """
-            SELECT
-                COALESCE(jurisdiction_id, 'unknown') as jurisdiction_id,
-                jurisdiction_name,
-                state_code,
-                state,
-                jurisdiction_type,
-                jsonb_agg(
-                    DISTINCT jsonb_build_object(
-                        'channel_id', channel_id,
-                        'channel_url', channel_url,
-                        'channel_title', jurisdiction_name
-                    )
-                ) as youtube_channels,
-                COUNT(DISTINCT channel_id) as youtube_channel_count
-            FROM bronze.bronze_event_youtube
-            WHERE channel_id IS NOT NULL
-              AND jurisdiction_name IS NOT NULL
-        """
-
-        params = []
-        if states_filter:
-            query += " AND state_code = ANY(%s)"
-            params.append(states_filter)
-        if jurisdiction_id:
-            query += " AND jurisdiction_id = %s"
-            params.append(jurisdiction_id.strip())
-
-        query += """
-            GROUP BY jurisdiction_id, jurisdiction_name, state_code, state, jurisdiction_type
-            HAVING COUNT(DISTINCT channel_id) > 0
-            ORDER BY youtube_channel_count DESC, jurisdiction_name
-        """
-
-        cursor.execute(query, params)
-        jurisdictions = cursor.fetchall()
-        cursor.close()
-
-        logger.info(f"Found {len(jurisdictions)} jurisdictions with YouTube channels (source=bronze.bronze_event_youtube)")
-        return jurisdictions
-    
     def is_channel_flagged(self, channel_id: str) -> tuple[bool, str]:
         """Check if channel is flagged as junk in bronze.bronze_events_channels."""
         cursor = self.conn.cursor()
@@ -2055,10 +2061,7 @@ class YouTubeEventsLoader:
             "no_warnings": True,
             "logger": self._ytdlp_quiet_logger(),
             "extractor_args": {"youtube": {"player_client": clients}},
-            "user_agent": (
-                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-                "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-            ),
+            "http_headers": {"User-Agent": USER_AGENT},
             "referer": "https://www.youtube.com/",
         }
         if relaxed:
@@ -2967,18 +2970,19 @@ class YouTubeEventsLoader:
             cursor.close()
     
     def get_most_recent_video_date(self, jurisdiction_id: str, channel_id: str) -> Optional[datetime]:
-        """Get the most recent video insertion timestamp for a specific channel within a jurisdiction.
-        
-        Uses last_updated timestamp instead of event_date since event_date may be NULL
-        for videos without proper date parsing.
+        """Newest ``published_at`` stored for this channel, the incremental fetch cursor (#2682).
+
+        ``last_updated`` is when the row was written. A refresh rewrites it, so using it as
+        ``published_after`` skips uploads that went up after the newest video we already
+        have and before that rewrite. ``event_date`` can be null; ``published_at`` is the
+        upload time the catalog stored.
         """
         cursor = self.conn.cursor()
         
         try:
-            # Get the most recent last_updated timestamp for this specific channel
             cursor.execute("""
-                SELECT MAX(last_updated) 
-                FROM bronze.bronze_event_youtube 
+                SELECT MAX(published_at)
+                FROM bronze.bronze_event_youtube
                 WHERE jurisdiction_id = %s
                 AND channel_id = %s
                 AND datasource = 'youtube'
@@ -2987,9 +2991,8 @@ class YouTubeEventsLoader:
             
             result = cursor.fetchone()
             if result and result[0]:
-                # last_updated is already a datetime, just make it timezone-aware
+                # published_at may be naive; YouTube's upload time is UTC.
                 if result[0].tzinfo is None:
-                    # If naive, assume UTC
                     return result[0].replace(tzinfo=timezone.utc)
                 else:
                     return result[0]
@@ -3069,12 +3072,12 @@ class YouTubeEventsLoader:
             
             logger.info(f"  Fetching videos from: {channel_title} ({channel_id})")
             
-            # Get most recent video insertion timestamp for THIS SPECIFIC CHANNEL
+            # Newest upload we already stored. Not last_updated: a refresh rewrites that (#2682).
             most_recent_date = None
             if not self.force_full_fetch:
                 most_recent_date = self.get_most_recent_video_date(jurisdiction_id, channel_id)
                 if most_recent_date:
-                    logger.info(f"    Last video added to database: {most_recent_date.strftime('%Y-%m-%d %H:%M:%S')}")
+                    logger.info(f"    Newest stored publish time: {most_recent_date.strftime('%Y-%m-%d %H:%M:%S')}")
             
             try:
                 # Determine published_after date (use most recent date for incremental fetching)
@@ -3083,9 +3086,7 @@ class YouTubeEventsLoader:
                     published_after = datetime.now(timezone.utc) - timedelta(days=self.days_lookback)
                     logger.info(f"    Filtering videos from last {self.days_lookback} days")
                 elif most_recent_date:
-                    # Incremental: only fetch videos newer than what we have for this channel
-                    # Note: This compares insertion timestamp with video publish date
-                    # Videos published before last insertion are likely already in DB
+                    # Incremental: videos published after the newest upload already stored (#2682).
                     published_after = most_recent_date
                     logger.info(f"    Incremental: fetching videos published after {most_recent_date.strftime('%Y-%m-%d')}")
                     logger.info(f"    Incremental: fetching videos newer than {most_recent_date.date()}")
@@ -3502,11 +3503,14 @@ def main():
     )
     parser.add_argument(
         '--channel-source',
-        choices=('auto', 'counties-scraped', 'municipalities-scraped'),
+        choices=('auto', 'counties-scraped', 'municipalities-scraped', 'stored'),
         default='counties-scraped',
         help=(
             'Channel list source (default: counties-scraped). '
-            'municipalities-scraped = bronze_jurisdictions_municipalities_scraped'
+            'municipalities-scraped = bronze_jurisdictions_municipalities_scraped; '
+            'stored = channels on the place\'s stored videos (bronze_event_youtube, not gated or shared); '
+            'auto = union of verified, registry and stored (#2749). A single place (--jurisdiction-id) with no '
+            'channel on its scraped table falls back to its stored channels.'
         ),
     )
     parser.add_argument(

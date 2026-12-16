@@ -62,9 +62,11 @@ CREATE TABLE IF NOT EXISTS {TURN_TABLE} (
     speaker_name    text,
     start_seconds   integer     NOT NULL,
     turn_text       text,
+    speaker_meeting_label text,
     loaded_at       timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (video_id, transcript_id, turn_id)
-)
+);
+ALTER TABLE {TURN_TABLE} ADD COLUMN IF NOT EXISTS speaker_meeting_label text
 """
 
 REPORT_COLS = (
@@ -88,6 +90,7 @@ TURN_COLS = (
     "speaker_name",
     "start_seconds",
     "turn_text",
+    "speaker_meeting_label",
 )
 
 
@@ -128,12 +131,25 @@ def report_row(path: Path, report: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def meeting_labels(transcript_text: str) -> dict[str, str]:
+    """Slice label → meeting-wide label for one transcript (#3396), by names heard and roles, never voice.
+
+    Worked out from the transcript's own text, not read from ``<stem>.speakers.json``: Pass 2 reads the caption-timed
+    copy (``<stem>-snapped.txt``) while that file sits beside the original, and older transcripts have none.
+    """
+    from llm.gemini.speaker_stitch import stitch_lines
+
+    return stitch_lines(transcript_text.splitlines())
+
+
 def turn_rows(video_id: str, transcript_file: Path) -> list[dict[str, Any]]:
     """The turns of one stored transcript, numbered exactly as Pass 2 numbered them."""
     from llm.claude.meeting_pass2 import number_turns
     from llm.gemini.audio_extract import parse_turns
 
-    turns = number_turns(parse_turns(transcript_file.read_text(encoding="utf-8")))
+    text = transcript_file.read_text(encoding="utf-8")
+    turns = number_turns(parse_turns(text))
+    labels = meeting_labels(text)
     return [
         {
             "video_id": video_id,
@@ -145,6 +161,7 @@ def turn_rows(video_id: str, transcript_file: Path) -> list[dict[str, Any]]:
             "speaker_name": None if t.name in ("", "-") else t.name,
             "start_seconds": t.t0_sec,
             "turn_text": t.text,
+            "speaker_meeting_label": labels.get(t.speaker) if t.speaker else None,
         }
         for t in turns
     ]

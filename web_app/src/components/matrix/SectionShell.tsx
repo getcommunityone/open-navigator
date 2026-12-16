@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react'
-import { SectionContext, useInViewOnce } from './hooks'
+import { SectionContext, useInViewLive, useInViewOnce } from './hooks'
 import TitleBlock from './TitleBlock'
 import ScreenPager from './ScreenPager'
 import { CHAPTERS, SECTION_EYEBROW } from '../../utils/matrixStory'
@@ -71,6 +71,8 @@ interface Props {
 export default function SectionShell({ ctx, id, headline, lead, text, controls, caption, table, wide, children }: Props) {
   const ref = useRef<HTMLElement>(null)
   const seen = useInViewOnce(ref)
+  // #920: the screen fades in as it arrives and out as it leaves, and its figure's entrance replays when the reader returns.
+  const { live, away } = useInViewLive(ref)
   const [el, setEl] = useState<HTMLElement | null>(null)
   const name = SECTIONS.find((s) => s.id === id)?.name ?? id
   const opens = CHAPTERS.some((c) => c.sections[0] === id)
@@ -84,7 +86,7 @@ export default function SectionShell({ ctx, id, headline, lead, text, controls, 
         holder.current = n
         if (n !== el) setEl(n)
       }}
-      className={`folio-section${seen ? ' is-in' : ''}${wide ? ' folio-section-wide' : ''}${opens ? ' has-opener' : ''}`}
+      className={`folio-section${seen ? ' is-in' : ''}${live ? ' is-live' : ''}${away ? ' is-away' : ''}${wide ? ' folio-section-wide' : ''}${opens ? ' has-opener' : ''}`}
       aria-labelledby={`${id}-h`}
       data-section={id}
     >
@@ -101,7 +103,7 @@ export default function SectionShell({ ctx, id, headline, lead, text, controls, 
         <div className="folio-spread-fig">
           {controls && <div className="folio-controls">{controls}</div>}
           <SectionContext.Provider value={{ seen, el }}>
-            <div className={`folio-figure${seen ? '' : ' folio-prime'}`}>{children}</div>
+            <div className={`folio-figure${seen && !away ? '' : ' folio-prime'}`}>{children}</div>
           </SectionContext.Provider>
           <p className="folio-fig">{caption}</p>
           {table && (

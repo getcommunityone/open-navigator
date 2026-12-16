@@ -152,3 +152,43 @@ selectors:
           value: topic_legislation_category
         - method: fqn
           value: topic_legislation_bill
+
+  # ---------------------------------------------------------------------------
+  # nightly_safe (#1825) — the nightly rebuild's selection (/nightly-crawl step 4:
+  # the ancestors of seven end models) with every model tagged
+  # protected_after_drop left out. Since the 2026-11-30 bronze drop those models'
+  # bronze inputs are lossy or partial, so rebuilding them can empty or shrink
+  # gold tables that are correct now (bronze-rebuild-plan-2026-11-30.md).
+  #   dbt build --selector nightly_safe
+  # Check what it reaches first: python -m hosting.nightly_guard check-selection.
+  # ---------------------------------------------------------------------------
+  - name: nightly_safe
+    description: >
+      The nightly rebuild's selection (+meeting_browse +event_decision +event_meeting_document +job_claim
+      +data_center_site +data_center_agenda_item +area_concern) minus every model tagged protected_after_drop (#1825).
+    definition:
+      union:
+        - method: fqn
+          value: meeting_browse
+          parents: true
+        - method: fqn
+          value: event_decision
+          parents: true
+        - method: fqn
+          value: event_meeting_document
+          parents: true
+        - method: fqn
+          value: job_claim
+          parents: true
+        - method: fqn
+          value: data_center_site
+          parents: true
+        - method: fqn
+          value: data_center_agenda_item
+          parents: true
+        - method: fqn
+          value: area_concern
+          parents: true
+        - exclude:
+            - method: tag
+              value: protected_after_drop

@@ -49,8 +49,9 @@ def test_get_script_resident_role_matches_contact_script():
 
 def test_family_member_guide_quotes_samhsa_and_lists_helplines():
     out = a.get_script("family_member")
-    assert out["channel"] == "conversation" and len(out["guidance"]["steps"]) == 8  # SAMHSA's 5 + Crisis Text Line's 3 (#2530)
+    assert out["channel"] == "conversation" and len(out["guidance"]["steps"]) == 9  # SAMHSA's 5 + Crisis Text Line's 3 (#2530) + getting there (#2565)
     assert len([st for st in out["guidance"]["steps"] if not st.get("source")]) == 5
+    assert [st["step"] for st in out["guidance"]["steps"] if st.get("source") == "Open Navigator"] == ["Plan how to get there"]
     assert out["guidance"]["what_to_say"][0] == "I've been worried about you. Can we talk? If not, who are you comfortable talking to?"
     assert len(out["guidance"]["what_to_say"]) == 4
     phones = {h["name"]: h["phone"] for h in out["helplines"]}
@@ -131,7 +132,7 @@ def test_docs_page_is_generated_from_the_code():
 ])
 def test_outside_resource_roles_cite_and_link_their_sources(role, urls):
     out = a.get_script(role)
-    assert out["scripts_version"] == s.SCRIPTS_VERSION == "1.4.0"
+    assert out["scripts_version"] == s.SCRIPTS_VERSION == "1.5.0"
     assert {x["url"] for x in out["guidance"]["learn_more"]} == urls
     assert out["source"]["url"] in urls and out["credit"] and "in our words" in out["credit"]
     assert out["guidance"]["steps"] and all(st["step"] and st["how"] for st in out["guidance"]["steps"])

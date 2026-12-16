@@ -31,6 +31,7 @@ from urllib.parse import quote
 from loguru import logger
 
 from api.headline import HEADLINE_COLS, headline_join
+from api.routes.community_sites import ELIGIBLE_WHERE, eligibility
 from api.seo import (
     DEFAULT_DESCRIPTION,
     DEFAULT_TITLE,
@@ -170,6 +171,46 @@ def not_found_meta(path: str) -> RouteMeta:
     )
 
 
+def meeting_event_jsonld(row: Mapping[str, Any], url: str) -> dict[str, Any] | None:
+    """schema.org ``Event`` for a meeting page (#2217), built only from the warehouse row. A value the row lacks is left
+    out; with no meeting date there is no ``startDate``, which an Event needs, so no block at all. A student event
+    (``is_public_meeting`` false) gets none either. ``eventAttendanceMode`` is left out: no warehouse column says
+    whether a meeting was held in person, online or both, and a recording doesn't tell."""
+    start = as_date(row.get("meeting_date"))
+    if start is None or not row.get("is_public_meeting", True):
+        return None
+    body = clean(row.get("body_name"))
+    event: dict[str, Any] = {
+        "@context": "https://schema.org",
+        "@type": "Event",
+        "name": f"{body} meeting" if body else "Public meeting",
+        "startDate": start.isoformat(),
+        "url": url,
+    }
+    place = clean(row.get("jurisdiction_name")) or clean(row.get("city"))
+    code = (row.get("state_code") or "").strip().upper()
+    state = clean(row.get("state")) or STATE_NAMES.get(code, "")
+    if place or code or state:
+        address: dict[str, Any] = {"@type": "PostalAddress"}
+        if place:
+            address["addressLocality"] = place
+        if code or state:
+            address["addressRegion"] = code or state
+        address["addressCountry"] = "US"
+        event["location"] = {
+            "@type": "Place",
+            "name": place_label(row, full_state=True),
+            "address": address,
+        }
+    if body:
+        organizer: dict[str, Any] = {"@type": "GovernmentOrganization", "name": body}
+        body_id = row.get("governing_body_id")
+        if body_id:
+            organizer["url"] = f"{site_url()}{_id_path('bodies', body_id)}"
+        event["organizer"] = organizer
+    return event
+
+
 def meeting_meta(row: Mapping[str, Any]) -> RouteMeta:
     base = site_url()
     path = _id_path("meetings", row["event_meeting_id"])
@@ -225,6 +266,7 @@ def meeting_meta(row: Mapping[str, Any]) -> RouteMeta:
     robots = (
         "index, follow" if row.get("is_public_meeting", True) else "noindex, follow"
     )
+    event = meeting_event_jsonld(row, f"{base}{path}")
     return RouteMeta(
         title,
         description,
@@ -232,6 +274,7 @@ def meeting_meta(row: Mapping[str, Any]) -> RouteMeta:
         robots=robots,
         breadcrumbs=crumbs,
         body_html_extra=extra,
+        jsonld=[event] if event else [],
     )
 
 
@@ -464,6 +507,16 @@ BILL_SQL = f"""
     LIMIT 1
 """
 
+# A hosted community page (#2754, #3913) reads the place from public.jurisdictions, the same row and eligibility rule
+# as GET /api/community-sites/{id}. The id here is the jurisdiction_id the sitemap lists.
+COMMUNITY_SQL = """
+    SELECT j.jurisdiction_id, j.name, j.display_name, j.state_code, j.state, j.jurisdiction_category,
+           j.is_government, j.website_url, j.governing_basis
+    FROM jurisdictions j
+    WHERE j.jurisdiction_id = $1
+    LIMIT 1
+"""
+
 # The person page's own lookup (api/routes/people.py): an elected or appointed official is a person_government row,
 # keyed by the OCD membership id. On the public schema that's the only person table, so no row means not an official.
 PERSON_ROLE_SQL = """
@@ -487,6 +540,7 @@ _DETAIL_ROUTES = {
     "bodies": re.compile(r"[^/]{1,200}"),
     "decisions": re.compile(r"[^/]{1,200}"),
     "bills": re.compile(r"[^/]{1,200}"),
+    "community": re.compile(r"[^/]{1,200}"),
 }
 
 
@@ -500,8 +554,39 @@ def parse_detail(path: str) -> tuple[str, str] | None:
 
 
 def is_detail_path(path: str) -> bool:
-    """True for a page ``detail_meta`` reads its own record for (a meeting, committee, decision, bill or person)."""
+    """True for a page ``detail_meta`` reads its own record for (a meeting, committee, decision, bill, hosted community page or person)."""
     return parse_detail(path) is not None or parse_person(path) is not None
+
+
+def community_meta(row: Mapping[str, Any]) -> RouteMeta:
+    """A hosted community page's meta (#3913). It always says "a CommunityOne page about [place]" and never presents
+    itself as the place's own or official site. A place that isn't eligible for a hosted page (it has a website, or it
+    isn't a Census place or a real town or township government) gets ``noindex``, as it is in no sitemap either."""
+    base = site_url()
+    path = _id_path("community", row["jurisdiction_id"])
+    name = clean(row.get("display_name")) or clean(row.get("name"))
+    place = place_label(
+        {"jurisdiction_name": name, "state_code": row.get("state_code"), "state": row.get("state")},
+        full_state=True,
+    )
+    eligible, _ = eligibility(
+        row.get("jurisdiction_category"),
+        row.get("is_government"),
+        row.get("website_url"),
+        row.get("governing_basis"),
+    )
+    heading = f"A CommunityOne page about {place}" if place else "A CommunityOne community page"
+    description = clip(
+        f"{heading}: local government, meetings and officials, from public records. Not a government website."
+    )
+    crumbs = [Breadcrumb(SITE_NAME, f"{base}/"), Breadcrumb(heading, f"{base}{path}")]
+    return RouteMeta(
+        page_title(heading),
+        description,
+        f"{base}{path}",
+        robots="index, follow" if eligible else "noindex, follow",
+        breadcrumbs=crumbs,
+    )
 
 
 async def _fetch_detail(kind: str, rid: str, path: str) -> RouteMeta:
@@ -520,6 +605,9 @@ async def _fetch_detail(kind: str, rid: str, path: str) -> RouteMeta:
                 return not_found_meta(path)
             meetings = [dict(r) for r in await conn.fetch(BODY_MEETINGS_SQL, rid)]
             return body_meta(dict(row), meetings)
+        if kind == "community":
+            row = await conn.fetchrow(COMMUNITY_SQL, rid)
+            return community_meta(dict(row)) if row else not_found_meta(path)
         if kind == "decisions":
             row = await conn.fetchrow(DECISION_SQL, rid)
             return decision_meta(dict(row)) if row else not_found_meta(path)
@@ -607,6 +695,13 @@ SITEMAP_KINDS: dict[str, SitemapKind] = {
         "bills",
         "SELECT b.event_bill_id AS id, b.extracted_at AS lastmod FROM event_bill b "
         f"WHERE {_PUBLIC_SOURCE.format(alias='b')}",
+    ),
+    # Hosted community pages (#3913): only places GET /api/community-sites/{id} answers as eligible. No lastmod: the
+    # page is assembled from several tables and jurisdictions has no reliable change date.
+    "community": SitemapKind(
+        "community",
+        "community",
+        f"SELECT j.jurisdiction_id AS id, NULL::date AS lastmod FROM jurisdictions j WHERE {ELIGIBLE_WHERE}",
     ),
 }
 

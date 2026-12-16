@@ -1,0 +1,24 @@
+version: 2
+
+models:
+  - name: stg_meeting_speaker_capacity
+    description: >
+      Speaker capacities found in meeting transcripts (#3390), typed from bronze.bronze_meeting_speaker_capacity.
+      One row per (video_id, transcript_id, speaker_label, speaker_capacity, org_key). No transcript text.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [video_id, transcript_id, speaker_label, speaker_capacity, org_key]
+    columns:
+      - name: video_id
+        tests: [not_null]
+      - name: transcript_id
+        tests: [not_null]
+      - name: speaker_label
+        tests: [not_null]
+      - name: speaker_capacity
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['resident', 'neighbor', 'business_owner', 'nonprofit', 'advocacy_group', 'applicant', 'developer', 'parent', 'veteran', 'other']
+      - name: evidence_turn_id
+        tests: [not_null]

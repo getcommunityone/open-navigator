@@ -46,8 +46,8 @@ from ingestion.data_centers.community_events import (
 )
 
 SEED_NAME = "local_news_feeds.csv"
-SEED_COLUMNS = ("feed_id", "outlet", "state_code", "feed_url", "robots_checked_on", "robots_allowed",
-                "enabled", "note")
+SEED_COLUMNS = ("feed_id", "outlet_key", "outlet", "state_code", "feed_kind", "feed_url", "robots_checked_on",
+                "robots_allowed", "enabled", "note")
 TERM_PLACEHOLDER = "{term}"
 
 
@@ -72,6 +72,8 @@ class LocalNewsFeed:
     robots_allowed: bool = False
     enabled: bool = True
     note: str = ""
+    outlet_key: str = ""  # FK to news_outlet.csv (#1683)
+    feed_kind: str = "rss"  # rss, news_sitemap or podcast_rss (#1683)
 
     @property
     def is_template(self) -> bool:
@@ -79,13 +81,16 @@ class LocalNewsFeed:
 
     @property
     def usable(self) -> bool:
-        return bool(self.feed_url) and self.enabled and self.robots_allowed
+        # only RSS/Atom feeds are read by the RSS loader; a news_sitemap row is read by ingestion.news.sitemaps
+        return bool(self.feed_url) and self.enabled and self.robots_allowed and self.feed_kind == "rss"
 
     def csv_row(self) -> dict[str, str]:
         return {
             "feed_id": self.feed_id,
+            "outlet_key": self.outlet_key,
             "outlet": self.outlet,
             "state_code": self.state_code,
+            "feed_kind": self.feed_kind,
             "feed_url": self.feed_url,
             "robots_checked_on": self.robots_checked_on.isoformat() if self.robots_checked_on else "",
             "robots_allowed": "true" if self.robots_allowed else "false",
@@ -110,6 +115,8 @@ def read_feed_seed(path: Path | None = None) -> list[LocalNewsFeed]:
                     robots_allowed=_truthy(row.get("robots_allowed")),
                     enabled=_truthy(row.get("enabled") or "true"),
                     note=(row.get("note") or "").strip(),
+                    outlet_key=(row.get("outlet_key") or "").strip(),
+                    feed_kind=(row.get("feed_kind") or "rss").strip() or "rss",
                 )
             )
     return feeds

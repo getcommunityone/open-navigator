@@ -192,15 +192,15 @@ recording exactly what entered the window, and by testing against known answers.
 | Amount format, `python -m llm.gemini.part1_amount_check <dir>` | Part 1 (v3) asks for `financial_items[].amount` as a plain dollar number (`258559.25`: point decimal, no thousands separators) or null ([#2166](https://github.com/getcommunityone/open-navigator/issues/2166)). The check counts saved analyses whose amounts are not in that format, with no model call; dbt's `parse_money_amount` still tolerates older outputs ([#2091](https://github.com/getcommunityone/open-navigator/issues/2091)) |
 | Usage log, `packages/llm/src/llm/usage/` | One row per model call: model, tokens, latency, attempts, success, run ID. `python -m llm.usage.report` prices them. See [LLM usage tracking](./llm-usage-tracking.md) |
 | Model comparison, `packages/llm/src/llm/gemini/compare_models.py` | Runs the same transcripts through several models side by side. See [AI model evaluation](./ai-model-evaluation.md) |
-| MLflow, `packages/agents/agents/mlflow_base.py` | The agents package records MLflow traces (a span per agent run and request) and logs models. Transcript analysis isn't traced yet ([#451](https://github.com/getcommunityone/open-navigator/issues/451)); see [tracing model runs](./ai-overview.md#tracing-model-runs) |
+| MLflow, `packages/agents/agents/mlflow_base.py` | The agents package records MLflow traces (a span per agent run and request) and logs models. Transcript analysis writes one trace per meeting through `llm.tracing` ([#451](https://github.com/getcommunityone/open-navigator/issues/451)); see [tracing model runs](./ai-overview.md#tracing-model-runs) |
 | Jev screening (proposed) | Each screen records a hash of its exact question wording, so a reworded question is rescreened, never mixed with old answers |
 
 **Gaps**
 - There is no golden dataset for transcript analysis: a fixed set of meetings with checked decisions, quotes and
   amounts to score each prompt or model change against.
 - The usage log records that a call happened, not which prompt version and input it used, and the analysis rows'
-  `prompt_version` never changes (see principle 4). Tracing each analysis run (for example with MLflow) would close
-  that.
+  `prompt_version` never changes (see principle 4). Each analysis run's MLflow trace (#451) now records the prompt
+  file and its hash next to the model and tokens, and the meta file names the trace (`mlflow_trace_id`).
 - Decisions about model or threshold changes (such as Jev's skip threshold) should be made from a scored sample, and
   the score recorded with the decision.
 

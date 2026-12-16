@@ -89,6 +89,27 @@ A CHECK constraint rejects any other pairing (no vetoed resolution, no enacted b
 and awaiting signature in others: adopted is `passed`, and `enacted` needs a source that says signed or in effect.
 When a source's words don't map without guessing, `status` stays null and `status_raw` keeps them.
 
+### Federal, Puerto Rico and DC bills, and "sine die" (#2898)
+
+Decision (cloud worker 3, 2026-12-15, a default the owner can reverse; [#2898](https://github.com/getcommunityone/open-navigator/issues/2898)):
+
+- **Federal bills stay out for now.** The 106,657 bills with no `state_code` include about 69k from Congress. A
+  `federal` level is a new reader-facing surface (whose bills a place sees, which topics they join, how a vote by a
+  state's delegation shows). That is a product choice for its own issue, not a mapping fix. `level` keeps two values,
+  `state` and `local`, and the CHECK in `_schema_legislative_item.yml` is unchanged.
+- **Puerto Rico (about 22k) and DC (about 14k) stay out for now too.** `jurisdiction_id` is a foreign key to
+  `jurisdictions`. Serving them as states needs their rows there, with `state_code` `PR` and `DC` and a `state` name,
+  and checks on every map and state list that assumes 50 states. That is its own change.
+- **"Session sine die" is `failed` only for a bill that never passed a chamber.** When the last action is the session
+  ending (`sine die`) and OpenStates records no passage vote (`stg_openstates__bill.latest_passage_date` is null), the
+  item died in its session: `failed`, with that action's date as `final_action_date`. When a passage vote is on record,
+  `status` stays null and `status_raw` keeps the words. A simple resolution adopted by one chamber is complete, so it
+  isn't `failed`. A bill that passed one chamber and then died isn't `passed` either (the other chamber never voted).
+  We don't guess between the two. `topic_legislation_bill` shows that case as `passed_chamber`.
+- Tested in the `legislative_item_from_bills` unit test: one sine-die bill with no passage gives `failed`, and one with
+  a passage date stays null. The null share before and after needs the local warehouse; it is recorded on #2898 after
+  the next build.
+
 ### Where each local item comes from
 
 - Open Publica vote items: a numbered ordinance or resolution in the item becomes an item, and the vote item becomes an
@@ -107,6 +128,28 @@ When a source's words don't map without guessing, `status` stays null and `statu
   `jurisdiction_id` means the whole state; blank `item_type` means ordinances and resolutions.
 - The same state, name, type and number from both sources is one item when exactly one of them knows the
   `jurisdiction_id`. Two different ids for the same name stay apart.
+
+### From the government's own list pages (#3054, in progress)
+
+Governments also list ordinances and resolutions on their own sites, and link to their codified code. #3051 saves those
+`legislation` and `code` links. #3054 reads them, by rules in code only: no paid model per page (owner, 2026-12-10).
+
+- `scrapers.legislation.code_link.code_publisher(url)` names the code publisher (`municode`, `american_legal`,
+  `ecode360`, `code_publishing`, `open_law_library`, `quality_code`, `sterling`, `elaws`, or `self` for a government's
+  own `.gov`/`.us` host). It reads the URL only. Under "Public laws", no chapter text is fetched here.
+- `scrapers.legislation.actions.parse_legislation_page(html, source_url)` gives one action per item on a list page:
+  `action_type` (`ordinance` | `resolution`), `number`, `title`, `action_date`, `status` and `document_url`. It reads
+  table rows (the title is the longest cell that is more than a number, date, status or link label), list items, and
+  document links whose text names the item. Every value is copied from the page. Status words become `adopted`
+  (adopted, approved, passed, enacted), `introduced` (introduced, first or second reading, pending), `tabled`,
+  `failed`, `withdrawn`, `vetoed` or `repealed`. A PDF link is preferred for `document_url`. The first appearance of a
+  type and number wins. A page with no readable items gives an empty list, which the caller counts as unread.
+- Tests: `packages/scrapers/tests/test_legislation_actions_3054.py` on a synthetic fixture.
+
+Not built yet: the run that fetches the saved links (identified as `open-navigator`, one request at a time, at least
+2 seconds apart on publishers, stopping on a bot check, 403 or 429), the bronze tables `bronze_jurisdiction_code_link`
+and `bronze_legislation_page_action`, and the dbt step that de-duplicates against meeting-found items and reports
+counts before and after.
 
 ## Counts
 
@@ -168,3 +211,37 @@ status.
 6. The Legislation tab and the place list.
 
 Steps 4 to 6 get their own issues when they start.
+
+## Legislation tab on /search (2026-12-15, #2894)
+
+The **Legislation** tab on `/search?tab=legislation` browses `legislative_item` through `/api/legislation` with
+dependent Type and Subtype dropdowns.
+
+### How it works
+
+- The tab is always visible in the sidebar and horizontal tab bar; it does not need keyword-search results to appear.
+- **Type** (`?type=`) selects the `item_type` (Bills, Resolutions, Ordinances, Ballot measures).  Options come from
+  `/api/legislation/facets`, each showing its count.
+- **Subtype** (`?subtype=`) selects the `item_subtype`.  It only appears when the chosen type has more than one
+  subtype.  Changing the type resets the subtype.
+- **State and city** are shared with the rest of the search page (`?state=&city=`).  When set, facet counts and
+  results reflect only that place.
+- The tab label (`tabLabel('legislation', …)`) names the active scope: "Joint resolution in Alabama", "Ordinances
+  in Tuscaloosa, Alabama", or "Legislation" when nothing is selected.
+- Pagination: 20 items per page; `?page=` resets on every filter change.
+
+### Files
+
+| Path | Role |
+|---|---|
+| `web_app/src/api/legislation.ts` | Types (`LegislationItem`, `LegislationFacets`), fetch helpers, `legislationScopeLabel` |
+| `web_app/src/api/legislation.test.ts` | Unit tests for `legislationScopeLabel` |
+| `web_app/src/pages/UnifiedSearch.tsx` | Tab definition, queries, `LegislationCard`, rendering |
+| `web_app/src/pages/UnifiedSearch.legislation.test.tsx` | Vitest: dependent filter + scope-label rule |
+
+### URL contract
+
+`/search?tab=legislation[&type=bill][&subtype=bill][&state=AL][&city=Birmingham]`
+
+The `type` and `subtype` params only apply to the Legislation tab; they are ignored by the other tabs.  Setting
+`type` from the Legislation tab clears `subtype` and resets `page`.

@@ -67,6 +67,18 @@ python -m llm.claude.meeting_pass2 sides --video-id <id> --from-stored --cap-usd
   `sides_dropped`. Flags from both reads are kept. It adds `sides_recall`, `topic_speakers`, `side_speakers`,
   `sides_windows`, and `prompt_version` is `pass2-v3`. `cost_usd` is this pass only. Items, votes and the summary are
   not read again.
+- **Reason words (pass2-v4, #3581).** Since 15 December 2026 the sides pass writes `pass2-v4-<stamp>-report.json`.
+  The prompt asks for a quote that gives the speaker's reason, not only their position, and for an optional
+  `reason_words` per side: 5 to 30 consecutive words, exactly as said in the same turn, or null when the speaker gave no
+  reason. Code keeps `reason_words` only on a for, against or asked_question side whose turn holds those words whole and
+  in order; anything else becomes null with `reason_words_dropped` saying why, and the side itself stays. Reports from
+  `pass2-v3` and earlier have no `reason_words` and load as before. The prompt names no reason codes, so a change to the
+  side-reasons list never means reading a meeting again. Bronze keeps the field inside `report`, and
+  `meeting_reading_side` reads it from `sides_kept` (16 December 2026): `reason_words` is gold only, like `quote`, and
+  `reason_words_served` is the copy the public view serves. It is served only when the reason words appear inside
+  `quote_served`, so they pass the same name filter as the quote and never show a word the served quote does not;
+  otherwise it is null and the side and its quote are unchanged. `assert_meeting_reading_side_held_back_has_no_quote`
+  fails on served reason words outside the served quote, or a raw `reason_words` column in `public`.
 - **Loading.** `llm.claude.load_pass2` loads it like any report. Its key is `(video_id, prompt_version, run_at)`, so
   the v1 and v2 reports sit side by side in bronze. The marts read one report per meeting: `stg_meeting_pass2.is_latest_passed` is the newest passed report for a `video_id` across prompt versions (#3260), so the v2 sides read replaces the v1 read and a meeting is never counted twice (a failed newer report does not win).
 
@@ -267,6 +279,69 @@ Alabama allowlist; the strings live only in the test), `assert_meeting_reading_t
 `assert_meeting_reading_turn_no_heard_private_name`, `assert_meeting_reading_turn_held_back_has_no_text` (no raw text
 column in gold or public).
 
+## One speaker label per person across slices (#3396)
+
+Pass 1 transcribes a meeting in 30-minute slices, and each slice labels its own speakers (`s1:S1`, `s3:S3`). The same
+person can therefore get two labels, as the Northport council president did in j4_vXWmIF2o. `llm.gemini.speaker_stitch`
+maps slice labels to meeting-wide labels `S1`, `S2`, … **from text cues only**:
+
+- **Same name:** the name heard for the speaker (a self-introduction, the chair calling on them, a roll call), with
+  titles such as "Mayor" or "Council President" removed. Surnames must match. First names must match when both
+  labels have one.
+- **Same side of the dais:** an official or staff name never merges with the same name heard from a member of the
+  public.
+- **Never within one slice:** two labels from the same slice stay two people, because Gemini already told those
+  voices apart.
+- **Never when it's ambiguous:** a bare "Smith" stays its own speaker when two different Smiths came earlier.
+- **Never without a name:** an unnamed speaker stays its own speaker.
+- **A name has to be enough to prove it:** a full name (a first name and a surname longer than an initial) proves who
+  it is. A bare surname proves it only for officials and staff, whom the chair calls by surname. A resident's
+  "First L." or a bare first name ("thank you, Jane") never merges anyone, because two residents can share it.
+  Accented names are compared whole ("José Núñez" is not "José Báez").
+- **The map never stops a run:** if the map can't be written, the run logs a warning and still records its usage and
+  result.
+
+The map goes beside the turn file as `transcribe-<stamp>.speakers.json`:
+`{"version": 1, "labels": {"s1:S1": "S1", "s3:S3": "S1"}}`. `transcribe` and `restitch` write it, and
+`python -m llm.gemini.speaker_stitch <turn file> --write` makes one for an older run. The turn file keeps its five
+columns, and `speaker_label` stays the slice-local label for audit.
+
+**No biometrics.** Nothing in the stitch reads audio. No voice embedding, voiceprint or audio fingerprint of anyone is
+made or stored in any table or cache file. Residents are matched only within one meeting and only by the name the
+record shows. Officials are linked across meetings by the roster match (`speaker_roster_confirmed`), never by voice
+(AGENTS.md "Privacy and data ethics").
+
+**Earlier speakers in each slice's prompt.** From the second slice on, `transcribe` adds the speakers already heard
+to the slice's Pass 1 prompt, as text: one row per slice label with its role, the name heard (`-` if none) and the first
+12 words of its last turn (`speaker_stitch.earlier_speakers`), for at most the 30 who spoke most recently. Gemini keeps
+its own `S1`, `S2` labels for the clip, but gives a listed person's role and name when it is clearly the same person, so
+the stitch above can join the labels. It treats an unsure voice as new. The batch (`llm.gemini.audio_batch`) sends every
+slice at once, so its prompts carry no list. The prompt's version is `transcribe-v2` (`TRANSCRIBE_PROMPT_VERSION`), and
+each run's result JSON records it as `transcribe_prompt_version`. A slice whose reply is already saved is reused as it
+was read.
+
+**Into the tables (2026-12-16).** `python -m llm.claude.load_pass2` works out each transcript's speaker map
+from its text (the same `speaker_stitch` code, no AI call) and loads the meeting label of every turn into
+`bronze.bronze_meeting_pass2_turn.speaker_meeting_label` (the loader adds the column to an existing table). It doesn't
+read the `.speakers.json` file: Pass 2 reads the caption-timed `-snapped.txt` copy, the file sits beside the original,
+and older transcripts have none. On 2026-12-16 the two agreed on all 252 saved maps. dbt carries it through `stg_meeting_pass2_turn` to:
+
+- `meeting_reading_turn.speaker_meeting_label`, next to the slice-local `speaker_label`, which stays for audit;
+- `meeting_reading_side.speaker_meeting_label`, taken from the side's turn only when the side names the same slice
+  speaker as the turn;
+- the speaker counts in `topic_place_reading` (`speakers_public_for` and the rest) and `topic_question_contest`
+  (`public_for`, `public_against`), which count `coalesce(speaker_meeting_label, speaker_label)`: one person who spoke
+  in two slices counts once, and a turn without a label counts as before.
+
+Order on the owner's machine: run `load_pass2` once (it adds the column), then rebuild these models. No voice data is
+read or stored at any step.
+
+**Still to come on #3396:**
+- `int_topic_place_reason_speaker` and `topic_place_reason`/`topic_place_reason_person` still key a speaker on the
+  slice label (changing their grain needs its own check);
+- check j4_vXWmIF2o;
+- add the review rubric line.
+
 ## Place and coverage
 
 `meeting_reading.jurisdiction_id` comes from the first of these sources that knows the meeting (#3229):
@@ -284,8 +359,10 @@ GEOID (LocalView `st_fips`, or the YouTube catalog's `<type>_<geoid>` id), that 
 `int_events_localview`'s own place resolution is not used. It filed Alabama's Jackson County (GEOID 01071) under the
 city of Jackson until #3232 (2026-12-12): its place lookup is keyed on the name and prefers a city, so it now resolves a
 meeting LocalView types `county` by its 5-digit county GEOID (`st_fips`) first. A county-typed meeting whose `st_fips` is
-a 7-digit place code keeps the place match, because LocalView's own code names the town there (4,192 meetings, for
-example Hope Mills and Matthews, North Carolina). The test `assert_localview_county_attribution` checks the rule. Some of these recordings are another state's meeting that the topic maps already count in Alabama
+a 7-digit place code checks `localview_county_override` next (#3337, 2026-12-15: 55 reviewed places where the town is the
+county seat or channel host, e.g. Kootenai ID, Freedom OK -> Alfalfa County, Clearlake CA -> Lake County); unlisted
+7-digit places keep the place match (towns such as Hope Mills and Matthews, North Carolina, or mixed-jurisdiction places).
+The test `assert_localview_county_attribution` checks both rules. Some of these recordings are another state's meeting that the topic maps already count in Alabama
 (Montgomery County, Indiana and Jackson County, Michigan channels, #3008); they follow the maps and will move when #3008
 fixes the attribution. The test `assert_meeting_reading_placed_where_topic_maps_are` (warn) checks that every read
 meeting with a topic link has a government, in the state the maps count it in, and that a meeting the county map draws
@@ -311,9 +388,9 @@ test asserts every `topic_id` is in `topic_question.topic_id`. The votes stay in
 
 ## Which topic a question belongs to (#3077)
 
-`topic_question` lists the sub-questions Pass 2 asks for the 7 Tier 1 topics, in order: Traffic safety 4,
-Access to health care 4, Homelessness and shelters 3, Jobs and workforce 3, Data centers 3, License plate readers 2,
-Short-term rentals 2 (21 in all, the set in [Topic questions rule](topic-questions-rule.md), #3346). Each row also
+`topic_question` lists the sub-questions Pass 2 asks for the 8 Tier 1 topics, in order: Traffic safety 5,
+Access to health care 5, Homelessness and shelters 3, Jobs and workforce 3, Data centers 3, Entertainment 3, License
+plate readers 2, Short-term rentals 2 (26 in all, the set in [Topic questions rule](topic-questions-rule.md), #3346). Each row also
 carries `for_label` and `against_label`, the two plain side names. It is built from the seed `dbt_project/seeds/pass2_question.csv`, which
 `python -m llm.claude.question_seed --write` writes from `tier1_subquestions()` in `llm.gemini.audio_extract`; the
 seed's test (`packages/llm/tests/test_question_seed.py`) fails when the registry changes and the seed doesn't.
@@ -381,6 +458,61 @@ python -m llm.gemini.audio_extract batch --meetings m.json --out progress.json -
   characters, 6 items against 12), so a read from it can name fewer items. Members addressed only by "Mr." and a
   surname, or by a bare title, are left to Haiku. The known-answer test (#3410, PR #3411) is the reference for how close the
   role mix lands to a Gemini read.
+- **Thin text falls back to Gemini (#3413, first part, 15 Dec 2026).** Before a turn file is written, the batch
+  measures the OpenPublica text's words per minute: every segment's words over the span from the first segment's start
+  to the last one's end (`llm.openpublica.turns.words_per_minute`). Below the floor (`MIN_WORDS_PER_MINUTE`), the
+  meeting is not read from OpenPublica and no Haiku role call is made:
+  - with `--allow-gemini` it is transcribed with Gemini, and its progress row says `transcript_source: gemini`,
+    `fallback_reason: openpublica_text_thin`, `words_per_minute` and `min_words_per_minute`;
+  - without it the row is `skipped_openpublica_text_thin`, with the same fields.
+  - `--min-openpublica-wpm` sets the floor for one run (0 turns the check off).
+  - **The floor is provisional: 60 words a minute.** The issue sets it at about 85% of the rate measured on meetings
+    read by both sources. That measurement needs the batch cache and the warehouse and isn't done yet. Until it is, the
+    floor is set low on purpose, so it catches only clearly broken text and never sends a full transcript to Gemini.
+    When the both-source figures are measured, record them here and set the floor to 85% of the expected rate.
+- **Text that stops partway falls back too (#3413, second part, 16 Dec 2026).** Dense text can still miss items if
+  OpenPublica's captions stop partway through the meeting or start late. So the batch also compares the segments'
+  span (first start to last end, `llm.openpublica.turns.coverage`) with the meeting's listed length (`minutes` in the
+  batch's meeting list):
+  - Under the floor (`MIN_COVERAGE`), the meeting is handled like thin text, with `fallback_reason:
+    openpublica_text_short`, plus `coverage` and `min_coverage`. The status stays `skipped_openpublica_text_thin`
+    without `--allow-gemini`.
+  - A meeting with no listed length isn't checked. That includes an OpenPublica entry whose 60 minutes is only a
+    stand-in for slicing because OpenPublica gave no duration (`minutes_known: false`). Only the span's length counts,
+    not where it sits in the recording.
+  - The words-a-minute check runs first, and its reason wins when both fail.
+  - `--min-openpublica-coverage` sets the floor for one run (0 turns the check off), on both `audio_extract batch`
+    and `llm.openpublica.turns`.
+  - **The floor is provisional: 75% of the listed length.** It is set low so that a recording with a few silent
+    minutes at either end is never caught. Measure the span against the listed length on the meetings read by both
+    sources, then set the floor from those figures.
+
+## How Pass 1 checks for dropouts (#3257)
+
+Gemini Pass 1 sometimes skips minutes of speech in the middle of a 30-minute slice and still finishes `completed`
+(Huntsville 2026-12-03: six stretches, about 12 minutes, the longest 367 s of residents' public comment; Birmingham
+2026-04-28: 150 s of council debate). Pass 2 can only read what Pass 1 wrote, so `transcribe` now checks every finished
+run against a reference transcript.
+
+- **Reference.** The timed segments of the meeting's longest transcript in `gold.event_documents`: the YouTube captions,
+  or OpenPublica's own transcript for an `openpublica:` meeting (`audio_extract.dropout_reference`). A segment with no end
+  counts as speech until the next one starts, at most 10 s; a cue that is only `[Music]`, `(applause)` or `♪` is not speech. With no reference (or no warehouse), the check is skipped and
+  the run report says `"dropout_check": "skipped: no reference transcript"`. `--no-dropout-check` skips it on purpose.
+- **What counts as a dropout.** `find_dropouts(turn_seconds, reference, min_gap_s=60)`: reference speech is joined across
+  pauses of up to 15 s, each Pass 1 turn is taken out of it (a turn covers at least 5 s, and as long as its words take at
+  2 words a second, never past the next turn), and every stretch of 60 s or more that is left is a dropout. A recess, where
+  the reference is silent too, is never one.
+- **One retry.** Once every main slice is read, each dropout is asked for again as its own short slice (the stretch plus
+  15 s each side, files tagged `dropout<start>to<end>`, speakers labelled `s101:`, `s102:` ...). Only the retry's turns
+  inside the stretch are kept, merged into the transcript by time. The retry is counted against `--cap-usd` like any
+  slice, and a rerun reuses a saved retry reply.
+- **Report.** The run report (`transcribe-*.json`) has `dropouts_found`, `dropouts_filled` and `dropouts_left` (each a list
+  of `[start, end]` seconds). A stretch still empty after its one retry keeps `complete` false and is never passed
+  silently; a batch progress row carries `complete` and `dropouts_left`. A run that stops on its last main slice (the
+  cap, a refused slice past the video's end) still measures its dropouts, with no retry
+  (`"dropout_check": "ran without retries: ..."`), so they land in `dropouts_left`. `restitch` keeps the filled stretches
+  (it reads the retry replies and the run report). The Batch API path (`llm.gemini.audio_batch`) doesn't run the check
+  yet.
 
 ## Failures and cost by key tier in the Gemini meeting read (#3412)
 
@@ -501,3 +633,16 @@ an organisation's name, or an ordinary word starting a clause); the exceptions o
 
 Why each public speaker was for or against, tagged from their stored turns against a fixed reason list per question, is in
 `meeting_reading_side_reason` and `topic_place_reason`. See [Side reasons](side-reasons.md).
+
+## `topic_place_meeting` vs `topic_meeting_year` (#3178, 2026-12-15)
+
+`topic_place_meeting` (the per-government base for `topic_place_reading.meetings_discussed` and state county maps)
+now builds as a full table from the exact same meeting universe as `topic_meeting_year`:
+`data_center_meeting_mention` (minus `data_center_meeting_lean.excluded_no_item`) for `data-centers`,
+`int_transcript_keyword_topic` joined to dated `event_documents` (`<= current_date`) for every other topic,
+deduplicated by `meeting_source_map.meeting_key` (#3218), and excluding `student_event_video` (#2030).
+
+Any remaining difference between `sum(topic_place_meeting.meetings)` and `sum(topic_meeting_year.meetings)` for a state
+is strictly unplaced meetings whose recording has no mappable `jurisdiction_id` in `jurisdictions` (with a county
+`geoid` or coordinates). The dbt test `assert_topic_place_meeting_within_topic_meeting_year` enforces that placed
+meetings never exceed `topic_meeting_year` for any Tier 1 topic and state.

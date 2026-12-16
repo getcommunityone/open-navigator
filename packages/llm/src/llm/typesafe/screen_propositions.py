@@ -26,8 +26,17 @@ Per topic
 A passage is sent once for every requested topic whose keywords it hits (design 1.9): the total counts the merged
 requests, the per-topic rows count each topic alone, so the rows can add up to more than the total.
 
-Not done yet: the free pre-filter of design 1.9 (cheap ``items``/``no_item`` questions for episodes with no
-public-comment cue, vote or decision). Every applicable episode gets the full questions, so the estimate is a ceiling.
+Cheap first pass (design 1.9, #1982)
+------------------------------------
+By default each episode is first asked only the cheap pre-filter: ``items`` plus a reduced ``outcome`` per
+proposition (``no_item`` / ``unclear`` / ``item_present``, ``questions_for(full=False)``). Only the propositions that
+answer ``item_present`` or ``unclear`` (or got no answer) are then asked the full questions. Every prefilter answer is
+stored in ``bronze.bronze_transcript_proposition_prefilter_jev``; a ``no_item`` there counts as screened, so a re-run
+does not ask again. ``--no-prefilter`` asks the full questions straight away, as before.
+
+The dry run reports the prefilter tokens, the full-question tokens for the same episodes (the ceiling), and the
+expected total: prefilter plus the full questions for the share of readings that were not ``no_item`` in the
+owner-approved pilot sample (:data:`PILOT_SAMPLE`: 3,624 of 4,403 readings were ``no_item``).
 
 Usage (paid: only on the owner's yes for that run; read usage before and after, AGENTS.md)::
 
@@ -63,6 +72,12 @@ from llm.typesafe.transcript_source import DEFAULT_SOURCE, SOURCES
 from llm.usage.calls import llm_call_context
 
 STAGE = "jev_propositions"
+# The owner-approved pilot sample (#1951, PR #1981; quoted in #1982): 18,074 readings over 1,337 meetings, of which
+# 4,403 were outcome readings and 3,624 of those were ``no_item``. The share that was not ``no_item`` is the expected
+# share of propositions the prefilter passes on to the full questions.
+PILOT_SAMPLE = {"outcome_readings": 4403, "no_item": 3624, "source": "pilot sample, #1951 / PR #1981"}
+PREFILTER_PASS_SHARE = (PILOT_SAMPLE["outcome_readings"] - PILOT_SAMPLE["no_item"]) / PILOT_SAMPLE["outcome_readings"]
+PREFILTER_ASK_FULL = frozenset({"item_present", "unclear"})
 NONE_LABELS = {
     "public_presence": "did_not_speak",
     "public_balance": None,
@@ -126,6 +141,11 @@ SCREENED_SQL = f"""
     SELECT DISTINCT video_id, episode_no, proposition_slug, question_version
     FROM {store.TABLE} WHERE video_id = ANY(%s)
 """
+# #1982: a proposition the prefilter answered no_item is screened too; item_present / unclear still need a reading.
+PREFILTER_SCREENED_SQL = f"""
+    SELECT DISTINCT video_id, episode_no, proposition_slug, question_version
+    FROM {store.PREFILTER_TABLE} WHERE video_id = ANY(%s) AND label = 'no_item'
+"""
 
 
 @dataclass(frozen=True)
@@ -139,6 +159,7 @@ class Request:
     state: str
     questions: dict[str, dict[str, Any]]
     key_to_slug: dict[str, str]
+    prefilter: bool = False  # #1982: the cheap first pass (items + reduced outcome), not the full questions
 
     @property
     def est_tokens(self) -> int:
@@ -166,6 +187,8 @@ class Plan:
     topics: dict[str, TopicStats] = field(default_factory=dict)
     meetings: int = 0
     empty_meetings: int = 0
+    prefilter: bool = True  # #1982: ``requests`` are the cheap first pass; the full questions follow per answer
+    full_tokens: int = 0  # with ``prefilter``: the full questions' tokens for the same episodes (the ceiling)
 
     @property
     def episodes(self) -> int:
@@ -173,21 +196,34 @@ class Plan:
 
     @property
     def tokens(self) -> int:
+        """The tokens of ``requests``: the prefilter pass when ``prefilter``, else the full questions."""
         return sum(r.est_tokens for r in self.requests)
+
+    @property
+    def ceiling_tokens(self) -> int:
+        """Every request that could be sent: the prefilter plus the full questions for every proposition."""
+        return self.tokens + self.full_tokens if self.prefilter else self.tokens
+
+    @property
+    def expected_tokens(self) -> int:
+        """The prefilter plus the full questions for the pilot's share of propositions that weren't ``no_item``."""
+        if not self.prefilter:
+            return self.tokens
+        return self.tokens + round(self.full_tokens * PREFILTER_PASS_SHARE)
 
 
 # --- pure planning ---------------------------------------------------------------------------------------------------
 
 
 def episode_requests(
-    video_id: str, ep: Episode, props: Sequence[Proposition]
+    video_id: str, ep: Episode, props: Sequence[Proposition], *, prefilter: bool = False
 ) -> list[Request]:
     """The requests for one episode and the propositions still to read. Only ``ep.chunks`` (after the privacy
-    pre-screen) are used; no chunks, no request."""
+    pre-screen) are used; no chunks, no request. ``prefilter`` asks the cheap first pass (design 1.9, #1982)."""
     if not props or not ep.chunks:
         return []
     # No public questions (#3043): Jev can't tell who is speaking from captions. Balance is moot without them.
-    questions, key_to_slug = questions_for(props, balance=False, full=True, public=False)
+    questions, key_to_slug = questions_for(props, balance=False, full=not prefilter, public=False)
     return [
         Request(
             video_id,
@@ -197,6 +233,7 @@ def episode_requests(
             build_state(chunk, props),
             questions,
             key_to_slug,
+            prefilter,
         )
         for n, chunk in enumerate(ep.chunks)
     ]
@@ -229,11 +266,21 @@ def plan_meeting(
                 continue
             stats = plan.topics[slug]
             stats.episodes += 1
-            stats.requests += len(reqs)
-            stats.tokens += sum(r.est_tokens for r in reqs)
+            full = sum(r.est_tokens for r in reqs)
+            if plan.prefilter:  # the topic's expected cost: its prefilter, then the pilot share of full questions
+                pre = episode_requests(video_id, ep, todo, prefilter=True)
+                stats.requests += len(pre)
+                stats.tokens += sum(r.est_tokens for r in pre) + round(full * PREFILTER_PASS_SHARE)
+            else:
+                stats.requests += len(reqs)
+                stats.tokens += full
             seen_topics.add(slug)
             merged.extend(todo)
-        plan.requests.extend(episode_requests(video_id, ep, merged))
+        if plan.prefilter:
+            plan.requests.extend(episode_requests(video_id, ep, merged, prefilter=True))
+            plan.full_tokens += sum(r.est_tokens for r in episode_requests(video_id, ep, merged))
+        else:
+            plan.requests.extend(episode_requests(video_id, ep, merged))
     for slug in seen_topics:
         plan.topics[slug].meetings += 1
 
@@ -294,6 +341,36 @@ def rows_for_episode(
             )
         )
     return rows
+
+
+def prefilter_rows(
+    requests: Sequence[Request], responses: Sequence[JevResponse], *, model: str
+) -> tuple[list[dict[str, Any]], list[Proposition]]:
+    """``(prefilter rows to store, propositions to ask the full questions)`` for one episode's prefilter pass. A
+    proposition goes on unless its combined outcome is ``no_item``; one with no answer goes on too, so a missing
+    answer never drops a reading."""
+    first = requests[0]
+    answers = combine_answers(responses, first.key_to_slug)
+    rows: list[dict[str, Any]] = []
+    ask: list[Proposition] = []
+    for prop in first.props:
+        got = answers.get(prop.slug, {}).get("outcome")
+        if got is not None and got[0] in store.PREFILTER_LABELS:
+            rows.append(
+                store.prefilter_row(
+                    video_id=first.video_id,
+                    episode_no=first.episode.episode_no,
+                    proposition_slug=prop.slug,
+                    question_version=question_version(prop),
+                    topic_id=prop.topic_id,
+                    label=got[0],
+                    probabilities=got[1],
+                    model=model,
+                )
+            )
+        if got is None or got[0] in PREFILTER_ASK_FULL or got[0] not in store.PREFILTER_LABELS:
+            ask.append(prop)
+    return rows, ask
 
 
 def resolve_topics(arg: str) -> dict[str, tuple[Proposition, ...]]:
@@ -397,6 +474,10 @@ def already_screened(conn: Any, video_ids: Sequence[str]) -> set[Key]:
             return set()
         cur.execute(SCREENED_SQL, [list(video_ids)])
         out = {(r[0], int(r[1]), r[2], r[3]) for r in cur.fetchall()}
+        cur.execute("SELECT to_regclass(%s) IS NOT NULL", [store.PREFILTER_TABLE])
+        if cur.fetchone()[0]:
+            cur.execute(PREFILTER_SCREENED_SQL, [list(video_ids)])
+            out |= {(r[0], int(r[1]), r[2], r[3]) for r in cur.fetchall()}
     conn.rollback()
     return out
 
@@ -428,9 +509,11 @@ def build_plan(
     decisions_loader: Callable[[Any, str], list[Any]] = load_decisions,
     source: str = "youtube",
     states: Sequence[str] = (),
+    prefilter: bool = True,
 ) -> Plan:
-    """Select meetings, read and split them, and list every request still to send. Read-only."""
-    plan = Plan(topics={s: TopicStats(s) for s in topics})
+    """Select meetings, read and split them, and list every request still to send. Read-only. ``prefilter`` plans
+    the cheap first pass (#1982); the full questions then follow per answer."""
+    plan = Plan(topics={s: TopicStats(s) for s in topics}, prefilter=prefilter)
     patterns: dict[str, re.Pattern[str] | None] = {}
     video_topics: dict[str, list[str]] = {}
     for slug, props in topics.items():
@@ -484,8 +567,23 @@ def format_plan(plan: Plan, rate: float | None) -> str:
         )
     lines.append(
         f"{'TOTAL (passages merged)':<28}{plan.meetings:>9,}{plan.episodes:>10,}{len(plan.requests):>10,}"
-        f"{plan.tokens:>14,}  {usd(plan.tokens)}"
+        f"{plan.expected_tokens:>14,}  {usd(plan.expected_tokens)}"
     )
+    if plan.prefilter:
+        saving = plan.full_tokens - plan.expected_tokens
+        passed = PILOT_SAMPLE["outcome_readings"] - PILOT_SAMPLE["no_item"]
+        lines += [
+            (
+                f"Cheap first pass (#1982): prefilter {plan.tokens:,} tokens ({usd(plan.tokens)}), then the full "
+                f"questions for {PREFILTER_PASS_SHARE:.1%} of propositions (the pilot's share that wasn't no_item, "
+                f"{passed:,} of {PILOT_SAMPLE['outcome_readings']:,})."
+            ),
+            (
+                f"Without the prefilter: {plan.full_tokens:,} tokens ({usd(plan.full_tokens)}). Expected saving: "
+                f"{saving:,} tokens ({usd(max(saving, 0))}). Ceiling if every proposition passes: "
+                f"{plan.ceiling_tokens:,} tokens ({usd(plan.ceiling_tokens)})."
+            ),
+        ]
     return "\n".join(lines)
 
 
@@ -500,33 +598,37 @@ def send_plan(
     max_usd: float,
     rate: float,
     upsert: Callable[..., int] = store.upsert_readings,
+    upsert_prefilter: Callable[..., int] = store.upsert_prefilter,
 ) -> dict[str, Any]:
     """Send ``plan`` one episode at a time and store each episode's rows. Stops at the first 402 or 429 (and at
-    any other 401/403), or when the real input tokens reach ``max_usd``; what is stored stays stored."""
+    any other 401/403), or when the real input tokens reach ``max_usd``; what is stored stays stored.
+
+    A prefilter episode (#1982) is sent in two steps: the cheap pass first, whose answers are stored, then the full
+    questions for only the propositions that weren't ``no_item``. ``prefilter_skipped`` counts the propositions the
+    full questions were not asked for."""
     summary: dict[str, Any] = {
         "episodes": 0,
         "rows": 0,
         "input_tokens": 0,
+        "prefilter_rows": 0,
+        "prefilter_skipped": 0,
         "stopped": None,
     }
-    by_episode: dict[tuple[str, int], list[Request]] = {}
-    for r in plan.requests:
-        by_episode.setdefault((r.video_id, r.episode.episode_no), []).append(r)
-    for (vid, _no), reqs in by_episode.items():
+
+    def over_budget() -> bool:
         if summary["input_tokens"] * rate / 1_000_000 >= max_usd:
             summary["stopped"] = "reached --max-usd"
-            logger.warning(
-                "Stopping: the input tokens sent have reached --max-usd ${:,.2f}",
-                max_usd,
-            )
-            break
+            logger.warning("Stopping: the input tokens sent have reached --max-usd ${:,.2f}", max_usd)
+            return True
+        return False
+
+    def send(vid: str, reqs: Sequence[Request]) -> list[JevResponse] | None:
+        """The responses, or None after an error (``summary['stopped']`` is set when the run must stop)."""
         responses: list[JevResponse] = []
         try:
             with llm_call_context(stage=STAGE, video_id=vid):
                 for r in reqs:
-                    responses.append(
-                        client.system_one(state=r.state, questions=r.questions)
-                    )
+                    responses.append(client.system_one(state=r.state, questions=r.questions))
         except JevError as exc:
             if exc.status_code in (401, 402, 403, 429):
                 summary["stopped"] = f"Jev returned {exc.status_code}: {exc}"
@@ -535,13 +637,40 @@ def send_plan(
                     exc.status_code,
                     exc,
                 )
+            else:
+                logger.warning("{}: {}", vid, exc)
+            return None
+        finally:
+            summary["input_tokens"] += sum(r.input_tokens or 0 for r in responses)
+        return responses
+
+    by_episode: dict[tuple[str, int], list[Request]] = {}
+    for r in plan.requests:
+        by_episode.setdefault((r.video_id, r.episode.episode_no), []).append(r)
+    for (vid, _no), reqs in by_episode.items():
+        if over_budget():
+            break
+        if reqs[0].prefilter:
+            pre = send(vid, reqs)
+            if pre is None:
+                if summary["stopped"]:
+                    break
+                continue
+            rows, ask = prefilter_rows(reqs, pre, model=pre[-1].model or client.model)
+            summary["prefilter_rows"] += upsert_prefilter(conn, rows)
+            summary["prefilter_skipped"] += len(reqs[0].props) - len(ask)
+            reqs = episode_requests(vid, reqs[0].episode, ask)
+            if not reqs:
+                summary["episodes"] += 1
+                continue
+            if over_budget():
                 break
-            logger.warning("{}: {}", vid, exc)
+        responses = send(vid, reqs)
+        if responses is None:
+            if summary["stopped"]:
+                break
             continue
-        summary["input_tokens"] += sum(r.input_tokens or 0 for r in responses)
-        rows = rows_for_episode(
-            reqs, responses, model=responses[-1].model or client.model
-        )
+        rows = rows_for_episode(reqs, responses, model=responses[-1].model or client.model)
         summary["rows"] += upsert(conn, rows)
         summary["episodes"] += 1
     return summary
@@ -563,6 +692,7 @@ def request_previews(plan: Plan, n: int) -> list[dict[str, Any]]:
                 "item_name": r.episode.item_name,
                 "start_s": r.episode.start_s,
                 "propositions": [x.slug for x in r.props],
+                "prefilter": r.prefilter,
                 "passage_sent": r.state,
                 "questions": r.questions,
                 "est_tokens": r.est_tokens,
@@ -594,7 +724,8 @@ def run(args: argparse.Namespace) -> int:
         source = getattr(args, "source", "youtube")
         states = [x for part in (getattr(args, "state", None) or []) for x in part.split(",")]
         logger.info("Reading {} transcripts{}", source, f" for {','.join(states)}" if states else "")
-        plan = build_plan(conn, topics, limit=args.limit, source=source, states=states)
+        prefilter = not getattr(args, "no_prefilter", False)
+        plan = build_plan(conn, topics, limit=args.limit, source=source, states=states, prefilter=prefilter)
         print(format_plan(plan, rate))
         if args.show:
             previews = request_previews(plan, args.show)
@@ -609,12 +740,14 @@ def run(args: argparse.Namespace) -> int:
                     print("Propositions:", ", ".join(pv["propositions"]))
                     print("Passage sent:\n" + pv["passage_sent"])
                     print("Questions:\n" + json.dumps(pv["questions"], indent=2, ensure_ascii=False))
-        estimate = plan.tokens * (rate or 0.0) / 1_000_000
+        estimate = plan.expected_tokens * (rate or 0.0) / 1_000_000
         if args.dry_run:
             logger.success(
-                "Dry run: {:,} requests, ~{:,} input tokens, about {} at Jev's listed price. Nothing sent, nothing written.",
+                "Dry run: {:,} {}requests, ~{:,} expected input tokens, about {} at Jev's listed price. "
+                "Nothing sent, nothing written.",
                 len(plan.requests),
-                plan.tokens,
+                "prefilter " if plan.prefilter else "",
+                plan.expected_tokens,
                 "no price" if rate is None else f"${estimate:,.4f}",
             )
             return 0
@@ -631,6 +764,8 @@ def run(args: argparse.Namespace) -> int:
             )
             return 0
         store.create_table(conn)
+        if plan.prefilter:
+            store.create_prefilter_table(conn)
         before = jev_usage()
         logger.info("Jev usage before: {}", before)
         with JevClient(model=args.model or None) as client:
@@ -638,7 +773,8 @@ def run(args: argparse.Namespace) -> int:
         after = jev_usage()
         logger.info("Jev usage after: {}", after)
         logger.success(
-            "Screened {episodes:,} episodes, wrote {rows:,} rows; {input_tokens:,} input tokens",
+            "Screened {episodes:,} episodes, wrote {rows:,} rows; {input_tokens:,} input tokens; the prefilter "
+            "skipped the full questions for {prefilter_skipped:,} proposition(s) ({prefilter_rows:,} prefilter rows)",
             **summary,
         )
         return 3 if summary["stopped"] and "Jev returned" in summary["stopped"] else 0
@@ -679,6 +815,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--show-file", default="", help="write the --show previews to this JSON file instead of printing")
     p.add_argument("--model", default="", help="Jev model (default: client default)")
+    p.add_argument(
+        "--no-prefilter",
+        action="store_true",
+        help="ask the full questions straight away, without the cheap first pass (design 1.9, #1982)",
+    )
     p.add_argument(
         "--database-url", default="", help="default: the analysis pipeline's resolution"
     )

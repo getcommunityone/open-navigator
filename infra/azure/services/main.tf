@@ -182,6 +182,18 @@ resource "azurerm_container_app_environment" "main" {
   }
 }
 
+# ---------------------------------------------------------------- container images (#3739)
+# Private images for the admin app (#3634) and the site (#3630). No admin user: people sign in with `az acr login`, and
+# each app pulls with its own managed identity (AcrPull, added with the app), so there is no password to keep or renew.
+resource "azurerm_container_registry" "main" {
+  name                = "cropennavprodeus001"
+  resource_group_name = azurerm_resource_group.services.name
+  location            = var.location
+  sku                 = "Basic"
+  admin_enabled       = false
+  tags                = var.tags
+}
+
 # ---------------------------------------------------------------- email from support@communityone.com (#3576)
 # Design: web_docs/docs/development/weekly-email-and-alerts-design.md.
 

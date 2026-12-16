@@ -1,0 +1,93 @@
+import { renderToStaticMarkup } from 'react-dom/server'
+import { MemoryRouter } from 'react-router-dom'
+import { describe, expect, it } from 'vitest'
+import { CommunitySiteView } from './CommunitySite'
+import { NOT_OFFICIAL, governedLine, ineligibleLine, type CommunitySite } from '../lib/communitySites'
+
+const community: CommunitySite = {
+  place: {
+    jurisdiction_id: 'lakeview_5100001', name: 'Lakeview', display_name: 'Lakeview', state_code: 'VA', state: 'Virginia',
+    jurisdiction_type: 'city', jurisdiction_category: 'municipality', is_government: false, website_url: null,
+  },
+  kind: 'community',
+  eligible: true,
+  ineligible_reason: null,
+  governing: {
+    jurisdiction_id: 'example_county_51001', name: 'Example County', state_code: 'VA', state: 'Virginia',
+    website_url: 'https://county.example.gov', governing_basis: 'county',
+  },
+  bodies: [{
+    governing_body_id: 'g-board', body_name: 'Board of Supervisors', body_type: 'council', is_primary: true,
+    meeting_count: 1, first_meeting_date: '2026-11-03', last_meeting_date: '2026-11-03', member_count: 1,
+    members: [{
+      body_membership_id: 'm1', person_id: 'p1', member_name: 'A. Supervisor', role: 'chair', role_title: 'Chair',
+      district: null, start_date: null, end_date: null, is_current: true, source: 'officials',
+    }],
+    recent_speakers: [],
+  }],
+  recent_meetings: [{
+    meeting_body_id: 'mb1', governing_body_id: 'g-board', body_name: 'Board of Supervisors',
+    meeting_title: 'Board of Supervisors - Nov 3, 2026', meeting_date: '2026-11-03', video_url: null, event_meeting_id: 42,
+  }],
+  sources: [{ section: 'Place and who governs it', tables: ['public.jurisdictions'], updated_at: '2026-12-15T06:00:00Z' }],
+}
+
+const render = (data: CommunitySite) => renderToStaticMarkup(<MemoryRouter><CommunitySiteView data={data} /></MemoryRouter>)
+
+describe('hosted community site (#2754)', () => {
+  it('says it is not official and links the governing body first', () => {
+    const html = render(community)
+    expect(html.indexOf(NOT_OFFICIAL)).toBeLessThan(html.indexOf('<h1'))
+    expect(html).toContain('It is governed by Example County.')
+    expect(html).toContain('href="https://county.example.gov"')
+    expect(html).toContain('A CommunityOne page about Lakeview')
+    expect(html).not.toMatch(/official website of Lakeview/i)
+  })
+
+  it("shows the governing body's members and meetings under that body's name", () => {
+    const html = render(community)
+    expect(html).toContain('A. Supervisor')
+    expect(html).toContain('href="/bodies/g-board"')
+    expect(html).toContain('href="/meetings/42"')
+    expect(html).toContain('Board of Supervisors · Nov 3, 2026')
+  })
+
+  it('links the governing body on our site when it has no website', () => {
+    const html = render({ ...community, governing: { ...community.governing!, website_url: null } })
+    expect(html).toContain('href="/jurisdiction/51001/meetings"')
+  })
+
+  it('shows empty states, never stand-in rows, when we hold nothing', () => {
+    const html = render({ ...community, bodies: [], recent_meetings: [] })
+    expect(html).toContain('No official on record. Contact Example County.')
+    expect(html).toContain('No meetings on record yet.')
+    expect(html).not.toContain('A. Supervisor')
+  })
+
+  it('says plainly when we do not know the governing body', () => {
+    const data = { ...community, governing: null, bodies: [], recent_meetings: [] }
+    expect(governedLine(data)).toBe("Lakeview has no government of its own, and we don't know yet which body governs it.")
+    expect(render(data)).toContain('No official on record.</p>')
+  })
+
+  it('a government page names the place itself', () => {
+    const gov: CommunitySite = {
+      ...community, kind: 'government', place: { ...community.place, is_government: true },
+      governing: { ...community.governing!, jurisdiction_id: 'lakeview_5100001', name: 'Lakeview', website_url: null },
+    }
+    expect(render(gov)).toContain('Lakeview is a local government.')
+  })
+
+  it('an ineligible place gets no site and no banner', () => {
+    const html = render({
+      ...community, eligible: false, ineligible_reason: 'has_website',
+      place: { ...community.place, website_url: 'https://lakeview.example.gov' },
+    })
+    expect(html).toContain('has its own website')
+    expect(html).toContain('href="https://lakeview.example.gov"')
+    expect(html).not.toContain(NOT_OFFICIAL)
+    expect(ineligibleLine({ ...community, ineligible_reason: 'not_a_census_place' })).toContain('Census places, towns, townships and counties')
+    expect(ineligibleLine({ ...community, ineligible_reason: 'consolidated_city' })).toContain('merged city and county')
+    expect(ineligibleLine({ ...community, ineligible_reason: 'inactive_census_place' })).toContain('inactive or as a placeholder')
+  })
+})

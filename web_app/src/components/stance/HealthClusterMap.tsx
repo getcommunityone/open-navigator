@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { MapContainer, TileLayer, useMap, useMapEvents } from 'react-leaflet'
+import { MapContainer, useMap, useMapEvents } from 'react-leaflet'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
@@ -7,7 +7,8 @@ import { fetchHealthCenterClusters, fetchHealthCenterStates, type HealthCenterCl
 import { healthCenterPopupHtml } from '../../lib/healthCenterPopup'
 import { MAP_POPUP_OPTIONS } from '../../lib/mapPopup'
 import { HEALTH_COLOR } from './healthColor'
-import { mergeClose, paddedBbox } from './clusterMapMath'
+import AreaBasemap from './AreaBasemap'
+import { STREET_MAP_ZOOM, mergeClose, paddedBbox } from './clusterMapMath'
 import { FitAndFloor, MAP_LIMITS, US_BOUNDS, clusterIcon as roundCluster, pinIcon as roundPin, toBounds } from './clusterMap'
 
 /**
@@ -19,6 +20,8 @@ import { FitAndFloor, MAP_LIMITS, US_BOUNDS, clusterIcon as roundCluster, pinIco
  *
  * Every number counts sites in HRSA's own file; nothing is invented. Lazy-loaded with its frame.
  */
+
+const CREDIT = 'health centers: <a href="https://data.hrsa.gov/data/download">HRSA</a>'
 
 const pinIcon = () => roundPin(HEALTH_COLOR, '#ffffff', 10)
 const clusterIcon = (count: number) => roundCluster(count, HEALTH_COLOR)
@@ -99,7 +102,7 @@ function useStateBounds(stateCode: string | null) {
   return { bounds, pending: !!stateCode && q.isPending, error: !!stateCode && q.isError, empty: !!stateCode && !!q.data && !bounds, refetch: q.refetch }
 }
 
-export default function HealthClusterMap({ stateCode = null, scopeLabel }: { stateCode?: string | null; scopeLabel: string }) {
+export default function HealthClusterMap({ stateCode = null, scopeLabel, onStreet }: { stateCode?: string | null; scopeLabel: string; onStreet?: (street: boolean) => void }) {
   const sb = useStateBounds(stateCode)
   const [data, setData] = useState<{ d: HealthCenterClusters | undefined; failed: boolean }>({ d: undefined, failed: false })
   const onData = useMemo(() => (d: HealthCenterClusters | undefined, failed: boolean) => setData({ d, failed }), [])
@@ -117,13 +120,10 @@ export default function HealthClusterMap({ stateCode = null, scopeLabel }: { sta
   const unavailable = !!d && !d.available
   return (
     <div style={{ ...BOX, position: 'relative' }} className="health-map" data-health-map={stateCode ? 'state' : 'national'} role="region" aria-label={`Map of health centers, ${scopeLabel}`}>
-      <MapContainer bounds={sb.bounds} {...MAP_LIMITS} scrollWheelZoom={false} style={{ height: '100%', width: '100%' }}>
-        <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · health centers: <a href="https://data.hrsa.gov/data/download">HRSA</a>'
-          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-        />
+      <MapContainer bounds={sb.bounds} {...MAP_LIMITS} scrollWheelZoom={false} style={{ height: '100%', width: '100%', background: '#ffffff' }}>
+        <AreaBasemap stateCode={stateCode} credit={CREDIT} onStreet={onStreet} />
         <ServerClusters stateCode={stateCode} onData={onData} />
-        <FitAndFloor bounds={sb.bounds} slack={stateCode ? 1 : 0} />
+        <FitAndFloor bounds={sb.bounds} maxZoom={STREET_MAP_ZOOM - 1} slack={stateCode ? 1 : 0} />
       </MapContainer>
       {(!d || data.failed || unavailable) && (
         <div className="health-map__overlay" role={data.failed ? 'alert' : 'status'} aria-live="polite" data-health-status={data.failed ? 'error' : unavailable ? 'empty' : 'loading'} style={{ position: 'absolute', top: 8, left: '50%', transform: 'translateX(-50%)', zIndex: 500, background: '#fff', padding: '4px 10px', borderRadius: 6, boxShadow: '0 1px 4px rgba(0,0,0,0.25)', fontSize: 13 }}>

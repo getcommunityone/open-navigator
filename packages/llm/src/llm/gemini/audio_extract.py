@@ -31,12 +31,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import re
 import sys
 import time
 import uuid
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -46,6 +47,7 @@ import httpx
 from loguru import logger
 
 from llm.gemini import failures as fail
+from llm.gemini.speaker_stitch import earlier_speakers, write_speaker_map
 
 MODEL = "gemini-3.1-flash-lite"
 #: A per-minute 429 waits this long and retries the same key, up to this many times (#3127).
@@ -177,6 +179,7 @@ TIER1_TOPICS = (
     "traffic-safety",
     "access-to-health-care",
     "jobs-and-workforce",
+    "entertainment",
 )
 #: Every Tier 1 question, in order (#3346). Each is something people in our meetings take both sides on. Kept slugs are
 #: byte-identical to the earlier set so their stored reads stay valid; ``q-`` slugs are new. The slug prefix is not
@@ -279,6 +282,21 @@ PLANNED_SUBQUESTIONS: dict[str, list[tuple[str, str]]] = {
             "allow a warehouse, plant or other large industrial project (not a data center) at the proposed location",
         ),
     ],
+    # Entertainment (owner, 2026-12-15, #3770): for or against means for or against public money.
+    "entertainment": [
+        (
+            "entertainment.q-sports-venue",
+            "spend public money on a ballpark, stadium, arena or sports complex",
+        ),
+        (
+            "entertainment.q-pickleball",
+            "spend public money to build pickleball courts or convert other courts to pickleball",
+        ),
+        (
+            "entertainment.q-events",
+            "spend public money on concerts, festivals or an event venue such as an amphitheater",
+        ),
+    ],
 }
 
 #: slug -> (for_label, against_label): the two plain side names the page shows in place of For and Against (#3346).
@@ -306,6 +324,9 @@ SIDE_LABELS: dict[str, tuple[str, str]] = {
     "local-taxation.abatement": ("Supports the tax break", "Against the tax break"),
     "jobs-and-workforce.labor-standards": ("Require it", "Against requiring it"),
     "jobs-and-workforce.q-project-site": ("For building it here", "Against building it here"),
+    "entertainment.q-sports-venue": ("Spend the money", "Don't spend it"),
+    "entertainment.q-pickleball": ("Build the courts", "Don't build them"),
+    "entertainment.q-events": ("Spend the money", "Don't spend it"),
 }
 
 #: The sides rule both reading passes carry (#3346). One wording, so the two prompts cannot drift.
@@ -771,10 +792,13 @@ def _http(
     raise AssertionError("unreachable")
 
 
-def saved_slice(out_dir: Path, start: int) -> dict[str, Any] | None:
-    """A completed reply for this slice from an earlier run of the same video, so a rerun doesn't pay again."""
+def saved_slice(out_dir: Path, start: int | str) -> dict[str, Any] | None:
+    """A completed reply for this slice from an earlier run of the same video, so a rerun doesn't pay again.
+
+    ``start`` is the slice's start second, or its :func:`slice_tag` (a dropout retry)."""
+    tag = start if isinstance(start, str) else f"{start:05d}"
     for path in sorted(
-        out_dir.glob(f"transcribe-*-{start:05d}-raw.json"), reverse=True
+        out_dir.glob(f"transcribe-*-{tag}-raw.json"), reverse=True
     ):
         try:
             raw = json.loads(path.read_text())
@@ -965,15 +989,16 @@ def parse_clock(value: str) -> int | None:
     return hours * 3600 + int(m.group(2)) * 60 + int(m.group(3))
 
 
-def slice_time_base(times: list[int], slice_start: int, slice_len: int) -> int:
+def slice_time_base(times: list[int], slice_start: int, slice_len: int, margin: int = 60) -> int:
     """The offset to add to a slice's written times: ``slice_start`` if Gemini wrote clip times, 0 if video times.
 
     Asked for clip times, gemini-3.1-flash-lite writes video times for every slice after the first (Athens, 12-10:
     slice 2 starts at 34:41, slice 3 at 60:00). The two readings don't overlap after the first slice, so the slice is
-    read the way most of its times fit: inside [start, start + length] means video time."""
+    read the way most of its times fit: inside [start, start + length] means video time. A short dropout retry
+    (#3257) near the start of the meeting passes ``margin=0``: its two readings can overlap, and the tighter window
+    still tells them apart by which one puts more times inside the slice (a tie reads as clip times)."""
     if slice_start <= 0 or not times:
         return slice_start
-    margin = 60
     as_video = sum(
         1
         for t in times
@@ -984,7 +1009,7 @@ def slice_time_base(times: list[int], slice_start: int, slice_len: int) -> int:
 
 
 def absolute_lines(
-    text: str, slice_start: int, *, slice_no: int, slice_len: int = 1800
+    text: str, slice_start: int, *, slice_no: int, slice_len: int = 1800, margin: int = 60
 ) -> list[str]:
     """Rewrite a slice's 'MM:SS | S1 | role | name | text' lines with absolute seconds and slice-local speaker labels.
 
@@ -999,7 +1024,7 @@ def absolute_lines(
         written = parse_clock(parts[0])
         if written is not None:
             rows.append((written, parts))
-    base = slice_time_base([w for w, _ in rows], slice_start, slice_len)
+    base = slice_time_base([w for w, _ in rows], slice_start, slice_len, margin)
     return [
         f"{base + w} | s{slice_no}:{p[1]} | {p[2]} | {p[3]} | {p[4]}" for w, p in rows
     ]
@@ -1111,18 +1136,41 @@ MM:SS | speaker label | role | name | text
 - text: every word, verbatim. Do not summarise or skip anything. If a stretch has no speech, skip it silently.
 If you cannot hear any speech in the clip, write exactly: NO_AUDIO"""
 
+# #3396: the speakers earlier slices heard, as text, so a person heard again gets the same name and role and the
+# stitch step (``llm.gemini.speaker_stitch``) can join their labels. Never audio or a voice profile.
+EARLIER_SPEAKERS_PROMPT = """
+Speakers already heard earlier in this meeting, from earlier clips (label | role | name | their last words):
+{speakers}
+- Keep your own labels S1, S2 ... for this clip.
+- If a voice in this clip is clearly one of these people (the chair calls them, they are named, or they go on with
+  what they were saying), give the role and name listed for them. If you are not sure, treat it as a new speaker."""
+
+# Changes whenever TRANSCRIBE_PROMPT or EARLIER_SPEAKERS_PROMPT does (AGENTS.md "Context for models and agents").
+TRANSCRIBE_PROMPT_VERSION = "transcribe-v2"
+
 
 def transcribe_prompt(
-    place: str, state: str, date: str, roster: Sequence[str] | None, slice_seconds: int
+    place: str,
+    state: str,
+    date: str,
+    roster: Sequence[str] | None,
+    slice_seconds: int,
+    earlier: Sequence[str] | None = None,
 ) -> str:
-    """The Pass 1 prompt for one slice; ``transcribe`` and the batch ``submit`` (``llm.gemini.audio_batch``) share it."""
-    return TRANSCRIBE_PROMPT.format(
+    """The Pass 1 prompt for one slice; ``transcribe`` and the batch ``submit`` (``llm.gemini.audio_batch``) share it.
+
+    ``earlier`` is the earlier slices' speaker list (``speaker_stitch.earlier_speakers``); ``transcribe`` passes it
+    from the second slice on. The batch sends every slice at once, so it has none."""
+    prompt = TRANSCRIBE_PROMPT.format(
         place=place,
         state=state,
         date=date,
         roster=", ".join(roster or []) or "none on file",
         length=f"{slice_seconds // 60}:{slice_seconds % 60:02d}",
     )
+    if earlier:
+        prompt += EARLIER_SPEAKERS_PROMPT.format(speakers="\n".join(earlier))
+    return prompt
 
 
 def youtube_url(video_id: str) -> str:
@@ -1153,6 +1201,176 @@ def video_ended_before(
         and last is not None
         and last >= start - END_MARGIN_S
     )
+
+
+# --- Pass 1 dropouts (#3257) ----------------------------------------------------------------------------------------
+#
+# Gemini sometimes skips minutes of speech in the middle of a slice and still finishes ``completed`` (Huntsville
+# 2026-12-03: 6 stretches, 12 minutes, the longest 367 s of public comment; Birmingham 2026-04-28: 150 s of council
+# debate). Each finished run compares its turns with a reference transcript (the YouTube captions, or OpenPublica's
+# own transcript for an ``openpublica:`` meeting), re-asks once for every stretch the reference has speech in and
+# Pass 1 has none, and keeps ``complete`` false for a stretch still empty after that one retry.
+
+DROPOUT_MIN_GAP_S = 60  # a stretch this long with reference speech and no Pass 1 turn is a dropout
+DROPOUT_JOIN_S = 15  # reference speech pieces this close together count as one stretch
+DROPOUT_PAD_S = 15  # the retry slice starts and ends this far outside the stretch
+DROPOUT_SLICE_NO = 100  # retry slices label their speakers s101:, s102:, ... apart from the main slices
+CUE_MAX_S = 10.0  # a caption cue with no end counts as speech until the next cue, at most this long
+TURN_MIN_S = 5.0  # a Pass 1 turn covers at least this long after its start
+WORDS_PER_SECOND = 2.0  # ... and as long as its words take at a slow speaking pace
+
+
+def _merge_intervals(
+    intervals: Iterable[tuple[float, float]], join: float = 0.0
+) -> list[tuple[float, float]]:
+    out: list[list[float]] = []
+    for a, b in sorted(intervals):
+        if b <= a:
+            continue
+        if out and a <= out[-1][1] + join:
+            out[-1][1] = max(out[-1][1], b)
+        else:
+            out.append([a, b])
+    return [(a, b) for a, b in out]
+
+
+def find_dropouts(
+    turn_seconds: Sequence[int],
+    reference: Sequence[tuple[float, float]],
+    min_gap_s: int = DROPOUT_MIN_GAP_S,
+    *,
+    turn_ends: Sequence[float] | None = None,
+    join_s: float = DROPOUT_JOIN_S,
+) -> list[tuple[int, int]]:
+    """The (start, end) seconds the reference covers with speech and the Pass 1 turns don't, each at least
+    ``min_gap_s`` long.
+
+    A turn covers from its start to its end in ``turn_ends`` (same order as ``turn_seconds``), or to
+    ``TURN_MIN_S`` after its start when no ends are given, and never past the next turn's start. Reference speech is
+    joined across pauses of up to ``join_s`` seconds before the turns are taken out of it; a stretch with no reference
+    speech (a recess) is never a dropout, however long."""
+    if turn_ends is not None and len(turn_ends) != len(turn_seconds):
+        raise ValueError("turn_ends must match turn_seconds")
+    ends = list(turn_ends) if turn_ends is not None else [t + TURN_MIN_S for t in turn_seconds]
+    pairs = sorted(zip((float(t) for t in turn_seconds), (float(e) for e in ends), strict=True))
+    covered = _merge_intervals(
+        (t, max(t + 1.0, min(e, pairs[i + 1][0]) if i + 1 < len(pairs) else e))
+        for i, (t, e) in enumerate(pairs)
+    )
+    uncovered: list[tuple[float, float]] = []
+    j = 0
+    for a, b in _merge_intervals(reference, join_s):
+        while j < len(covered) and covered[j][1] <= a:
+            j += 1
+        cur = a
+        k = j
+        while k < len(covered) and covered[k][0] < b:
+            if covered[k][0] > cur:
+                uncovered.append((cur, covered[k][0]))
+            cur = max(cur, covered[k][1])
+            k += 1
+        if cur < b:
+            uncovered.append((cur, b))
+    return [
+        (math.floor(a), math.ceil(b))
+        for a, b in uncovered
+        if b - a >= min_gap_s
+    ]
+
+
+_NON_SPEECH = re.compile(r"^\W*(\[[^\]]*\]|\([^)]*\)|♪+)\W*$")
+
+
+def _is_speech(text: str) -> bool:
+    """A cue with words: ``[Music]``, ``(applause)`` or ``♪`` alone is not speech, so a recess with music isn't a
+    dropout."""
+    t = text.strip()
+    return bool(t) and not _NON_SPEECH.match(t)
+
+
+def reference_intervals(segments: Iterable[dict[str, Any]]) -> list[tuple[float, float]]:
+    """Speech intervals from transcript segments (``start``, optional ``end`` or ``duration``, ``text``).
+
+    A segment with no end counts as speech until the next segment starts, at most :data:`CUE_MAX_S`."""
+    rows = sorted(
+        (float(c["start"]), c)
+        for c in segments
+        if isinstance(c, dict) and c.get("start") is not None and _is_speech(str(c.get("text") or ""))
+    )
+    out = []
+    for i, (start, c) in enumerate(rows):
+        end = c.get("end")
+        if end is None and c.get("duration") is not None:
+            end = start + float(c["duration"])
+        if end is None:
+            nxt = rows[i + 1][0] if i + 1 < len(rows) else start + CUE_MAX_S
+            end = min(nxt, start + CUE_MAX_S)
+        out.append((start, max(float(end), start)))
+    return out
+
+
+def dropout_reference(video_id: str) -> list[tuple[float, float]] | None:
+    """The reference speech for the dropout check: the timed segments of the video's longest transcript in the
+    warehouse (YouTube captions, or OpenPublica's transcript for an ``openpublica:`` id). ``None`` when there is none
+    or the warehouse can't be read; the check is then skipped and the report says so."""
+    try:
+        import psycopg2
+
+        from llm.typesafe.screen_transcripts import _database_url
+
+        conn = psycopg2.connect(_database_url(""), connect_timeout=5)
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "select segments from gold.event_documents where video_id = %s and segments is not null "
+                    "order by content_length desc nulls last limit 1",
+                    (video_id,),
+                )
+                row = cur.fetchone()
+        finally:
+            conn.close()
+    except Exception as err:  # noqa: BLE001 - the check is skipped, never the paid transcript
+        logger.warning("No reference transcript for the dropout check ({}): {}", video_id, err)
+        return None
+    if not row or not row[0]:
+        return None
+    return reference_intervals(row[0]) or None
+
+
+def turn_spans(lines: Sequence[str]) -> tuple[list[int], list[float]]:
+    """Start seconds and estimated end seconds of stitched turns (``abs_sec | ...`` lines), for :func:`find_dropouts`."""
+    turns = parse_turns("\n".join(lines))
+    starts = [t.t0_sec for t in turns]
+    ends = [t.t0_sec + max(TURN_MIN_S, len(t.text.split()) / WORDS_PER_SECOND) for t in turns]
+    return starts, ends
+
+
+def sort_lines(lines: Sequence[str]) -> list[str]:
+    """Stitched turns in time order (stable), so a filled stretch sits where it was said."""
+    def at(ln: str) -> int:
+        head = ln.split("|", 1)[0].strip()
+        return int(head) if head.isdigit() else 0
+
+    return sorted(lines, key=at)
+
+
+def dropout_lines(text: str, start: int, end: int, retry_no: int, stretch: tuple[int, int]) -> list[str]:
+    """A dropout retry's turns, in video seconds, kept only inside the stretch itself: the padding overlaps turns the
+    main slice already has."""
+    a, b = stretch
+    got = absolute_lines(
+        text, start, slice_no=DROPOUT_SLICE_NO + retry_no + 1, slice_len=end - start, margin=0
+    )
+    return [ln for ln in got if a <= int(ln.split("|", 1)[0]) < b]
+
+
+_DROPOUT_TAG = re.compile(r"-dropout(\d{5})to(\d{5})-raw\.json$")
+
+
+def slice_tag(start: int, end: int, dropout: bool = False) -> str:
+    """The file-name tag of a slice: its start (``01800``), or ``dropout05033to05400`` for a dropout retry, which
+    :func:`saved_slice` for a main slice never matches."""
+    return f"dropout{start:05d}to{end:05d}" if dropout else f"{start:05d}"
 
 
 def run_transcribe(ns: argparse.Namespace) -> int:
@@ -1276,10 +1494,31 @@ def _transcribe(ns: argparse.Namespace, media: dict[str, Any]) -> int:
             if audio.seconds:
                 seconds = int(audio.seconds) + (0 if float(audio.seconds).is_integer() else 1)
 
-    for start in range(0, seconds, slice_len):
+    reference = getattr(ns, "dropout_reference", None)
+    if reference is None and not getattr(ns, "no_dropout_check", False):
+        reference = dropout_reference(ns.video_id)
+    dropouts_found: list[tuple[int, int]] = []
+    check = {"ran": False}
+
+    def windows() -> Iterator[tuple[int, int, int | None]]:
+        """The main slices, then (only once every one of them is read) one retry per dropout (#3257)."""
+        for s in range(0, seconds, slice_len):
+            yield s, min(s + slice_len, seconds), None
+        if not reference:
+            return
+        check["ran"] = True
+        starts, ends = turn_spans(lines)
+        dropouts_found.extend(find_dropouts(starts, reference, turn_ends=ends))
+        for i, (a, b) in enumerate(dropouts_found):
+            logger.warning("Pass 1 has no speech at {}-{}s where the reference does: asking again", a, b)
+            yield max(0, a - DROPOUT_PAD_S), min(seconds, b + DROPOUT_PAD_S), i
+
+    for start, end, retry_no in windows():
         _run_cleanups(media["cleanups"])  # the previous slice's upload and local cut, once its request has ended
-        end = min(start + slice_len, seconds)
-        prompt = transcribe_prompt(ns.place, ns.state, ns.date, ns.roster, end - start)
+        tag = slice_tag(start, end, retry_no is not None)
+        prompt = transcribe_prompt(
+            ns.place, ns.state, ns.date, ns.roster, end - start, earlier=earlier_speakers(lines)
+        )
         body = {
             "model": MODEL,
             "background": True,
@@ -1300,7 +1539,7 @@ def _transcribe(ns: argparse.Namespace, media: dict[str, Any]) -> int:
                 {"type": "text", "text": prompt},
             ],
         }
-        reused = saved_slice(out_dir, start)
+        reused = saved_slice(out_dir, tag)
         if reused is not None:
             raw = reused
             logger.info("slice {}-{}s: reusing the reply already paid for", start, end)
@@ -1328,7 +1567,7 @@ def _transcribe(ns: argparse.Namespace, media: dict[str, Any]) -> int:
                 media["cleanups"].append(cleanup)
 
             pending = PendingRequests(
-                out_dir / f"transcribe-{stamp}-{start:05d}-pending.json", worst
+                out_dir / f"transcribe-{stamp}-{tag}-pending.json", worst
             )
             unavailable_tries = minute_waits = 0
             slice_stop = False
@@ -1435,13 +1674,13 @@ def _transcribe(ns: argparse.Namespace, media: dict[str, Any]) -> int:
                     audio.in_flight = True  # its upload is kept until the request resolves
                 try:
                     raw = _poll(
-                        first, key, out_dir / f"transcribe-{stamp}-{start:05d}-poll.json"
+                        first, key, out_dir / f"transcribe-{stamp}-{tag}-poll.json"
                     )
                 except RuntimeError as err:
                     if isinstance(err, InteractionEnded):
                         # It finished without completing: its final state (usage included when it was billed) is saved
                         # for spent_on_disk, and the reservation is settled at the real cost.
-                        (out_dir / f"transcribe-{stamp}-{start:05d}-ended.json").write_text(
+                        (out_dir / f"transcribe-{stamp}-{tag}-ended.json").write_text(
                             json.dumps({**err.state, "api_key_name": key_name, "api_key_tier": tier}, indent=1)
                         )
                         ended_cost = gemini_usage_cost(err.state.get("usage") or {})
@@ -1500,7 +1739,7 @@ def _transcribe(ns: argparse.Namespace, media: dict[str, Any]) -> int:
             cost = gemini_usage_cost(usage)
             # saved before the reservation is settled: a crash between the two counts it twice, never not at all
             raw = {**raw, "api_key_name": key_name, "api_key_tier": tier}
-            (out_dir / f"transcribe-{stamp}-{start:05d}-raw.json").write_text(
+            (out_dir / f"transcribe-{stamp}-{tag}-raw.json").write_text(
                 json.dumps(raw, indent=1)
             )
             ns.unconfirmed_usd -= worst_billed
@@ -1521,7 +1760,7 @@ def _transcribe(ns: argparse.Namespace, media: dict[str, Any]) -> int:
                 )
                 over_worst_at = start
         if reused is not None:
-            (out_dir / f"transcribe-{stamp}-{start:05d}-raw.json").write_text(
+            (out_dir / f"transcribe-{stamp}-{tag}-raw.json").write_text(
                 json.dumps(raw, indent=1)
             )
         text = _find_text(raw)
@@ -1547,18 +1786,40 @@ def _transcribe(ns: argparse.Namespace, media: dict[str, Any]) -> int:
             u.get("total_input_tokens"),
             u.get("total_output_tokens"),
         )
-        lines.extend(
-            absolute_lines(
-                text, start, slice_no=start // slice_len + 1, slice_len=slice_len
+        if retry_no is None:
+            lines.extend(
+                absolute_lines(
+                    text, start, slice_no=start // slice_len + 1, slice_len=slice_len
+                )
             )
-        )
+        else:
+            lines.extend(dropout_lines(text, start, end, retry_no, dropouts_found[retry_no]))
         if over_worst_at is not None:
             if end < seconds:
                 stopped_at = end
             break
     cost = round(run_list, 4)  # list price; ``billed_usd`` below is what the key tier bills
     billed = round(run_cost, 4)
+    lines = sort_lines(lines)
+    dropout_check = "skipped: no reference transcript" if not reference else "ran"
+    if reference and not check["ran"]:
+        # the run stopped on its last main slice (the cap, a refused slice past the video's end, a slice over its
+        # worst case): measure what is missing anyway, with no retry, so nothing passes unchecked
+        starts, ends = turn_spans(lines)
+        dropouts_found.extend(find_dropouts(starts, reference, turn_ends=ends))
+        dropout_check = "ran without retries: the run stopped before they could be sent"
+    dropouts_left: list[tuple[int, int]] = []
+    if dropouts_found:
+        starts, ends = turn_spans(lines)
+        gaps = find_dropouts(starts, reference, turn_ends=ends)
+        dropouts_left = [g for g in gaps if any(g[0] < b and a < g[1] for a, b in dropouts_found)]
+        for a, b in dropouts_left:
+            logger.error("Pass 1 still has no speech at {}-{}s after one retry: the meeting stays incomplete", a, b)
+    dropouts_filled = [
+        d for d in dropouts_found if not any(d[0] < b and a < d[1] for a, b in dropouts_left)
+    ]
     (out_dir / f"transcribe-{stamp}.txt").write_text("\n".join(lines))
+    _safe_speaker_map(out_dir / f"transcribe-{stamp}.txt", lines)  # #3396: text cues only, never voice
     try:
         from llm.usage.calls import LLMCallUsage, record_llm_call
 
@@ -1598,13 +1859,23 @@ def _transcribe(ns: argparse.Namespace, media: dict[str, Any]) -> int:
         "api_key_tier": tier,
         "api_key_names": ns.key_names,
         "free_requests": ns.free_requests,
-        "complete": stopped_at is None,
+        "complete": stopped_at is None and not dropouts_left,
         "stopped_at_cap_before_second": stopped_at,
+        # the dropout check (#3257): stretches with reference speech and no Pass 1 turn, and those a retry filled
+        "dropout_check": dropout_check,
+        "dropouts_found": [list(d) for d in dropouts_found],
+        "dropouts_filled": [list(d) for d in dropouts_filled],
+        "dropouts_left": [list(d) for d in dropouts_left],
         "over_worst_case_slice_second": over_worst_at,
         "file": str(out_dir / f"transcribe-{stamp}.txt"),
+        "transcribe_prompt_version": TRANSCRIBE_PROMPT_VERSION,
     }
     if audio is not None:
         ns.result["media_url"] = ns.media_url  # the recording it was read from (#3217)
+    from llm.gemini.openpublica_audio import diarization_route
+
+    # youtube_url, archive_audio, or None for a recording the route table doesn't name (#3118, #3119)
+    ns.result["diarization_route"] = diarization_route(getattr(ns, "media_url", None))
     (out_dir / f"transcribe-{stamp}.json").write_text(json.dumps(ns.result, indent=1))
     print(json.dumps(ns.result, indent=1))
     return 0 if stopped_at is None and over_worst_at is None else 4
@@ -1633,6 +1904,15 @@ def _record_failure(video_id: str, key_name: str | None, failure_class: str) -> 
         logger.warning("Usage row not written: {}", err)
 
 
+def _safe_speaker_map(turn_file: Path, lines: Sequence[str]) -> None:
+    """Write the meeting-wide speaker map (#3396). It runs after paid slices, so a failure here only warns: it must
+    never stop the run before its usage and result are recorded. ``restitch`` makes the map again at no cost."""
+    try:
+        write_speaker_map(turn_file, lines)
+    except Exception as exc:  # noqa: BLE001 - the paid reply's record matters more than the map
+        logger.warning("speaker map not written for {}: {}", turn_file.name, exc)
+
+
 def run_restitch(ns: argparse.Namespace) -> int:
     """Rebuild a transcript file from the saved slice replies of one ``transcribe`` run, at no cost."""
     out_dir = _cache_dir(ns.video_id)
@@ -1644,6 +1924,24 @@ def run_restitch(ns: argparse.Namespace) -> int:
         return 2
     slice_len = int(ns.slice_minutes * 60)
     lines: list[str] = []
+    retries = sorted(out_dir.glob(f"transcribe-{ns.stamp}-dropout*-raw.json"))
+    found: list[list[int]] = []
+    if retries:
+        try:
+            found = json.loads((out_dir / f"transcribe-{ns.stamp}.json").read_text()).get("dropouts_found") or []
+        except (OSError, ValueError):
+            logger.warning("No run report for {}: its {} dropout retries are left out", ns.stamp, len(retries))
+    for raw_path in retries:
+        m = _DROPOUT_TAG.search(raw_path.name)
+        if not m:
+            continue
+        start, end = int(m.group(1)), int(m.group(2))
+        match = [i for i, (a, b) in enumerate(found) if start <= a and b <= end]
+        if not match:
+            continue
+        i = match[0]
+        text = _find_text(json.loads(raw_path.read_text()))
+        lines.extend(dropout_lines(text, start, end, i, (found[i][0], found[i][1])))
     for raw_path in raws:
         start = int(raw_path.name.split("-")[-2])
         text = _find_text(json.loads(raw_path.read_text()))
@@ -1657,8 +1955,10 @@ def run_restitch(ns: argparse.Namespace) -> int:
             part[0].split(" | ")[0] if part else "-",
         )
         lines.extend(part)
+    lines = sort_lines(lines)
     path = out_dir / f"transcribe-{ns.stamp}.txt"
     path.write_text("\n".join(lines))
+    _safe_speaker_map(path, lines)  # meeting-wide labels from text cues, never voice (#3396)
     print(
         json.dumps(
             {"video_id": ns.video_id, "turns": len(lines), "file": str(path)}, indent=1
@@ -1755,15 +2055,27 @@ def _openpublica_item(m: dict[str, Any], ns: argparse.Namespace, ids: Sequence[s
 
     Writes the turn file (``llm.openpublica.turns``; its Haiku role call, when a label is still unknown, is paid out of
     what ``--cap-usd`` has left), then runs Pass 2 on it. Returns ``None`` when the meeting is not an OpenPublica one
-    or has no speaker segments, so the caller can leave it out or hand it to Gemini."""
+    or has no speaker segments, so the caller can leave it out or hand it to Gemini. A meeting whose text is thin
+    (#3413) returns only ``{"status": "text_thin", "fallback_reason", "words_per_minute", ...}``: nothing was read."""
     from llm.claude import meeting_pass2 as p2
     from llm.openpublica import turns as op
 
     if not str(m["video_id"]).startswith("openpublica:"):
         return None
     left = ns.cap_usd - spent_on_disk(ids)
-    rows = op.run([m], _audio_root(), budget_usd=max(left, 0.0))
+    min_wpm = getattr(ns, "min_openpublica_wpm", None)
+    if min_wpm is None:
+        min_wpm = op.MIN_WORDS_PER_MINUTE
+    min_coverage = getattr(ns, "min_openpublica_coverage", None)
+    if min_coverage is None:
+        min_coverage = op.MIN_COVERAGE
+    rows = op.run([m], _audio_root(), budget_usd=max(left, 0.0), min_wpm=min_wpm, min_coverage=min_coverage)
     got = rows[0]
+    if got["status"] == "text_thin":
+        # #3413: the caller hands it to Gemini (--allow-gemini) or leaves it out, and records why (thin text, or text
+        # that spans too little of the listed length: then also its coverage)
+        keys = ("fallback_reason", "words_per_minute", "min_words_per_minute", "coverage", "min_coverage")
+        return {"status": "text_thin", **{k: got[k] for k in keys if k in got}}
     if got["status"] != "written":
         return None
     row: dict[str, Any] = {
@@ -1932,6 +2244,22 @@ def run_batch(ns: argparse.Namespace) -> int:
             continue
         if source == "openpublica":
             row = _openpublica_item(m, ns, ids)
+            if row is not None and row["status"] == "text_thin":
+                fallback = {k: v for k, v in row.items() if k != "status"}
+                if not getattr(ns, "allow_gemini", False):
+                    logger.info(
+                        "{}: OpenPublica text is {} ({} words a minute{}); left out (pass --allow-gemini to transcribe it)",
+                        m["video_id"],
+                        "short" if fallback["fallback_reason"] == "openpublica_text_short" else "thin",
+                        fallback["words_per_minute"],
+                        f", {fallback['coverage']:.0%} of the listed length" if "coverage" in fallback else "",
+                    )
+                    done.append({**m, "status": "skipped_openpublica_text_thin", "transcript_source": None, "cost_usd": 0.0, **fallback})
+                    out_path.write_text(json.dumps(done, indent=1))
+                    continue
+                # read with Gemini below; the progress row keeps why (transcript_source is set to gemini there)
+                m = {**m, **fallback}
+                row = None
             if row is not None:
                 done.append(row)
                 spent = spent_on_disk(ids)
@@ -2077,6 +2405,8 @@ def run_batch(ns: argparse.Namespace) -> int:
         gem_list = t_res.get("list_usd", t_res.get("cost_usd")) or 0.0
         gem_billed = t_res.get("billed_usd", gem_list)
         row["transcript"] = t_ns.result["file"]
+        row["complete"] = t_res.get("complete")
+        row["dropouts_left"] = t_res.get("dropouts_left") or []  # still empty after one retry (#3257)
         c_ns = argparse.Namespace(
             video_id=m["video_id"], transcript=t_ns.result["file"]
         )
@@ -3147,11 +3477,22 @@ def main(argv: list[str] | None = None) -> int:
     t.add_argument("--roster", nargs="*")
     t.add_argument("--key", default="GEMINI_API_KEY_1")
     t.add_argument("--cap-usd", type=float, required=True)
-    t.add_argument(
+    media = t.add_mutually_exclusive_group()
+    media.add_argument(
         "--media-url",
         help="an OpenPublica recording (archive.org) to download and send as audio, for a video id with no YouTube copy (#3217)",
     )
+    media.add_argument(
+        "--archive-item",
+        help="an archive.org identifier: its file list is read from archive.org/metadata/<id> and its smallest audio "
+        "derivative is sent, the archive_audio route (#3119)",
+    )
     t.add_argument("--fallback-url", help="the government's own recording, read only when archive.org has no copy")
+    t.add_argument(
+        "--no-dropout-check",
+        action="store_true",
+        help="skip the check for stretches the reference transcript has and Pass 1 lacks, and their retry (#3257)",
+    )
     c = sub.add_parser(
         "compare",
         help="pass 0 checks: snap a stored transcript to captions, report recall and match rate",
@@ -3209,7 +3550,22 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument(
         "--allow-gemini",
         action="store_true",
-        help="with --transcripts-from openpublica, transcribe meetings that have no speaker segments with Gemini",
+        help="with --transcripts-from openpublica, transcribe meetings that have no speaker segments, or whose "
+        "OpenPublica text is thin (#3413), with Gemini",
+    )
+    b.add_argument(
+        "--min-openpublica-wpm",
+        type=float,
+        default=None,
+        help="#3413: an OpenPublica transcript below this many words a minute is thin and not read from "
+        "(default: llm.openpublica.turns.MIN_WORDS_PER_MINUTE; 0 = no check)",
+    )
+    b.add_argument(
+        "--min-openpublica-coverage",
+        type=float,
+        default=None,
+        help="#3413: an OpenPublica transcript spanning less than this share of the meeting's listed minutes is short "
+        "and not read from (default: llm.openpublica.turns.MIN_COVERAGE; 0 = no check)",
     )
     b.add_argument(
         "--gate",
@@ -3279,11 +3635,19 @@ def main(argv: list[str] | None = None) -> int:
     sb.add_argument("--dry-run", action="store_true", help="write the request file and print the worst case; create no job")
     cl = sub.add_parser("collect", help="collect an ended Pass 1 batch job: save each slice, settle its reservation")
     cl.add_argument("--job", required=True, help="the job id printed by submit")
+    rl = sub.add_parser(
+        "release",
+        help="settle a Pass 1 batch job's kept reservations and output overruns, after checking the Google console",
+    )
+    rl.add_argument("--job", required=True, help="the job id printed by submit")
+    rl.add_argument("--key", default=None, help="one slice, <video_id>:<start>; default every slice the job holds")
+    rl.add_argument("--dry-run", action="store_true", help="list what would be released; change nothing")
     ns = ap.parse_args(argv)
-    if ns.cmd in ("submit", "collect"):
+    if ns.cmd in ("submit", "collect", "release"):
         from llm.gemini import audio_batch
 
-        return audio_batch.run_submit(ns) if ns.cmd == "submit" else audio_batch.run_collect(ns)
+        run = {"submit": audio_batch.run_submit, "collect": audio_batch.run_collect, "release": audio_batch.run_release}
+        return run[ns.cmd](ns)
     if ns.cmd == "analyze-batch":
         return run_analyze_batch(ns)
     if ns.cmd == "collect-analyze-batch":
@@ -3303,6 +3667,13 @@ def main(argv: list[str] | None = None) -> int:
     if ns.cmd == "smoke":
         return run_smoke(ns)
     if ns.cmd == "transcribe":
+        if getattr(ns, "archive_item", None):
+            from llm.gemini.openpublica_audio import archive_item_url
+
+            try:
+                ns.media_url = archive_item_url(ns.archive_item)
+            except ValueError as err:
+                ap.error(str(err))
         return run_transcribe(ns)
     return 2
 

@@ -222,3 +222,91 @@ def test_stability_merges_officials_no_side_only() -> None:
     a = {"x": "no_stance", "y": "unclear"}
     b = {"x": "unclear", "y": "no_stance"}
     assert vp.stability(a, b, {"x": "officials", "y": "public_presence"}) == 0.5
+
+
+# --- prefilter items (#1982) --------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("topic", PILOT)
+def test_every_proposition_gets_prefilter_items_from_its_officials_passages(files, topic) -> None:
+    ff = files[topic]
+    pre = vp.prefilter_items(ff)
+    assert pre and {i.axis for i in pre} == {vp.PREFILTER_AXIS}
+    officials = {i.id: i for i in ff.items if i.axis == "officials"}
+    for it in pre:
+        src = officials[it.id.removesuffix(":prefilter")]
+        assert it.passage == src.passage and it.case == src.case
+        assert it.expected_label == ("no_item" if src.case in vp.PREFILTER_ABSENT_CASES else "item_present")
+    for slug in {p.slug for p in PROPOSITIONS[topic]}:
+        rows = [i for i in pre if i.proposition == slug]
+        assert sum(i.expected_label == "item_present" for i in rows) >= vp.MIN_DIRECTIONAL
+        assert any(i.expected_label == "no_item" for i in rows)
+    assert set(pre) <= set(vp.asked_items(ff).items)
+
+
+def test_prefilter_request_is_exactly_the_screens_cheap_question(files) -> None:
+    from llm.typesafe.propositions import questions_for
+
+    it = vp.prefilter_items(files["pickleball"])[0]
+    state, q = vp.build_request(it)
+    prop = vp._registry()[it.proposition]
+    cheap, _ = questions_for([prop], balance=False, full=False, public=False)
+    assert q == {"1.outcome": cheap["1.outcome"]} and vp.question_key(it) == "1.outcome"
+    assert tuple(q["1.outcome"]["criteria"]) == vp.PREFILTER_LABELS
+    assert it.passage[:40] in state
+
+
+def test_a_false_no_item_fails_the_prefilter() -> None:
+    present = [
+        vp.FixtureItem(f"p{n}", "x", "pickleball.p1", vp.PREFILTER_AXIS, "item_present", "plain_for") for n in range(30)
+    ]
+    absent = [vp.FixtureItem(f"a{n}", "x", "pickleball.p1", vp.PREFILTER_AXIS, "no_item", "wrong_topic") for n in range(3)]
+    items = present + absent
+    perfect = {i.id: i.expected_label for i in items}
+    s = vp.score_axis(items, perfect, vp.PREFILTER_AXIS)
+    assert s["written_passed"] and s["false_no_item"] == 0
+    assert vp.score_axis(items, {**perfect, "p0": "no_item"}, vp.PREFILTER_AXIS)["written_passed"]  # one allowed
+    two = vp.score_axis(items, {**perfect, "p0": "no_item", "p1": "no_item"}, vp.PREFILTER_AXIS)
+    assert not two["written_passed"] and two["false_no_item"] == 2
+    # a false item_present only costs money: the cheap pass sends it on to the full questions
+    assert vp.score_axis(items, {**perfect, "a0": "item_present"}, vp.PREFILTER_AXIS)["false_no_item"] == 0
+
+
+def test_budget_outcome_fixtures_meet_the_bars_and_cover_every_case() -> None:
+    """#1792 outcome axis: budget is the first topic with written outcome passages (2026-12-16)."""
+    ff = vp.load_topic("budget")
+    assert vp.check_fixtures(ff) == []
+    rows = vp.group(ff.items)
+    for prop in PROPOSITIONS["budget"]:
+        group = rows[(prop.slug, "outcome")]
+        labels = {r.expected_label for r in group}
+        assert labels <= set(prop.outcome_labels)
+        directional = sum(r.expected_label in vp.DIRECTIONAL["outcome"] for r in group)
+        negatives = sum(r.expected_label in vp.NEGATIVE["outcome"] for r in group)
+        assert directional >= vp.MIN_DIRECTIONAL
+        assert negatives >= vp.MIN_NEGATIVE
+        assert vp.required_cases(prop) <= {r.case for r in group}
+        # wrong-topic passages expect a label the wrong-topic check accepts
+        assert {r.expected_label for r in group if r.case == "wrong_topic"} <= vp.WRONG_TOPIC_OK
+        # every outcome a budget item can reach, except unclear, is exercised
+        assert {"adopted", "adopted_with_changes", "rejected", "referred_or_studied", "continued"} <= labels
+        assert {"discussed_no_action", "no_item"} <= labels
+
+
+def test_pickleball_outcome_fixtures_meet_the_bars_and_cover_every_case() -> None:
+    """#1792 outcome axis: pickleball is the second topic with written outcome passages (2026-12-16)."""
+    ff = vp.load_topic("pickleball")
+    assert vp.check_fixtures(ff) == []
+    rows = vp.group(ff.items)
+    for prop in PROPOSITIONS["pickleball"]:
+        group = rows[(prop.slug, "outcome")]
+        labels = {r.expected_label for r in group}
+        assert labels <= set(prop.outcome_labels)
+        assert sum(r.expected_label in vp.DIRECTIONAL["outcome"] for r in group) >= vp.MIN_DIRECTIONAL
+        assert sum(r.expected_label in vp.NEGATIVE["outcome"] for r in group) >= vp.MIN_NEGATIVE
+        assert vp.required_cases(prop) <= {r.case for r in group}
+        assert {r.expected_label for r in group if r.case == "wrong_topic"} <= vp.WRONG_TOPIC_OK
+        assert {"adopted", "adopted_with_changes", "rejected", "referred_or_studied", "continued"} <= labels
+        assert {"discussed_no_action", "no_item"} <= labels
+        # The passages are pickleball's own: no budget wording carried over from the templates.
+        assert not any("budget" in r.passage.lower() for r in group)

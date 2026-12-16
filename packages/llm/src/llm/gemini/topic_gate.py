@@ -33,6 +33,7 @@ TIER1_TOPIC_IDS: dict[int, str] = {
     100144: "access-to-health-care",
     100002: "access-to-health-care",  # water fluoridation is a health sub-question
     100145: "jobs-and-workforce",
+    100146: "entertainment",
 }
 # Jev screens exist only for these two (bronze_transcript_screen_jev)
 JEV_COLUMN: dict[str, str] = {

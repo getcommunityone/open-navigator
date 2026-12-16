@@ -1,0 +1,47 @@
+---
+title: County political and rural context
+description: The two county files behind the red vs blue and rural vs urban splits of data center comments (#1260), how they are loaded into bronze, and what is still to build.
+---
+
+# County political and rural context (#1260)
+
+Epic #1232 splits data center comments by red vs blue counties (the 2024 presidential margin, "heavily" at 15 points or
+more) and by rural vs urban counties. Neither file was in the warehouse. These two loaders land them in bronze as
+published; the split itself is built in dbt.
+
+## County presidential returns
+
+- **Source:** MIT Election Data and Science Lab, "County Presidential Election Returns 2000-2024", Harvard Dataverse
+  ([doi:10.7910/DVN/VOQCHQ](https://doi.org/10.7910/DVN/VOQCHQ)). One CSV with one row per county, candidate and vote
+  mode: `year, state, state_po, county_name, county_fips, office, candidate, party, candidatevotes, totalvotes,
+  version, mode`.
+- **Loader:** `python -m ingestion.elections.county_president [--years 2024] [--csv <file>] [--dry-run]` reads the
+  copy a person downloaded to `data/cache/elections/countypres_2000-2024.csv`.
+- **Bronze:** `bronze.bronze_mit_county_president`, one row per source row of the chosen years, with `source_url` and
+  `source_file`. `county_fips` is 5-digit text (`1001` becomes `01001`); `NA` or a non-county code is null, never
+  guessed. A year is replaced whole on a re-run.
+- **Vote modes:** some states report by mode (ELECTION DAY, EARLY, ABSENTEE, PROVISIONAL) instead of `TOTAL`. Bronze
+  keeps every row; staging sums the modes per county and candidate, and uses `TOTAL` where a state gives it.
+
+## Rural-Urban Continuum Codes 2023
+
+- **Source:** USDA Economic Research Service,
+  [Rural-Urban Continuum Codes](https://www.ers.usda.gov/data-products/rural-urban-continuum-codes), 2023 edition.
+  One code per county, 1 (metro, 1 million people or more) to 9 (nonmetro, under 5,000 urban people, not adjacent to a
+  metro area), with the 2020 population and a description.
+- **Loader:** `python -m ingestion.usda.rucc [--csv <file>] [--dry-run]` reads the copy downloaded to
+  `data/cache/usda/Ruralurbancontinuumcodes2023.csv`. It reads either ERS layout: long (`FIPS, State, County_Name,
+  Attribute, Value`) or wide (`FIPS, State, County_Name, Population_2020, RUCC_2023, Description`). Any other layout
+  stops the load. UTF-8 or Latin-1.
+- **Bronze:** `bronze.bronze_usda_rucc`, PK `county_fips`, with `population_2020`, `rucc_2023` (a code outside 1 to 9
+  is null), `description`, `source_url` and `source_file`.
+
+Tests: `packages/ingestion/tests/test_county_context_loaders_1260.py`.
+
+## Still to build
+
+- Download both files and run the loaders on the warehouse machine.
+- Staging: years and codes as integers; vote modes summed.
+- The `county_political_context` mart, one row per county FIPS (PK `county_fips`): `state_code`, `state`, `dem_share`,
+  `rep_share`, `margin_pts`, `rucc_2023`, `rural_urban` (RUCC 1 to 3 metro, 4 to 9 nonmetro), with the FK from data
+  center comments through the jurisdiction's county.

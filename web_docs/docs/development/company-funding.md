@@ -104,6 +104,23 @@ amount ranking (a single $8.1B line). Both stay in bronze and staging; only the 
    filed, purpose, `filing_form`, `source_url` and the rule that classified it (`matched_rule_id`, `matched_field`,
    `matched_pattern`). It is a public serving view. A UI for it is a separate follow-up.
 
+   **API (#2945).** `GET /api/health/free-medicine?state=&tax_year=&limit=` (`api/routes/free_medicine.py`) returns
+   `{available, as_of, state_code, tax_year, attribution, how_valued, state_note, items: [{grantor_ein, grantor_name,
+   company_name, tax_year, amount, grant_lines, source_url}]}`: one item per program (EIN) and tax year, the amount
+   summed as filed, largest first, `tax_year` as a string. `how_valued` is the ⓘ text: amounts are the value of the
+   medicine as filed, usually at drug prices, never ranked with cash grants. `state` filters on the recipient state as
+   filed; most lines name patients rather than a place, so a state view carries `state_note` saying it is partial.
+   `company_name` is null until a served table links each program to its drug company (it is never guessed from the
+   program's name). Not published yet: 200 with `available: false`.
+
+   **Panel (#2945).** The Access to health care story's "What you can do" screen shows a Free medicine block
+   (`web_app/src/components/stance/FreeMedicinePanel.tsx`, helpers in `utils/freeMedicine.ts`): the first five programs,
+   each once at its latest tax year, with the medicine it reported giving, as filed, the tax year and a link to the return. Its ⓘ holds `how_valued`,
+   the `state_note` on a state and the source with its date. The scope label follows the filter the route applies: the
+   state, else National (the route has no city filter, so a town scope reads its state). A program with no company link
+   shows none; a missing amount reads "No amount filed"; no rows, a table not published yet, or a failed load each say
+   so in words. Still to build: the program → drug company link.
+
 The classification is the seed `patient_assistance_pattern` (pattern, field = grantee | purpose | grantor, and an optional
 `also_grantee` pattern). A line takes the lowest `pattern_id` it matches. Two choices keep it from catching ordinary
 giving: a bare "Cares" in the grantor name is not enough (7-Eleven Cares, JCPenney Cares and many more are ordinary
@@ -111,6 +128,19 @@ corporate foundations), so the Cares rule names the drug makers; and the purpose
 "pharmaceutical products") only count when the grantee is a description such as "See attached" or "Various patients",
 because a community funder's grant to a named clinic for a "Medication Assistance Program" is a grant to that clinic.
 `int_grants__line` holds the shared decisions so both marts read the same classification.
+
+### Amended returns: latest filing only (#3791)
+
+An organization that amends its return files a second 990 or 990-PF for the same tax year, and both filings list the
+same grants. Before #3791 both reached `grant`, because `grant_id` hashes `source_url`: on 2026-12-15, 633,474 of
+10,165,131 lines belonged to a grantor and tax year with more than one filing, and up to 123,236 (1.2%) were repeats,
+inflating grant totals and rankings. `int_grants__line` now keeps, for each grantor, tax year and form, only the lines
+of the latest filing: the one with the highest IRS e-file object id in `source_url` (object ids rise with the date the
+IRS processed the return; a line with no object id loses to one that has it). So `grant` and
+`patient_assistance_grant` follow the same rule. Identical lines within one filing still collapse to one `grant_id`,
+as before, and the bronze rows stay. The dbt test `assert_grant_line_one_filing_per_grantor_year` fails if any
+grantor, tax year and form has lines from two filings; it has no reviewed exceptions yet (a short-year return would be
+the first to add there).
 
 ### Serving
 

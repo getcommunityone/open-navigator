@@ -8,6 +8,14 @@ captions; a yes whose quote is not there is not kept. ``decision`` is ``read`` w
 It errs toward ``read``: no captions, a caption too long to send, an unusable reply, or a yes whose quote could not be
 found all give ``read``.
 
+v2 (#3212): v1 asked whether a meeting is *substantive* about a topic and said ``read`` for 204 of the 207 meetings it
+screened that were then read (#3203). v2 asks, per topic, the two things the map shows: does a member of the public take
+a side (``public_side``), or do the officials take a yes/no vote (``vote``). Each yes still needs a caption quote that
+code finds. Rows are saved as ``topic-screen-v2-<model>-row.json``, so a v1 row is never reused for v2. v2 stays only if
+the capped first run on the read meetings shows it skips more empty reads than it costs, at about 90% recall
+(``python -m llm.claude.side_vote_score calibrate --screen-version topic-screen-v2``); see
+``web_docs/docs/development/side-vote-scorer.md``.
+
 Run: ``python -m llm.claude.topic_screen --meetings <json list with video_id> --out <json> --cap-usd <float>``.
 
 Cost: the worst case of a call (prompt at the input rate, the cached prefix at the cache-write rate, output at its cap)
@@ -31,13 +39,17 @@ from typing import Any
 
 from loguru import logger
 
-PROMPT_VERSION = "topic-screen-v1"
+PROMPT_VERSION = "topic-screen-v2"
 DEFAULT_MODEL = "claude-haiku-5-5"
 #: Output cap per call, thinking included. The cost cap uses it, so the estimate is an upper bound.
 MAX_OUTPUT_TOKENS = 3_000
 MAX_PROMPT_TOKENS = 100_000
 LINE_SECONDS = 30
-KINDS = ("agenda_item", "hearing", "vote", "public_comment", "sustained_discussion")
+#: What v2 asks for (#3212): a member of the public takes a side, or the officials take a yes/no vote.
+ASKED_KINDS = ("public_side", "vote")
+#: v1's kinds, still found in saved v1 rows (``topic-screen-v1-*-row.json``); v2 never asks for them.
+V1_KINDS = ("agenda_item", "hearing", "vote", "public_comment", "sustained_discussion")
+KINDS = tuple(dict.fromkeys(V1_KINDS + ASKED_KINDS))
 QUOTE_MIN_WORDS = 4
 
 TOPIC_GLOSS = {
@@ -50,6 +62,8 @@ TOPIC_GLOSS = {
     "harm reduction, fluoridation)",
     "jobs-and-workforce": "jobs and workforce (job creation, wages, job training, local hiring, economic-development "
     "incentives and tax abatements tied to jobs)",
+    "entertainment": "entertainment (ballparks, stadiums, arenas and sports complexes, pickleball courts, concerts, "
+    "festivals and event venues, public art, libraries, pools and recreation centers)",
 }
 
 
@@ -163,25 +177,30 @@ def build_system() -> str:
         )
         for t in topic_ids()
     )
-    kinds = ", ".join(KINDS)
     return f"""You screen the auto-captions of a public local government meeting. Each line starts with the time it
 begins, as [m:ss] or [h:mm:ss]. Captions are noisy: names and terms are misspelled.
 
 Topics:
 {topics}
 
-For each topic decide whether the meeting SUBSTANTIVELY discusses it: an agenda item, a public hearing, a motion or
-vote, a public comment, or a sustained stretch of talk (several lines in a row) about it. A passing mention does not
-count: the topic named in a list of unrelated items, a one-sentence aside, a news remark, or a word used in another
-sense. A short agenda item or a single vote on the topic DOES count even if it takes one or two lines.
+For each topic, answer two questions from the captions alone.
+- public_side: does a member of the public (a resident, a local business owner, an advocate speaking in public comment
+  or a public hearing) ask for or against something on this topic? Officials, staff, consultants and an applicant
+  presenting its own item are not the public. Concerns, questions or facts with no ask are not a side. Staff or an
+  official reporting what residents said is not a side.
+- vote: do the elected officials take a yes/no vote (a motion and a vote, a roll call, a consent agenda item named as
+  on this topic) on something on this topic? A vote only to table, continue or refer counts. Discussion with no vote
+  does not.
+A passing mention, a topic named in a list of unrelated items, or a word used in another sense is neither.
 When you are unsure, answer yes: a missed meeting costs more than a wasted read.
 
-For each topic that is yes, give: topic_id (exactly as listed), kind (one of {kinds}), t (the [..] time of the line you
-quote, written as in the captions), and quote (4 to 25 consecutive words copied exactly from that one line, no
-changes). List nothing for a topic that is no. Use only what the captions say.
+For each yes, give: topic_id (exactly as listed), kind (public_side or vote), t (the [..] time of the line you quote,
+written as in the captions), and quote (4 to 25 consecutive words copied exactly from that one line, no changes): the
+words where the speaker asks for or against it, or where the vote is taken. A topic can have one public_side row and
+one vote row. List nothing for a topic with neither. Use only what the captions say.
 
 Return ONLY one JSON object, no markdown fences: {{"topics": [{{"topic_id": str, "kind": str, "t": str, "quote": str}}]}}
-An empty list means no topic is substantive."""
+An empty list means no topic has a public side or a vote."""
 
 
 def build_system_blocks() -> list[dict[str, Any]]:
@@ -209,24 +228,28 @@ def parse_reply(text: str) -> dict[str, Any]:
 def check_topics(
     data: dict[str, Any], index: CaptionIndex, valid: Sequence[str]
 ) -> tuple[list[dict], list[dict]]:
-    """Split the model's yes answers into ``(kept, unverified)``. Kept: a known topic, a known kind, and a quote that is
-    in the captions (``t_sec`` is the line the quote begins in, found by code, not the model's time). One per topic.
-    Any other row the model listed (a quote not found, a topic id it misspelled, a malformed entry) is unverified, so
-    the meeting is still read: a yes is never dropped into a skip."""
+    """Split the model's yes answers into ``(kept, unverified)``. Kept: a known topic, a kind v2 asks for
+    (:data:`ASKED_KINDS`), and a quote that is in the captions (``t_sec`` is the line the quote begins in, found by
+    code, not the model's time). One per topic and kind. Any other row the model listed (a quote not found, a topic id
+    it misspelled, a kind it wasn't asked for, a malformed entry) is unverified, so the meeting is still read: a yes is
+    never dropped into a skip."""
     kept: list[dict] = []
     unverified: list[dict] = []
-    seen: set[str] = set()
+    seen: set[tuple[str, str]] = set()
     for row in data.get("topics") or []:
         if not isinstance(row, dict):
             unverified.append(
                 {"topic_id": None, "kind": None, "quote": str(row), "t_sec": None}
             )
             continue
-        if row.get("topic_id") in seen:
+        kind = row.get("kind") if isinstance(row.get("kind"), str) else None
+        if not isinstance(row.get("topic_id"), str):
+            row = {**row, "topic_id": None}
+        if (row.get("topic_id"), kind) in seen:
             continue
-        kind = row.get("kind") if row.get("kind") in KINDS else "sustained_discussion"
         quote = str(row.get("quote") or "").strip()
-        t_sec = index.find(quote) if row.get("topic_id") in valid else None
+        known = row.get("topic_id") in valid and kind in ASKED_KINDS
+        t_sec = index.find(quote) if known else None
         if t_sec is None:
             unverified.append(
                 {
@@ -237,7 +260,7 @@ def check_topics(
                 }
             )
             continue
-        seen.add(row["topic_id"])
+        seen.add((row["topic_id"], kind))
         kept.append(
             {"topic_id": row["topic_id"], "kind": kind, "quote": quote, "t_sec": t_sec}
         )
@@ -670,7 +693,8 @@ def run(
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         prog="python -m llm.claude.topic_screen",
-        description="Screen each meeting's captions on Haiku 5.5 for a substantive Tier 1 topic: read or skip.",
+        description="Screen each meeting's captions on Haiku 5.5 for a public side or a yes/no vote on a Tier 1 topic: "
+        "read or skip.",
     )
     ap.add_argument(
         "--meetings",

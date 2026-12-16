@@ -94,7 +94,7 @@ without `--dry-run`.
 
 One request to https://cocalliance.org/conferences/ and no cost. It lands the page's schema.org events in
 `bronze.bronze_conference_cocalliance`; the `conference` and `conference_topic_link` marts are rebuilt by name
-(`dbt run --select stg_cocalliance__conference conference conference_topic_link`, no `+`). It exits 0 and skips
+(`python -m hosting.dbt_guard -- run --select stg_cocalliance__conference conference conference_topic_link`, no `+`). It exits 0 and skips
 cleanly on a 403, 429 or other non-200 (never retry); exit 1 means the page had no events (layout changed): report it.
 This step never stops the crawl.
 
@@ -149,6 +149,12 @@ number screened and the cost.
   3c), run `.venv/bin/python -m llm.usage.load_bronze` (safe to repeat). Rebuild `llm_call_cost` and
   `llm_cost_daily` in step 4 and read the cost from `gold.llm_cost_daily` (#2072).
 - Report the videos captioned and analyzed, and the Gemini cost if `packages/llm` usage reporting shows it.
+- **Where the catalog's channels come from (#2749).** Per place, the scraped table (`counties-scraped` for a county,
+  `municipalities-scraped` otherwise); when it has none, the union of `int_events_channels`, the channel registry and
+  the place's stored channels from `bronze_event_youtube` (channels the classifier gated, or stored under more than
+  one place, are left out). With `ROUND_ROBIN=0` the bulk
+  `auto` source is the union of `int_events_channels`, the channel registry and the stored channels. The run prints
+  "catalog: N place(s) with a channel; M with no channel from any source, left out": report M.
 
 ## 3b. News leads to the crawl (#1803)
 
@@ -241,7 +247,7 @@ This step never stops the crawl.
 ## 4. Rebuild
 
 ```bash
-cd dbt_project && .venv_dbt/bin/dbt build --select +meeting_browse +event_decision +event_meeting_document \
+cd dbt_project && ../.venv/bin/python -m hosting.dbt_guard --wait-minutes 180 -- build --select +meeting_browse +event_decision +event_meeting_document \
   +job_claim +data_center_site +data_center_agenda_item +area_concern
 ```
 
@@ -255,7 +261,7 @@ Then the topic links, in this order and in one run (#3050). The selector above d
 `assert_topic_transcript_link_covers_keyword_topic`, which fails if the served links miss any tagged meeting:
 
 ```bash
-cd dbt_project && .venv_dbt/bin/dbt build --select int_topic_keyword_hash int_transcript_keyword_topic \
+cd dbt_project && ../.venv/bin/python -m hosting.dbt_guard --wait-minutes 180 -- build --select int_topic_keyword_hash int_transcript_keyword_topic \
   topic_transcript_link
 ```
 
@@ -278,7 +284,7 @@ Then rebuild the website matching quality page (#2759). It selects its models by
 nothing published reads it: if it fails, report the failing node and go on to publish.
 
 ```bash
-cd dbt_project && .venv_dbt/bin/dbt build --select int_jurisdiction_websites jurisdiction_mapping_analysis \
+cd dbt_project && ../.venv/bin/python -m hosting.dbt_guard --wait-minutes 180 -- build --select int_jurisdiction_websites jurisdiction_mapping_analysis \
   jurisdiction_mapping_analysis_sources dq_jurisdiction_mapping_summary dq_jurisdiction_mapping_summary_municipality_places \
   dq_jurisdiction_mapping_summary_by_acs_population_tier dq_jurisdiction_mapping_summary_by_acs_income_level
 .venv/bin/python -m ingestion.jurisdictions.mapping.export_quality_json
@@ -291,7 +297,7 @@ Then rebuild the list of places the news names (#1784). It selects its five mode
 else, and nothing published reads them: if it fails, report the failing node and go on to publish.
 
 ```bash
-cd dbt_project && .venv_dbt/bin/dbt build --select stg_news_item int_news_item__place news_item \
+cd dbt_project && ../.venv/bin/python -m hosting.dbt_guard --wait-minutes 180 -- build --select stg_news_item int_news_item__place news_item \
   news_item_jurisdiction news_place_lead
 ```
 
@@ -302,7 +308,7 @@ models (#1956). Their post-hook `guard_no_shrink` rolls back a rebuild that lose
 report it and don't publish those tables.
 
 ```bash
-cd dbt_project && .venv_dbt/bin/dbt build --select stg_jev__transcript_proposition proposition_meeting_reading \
+cd dbt_project && ../.venv/bin/python -m hosting.dbt_guard --wait-minutes 180 -- build --select stg_jev__transcript_proposition proposition_meeting_reading \
   proposition_place_summary
 ```
 
@@ -321,13 +327,13 @@ read it: if it is skipped, tonight's shares count yesterday's meetings. A failur
 above: stop before publishing.
 
 ```bash
-(cd dbt_project && .venv_dbt/bin/dbt build --select int_recorded_meeting)
+(cd dbt_project && ../.venv/bin/python -m hosting.dbt_guard --wait-minutes 180 -- build --select int_recorded_meeting)
 ```
 
 Then build the served models and check them:
 
 ```bash
-cd dbt_project && .venv_dbt/bin/dbt build --select tag:serving
+cd dbt_project && ../.venv/bin/python -m hosting.dbt_guard --wait-minutes 180 -- build --select tag:serving
 cd .. && .venv/bin/python -m hosting.serving_build_check --target-dir dbt_project/target
 ```
 

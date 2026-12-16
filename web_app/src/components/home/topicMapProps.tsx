@@ -55,6 +55,9 @@ export function buildTopicMapProps(i: TopicMapInput): { squares: SquaresProps; s
   const stance = reads ? reads.stance : r?.stance && r.stance.length > 0 ? r.stance : undefined
   const stanceLoading = reads ? reads.loading : r?.stanceQ.isLoading ?? false
   const positionReading = reads ? reads.positionReading : r?.positionReading
+  // #3408: the drilled map colours the drilled state from its own read and never waits for the national read.
+  const shapeStance = reads ? reads.shapeStance : stance
+  const shapeStanceLoading = reads ? reads.shapeLoading : stanceLoading
   const siteLayer = i.slug === 'data-centers'
   const cameraLayer = i.slug === 'license-plate-readers'
   const healthLayer = i.slug === HEALTH_SLUG
@@ -119,8 +122,8 @@ export function buildTopicMapProps(i: TopicMapInput): { squares: SquaresProps; s
     jobLayer,
     byState: i.byState,
     quotes: reads?.spokeQuotes ?? sidesFirstQuotes(reads?.sidesData, i.quotes),
-    stance,
-    stanceLoading: stanceLoading || (r?.surveyPending ?? false),
+    stance: shapeStance,
+    stanceLoading: shapeStanceLoading || (r?.surveyPending ?? false),
     subject: i.subject,
     positions: i.positions,
     positionReading,

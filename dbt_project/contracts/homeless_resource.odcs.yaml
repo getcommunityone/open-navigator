@@ -171,6 +171,33 @@ schema:
     physicalType: boolean
     description: Transitional housing (source flag, or the phrase in the listing).
     required: true
+  - id: is_faith_based
+    name: is_faith_based
+    logicalType: boolean
+    physicalType: boolean
+    description: 'True when the source category, an IRS church/religious record (foundation code 10 or NTEE major group X), or a faith_based_org_rule matches the organization (#2319, #3712); null when unknown, never false. Describes the organization, never a person; nothing is ranked by it.'
+  - id: faith_affiliation
+    name: faith_affiliation
+    logicalType: string
+    physicalType: text
+    description: The named network the name matched (e.g. Catholic Charities, The Salvation Army); null when none is named. Preserved even when a stronger basis sets faith_basis.
+  - id: faith_basis
+    name: faith_basis
+    logicalType: string
+    physicalType: text
+    description: 'How we know, in precedence order: source_category (source directory category/taxonomy), irs_church_or_religious (IRS foundation code 10 or NTEE X matched by state, name and city or 5-digit ZIP), or name_match (a faith_based_org_rule). Null when is_faith_based is null.'
+    quality:
+    - type: library
+      metric: invalidValues
+      arguments:
+        validValues:
+        - source_category
+        - irs_church_or_religious
+        - name_match
+        - owner_reviewed
+      mustBe: 0
+      dimension: conformity
+      severity: error
   - id: service_tags
     name: service_tags
     logicalType: array

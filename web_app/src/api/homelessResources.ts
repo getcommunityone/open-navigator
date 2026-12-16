@@ -23,6 +23,10 @@ export interface HelpResource {
   location_withheld: boolean
   distance_miles: number | null
   jurisdiction_id: string | null
+  /** #2319: the organization is faith-based by its name (true), or unknown (null; never false). Never a ranking. */
+  is_faith_based?: boolean | null
+  /** The named network it belongs to ("Catholic Charities"); null when none is named. */
+  faith_affiliation?: string | null
   source: string
   source_url: string
   attribution: string
@@ -84,4 +88,22 @@ export function streetOnly(address: string | null, whereInside: string | null | 
   const a = address.trimEnd()
   if (!a.toLowerCase().endsWith(whereInside.toLowerCase())) return address
   return a.slice(0, a.length - whereInside.length).replace(/[\s,]+$/, '') || address
+}
+
+/** The neutral label next to a faith-based provider's name (#2319): "Faith-based (Catholic Charities)"; null otherwise. */
+export function faithLabel(r: Pick<HelpResource, 'is_faith_based' | 'faith_affiliation'>): string | null {
+  if (r.is_faith_based !== true) return null
+  return r.faith_affiliation ? `Faith-based (${r.faith_affiliation})` : 'Faith-based'
+}
+
+/** How many nearby health centers the story's "Book a health appointment" shows (#2375). */
+export const NEARBY_HEALTH_LIMIT = 3
+
+/**
+ * The nearest health centers to a ZIP code (#2375): `GET /api/health-centers/nearby`. The ZIP is sent for this request
+ * only: the site never stores it, puts it in the page address, or sends it to analytics.
+ */
+export async function fetchNearbyHealthCenters(zip: string, limit = NEARBY_HEALTH_LIMIT): Promise<HelpResources> {
+  const res = await api.get<HelpResources>('/health-centers/nearby', { params: { zip, limit } })
+  return res.data
 }
