@@ -204,7 +204,13 @@ more than 10% of grants. Check the load first. If the drop is real, pass `--vars
 `int_grants__line`, `is_same_charity` or the staging cleaning sets a value. Otherwise old lines keep the old value.
 
 **First run after #4054.** The old `int_grants__line` has no `filing_key`, so it must be built from scratch once. The run
-stops with a message until then. `grant` needs no such step.
+stops with a message until then. `grant` needs no such step. The owner runs it, after `int_grants__filing` is built.
+
+**Reading every line (#4129).** A build from scratch, or a change of patterns or `line_rules`, sorts all 10 million lines. The
+first try on 2026-12-16 failed at the 5 GB temp limit: the join to the filings and the removal of identical lines were two big
+sorts on disk at once, in one process. Now there is one sort, shared by five processes, and the filing's hash is joined after
+it. On the local warehouse, read-only and with other jobs running, the query took 33 minutes and gave the same 10,054,923
+rows as the table it replaces.
 
 The test `packages/hosting/tests/test_incremental_grants_4054.py` runs the real models on a throwaway Postgres and
 compares each kind of change with a build from scratch.
