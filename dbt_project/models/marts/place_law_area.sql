@@ -32,7 +32,10 @@ overlay as (
 ),
 
 city as (
-    select jurisdiction_id, ST_Union(geom) as geom from b where boundary_kind = 'city_limits' group by 1
+    -- City limits follow every parcel (1.2 MB of points for Tuscaloosa), so the outer edge is drawn to within about
+    -- 5 m. The edges between areas are cut from the published shapes and stay exact.
+    select jurisdiction_id, ST_MakeValid(ST_SimplifyPreserveTopology(ST_Union(geom), 0.00005)) as geom
+    from b where boundary_kind = 'city_limits' group by 1
 ),
 
 named_historic as (
@@ -78,7 +81,7 @@ select
     r.jurisdiction_id::text                     as jurisdiction_id,
     j.name::text                                as jurisdiction_name,
     j.state_code::text                          as state_code,
-    j.state::text                               as state,
+    j.state_name::text                          as state,
     r.topic_slug::text                          as topic_slug,
     r.area_kind::text                           as area_kind,
     r.area_label::text                          as area_label,
