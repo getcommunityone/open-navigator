@@ -800,6 +800,9 @@ export type DataSourceRow = {
   blocked_reason: string | null
   /** #2183: openstates_monthly only — the dump month of the OpenStates copy in use; null when unknown. */
   dump_month?: string | null
+  /** #2183: the registry schedule ('monthly_first') or null, and whether SOURCES_SCHEDULE_ENABLED turns it on. */
+  schedule?: string | null
+  schedule_enabled?: boolean
 }
 export type DataSourcesPayload = { sources: DataSourceRow[]; disk_free_gb: number | null; launch_enabled: boolean }
 export type RefreshResult = { job_id: string | null; dry_run: boolean; commands: string[][]; started: boolean }

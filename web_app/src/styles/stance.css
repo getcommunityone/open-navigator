@@ -1182,24 +1182,14 @@ a.stance-dot {
 .stance-story .stance-headline[data-loading] {
   min-height: 2.24em;
 }
+/* #3687: the loading kit's grey, and still: the map beside it carries the one motion. */
 .stance-headline-skel {
   display: block;
   height: 2.24em;
   border-radius: 8px;
   background:
-    linear-gradient(#efedea, #efedea) 0 0.14em / 92% 0.84em no-repeat,
-    linear-gradient(#efedea, #efedea) 0 1.26em / 64% 0.84em no-repeat;
-  animation: stance-headline-skel 1.6s ease-in-out infinite;
-}
-@keyframes stance-headline-skel {
-  50% {
-    opacity: 0.55;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .stance-headline-skel {
-    animation: none;
-  }
+    linear-gradient(#d6d3d1, #d6d3d1) 0 0.14em / 92% 0.84em no-repeat,
+    linear-gradient(#d6d3d1, #d6d3d1) 0 1.26em / 64% 0.84em no-repeat;
 }
 .stance-story .stance-head:has(.stance-headline[data-loading]) .stance-lede {
   min-height: 2.9em;
@@ -1212,9 +1202,9 @@ a.stance-dot {
   }
   .stance-headline-skel {
     background:
-      linear-gradient(#efedea, #efedea) 0 0.14em / 92% 0.84em no-repeat,
-      linear-gradient(#efedea, #efedea) 0 1.26em / 78% 0.84em no-repeat,
-      linear-gradient(#efedea, #efedea) 0 2.38em / 52% 0.84em no-repeat;
+      linear-gradient(#d6d3d1, #d6d3d1) 0 0.14em / 92% 0.84em no-repeat,
+      linear-gradient(#d6d3d1, #d6d3d1) 0 1.26em / 78% 0.84em no-repeat,
+      linear-gradient(#d6d3d1, #d6d3d1) 0 2.38em / 52% 0.84em no-repeat;
   }
 }
 .stance-game[data-mode='pinned'] .stance-hbars li {
@@ -3854,6 +3844,11 @@ html.stance-snap .stance-intro {
   .stance-story .stance-map-fit {
     --map-chrome: 330px;
   }
+  /* #3687: the phone's one-column story aligns its items to the start, so a map still loading shrank to its line of text. */
+  .stance-story .stance-grid > .stance-right,
+  .stance-story .stance-head:has(.stance-headline[data-loading]) {
+    align-self: stretch;
+  }
 }
 @media (max-width: 767px) {
   /* Phones: the site header, the story bar and the bottom bar leave less room; the title and picker row get compact. */
@@ -4184,13 +4179,6 @@ html.stance-snap .stance-intro {
   right: calc(10px + env(safe-area-inset-right));
   min-width: 44px;
   min-height: 44px;
-}
-
-/* #1564: while the story learns which level it speaks for (a town may step up to its state), one quiet map placeholder. */
-.stance-story-loading {
-  max-width: 960px;
-  margin: 96px auto 0;
-  padding: 0 24px;
 }
 
 /* #1675: "Who spoke up" lists the public and officials as two labelled groups. */

@@ -142,9 +142,32 @@ rejection (never published) from a takedown (`removed_at` set) without a new sta
 because the API creates tables with `create_all`, which adds a new table but never alters an existing one. The admin
 can also dismiss a request (spam), which leaves the notice as it is.
 
+### The form page (#3243, third slice)
+
+`/obituaries/submit` (`web_app/src/pages/ObituarySubmitPage.tsx`, checks in `web_app/src/api/obituarySubmit.ts`) posts
+to `POST /api/obituaries/submit`.
+
+- **Fields:** the name of the person who died, date of birth (optional), date of death, town and state (optional),
+  the notice (up to 20,000 characters), service details (date, time, place, address, an `https://` livestream link; all
+  optional, and left out of the request when empty), the licence (CC BY 4.0 by default, or CC0) and the submitter's
+  email.
+- **The rights checkbox** reads "I confirm I have the rights to this text and photo and agree to release it under a free,
+  open community license." The form won't send until it is ticked, and the API still refuses anything but `true`.
+- **The privacy note** comes first and says, in plain words: the person who died is named in full; living people's
+  names are shortened to a first name and an initial; children's and grandchildren's names, home addresses and health
+  details are left out; a moderator reads every notice first; a notice can be taken down, but copies others have
+  already taken can't be recalled; the email is never shown and is deleted after 90 days.
+- **Honeypot:** a `website` field, hidden from people and screen readers, sent as typed; the API drops a filled one.
+- **After sending** the page says the notice is waiting for review. A 429 reads "wait a minute", a 422 asks the person
+  to check the dates, the state and the email, and any other failure asks them to try again later.
+- The browser span `obituary.submit` carries no field of the form.
+
+**Decision (cloud worker 1, 2026-12-16):** the form checks the same rules as the API (dates, state, `https://`
+livestream, email shape, the rights box) before sending, so a person gets a message next to the field; the API stays
+the authority. The page isn't linked from navigation yet; the obituary pages will link it when they ship.
+
 ### Not built yet (#3243)
 
-- The form page at `/obituaries/submit`, with the rights checkbox and the plain-words privacy note.
 - The moderation screen. Admin pages now live in agile-navigator (AGENTS.md); its screen calls the routes above.
 - A schedule for `hosting.retention.obituary` (a workflow like `contact-retention.yml`), which writes to the API
   database, so the owner turns it on.

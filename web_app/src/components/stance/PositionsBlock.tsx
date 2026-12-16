@@ -35,6 +35,7 @@ const toPassage = (q: PositionQuote): Passage => ({
   videoUrl: q.video_url,
   startSeconds: q.start_seconds,
   about: q.decision_headline,
+  commentId: q.public_comment_id || null,
 })
 
 /**

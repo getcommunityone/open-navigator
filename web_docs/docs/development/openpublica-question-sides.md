@@ -69,6 +69,29 @@ python -m llm.claude.openpublica_question_side --topic access-to-health-care --a
 line: the comment's `id` and the same fields the paid reply has. `--answers` runs the same checks against the comment in
 the warehouse, and stores the answers with `prompt_version` `op-question-side-session-v1` and the `--model` given.
 
+### Data centers: the side on data centers, not on the item (#4040)
+
+Open Publica's own side on a data center comment is the side on the agenda item. On a ban or a moratorium, "for" the
+item is against data centers. So `data-centers` is a question-side topic: its comments (those that name a data center,
+the same words as dbt's `data_center_regex()`) can be exported and read against its three questions
+(`p1-approve-project`, `p2-siting`, `q-incentive`) with `--export` and `--answers`. The paid prompt is not written for
+it, so it is never sent to Claude Haiku.
+
+One more check runs on every data center answer: **a yes on a ban, pause or limit is never `for`.** A `for` whose
+evidence backs a ban, moratorium, pause, halt, prohibition, restriction, limit, setback or freeze is dropped to `none`,
+unless the same words oppose, reject, lift, end or repeal it ("urged the council to lift the ban on data centers" stays
+`for`). Backing a ban is read as `against` by the reader, with its quoted words. Tests:
+`packages/llm/tests/test_openpublica_question_side_data_centers_4040.py`.
+
+```bash
+python -m llm.claude.openpublica_question_side --topic data-centers --export comments.jsonl
+python -m llm.claude.openpublica_question_side --topic data-centers --answers answers.jsonl --model "<who read them>"
+```
+
+Not done yet: reading the comments and storing the answers, counting these sides in `data_center_meeting_position`,
+`data_center_meeting_lean` and `data_center_openpublica_comment` (dbt), and a hand-checked sample of at least 50 in
+[Open Publica votes and comments](./openpublica-votes-and-comments.md).
+
 ## The table
 
 `bronze.bronze_openpublica_comment_question_side`: one row per comment, question and prompt version.

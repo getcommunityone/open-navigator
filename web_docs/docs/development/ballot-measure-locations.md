@@ -42,7 +42,7 @@ on the chosen page. Below the bar, or with no cases, the location is "not found"
   measures", "constitutional amendments", "sample ballot", "propositions", "elections"; weights in `KEYWORDS`), scores
   each page by those words and the measure labels on it ("Amendment 1"), and writes the top 10 to
   `data/cache/ballot_locations/candidates/<scope>.json` (`scope`, `url`, `rank`, `score`, `page_score`, `link_score`,
-  `depth`, `found_at`). Budget: 25 pages, depth 3. PDFs, logins and files are not followed yet.
+  `depth`, `found_at`). Budget: 25 pages, depth 3. Logins and other files are never followed; PDFs are read (below).
   - **Scraping rules:** `PoliteFetcher` names `open-navigator`, makes one request at a time per host at least 2
     seconds apart (or the host's Crawl-delay, if longer). A government host (`.gov`, `.mil`, a state or local `.us`
     such as `state.nj.us`) isn't stopped by robots.txt Disallow; on any other host a disallowed path is skipped. The
@@ -50,6 +50,12 @@ on the chosen page. Below the bar, or with no cases, the location is "not found"
     site for the run. Redirects are followed by hand, and a hop that leaves the official hosts is never requested.
   - The crawl runs on the owner's machine; the tests drive it with a fake fetcher
     (`packages/ingestion/tests/test_ballot_location_find_2110.py`).
+  - **PDF measure lists** (16 Dec 2026, cloud worker 4; `ballot_locations/pdf.py`): a link to a `.pdf` whose anchor
+    text or path reads like a ballot-measure page is followed, at most 5 a run (`MAX_PDFS`). `PoliteFetcher` fetches it under the same rules and, when the answer is a PDF (`application/pdf`, or an
+    octet-stream whose path or first bytes say PDF), extracts its text with `pypdf` (a dependency of `packages/ingestion`): at most 15 MB, never read past that even while downloading, and 60 pages. The 5 PDFs fetched are the best-scoring links, since the crawl takes links in score order. A
+    PDF is a leaf (its links aren't followed). It is scored like a page, and `validate` matches past measures in its
+    text. A PDF too big, encrypted, broken or scanned with no text layer reads as empty: a page with no measures, never
+    a guess. Tests: `packages/ingestion/tests/test_ballot_location_pdf_2110.py` (PDFs built in the test).
 
 ## Validate
 
@@ -77,7 +83,7 @@ python -m ingestion.ballot_locations.validate --scope state:AL --from-warehouse 
 
 - The seed list: each state's Secretary of State (or elections) site and each county's `website_url` from
   `jurisdictions`, and a first run of the finder for the 27 states with 2024 answers (owner's machine).
-- PDF lists of measures (many counties post them as PDF).
+- Scanned PDFs (no text layer) read as empty; reading them would need OCR.
 - Bronze `bronze_ballot_location_candidate` and `bronze_ballot_location_validation`. dbt `ballot_measure_location`
   (PK, FK to the jurisdiction, recall, cases, validated_at).
 - Scheduled checks of passing locations for new measures, feeding "On the ballot".

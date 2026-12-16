@@ -1,11 +1,14 @@
 // #2960: HRSA health center locations on the Access to health care map.
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import LayerSwitch from './LayerSwitch'
 import HealthLayerFrame, { HEALTH_KEY } from './HealthLayerFrame'
 import { HEALTH_COLOR } from './healthColor'
 import { HEALTH_SLUG, LAYER_WORDS, ownLayer, parseLayer, resolveLayer } from './mapLayer'
 import { healthCenterPopupHtml } from '../../lib/healthCenterPopup'
+
+// The frame loads its map in the background. With no browser here, Leaflet fails after the test and turns the run red.
+vi.mock('./HealthClusterMap', () => ({ default: () => null }))
 
 const point = { resource_id: 'hrsa:BPS-1', name: 'Tres Puentes <b>', address: '271 E 138th St', city: 'Bronx', state_code: 'NY', zip: '10454', phone: '347-407-7120', website_url: 'https://example.org', lat: 40.8, lon: -73.9 }
 

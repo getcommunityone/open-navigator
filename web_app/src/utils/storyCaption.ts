@@ -1270,9 +1270,9 @@ export function heroCaption(pending: boolean, picked: Caption, scope: StoryScope
   return pending ? pendingCaption(scope) : picked
 }
 
-/** #2604: the hero H1's reserved height while the neutral title shows (two lines at the headline's line-height), so the swap doesn't jump. Never `visibility: hidden`. */
-export function heroTitleStyle(pending: boolean): { minHeight: string } | undefined {
-  return pending ? { minHeight: '2.24em' } : undefined
+/** #2604: the hero H1's reserved height while the neutral title shows (two lines at the headline's line-height; three on a phone, #3687), so the swap doesn't jump. Never `visibility: hidden`. */
+export function heroTitleStyle(pending: boolean, lines = 2): { minHeight: string } | undefined {
+  return pending ? { minHeight: `${(lines * 1.12).toFixed(2)}em` } : undefined
 }
 
 export function captionText(caption: Caption, topic: string): string {

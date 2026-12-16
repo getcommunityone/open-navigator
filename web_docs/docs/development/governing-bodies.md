@@ -284,6 +284,10 @@ county governs an address, so a resident doesn't lobby a body with no say over i
   county's line for county matters. Each body we hold links to its meetings page (`/jurisdiction/<id>/meetings`); a
   body with a null `jurisdiction_id` gets no link. No match says to check the street number, city and ZIP; a 503 says
   the lookup is unavailable. The address is sent only to the lookup: it is not put in the page's URL.
+- **Rate limit, no cache** (16 Dec 2026, cloud worker 1): `/api/governing-body` and `/api/governing-body/officials` share
+  a rule of 20 lookups a minute per client, bursts of 5 (`rate_limit_config` in `api/main.py`), because each lookup
+  calls the Census Geocoder once. Answers are deliberately not cached, in the response cache or in memory: a cache
+  would keep the address, which the privacy rule forbids. A test holds both.
 - Still to do under #244: a check on a set of known addresses near city limits (needs the network).
 
 ## The officials of the body that governs an address (#245, first part)

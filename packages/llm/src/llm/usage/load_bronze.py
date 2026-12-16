@@ -28,10 +28,10 @@ LLM_CALL_COLUMNS = (
     "jurisdiction_id", "run_id", "input_token_count", "cached_input_token_count",
     "output_token_count", "thinking_token_count", "total_token_count", "latency_seconds",
     "attempt_count", "is_ok", "error_type", "host_name", "api_key_name", "api_key_tier", "list_usd",
-    "billed_usd",
+    "billed_usd", "step",
 )  # fmt: skip
-#: Columns added after migration 111 (``ALTER TABLE ... ADD COLUMN IF NOT EXISTS`` in :func:`load`, #3127).
-LLM_CALL_ADDED_COLUMNS = ("api_key_name", "api_key_tier", "list_usd", "billed_usd")  # fmt: skip
+#: Columns added after migration 111 (``ALTER TABLE ... ADD COLUMN IF NOT EXISTS`` in :func:`load`, #3127, #3031).
+LLM_CALL_ADDED_COLUMNS = ("api_key_name", "api_key_tier", "list_usd", "billed_usd", "step")  # fmt: skip
 GPU_RUN_COLUMNS = (
     "gpu_run_id", "step_name", "started_at", "ended_at", "wall_seconds", "gpu_count",
     "gpu_name", "gpu_hours", "gpu_sample_count", "avg_gpu_utilization_pct",
@@ -105,11 +105,13 @@ def load(log_dir: Path, *, database_url: str | None = None, dry_run: bool = Fals
     try:
         _apply_migration(conn, MIGRATION)
         with conn.cursor() as cur:
-            # Which key paid for a call (#3127) and its list and billed dollars (#3412); older rows stay null.
+            # Which key paid for a call (#3127), its list and billed dollars (#3412) and the launcher step it ran in
+            # (#3031); older rows stay null.
             cur.execute(
                 "ALTER TABLE bronze.bronze_llm_call "
                 "ADD COLUMN IF NOT EXISTS api_key_name text, ADD COLUMN IF NOT EXISTS api_key_tier text, "
-                "ADD COLUMN IF NOT EXISTS list_usd numeric, ADD COLUMN IF NOT EXISTS billed_usd numeric"
+                "ADD COLUMN IF NOT EXISTS list_usd numeric, ADD COLUMN IF NOT EXISTS billed_usd numeric, "
+                "ADD COLUMN IF NOT EXISTS step text"
             )
         with conn.cursor() as cur:
             for prefix, (table, columns) in TABLES.items():

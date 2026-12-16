@@ -78,7 +78,7 @@ import { captionSubhead, captionText, pickCaption, strongVerbNote, whoOf, withTo
 import '../styles/story-actions.css'
 import { HOUSE_STYLE } from '../utils/houseTheme'
 import { STATE_CODE_TO_NAME } from '../utils/stateMapping'
-import MapSkeleton from '../components/stance/MapSkeleton'
+import PageSkeleton from '../components/loading/PageSkeleton'
 import { NUDGE_ENTRANCE_MS } from '../utils/idleNudge'
 import { SOUND_EVENT, createSoundBoard } from '../utils/stanceSound'
 import { getStancePlayerId } from '../utils/stancePlayer'
@@ -120,10 +120,8 @@ export default function DataStory() {
   if (story && !placeScope) {
     const where = askedCity ?? (askedState ? (STATE_CODE_TO_NAME[askedState] ?? askedState) : 'the United States')
     return (
-      <div className="folio stance-game stance-story" style={HOUSE_STYLE} aria-busy="true">
-        <div className="stance-story-loading">
-          <MapSkeleton aspect={1.4} label={`Loading the story for ${where}`} />
-        </div>
+      <div className="folio stance-game stance-story" style={HOUSE_STYLE}>
+        <PageSkeleton what={`the story for ${where}`} />
       </div>
     )
   }
@@ -553,7 +551,7 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
         </div>
       )}
       {/* One sentence shows; the rest of the counts and the recordings line wait behind "How we counted". */}
-      <BasisLine text={title.basis} className="stance-title-basis">
+      <BasisLine pending={captionQ.isPending} text={title.basis} className="stance-title-basis">
         <CoverageLine scope={scope} />
       </BasisLine>
       {/* #3578: follow the topic for alerts when it is on an agenda in a place the reader follows. */}

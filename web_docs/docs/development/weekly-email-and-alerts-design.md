@@ -320,7 +320,8 @@ January 1, 2027 launch ([Text and email providers](text-and-email-providers-deci
   `confirm_code_sent_at`, `confirm_attempts`); confirming clears them. Both tables are runtime-owned (never mirrored
   to Neon) and `public_reader` can't read them.
 - **Phone routes** (`api/routes/phone.py`, signed in, `Cache-Control: no-store`):
-  - `GET /api/me/phone` answers `{has_phone, confirmed, last_digits}` (the last two digits only).
+  - `GET /api/me/phone` answers `{has_phone, confirmed, last_digits, can_text}` (the last two digits only).
+    `can_text` is true only when `TEXT_TRANSPORT=twilio`, so Settings offers texts only where a code can arrive.
   - `PUT /api/me/phone` `{phone, consent_version}` stores the number unconfirmed and texts a 6-digit code (202). US
     numbers only, typed any common way (`core_lib.sms.normalize_us_phone`); anything else is 422. The same number,
     already confirmed, is 200 and texts nothing. A new code at most once a minute and 5 times a UTC day per account, whatever the number, so one account can't text many strangers (429 with `Retry-After`; counted in `codes_sent_on`, `codes_sent_count`). A number
@@ -385,6 +386,24 @@ show the state without sending the number back.
     `tests/db/test_text_alerts_db_3783.py` (the job on Postgres with the fake transport: confirmed readers only, one a
     day, quiet hours, an unknown zone, the monthly limit and the left-out count, an unset limit, a failed text, a dry
     run that sends and writes nothing, no number or body in the logs).
+
+- **Settings → Following switch** (`web_app/src/components/settings/TextAlertsPanel.tsx`, `web_app/src/lib/phone.ts`),
+  below the Email panel:
+  - Off by default. Turning it on shows what the reader will get (one confirmed item a text, with its link, at most
+    one a day, 9:00 to 20:00 where the place is) and how to stop (reply STOP or turn it off; either deletes the number
+    at once; HELP for help), then asks for a US mobile number. The consent wording (version `TEXT_CONSENT_VERSION`,
+    `2026-12`, sent as `consent_version`) sits right above the "Agree and text me a code" button.
+  - Then the 6-digit code, naming only the number's last two digits, with "Send a new code" and "Remove this number".
+    No alert goes out until it is confirmed. Once confirmed, the switch is on and says which number ending texts go
+    to; turning it off calls `DELETE /api/me/phone`.
+  - The server's errors are said in plain words (wrong code with tries left, expired code, too many codes, a number
+    on another account, a failed send). The typed number is cleared once sent; nothing logs or tracks it or the code.
+  - Hidden while `GET /api/me/phone` loads or fails, and while `can_text` is false for a reader with no number.
+  - Tests: `web_app/src/components/settings/TextAlertsPanel.test.tsx`.
+
+Decision (cloud worker 4, 2026-12-16): the Settings switch stays hidden until the API can really text
+(`TEXT_TRANSPORT=twilio`, the owner's Twilio step), so no reader is asked to wait for a code the console transport only
+logs. A reader who already has a number still sees it and can remove it.
 
 Decisions (2026-12-16, the job):
 

@@ -121,19 +121,99 @@ def test_resolve_batches_and_drops_files_commons_lacks() -> None:
         urls.append(url)
         return API
 
-    pairs = pi.resolve(places, get_json=fake, sleep=lambda s: None)
+    [pairs] = pi.resolve(places, get_json=fake, sleep=lambda s: None)
     assert [p.wikidata_id for p, _ in pairs] == ["Q1"] and len(urls) == 1
 
 
-def test_resolve_stops_on_a_block() -> None:
+def _places(n: int) -> list[pi.PlaceFile]:
+    return [
+        pi.PlaceFile(f"Q{i}", None, None, None, None, None, "P18", f"F{i}.jpg")
+        for i in range(n)
+    ]
+
+
+def _answer(url: str) -> Any:
+    titles = parse_qs(urlparse(url).query)["titles"][0].split("|")
+    return {
+        "query": {
+            "pages": [{"title": t, "imageinfo": [{"url": "https://x"}]} for t in titles]
+        }
+    }
+
+
+@pytest.mark.parametrize(
+    "block",
+    [
+        pi.Blocked("Commons answered 403"),
+        pi.Blocked("Commons answered 429"),  # no Retry-After
+        pi.Blocked("Commons answered 429", pi.MAX_WAIT + 1),
+    ],
+)
+def test_resolve_stops_on_a_block_it_cannot_wait_out(block: pi.Blocked) -> None:
+    slept: list[float] = []
+    asked: list[str] = []
+
     def blocked(url: str) -> Any:
-        raise pi.Blocked("Commons answered 429")
+        asked.append(url)
+        raise block
 
     with pytest.raises(pi.Blocked):
-        pi.resolve(
-            [pi.PlaceFile("Q1", None, None, None, None, None, "P18", "A.jpg")],
-            get_json=blocked,
-        )
+        list(pi.resolve(_places(1), get_json=blocked, sleep=slept.append))
+    assert len(asked) == 1 and slept == []
+
+
+def test_resolve_waits_as_long_as_asked_once() -> None:
+    slept: list[float] = []
+    asked: list[str] = []
+
+    def busy_once(url: str) -> Any:
+        asked.append(url)
+        if len(asked) == 1:
+            raise pi.Blocked("Commons answered 429", 60.0)
+        return _answer(url)
+
+    [pairs] = pi.resolve(_places(1), get_json=busy_once, sleep=slept.append)
+    assert len(pairs) == 1 and slept == [60.0] and asked[0] == asked[1]
+
+    def always_busy(url: str) -> Any:
+        asked.append(url)
+        raise pi.Blocked("Commons answered 429", 60.0)
+
+    asked.clear()
+    with pytest.raises(pi.Blocked):
+        list(pi.resolve(_places(1), get_json=always_busy, sleep=slept.append))
+    assert len(asked) == 2  # the second 429 stops it
+
+
+def test_resolve_hands_over_each_answer_before_the_next_request() -> None:
+    asked: list[str] = []
+
+    def second_is_refused(url: str) -> Any:
+        asked.append(url)
+        if len(asked) == 2:
+            raise pi.Blocked("Commons answered 429")
+        return _answer(url)
+
+    kept: list[Any] = []
+    with pytest.raises(pi.Blocked):
+        for pairs in pi.resolve(
+            _places(60), get_json=second_is_refused, sleep=lambda s: None
+        ):
+            kept += pairs
+    assert len(kept) == pi.BATCH
+
+
+def test_not_saved_keeps_missing_and_changed_places() -> None:
+    todo = pi.not_saved(_places(3), {"Q0": "F0.jpg", "Q1": "Old.jpg"})
+    assert [p.wikidata_id for p in todo] == ["Q1", "Q2"]
+
+
+def test_retry_after_reads_seconds_and_dates() -> None:
+    now = datetime(2026, 12, 16, 12, 0, 0, tzinfo=UTC)
+    assert pi.retry_after_seconds("120") == 120.0
+    assert pi.retry_after_seconds("Wed, 16 Dec 2026 12:05:00 GMT", now=now) == 300.0
+    assert pi.retry_after_seconds(None) is None
+    assert pi.retry_after_seconds("soon") is None
 
 
 def test_iter_cached_places_reads_the_downloader_cache(tmp_path) -> None:
@@ -190,7 +270,7 @@ class _Conn:
 
 def test_upsert_writes_one_row_per_place() -> None:
     conn = _Conn()
-    pairs = pi.resolve(
+    [pairs] = pi.resolve(
         [
             pi.PlaceFile(
                 "Q1", "Exampleville", "AL", "city", None, "1", "P948", "A b.jpg"

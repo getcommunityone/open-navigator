@@ -123,5 +123,18 @@ python -m llm.gemini.free_daily --dry-run --meetings meetings.json   # lists key
 python -m llm.gemini.free_daily --meetings meetings.json             # the run
 ```
 
-Code: `packages/llm/src/llm/gemini/free_daily.py`, tests `packages/llm/tests/test_free_daily_3973.py`. Loading the
-unread Pass 1 turns without a Pass 2 report is a later slice.
+Code: `packages/llm/src/llm/gemini/free_daily.py`, tests `packages/llm/tests/test_free_daily_3973.py`.
+
+**Free transcripts reach the count without a paid read.** After the run, load the new transcripts' turns:
+
+```bash
+python -m llm.claude.load_pass2 --pass1-unread --dry-run   # counts the turns of unread Pass 1 transcripts
+python -m llm.claude.load_pass2 --pass1-unread             # loads them with any new Pass 2 reads
+```
+
+For a meeting with no Pass 2 report loaded, it takes the transcript Pass 2 would read (the newest
+`transcribe-*-snapped.txt`) and numbers its turns the same way (T1, T2 ...), into `bronze.bronze_meeting_pass2_turn`.
+A meeting whose compare step hasn't written a snapped copy is left out until it does. A later read of the same
+transcript upserts onto the same rows. Row 4, "Speaker-labelled transcripts (Gemini)", counts these meetings, but
+nothing unread is served: `meeting_reading_turn` and the other marts join turns only to a meeting's latest passed
+read. It calls no model. Tests: `packages/llm/tests/test_load_pass1_unread_3973.py`.
