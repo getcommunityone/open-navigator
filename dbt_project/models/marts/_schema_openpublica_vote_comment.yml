@@ -208,6 +208,8 @@ unit_tests:
           - {openpublica_meeting_comment_id: c13, meeting_id: m1, comment_index: 13, speaker_name: 'Sam Ortiz', speaker_role: null, is_official: false, is_person: true, comment_text: 'Raised concerns about parking downtown.'}
           - {openpublica_meeting_comment_id: c14, meeting_id: m1, comment_index: 14, speaker_name: 'Lee Park', speaker_role: null, is_official: false, is_person: true, comment_text: 'Talked about the library hours.'}
           - {openpublica_meeting_comment_id: c15, meeting_id: m1, comment_index: 15, speaker_name: 'Kim Reyes', speaker_role: null, is_official: false, is_person: true, comment_text: 'Called for a ceasefire.'}
+          - {openpublica_meeting_comment_id: c16, meeting_id: m1, comment_index: 16, speaker_name: 'Ann Cole', speaker_role: null, is_official: false, is_person: true, comment_text: 'Asked the city to pause every data center.'}
+          - {openpublica_meeting_comment_id: c17, meeting_id: m1, comment_index: 17, speaker_name: 'Joe Beck', speaker_role: null, is_official: false, is_person: true, comment_text: 'Urged a yes vote on the measure to ban data centers.'}
       - input: source('bronze', 'bronze_openpublica_comment_jev')
         format: sql
         rows: |
@@ -218,6 +220,8 @@ unit_tests:
           union all select 'c13', 'for', 0.95, '{}'::jsonb
           union all select 'c14', 'asked_question', 0.85, '{}'::jsonb
           union all select 'c15', 'for', 0.95, '{}'::jsonb
+          union all select 'c16', 'against', 0.95, '{}'::jsonb
+          union all select 'c17', 'for', 0.95, '{}'::jsonb
       # #2887: c3 shares words with a vote in its meeting; c15 has nothing to be for or against
       - input: ref('int_openpublica_comment__vote_candidate')
         rows:
@@ -243,3 +247,7 @@ unit_tests:
         - {openpublica_meeting_comment_id: c14, speaker_display: 'Lee P.', item_key: null, side: asked_question, side_method: jev, openpublica_meeting_vote_id: null, vote_link_method: null}
         # #2887: Jev's "for" on a general comment with no item and no candidate vote takes no side
         - {openpublica_meeting_comment_id: c15, speaker_display: 'Kim R.', item_key: null, side: no_position, side_method: jev, openpublica_meeting_vote_id: null, vote_link_method: null}
+        # #2887: a comment that names a data center names what it opposes, so it keeps "against"; a "for" there is
+        # wrong too often (a yes on a ban reads as "for"), so it takes no side
+        - {openpublica_meeting_comment_id: c16, speaker_display: 'Ann C.', item_key: null, side: against, side_method: jev, openpublica_meeting_vote_id: null, vote_link_method: null}
+        - {openpublica_meeting_comment_id: c17, speaker_display: 'Joe B.', item_key: null, side: no_position, side_method: jev, openpublica_meeting_vote_id: null, vote_link_method: null}

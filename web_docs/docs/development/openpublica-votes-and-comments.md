@@ -220,8 +220,22 @@ can't tell them apart. The rule uses what the comment points at instead:
 - No names change (`side`, `side_method`, `vote_link_method` keep their values). Counts downstream (data center
   positions, topic place readings) lose only these misread sides.
 
+**Correction (16 Dec 2026, #2887): a comment that names a data center keeps its `against`.** The first rebuild moved
+24,319 comments to `no_position`, and 360 of them name a data center. The map's data center positions lost 225 of 960
+speakers against and 57 of 460 speakers for (all sources; a few came from newer readings). Claude read a random 30 of
+each, with no second reader:
+
+| Jev's side, comment names a data center | Moved | Right in the sample |
+|---|---|---|
+| `against` | 288 | 25 of 30 |
+| `for` | 72 | 9 of 30 |
+
+- The comment names the thing it opposes, which is the exception the issue asked for, so a Jev `against` stays.
+- A Jev `for` still takes no side. Most weren't support for a data center: they asked for rules, studies or a vote, and
+  at least 4 of the 30 wanted a ban or a pause. About 3 in 10 were real supporters, so this undercounts support until
+  the side on data centers itself is read.
+
 Still open on #2887:
 
 - Score a labelled sample of 100 Jev sides and 50 Jev vote links and record accuracy by confidence band here.
 - Confirm or change the thresholds (0.8 side, 0.7 vote) from that sample.
-- Count how many comments the rule moved after the rebuild.
