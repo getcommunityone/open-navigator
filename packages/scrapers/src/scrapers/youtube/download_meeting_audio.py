@@ -58,7 +58,7 @@ from loguru import logger
 
 #: yt-dlp copies YouTube's Opus stream as-is (often ~120 kbps, itag 251), so a file above
 #: ``kbps * TRANSCODE_SLACK`` is re-encoded locally with ffmpeg (libopus, voip) before upload.
-DEFAULT_OPUS_KBPS = 64
+DEFAULT_OPUS_KBPS = 24  # mono, the owner's 16-24 kbps range (#2970); 64 made files about 3x the plan (#3898)
 TRANSCODE_SLACK = 1.25
 AUDIO_FORMAT = "ba[acodec=opus][abr<=80]/wa[acodec=opus]/ba[abr<=96]/wa"
 #: Average length used for videos with no ``duration_minutes`` when estimating.
@@ -200,8 +200,8 @@ _SCOPE_VIDEOS: dict[str, str] = {
 }
 SCOPES = tuple(_SCOPE_VIDEOS)
 #: Default Opus bitrate per scope. All meetings is about 300,000 hours, so it uses the owner's low-bitrate mono range
-#: (16-24 kbps, #2970; about 11 MB an hour at 24 kbps). Data centers keep the earlier 64 kbps.
-SCOPE_DEFAULT_KBPS: dict[str, int] = {"data-centers": 64, "all-meetings": 24}
+#: (16-24 kbps, #2970; measured 10.9 MB an hour at 24 kbps, 29.4 MB at 64, #3898). Every scope uses it now.
+SCOPE_DEFAULT_KBPS: dict[str, int] = {"data-centers": DEFAULT_OPUS_KBPS, "all-meetings": DEFAULT_OPUS_KBPS}
 
 
 def scope_sql(scope: str) -> str:
@@ -999,7 +999,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--opus-bitrate",
         type=int,
         default=None,
-        help="Opus kbps (default per scope: data-centers 64, all-meetings 24)",
+        help=f"Opus kbps, mono (default {DEFAULT_OPUS_KBPS} for every scope)",
     )
     p.add_argument(
         "--no-transcode",
