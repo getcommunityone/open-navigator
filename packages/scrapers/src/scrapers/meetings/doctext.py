@@ -38,10 +38,10 @@ from scrapers.net.direct import get_with_direct_fallback
 from scrapers.suiteone.doctext import _DDL, _TEXT_TABLE, _UA, _UPSERT, extract_pdf_text
 from scrapers.suiteone.scrape import _resolve_dsn
 
-# School districts are not published yet (see the staging model), so not extracted.
 SCRAPED_TABLES: tuple[str, ...] = (
     "bronze.bronze_events_meetings_counties_scraped",
     "bronze.bronze_events_meetings_municipalities_scraped",
+    "bronze.bronze_events_meetings_school_districts_scraped",
 )
 PUBLISHED_DOC_TYPES: tuple[str, ...] = ("agenda", "minutes")
 

@@ -36,7 +36,7 @@
 #   YOUTUBE_USE_WEBSHARE=0           — opt out of Webshare (direct egress + cookies)
 #   DRY_RUN=1          — print jurisdictions / dry-run loaders only
 #   SKIP_CATALOG=1     — skip step 1
-#   CATALOG_FORCE=1    — pass --force (last N videos, not incremental-only-after-last insert)
+#   CATALOG_FORCE=1    — pass --force (last N videos, not only those published after the newest stored video)
 #   CATALOG_YTDLP=1    — unset YOUTUBE_API_KEY for catalog (avoid googleapis.com hangs; use yt-dlp)
 #   CHANNEL_SOURCE=    — override per-jurisdiction catalog source (auto|counties-scraped|municipalities-scraped)
 #   ROUND_ROBIN=0      — process state-by-state (default: interleave states for diversity)

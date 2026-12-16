@@ -131,6 +131,15 @@ the queue. Building it costs nothing and sends nothing.
   measures audio tokens per second, and the Pass 0 comparison against the Open Publica transcript.
 - [#3120](https://github.com/getcommunityone/open-navigator/issues/3120): Open Publica YouTube mirrors through the
   standard route, and the `openpublica_text` route for meetings with no video.
+  - *2026-12-16, first slice:* the dbt model `openpublica_youtube_mirror` (one row per Open Publica `meeting_id`
+    whose archive.org video copies a YouTube video; PK `meeting_id`, FK to `meeting_openpublica`) gives each mirror
+    its YouTube `video_id`. The id is the loader's parse of `source_url` when there is one (`match_basis =
+    'source_url'`), else the archive.org file name when it is an 11-character id holding an upper-case letter, `-` or
+    `_` (`'archive_file_name'`), so a plain name such as `council2024.mp4` never matches. `in_our_archive` marks the
+    77 already read as our own meetings. Still open: the batch reading this table to send mirrors down the
+    `youtube_url` route, with the archive.org audio fallback for a private or deleted video, and the
+    `openpublica_text` route's separate gate scores and map caption. The speaker-labelled turn files themselves
+    already come from `llm.openpublica.turns` (#3410).
 - [#3121](https://github.com/getcommunityone/open-navigator/issues/3121): Gemini batch submit and collect, filling each
   month under the limit.
 - [#3100](https://github.com/getcommunityone/open-navigator/issues/3100): find town meeting recordings.

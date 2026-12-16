@@ -9,9 +9,9 @@ import pytest
 from ingestion.sources.registry import COST_CLASSES, load_registry
 
 
-def test_registry_loads_the_three_initial_sources():
+def test_registry_loads_every_source():
     reg = load_registry()
-    assert set(reg) == {"tpc", "localview", "openstates", "openstates_officials"}
+    assert set(reg) == {"tpc", "localview", "openstates", "openstates_monthly", "openstates_officials"}
     for s in reg.values():
         assert s.cost_class in COST_CLASSES
         assert s.bronze_tables and all(t.startswith("bronze_") for t in s.bronze_tables)

@@ -40,9 +40,16 @@ So nothing here can make a private resident an official. Staff lists are skipped
   the roll-call votes of #3299, `ingestion.meetings.roll_call`, on 2026-12-15): one row per meeting × named member. PK (`meeting_id`,
   `member_name_key`). Columns: `member_name`, `title`, `source`, `matched_text`, `char_offset` and
   `extractor_version` (`attendance_v1`). The extractor returns these rows without `meeting_id`; the loader adds it.
-- **Mart `body_member_seen`:** one row per jurisdiction × body × member. PK (`jurisdiction_id`, `body_name`,
-  `member_name_key`). Columns: `first_seen` date, `last_seen` date and `meeting_count`. FK `jurisdiction_id` →
-  `jurisdictions`.
+- **Mart `body_member_seen` (built 2026-12-16, #2482):** one row per jurisdiction × body × member, from
+  `stg_bronze_meeting_attendance`. PK `body_member_seen_id` = md5(`jurisdiction_id` | `body_name` | `member_name_key`);
+  the composite (`jurisdiction_id`, `body_name`, `member_name_key`) is also unique. Columns: `state_code`, `state`,
+  `member_name` and `title` (both from the latest meeting), `first_seen` date, `last_seen` date and `meeting_count`
+  integer. FK `jurisdiction_id` → `jurisdictions`. It stays in gold for now: it joins `public` (the `publish_public_serving` list and a data contract) only after the hand check on real minutes below.
+  - **meeting_id mapping:** the attendance `meeting_id` is matched to `meeting_body` by any of its ids
+    (`meeting_body_id`, `video_id`, `platform_meeting_id`, `event_meeting_id`). That gives the jurisdiction, the body
+    (`governing_body.body_name`) and `meeting_date`. A meeting with no match is left out, so the loader's batch run must
+    use one of those ids.
+  - It is evidence of attendance only: `body_membership` and `contact_official` are unchanged.
 
 ## Loading (built 2026-12-16)
 
@@ -63,6 +70,6 @@ python -m ingestion.meetings.attendance --meeting-id <id> --minutes minutes.txt 
 
 - A batch run over the meetings whose minutes or transcripts are already saved, choosing each meeting's `meeting_id`.
   This needs the warehouse and the saved files.
-- The `body_member_seen` mart in dbt, and `last_seen` on `contact_official` or `body_membership` ("seen at the [date]
+- `last_seen` on `contact_official` or `body_membership` ("seen at the [date]
   meeting").
 - A hand check on a sample of real minutes before the mart serves anything.

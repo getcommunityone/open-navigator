@@ -111,6 +111,11 @@ How it works:
   `<job_id>_dbt-gold.result.json` (plus `<job_id>_dbt-staging.result.json` and `<job_id>_dbt-questions.result.json`)
   with each model that failed or was skipped and dbt's message. If that file is older
   than the step (left by another dbt run), nothing is recorded.
+- The same finish also writes `bronze.batch_job_run` (the command, status, and duration), one
+  `bronze.batch_job_run_dbt` row (selector, target, invocation id, project dir), and one
+  `bronze.batch_job_run_step` row per node. The tab shows that duration, and the node list when
+  the step is opened. A run with no stored duration shows an em dash. Ad-hoc `dbt` commands
+  typed at a shell are not in this table. See [Batch job run history](./batch-job-run.md).
 - `GET /api/deployments/{job_id}/result?step=&outcome=&reason=&q=&limit=&offset=` serves a step's counts, its reasons
   with counts, and the filtered, paged items.
 
@@ -222,6 +227,14 @@ already taken there gets the file's modified time added.
 **A job started outside the page (#3902).** `launch.json` only lists jobs the page started. For a step with no live row there, the API checks whether a live process holds the step's newest `launch_<step>_*.log` open for writing. If one does, the step's `state` is `running` with `ended_reason` `started outside this page`, `busy` is true, and starting a second copy is refused (409). The step is not in `running_steps`, because **Stop** can only stop jobs the page started. Only that step's **Run** button is off; the other steps can still be started.
 
 When auto-resume removes a row from `launch.json` it logs why: `process gone`, `resume limit`, or `stopped by the owner`. If the child died without writing `.exit`, the API writes one whose first line is `vanished` and whose second line is the reason. The launch wrapper also records an exit code if the shell itself is signalled. Two status polls take a lock on `launch.json` so one cannot overwrite a launch the other just resumed.
+
+## An old log is labelled, not shown as the live one (#3967)
+
+An open step tails its newest `launch_<step>_*.log`, whether or not that run is still going. `GET /api/batch-jobs/launch/log` now says which: `is_live` (a page launch with a live pid owns the log, or a live process holds it open for writing), `started_at` (from the log's name), `exit_code` (from the `.exit` file beside it, null while running or when the run left none) and `ended_reason`.
+
+- **A live run's log** looks as it always did.
+- **An ended run** gets one plain line above the log: "Not running. Last run: today 8:03 am, failed (exit 127)." A good run says "finished"; a run that left no exit status says "ended without an exit status".
+- **A job started elsewhere.** When the log's run has ended but the step's output files are still landing (the newest file is under 10 minutes old), something the page didn't start is running, for example a captions rebuild started in a terminal that writes its own log under `data/cache/rebuild_logs/`. The line then says "A job started elsewhere is running this step. The log below is from an earlier run: …", so the old log isn't read as that job's log.
 
 ## A bad line in `.env` (#3966)
 

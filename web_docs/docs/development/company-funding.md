@@ -129,6 +129,19 @@ corporate foundations), so the Cares rule names the drug makers; and the purpose
 because a community funder's grant to a named clinic for a "Medication Assistance Program" is a grant to that clinic.
 `int_grants__line` holds the shared decisions so both marts read the same classification.
 
+### Amended returns: latest filing only (#3791)
+
+An organization that amends its return files a second 990 or 990-PF for the same tax year, and both filings list the
+same grants. Before #3791 both reached `grant`, because `grant_id` hashes `source_url`: on 2026-12-15, 633,474 of
+10,165,131 lines belonged to a grantor and tax year with more than one filing, and up to 123,236 (1.2%) were repeats,
+inflating grant totals and rankings. `int_grants__line` now keeps, for each grantor, tax year and form, only the lines
+of the latest filing: the one with the highest IRS e-file object id in `source_url` (object ids rise with the date the
+IRS processed the return; a line with no object id loses to one that has it). So `grant` and
+`patient_assistance_grant` follow the same rule. Identical lines within one filing still collapse to one `grant_id`,
+as before, and the bronze rows stay. The dbt test `assert_grant_line_one_filing_per_grantor_year` fails if any
+grantor, tax year and form has lines from two filings; it has no reviewed exceptions yet (a short-year return would be
+the first to add there).
+
 ### Serving
 
 `company_grant` is in the public serving list (`publish_public_serving.sql`) and in the Neon mirror list

@@ -105,6 +105,11 @@ outputPorts:
   contractId: open-navigator-public-jurisdiction_county_crosswalk
   type: table
   description: One row per city/town geoid mapping it to the 5-digit FIPS of its containing county (plus the county's name), consumed by the search county-broaden filter (resolve_county_crosswalk, api/routes/search_postgres.py).
+- name: jurisdiction_contact
+  version: 1.0.0
+  contractId: open-navigator-public-jurisdiction_contact
+  type: table
+  description: 'One row per jurisdiction (PK jurisdiction_id): the place''s general office (city hall) phone and email, copied from the state municipal leagues'' city directories (bronze_jurisdictions_municipalities_league).'
 - name: jurisdiction_document
   version: 1.0.0
   contractId: open-navigator-public-jurisdiction_document
@@ -385,6 +390,21 @@ outputPorts:
   contractId: open-navigator-public-homeless_resource
   type: table
   description: 'One row per resource site per source: HomelessShelterDirectory.org listings (shelters, food pantries and other services) and HRSA health center sites (FQHCs and look-alikes).'
+- name: care_location
+  version: 1.0.0
+  contractId: open-navigator-public-care_location
+  type: table
+  description: 'One row per place to get care with coordinates: HRSA health center sites (kind health_center) and HIFLD hospitals (kind hospital), each placed in its county where a Census county boundary contains it.'
+- name: hospital_ed_time
+  version: 1.0.0
+  contractId: open-navigator-public-hospital_ed_time
+  type: table
+  description: 'One row per hospital x measure x period (PK ccn, measure_id, period_end): the median minutes patients spent in the emergency department before going home (OP_18b; OP_18c for psychiatric/mental health patients), over the 12-month period from period_start to period_end, from CMS Care Compare''s Timely and Effective Care - Hospital file (ingestion.cms.timely_care).'
+- name: place_law_area
+  version: 1.0.0
+  contractId: open-navigator-public-place_law_area
+  type: table
+  description: One row per area inside a place where the place's own law sets a rule for a topic.
 - name: job_resource
   version: 1.0.0
   contractId: open-navigator-public-job_resource
@@ -395,6 +415,11 @@ outputPorts:
   contractId: open-navigator-public-public_service_link
   type: table
   description: 'How to use a common public service where a person lives (#2357), one row per (jurisdiction, service): the official portal, the steps and documents in the page''s own words, the fee wording and phone, the official page read and the date it was checked.'
+- name: zip_centroid
+  version: 1.0.0
+  contractId: open-navigator-public-zip_centroid
+  type: table
+  description: '#2375: the point to search around for a ZIP code, one row per Census ZIP Code Tabulation Area (ZCTA), from the ZCTA gazetteer''s internal point (public domain).'
 - name: job_claim
   version: 1.0.0
   contractId: open-navigator-public-job_claim
@@ -610,6 +635,11 @@ outputPorts:
   contractId: open-navigator-public-organization_event
   type: table
   description: Upcoming events nonprofits publish on their own websites (schema.org Event or iCal), one row per event (#1347).
+- name: organization_meeting_mention
+  version: 1.0.0
+  contractId: open-navigator-public-organization_meeting_mention
+  type: table
+  description: One row per meeting mention (event_person row) of an applicant or petitioner that names exactly one organization in mdm_organization (PK organization_meeting_mention_id).
 - name: conference
   version: 1.0.0
   contractId: open-navigator-public-conference
@@ -740,6 +770,11 @@ outputPorts:
   contractId: open-navigator-public-topic_question
   type: table
   description: The sub-questions the Claude meeting read asks for each Tier 1 topic (#3077), one row per (topic_id, proposition_slug), from the pass2_question seed (generated from the Pass 2 registry).
+- name: topic_question_contest
+  version: 1.0.0
+  contractId: open-navigator-public-topic_question_contest
+  type: table
+  description: 'Per topic question and area, the three signals that it is contested, from our own records (#3401): residents_divided (public speakers on both sides in one meeting), residents_vs_decision (the public leaned against what the body did on an item of the question''s topic in that meeting) and split_vote (ayes and nays on an item of the topic, in a meeting where the question came up).'
 - name: topic_question_reason
   version: 1.0.0
   contractId: open-navigator-public-topic_question_reason
@@ -775,6 +810,16 @@ outputPorts:
   contractId: open-navigator-public-recorded_meeting_year
   type: table
   description: 'One row per (state_code, jurisdiction_id, jurisdiction_name, meeting_year): distinct recorded meetings (every dated transcript in event_documents plus the YouTube catalog''s transcribed videos), one per meeting_key in meeting_source_map (#3218), so a meeting held as both a YouTube video and an Open Publica copy counts once.'
+- name: recorded_meeting_quarter
+  version: 1.0.0
+  contractId: open-navigator-public-recorded_meeting_quarter
+  type: table
+  description: 'One row per (state_code, jurisdiction_id, jurisdiction_name, meeting_quarter): distinct recorded meetings (every dated transcript in event_documents plus the YouTube catalog''s transcribed videos), one per meeting_key in meeting_source_map (#3218), grouped by calendar quarter (e.g. ''2026-Q1'').'
+- name: recorded_meeting_county
+  version: 1.0.0
+  contractId: open-navigator-public-recorded_meeting_county
+  type: table
+  description: 'One row per county (county_geoid) with at least one recorded meeting: the local governments in the county with a recorded meeting and their recorded meetings, all years, from recorded_meeting_year.'
 - name: legislative_item
   version: 1.0.0
   contractId: open-navigator-public-legislative_item

@@ -104,3 +104,24 @@ that, they went out with no zone, and an Eastern browser read every stamp as an 
   156k.
 - Analysis light: 46,202 meetings (40,795 with a Jev reading, 8,062 with a lite stamp). The row had shown 8k.
 - Discover: 1,387 of 35,185 places with a channel, plus 742 Open Publica places.
+
+## The daily Gemini audio pass on the free keys
+
+([#3973](https://github.com/getcommunityone/open-navigator/issues/3973)) Free Gemini quota resets at midnight
+Pacific and is lost if unused. The daily run is meant to start at **00:30 America/Los_Angeles**, after the reset.
+Putting it on this machine's scheduler is the owner's step; nothing starts it yet.
+
+- One worker per working key tagged `GEMINI_KEY_TIER_n=free`. An untagged key counts as paid and is never used, and
+  the run refuses to start with a paid key. It never calls Claude, and every call is billed 0.
+- Order: unread 2026 data-center meetings first, those with public-comment wording ahead of the rest, then other
+  meetings by side-or-vote score.
+- A key answering HTTP 402 is set aside and named in the report, and its meeting goes to another free key. A worker
+  stops on its daily quota or after three failures in a row; the next day's run carries on.
+
+```bash
+python -m llm.gemini.free_daily --dry-run --meetings meetings.json   # lists key names and the meeting order
+python -m llm.gemini.free_daily --meetings meetings.json             # the run
+```
+
+Code: `packages/llm/src/llm/gemini/free_daily.py`, tests `packages/llm/tests/test_free_daily_3973.py`. Loading the
+unread Pass 1 turns without a Pass 2 report is a later slice.

@@ -269,11 +269,18 @@ api_ready AS (
                 OR j.jurisdiction_type = 'state'
         END AS is_government,
 
+        -- #3911: Census TIGER functional status and legal/statistical area code, passed through so serving rules
+        -- (the hosted community site rule, #2754) can drop inactive (I) and fictitious (F) places.
+        j.funcstat::varchar(1) AS funcstat,
+        j.lsad::varchar(5) AS lsad,
+
         -- #2753: for a place with no government, the town, township or county that governs it
         -- (int_jurisdiction_governing_body). Null for governments, and where the governing body
         -- isn't in this table.
         gq.jurisdiction_id AS governing_jurisdiction_id,
-        CASE WHEN gq.jurisdiction_id IS NOT NULL THEN gb.governing_basis END AS governing_basis,
+        -- #2763: 'none' marks a county governed by its towns and the state (no governing body to point to).
+        CASE WHEN gq.jurisdiction_id IS NOT NULL OR gb.governing_basis = 'none' THEN gb.governing_basis END
+            AS governing_basis,
 
         -- Search blob: name + state + type (+ county when present)
         TRIM(

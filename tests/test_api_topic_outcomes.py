@@ -439,6 +439,13 @@ def test_outcomes_reads_precomputed_mart_for_national_and_state(monkeypatch) -> 
     assert to._MEETINGS_SQL in city_sqls
 
 
+def test_upcoming_coverage_counts_every_curated_topic_2672() -> None:
+    """A curated topic with no topic_upcoming rows is covered once the table is built (#2672)."""
+    sql = to._COVER_UPCOMING_SQL
+    assert "EXISTS (SELECT 1 FROM topic_upcoming)" in sql
+    assert "FROM civicsearch_topic t" in sql and "t.source = 'curated'" in sql
+
+
 class _SlowConn(_Conn):
     """A _Conn whose every query waits on a shared barrier-like clock, counting how many run at once."""
 

@@ -26,7 +26,8 @@
       - bills:           label = bill status (enacted, passed_chamber, pending, failed, ...)
       - links:           label in ('meetings', 'bills', 'method:<match_method>')
       - upcoming:        label in ('upcoming', 'pending_bills', 'covered') where 'covered' (national only)
-                         records that topic_upcoming has at least one row for the topic (#2633)
+                         records that topic_upcoming covers the topic: it has a row for it (#2633), or the topic is
+                         curated, which the build always covers (#2672)
 */
 
 with dc_topic as (
@@ -269,8 +270,14 @@ upcoming_counts as (
     where item_date >= current_date and state_code is not null
     group by topic_id, state_code
     union all
-    select distinct topic_id, null::char(2), 'upcoming'::text, 'covered'::text, 1::integer
-    from upcoming_base
+    -- Every curated topic is in topic_upcoming's build, so each is covered, with a true 0 when nothing is upcoming (#2672).
+    select topic_id, null::char(2), 'upcoming'::text, 'covered'::text, 1::integer
+    from (
+        select topic_id from upcoming_base
+        union
+        select topic_id::integer from {{ ref('civicsearch_topic') }}
+        where source = 'curated' and exists (select 1 from upcoming_base)  -- a build with no rows covers nothing
+    ) as covered_topic
     union all
     select topic_id, null::char(2), 'upcoming'::text, 'pending_bills'::text,
            count(*)::integer
