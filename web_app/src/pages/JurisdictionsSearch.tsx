@@ -386,7 +386,9 @@ export default function JurisdictionsSearch() {
   }
 
   const districtsSelected = selectedLevels.includes('special_district')
-  const districtsOnly = districtsSelected && selectedLevels.length === 1
+  // The API returns districts only under a county filter (#2927), so the headline names districts then too.
+  const districtCountyActive = districtsSelected && !!selectedDistrictCounty
+  const districtsOnly = districtsSelected && (selectedLevels.length === 1 || districtCountyActive)
   // Real function list with district counts (public.special_districts), for the picker and the scope label.
   const { data: functionData } = useQuery<{ functions: DistrictFunction[] }>({
     queryKey: ['special-district-functions', selectedState],
@@ -405,7 +407,6 @@ export default function JurisdictionsSearch() {
     ? `${(selectedFunctionName || 'special').toLowerCase()} districts`
     : 'special districts'
   // The function counts are statewide, so a one-county list shows no total.
-  const districtCountyActive = districtsSelected && !!selectedDistrictCounty
   const districtCountyName = districtCountyActive
     ? (searchResults?.filters?.district_county_name ?? null)
     : null
