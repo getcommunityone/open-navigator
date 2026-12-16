@@ -222,6 +222,11 @@ conflict, the rule wins: stop and ask the owner.
   Storing meeting audio is not a voiceprint and is allowed.
 - **Minors and students.** Never name, quote or tag a child or student identified in a meeting or document (school
   board meetings, FERPA). No accounts under 13 (COPPA).
+- **Obituaries: the person who died is the one exception (owner, 2026-12-11, #3239).** An obituary may name the
+  deceased in full. Every living person in it keeps the rules above: other people's names are served as "First L.",
+  grandchildren and other children are not named (a count instead), no home addresses, and no health or religion is
+  tied to a living person. The redaction runs in code before a notice is served; see
+  [Obituary privacy](web_docs/docs/development/obituary-privacy.md).
 - **AI tagging and extraction.** Prompts and classifiers (Gemini, Jev, Claude) may tag what was said, the topic,
   stance and outcome. They may not infer a person's sensitive traits, motives or identity beyond the record. Speaker
   names stay "First L." in served data.
