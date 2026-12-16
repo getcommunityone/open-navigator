@@ -1,6 +1,6 @@
 // #4023: clustered locations maps draw shaded state and county shapes until street level.
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import CameraLayerFrame from './CameraLayerFrame'
 import HealthLayerFrame from './HealthLayerFrame'
@@ -8,6 +8,10 @@ import { areaKey } from './areaKey'
 import { STREET_MAP_ZOOM, isStreetMap, stateShapes } from './clusterMapMath'
 import { LOCATIONS_COUNTY_FILL } from '../home/locationsLayer'
 import { HOUSE_THEME } from '../../utils/houseTheme'
+
+// The frame loads its map in the background. With no browser here, Leaflet fails after the test and turns the run red.
+vi.mock('./HealthClusterMap', () => ({ default: () => null }))
+vi.mock('./CameraClusterMap', () => ({ default: () => null }))
 
 describe('shaded shapes until street level (#4023)', () => {
   it('the road map starts at street level, never at a state or county view', () => {

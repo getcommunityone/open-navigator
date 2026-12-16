@@ -160,7 +160,7 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
             (caption.kind === 'wider_position' || caption.kind === 'wider_sentiment' ? captionSubhead(caption, def.slug, scope) : def.lede)
           }
         />
-        <BasisLine text={caption.basis ?? 'Counted from local meeting recordings and transcripts that mention the topic.'} className="home-story-basis" hideLead={!scope.stateCode} foldLead={!phone} />
+        <BasisLine pending={facts.isPending} text={caption.basis ?? 'Counted from local meeting recordings and transcripts that mention the topic.'} className="home-story-basis" hideLead={!scope.stateCode} foldLead={!phone} />
         <div className="home-story-actions">
           <Link
             to={href}
@@ -172,7 +172,7 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
         </div>
         {/* #2631: the numbers card first, then the hover card (the slot) below it. */}
         {!phone && <HomeStoryKpiSlot slotRef={setKpiSlot} />}
-        {!phone && !mapState && whatNext}
+        {!phone && whatNext}
         <HomeStoryDrill slotRef={setCardSlot} />
         </>}
         map={

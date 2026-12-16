@@ -26,6 +26,10 @@ models:
       - dbt_utils.expression_is_true:
           arguments:
             expression: "(geometry is null) = (area_kind = 'everywhere')"
+      - dbt_utils.expression_is_true:
+          name: place_law_area_cap_says_what_it_counts
+          arguments:
+            expression: "(license_cap is null) = (license_cap_scope is null)"
     columns:
       - name: place_law_area_id
         description: "'<jurisdiction_id>:<topic_slug>:<area_kind>:<feature id or all>'. Primary key."
@@ -92,7 +96,22 @@ models:
         constraints:
           - type: not_null
       - name: limit_text
-        description: "The license cap or day limit that also applies; null when there is none."
+        description: "The day limit or other condition that also applies; null when there is none."
+        data_type: text
+      - name: license_cap
+        description: "The most licenses the law allows in this kind of area, across all its pieces; null when it sets none."
+        data_type: integer
+      - name: license_cap_scope
+        description: "What the cap counts and what can go past it, in plain words."
+        data_type: text
+      - name: license_count
+        description: "The newest count the government gave of what this cap counts; null when none is published."
+        data_type: integer
+      - name: license_count_on
+        description: "The date of license_count."
+        data_type: date
+      - name: license_count_url
+        description: "Where the government gave license_count."
         data_type: text
       - name: section_cite
         description: "The section of the code the rule was read from."
@@ -134,3 +153,15 @@ models:
       - name: boundary_read_at
         description: "When the boundary layers were read."
         data_type: timestamptz
+      - name: place_license_count
+        description: "The newest count for the whole place, the same on each of its rows. Not a count against any cap."
+        data_type: integer
+      - name: place_license_count_what
+        description: "What place_license_count counts, in plain words."
+        data_type: text
+      - name: place_license_count_on
+        description: "The date of place_license_count."
+        data_type: date
+      - name: place_license_count_url
+        description: "Where the government gave place_license_count."
+        data_type: text

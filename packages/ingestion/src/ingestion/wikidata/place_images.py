@@ -11,7 +11,9 @@ and the credit shows on every photo. A file the Commons API doesn't have (for ex
 Wikipedia, which may be non-free fair use) is left out.
 
 Polite API use: identified as open-navigator, up to 50 files per request (the API's limit), one request at a time with
-``--delay`` seconds between them (default 1), and a 403 or 429 stops the run.
+``--delay`` seconds between them (default 10). A 429 that says how long to wait (Retry-After) is waited out once; a
+second one, a 403, or a 429 that gives no time stops the run. Every answer is saved before the next request, and a later
+run asks only about places not saved yet, so a stopped run loses nothing.
 
     python -m ingestion.wikidata.place_images --states AL --dry-run
     python -m ingestion.wikidata.place_images --states AL GA
@@ -27,6 +29,7 @@ import urllib.parse
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
 from html import unescape
 from pathlib import Path
 from typing import Any
@@ -36,6 +39,8 @@ from loguru import logger
 API_URL = "https://commons.wikimedia.org/w/api.php"
 THUMB_WIDTH = 1600
 BATCH = 50
+DELAY = 10.0  # seconds between requests: 1 s and 5 s both drew a 429 (2026-12-16)
+MAX_WAIT = 900.0  # the longest Retry-After this run waits out
 TABLE = "bronze.bronze_wikidata_place_image"
 CACHE_DIR = Path("data/cache/wikidata")
 
@@ -222,7 +227,29 @@ def iter_cached_places(
 
 
 class Blocked(RuntimeError):
-    """Commons answered 403 or 429: stop, never retry harder."""
+    """Commons answered 403 or 429. ``retry_after`` is the wait it asked for in seconds, None when it gave none."""
+
+    def __init__(self, message: str, retry_after: float | None = None) -> None:
+        super().__init__(message)
+        self.retry_after = retry_after
+
+
+def retry_after_seconds(
+    value: str | None, *, now: datetime | None = None
+) -> float | None:
+    """A Retry-After header (seconds, or an HTTP date) as seconds from now; None when missing or unreadable."""
+    if not value:
+        return None
+    text = value.strip()
+    if text.isdigit():
+        return float(text)
+    try:
+        when = parsedate_to_datetime(text)
+    except (TypeError, ValueError):
+        return None
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=UTC)
+    return max(0.0, (when - (now or datetime.now(UTC))).total_seconds())
 
 
 def _get_json(url: str) -> Any:
@@ -237,31 +264,77 @@ def _get_json(url: str) -> Any:
             return json.load(r)
     except urllib.error.HTTPError as e:
         if e.code in (403, 429):
-            raise Blocked(f"Commons answered {e.code}") from e
+            wait = (
+                retry_after_seconds(e.headers.get("Retry-After"))
+                if e.code == 429
+                else None
+            )
+            raise Blocked(f"Commons answered {e.code}", wait) from e
         raise
+
+
+def _ask(
+    url: str,
+    *,
+    get_json: Callable[[str], Any],
+    sleep: Callable[[float], None],
+    max_wait: float,
+) -> Any:
+    """One request. On a 429 that says how long to wait, wait that long once and ask again; a second one, a 403, a
+    429 with no Retry-After or a wait over ``max_wait`` propagates and ends the run."""
+    try:
+        return get_json(url)
+    except Blocked as e:
+        if e.retry_after is None or e.retry_after > max_wait:
+            raise
+        logger.warning("{}: waiting {:.0f}s as asked", e, e.retry_after)
+        sleep(e.retry_after)
+    return get_json(url)
 
 
 def resolve(
     places: Sequence[PlaceFile],
     *,
     get_json: Callable[[str], Any] = _get_json,
-    delay: float = 1.0,
+    delay: float = DELAY,
     sleep: Callable[[float], None] = time.sleep,
-) -> list[tuple[PlaceFile, FileInfo]]:
-    """Ask Commons about each place's file, 50 at a time, one request at a time. Places whose file Commons lacks are
-    left out. A 403 or 429 (Blocked) propagates and ends the run."""
-    out: list[tuple[PlaceFile, FileInfo]] = []
-    names = list(dict.fromkeys(p.file_name for p in places))
-    infos: dict[str, FileInfo] = {}
+    max_wait: float = MAX_WAIT,
+) -> Iterator[list[tuple[PlaceFile, FileInfo]]]:
+    """Ask Commons about each place's file, 50 files at a time, one request at a time, and yield each answer's places
+    as it arrives so the caller can save them before the next request. Places whose file Commons lacks are left out.
+    A block that can't be waited out (see ``_ask``) propagates; what was yielded before it is kept."""
+    by_file: dict[str, list[PlaceFile]] = {}
+    for p in places:
+        by_file.setdefault(p.file_name, []).append(p)
+    names = list(by_file)
     for i in range(0, len(names), BATCH):
         if i:
             sleep(delay)
-        infos.update(parse_imageinfo(get_json(query_url(names[i : i + BATCH]))))
-    for p in places:
-        info = infos.get(p.file_name)
-        if info:
-            out.append((p, info))
-    return out
+        url = query_url(names[i : i + BATCH])
+        infos = parse_imageinfo(
+            _ask(url, get_json=get_json, sleep=sleep, max_wait=max_wait)
+        )
+        yield [
+            (p, infos[name])
+            for name in names[i : i + BATCH]
+            if name in infos
+            for p in by_file[name]
+        ]
+
+
+def not_saved(places: Iterable[PlaceFile], saved: Mapping[str, str]) -> list[PlaceFile]:
+    """The places still to ask about: not in the table yet, or whose Wikidata file has changed since."""
+    return [p for p in places if saved.get(p.wikidata_id) != p.file_name]
+
+
+def saved_files(conn: Any) -> dict[str, str]:
+    """Wikidata id -> file name for every row already in the table (created when missing)."""
+    with conn.cursor() as cur:
+        cur.execute(DDL)
+        cur.execute(f"SELECT wikidata_id, file_name FROM {TABLE}")
+        saved = dict(cur.fetchall())
+    conn.commit()
+    return saved
 
 
 def upsert(
@@ -288,7 +361,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     ap.add_argument("--cache-dir", default="", help=f"default: <repo>/{CACHE_DIR}")
     ap.add_argument(
-        "--delay", type=float, default=1.0, help="seconds between Commons requests"
+        "--delay", type=float, default=DELAY, help="seconds between Commons requests"
+    )
+    ap.add_argument(
+        "--refresh",
+        action="store_true",
+        help="ask again about places already saved (default: only the missing or changed ones)",
     )
     ap.add_argument(
         "--limit", type=int, default=0, help="most places this run (0 = all)"
@@ -304,8 +382,6 @@ def main(argv: list[str] | None = None) -> int:
 
     cache = Path(args.cache_dir) if args.cache_dir else repo_root() / CACHE_DIR
     places = list(iter_cached_places(cache, args.states))
-    if args.limit:
-        places = places[: args.limit]
     banners = sum(1 for p in places if p.source_property == "P948")
     logger.info(
         "{:,} places with a Commons file ({:,} banners, {:,} main images)",
@@ -315,17 +391,23 @@ def main(argv: list[str] | None = None) -> int:
     )
     if args.dry_run:
         return 0
-    try:
-        pairs = resolve(places, delay=args.delay)
-    except Blocked as e:
-        logger.error("{}: stopping, nothing retried", e)
-        return 3
-    logger.info("Commons has {:,} of the {:,} files", len(pairs), len(places))
     from ingestion.pgutil import get_engine
 
     conn = get_engine().raw_connection()
+    n = 0
     try:
-        n = upsert(conn, pairs, fetched_at=datetime.now(UTC))
+        saved = saved_files(conn)
+        todo = places if args.refresh else not_saved(places, saved)
+        if args.limit:
+            todo = todo[: args.limit]
+        logger.info("{:,} still to ask Commons about", len(todo))
+        for pairs in resolve(todo, delay=args.delay):
+            n += upsert(conn, pairs, fetched_at=datetime.now(UTC))
+            if n % 1000 < BATCH:
+                logger.info("{:,} saved", n)
+    except Blocked as e:
+        logger.error("{}: stopping. {:,} rows saved; run again later to go on", e, n)
+        return 3
     finally:
         conn.close()
     logger.success("{:,} rows -> {}", n, TABLE)

@@ -79,9 +79,38 @@ the Neon sync, outside the data-version hash, revoked from `public_reader` in mi
 a foreign key, because dbt drops and rebuilds the comment marts (the same reason as `person_claim.person_id`).
 `status` is `pending`, `approved` or `rejected`.
 
-**Not built yet** (later slices of #1064): the **Is this you?** button on Tuscaloosa quotes, the review screen for
-moderators, the serving marts honouring an approved hide or remove within a day, and the public Corrections and
-removals page.
+### Built so far: **Is this you?** on a quote (#1064, second slice)
+
+Every quote card that carries a served comment id shows a small **Is this you?** button
+(`web_app/src/components/stance/IsThisYou.tsx`, under the quote in `SidesBlock`'s `SideColumn`). Today that is the data
+center story's "Who spoke up" quotes (`PositionsBlock`, which passes `public_comment_id`). A quote with no id shows no
+button.
+
+- **Not signed in:** the button opens a short note (what the person can do, that they sign in so only they can change
+  it, and that we don't look them up or contact them) and the site's sign-in choices. Sign-in returns to the same page.
+- **Signed in:** a form with the five requests (show my full name or organization, correct who said it, hide my name,
+  remove this quote, send feedback). Claim and correct ask "I spoke at this meeting" and the gist of what they said;
+  hide and remove ask for nothing more and never send a name. The form checks the same rules as the API before it sends
+  (`web_app/src/lib/speakerClaim.ts`) and then says a moderator will check it and nothing changes until then.
+- The client sends the sign-in token to `/api/people/comments/…` (`AUTH_PATH_PREFIXES`), which the first slice's routes
+  need.
+- Tests: `IsThisYou.test.tsx`, `speakerClaim.test.ts`, `needsAuth.test.ts`.
+
+**Decision (cloud worker 2, 2026-12-16):** the button shows on every quote with a comment id, not only Tuscaloosa's.
+Every request is reviewed by hand during the pilot, so a wider door changes nothing on the site by itself.
+
+### Built so far: the public Corrections and removals page (#1064, third slice)
+
+`/corrections` (`web_app/src/pages/Corrections.tsx`, linked from every page's footer and listed in the sitemap) tells
+anyone shown on the site how to ask: a quoted resident uses **Is this you?** under the quote; an official claims their
+page with the email on their government's website; anything else goes to the contact email or Chat & Contact. It says
+that hide and remove need no proof, that a person reviews every request and nothing changes until it is approved, that
+we keep only what the person writes and they can delete it, and that we never contact them unasked. It names only steps
+the site has today and gives no time for a change to show, because serving an approved hide or remove is not built yet.
+Tests: `Corrections.test.tsx`.
+
+**Not built yet** (later slices of #1064): the review screen for moderators, and the serving marts honouring an approved
+hide or remove within a day (then the page can say how soon a change shows).
 
 ## What an official can do (#1062)
 

@@ -184,6 +184,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   );
 };
 
+/** The auth context, or undefined outside an AuthProvider (a component that also renders in plain tests). */
+export const useOptionalAuth = (): AuthContextType | undefined => useContext(AuthContext);
+
 export const useAuth = () => {
   const context = useContext(AuthContext);
   if (context === undefined) {

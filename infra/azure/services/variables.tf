@@ -27,3 +27,21 @@ variable "custom_email_domain_verified" {
   type        = bool
   default     = false
 }
+
+variable "agilenav_image" {
+  description = "The admin app's image in the registry, as repository:tag (e.g. agile-navigator:2026-12-15). Empty creates nothing for the admin app (#3634)."
+  type        = string
+  default     = ""
+}
+
+variable "agilenav_owner_object_id" {
+  description = "The owner's Entra user object id (az ad signed-in-user show --query id -o tsv): the one account the admin app lets in. Empty means whoever runs the apply (#3634)."
+  type        = string
+  default     = ""
+}
+
+variable "agilenav_public" {
+  description = "True puts the admin app on the internet. Keep false until its Microsoft sign-in is attached and checked (#3634)."
+  type        = bool
+  default     = false
+}
