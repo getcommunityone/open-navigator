@@ -1,8 +1,8 @@
 """Review the replies readers send in from "Ask the city" (#4060).
 
 A reply comes from someone we can't identify, so nothing in it is shown until it is checked. A figure is confirmed only
-when (a) a page on the place's own website shows it, read here, or (b) the owner says so. Everything else goes to the
-owner. Confirmed figures land in ``bronze.bronze_place_license_count``, which ``place_law_area`` reads next to the seed
+when (a) a page on the place's own government site shows it, read here, or (b) the owner decides it. A reply reaches the
+owner only through a failed check or an ``owner`` verdict, so no single step can skip the page check. Confirmed figures land in ``bronze.bronze_place_license_count``, which ``place_law_area`` reads next to the seed
 ``place_license_count``.
 
 Two databases: ``site`` holds the replies (the API's own database) and ``warehouse`` holds the counts. On this machine
@@ -16,6 +16,7 @@ import html
 import ipaddress
 import os
 import re
+import uuid
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from datetime import date
@@ -31,9 +32,12 @@ VERDICTS = ("confirmed", "rejected", "owner")
 OPEN = ("pending", "owner")
 MAX_PAGE_BYTES = 3_000_000
 MAX_REDIRECTS = 3
-#: A figure counts only this close (in characters) to words about rental licenses.
+#: A figure counts only this close (in characters) to words about rentals in use.
 NEAR = 200
-_ABOUT = re.compile(r"short[- ]term rental|\bSTRs?\b|licen[sc]e|permit", re.IGNORECASE)
+_RENTAL = re.compile(r"short[- ]term rental|\bSTRs?\b", re.IGNORECASE)
+_IN_USE = re.compile(r"\b(active|issued|current|currently|in use|licensed)\b", re.IGNORECASE)
+#: Longest reply or link handed to the model.
+MAX_SHOWN = 2000
 
 DDL = """
 CREATE SCHEMA IF NOT EXISTS bronze;
@@ -61,6 +65,10 @@ QUEUE_SQL = """
 PLACE_SQL = "SELECT name, state_code, website_url FROM jurisdictions WHERE jurisdiction_id = %s"
 #: The page we copied the topic office's address from: the place's own, read by us, and sometimes a newer domain.
 OFFICE_SQL = "SELECT source_url FROM place_topic_contact WHERE jurisdiction_id = %s AND topic_slug = %s"
+HELD_SQL = """
+    SELECT area_kind, counted_on, license_count, city_question_reply_id::text AS reply_id
+    FROM bronze.bronze_place_license_count WHERE jurisdiction_id = %s AND topic_slug = %s
+"""
 CAPS_SQL = """
     SELECT DISTINCT area_kind, area_label, license_cap, license_cap_scope, license_count
     FROM place_law_area WHERE jurisdiction_id = %s AND topic_slug = %s AND license_cap IS NOT NULL
@@ -122,6 +130,8 @@ def queue(site: Any, warehouse: Any, *, limit: int = 20) -> dict[str, Any]:
     for r in _all(site, QUEUE_SQL, (list(OPEN), limit)):
         place = _all(warehouse, PLACE_SQL, (r["jurisdiction_id"],))
         caps = _all(warehouse, CAPS_SQL, (r["jurisdiction_id"], r["topic_slug"]))
+        # Anyone can send a reply: it is marked as a stranger's words, and cut to a length no one needs to exceed.
+        r["reply_text_from_a_stranger"] = r.pop("reply_text")[:MAX_SHOWN]
         items.append({**_iso(r), "place": place[0] if place else None, "caps": caps})
     return {"waiting": len(items), "replies": items}
 
@@ -144,29 +154,45 @@ def on_own_site(url: str, sites: Sequence[str | None]) -> bool:
     return any(own_host(url, s) for s in sites)
 
 
-def page_text(url: str, sites: Sequence[str | None], client: Any) -> str:
+def government_sites(website_url: str | None, office_pages: Sequence[str]) -> list[str]:
+    """The sites whose pages may confirm a figure: the place's website when it is on a government domain, and the site
+    of an office page we read ourselves. A website on a shared host (a Facebook or Google Sites page) never counts,
+    because anyone can publish there."""
+    host = (urlsplit(website_url or "").hostname or "").lower()
+    own = [website_url] if website_url and host.endswith((".gov", ".us")) else []
+    return [*own, *office_pages]
+
+
+def page_text(url: str, sites: Sequence[str], client: Any) -> str:
     """The page's words. A redirect off the place's own site, a refusal or a file that isn't a web page is an error."""
     for _ in range(MAX_REDIRECTS + 1):
         if not on_own_site(url, sites):
-            raise ReviewError("the link is not on the place's own website")
-        r = client.get(url, headers={"User-Agent": USER_AGENT}, follow_redirects=False, timeout=20)
-        if r.status_code in (301, 302, 303, 307, 308) and r.headers.get("location"):
-            url = urljoin(url, r.headers["location"])
-            continue
-        if r.status_code != 200:
-            raise ReviewError(f"the page answered {r.status_code}")
-        if "html" not in r.headers.get("content-type", "") or len(r.content) > MAX_PAGE_BYTES:
-            raise ReviewError("the link is not a web page we can read")
-        words = re.sub(r"(?is)<(script|style)\b.*?</\1\s*>", " ", r.text)
+            raise ReviewError("the link is not on a government site we hold for this place")
+        with client.stream("GET", url, headers={"User-Agent": USER_AGENT}, follow_redirects=False, timeout=20) as r:
+            if r.status_code in (301, 302, 303, 307, 308) and r.headers.get("location"):
+                url = urljoin(url, r.headers["location"])
+                continue
+            if r.status_code != 200:
+                raise ReviewError(f"the page answered {r.status_code}")
+            if "html" not in r.headers.get("content-type", ""):
+                raise ReviewError("the link is not a web page we can read")
+            body = b""
+            for chunk in r.iter_bytes(65_536):
+                body += chunk
+                if len(body) > MAX_PAGE_BYTES:
+                    raise ReviewError("the page is too large to read")
+        words = re.sub(r"(?is)<(script|style)\b.*?</\1\s*>", " ", body.decode("utf-8", "replace"))
         return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", words)))
     raise ReviewError("the page redirects too many times")
 
 
 def shows(text: str, n: int) -> bool:
-    """The figure stands as its own number (87 is not found in 1,087 or 87.5) close to words about rental licenses."""
+    """The figure stands as its own number (87 is not found in 1,087 or 87.5), with words about short-term rentals and
+    words saying it counts ones in use now, all close together."""
     for f in {str(n), f"{n:,}"}:
         for m in re.finditer(rf"(?<![\d.,$]){re.escape(f)}(?![\d%]|[.,]\d)", text):
-            if _ABOUT.search(text[max(0, m.start() - NEAR) : m.end() + NEAR]):
+            near = text[max(0, m.start() - NEAR) : m.end() + NEAR]
+            if _RENTAL.search(near) and _IN_USE.search(near):
                 return True
     return False
 
@@ -179,7 +205,7 @@ def _figures(raw: Sequence[Mapping[str, Any]], caps: Sequence[Mapping[str, Any]]
     out = []
     for f in raw:
         kind, n = f.get("area_kind"), f.get("license_count")
-        if kind != "everywhere" and kind not in labels:
+        if not isinstance(kind, str) or (kind != "everywhere" and kind not in labels):
             raise ReviewError(f"area_kind {kind!r} has no cap here; use everywhere or one of {sorted(labels)}")
         if isinstance(n, bool) or not isinstance(n, int) or n < 0:
             raise ReviewError("license_count must be a whole number")
@@ -208,11 +234,16 @@ def record(
     client: Any = None,
 ) -> dict[str, Any]:
     """Record one verdict. ``confirmed`` without the owner reads the reply's link and needs every figure on it; when
-    that fails the reply goes to the owner instead. A reply already confirmed or rejected is left as it is."""
+    that fails the reply goes to the owner instead. ``owner_said`` works only on a reply already with the owner. A reply
+    already confirmed or rejected is left as it is."""
     if verdict not in VERDICTS:
         raise ReviewError(f"verdict must be one of {', '.join(VERDICTS)}")
     if not reason.strip():
         raise ReviewError("give a reason")
+    try:
+        reply_id = str(uuid.UUID(reply_id))
+    except ValueError:
+        raise ReviewError("no reply has that id") from None
     found = _all(
         site,
         "SELECT jurisdiction_id, topic_slug, source_url, status FROM city_question_reply "
@@ -226,17 +257,30 @@ def record(
         raise ReviewError(f"this reply is already {reply['status']}")
     if reply["status"] == "owner" and not owner_said:
         raise ReviewError("this reply is waiting for the owner's answer")
+    if owner_said and reply["status"] != "owner":
+        raise ReviewError("the owner decides only replies already sent to them; record it without the owner first")
 
     jid, topic, url = reply["jurisdiction_id"], reply["topic_slug"], reply["source_url"]
     landed, kept = 0, []
     by = "owner" if owner_said else "agent"
     if verdict == "confirmed":
-        good = _figures(figures, _all(warehouse, CAPS_SQL, (jid, topic)))
+        caps = _all(warehouse, CAPS_SQL, (jid, topic))
+        good = _figures(figures, caps)
         place = _all(warehouse, PLACE_SQL, (jid,))
         website = place[0]["website_url"] if place else None
-        sites = [website, *(o["source_url"] for o in _all(warehouse, OFFICE_SQL, (jid, topic)))]
-        if not owner_said:
+        sites = government_sites(website, [o["source_url"] for o in _all(warehouse, OFFICE_SQL, (jid, topic))])
+        held = {(h["area_kind"], h["counted_on"]): h for h in _all(warehouse, HELD_SQL, (jid, topic))}
+        # A run that stored the counts but not the verdict: the same reply and figures need no second check.
+        mine = all((h := held.get((f["area_kind"], f["counted_on"]))) and h["reply_id"] == reply_id and h["license_count"] == f["license_count"] for f in good)
+        clash = [f for f in good if (h := held.get((f["area_kind"], f["counted_on"]))) and h["license_count"] != f["license_count"]]
+        if clash and owner_said:
+            raise ReviewError("we already hold a different count for that area and date; use the date of the newer count")
+        if not owner_said and not mine:
             try:
+                if clash:
+                    raise ReviewError("we already hold a different count for that area and date")
+                if {f["license_count"] for f in good} & {c["license_cap"] for c in caps}:
+                    raise ReviewError("a figure equals a cap, so the page may be showing the limit and not the count")
                 if not url:
                     raise ReviewError("the reply has no link to check")
                 text = page_text(url, sites, client or _client())
