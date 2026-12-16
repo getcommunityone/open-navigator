@@ -897,3 +897,40 @@ export async function fetchSpend(days = 30): Promise<SpendResponse> {
   if (!r.ok) throw new Error(`HTTP ${r.status}`)
   return (await r.json()) as SpendResponse
 }
+
+/** One budget line this month (#3031): a model (or "jev-" for every Jev version) against its monthly limit. */
+export type BudgetLine = {
+  model: string
+  call_count: number
+  /** Calls with no sourced price: not counted in spent_usd. */
+  unpriced_call_count: number
+  spent_usd: number
+  /** null when the line has no limit of its own. */
+  limit_usd: number | null
+}
+
+/** Spend against the budget the batch jobs' guard checks before a paid call (#3031). */
+export type BudgetResponse = {
+  /** UTC month, "YYYY-MM". */
+  month: string
+  /** UTC day, "YYYY-MM-DD". */
+  day: string
+  /** 0 (the default) means paid jobs refuse to start. */
+  daily_limit_usd: number
+  daily_spent_usd: number
+  /** Every paid job is refused (the daily or monthly total is reached). */
+  paid_jobs_blocked: boolean
+  /** Limits reached: "daily", "monthly", or "monthly <model>" (that model's jobs only). */
+  blocked_by: string[]
+  lines: BudgetLine[]
+  total: BudgetLine
+}
+
+export async function fetchLlmBudget(): Promise<BudgetResponse> {
+  const r = await tracedFetch('/api/batch-jobs/llm-budget', {
+    headers: authHeaders(),
+    signal: AbortSignal.timeout(15_000),
+  })
+  if (!r.ok) throw new Error(`HTTP ${r.status}`)
+  return (await r.json()) as BudgetResponse
+}

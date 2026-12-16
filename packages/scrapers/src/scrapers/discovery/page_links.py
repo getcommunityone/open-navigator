@@ -12,6 +12,8 @@ Kinds:
 * ``bodies``       boards and commissions, committees, planning commission
 * ``legislation``  ordinances, resolutions, legislation search (Legistar ``Legislation.aspx``)
 * ``code``         municipal or county code (Municode, American Legal, eCode360, Code Publishing, ...)
+* ``public_comment`` how a resident takes part: the public-comment page, a request-to-speak or speaker-card form,
+  an eComment portal (#2278). Only the government's own link is recorded; nothing is inferred when none is published.
 
 Links that are really news, jobs, forms, bill payment, agendas and minutes (already meeting
 sources), calendars or social media match nothing.
@@ -28,7 +30,7 @@ from bs4 import BeautifulSoup
 
 from scrapers.discovery.meeting_source_fingerprints import classify_url, same_site
 
-KINDS = ("officials", "directory", "bodies", "legislation", "code")
+KINDS = ("officials", "directory", "bodies", "legislation", "code", "public_comment")
 MAX_PER_KIND = 10
 MAX_TEXT = 200
 
@@ -54,6 +56,26 @@ _NEGATIVE = re.compile(
     r"apply|applications?|forms?|register|registration|donate|volunteer|subscribe|sign ?up|login|log in|"
     r"proclamations?|faq|search results|privacy|accessibility|sitemap|"
     r"arts council|youth council|student council|garden club|proposed|public notices?|maps?)\b",
+    re.IGNORECASE,
+)
+
+# How to take part in a meeting (#2278). Checked before the negative words, because these links often say
+# "meeting", "form" or "sign up". The words must be in the link text, or an unmistakable path segment.
+_PUBLIC_COMMENT_TEXT = re.compile(
+    r"\bpublic (?:comments?|participation|input|forum)\b|\b(?:citizen|resident|audience) (?:comments?|participation)\b|"
+    r"\brequest to (?:speak|address)\b|\bspeaker (?:cards?|request|sign[- ]?up|registration)\b|"
+    r"\b(?:sign[- ]?up|register) to (?:speak|comment)\b|\bcomment cards?\b|\be-?comments?\b|"
+    r"\b(?:speak|comment|testify) at (?:a|an|the|our) (?:\w+ )?(?:meetings?|hearings?)\b|"
+    r"\baddress(?:ing)? (?:the )?(?:city |town |county |village )?(?:council|commission|board)\b|"
+    r"\bhow to (?:speak|comment|participate|take part)\b",
+    re.IGNORECASE,
+)
+_PUBLIC_COMMENT_PATH = re.compile(r"(?:^|/)(?:public-?comments?|ecomments?|request-?to-?speak|speaker-?cards?)(?:/|$|\.)",
+                                  re.IGNORECASE)
+# A public-comment link that is really a news item, a past meeting's record, or a comment on one document.
+_PUBLIC_COMMENT_NOT = re.compile(
+    r"\b(?:news|press|minutes|agendas?|video|results?|summary|report|received|submitted|archive|period|"
+    r"draft|proposed|plan|study|survey|notice)\b",
     re.IGNORECASE,
 )
 
@@ -137,6 +159,8 @@ def classify_link(url: str, text: str) -> str | None:
         return None if "/documents/" in path else "code"
     text = " ".join(text.split()).lower()
     slug = _slug(url)
+    if (_PUBLIC_COMMENT_TEXT.search(text) or _PUBLIC_COMMENT_PATH.search(path)) and not _PUBLIC_COMMENT_NOT.search(text):
+        return "public_comment"
     if _CODE_TEXT.search(text) or _CODE_TEXT.search(slug):
         return None if _NEGATIVE.search(text) else "code"
     if classify_url(url) and "legislation" not in path:
