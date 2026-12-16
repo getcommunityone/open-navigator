@@ -234,7 +234,9 @@ def _in(labels: Iterable[str]) -> str:
     return "(" + ", ".join(f"'{label}'" for label in labels) + ")"
 
 
-def v4_stance_ctes(side: TopicSide, proposition_sql: str, topic_param: str = "$1") -> str:
+def v4_stance_ctes(
+    side: TopicSide, proposition_sql: str, topic_param: str = "$1", extra_where: str = ""
+) -> str:
     """CTE definitions (no leading WITH, no trailing comma) giving ``v4_stance(video_id, state_code, jurisdiction_id,
     stance)``: one row per meeting read for the topic's ONE proposition (only readings with a jurisdiction, the same rule
     as proposition_place_summary / proposition_area_summary, so the counts and the area panel agree), with ``stance`` as ``axis_stance`` /
@@ -262,7 +264,7 @@ def v4_stance_ctes(side: TopicSide, proposition_sql: str, topic_param: str = "$1
                bool_or(r.enough_evidence AND CASE {silent_case} ELSE false END) AS has_silent
         FROM proposition_meeting_reading r
         WHERE r.topic_id = {topic_param} AND ({proposition_sql}::text = '{ALL_QUESTIONS}' OR r.proposition_slug = {proposition_sql}::text)
-          AND r.jurisdiction_id IS NOT NULL AND r.axis IN {axis_list}
+          AND r.jurisdiction_id IS NOT NULL AND r.axis IN {axis_list}{(' ' + extra_where) if extra_where else ''}
         GROUP BY r.video_id, r.axis
     )"""
     if side is not TopicSide.all:
