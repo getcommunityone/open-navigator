@@ -98,6 +98,7 @@ def _app(db, sender, user_id: int | None = 1) -> FastAPI:
     app.dependency_overrides[get_db] = _db
     app.dependency_overrides[phone.get_text_sender] = lambda: sender
     app.dependency_overrides[phone.get_code_secret] = lambda: SECRET
+    app.dependency_overrides[phone.get_texts_available] = lambda: False
     app.dependency_overrides[get_current_user] = (
         (lambda: SimpleNamespace(user_id=user_id))
         if user_id is not None
@@ -197,7 +198,7 @@ async def test_no_phone_by_default(session, sender) -> None:
         res = await client.get("/api/me/phone")
     assert res.status_code == 200
     assert res.headers["cache-control"] == "no-store"
-    assert res.json() == {"has_phone": False, "confirmed": False, "last_digits": None}
+    assert res.json() == {"has_phone": False, "confirmed": False, "last_digits": None, "can_text": False}
     assert _row(session) is None
 
 
@@ -225,7 +226,7 @@ async def test_put_stores_unconfirmed_and_texts_a_code_then_confirm(
         assert code not in (row.confirm_code_hash or "")  # only the hash is stored
 
         state = (await client.get("/api/me/phone")).json()
-        assert state == {"has_phone": True, "confirmed": False, "last_digits": "00"}
+        assert state == {"has_phone": True, "confirmed": False, "last_digits": "00", "can_text": False}
 
         res = await client.post("/api/me/phone/confirm", json={"code": code})
         assert res.status_code == 200
@@ -462,3 +463,28 @@ async def test_at_most_five_codes_a_day_to_any_numbers(session, sender) -> None:
     session.commit()
     async with _client(_app(session, sender)) as client:
         assert (await client.put("/api/me/phone", json=BODY)).status_code == 202
+
+
+# ---------------------------------------------------------------- can_text (Settings offers texts only when they can arrive)
+
+
+@pytest.mark.parametrize(
+    ("env", "expected"),
+    [({}, False), ({"TEXT_TRANSPORT": "console"}, False), ({"TEXT_TRANSPORT": "fake"}, False),
+     ({"TEXT_TRANSPORT": "twilio"}, True), ({"TEXT_TRANSPORT": "carrier-pigeon"}, False)],
+)
+def test_texts_are_available_only_with_twilio(monkeypatch, env, expected) -> None:
+    monkeypatch.delenv("TEXT_TRANSPORT", raising=False)
+    for k, v in env.items():
+        monkeypatch.setenv(k, v)
+    assert phone.get_texts_available() is expected
+
+
+@pytest.mark.asyncio
+async def test_get_phone_says_when_texts_can_be_sent(session, sender) -> None:
+    app = _app(session, sender)
+    app.dependency_overrides[phone.get_texts_available] = lambda: True
+    async with _client(app) as client:
+        res = await client.get("/api/me/phone")
+    assert res.status_code == 200
+    assert res.json()["can_text"] is True

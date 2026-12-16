@@ -1387,6 +1387,32 @@ seeds:
         tests: [not_null]
       - name: valid_until
         description: "Last day the rate applies; null when open-ended."
+      - name: audio_input_usd_per_1m
+        description: "Input rate for the audio stages (#4088); null when the source lists none."
+
+  - name: llm_payment_source
+    description: >
+      How a provider's calls were paid over a range of UTC days, one row per (provider, from_date) (#4088). Kept by
+      hand: add a row only when the owner has confirmed it, and say where that came from in source. Days with no row
+      show as "Not recorded". A free-tier Gemini key doesn't need one. Ranges for a provider must not overlap.
+    config:
+      tags: ['llm_usage']
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [provider, from_date]
+    columns:
+      - name: provider
+        description: "stg_llm__call.provider: anthropic, gemini, typesafe (Jev) or deepseek."
+        tests: [not_null]
+      - name: from_date
+        tests: [not_null]
+      - name: to_date
+        description: "Last day covered; null when it still applies."
+      - name: paid_with
+        tests: [not_null, {accepted_values: {values: ['credit', 'paid']}}]
+      - name: source
+        description: "Who confirmed it, and when."
+        tests: [not_null]
 
   - name: llm_price_peak_window
     description: >

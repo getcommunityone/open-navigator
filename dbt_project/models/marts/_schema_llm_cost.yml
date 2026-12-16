@@ -103,10 +103,16 @@ models:
       - name: billed_usd
         description: "Billed cost in USD (recorded billed_usd when present, 0 on free-tier calls, else seed-priced cost_usd; #3417)."
         data_type: numeric(12,6)
+      - name: paid_with
+        description: "How the call was paid: free_tier (free-tier key), credit or paid (llm_payment_source), or null when not recorded (#4088)."
+        data_type: text
+        data_tests:
+          - accepted_values:
+              arguments: {values: ['free_tier', 'credit', 'paid']}
 
   - name: llm_cost_daily
     description: >
-      One row per (usage_date UTC, provider, model, api_mode, stage): call counts, token sums and cost_usd,
+      One row per (usage_date UTC, provider, model, api_mode, stage, paid_with): call counts, token sums and cost_usd,
       rolled up from llm_call_cost. cost_usd covers only the priced calls (unpriced_call_count says how many
       it leaves out).
     config:
@@ -117,10 +123,10 @@ models:
         enforced: true
     constraints:
       - type: primary_key
-        columns: [usage_date, provider, model, api_mode, stage]
+        columns: [usage_date, provider, model, api_mode, stage, paid_with]
     tests:
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [usage_date, provider, model, api_mode, stage]
+          combination_of_columns: [usage_date, provider, model, api_mode, stage, paid_with]
     columns:
       - name: usage_date
         description: "Day of the calls, UTC."
@@ -142,6 +148,10 @@ models:
         description: "Pipeline stage, or (none)."
         data_type: text
         constraints: [{type: not_null}]
+      - name: paid_with
+        description: "free_tier, credit, paid, or (none) when nobody has recorded how it was paid (#4088)."
+        data_type: text
+        constraints: [{type: not_null}]
       - name: call_count
         description: "Calls in the group."
         data_type: integer
@@ -149,7 +159,10 @@ models:
         description: "Calls with a cost."
         data_type: integer
       - name: unpriced_call_count
-        description: "Calls with no cost (no price or a missing token count); cost_usd leaves them out."
+        description: "Calls that worked but have no billed cost (no price or a missing token count); billed_usd leaves them out."
+        data_type: integer
+      - name: failed_call_count
+        description: "Calls that failed, so there is nothing to price (#4088)."
         data_type: integer
       - name: input_token_count
         description: "Prompt tokens, cached included."

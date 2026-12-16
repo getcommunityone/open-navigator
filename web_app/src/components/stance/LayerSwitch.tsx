@@ -1,4 +1,4 @@
-import { Briefcase, Cctv, HeartPulse, Home, MapPin, MessageSquare, Scale } from 'lucide-react'
+import { Briefcase, Cctv, HeartPulse, Home, MapPin, MessageSquare, Music, Scale, TriangleAlert } from 'lucide-react'
 import { LAYER_WORDS, type MapLayer, type PickableLayer } from './mapLayer'
 
 /** The selected option's fill: the Data explorer's slate green, as the site clusters (#2245, #2255). */
@@ -9,10 +9,10 @@ const SELECTED = '#354F52'
  * each side and the selected side filled slate green. Comments stays open where no public comment took a side: it then
  * shades the counties by their meetings (#2407, #2916), rather than handing the reader a layer they didn't pick.
  */
-export default function LayerSwitch({ layer, onLayer, locations = 'sites' }: { layer: MapLayer; onLayer: (l: PickableLayer) => void; /** The topic's locations layer: data center sites, or license plate reader cameras (#2229). */ locations?: 'sites' | 'cameras' | 'shelters' | 'jobs' | 'health' | 'rules' }) {
+export default function LayerSwitch({ layer, onLayer, locations = 'sites' }: { layer: MapLayer; onLayer: (l: PickableLayer) => void; /** The topic's locations layer: data center sites, or license plate reader cameras (#2229). */ locations?: 'sites' | 'cameras' | 'shelters' | 'jobs' | 'health' | 'crashes' | 'venues' | 'rules' }) {
   const options = [
     { id: 'comments' as const, Icon: MessageSquare },
-    locations === 'rules' ? { id: 'rules' as const, Icon: Scale } : locations === 'cameras' ? { id: 'cameras' as const, Icon: Cctv } : locations === 'shelters' ? { id: 'shelters' as const, Icon: Home } : locations === 'jobs' ? { id: 'jobs' as const, Icon: Briefcase } : locations === 'health' ? { id: 'health' as const, Icon: HeartPulse } : { id: 'sites' as const, Icon: MapPin },
+    locations === 'rules' ? { id: 'rules' as const, Icon: Scale } : locations === 'cameras' ? { id: 'cameras' as const, Icon: Cctv } : locations === 'shelters' ? { id: 'shelters' as const, Icon: Home } : locations === 'jobs' ? { id: 'jobs' as const, Icon: Briefcase } : locations === 'health' ? { id: 'health' as const, Icon: HeartPulse } : locations === 'crashes' ? { id: 'crashes' as const, Icon: TriangleAlert } : locations === 'venues' ? { id: 'venues' as const, Icon: Music } : { id: 'sites' as const, Icon: MapPin },
   ]
   return (
     <span

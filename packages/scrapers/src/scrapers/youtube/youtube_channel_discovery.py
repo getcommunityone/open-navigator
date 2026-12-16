@@ -211,6 +211,7 @@ class YouTubeChannelDiscovery:
         homepage_url: Optional[str] = None,
         *,
         skip_website_scrape: bool = False,
+        skip_handle_patterns: bool = False,
     ) -> List[Dict]:
         """
         Discover ALL YouTube channels for a jurisdiction.
@@ -220,6 +221,8 @@ class YouTubeChannelDiscovery:
             state_code: State code (e.g., "AL")
             county_name: County name (e.g., "Tuscaloosa County")
             homepage_url: Government website to scrape
+            skip_website_scrape: An earlier run already read the website (#3693)
+            skip_handle_patterns: An earlier run already tried the guessed handles (#4108)
             skip_website_scrape: Skip the town-site fetch when that check is already recorded (#3693).
                 The YouTube search still runs, and ``homepage_url`` is still used for it.
             
@@ -255,11 +258,12 @@ class YouTubeChannelDiscovery:
         tested_urls = set()
         
         # Strategy 1: Test common handle patterns
-        patterns_to_test = self._generate_handle_patterns(
+        patterns_to_test = [] if skip_handle_patterns else self._generate_handle_patterns(
             resolved_city_name, state_code, county_name
         )
-        
-        logger.info(f"Testing {len(patterns_to_test)} common handle patterns...")
+
+        if patterns_to_test:
+            logger.info(f"Testing {len(patterns_to_test)} common handle patterns...")
         
         j_display_name = (county_name or resolved_city_name or "").strip()
         can_pattern_match = bool((homepage_url or "").strip())
@@ -1387,6 +1391,10 @@ class YouTubeChannelDiscovery:
                 )
                 return None
             return data
+
+    def searches_spent(self) -> bool:
+        """True when keys are set but none can search until its reset, so a search now would be skipped (#4108)."""
+        return bool(self.api_key and self.key_pool.has_keys and self.key_pool.current_for_search() is None)
 
     def _stop_api_search(self, reason: str) -> None:
         """Skip YouTube API searches until a key comes back; the warning is logged once per stop (#3689)."""

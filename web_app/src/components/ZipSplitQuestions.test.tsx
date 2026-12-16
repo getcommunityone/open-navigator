@@ -9,7 +9,7 @@ import { fetchZipLookup, locationFromAnswer, planZipLookup, sharePercent, type Z
 
 const base = { state: 'AL', county: 'Tuscaloosa County', city: 'Northport' }
 const lookup = (over: Partial<ZipLookup>): ZipLookup => ({
-  zip: '35401', available: true, resolved: [], questions: [], ...over,
+  zip: '35401', available: true, resolved: [], questions: [], special_districts: [], ...over,
 })
 
 describe('ZIP split question (#2927)', () => {

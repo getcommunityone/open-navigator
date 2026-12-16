@@ -23,7 +23,7 @@ seeds:
                 values: [historic_district, historic_overlay, tourist_overlay, city_limits]
   - name: place_law_area_rule
     config:
-      column_types: {jurisdiction_id: text, topic_slug: text, area_kind: text, area_label: text, rule_type: text, rule_text: text, limit_text: text, section_cite: text, law_url: text, law_effective_on: date, checked_on: date, decided_by: text, sort_order: integer}
+      column_types: {jurisdiction_id: text, topic_slug: text, area_kind: text, area_label: text, rule_type: text, rule_text: text, limit_text: text, license_cap: integer, license_cap_scope: text, section_cite: text, law_url: text, law_effective_on: date, checked_on: date, decided_by: text, sort_order: integer}
     description: >
       What a place's enacted code allows in each kind of area, for a topic, one row per (jurisdiction_id, topic_slug,
       area_kind) (#3102). Read from the code itself, never from a third-party summary, with the section, the link, the
@@ -41,9 +41,35 @@ seeds:
               arguments:
                 to: ref('law_rule_type')
                 field: rule_type
+      - name: license_cap
+        description: The most licenses the law lets the government issue in this kind of area; null when the law sets none (#4050).
+      - name: license_cap_scope
+        description: What the cap counts and what can go past it, in plain words. Set whenever license_cap is.
       - name: section_cite
         description: The section of the code.
         data_tests: [not_null]
       - name: law_url
         description: Link to the law.
+        data_tests: [not_null]
+  - name: place_license_count
+    config:
+      column_types: {jurisdiction_id: text, topic_slug: text, area_kind: text, counted_on: date, license_count: integer, what_counted: text, source_url: text, source_note: text}
+    description: >
+      How many licenses or licensed uses a government says are active, one row per (jurisdiction_id, topic_slug,
+      area_kind, counted_on) (#4050). Only a number the government itself gave, with its source; never worked out or
+      estimated. area_kind everywhere counts the whole place. A row for a capped area must count the same thing its cap
+      does (place_law_area_rule.license_cap_scope). A newer count is a new row, so the older ones are kept.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [jurisdiction_id, topic_slug, area_kind, counted_on]
+    columns:
+      - name: license_count
+        description: The number the government gave.
+        data_tests: [not_null]
+      - name: what_counted
+        description: What the number counts, in plain words.
+        data_tests: [not_null]
+      - name: source_url
+        description: Where the government gave the number.
         data_tests: [not_null]

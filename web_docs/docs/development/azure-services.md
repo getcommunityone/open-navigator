@@ -79,8 +79,27 @@ image is 1.9 GB to send, and a push from that machine was cut off partway.
 **Send a new version only:** `python -m hosting.azure.dev_site build`, then `ship`. `build` uses the last commit, not
 uncommitted work, so nothing private in the checkout can end up in the image.
 
-**Google sign-in** works once the owner adds `<dev_site_url>/api/auth/callback/google` to the authorized redirect URIs of
-the site's Google OAuth client (https://console.cloud.google.com/apis/credentials).
+**Sign-in methods (#4086).** Each provider sends the reader back to `<dev_site_url>/api/auth/callback/<provider>`, so
+that address has to be in the provider's app before a sign-in can finish. Today `<dev_site_url>` is
+`https://ca-opennav-nonprod-eastus-001.thankfulmeadow-dad96416.eastus.azurecontainerapps.io`. The owner adds it:
+
+| Provider | Return address | Where to add it | Settings the app reads (Key Vault secrets) |
+|---|---|---|---|
+| Google | `<dev_site_url>/api/auth/callback/google` | Google Cloud console, the site's OAuth client, Authorized redirect URIs (https://console.cloud.google.com/apis/credentials) | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (`dev-site-google-client-id`, `dev-site-google-client-secret`) |
+| Hugging Face | `<dev_site_url>/api/auth/callback/huggingface` | Hugging Face, Settings, Connected Apps, the app's Redirect URLs (https://huggingface.co/settings/connected-applications) | `HUGGINGFACE_CLIENT_ID`, `HUGGINGFACE_CLIENT_SECRET` (`dev-site-huggingface-client-id`, `dev-site-huggingface-client-secret`) |
+| Facebook | `<dev_site_url>/api/auth/callback/facebook` | Meta for Developers, the app, Facebook Login, Settings, Valid OAuth Redirect URIs (https://developers.facebook.com/apps) | `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET` (`dev-site-facebook-app-id`, `dev-site-facebook-app-secret`) |
+| GitHub | `<dev_site_url>/api/auth/callback/github` | GitHub, Settings, Developer settings, OAuth Apps. A GitHub OAuth app holds one callback URL, so the dev site needs its own app (https://github.com/settings/developers) | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` (`dev-site-github-client-id`, `dev-site-github-client-secret`) |
+
+Only Google's secrets are wired today (`COPIED_SECRETS` in `packages/hosting/src/hosting/azure/dev_site.py` and
+`dev_site_secrets` in `infra/azure/services/dev_site.tf`; a test checks the two name the same secrets). The other three
+are the names to add, in both places, when the owner sets those apps up; `make deploy-dev-site` (owner only) applies it.
+
+**A sign-in screen offers only what the site has set up.** `GET /api/auth/providers` answers
+`{"providers": [...]}`: the providers whose client id and secret are both set on that site, in the order Google,
+Facebook, GitHub, Hugging Face. Every sign-in screen (the header menu, the admin sign-in, Follow, Claim this profile,
+"Is this you?", the feed set-up) drops a button the site can't start, so the dev site shows only Google until the others
+are added. Until the answer arrives, or if it fails, the buttons show as before, and a missing one still answers 503
+with the reason on click. No setting's value is ever sent, only provider names.
 
 **Know before you share it:**
 
@@ -118,6 +137,57 @@ To read one back: `az storage blob download --account-name stopennavprodeus001 -
 -n <state>/<jurisdiction_id>/<file> -f <local file>`. To list: `az storage blob list --account-name
 stopennavprodeus001 --auth-mode login -c crawl-results --prefix nightly-crawl/ -o table`.
 
+## The admin app behind Microsoft sign-in (#3634)
+
+The admin app ([agile-navigator](https://github.com/getcommunityone/agile-navigator)) can run as the Container App
+`ca-agilenav-prod-eastus-001`, defined in `infra/azure/services/agilenav.tf`. Nothing is created until the owner sets
+`agilenav_image`, so a plan with the default shows no change.
+
+**Who gets in.** Only the owner's Microsoft account. The app has three locks:
+
+- Container Apps authentication (Entra ID) sends every request without a sign-in to the Microsoft sign-in page.
+- The Entra app `app-agilenav-auth-prod-001` lets in only users assigned to it, and the only user assigned is the owner
+  (`agilenav_owner_object_id`, else the account that runs the apply).
+- The auth config's allowed identities also list only the owner's object id.
+
+**What it runs.** The image from `cropennavprodeus001`, pulled with the identity `id-agilenav-prod-eastus-001`
+(AcrPull, so no registry password). `DATABASE_URL` comes from the Key Vault secret `agile-database-url` through the
+same identity (Key Vault Secrets User). The database is the app's own `agile_navigator` database and login in the
+`opennav-prod` Lakebase project (owner, 2026-12-15). Development stays on the local Postgres.
+
+**Nothing runs around the clock (owner, 2026-12-15).**
+
+- Zero copies when idle, at most one.
+- TCP probes only: `/api/health` queries the database and would keep it awake.
+- `DB_POOL_MIN=0`, so no idle connection is held open.
+
+**Deploy steps (owner).**
+
+1. Build and push the image:
+   `az acr login -n cropennavprodeus001`, then in agile-navigator
+   `docker build -t cropennavprodeus001.azurecr.io/agile-navigator:<date> .` and `docker push` that tag.
+2. Put the database URL in Key Vault:
+   `az keyvault secret set --vault-name kv-opennav-prod-eus-001 -n agile-database-url --value '<url>'`.
+3. In `infra/azure`, run a plan with `-var agilenav_image=agile-navigator:<date>` and
+   `-var agilenav_owner_object_id=$(az ad signed-in-user show --query id -o tsv)` (your own user, so a service principal
+   running the apply never becomes the one account let in), and read what it creates: the identity, two
+   role assignments, the Entra app, its service principal and owner assignment, the Container App, its callback address
+   and its auth config. A first apply creates the Entra app, and the Container App fails until step 4 is done.
+   Leave `agilenav_public` at its default, `false`: the app is then reachable only from inside the Container Apps
+   environment, so it is never on the internet before its sign-in exists.
+4. In the portal, under the Entra app `app-agilenav-auth-prod-001` (the `agilenav_auth_client_id` output), make a client
+   secret and store it as `agile-auth-client-secret`. It never goes in Terraform state. Then apply again. If the first
+   revision fails to pull the image or read a secret, the new role assignments are still taking effect: wait a few
+   minutes and apply again.
+5. Check the sign-in is attached: `az containerapp auth show -n ca-agilenav-prod-eastus-001 -g <services resource group>`
+   should show `"enabled": true` and `RedirectToLoginPage`. Only then apply again with `-var agilenav_public=true`, which
+   opens the app to the internet and updates its callback address.
+6. Open the `agilenav_url` output: it should show the Microsoft sign-in page, and a different account should be refused.
+   Keep passing `agilenav_public=true` on later applies; leaving it out takes the app off the internet again.
+
+To update the app, push a new tag and apply with the new `agilenav_image`. To stop paying for it, set `agilenav_image`
+back to empty and apply: that deletes the Container App, its identity and the Entra app (the Key Vault secrets stay).
+
 ## What it costs
 
 Estimates from Azure list prices in East US, December 2026. Everything is billed to the Azure subscription (Real $
@@ -132,6 +202,7 @@ unless the subscription's credit covers it).
 | Log Analytics, capped at 0.5 GB a day | up to about $35, usually far less |
 | Container Apps environment with no jobs | $0 |
 | Container registry, Basic: $0.1666 a day, 10 GB included, then $0.10 per GB a month | about $5 |
+| Admin app Container App (0.5 vCPU, 1 GiB), zero copies when idle: a few hours of use a month stays inside the Consumption plan's monthly free grant (180,000 vCPU-seconds) | $0 |
 | Building the dev site's image (#4011): the first 6,000 vCPU-seconds a month are free, then $0.0001 each | about $0 |
 | Dev site app (#3843): billed only while it runs; light use should fit the monthly free allowance | about $0 |
 | Dev site database: $0.111 per CU-hour at 0.5 CU, only while awake | about 6 cents per hour awake |

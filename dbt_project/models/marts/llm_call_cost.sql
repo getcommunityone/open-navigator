@@ -8,9 +8,13 @@
       * a call after valid_until (UTC day) is unpriced;
       * a model priced by time of day uses its peak rate inside an llm_price_peak_window
         (UTC weekday, start <= time < end) and its off_peak rate outside one;
+      * a call in an audio stage (prices.AUDIO_STAGES) uses the model's audio input rate when it has one (#4088);
       * cost = (uncached input x input + cached x cached rate + (output + thinking) x output) / 1M.
     cost_usd is null when no price applies, input or output tokens are null, or cached tokens
     were used and the price has no cached rate. Never guessed.
+
+    paid_with (#4088): free_tier on a free-tier key, else what llm_payment_source records for the provider on that
+    UTC day (credit or paid), else null. Null means nobody has confirmed how it was paid.
 */
 
 with calls as (
@@ -61,7 +65,11 @@ priced as (
     select
         w.*,
         p.rate_window,
-        p.input_usd_per_1m,
+        case
+            when w.stage in ('audio_extract', 'audio_transcribe')
+                then coalesce(p.audio_input_usd_per_1m, p.input_usd_per_1m)
+            else p.input_usd_per_1m
+        end as input_usd_per_1m,
         p.cached_input_usd_per_1m,
         p.output_usd_per_1m,
         p.read_date as price_read_date
@@ -97,9 +105,9 @@ computed as (
 )
 
 select
-    llm_call_id,
+    c.llm_call_id,
     called_at,
-    provider,
+    c.provider,
     model,
     api_mode,
     stage,
@@ -131,5 +139,13 @@ select
                 else seed_cost_usd
             end
         ) as numeric(12, 6)
-    )                                                            as billed_usd
-from computed
+    )                                                            as billed_usd,
+    case
+        when lower(trim(coalesce(api_key_tier, ''))) = 'free' then 'free_tier'
+        else s.paid_with
+    end                                                          as paid_with
+from computed c
+left join {{ ref('llm_payment_source') }} s
+    on s.provider = c.provider
+   and c.call_date >= s.from_date
+   and (s.to_date is null or c.call_date <= s.to_date)

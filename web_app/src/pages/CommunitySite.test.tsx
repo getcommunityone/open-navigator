@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
-import { CommunitySiteView } from './CommunitySite'
+import { CommunitySiteTakenDownView, CommunitySiteView, TAKEN_DOWN_FALLBACK, takenDownFromError } from './CommunitySite'
 import { NOT_OFFICIAL, governedLine, ineligibleLine, type CommunitySite } from '../lib/communitySites'
 
 const community: CommunitySite = {
@@ -89,5 +89,42 @@ describe('hosted community site (#2754)', () => {
     expect(ineligibleLine({ ...community, ineligible_reason: 'not_a_census_place' })).toContain('Census places, towns, townships and counties')
     expect(ineligibleLine({ ...community, ineligible_reason: 'consolidated_city' })).toContain('merged city and county')
     expect(ineligibleLine({ ...community, ineligible_reason: 'inactive_census_place' })).toContain('inactive or as a placeholder')
+  })
+})
+
+describe('a taken-down community page (#3912)', () => {
+  const gone = (detail: unknown) => ({ response: { status: 410, data: { detail } } })
+
+  it('reads a 410 as taken down, with the API message', () => {
+    expect(takenDownFromError(gone({ hidden: true, message: 'This community page was taken down at a request.' }))).toEqual({
+      taken_down: true,
+      message: 'This community page was taken down at a request.',
+    })
+  })
+
+  it('falls back to a plain message when the 410 carries none', () => {
+    expect(takenDownFromError(gone(undefined))?.message).toBe(TAKEN_DOWN_FALLBACK)
+    expect(takenDownFromError(gone({ hidden: true, message: '  ' }))?.message).toBe(TAKEN_DOWN_FALLBACK)
+  })
+
+  it('any other failure is not a takedown', () => {
+    expect(takenDownFromError({ response: { status: 404, data: { detail: 'Not found' } } })).toBeNull()
+    expect(takenDownFromError({ response: { status: 500 } })).toBeNull()
+    expect(takenDownFromError(new Error('network'))).toBeNull()
+    expect(takenDownFromError(undefined)).toBeNull()
+  })
+
+  it('shows only the message and a way home: no place name, no banner, no page content', () => {
+    const html = renderToStaticMarkup(
+      <MemoryRouter>
+        <CommunitySiteTakenDownView data={{ taken_down: true, message: TAKEN_DOWN_FALLBACK }} />
+      </MemoryRouter>,
+    )
+    expect(html).toContain('data-testid="community-taken-down"')
+    expect(html).toContain('Page taken down')
+    expect(html).toContain(TAKEN_DOWN_FALLBACK)
+    expect(html).toContain('href="/"')
+    expect(html).not.toContain(NOT_OFFICIAL)
+    expect(html).not.toContain('Who represents you')
   })
 })

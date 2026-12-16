@@ -721,6 +721,29 @@ These platforms present **multiple positions on the same issue side by side** â€
 
 ---
 
+## Road safety
+
+### Fatality Analysis Reporting System (FARS)
+
+**Organization:** National Highway Traffic Safety Administration (NHTSA), U.S. Department of Transportation
+**What they do:** Records every crash on a public road in the 50 states and DC in which someone died within 30 days.
+
+- **Website:** https://www.nhtsa.gov/research-data/fatality-analysis-reporting-system-fars
+- **How we use it:** The location, month, road and number of deaths of each crash, on the Traffic safety map. Nothing about who was in a crash is read or shown.
+- **Terms:** U.S. government work, public domain. Credit "NHTSA, Fatality Analysis Reporting System (FARS)".
+- **Pipeline and decisions:** [Deadly crashes layer](../development/deadly-crashes-layer.md).
+
+```bibtex
+@misc{nhtsa_fars,
+ author = {{National Highway Traffic Safety Administration}},
+ title = {Fatality Analysis Reporting System (FARS)},
+ url = {https://www.nhtsa.gov/research-data/fatality-analysis-reporting-system-fars},
+ note = {U.S. government, public domain. Source of fatal_crash rows (#4022).}
+}
+```
+
+---
+
 ## Health care access: public sources and AI care navigation
 
 Issue [#2294](https://github.com/getcommunityone/open-navigator/issues/2294) plans MCP help tools that point people
@@ -2906,7 +2929,9 @@ concept_id_1 | concept_id_2 | relationship_id
 - **Source:** https://electionlab.mit.edu/data
 - **Repository:** https://github.com/MEDSL/official-returns
 - **Coverage:** 1976-present, presidential/congressional/gubernatorial results
-- **License:** Free for research and commercial use
+- **License:** CC0 1.0 (County Presidential Election Returns 2000-2024, Harvard Dataverse), credited by citation
+- **Citation:** MIT Election Data and Science Lab, 2018, "County Presidential Election Returns 2000-2024",
+  https://doi.org/10.7910/DVN/VOQCHQ, Harvard Dataverse, V20, UNF:6:xvsJJxrfXMIvzAuDYlfvVw== [fileUNF]
 
 ### OpenElections
 

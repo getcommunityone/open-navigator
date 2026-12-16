@@ -232,7 +232,7 @@ When using Open Navigator, you agree to:
 
 | # | Abbrev | Source | Public Domain? | API Key? | Rate Limit | Attribution |
 |---|--------|--------|---------------|----------|------------|-------------|
-| 27 | MITE | **MIT Election Lab** | Open Data | No | None | **REQUIRED** |
+| 27 | MITE | **MIT Election Lab** | CC0 1.0 | No | None | Citation (we always give it) |
 | 28 | OPEL | **OpenElections** | Varies | No | None | **REQUIRED** |
 
 ### Paid Services - NOT USED (29)

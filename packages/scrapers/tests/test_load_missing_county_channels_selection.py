@@ -183,6 +183,7 @@ def test_discover_channels_uses_city_name_for_municipalities_and_county_name_for
             "state_code": "AL",
             "homepage_url": None,
             "skip_website_scrape": False,
+            "skip_handle_patterns": True,  # no website to check a guess against (#4108)
         },
         {
             "city_name": "Tuscaloosa",
@@ -190,6 +191,7 @@ def test_discover_channels_uses_city_name_for_municipalities_and_county_name_for
             "state_code": "AL",
             "homepage_url": None,
             "skip_website_scrape": False,
+            "skip_handle_patterns": True,  # no website to check a guess against (#4108)
         },
     ]
     assert [(r["jurisdiction_id"], r["jurisdiction_type"]) for r in out] == [
@@ -291,7 +293,7 @@ def test_discover_one_state_stamps_entity_and_catalog_load_uses_per_row_type(
     assert found == 2
     assert fetched_entities == ["counties", "municipalities"]
     assert stamped == [("AL", "01031", "counties"), ("AL", "0177256", "municipalities")]
-    assert len(load_calls) == 1
+    assert len(load_calls) == 2, "each channel is loaded as it is found (#4108)"
 
     # Verify CSV carries jurisdiction_type and load_channel_candidates_to_catalog passes it per row.
     with out_csv.open("r", encoding="utf-8") as f:

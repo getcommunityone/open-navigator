@@ -36,7 +36,8 @@ nccs_enrichment AS (
     SELECT 
         *,
         LEFT(TRIM(f990_org_addr_zip), 5) AS zip_code_5
-    FROM {{ source('bronze', 'bronze_organizations_nonprofits_nccs') }}
+    -- #3969: newest year per EIN from the complete history table, EIN padded to 9 digits.
+    FROM {{ nccs_latest_per_ein() }} AS nccs_latest
 ),
 
 zcta_lookup AS (

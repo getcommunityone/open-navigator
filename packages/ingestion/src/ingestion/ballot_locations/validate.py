@@ -37,7 +37,7 @@ from ingestion.ballot_locations.find import (
     HostBlocked,
     PoliteFetcher,
     _bases_of,
-    parse_page,
+    page_content,
 )
 from ingestion.ballot_locations.matching import (
     STATEWIDE_BAR,
@@ -128,11 +128,8 @@ def fetch_texts(urls: Sequence[str], fetch: Fetch) -> dict[str, str]:
             logger.warning("{}: {}", url, exc)
             texts[url] = ""
             continue
-        texts[url] = (
-            parse_page(page.url or url, page.html)[1]
-            if page.status == 200 and page.html
-            else ""
-        )
+        # A PDF measure list arrives as extracted text (find.page_content), an HTML page as markup.
+        texts[url] = page_content(page, url)[1] if page.status == 200 else ""
     return texts
 
 
