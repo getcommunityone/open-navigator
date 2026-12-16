@@ -362,6 +362,12 @@ def test_an_openpublica_meeting_is_sent_as_uploaded_audio_slices_and_cleaned_up(
     assert first["input"][1]["text"] == ae.transcribe_prompt(
         "Pelham", "AL", "2026-02-16", [], 1800
     )  # the same prompt
+    # the second slice's prompt lists the speakers the first one heard, as text (#3396)
+    assert fake.posts[1]["input"][1]["text"] == ae.transcribe_prompt(
+        "Pelham", "AL", "2026-02-16", [], 1800,
+        earlier=['s1:S1 | official | - | last said: "Call to order."'],
+    )
+    assert ns.result["transcribe_prompt_version"] == ae.TRANSCRIBE_PROMPT_VERSION
     assert first["generation_config"][
         "max_output_tokens"
     ] == ae.slice_max_output_tokens(1800)
