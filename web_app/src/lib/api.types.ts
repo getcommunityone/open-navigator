@@ -18154,6 +18154,15 @@ export interface components {
             last_refresh_at?: string | null;
             /** Last State */
             last_state?: string | null;
+            /** Loaded */
+            loaded?: {
+                [key: string]: string | null;
+            };
+            /**
+             * Refreshable
+             * @default true
+             */
+            refreshable: boolean;
             /** Rows */
             rows: {
                 [key: string]: number | null;
@@ -18180,6 +18189,11 @@ export interface components {
              * @default false
              */
             launch_enabled: boolean;
+            /**
+             * Pending
+             * @default false
+             */
+            pending: boolean;
             /** Sources */
             sources?: components["schemas"]["SourceRow"][];
         };

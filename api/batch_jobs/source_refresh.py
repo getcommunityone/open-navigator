@@ -68,6 +68,8 @@ def openstates_dump_month(env: Mapping[str, str]) -> Optional[str]:
 
 def blocked_reason(src: Source, *, enabled: bool, free_gb: Optional[float], running_key: Optional[str],
                    dsn: Optional[str]) -> Optional[str]:
+    if not src.refreshable:
+        return "no load command: this source is only listed"
     if src.cost_class == "billed":
         return "billed source: never launched from the page"
     if not enabled:
