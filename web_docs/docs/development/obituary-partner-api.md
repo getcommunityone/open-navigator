@@ -90,13 +90,19 @@ text the partner sent is kept privately and never served.
 | verified | any | `pending_review` (moderation queue) |
 | unverified | any or none | `pending_review` (moderation queue) |
 
+`service_details` is checked too, because `redact` only sees the notice text. An `address` goes live only beside a
+named public venue in `location_name` (a church, funeral home, cemetery, hall and so on; "the family home" is not one).
+A `location_name` or `time` that names a living person also needs a moderator. Those flags name the field, never its
+value.
+
 `privacy_flags` lists what the check couldn't settle, as `{kind, excerpt}` with `kind` one of `health`, `religion`,
 `minor`, `address` or `unsure`. The excerpt is from the served text.
 
 ## Updating and archiving
 
 - `PUT /api/v1/partners/obituaries/{id}` replaces the notice with a full body (the same fields and rules, licence
-  included). The privacy check runs again and the status is set again by the table above. An archived notice can't be
+  included). The privacy check runs again and the status is set again by the table above. An edit clears any earlier
+moderator review, because the approved text is no longer the one served. An archived notice can't be
   updated (409).
 - `DELETE /api/v1/partners/obituaries/{id}` sets the status to `archived` and records when. The row is kept, not
   deleted. Archiving twice is fine.

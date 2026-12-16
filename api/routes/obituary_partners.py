@@ -44,6 +44,7 @@ from pydantic import (
     field_validator,
     model_validator,
 )
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from api.auth import require_admin
@@ -286,10 +287,45 @@ def notice_url(slug: str) -> str:
     return f"{site_url()}/obituaries/{slug}"
 
 
+#: Words that make a service location a public venue. "home" counts only as "funeral home": "the family home" is a
+#: private residence, so its address must not go live without a moderator.
+_VENUE = re.compile(
+    r"\b(church|chapel|cathedral|parish|temple|synagogue|mosque|funeral home|mortuary|cemetery|memorial park|"
+    r"crematory|hall|center|centre|lodge|club|park|school|auditorium|congregation|ministries|fellowship)\b",
+    re.IGNORECASE,
+)
+
+
+def service_details_flags(details: ServiceDetails | None, deceased_name: str) -> list[dict[str, str]]:
+    """Flags for the free text in ``service_details``, which ``redact`` doesn't see in the notice text.
+
+    An address goes live only beside a named public venue (a church, funeral home, cemetery, hall ...). A location or
+    time that names a living person (the redact rule would shorten or drop a name) also needs a moderator. The excerpt
+    names the field, never its value, so a private address isn't copied into the flags.
+    """
+    if details is None:
+        return []
+    flags: list[dict[str, str]] = []
+    if details.address and not (details.location_name and _VENUE.search(details.location_name)):
+        flags.append({"kind": "address", "excerpt": "service_details.address is not beside a named public venue"})
+    for name in ("location_name", "time"):
+        value = getattr(details, name)
+        if value:
+            checked = redact(value, deceased_name)
+            if checked.flags or checked.text.strip() != value.strip():
+                flags.append({"kind": "unsure", "excerpt": f"service_details.{name} needs a moderator"})
+    return flags
+
+
 def _apply(notice: Obituary, body: PartnerObituaryIn, partner: ObituaryPartner) -> None:
-    """Copy the body onto the row, run the privacy check and set the status."""
+    """Copy the body onto the row, run the privacy check and set the status.
+
+    Any edit clears an earlier moderator review (``reviewed_at``/``reviewed_by``): the approved text is no longer the
+    text being served.
+    """
     result = redact(body.obituary_text, body.full_name)
     flags = [{"kind": f.kind, "excerpt": f.excerpt} for f in result.flags]
+    flags += service_details_flags(body.service_details, body.full_name)
     notice.full_name = body.full_name
     notice.birth_date = body.birth_date
     notice.death_date = body.death_date
@@ -305,6 +341,8 @@ def _apply(notice: Obituary, body: PartnerObituaryIn, partner: ObituaryPartner) 
     notice.license_type = body.license_type
     notice.rights_confirmed = True
     notice.privacy_flags = flags or None
+    notice.reviewed_at = None
+    notice.reviewed_by = None
     if partner.verified and not flags:
         notice.status = "published"
         notice.published_at = notice.published_at or datetime.now(timezone.utc)
@@ -345,7 +383,14 @@ def submit_obituary(
         )
         _apply(notice, body, partner)
         db.add(notice)
-        db.commit()
+        try:
+            db.commit()
+        except IntegrityError:
+            # Two notices for the same name and year raced for one slug: retry once with a random suffix.
+            db.rollback()
+            notice.slug = f"{slug_base(body.full_name, body.death_date)}-{secrets.token_hex(3)}"
+            db.add(notice)
+            db.commit()
         db.refresh(notice)
         span.set_attribute("obituary.status", notice.status)
         span.set_attribute("obituary.flag_count", len(notice.privacy_flags or []))

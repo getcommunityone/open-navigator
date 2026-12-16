@@ -180,6 +180,37 @@ def test_service_details_are_stored(client, db_session) -> None:
     assert db_session.query(Obituary).one().service_details == details
 
 
+@pytest.mark.parametrize(
+    "details, flagged",
+    [
+        ({"location_name": "First Baptist Church", "address": "100 Main St"}, False),
+        ({"location_name": "Testville Funeral Home", "address": "200 Oak Ave", "time": "2 p.m."}, False),
+        ({"location_name": "the family home", "address": "12 Oak St"}, True),
+        ({"address": "12 Oak St"}, True),
+        ({"location_name": "the home of Mary Smith"}, True),
+    ],
+)
+def test_service_details_free_text_is_checked(client, db_session, details, flagged) -> None:
+    _, key = _partner(db_session, verified=True)
+    body = client.request("POST", URL, headers=_auth(key), json=_body(service_details=details)).json()
+    assert (body["status"] == "pending_review") is flagged, body
+    # A flag names the field, never the private value.
+    assert all("Oak" not in f["excerpt"] and "Mary" not in f["excerpt"] for f in body["privacy_flags"])
+
+
+def test_an_edit_clears_an_earlier_review(client, db_session) -> None:
+    from datetime import datetime, timezone
+
+    _, key = _partner(db_session, verified=True)
+    created = client.request("POST", URL, headers=_auth(key), json=_body()).json()
+    row = db_session.get(Obituary, uuid.UUID(created["id"]))
+    row.reviewed_at, row.reviewed_by = datetime.now(timezone.utc), "moderator"
+    db_session.commit()
+    assert client.request("PUT", f"{URL}/{created['id']}", headers=_auth(key), json=_body()).status_code == 200
+    db_session.refresh(row)
+    assert row.reviewed_at is None and row.reviewed_by is None
+
+
 def test_partner_updates_its_own_notice_and_redact_runs_again(client, db_session) -> None:
     _, key = _partner(db_session, verified=True)
     created = client.request("POST", URL, headers=_auth(key), json=_body()).json()
