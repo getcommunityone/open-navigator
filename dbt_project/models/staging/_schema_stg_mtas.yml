@@ -1,0 +1,21 @@
+version: 2
+
+# University of Tennessee MTAS city directory (#2748). The bronze table is declared in _staging.yml.
+
+models:
+  - name: stg_mtas__city
+    description: >
+      One row per Tennessee city as MTAS publishes it: city hall address, ZIP, office hours, certified population,
+      county and grand division, with state_code + state and the name and county match keys. Reads an empty stand-in
+      until the first load creates bronze.bronze_mtas_city. Feeds jurisdiction_office.
+    columns:
+      - name: city
+        tests: [unique, not_null]
+      - name: state_code
+        tests:
+          - accepted_values:
+              values: ['TN']
+      - name: grand_division
+        tests:
+          - accepted_values:
+              values: ['East', 'Middle', 'West']

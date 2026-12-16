@@ -32,11 +32,13 @@ of them. Their recordings come mostly from Granicus and CivicClerk archives, whe
 **Keys.** `meeting_openpublica` has primary key `meeting_id` and a foreign key `jurisdiction_id` → `jurisdictions`,
 which is null when a government has no match. The crosswalk has primary key `government_id`.
 
-**Matching.** Within the same state, the place part of Open Publica's "Place, State" name must equal our jurisdiction
-name. Case, periods and spacing are ignored. If that fails, a trailing city/town/village/borough/township word is
-dropped from both names and they are compared again. Ties go to the type the name implies (a name ending "County" or
-"Parish" matches a county; any other name matches a city, then a town), and then to the larger population. School
-districts are never matched.
+**Matching.** Reviewed overrides in seed `openpublica_government_override` apply first (`match_method = 'override'`,
+#2198 — consolidated city-counties, municipalities with a "municipality" suffix, and San Buenaventura / Ventura,
+bringing crosswalk coverage to 757 / 757 governments). Otherwise, within the same state, the place part of Open Publica's
+"Place, State" name must equal our jurisdiction name. Case, periods and spacing are ignored. If that fails, a trailing
+city/town/village/borough/township word is dropped from both names and they are compared again. Ties go to the type the
+name implies (a name ending "County" or "Parish" matches a county; any other name matches a city, then a town), and then
+to the larger population. School districts are never matched.
 
 **Places and meetings we already record.** Open Publica meetings are shown for every matched place, including places
 we record ourselves (owner decision, 2026-12-06), because their transcript and summary add to our analysis. When the
@@ -79,7 +81,7 @@ the first time a page asks for it. Transcripts are never loaded to Neon.
 
 **Refresh.** Run `python -m ingestion.openpublica.load --governments` to pick up new governments. To pick up new
 meetings, run `python -m ingestion.openpublica.load --meetings --refresh-older-than 7`, then
-`dbt run -s stg_openpublica__governments stg_openpublica__meetings openpublica_jurisdiction_crosswalk meeting_openpublica`.
+`dbt seed -s openpublica_government_override && dbt run -s stg_openpublica__governments stg_openpublica__meetings openpublica_jurisdiction_crosswalk meeting_openpublica`.
 
 **Neon.** `meeting_openpublica` is served from the local warehouse only. In Neon materialize mode it publishes empty,
 because about 200 MB of summaries won't fit the 0.5 GB budget. Changing that is the owner's decision.
