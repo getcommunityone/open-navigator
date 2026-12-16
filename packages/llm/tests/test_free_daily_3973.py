@@ -65,7 +65,7 @@ def test_402_requeues_to_other_key():
         seen.append((ref.name, m["video_id"]))
         return fd.CREDIT if ref.name == "GEMINI_API_KEY_1" else fd.OK
 
-    rep = fd.run_workers(keys, [{"video_id": "v1"}, {"video_id": "v2"}], run_one)
+    rep = fd.run_keys(keys, [{"video_id": "v1"}, {"video_id": "v2"}], run_one)
     assert sorted(rep["done"]) == ["v1", "v2"]
     assert rep["set_aside"] == ["GEMINI_API_KEY_1"]
     assert rep["left"] == 0
@@ -73,7 +73,7 @@ def test_402_requeues_to_other_key():
 
 def test_refuses_paid_key():
     with pytest.raises(ValueError):
-        fd.run_workers([K.KeyRef("GEMINI_API_KEY_9", "paid")], [], lambda r, m: fd.OK)
+        fd.run_keys([K.KeyRef("GEMINI_API_KEY_9", "paid")], [], lambda r, m: fd.OK)
 
 
 def test_dry_run_prints_names_only(monkeypatch, capsys):
@@ -108,7 +108,7 @@ def test_three_failures_pause_then_go_on():
     outcomes = iter([fd.FAILED, fd.FAILED, fd.FAILED, fd.OK, fd.OK])
     slept = []
     meetings = [{"video_id": f"v{i}"} for i in range(5)]
-    rep = fd.run_workers(
+    rep = fd.run_keys(
         _keys(), meetings, lambda r, m: next(outcomes), sleep=slept.append
     )
     assert slept == [fd.PAUSE_SECONDS] and fd.PAUSE_SECONDS == 900
@@ -123,7 +123,7 @@ def test_unavailable_goes_to_back_three_tries_refused_not_retried():
         calls.append(m["video_id"])
         return {"bad": fd.UNAVAILABLE, "no": fd.FAILED}.get(m["video_id"], fd.OK)
 
-    rep = fd.run_workers(
+    rep = fd.run_keys(
         _keys(),
         [{"video_id": "bad"}, {"video_id": "no"}, {"video_id": "ok"}],
         run_one,
@@ -144,7 +144,7 @@ def test_unavailable_then_ok_on_retry():
         seen[m["video_id"]] = seen.get(m["video_id"], 0) + 1
         return fd.UNAVAILABLE if seen[m["video_id"]] == 1 else fd.OK
 
-    rep = fd.run_workers(_keys(), [{"video_id": "a"}], run_one, sleep=lambda s: None)
+    rep = fd.run_keys(_keys(), [{"video_id": "a"}], run_one, sleep=lambda s: None)
     assert rep["done"] == ["a"] and rep["gave_up"] == []
 
 
@@ -154,7 +154,7 @@ def test_crash_counts_as_unavailable_and_worker_goes_on():
             raise OSError("dns")
         return fd.OK
 
-    rep = fd.run_workers(
+    rep = fd.run_keys(
         _keys(),
         [{"video_id": "boom"}, {"video_id": "ok"}],
         run_one,
@@ -211,8 +211,66 @@ def test_outcome_of():
     from llm.gemini import failures as fail
 
     assert fd.outcome_of(0, None, None) == fd.OK
+    # the key ran out partway and the next key finished the meeting: done, not read again
+    assert fd.outcome_of(0, K.REASON_DAILY, None) == fd.OK
+    assert fd.outcome_of(0, K.REASON_CREDIT, None) == fd.OK
     assert fd.outcome_of(1, K.REASON_CREDIT, None) == fd.CREDIT
     assert fd.outcome_of(5, None, fail.FREE_DAILY_QUOTA) == fd.QUOTA
     assert fd.outcome_of(1, None, fail.UNAVAILABLE) == fd.UNAVAILABLE
     assert fd.outcome_of(1, None, fail.REFUSED) == fd.FAILED
     assert fd.outcome_of(1, None, fail.MEDIA) == fd.FAILED
+
+
+def test_one_key_is_used_up_before_the_next_starts():
+    """Owner, 2026-12-16: exhaust one key before going to the next, never two at once."""
+    left = {"GEMINI_API_KEY_1": 2, "GEMINI_API_KEY_2": 1, "GEMINI_API_KEY_3": 9}
+    calls, running = [], []
+
+    def run_one(ref, m):
+        assert not running, "two meetings at once"
+        running.append(ref.name)
+        calls.append((ref.name[-1], m["video_id"]))
+        left[ref.name] -= 1
+        running.clear()
+        return fd.OK if left[ref.name] >= 0 else fd.QUOTA
+
+    rep = fd.run_keys(_keys(3), [{"video_id": f"v{i}"} for i in range(5)], run_one)
+    # the meeting a key ran out on is the next key's first
+    assert calls == [
+        ("1", "v0"),
+        ("1", "v1"),
+        ("1", "v2"),
+        ("2", "v2"),
+        ("2", "v3"),
+        ("3", "v3"),
+        ("3", "v4"),
+    ]
+    assert rep["done"] == ["v0", "v1", "v2", "v3", "v4"] and rep["left"] == 0
+    assert list(rep["stopped"]) == ["GEMINI_API_KEY_1", "GEMINI_API_KEY_2"]
+
+
+def test_every_key_used_up_leaves_the_rest_for_tomorrow():
+    rep = fd.run_keys(
+        _keys(2), [{"video_id": "a"}, {"video_id": "b"}], lambda r, m: fd.QUOTA
+    )
+    assert rep["done"] == [] and rep["left"] == 2 and len(rep["stopped"]) == 2
+
+
+def test_meeting_finished_on_the_next_key_is_done_once():
+    calls, aside = [], {}
+
+    def run_one(ref, m):
+        calls.append((ref.name[-1], m["video_id"]))
+        if m["video_id"] == "a":
+            aside[ref.name] = K.REASON_DAILY  # ran out partway; the reader finished it
+        return fd.OK
+
+    rep = fd.run_keys(
+        _keys(2),
+        [{"video_id": "a"}, {"video_id": "b"}],
+        run_one,
+        aside_reason=aside.get,
+    )
+    assert calls == [("1", "a"), ("2", "b")]
+    assert rep["done"] == ["a", "b"] and rep["left"] == 0
+    assert list(rep["stopped"]) == ["GEMINI_API_KEY_1"]

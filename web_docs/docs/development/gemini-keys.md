@@ -16,6 +16,7 @@ free ones have run out.
 2. `GEMINI_KEY_TIER_n` tags key `n` as `free` or `paid`. A key with no tag counts as `paid`.
 3. `ordered_keys()` lists the `free` keys first, then the `paid` ones, each group in number order.
 4. A key that has run out is set aside, and the next key is tried.
+5. Keys are used one at a time, never side by side (owner, 2026-12-16): start one process per run, not one per key.
 
 ## What sets a key aside
 
