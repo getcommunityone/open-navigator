@@ -51,6 +51,7 @@ const base: OrdinanceDetailResponse = {
       event_meeting_id: 77,
     },
   ],
+  actions_available: true,
 }
 
 function render(seed: OrdinanceDetailResponse | null) {
@@ -94,13 +95,24 @@ describe('Ordinance detail page (#237)', () => {
     expect(html).toContain('No actions on record.')
   })
 
+  it('links an Open Publica action to its meeting page', () => {
+    const html = render(base)
+    expect(html).toContain('href="/meetings/openpublica/op-1"')
+  })
+
+  it('says the actions are not published yet rather than "none"', () => {
+    const html = render({ ...base, actions: [], actions_available: false })
+    expect(html).toContain('The record of what happened to it isn&#x27;t published yet.')
+    expect(html).not.toContain('No actions on record.')
+  })
+
   it('names an amendment as one', () => {
     const html = render({ ...base, ordinance: { ...base.ordinance!, item_subtype: 'ordinance_amendment' } })
     expect(html).toContain('An amendment to an ordinance · Testville, ZZ')
   })
 
   it('says records are not published yet when available is false', () => {
-    const html = render({ available: false, ordinance: null, actions: [] })
+    const html = render({ available: false, ordinance: null, actions: [], actions_available: true })
     expect(html).toContain("Ordinance records aren&#x27;t published yet")
   })
 

@@ -63,6 +63,8 @@ class OrdinanceDetail(BaseModel):
     available: bool = False
     ordinance: Ordinance | None = None
     actions: list[OrdinanceAction] = []
+    # False when local_legislation is served but local_legislation_action isn't yet: the actions are unknown, not none.
+    actions_available: bool = True
 
 
 _ORDINANCE_SQL = """
@@ -100,6 +102,16 @@ def _int(v: Any) -> int | None:
     return int(v) if v is not None else None
 
 
+async def _actions(conn: Any, local_legislation_id: str) -> tuple[list[Any], bool]:
+    """(actions, available). The actions table can be published after the items table, so its absence is reported, not
+    turned into "no actions"."""
+    try:
+        return list(await conn.fetch(_ACTIONS_SQL, local_legislation_id)), True
+    except (asyncpg.exceptions.UndefinedTableError, asyncpg.exceptions.UndefinedColumnError) as e:
+        logger.warning("ordinances: local_legislation_action not published yet ({})", e)
+        return [], False
+
+
 @router.get("/{local_legislation_id}", response_model=OrdinanceDetail)
 async def ordinance_detail(
     local_legislation_id: str = Path(
@@ -113,7 +125,7 @@ async def ordinance_detail(
             pool = await get_db_pool()
             async with pool.acquire() as conn:
                 row = await conn.fetchrow(_ORDINANCE_SQL, local_legislation_id)
-                actions = list(await conn.fetch(_ACTIONS_SQL, local_legislation_id)) if row else []
+                actions, actions_available = (await _actions(conn, local_legislation_id)) if row else ([], True)
         except (asyncpg.exceptions.UndefinedTableError, asyncpg.exceptions.UndefinedColumnError) as e:
             logger.warning("ordinances: relation not published yet ({})", e)
             return OrdinanceDetail()
@@ -141,6 +153,7 @@ async def ordinance_detail(
         return OrdinanceDetail(
             available=True,
             ordinance=ordinance,
+            actions_available=actions_available,
             actions=[
                 OrdinanceAction(
                     local_legislation_action_id=a["local_legislation_action_id"],

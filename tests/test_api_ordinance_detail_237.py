@@ -15,7 +15,8 @@ UID = "0" * 32
 
 
 class _Conn:
-    def __init__(self, row=None, actions=None, missing=False, broken=False):
+    def __init__(self, row=None, actions=None, missing=False, broken=False, actions_missing=False):
+        self.actions_missing = actions_missing
         self.row = row
         self.actions = actions or []
         self.missing = missing
@@ -36,6 +37,8 @@ class _Conn:
     async def fetch(self, sql: str, *params: Any):
         self.calls.append((sql, params))
         self._check()
+        if self.actions_missing:
+            raise asyncpg.exceptions.UndefinedTableError("local_legislation_action")
         return self.actions
 
 
@@ -143,7 +146,13 @@ def test_unknown_id_or_a_resolution_is_404_and_skips_the_actions(monkeypatch) ->
 def test_unpublished_relations_are_an_explicit_unavailable_state(monkeypatch) -> None:
     r = _get(monkeypatch, _Conn(missing=True))
     assert r.status_code == 200
-    assert r.json() == {"available": False, "ordinance": None, "actions": []}
+    assert r.json() == {"available": False, "ordinance": None, "actions": [], "actions_available": True}
+
+
+def test_an_unpublished_actions_table_is_reported_not_shown_as_no_actions(monkeypatch) -> None:
+    body = _get(monkeypatch, _Conn(row=_row(), actions_missing=True)).json()
+    assert body["available"] is True and body["ordinance"]["identifier"] == "Ordinance 4343"
+    assert body["actions"] == [] and body["actions_available"] is False
 
 
 def test_a_database_failure_is_503(monkeypatch) -> None:

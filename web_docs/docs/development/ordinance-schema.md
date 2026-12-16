@@ -72,6 +72,8 @@ never filled. They are not published, and the detail API and page read `local_le
 - **`actions`:** from `local_legislation_action`, oldest first: `meeting_date`, `action` (introduced, first_reading,
   second_reading, adopted, failed, postponed, referred, other), `yes_count` and `no_count` when recorded, `action_text`,
   `source`, and the meeting it came from (`meeting_id` for Open Publica, `event_meeting_id` for our own meetings).
+- **`actions_available`:** `false` when `local_legislation` is served but `local_legislation_action` isn't published
+  yet (#4113 adds it to `publish_public_serving`). The actions are then unknown, not none, and the page says so.
 - **No full text.** The model holds none, so none is served.
 
 Blank text comes back `null`, never an empty string. While `local_legislation` isn't in `public` the route answers 200
@@ -87,7 +89,8 @@ parameter keeps its name; its value is now the `local_legislation_id`.
   never a guess.
 - **Body:** introduced and final-action dates; a link to the meeting record; "We don't hold the text of this ordinance
   yet"; and **What happened**, each action in plain words with its tally only where one was recorded ("Adopted, 5 to
-  0"), the date, the source's words quoted, and **Open the meeting** for one of our analysed meetings.
+  0"), the date, the source's words quoted, and **Open the meeting** (our analysed meeting, else its Open Publica
+  meeting page). If the actions aren't published yet it says so instead of "No actions on record".
 - **States:** loading; `available: false` shows "Ordinance records aren't published yet"; a 404 shows "Ordinance not
   found"; any other error shows a plain error line.
 

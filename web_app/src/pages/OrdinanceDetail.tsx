@@ -47,9 +47,10 @@ export function actionLabel(a: Pick<OrdinanceAction, 'action' | 'yes_count' | 'n
   return a.yes_count != null && a.no_count != null ? `${words}, ${a.yes_count} to ${a.no_count}` : words
 }
 
-/** Our own meeting page when the action came from a meeting we analysed. */
-export function actionMeetingHref(a: Pick<OrdinanceAction, 'event_meeting_id'>): string | null {
-  return a.event_meeting_id != null ? `/meetings/${a.event_meeting_id}` : null
+/** The meeting page the action came from: our analysed meeting, else the Open Publica meeting. */
+export function actionMeetingHref(a: Pick<OrdinanceAction, 'event_meeting_id' | 'meeting_id'>): string | null {
+  if (a.event_meeting_id != null) return `/meetings/${a.event_meeting_id}`
+  return a.meeting_id ? `/meetings/openpublica/${encodeURIComponent(a.meeting_id)}` : null
 }
 
 function safeUrl(url: string | null): string | null {
@@ -96,7 +97,7 @@ export function OrdinanceDetailView({ state }: { state: OrdinanceViewState }) {
   if (state.kind === 'not_found') {
     return <Message title="Ordinance not found" body="We have no ordinance with that address." />
   }
-  const { ordinance, actions, available } = state.data
+  const { ordinance, actions, available, actions_available: actionsAvailable = true } = state.data
   if (!available || !ordinance) {
     return <Message title="Ordinance records aren't published yet" body="Check back once they are loaded." />
   }
@@ -156,7 +157,9 @@ export function OrdinanceDetailView({ state }: { state: OrdinanceViewState }) {
           <h2 id="ordinance-actions" className="text-lg font-semibold text-gray-900 mb-2">
             What happened
           </h2>
-          {actions.length === 0 ? (
+          {!actionsAvailable ? (
+            <p className="text-sm text-gray-600">The record of what happened to it isn&apos;t published yet.</p>
+          ) : actions.length === 0 ? (
             <p className="text-sm text-gray-600">No actions on record.</p>
           ) : (
             <ol className="space-y-3">

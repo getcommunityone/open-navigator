@@ -14929,6 +14929,11 @@ export interface components {
              */
             actions: components["schemas"]["OrdinanceAction"][];
             /**
+             * Actions Available
+             * @default true
+             */
+            actions_available: boolean;
+            /**
              * Available
              * @default false
              */

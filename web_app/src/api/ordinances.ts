@@ -49,6 +49,8 @@ export interface OrdinanceDetailResponse {
   available: boolean
   ordinance: Ordinance | null
   actions: OrdinanceAction[]
+  /** False when the actions table isn't published yet: the actions are unknown, not none. */
+  actions_available: boolean
 }
 
 /** One ordinance with its actions, or null when the id is unknown (404). */
