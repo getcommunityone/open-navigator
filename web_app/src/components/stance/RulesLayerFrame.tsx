@@ -1,6 +1,8 @@
 import { lazy, Suspense, type ReactNode } from 'react'
 import type { RuleArea, RulePlace } from '../../api/rentalRules'
 import ChartFrame, { type LegendItem } from '../chart/ChartFrame'
+import { safeUrl } from '../../api/homelessResources'
+import { shortDay } from '../../lib/ruleAreaPopup'
 import HowCalculated from './HowCalculated'
 import { ruleColor } from './ruleColors'
 
@@ -15,7 +17,7 @@ export function ruleKey(places: readonly RulePlace[]): LegendItem[] {
   for (const p of places)
     for (const a of p.areas) {
       const key = `${p.jurisdiction_id}:${a.area_kind}`
-      if (a.geometry && !rows.has(key)) rows.set(key, { key, label: `${places.length > 1 ? `${p.jurisdiction_name}, ` : ''}${a.area_label}: ${lowerFirst(a.rule_label)}`, color: ruleColor(a.palette_key) })
+      if (a.geometry && !rows.has(key)) rows.set(key, { key, label: `${places.length > 1 ? `${p.jurisdiction_name}, ` : ''}${a.area_label}: ${lowerFirst(a.rule_label)}${a.license_cap != null ? `, ${a.license_cap.toLocaleString('en-US')}-license cap` : ''}`, color: ruleColor(a.palette_key) })
     }
   return [...rows.values()]
 }
@@ -51,6 +53,23 @@ export function rulesBasis(p: RulePlace): string {
 }
 
 /**
+ * How many are active in the whole place now, with its date and source (#4050). It counts more than any cap does, so
+ * when a cap has no published count the line says that rather than leave a reader to compare the two.
+ */
+function ActiveNow({ p }: { p: RulePlace }) {
+  if (p.license_count == null || !p.license_count_what || !p.license_count_on) return null
+  const url = p.license_count_url ? safeUrl(p.license_count_url) : null
+  const when = shortDay(p.license_count_on)
+  const uncounted = p.areas.some((a) => a.license_cap != null && a.license_count == null)
+  return (
+    <p className="stance-note" data-license-count="">
+      <strong>{p.license_count.toLocaleString('en-US')} {p.license_count_what}</strong> in {p.jurisdiction_name} ({url ? <a href={url} className="underline">{when}</a> : when}).
+      {uncounted && ' The license caps count only some of these, and we haven’t found a published count for them.'}
+    </p>
+  )
+}
+
+/**
  * The "Where it's allowed" layer of the short-term rentals map (#3102): the same frame as the comments map around the
  * areas where a place's own ordinance sets different rules. Offered only in a state where a place's law has been read.
  */
@@ -75,6 +94,7 @@ export default function RulesLayerFrame({ places, scopeLabel, controls }: { plac
           </span>
         }
       >
+        {places.map((p) => <ActiveNow key={p.jurisdiction_id} p={p} />)}
         {everywhere.map(({ a, place }) => (
           <p key={a.place_law_area_id} className="stance-note" data-rule-everywhere="">
             <strong>Everywhere in {place}:</strong> {a.rule_text} <a href={a.law_url} className="underline">{a.section_cite}</a>

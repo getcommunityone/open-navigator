@@ -137,6 +137,13 @@ class RuleArea(BaseModel):
     palette_key: str
     rule_text: str
     limit_text: Optional[str] = None
+    # The most licenses the law allows in this kind of area, and what that cap counts (#4050).
+    license_cap: Optional[int] = None
+    license_cap_scope: Optional[str] = None
+    # The newest count the government gave of what the cap counts; null when none is published.
+    license_count: Optional[int] = None
+    license_count_on: Optional[str] = None
+    license_count_url: Optional[str] = None
     section_cite: str
     law_url: str
     # Bare ISO dates (YYYY-MM-DD).
@@ -152,6 +159,11 @@ class RulePlace(BaseModel):
     state_code: str
     boundary_map_url: Optional[str] = None
     boundary_read_on: Optional[str] = None
+    # The newest count for the whole place and what it counts. Not a count against any area's cap (#4050).
+    license_count: Optional[int] = None
+    license_count_what: Optional[str] = None
+    license_count_on: Optional[str] = None
+    license_count_url: Optional[str] = None
     areas: List[RuleArea]
 
 
@@ -164,11 +176,17 @@ class RuleAreas(BaseModel):
 _RULE_AREAS_SQL = """
     SELECT place_law_area_id, jurisdiction_id, jurisdiction_name, state_code, area_kind, area_label, area_name,
            rule_type, rule_label, palette_key, rule_text, limit_text, section_cite, law_url, law_effective_on,
-           checked_on, geometry, boundary_map_url, boundary_read_at
+           checked_on, geometry, boundary_map_url, boundary_read_at, license_cap, license_cap_scope, license_count,
+           license_count_on, license_count_url, place_license_count, place_license_count_what,
+           place_license_count_on, place_license_count_url
     FROM place_law_area
     WHERE topic_slug = 'short-term-rentals' AND state_code = $1
     ORDER BY jurisdiction_name, jurisdiction_id, sort_order, area_name NULLS LAST, place_law_area_id
 """
+
+
+def _day(d) -> Optional[str]:
+    return d.isoformat() if d else None
 
 
 def build_rule_places(rows) -> List[RulePlace]:
@@ -183,6 +201,10 @@ def build_rule_places(rows) -> List[RulePlace]:
                 state_code=r["state_code"],
                 boundary_map_url=r["boundary_map_url"],
                 boundary_read_on=read_at.date().isoformat() if read_at else None,
+                license_count=r["place_license_count"],
+                license_count_what=r["place_license_count_what"],
+                license_count_on=_day(r["place_license_count_on"]),
+                license_count_url=r["place_license_count_url"],
                 areas=[],
             )
         geometry = r["geometry"]
@@ -197,6 +219,11 @@ def build_rule_places(rows) -> List[RulePlace]:
                 palette_key=r["palette_key"],
                 rule_text=r["rule_text"],
                 limit_text=r["limit_text"],
+                license_cap=r["license_cap"],
+                license_cap_scope=r["license_cap_scope"],
+                license_count=r["license_count"],
+                license_count_on=_day(r["license_count_on"]),
+                license_count_url=r["license_count_url"],
                 section_cite=r["section_cite"],
                 law_url=r["law_url"],
                 law_effective_on=r["law_effective_on"].isoformat(),
@@ -220,8 +247,8 @@ async def rule_areas(
             pool = await get_db_pool()
             async with pool.acquire() as conn:
                 rows = await conn.fetch(_RULE_AREAS_SQL, code)
-        except asyncpg.exceptions.UndefinedTableError:
-            logger.warning("place_law_area is not published here yet")
+        except (asyncpg.exceptions.UndefinedTableError, asyncpg.exceptions.UndefinedColumnError):
+            logger.warning("place_law_area is not published here yet, or is an older version")
             return RuleAreas(available=False)
         except Exception as exc:  # noqa: BLE001
             logger.exception("short-term rental rule areas failed")

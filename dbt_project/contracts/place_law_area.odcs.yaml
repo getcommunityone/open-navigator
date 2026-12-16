@@ -145,7 +145,32 @@ schema:
     name: limit_text
     logicalType: string
     physicalType: text
-    description: The license cap or day limit that also applies; null when there is none.
+    description: The day limit or other condition that also applies; null when there is none.
+  - id: license_cap
+    name: license_cap
+    logicalType: integer
+    physicalType: integer
+    description: The most licenses the law allows in this kind of area, across all its pieces; null when it sets none.
+  - id: license_cap_scope
+    name: license_cap_scope
+    logicalType: string
+    physicalType: text
+    description: What the cap counts and what can go past it, in plain words.
+  - id: license_count
+    name: license_count
+    logicalType: integer
+    physicalType: integer
+    description: The newest count the government gave of what this cap counts; null when none is published.
+  - id: license_count_on
+    name: license_count_on
+    logicalType: date
+    physicalType: date
+    description: The date of license_count.
+  - id: license_count_url
+    name: license_count_url
+    logicalType: string
+    physicalType: text
+    description: Where the government gave license_count.
   - id: section_cite
     name: section_cite
     logicalType: string
@@ -209,3 +234,23 @@ schema:
     logicalType: timestamp
     physicalType: timestamptz
     description: When the boundary layers were read.
+  - id: place_license_count
+    name: place_license_count
+    logicalType: integer
+    physicalType: integer
+    description: The newest count for the whole place, the same on each of its rows. Not a count against any cap.
+  - id: place_license_count_what
+    name: place_license_count_what
+    logicalType: string
+    physicalType: text
+    description: What place_license_count counts, in plain words.
+  - id: place_license_count_on
+    name: place_license_count_on
+    logicalType: date
+    physicalType: date
+    description: The date of place_license_count.
+  - id: place_license_count_url
+    name: place_license_count_url
+    logicalType: string
+    physicalType: text
+    description: Where the government gave place_license_count.

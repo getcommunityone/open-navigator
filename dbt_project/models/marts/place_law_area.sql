@@ -73,6 +73,13 @@ shaped as (
 
 source_map as (
     select jurisdiction_id, min(map_url) as map_url, min(last_seen_at) as read_at from b group by 1
+),
+
+-- The newest number the government itself gave, per kind of area; everywhere counts the whole place (#4050).
+newest_count as (
+    select distinct on (jurisdiction_id, topic_slug, area_kind) *
+    from {{ ref('place_license_count') }}
+    order by jurisdiction_id, topic_slug, area_kind, counted_on desc
 )
 
 select
@@ -91,6 +98,11 @@ select
     t.palette_key::text                         as palette_key,
     r.rule_text::text                           as rule_text,
     nullif(btrim(r.limit_text), '')::text       as limit_text,
+    r.license_cap::integer                      as license_cap,
+    nullif(btrim(r.license_cap_scope), '')::text as license_cap_scope,
+    ac.license_count::integer                   as license_count,
+    ac.counted_on::date                         as license_count_on,
+    ac.source_url::text                         as license_count_url,
     r.section_cite::text                        as section_cite,
     r.law_url::text                             as law_url,
     r.law_effective_on::date                    as law_effective_on,
@@ -100,12 +112,21 @@ select
     case when s.geom is not null then ST_AsGeoJSON(s.geom, 5)::jsonb end
                                                 as geometry,
     m.map_url::text                             as boundary_map_url,
-    m.read_at::timestamptz                      as boundary_read_at
+    m.read_at::timestamptz                      as boundary_read_at,
+    pc.license_count::integer                   as place_license_count,
+    pc.what_counted::text                       as place_license_count_what,
+    pc.counted_on::date                         as place_license_count_on,
+    pc.source_url::text                         as place_license_count_url
 from {{ ref('place_law_area_rule') }} as r
 join {{ ref('jurisdictions') }} as j on j.jurisdiction_id = r.jurisdiction_id
 join {{ ref('law_rule_type') }} as t on t.topic_slug = r.topic_slug and t.rule_type = r.rule_type
 left join shaped as s
     on s.jurisdiction_id = r.jurisdiction_id and s.area_kind = r.area_kind and not ST_IsEmpty(s.geom)
 left join source_map as m on m.jurisdiction_id = r.jurisdiction_id
+left join newest_count as ac
+    on ac.jurisdiction_id = r.jurisdiction_id and ac.topic_slug = r.topic_slug and ac.area_kind = r.area_kind
+    and r.area_kind <> 'everywhere'
+left join newest_count as pc
+    on pc.jurisdiction_id = r.jurisdiction_id and pc.topic_slug = r.topic_slug and pc.area_kind = 'everywhere'
 -- An area whose boundary is missing is left out: with no shape it would read as a rule for the whole place.
 where s.geom is not null or r.area_kind = 'everywhere'

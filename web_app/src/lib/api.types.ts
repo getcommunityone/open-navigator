@@ -455,6 +455,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/obituaries/removal-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Removal Requests */
+        get: operations["list_removal_requests_api_admin_obituaries_removal_requests_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/obituaries/removal-requests/{request_id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Archive From Removal Request
+         * @description One click: take the notice down and close the request.
+         */
+        post: operations["archive_from_removal_request_api_admin_obituaries_removal_requests__request_id__archive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/obituaries/removal-requests/{request_id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dismiss Removal Request
+         * @description Close the request and leave the notice as it is.
+         */
+        post: operations["dismiss_removal_request_api_admin_obituaries_removal_requests__request_id__dismiss_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/obituaries/{obituary_id}/approve": {
         parameters: {
             query?: never;
@@ -1669,6 +1726,29 @@ export interface paths {
         get: operations["get_community_site_api_community_sites__jurisdiction_id__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/community-sites/{jurisdiction_id}/takedown": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request Takedown
+         * @description Hide a place's community page at once. Repeating the request changes nothing (``already_hidden`` true).
+         *
+         *     ``jurisdiction_id`` is the jurisdiction_id or the Census geoid. 404 for an unknown place. Only the reason is
+         *     stored, and it is never logged. 429 over the takedown limits.
+         */
+        post: operations["request_takedown_api_community_sites__jurisdiction_id__takedown_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4252,6 +4332,29 @@ export interface paths {
         put?: never;
         /** Submit Obituary */
         post: operations["submit_obituary_api_obituaries_submit_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/obituaries/{obituary_id}/removal-request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request Removal
+         * @description Save a family's request to take a notice down, for an admin to act on in one click.
+         *
+         *     The answer is the same whatever the notice's status and whether the email matched, so the route can't be used to
+         *     learn a submitter's email. An unknown id is a 404 (ids are random UUIDs). The email and reason are never logged.
+         */
+        post: operations["request_removal_api_obituaries__obituary_id__removal_request_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8366,7 +8469,7 @@ export interface components {
             eligible: boolean;
             governing?: components["schemas"]["GoverningLink"] | null;
             /** Ineligible Reason */
-            ineligible_reason?: ("not_a_census_place" | "statistical_subdivision" | "consolidated_city" | "has_website") | null;
+            ineligible_reason?: ("not_a_census_place" | "statistical_subdivision" | "consolidated_city" | "inactive_census_place" | "has_website") | null;
             /**
              * Kind
              * @enum {string}
@@ -16628,6 +16731,56 @@ export interface components {
             /** Scope */
             scope?: string | null;
         };
+        /**
+         * RemovalQueueItem
+         * @description What an admin sees for a removal request: the request, the notice it names, and whether the email matched.
+         */
+        RemovalQueueItem: {
+            /** Created At */
+            created_at: string | null;
+            /** Email Matches Submitter */
+            email_matches_submitter: boolean;
+            /** Notice Full Name */
+            notice_full_name?: string | null;
+            /** Notice Slug */
+            notice_slug?: string | null;
+            /** Notice Status */
+            notice_status?: string | null;
+            /**
+             * Obituary Id
+             * Format: uuid
+             */
+            obituary_id: string;
+            /** Reason */
+            reason: string;
+            /**
+             * Request Id
+             * Format: uuid
+             */
+            request_id: string;
+            /** Requester Email */
+            requester_email: string | null;
+            /** Resolved At */
+            resolved_at: string | null;
+            /** Status */
+            status: string;
+        };
+        /** RemovalRequestBody */
+        RemovalRequestBody: {
+            /** Email */
+            email: string;
+            /** Reason */
+            reason: string;
+        };
+        /** RemovalRequestReceived */
+        RemovalRequestReceived: {
+            /**
+             * Status
+             * @default received
+             * @constant
+             */
+            status: "received";
+        };
         /** ResolvedPlace */
         ResolvedPlace: {
             /** Jurisdiction Id */
@@ -16882,6 +17035,16 @@ export interface components {
             law_effective_on: string;
             /** Law Url */
             law_url: string;
+            /** License Cap */
+            license_cap?: number | null;
+            /** License Cap Scope */
+            license_cap_scope?: string | null;
+            /** License Count */
+            license_count?: number | null;
+            /** License Count On */
+            license_count_on?: string | null;
+            /** License Count Url */
+            license_count_url?: string | null;
             /** Limit Text */
             limit_text?: string | null;
             /** Palette Key */
@@ -16922,6 +17085,14 @@ export interface components {
             jurisdiction_id: string;
             /** Jurisdiction Name */
             jurisdiction_name: string;
+            /** License Count */
+            license_count?: number | null;
+            /** License Count On */
+            license_count_on?: string | null;
+            /** License Count Url */
+            license_count_url?: string | null;
+            /** License Count What */
+            license_count_what?: string | null;
             /** State Code */
             state_code: string;
         };
@@ -17319,6 +17490,8 @@ export interface components {
              * @default
              */
             docs_url: string;
+            /** Dump Month */
+            dump_month?: string | null;
             /** Key */
             key: string;
             /** Label */
@@ -18170,6 +18343,22 @@ export interface components {
             label: string | null;
             /** Tag Id */
             tag_id: string;
+        };
+        /** TakedownIn */
+        TakedownIn: {
+            /** Reason */
+            reason: string;
+        };
+        /** TakedownOut */
+        TakedownOut: {
+            /** Already Hidden */
+            already_hidden: boolean;
+            /** Hidden */
+            hidden: boolean;
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /** Requested At */
+            requested_at?: string | null;
         };
         /** ThemeRow */
         ThemeRow: {
@@ -19249,6 +19438,16 @@ export interface components {
         TopicOrganizationItem: {
             /** City */
             city?: string | null;
+            /**
+             * Ein
+             * @description #2364: the IRS EIN, 9 digits, for the Every.org give link; null when the record has none or the serving table predates it.
+             */
+            ein?: string | null;
+            /**
+             * Everyorg Slug
+             * @description #2364: the organization's Every.org slug where known; no source carries it yet, so null.
+             */
+            everyorg_slug?: string | null;
             /** Master Org Id */
             master_org_id: string;
             /** Match Date */
@@ -22061,6 +22260,100 @@ export interface operations {
             };
         };
     };
+    list_removal_requests_api_admin_obituaries_removal_requests_get: {
+        parameters: {
+            query?: {
+                status?: "open" | "archived" | "dismissed";
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemovalQueueItem"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    archive_from_removal_request_api_admin_obituaries_removal_requests__request_id__archive_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModerationResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dismiss_removal_request_api_admin_obituaries_removal_requests__request_id__dismiss_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModerationResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     approve_obituary_api_admin_obituaries__obituary_id__approve_post: {
         parameters: {
             query?: never;
@@ -23978,6 +24271,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CommunitySite"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    request_takedown_api_community_sites__jurisdiction_id__takedown_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jurisdiction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TakedownIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TakedownOut"];
                 };
             };
             /** @description Validation Error */
@@ -28160,6 +28488,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ObituarySubmitted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    request_removal_api_obituaries__obituary_id__removal_request_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                obituary_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemovalRequestBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemovalRequestReceived"];
                 };
             };
             /** @description Validation Error */
