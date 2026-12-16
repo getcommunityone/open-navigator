@@ -112,7 +112,7 @@ schema:
     name: meetings_read
     logicalType: integer
     physicalType: integer
-    description: 'Meetings read at the place that are on the topic (#3157): tied to it by topic_transcript_link, or with a Pass 2 side or vote on it. Not every meeting read there. Never more than meetings_discussed.'
+    description: 'Meetings read at the place that are on the topic (#3157): tied to it by topic_transcript_link, or with a side or vote on it. Includes Open Publica meetings whose resident comments were read against the topic''s questions (#3933). Not every meeting read there. Never more than meetings_discussed.'
     required: true
   - id: meetings_with_sides
     name: meetings_with_sides
@@ -194,7 +194,7 @@ schema:
     name: speakers_source
     logicalType: string
     physicalType: text
-    description: 'Where the row''s public speaker counts come from (#3294): ''reads'' (Claude Pass 2), ''openpublica'' (Open Publica comments), or ''both''.'
+    description: 'Where the row''s public speaker counts come from (#3294): ''reads'' (Claude Pass 2), ''openpublica'' (Open Publica comments only, #3294 and #3933), or ''both''.'
     required: true
     quality:
     - type: library

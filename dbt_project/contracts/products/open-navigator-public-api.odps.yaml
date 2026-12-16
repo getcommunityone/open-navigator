@@ -385,6 +385,11 @@ outputPorts:
   contractId: open-navigator-public-homeless_resource
   type: table
   description: 'One row per resource site per source: HomelessShelterDirectory.org listings (shelters, food pantries and other services) and HRSA health center sites (FQHCs and look-alikes).'
+- name: care_location
+  version: 1.0.0
+  contractId: open-navigator-public-care_location
+  type: table
+  description: 'One row per place to get care with coordinates: HRSA health center sites (kind health_center) and HIFLD hospitals (kind hospital), each placed in its county where a Census county boundary contains it.'
 - name: hospital_ed_time
   version: 1.0.0
   contractId: open-navigator-public-hospital_ed_time
@@ -745,6 +750,11 @@ outputPorts:
   contractId: open-navigator-public-topic_question
   type: table
   description: The sub-questions the Claude meeting read asks for each Tier 1 topic (#3077), one row per (topic_id, proposition_slug), from the pass2_question seed (generated from the Pass 2 registry).
+- name: topic_question_contest
+  version: 1.0.0
+  contractId: open-navigator-public-topic_question_contest
+  type: table
+  description: 'Per topic question and area, the three signals that it is contested, from our own records (#3401): residents_divided (public speakers on both sides in one meeting), residents_vs_decision (the public leaned against what the body did on an item of the question''s topic in that meeting) and split_vote (ayes and nays on an item of the topic, in a meeting where the question came up).'
 - name: topic_question_reason
   version: 1.0.0
   contractId: open-navigator-public-topic_question_reason
@@ -780,6 +790,11 @@ outputPorts:
   contractId: open-navigator-public-recorded_meeting_year
   type: table
   description: 'One row per (state_code, jurisdiction_id, jurisdiction_name, meeting_year): distinct recorded meetings (every dated transcript in event_documents plus the YouTube catalog''s transcribed videos), one per meeting_key in meeting_source_map (#3218), so a meeting held as both a YouTube video and an Open Publica copy counts once.'
+- name: recorded_meeting_county
+  version: 1.0.0
+  contractId: open-navigator-public-recorded_meeting_county
+  type: table
+  description: 'One row per county (county_geoid) with at least one recorded meeting: the local governments in the county with a recorded meeting and their recorded meetings, all years, from recorded_meeting_year.'
 - name: legislative_item
   version: 1.0.0
   contractId: open-navigator-public-legislative_item

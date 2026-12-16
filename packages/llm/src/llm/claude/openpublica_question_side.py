@@ -42,14 +42,14 @@ from llm.typesafe.screen_openpublica_comments import MINOR_RE, redact
 TABLE = "bronze.bronze_openpublica_comment_question_side"
 STAGE = "openpublica_question_side"
 #: Changes whenever the prompt, the answer format or the checks change.
-PROMPT_VERSION = "op-question-side-v1"
+PROMPT_VERSION = "op-question-side-v2"
 DEFAULT_MODEL = "claude-haiku-5-5"
 MAX_OUTPUT_TOKENS = 1_200
 #: About what one answer writes, for the expected cost. The worst case uses MAX_OUTPUT_TOKENS.
 TYPICAL_OUTPUT_TOKENS = 150
 CHARS_PER_TOKEN = 3.0
 COMMENT_CHARS = 4_000
-WORKERS = 4
+WORKERS = 8
 
 SIDES = ("for", "against", "mixed", "none")
 SPEAKER_KINDS = ("resident", "official_or_staff", "applicant", "unclear")
@@ -94,18 +94,22 @@ For every question give a side:
   something else, or don't want other courts or fields turned into it.
 - "mixed": the comment covers several speakers on different sides of this question.
 - "none": anything else. Use it when the comment only mentions the thing, announces or invites people to an event, gives
-  thanks or facts, asks a question, complains about noise, parking or traffic without opposing the thing itself, is
-  about a private project or a private event with no public money, land or staff in it, or is about another subject.
+  thanks or facts, asks a question, raises a concern (cost, secrecy, noise, parking, traffic) without opposing the
+  thing itself, is about the rules, hours or upkeep of something that already exists, asks for another sport or group to
+  be included, is about a private project or a private event with no public money, land or staff in it, or is about
+  another subject.
 
 Rules:
 - The side is on the QUESTION, not on the agenda item. Someone in favour of turning pickleball courts back into tennis
   courts is against pickleball courts.
-- Never guess. When you can't tell, the side is "none".
+- The comment itself must say they want it or don't want it. Never work a side out from a worry, a fact or a
+  complaint. When you can't tell, the side is "none".
 - evidence is REQUIRED for "for", "against" and "mixed": copy 4 to 30 consecutive words exactly as they appear in the
-  comment. It is null for "none".
-- speaker_kind: "resident" for a member of the public, a local business or a community group; "official_or_staff" for
-  an elected or appointed official or government staff; "applicant" for a developer, a team, a vendor or their agent
-  asking for their own project; "unclear" when you can't tell.
+  comment, the words that say they want it or don't. It is null for "none".
+- speaker_kind: "resident" for a member of the public, a local business, a community group or several speakers from the
+  public, and for someone whose role isn't given; "official_or_staff" for an elected or appointed official or
+  government staff; "applicant" for a developer, a team, a vendor or their agent asking for their own project; "unclear"
+  only when the comment itself points both ways.
 - Never name anyone, and never infer a health condition, religion, immigration status or other sensitive trait.
 
 Return ONLY one JSON object, no markdown fences:

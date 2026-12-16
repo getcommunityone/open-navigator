@@ -215,6 +215,17 @@ The "Primary URL by source" card counts `wikipedia` and `owner_lookup` since #28
 source for 2,861 municipalities and 4,079 townships. The page's JSON is gitignored and local: it is current only after
 the export runs.
 
+**Special districts and the Census list (#2919).** The page also shows:
+
+- **A Special districts row** under the tiles, read from `public.special_districts` (#2872). It shows the number of
+  districts, how many have a website and how many are tracked. Districts aren't jurisdictions yet (#2880), so they have
+  no tab and aren't in the totals above. The export writes them as `special_district` (`entity`, `total`,
+  `with_website`, `tracked`), or `null` when the relation isn't published, and the page then shows no row.
+- **A "Census list" source.** `census_cog` (the Census 2022 Government Units list) fills gaps for counties, cities and
+  towns, and the `jurisdiction_mapping_primary_from_source_columns` macro counts it as `primary_from_census_cog`. In a
+  summary mart built before that column existed, the export writes `null` (unknown), not 0, until dbt rebuilds the
+  `dq_jurisdiction_mapping_summary*` models.
+
 Before this change the page counted every census place: municipalities read 12,709 of 32,333 and townships were absent.
 
 ## Fetching Wikidata (#2701)

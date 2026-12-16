@@ -38,6 +38,7 @@ const counts = (o: Partial<ReadCounts>): ReadCounts => ({
   public_speakers_against: 0,
   official_speakers_for: 0,
   official_speakers_against: 0,
+  includes_openpublica: false,
   divergent_meetings: 0,
   same_side_meetings: 0,
   both_sided_meetings: 0,
@@ -326,6 +327,20 @@ describe('the left column sides row (#3179)', () => {
     expect(nationalSidesKpi({ ...national, available: false }, null, null, false)).toBeNull()
     expect(nationalSidesKpi(undefined, null, null, false)).toBeNull()
     expect(nationalSidesKpi({ ...national, area_level: 'county' }, null, null, false)).toBeNull()
+  })
+
+  it('credits Open Publica behind the ⓘ only where its summaries are part of the counts (#3933)', () => {
+    const basis = (includes_openpublica: boolean) =>
+      sidesKpi({ place: 'Testland', counts: counts({ meetings_read: 3, public_for: 1, includes_openpublica }), comparable: true, restrict: false })!.basis
+    expect(basis(true)).toContain('openpublica.com')
+    expect(basis(true)).toContain('may have some wrong')
+    expect(basis(false)).not.toContain('Open Publica')
+    const map = (includes_openpublica: boolean) =>
+      readsBasis({ place: 'Testland', subject: 'entertainment', counts: counts({ meetings_read: 3, public_for: 1, includes_openpublica }), comparable: true })
+    expect(map(true)).toContain('openpublica.com')
+    expect(map(true)).not.toContain('listened to')
+    expect(map(false)).toContain("We've listened to 3 meetings")
+    expect(map(false)).not.toContain('Open Publica')
   })
 
   it('takes the map\'s colours: for is teal, and red on a restrict question', () => {

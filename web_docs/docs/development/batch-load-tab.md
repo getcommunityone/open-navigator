@@ -111,6 +111,11 @@ How it works:
   `<job_id>_dbt-gold.result.json` (plus `<job_id>_dbt-staging.result.json` and `<job_id>_dbt-questions.result.json`)
   with each model that failed or was skipped and dbt's message. If that file is older
   than the step (left by another dbt run), nothing is recorded.
+- The same finish also writes `bronze.batch_job_run` (the command, status, and duration), one
+  `bronze.batch_job_run_dbt` row (selector, target, invocation id, project dir), and one
+  `bronze.batch_job_run_step` row per node. The tab shows that duration, and the node list when
+  the step is opened. A run with no stored duration shows an em dash. Ad-hoc `dbt` commands
+  typed at a shell are not in this table. See [Batch job run history](./batch-job-run.md).
 - `GET /api/deployments/{job_id}/result?step=&outcome=&reason=&q=&limit=&offset=` serves a step's counts, its reasons
   with counts, and the filtered, paged items.
 
