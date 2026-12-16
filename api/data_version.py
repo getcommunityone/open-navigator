@@ -94,6 +94,8 @@ RUNTIME_WRITTEN_TABLES: tuple[str, ...] = (
     # community site takedowns (#3912): written by POST /api/community-sites/{id}/takedown; /api/community-sites is not a
     # cached prefix, so a takedown hides the page at once without touching the hash
     "community_site_takedown",
+    # #3912: a government's claim on its community page; no cached route reads it
+    "community_site_claim",
     "obituary",
     # #3243: families' removal requests; admin-only, never on a cached route.
     "obituary_removal_request",

@@ -1926,6 +1926,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/community-sites/{jurisdiction_id}/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get My Community Site Claim
+         * @description The signed-in user's claim on this page, or null. Reads only the user's own row.
+         */
+        get: operations["get_my_community_site_claim_api_community_sites__jurisdiction_id__claim_get"];
+        put?: never;
+        /**
+         * Claim Community Site
+         * @description Claim a government's page as the signed-in user: verified through an official's address, else pending.
+         */
+        post: operations["claim_community_site_api_community_sites__jurisdiction_id__claim_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/community-sites/{jurisdiction_id}/takedown": {
         parameters: {
             query?: never;
@@ -17901,6 +17925,30 @@ export interface components {
             /** Providers */
             providers: string[];
         };
+        /** SiteClaimOut */
+        SiteClaimOut: {
+            /** Community Site Claim Id */
+            community_site_claim_id: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "verified" | "rejected";
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Verified Via */
+            verified_via?: string | null;
+        };
         /** SiteList */
         SiteList: {
             /** Limit */
@@ -25352,6 +25400,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CommunitySite"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_my_community_site_claim_api_community_sites__jurisdiction_id__claim_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jurisdiction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteClaimOut"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    claim_community_site_api_community_sites__jurisdiction_id__claim_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jurisdiction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteClaimOut"];
                 };
             };
             /** @description Validation Error */

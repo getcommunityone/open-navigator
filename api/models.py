@@ -379,6 +379,44 @@ class PersonClaim(Base):
         return f"<PersonClaim {self.person_claim_id} {self.person_id} {self.status}>"
 
 
+class CommunitySiteClaim(Base):
+    """A signed-in user's claim on a government's hosted community page (#3912).
+
+    Grain: one row per (jurisdiction_id, user_id). ``jurisdiction_id`` is carried as text, not a FK, because
+    ``public.jurisdictions`` is a view in the default serving mode (the same reason as ``community_site_takedown``).
+    App-owned like ``person_claim``: created by ``Base.metadata.create_all``. ``status`` is 'verified' only when the
+    user's sign-in email hashes to the ``email_sha256`` of a current official of that government
+    (``verified_via='official_email'``, ``person_id`` that official); otherwise 'pending' for manual review.
+    Neither the email nor any hash is stored here.
+    """
+
+    __tablename__ = "community_site_claim"
+    __table_args__ = (
+        UniqueConstraint("jurisdiction_id", "user_id", name="uq_community_site_claim_place_user"),
+        CheckConstraint(
+            "status IN ('pending', 'verified', 'rejected')", name="ck_community_site_claim_status"
+        ),
+    )
+
+    community_site_claim_id = Column(Integer, primary_key=True)
+    jurisdiction_id = Column(Text, nullable=False, index=True)
+    user_id = Column(
+        Integer,
+        ForeignKey("user.user_id", ondelete="CASCADE", name="fk_community_site_claim_user"),
+        nullable=False,
+        index=True,
+    )
+    status = Column(String(10), nullable=False, default="pending")
+    verified_via = Column(String(32), nullable=True)
+    # The matching official (``person_government.person_id``), text with no FK: dbt rebuilds that relation.
+    person_id = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    updated_at = Column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False)
+
+    def __repr__(self):
+        return f"<CommunitySiteClaim {self.community_site_claim_id} {self.jurisdiction_id} {self.status}>"
+
+
 class PersonProfileEdit(Base):
     """A proposed profile edit or feedback note from a claimant (#1062).
 
