@@ -4,52 +4,45 @@ branch: feat/2767-league-read-saved
 title: "feat(ingestion): read saved league pages before fetching them"
 author: jcbowyer
 reviewed_at: 2026-12-16
-reviewer: github-actions
-head_sha: e8dd39740fd900129e82fabf59ea3d891ff13d6c
+reviewer: Claude Opus 5.5 (the author session, cloud worker 2)
 verdict: approve
 ---
 
-# PR Review: feat(ingestion): read saved league pages before fetching them
+# PR Review: the league downloader reads saved pages
 
 ## Summary
-
-Automated review (#648) for PR #4111 on `feat/2767-league-read-saved`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+`crawl_state_league` now reads a page a person saved (`leagueofcities/<ST>/saved_pages/`) instead of fetching it, and
+fetches only unsaved URLs, pausing after each real request as before. `league_saved_pages` maps URL to file, ignores
+missing files and paths outside the folder, and the last index line wins. This closes the loop opened by #4104: a page
+saved through the queue now fills the state's directory. Refs #2767.
 
 ## Scope of Change
-
-- `packages/scrapers/src/scrapers/leagueofcities/download_league_city_directories.py`
-- `packages/scrapers/src/scrapers/state_directories/save_page_queue.py`
-- `packages/scrapers/tests/test_league_reads_saved_pages_2767.py`
-- `web_docs/docs/data-sources/google-website-lookup.md`
-
-## CI Status
-
-See the PR checks on `e8dd39740fd9`.
+- Files changed: 4 (+ this review)
+- Areas touched: packages (scrapers), web_docs
+- Range reviewed: `origin/main..feat/2767-league-read-saved`
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+- Secrets: clean.
+- Fabricated data: clean; a saved page is the government league's own page, saved by a person.
+- Personal data: clean; league directories list governments.
+- Destructive: clean; reads files only.
 
 ## Findings
+- Blocking: none.
+- Should fix: none. Checked: the pause now follows every network fetch and never a saved read, which keeps the
+  one-request-at-a-time, slow pacing for real requests (AGENTS.md, Scraping).
+- Nits: none.
 
-### 🔴 Blocking (Critical)
+## Repo-Rule Compliance
+| Rule | Pass? | Notes |
+|---|---|---|
+| Scraping: no bot-check bypass, slow | Yes | saved pages replace requests; pacing unchanged for fetches |
+| Docs with the change | Yes | `google-website-lookup.md` |
+| Issue, branch, Conventional Commit | Yes | #2767 |
 
-None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
+## Test Coverage
+Mock-transport tests: a saved homepage isn't requested and gives no homepage error; without one the homepage is
+requested and refused; index rules (missing file, last line, path escape). 18 related tests pass locally.
 
 ## Verdict
-
-**approve**
+approve
