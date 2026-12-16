@@ -101,6 +101,10 @@ filled or published. This change removes from the dbt project:
 - their `protected_after_drop` tags. The 2026-11-30 plan's list of 315 stays as it was written, and the tag test leaves
   these four out by name.
 
+It also adds `local_legislation_action` to `publish_public_serving` (filtered to the published states through
+`local_legislation`), so the detail page can show what happened to an ordinance; until then the API reports
+`actions_available: false`.
+
 No other model refers to them. The relations already built in a warehouse (`gold.ordinances`,
 `gold.ordinance_amendments`, the two staging views and the seed table) are not dropped by removing the models. The owner
 drops them by hand when convenient; they are empty. The CORE-1.1.1 contract above is kept for the record.
