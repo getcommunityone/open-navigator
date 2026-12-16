@@ -1,6 +1,7 @@
 """Meeting type label for decision and meeting pages (#797).
 
-The stored value (``event_youtube_with_jurisdiction.meeting_type``, e.g. ``CITY_COUNCIL``) is shown as a short
+The stored value (``event_meeting_type.meeting_type``, projected from
+``event_youtube_with_jurisdiction.meeting_type``, e.g. ``CITY_COUNCIL``) is shown as a short
 label. Only capitalization and spacing are normalized; the words are never changed or guessed. A blank or
 UNKNOWN value gives ``None`` so the page omits the label.
 """
@@ -35,9 +36,10 @@ def meeting_type_label(raw: Any) -> Optional[str]:
     return " ".join(words)
 
 
-#: The relation the type is read from. It is built in ``gold`` and is not in the public serving list, so an API
-#: that reads ``public`` cannot resolve it (#840).
-MEETING_TYPE_RELATION = "event_youtube_with_jurisdiction"
+#: Narrow public-serving relation carrying ``meeting_type`` for analysed meetings (#841).
+#: Published to ``public`` and Neon (~0.6 MB) so public-schema APIs show the label without publishing the full
+#: ``event_youtube_with_jurisdiction`` catalog. Still guarded by ``meeting_type_available`` (#840) for rollouts.
+MEETING_TYPE_RELATION = "event_meeting_type"
 
 #: How long a "relation is missing" answer is trusted before it is checked again.
 _MISSING_RECHECK_SECONDS = 300.0
@@ -47,7 +49,7 @@ _checked_at: float = 0.0
 
 
 async def meeting_type_available(conn: Any) -> bool:
-    """Whether ``event_youtube_with_jurisdiction`` resolves on this connection's search path.
+    """Whether ``event_meeting_type`` resolves on this connection's search path.
 
     A true answer is kept for the life of the process. A false one is kept for five minutes, so publishing the
     relation later needs no restart. A failed check counts as missing."""
@@ -79,7 +81,7 @@ def meeting_type_by_video_sql(video_expr: str, available: bool = True) -> str:
 
 def meeting_type_subquery(alias: str, available: bool = True) -> str:
     """Correlated subquery for a decision-list row: the raw meeting_type of the decision's meeting recording,
-    read from event_youtube_with_jurisdiction by video_id. Selected as ``meeting_type`` (NULL when none, and
+    read from event_meeting_type by video_id. Selected as ``meeting_type`` (NULL when none, and
     NULL for every row when the relation is not published; see ``meeting_type_available``)."""
     if not available:
         return "NULL::text AS meeting_type"
