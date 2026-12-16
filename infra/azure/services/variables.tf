@@ -39,3 +39,9 @@ variable "agilenav_owner_object_id" {
   type        = string
   default     = ""
 }
+
+variable "agilenav_public" {
+  description = "True puts the admin app on the internet. Keep false until its Microsoft sign-in is attached and checked (#3634)."
+  type        = bool
+  default     = false
+}

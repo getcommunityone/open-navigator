@@ -41,6 +41,10 @@ models:
           - accepted_values:
               arguments:
                 values: ['read', 'own_words']
+      - name: speaker_meeting_label
+        description: >
+          Meeting-wide speaker label (S1, S2 ...) from the text-cue speaker map (#3396): one label per person across a
+          meeting's 30-minute slices, by names heard and roles, never voice. Null without a map.
   - name: stg_meeting_side_reason
     description: >
       The side-reason tags (#3566), one row per (meeting_reading_side_id, reason_rank) from each side's latest tag.

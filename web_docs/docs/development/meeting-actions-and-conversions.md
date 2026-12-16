@@ -118,6 +118,25 @@ the rule "events carry no identity" in one validated place.
 **Decision (owner, 2026-12-15):** the sink is the endpoint above, `POST /api/conversion-events` writing to
 `bronze.bronze_conversion_event`, with no identity.
 
+**Built (step 3, 2026-12-15).** `api/routes/conversion_events.py`; tests in `tests/test_api_conversion_events.py`.
+What the code settled:
+
+- **A closed body.** The request model forbids any key not in the attribute list, so a body that carries a name,
+  email, phone, address, location, the letter text or the stance is refused with 422 and nothing is stored. A test
+  asserts the model's fields are exactly the list above.
+- **Checked values.** `step` must be a step of its `action`; `calendar` is required on `attend.calendar_added` and
+  refused on every other step; `state_code` is two capital letters; `topic_slug` is a lowercase slug of up to 60
+  characters; `jurisdiction_id` is a lowercase slug ending in `_` and the Census GEOID digits (`tuscaloosa_0177256`);
+  `meeting_id` is a `topic_upcoming_id` (32 hex) or an `event_meeting_id` (digits), as the calendar route takes. These
+  are shape checks, not lookups against the topic and place lists; step 6 counts only values that join to a real topic
+  and place.
+- **The table.** `bronze.bronze_conversion_event` is created on the first write of each API process (once, not per
+  event): `bronze_conversion_event_id uuid` (primary
+  key, random, so ids don't put events in order), `event_date`, the attributes, and `received_at` truncated to the
+  hour (UTC). Nothing from the request's headers is stored.
+- **Answers.** 204 when stored, 422 for a bad body, 503 when the database or the bronze schema isn't reachable (the
+  client sends and forgets, so a 503 never blocks the reader). Rate limit: 30 a minute per IP, burst 10.
+
 ## The funnel
 
 visit → meeting or topic viewed → action `opened` → action completed (`letter.copied` or `letter.mailto_opened`,

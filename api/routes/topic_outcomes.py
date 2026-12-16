@@ -371,9 +371,18 @@ _COVER_BILLS_SQL = """
         SELECT 1 FROM topic_legislation_bill b WHERE (b.topic_query_id = $1::text OR b.topic_id::text = $1::text)
     ) AS covered
 """
+# topic_upcoming's build covers every curated topic (#2672): once it is built, a curated topic with nothing upcoming
+# is covered with a true 0, not "not tracked yet".
 _COVER_UPCOMING_SQL = """
-    SELECT EXISTS (
-        SELECT 1 FROM topic_upcoming u WHERE (u.topic_slug = $1::text OR u.topic_id::text = $1::text)
+    SELECT (
+        EXISTS (SELECT 1 FROM topic_upcoming u WHERE (u.topic_slug = $1::text OR u.topic_id::text = $1::text))
+        OR (
+            EXISTS (SELECT 1 FROM topic_upcoming)
+            AND EXISTS (
+                SELECT 1 FROM civicsearch_topic t
+                WHERE t.source = 'curated' AND (t.query_id = $1::text OR t.topic_id::text = $1::text)
+            )
+        )
     ) AS covered
 """
 

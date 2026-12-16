@@ -76,6 +76,8 @@ python -m llm.usage.load_bronze
 | `bronze.bronze_llm_call` | one model call | `llm_call_id` |
 | `bronze.bronze_gpu_run` | one GPU step | `gpu_run_id` |
 
+The same load also writes each GPU row's start, finish, and duration onto `bronze.batch_job_run`, with the GPU-only columns on `bronze.batch_job_run_gpu`. `bronze.bronze_gpu_run` stays. See [Batch job run history](./batch-job-run.md).
+
 ## Cost
 
 Cost is not stored. The report multiplies the token counts and GPU-hours by the prices in

@@ -44,5 +44,6 @@ output "services" {
     email_smtp_username                      = module.services.email_smtp_username
     agilenav_url                             = module.services.agilenav_url
     agilenav_auth_client_id                  = module.services.agilenav_auth_client_id
+    dev_site_url                             = module.services.dev_site_url
   }
 }

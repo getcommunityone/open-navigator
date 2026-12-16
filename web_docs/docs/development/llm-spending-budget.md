@@ -37,6 +37,13 @@ A model name with a date or suffix counts on its line: `claude-haiku-5-5-2026120
 
 A value that isn't a finite number (a typo, `inf`, `nan`) is ignored and the default applies. A typo therefore never lifts a limit, and at the daily default of 0 it stops paid calls.
 
+## Asking the owner to spend
+
+Every request to spend money gives the run's cap, the monthly budget and the month-to-date spend, in total and for the
+model the run uses, and says whether a limit is already passed or the run would pass it (owner, 2026-12-15,
+[#3974](https://github.com/getcommunityone/open-navigator/issues/3974)). Run `python -m llm.usage.report --month` just
+before asking. The rule is in `AGENTS.md`, "GPU and paid compute".
+
 ## How spend is counted
 
 - Spend is read from the usage logs (`llm_calls_YYYYMMDD.jsonl`) for the current UTC month, at what each call was billed. That is `billed_usd`: 0 on a free-tier Gemini key, the list price otherwise.
@@ -67,18 +74,91 @@ python -m llm.usage.budget --model claude-haiku-5-5 --soft                   # a
 python -m llm.usage.report --month                                          # month-to-date spend per model against its limit
 ```
 
+## In the batch jobs
+
+The analyze launcher (`packages/scrapers/scripts/youtube_run_priority_states_last_n.sh`, every Analyze and Reports step,
+light and full, and the per-jurisdiction `each` and `all` runs) asks the guard before each jurisdiction:
+
+```bash
+python -m llm.usage.budget --model <the step's model>
+```
+
+- The model is the one the step calls: `LIGHT_MODEL` (default `claude-haiku-5-5`) on the light tier, else
+  `GEMINI_FLASH_LITE_MODEL`, then `GOVERNANCE_GENAI_MODEL`, then `gemini-2.5-flash-lite`, the worker's own fallback.
+- It checks the daily limit for all steps and the monthly limits. The per-step `LLM_BUDGET_USD_<STEP>` is not used
+  here yet: usage rows are labelled by prompt stage (`part1`, `part2`, `report`), not by launcher step, so a step's
+  own spend can't be told apart until the rows carry the step.
+- When the call doesn't fit, the step makes no paid call. It writes one line,
+  `STOP: budget: skipped: daily budget 0 (claude-haiku-5-5, exit 3); skipping the remaining jurisdictions`, then
+  the spend against each limit. No later jurisdiction starts, and the step exits 0. The day's budget running out in the
+  middle of a run stops it the same way, before the next jurisdiction.
+- If the check itself fails (any exit other than 0 or 3), the step stops the same way, with `check failed:` and the
+  last line of the error: no proof of budget, no paid call.
+- A dry run (`DRY_RUN=1`) makes no paid call and skips the check.
+
+**At the default `LLM_DAILY_BUDGET_USD=0`, the nightly analyze and reports steps call no paid model.** Captions and
+the catalog still run. To let them run, set a daily budget in the environment that starts the jobs (for example
+`LLM_DAILY_BUDGET_USD=5`).
+
+### Inside the analysis, before each meeting
+
+`python -m llm.gemini.meeting_transcript_policy` asks the guard itself before every meeting's Part 1 call
+(`budget_stop_reason`), so a long jurisdiction stops at the next meeting rather than running to its end:
+
+- It checks the run's `--model` with stage `part1`, the stage its usage rows carry, so `LLM_BUDGET_USD_PART1` is a
+  step limit for it. Each call is logged as it finishes, so every check sees the run's spend so far.
+- When the next meeting doesn't fit, it logs `STOP: budget: skipped: … (before <video id>)` and ends the run cleanly
+  (exit 0) with the meetings already done. A single `--video-id` run stops the same way.
+- No check with `--transcript-only` (nothing is sent) or for a Gemini model: Gemini picks a free or paid key per
+  call from its key pool, and the launcher's per-jurisdiction check still holds it.
+
+### Open Publica rewrite and Jev screen
+
+The two Open Publica jobs ask the guard themselves, in Python, before each paid request:
+
+- **Rewrite** (`python -m llm.openpublica.rewrite submit`, Claude batches): before each batch it checks the batch's
+  worst case, every request's input (about 4 characters a token) plus `MAX_TOKENS` of output, at the model's batch
+  price. A batch's usage is logged only when it is collected, so every request still in an uncollected batch (an
+  earlier run's, or this run's) is added to the estimate at the run's average worst case per request.
+- **Jev screen** (`python -m llm.openpublica.jev_screen`): before each meeting it checks the meeting's input at Jev's
+  input price. Jev logs each call as it goes, so each check sees the run's spend so far.
+- Both use their usage rows' own stage, so a step limit works for them: `LLM_BUDGET_USD_OPENPUBLICA_REWRITE` and
+  `LLM_BUDGET_USD_OPENPUBLICA_JEV_SCREEN`. Jev is counted on the `jev-*` monthly line ($20).
+- When a request doesn't fit, the job sends nothing more, logs `STOP: budget: skipped: …` with how many batches or
+  transcripts were left, puts the reason in its summary's `stopped` field and exits 0. At the default budget of 0 it
+  doesn't even open a client, so no API key is needed.
+- A model with no sourced price in `prices.yaml` adds 0 to the estimate; the daily and monthly limits still hold.
+- `--dry-run` sends nothing and skips the check.
+
+## On the batch-jobs page
+
+The **Budget** panel, under Spend, shows today's spend against the daily budget (and says plainly when paid jobs are
+refused) and this month's spend per model against its limit, with the total. It reads
+`GET /api/batch-jobs/llm-budget` (admin), which reads this machine's usage logs, the same numbers the guard checks:
+
+```json
+{
+  "month": "2026-12", "day": "2026-12-15",
+  "daily_limit_usd": 0, "daily_spent_usd": 0, "paid_jobs_blocked": true, "blocked_by": ["daily"],
+  "lines": [{"model": "claude-haiku-5-5", "call_count": 0, "unpriced_call_count": 0, "spent_usd": 0, "limit_usd": 45}],
+  "total": {"model": "total", "call_count": 0, "unpriced_call_count": 0, "spent_usd": 0, "limit_usd": 200}
+}
+```
+
+`paid_jobs_blocked` is true when the daily or the monthly total is reached; `blocked_by` names each limit reached
+(`daily`, `monthly`, or `monthly <model>`, which stops only that model's jobs). `limit_usd` is `null` for a model with no limit of its own, and the page shows a dash, never $0. Today's and the last
+7 days' spend per stage stay in the Spend panel (`GET /api/batch-jobs/spend`, from `gold.llm_cost_daily`).
+
 ## Where it stands
 
-- **Done ([#3031](https://github.com/getcommunityone/open-navigator/issues/3031), first part):**
-  - the guard library;
-  - the command-line check;
-  - `llm.usage.report --month`.
-- **Not wired yet:** no paid call path calls the guard, so nothing changes at run time until it is wired.
-- **Next:** wire each paid call path:
-  - analyze-light and the other `meeting_transcript_policy` stages;
-  - the Open Publica rewrite;
-  - Jev screens.
-- **After that:**
-  - the batch-jobs spend endpoint and page;
-  - pricing `jev-*` in `gold.llm_call_cost`;
+- **Done ([#3031](https://github.com/getcommunityone/open-navigator/issues/3031)):**
+  - the guard library, the command-line check and `llm.usage.report --month` (first part, #3811);
+  - the guard in the analyze launcher, and the Budget panel with `GET /api/batch-jobs/llm-budget` (second part);
+  - the guard in the Open Publica rewrite and Jev screen (third part);
+  - the check inside `meeting_transcript_policy` before each meeting (fourth part).
+  - `jev-*` is priced in the dbt seed `llm_model_price` (the `jev-` prefix, from `prices.yaml`), and `llm_call_cost`
+    matches a model by its longest price prefix, so Jev calls are priced once `gold.llm_call_cost` is rebuilt.
+- **Next:**
+  - a `step` label on usage rows, so `LLM_BUDGET_USD_<STEP>` works in the launcher;
+  - rebuilding `gold.llm_call_cost` in the nightly run (it has had no rows since 2026-12-09);
   - the nightly crawl's per-step cost summary.

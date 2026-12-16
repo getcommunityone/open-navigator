@@ -1,0 +1,95 @@
+version: 2
+
+models:
+  - name: meeting_speaker_capacity
+    description: >
+      The capacity a speaker states in a meeting (#3390): resident, neighbor, business owner, nonprofit, advocacy group,
+      applicant, developer, parent, veteran or other. One row per (video_id, speaker_label, speaker_capacity), from the
+      transcript of the meeting's latest passed Pass 2 read, and only where the evidence turn is one meeting_reading_turn
+      serves. speaker_org_name is the organization the speaker represents (business owner, nonprofit, advocacy group
+      only). A named group that matches exactly one IRS-registered nonprofit in mdm_organization (normalized exact name)
+      is served as nonprofit with its master_org_id; otherwise it stays advocacy_group. No text, no trait of a private
+      person.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+      tags: ['marts', 'meetings', 'serving', 'meeting_reading']
+    constraints:
+      - type: primary_key
+        columns: [meeting_speaker_capacity_id]
+      - type: foreign_key
+        columns: [video_id, evidence_turn_id]
+        to: ref('meeting_reading_turn')
+        to_columns: [video_id, turn_id]
+      - type: foreign_key
+        columns: [master_org_id]
+        to: ref('mdm_organization')
+        to_columns: [master_org_id]
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [video_id, speaker_label, speaker_capacity]
+    columns:
+      - name: meeting_speaker_capacity_id
+        description: "Primary key: md5(video_id|speaker_label|speaker_capacity)."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [unique, not_null]
+      - name: video_id
+        description: "Source recording."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [not_null]
+      - name: speaker_label
+        description: "The transcript's speaker label (not a name)."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [not_null]
+      - name: speaker_capacity
+        description: "Only the allowed list, so no sensitive value can be served."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['resident', 'neighbor', 'business_owner', 'nonprofit', 'advocacy_group', 'applicant', 'developer', 'parent', 'veteran', 'other']
+      - name: speaker_org_name
+        description: "The organization the speaker represents, as heard; only for business_owner, nonprofit and advocacy_group, else null."
+        data_type: text
+      - name: master_org_id
+        description: "mdm_organization row when the group name matches exactly one IRS-registered nonprofit; else null."
+        data_type: text
+        tests:
+          - relationships:
+              to: ref('mdm_organization')
+              field: master_org_id
+      - name: evidence_turn_id
+        description: "The turn (T1, T2 ...) where the speaker states the capacity (FK with video_id to meeting_reading_turn)."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [not_null]
+      - name: rule
+        description: "The library rule that found the capacity."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [not_null]
+      - name: jurisdiction_id
+        description: "The government the recording is attached to (FK to jurisdictions); null when none."
+        data_type: text
+      - name: state_code
+        description: "2-letter state code of the meeting's government."
+        data_type: text
+      - name: state
+        description: "Full state name of the meeting's government."
+        data_type: text

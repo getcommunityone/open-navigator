@@ -14,6 +14,19 @@ export type DrillCaptionComment = Schemas['CaptionComment']
 export type DrillCaptionCommentsResponse = Schemas['CaptionCommentsResponse']
 export type DrillDisagreementMeeting = Schemas['DisagreementMeeting']
 export type DrillDisagreementMeetingsResponse = Schemas['DisagreementMeetingsResponse']
+// #1292: the Overview's record counts (agendas, jobs claims, sites, projects) open their lists too.
+export type DrillAgendaItem = Schemas['DataCenterAgendaItem']
+export type DrillJobClaim = Schemas['JobClaim']
+export type DrillSite = Schemas['DataCenterSite']
+export type DrillProject = Schemas['DataCenterProject']
+/** #1292: one quoted meeting passage behind the Overview's "meeting passages" count. */
+export type DrillPassage = Schemas['DataCenterMeetingMention']
+
+/** The Overview counts that open a list, by their `StoryStat` key (#1292). The meetings count waits: when readings are
+ *  known (#2077) its tile is the read meetings, which the per-meeting mention list does not count. */
+export type RecordDrillKind = 'passages' | 'agendas' | 'claims' | 'sites' | 'projects'
+export const RECORD_DRILL_KINDS: readonly RecordDrillKind[] = ['passages', 'agendas', 'claims', 'sites', 'projects']
+export const isRecordDrillKind = (k: string): k is RecordDrillKind => (RECORD_DRILL_KINDS as readonly string[]).includes(k)
 
 /** Which number was tapped. Each kind has exactly one endpoint whose total is that number. */
 export type DrillKind =
@@ -24,6 +37,8 @@ export type DrillKind =
   | { kind: 'comments'; filter: 'company'; company: string }
   /** #1330: the meetings where officials sided against the public. */
   | { kind: 'disagreement' }
+  /** #1292: an Overview count; its endpoint's `total` is the tile. */
+  | { kind: RecordDrillKind }
 
 export interface DrillScope {
   stateCode?: string
@@ -36,6 +51,20 @@ export type DrillPage =
   | { kind: 'votes'; total: number | null; totalDecisions: number | null; items: DrillVoteDecision[]; available: boolean }
   | { kind: 'comments'; total: number | null; items: DrillCaptionComment[]; available: boolean; note: string }
   | { kind: 'disagreement'; total: number | null; items: DrillDisagreementMeeting[]; available: boolean }
+  | { kind: 'agendas'; total: number | null; items: DrillAgendaItem[]; available: boolean }
+  | { kind: 'claims'; total: number | null; items: DrillJobClaim[]; available: boolean }
+  | { kind: 'sites'; total: number | null; items: DrillSite[]; available: boolean }
+  | { kind: 'projects'; total: number | null; items: DrillProject[]; available: boolean }
+  | { kind: 'passages'; total: number | null; items: DrillPassage[]; available: boolean }
+
+const RECORD_PATH: Record<RecordDrillKind, string> = {
+  // Ungrouped, its `total` is `counts.passages`: the same number the tile reads (#1292, #3939).
+  passages: '/data-centers/meeting-mentions',
+  agendas: '/data-centers/agenda-items',
+  claims: '/data-centers/job-claims',
+  sites: '/data-centers/sites',
+  projects: '/data-centers/projects',
+}
 
 export const DRILL_PAGE_SIZE = 25
 
@@ -51,9 +80,9 @@ export function drillKey(d: DrillKind, scope: DrillScope): (string | number)[] {
   const what =
     d.kind === 'comments'
       ? `comments:${d.filter}:${d.filter === 'company' ? d.company : ''}`
-      : d.kind === 'disagreement'
-        ? 'disagreement'
-        : `${d.kind}:${d.side}`
+      : 'side' in d
+        ? `${d.kind}:${d.side}`
+        : d.kind
   return ['story-drill', what, scope.stateCode ?? 'national', scope.city ?? '', scope.year ?? 2026]
 }
 
@@ -83,6 +112,14 @@ export async function fetchDrillPage(d: DrillKind, scope: DrillScope, offset: nu
         const res = await api.get<DrillDisagreementMeetingsResponse>('/data-centers/disagreement-meetings', { params: q })
         return { kind: 'disagreement', total: res.data.total ?? null, items: res.data.items ?? [], available: res.data.available !== false }
       }
+      if (isRecordDrillKind(d.kind)) {
+        // Sites are listed by state: the source has no city field, so the list is the state's, as the tile says (#1292).
+        const params = d.kind === 'sites' ? { ...q, city: undefined } : q
+        const res = await api.get<{ total?: number | null; items?: unknown[] }>(RECORD_PATH[d.kind], { params })
+        // A missing table answers with a null total and no rows: shown as "not loaded", never as 0.
+        return { kind: d.kind, total: res.data.total ?? null, items: res.data.items ?? [], available: res.data.total != null } as DrillPage
+      }
+      if (!('filter' in d)) throw new Error(`Unknown drill ${d.kind}`)
       const extra: Record<string, string> = { year: String(scope.year ?? 2026) }
       if (d.filter === 'ai') extra.ai = 'true'
       if (d.filter === 'company') extra.company = d.company

@@ -112,8 +112,49 @@ _SUMMARY_PRIMARY_FROM_COLS = """
                        primary_from_state_directory,
                        primary_from_wikidata,
                        primary_from_wikipedia,
+                       {census_cog},
                        primary_from_owner_lookup,
                        primary_from_override"""
+
+# #2919: summary marts built before the macro gained census_cog have no such column; the export then writes null
+# (unknown), never 0, until dbt rebuilds them.
+_CENSUS_COG_COL = "primary_from_census_cog"
+
+
+def _summary_primary_from_cols(cur, table: str) -> str:
+    """The primary-from columns for ``public.<table>``, with census_cog as NULL when the mart predates it."""
+    # The schema the cursor reads (``gold`` when ``public`` doesn't publish the marts, #2759).
+    has = _table_column_exists(cur, getattr(cur, "schema", "public"), table, _CENSUS_COG_COL)
+    return _SUMMARY_PRIMARY_FROM_COLS.format(
+        census_cog=_CENSUS_COG_COL if has else f"NULL::bigint AS {_CENSUS_COG_COL}"
+    )
+
+
+SPECIAL_DISTRICT_SUMMARY_SQL = """
+    SELECT COUNT(*)::bigint AS total,
+           COUNT(*) FILTER (WHERE NULLIF(TRIM(website_url), '') IS NOT NULL)::bigint AS with_website,
+           COUNT(*) FILTER (WHERE is_tracked)::bigint AS tracked
+    FROM public.special_districts
+"""
+
+
+def _special_district_summary(cur) -> dict[str, object] | None:
+    """#2919: the special districts row (``public.special_districts``, #2872): districts, with a website, tracked.
+
+    None when the relation is not published, so the page shows no row rather than zeros.
+    """
+    cur.execute("SELECT to_regclass('public.special_districts') IS NOT NULL AS ok")
+    row = cur.fetchone()
+    if not row or not row["ok"]:
+        return None
+    cur.execute(SPECIAL_DISTRICT_SUMMARY_SQL)
+    r = cur.fetchone()
+    return {
+        "entity": "special_district",
+        "total": int(r["total"]),
+        "with_website": int(r["with_website"]),
+        "tracked": int(r["tracked"]),
+    }
 
 _SUMMARY_YOUTUBE_COLS = """
                        with_youtube_channel,
@@ -305,7 +346,7 @@ def main() -> int:
                        jurisdictions_touching_league,
                        jurisdictions_touching_wikidata,
                        jurisdictions_touching_override,
-                       {_SUMMARY_PRIMARY_FROM_COLS}{summary_youtube_sql},
+                       {_summary_primary_from_cols(cur, 'dq_jurisdiction_mapping_summary')}{summary_youtube_sql},
                        summary_generated_at::text AS summary_generated_at
                 FROM public.dq_jurisdiction_mapping_summary
                 ORDER BY jurisdiction_type
@@ -315,6 +356,7 @@ def main() -> int:
                 {k: _jsonify_value(v) for k, v in dict(r).items()}
                 for r in cur.fetchall()
             ]
+            special_district = _special_district_summary(cur)
 
             cur.execute(
                 f"""
@@ -336,7 +378,7 @@ def main() -> int:
                        jurisdictions_touching_league,
                        jurisdictions_touching_wikidata,
                        jurisdictions_touching_override,
-                       {_SUMMARY_PRIMARY_FROM_COLS}{summary_youtube_sql},
+                       {_summary_primary_from_cols(cur, 'dq_jurisdiction_mapping_summary_municipality_places')}{summary_youtube_sql},
                        summary_generated_at::text AS summary_generated_at
                 FROM public.dq_jurisdiction_mapping_summary_municipality_places
                 ORDER BY
@@ -375,7 +417,7 @@ def main() -> int:
                        jurisdictions_touching_league,
                        jurisdictions_touching_wikidata,
                        jurisdictions_touching_override,
-                       {_SUMMARY_PRIMARY_FROM_COLS}{summary_youtube_sql},
+                       {_summary_primary_from_cols(cur, 'dq_jurisdiction_mapping_summary_by_acs_population_tier')}{summary_youtube_sql},
                        summary_generated_at::text AS summary_generated_at
                 FROM public.dq_jurisdiction_mapping_summary_by_acs_population_tier
                 ORDER BY
@@ -416,7 +458,7 @@ def main() -> int:
                        jurisdictions_touching_league,
                        jurisdictions_touching_wikidata,
                        jurisdictions_touching_override,
-                       {_SUMMARY_PRIMARY_FROM_COLS}{summary_youtube_sql},
+                       {_summary_primary_from_cols(cur, 'dq_jurisdiction_mapping_summary_by_acs_income_level')}{summary_youtube_sql},
                        summary_generated_at::text AS summary_generated_at
                 FROM public.dq_jurisdiction_mapping_summary_by_acs_income_level
                 ORDER BY
@@ -782,6 +824,7 @@ def main() -> int:
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "database_host": url.split("@")[-1] if "@" in url else url,
         "summary_by_type": summary_by_type,
+        "special_district": special_district,
         "summary_municipality_by_place_kind": summary_municipality_by_place_kind,
         "summary_by_acs_population_tier": summary_by_acs_population_tier,
         "summary_by_acs_income_level": summary_by_acs_income_level,
@@ -796,6 +839,7 @@ def main() -> int:
             "league": "State municipal league city directories (League of Cities cache)",
             "wikidata": "Wikidata P856 official website from bronze_jurisdictions_{municipalities,counties}_wikidata",
             "wikipedia": "English Wikipedia infobox website, matched on the GNIS id (#2758)",
+            "census_cog": "Census list: the Census Bureau's 2022 Government Units list (Census of Governments, #2872)",
             "owner_lookup": "Owner-run, checked website lookup (#2766)",
             "override": "Curated seed jurisdiction_website_url_overrides",
         },

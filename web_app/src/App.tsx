@@ -57,6 +57,8 @@ import MeetingChat from './pages/MeetingChat'
 import JurisdictionsSearch from './pages/JurisdictionsSearch'
 import PolicyMap from './pages/PolicyMap'
 import DecisionsMapPage from './pages/DecisionsMapPage'
+import WhoGovernsPage from './pages/WhoGovernsPage'
+import DecisionStancePage from './pages/DecisionStancePage'
 import CensusDrilldownMapPage from './pages/CensusDrilldownMapPage'
 import DataExplorerLayout from './components/DataExplorerLayout'
 import AdminLayout from './components/AdminLayout'
@@ -64,12 +66,14 @@ import DataExplorerScorecardPage from './pages/DataExplorerScorecardPage'
 import LazyRouteBoundary from './components/LazyRouteBoundary'
 import { loadDataStory, loadTopicStory, loadedStoryPage } from './utils/storyRoutePreload'
 import BillDetail from './pages/BillDetail'
+import OrdinanceDetail from './pages/OrdinanceDetail'
 import GrantDetail from './pages/GrantDetail'
 import DecisionDetail from './pages/DecisionDetail'
 import MeetingDetail from './pages/MeetingDetail'
 import OpenPublicaMeeting from './pages/OpenPublicaMeeting'
 import MeetingByVideo from './pages/MeetingByVideo'
 import BodyDetail from './pages/BodyDetail'
+import CommunitySite from './pages/CommunitySite'
 import MeetingDocuments from './pages/MeetingDocuments'
 import ThisWeek from './pages/ThisWeek'
 import Unsubscribe from './pages/Unsubscribe'
@@ -82,7 +86,7 @@ import { recordLocation } from './lib/pageClose'
 import { STORIES } from './utils/dataStory'
 import { useTopicStories } from './hooks/useTopicStories'
 import { useDocumentTitle } from './utils/useDocumentTitle'
-import { stateName, storyPageTitle } from './utils/routeMeta'
+import { cityLabel, stateName, storyPageTitle } from './utils/routeMeta'
 import RouteMetaSync from './components/RouteMetaSync'
 import { BoxFlightProvider } from './components/stance/BoxFlightProvider'
 
@@ -218,7 +222,7 @@ function StoryRoute() {
   const reg = STORIES[storyId]
   const topic = reg ? reg.topic : stories[storyId]?.title
   // The same title the server sends in the page's HTML (#1430): "Gun control in Alabama — Data story".
-  useDocumentTitle(topic ? storyPageTitle(topic, stateName(params.get('state'))) : 'Data story')
+  useDocumentTitle(topic ? storyPageTitle(topic, cityLabel(params.get('city'), params.get('state')) ?? stateName(params.get('state'))) : 'Data story')
   const ready = loadedStoryPage()
   // #2216: the path form is canonical. ?state=XX (an old link, or the header's place pick) moves into the path, and a path
   // segment that isn't a state is dropped, in place (replace), keeping the navigation's state so a pick still remounts.
@@ -259,6 +263,10 @@ function App() {
         <Route path="heatmap" element={<Heatmap />} />
         <Route path="policy-map" element={<PolicyMap />} />
         <Route path="decisions-map" element={<DecisionsMapPage />} />
+        {/* Does the city, the town or the county govern an address (#244)? */}
+        <Route path="who-governs" element={<WhoGovernsPage />} />
+        {/* Public comment by decision as diverging bars, net support first (#854). */}
+        <Route path="decision-stance" element={<DecisionStancePage />} />
         <Route path="policy-questions" element={<PolicyQuestionsPage />} />
         <Route path="policy-question/:questionId" element={<PolicyQuestionPage />} />
         <Route path="browse-topics" element={<BrowseTopics />} />
@@ -358,6 +366,7 @@ function App() {
           <Route path="news-refresh" element={<NewsRefreshAdminPage />} />
         </Route>
         <Route path="bill/:billId" element={<BillDetail />} />
+        <Route path="ordinances/:ordinanceUid" element={<OrdinanceDetail />} />
         <Route path="grants/:id" element={<GrantDetail />} />
         <Route path="efile990" element={<Efile990Viewer />} />
         <Route path="efile990/:objectId" element={<Efile990Viewer />} />
@@ -368,6 +377,7 @@ function App() {
         {/* A recording with no analyzed meeting: video on top, whatever summary we hold below (#3069). */}
         <Route path="meetings/video/:videoId" element={<MeetingByVideo />} />
         <Route path="bodies/:bodyId" element={<BodyDetail />} />
+        <Route path="community/:jurisdictionId" element={<CommunitySite />} />
         <Route path="jurisdiction/:jurisdictionId/meetings" element={<MeetingDocuments />} />
         {/* Weekly edition, "This week in <place>" (#3514): latest, a given week, or the header's saved place. */}
         <Route path="this-week" element={<ThisWeek />} />

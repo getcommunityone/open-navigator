@@ -381,6 +381,14 @@ export default function QuoteCard({
             <span className="qcard-mmq-speaker" data-lead={leadLabel ? '' : 'none'}>
               {leadLabel ? `${leadLabel}:` : 'Speaker not named in the record:'}
             </span>{' '}
+            {/* #2457: the recorded side, in words, beside the speaker, so the reason line below has its chip here too. */}
+            {side && (
+              <>
+                <span className="qcard-side qcard-mmq-side" data-side={side} style={positionChipColors(side)}>
+                  {POSITION_CHIP_LABEL[side]}
+                </span>{' '}
+              </>
+            )}
             {highlightSnippet(quote)}
           </blockquote>
         )}

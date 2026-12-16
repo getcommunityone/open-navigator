@@ -35,8 +35,10 @@
 -- CTE for base nonprofits data.
 -- Reads int_nonprofits_unified — the reproducible dbt builder of the former
 -- phantom bronze_organizations_nonprofits table (IRS base LEFT JOIN NCCS on EIN).
+-- Only the columns used below: this CTE and census_validated_nonprofits are each stored on disk (#3827).
 WITH base_nonprofits AS (
-    SELECT * FROM {{ ref('int_nonprofits_unified') }}
+    SELECT state_code, city, census_county_name, irs_revenue_amt, irs_asset_amt
+    FROM {{ ref('int_nonprofits_unified') }}
 ),
 
 -- Authoritative Census Gazetteer county reference, used to scrub NCCS
@@ -240,30 +242,41 @@ leader_official_stats AS (
     GROUP BY state_code, jurisdiction
 ),
 
-leader_board_stats AS (
+-- Distinct leaders per city, per state and nationally from ONE sort of the 34-million-row bridge (#3827, #3647).
+-- Three COUNT(DISTINCT)s meant three sorts of about 2 GB each, and Postgres keeps every sort's temporary files until the
+-- statement ends, which went over temp_file_limit. Instead each person's rows are put in (person, state, city) order
+-- and the first one nationally, in each state and in each city is marked. All three windows share that order.
+leader_place_stats AS MATERIALIZED (
     SELECT
         state_code,
         city_norm,
-        COUNT(DISTINCT officer_person_uid) as board_count
-    FROM {{ ref('mdm_bridge_person_organization') }}
-    WHERE state_code IS NOT NULL
-      AND (is_officer OR is_director_trustee OR is_key_employee OR is_institutional_trustee)
+        COUNT(*) FILTER (WHERE nth_in_city = 1)     AS city_count,
+        COUNT(*) FILTER (WHERE nth_in_state = 1)    AS state_part,     -- sums to the state's distinct leaders
+        COUNT(*) FILTER (WHERE nth_nationally = 1)  AS national_part   -- sums to the nation's distinct leaders
+    FROM (
+        SELECT
+            state_code,
+            city_norm,
+            ROW_NUMBER() OVER (PARTITION BY officer_person_uid, state_code, city_norm) AS nth_in_city,
+            ROW_NUMBER() OVER (PARTITION BY officer_person_uid, state_code ORDER BY city_norm) AS nth_in_state,
+            ROW_NUMBER() OVER (PARTITION BY officer_person_uid ORDER BY state_code, city_norm) AS nth_nationally
+        FROM {{ ref('mdm_bridge_person_organization') }}
+        WHERE officer_person_uid IS NOT NULL
+          AND (is_officer OR is_director_trustee OR is_key_employee OR is_institutional_trustee)
+    ) AS leader_row
     GROUP BY state_code, city_norm
 ),
 
--- One scan of the bridge for the state rows (#291), instead of a correlated
--- COUNT(DISTINCT) per state or a SUM of per-city distinct counts.
--- MATERIALIZED (#3647): this CTE is used once, inside the correlated
--- subquery in state_stats, so Postgres would inline it and push the
--- state_code filter in, re-scanning the 13 GB bridge once per state.
--- MATERIALIZED computes it once and the subquery reads the small result.
-leader_board_state_stats AS MATERIALIZED (
-    SELECT
-        state_code,
-        COUNT(DISTINCT officer_person_uid) as board_count
-    FROM {{ ref('mdm_bridge_person_organization') }}
+leader_board_stats AS (
+    SELECT state_code, city_norm, city_count AS board_count
+    FROM leader_place_stats
     WHERE state_code IS NOT NULL
-      AND (is_officer OR is_director_trustee OR is_key_employee OR is_institutional_trustee)
+),
+
+leader_board_state_stats AS (
+    SELECT state_code, SUM(state_part) AS board_count
+    FROM leader_place_stats
+    WHERE state_code IS NOT NULL
     GROUP BY state_code
 ),
 
@@ -731,8 +744,7 @@ national_stats AS (
         -- are not yet resolved into mdm_person. It can exceed persons_count.
         -- The state rows drop bridge rows with no state_code and an org that moved
         -- states can appear in two, so the state rows need not sum to this figure.
-        COALESCE((SELECT COUNT(DISTINCT officer_person_uid) FROM {{ ref('mdm_bridge_person_organization') }}
-                  WHERE is_officer OR is_director_trustee OR is_key_employee OR is_institutional_trustee), 0)::INTEGER as nonprofit_leaders_count,
+        COALESCE((SELECT SUM(national_part) FROM leader_place_stats), 0)::INTEGER as nonprofit_leaders_count,
         COALESCE((SELECT SUM(decisions_count) FROM decision_stats), 0)::INTEGER as decisions_count,
         (SELECT SUM(total_revenue) FROM nonprofit_stats) as total_revenue,
         (SELECT SUM(total_assets) FROM nonprofit_stats) as total_assets,

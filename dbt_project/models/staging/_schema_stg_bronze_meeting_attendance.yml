@@ -1,0 +1,28 @@
+version: 2
+
+models:
+  - name: stg_bronze_meeting_attendance
+    description: >
+      Attendance read from meeting minutes and transcripts (#2482), typed from bronze.bronze_meeting_attendance.
+      One row per (meeting_id, member_name_key).
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [meeting_id, member_name_key]
+    columns:
+      - name: meeting_id
+        data_tests: [not_null]
+      - name: member_name_key
+        data_tests: [not_null]
+      - name: member_name
+        data_tests: [not_null]
+      - name: title
+        data_tests: [not_null]
+      - name: source
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['minutes', 'transcript']
+      - name: char_offset
+        data_tests: [not_null]

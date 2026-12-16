@@ -24,6 +24,8 @@
          lower-case "i", lookalike letters, "my name is" before a lower-case word) or the re-check fails. An official's
          turn may also hold the meeting's roster and heard official names. The raw turn text is not in this model (it
          stays in bronze).
+    speaker_meeting_label (#3396) is the meeting-wide label (S1, S2 ...) the text-cue stitch gave the slice-local
+    speaker_label, by names heard and roles only (never voice); null without a speaker map. speaker_label stays for audit.
     speaker_role is the role Pass 2 gave the speaker (official, staff, public, or unknown for anything else). No trait is
     inferred.
 
@@ -50,6 +52,7 @@ turn as (
         t.start_seconds,
         lead(t.start_seconds) over (partition by t.video_id order by t.turn_no) as next_start,
         coalesce(nullif(trim(t.speaker_label), ''), '?')                        as speaker_label,
+        t.speaker_meeting_label,
         {{ mr_turn_role('t.role') }}                                            as speaker_role,
         nullif(trim(t.speaker_name), '')                                        as heard_name,
         t.turn_text,
@@ -224,6 +227,7 @@ select
     f.start_seconds::integer                                               as start_seconds,
     f.next_start::integer                                                  as end_seconds,
     f.speaker_label::text                                                  as speaker_label,
+    f.speaker_meeting_label::text                                          as speaker_meeting_label,
     (case when f.speaker_role in ('official', 'staff', 'public') then f.speaker_role else 'unknown' end)::text
                                                                            as speaker_role,
     coalesce(f.roster_name, f.first_last)::text                            as speaker_display,

@@ -104,6 +104,10 @@ Laboratory's [USA Structures](https://www.arcgis.com/home/item.html?id=0ec8512ad
   - The non-residential building the point falls inside (`contains_point`).
   - Otherwise, the nearest non-residential building of at least 20,000 sq ft within 100 m (`nearest_large`).
   - Otherwise none, and the site keeps its point. A guessed outline would be worse than a point.
+- **Other point sets (#2564):** `python -m ingestion.structures.near_points --points <set>` is the general form: the
+  same query and building table for any point set it names (`data_center_site`, `hospital`). Each set has its own
+  candidate table (`bronze.bronze_hospital_structure_candidate` for HIFLD hospitals, keyed by `hifld_hospital_id`).
+  Hospital points come from `staging.stg_hifld__location`. The loader keeps every candidate; the mart picks.
 - **Why no data center class:** USA Structures files data centers under Industrial ("High Technology" or "Light") or
   Commercial. So the match uses the site's position, not the building's class.
 - **Where it shows:** the satellite view of a single site draws the outline (#2663, below).

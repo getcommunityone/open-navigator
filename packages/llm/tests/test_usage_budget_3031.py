@@ -299,3 +299,57 @@ def test_cli_soft_exits_zero_when_over_budget(tmp_path: Path) -> None:
         ["--model", "claude-haiku-5-5", "--log-dir", str(tmp_path), "--soft"]
     )
     assert rc == 0
+
+
+# --- budget_summary: the batch-jobs page's budget panel (#3031, part 2) ---
+
+
+def test_budget_summary_defaults_block_paid_jobs() -> None:
+    s = budget.budget_summary([], NO_PRICES, now=NOW)
+    assert s["month"] == "2026-12" and s["day"] == "2026-12-15"
+    assert s["daily_limit_usd"] == 0
+    assert s["daily_spent_usd"] == 0
+    assert s["paid_jobs_blocked"] is True
+    assert s["total"]["model"] == "total" and s["total"]["limit_usd"] == 200
+    assert {line["model"] for line in s["lines"]} >= {"claude-haiku-5-5", "jev-"}
+    assert all(line["model"] != "total" for line in s["lines"])
+
+
+def test_budget_summary_counts_today_and_month(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LLM_DAILY_BUDGET_USD", "5")
+    rows = [
+        _row("claude-haiku-5-5", 1.5),
+        _row("claude-haiku-5-5", 2.0, day="2026-12-01"),
+        _row("jev-1.14.0", None),
+        _row("claude-haiku-5-5", 9.0, day="2026-11-30"),  # last month: not counted
+    ]
+    s = budget.budget_summary(rows, NO_PRICES, now=NOW)
+    assert s["daily_spent_usd"] == 1.5
+    assert s["paid_jobs_blocked"] is False
+    haiku = next(line for line in s["lines"] if line["model"] == "claude-haiku-5-5")
+    assert haiku["spent_usd"] == 3.5 and haiku["limit_usd"] == 45 and haiku["call_count"] == 2
+    jev = next(line for line in s["lines"] if line["model"] == "jev-")
+    assert jev["unpriced_call_count"] == 1
+    assert s["total"]["spent_usd"] == 3.5
+
+
+def test_budget_summary_blocks_when_today_reaches_the_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LLM_DAILY_BUDGET_USD", "1")
+    s = budget.budget_summary([_row("claude-haiku-5-5", 1.0)], NO_PRICES, now=NOW)
+    assert s["paid_jobs_blocked"] is True
+
+
+def test_budget_summary_blocks_when_the_month_is_spent(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Review of #3849: a spent month must show as blocked even with daily room left.
+    monkeypatch.setenv("LLM_DAILY_BUDGET_USD", "10")
+    s = budget.budget_summary([_row("claude-haiku-5-5", 210.0, day="2026-12-02")], NO_PRICES, now=NOW)
+    assert s["daily_spent_usd"] == 0
+    assert s["paid_jobs_blocked"] is True
+    assert "monthly" in s["blocked_by"] and "monthly claude-haiku-5-5" in s["blocked_by"]
+
+
+def test_budget_summary_one_model_over_its_limit_names_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LLM_DAILY_BUDGET_USD", "10")
+    s = budget.budget_summary([_row("claude-sonnet-5-5", 25.0, day="2026-12-02")], NO_PRICES, now=NOW)
+    assert s["paid_jobs_blocked"] is False
+    assert s["blocked_by"] == ["monthly claude-sonnet-5-5"]

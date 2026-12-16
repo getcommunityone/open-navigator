@@ -3,6 +3,8 @@
 # authentication (Entra ID) sends anyone else to the sign-in page, the Entra app admits only users assigned to it (the
 # owner), and the auth config's allowed identities name the owner's object id as well.
 #
+# The app stays off the internet until the owner also sets `agilenav_public`, after checking that the sign-in is attached.
+#
 # Nothing here is created until the owner sets `agilenav_image` (for example "agile-navigator:2026-12-15"), so merging
 # this file changes nothing in Azure and a plan shows no change. Before setting it, the owner pushes the image to the
 # registry and puts two secrets in Key Vault (steps in web_docs/docs/development/azure-services.md):
@@ -114,7 +116,9 @@ resource "azurerm_container_app" "agilenav" {
   }
 
   ingress {
-    external_enabled = true
+    # Off the internet until the sign-in below exists: the auth config can only be made after the app, so an app that
+    # started public would be open to anyone in between, and would stay open if that step failed.
+    external_enabled = var.agilenav_public
     target_port      = local.agilenav_port
     transport        = "auto"
 

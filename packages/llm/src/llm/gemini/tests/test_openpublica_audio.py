@@ -11,18 +11,25 @@ from unittest.mock import DEFAULT, Mock
 import httpx
 import pytest
 from llm.gemini import audio_extract as ae
+from llm.gemini import keys
 from llm.gemini import openpublica_audio as op
 
 
 @pytest.fixture(autouse=True)
-def _keys_present(monkeypatch):
-    """A batch stops before any meeting when its key is not set (#3412); these tests fake the API, not the key."""
+def _keys_present(tmp_path, monkeypatch):
+    """Give each fake Gemini session its own quota state and usage logs."""
+    monkeypatch.setenv(keys.STATE_FILE_ENV, str(tmp_path / "key_state.json"))
+    monkeypatch.setenv("LLM_USAGE_LOG_DIR", str(tmp_path / "usage"))
+    keys.reset_for_tests()
     monkeypatch.setattr(ae, "_api_keys", lambda: [("GEMINI_API_KEY_1", "k"), ("GEMINI_API_KEY_8", "k")])
     # a key tagged free bills nothing, so the cap tests below need the keys untagged whatever a loaded .env says
     for n in (1, 8):
         monkeypatch.delenv(f"GEMINI_KEY_TIER_{n}", raising=False)
     # the 20 GB free-disk guard (#3552) is tested on its own; a small CI disk must not fail these downloads
     monkeypatch.setattr(op, "free_bytes", lambda path: 10**12)
+    yield
+    keys.reset_for_tests()
+
 
 FIXTURE = Path(__file__).parent / "fixtures" / "tone-3s.mp3"
 HAS_FFMPEG = bool(shutil.which("ffmpeg") and shutil.which("ffprobe"))
@@ -362,6 +369,12 @@ def test_an_openpublica_meeting_is_sent_as_uploaded_audio_slices_and_cleaned_up(
     assert first["input"][1]["text"] == ae.transcribe_prompt(
         "Pelham", "AL", "2026-02-16", [], 1800
     )  # the same prompt
+    # the second slice's prompt lists the speakers the first one heard, as text (#3396)
+    assert fake.posts[1]["input"][1]["text"] == ae.transcribe_prompt(
+        "Pelham", "AL", "2026-02-16", [], 1800,
+        earlier=['s1:S1 | official | - | last said: "Call to order."'],
+    )
+    assert ns.result["transcribe_prompt_version"] == ae.TRANSCRIBE_PROMPT_VERSION
     assert first["generation_config"][
         "max_output_tokens"
     ] == ae.slice_max_output_tokens(1800)
@@ -370,6 +383,7 @@ def test_an_openpublica_meeting_is_sent_as_uploaded_audio_slices_and_cleaned_up(
     )  # every upload deleted
     assert not (cache / "_audio").exists()  # and the local audio
     assert ns.result["complete"] and ns.result["media_url"] == MEDIA
+    assert ns.result["diarization_route"] == "archive_audio"  # #3119
     assert ns.result["cost_usd"] == pytest.approx(
         2 * ae.gemini_usage_cost(fake.poll({"id": "x"}, "", None)["usage"]), abs=1e-4
     )
@@ -537,6 +551,7 @@ def test_youtube_slices_are_sent_exactly_as_before(tmp_path, monkeypatch):
         }
     ]
     assert "media_url" not in ns.result
+    assert ns.result["diarization_route"] == "youtube_url"  # #3119
     # and its worst case still uses the video rate
     assert ae.slice_worst_usd(1800, 32768) == ae.slice_worst_usd(
         1800, 32768, tokens_per_second=ae.VIDEO_TOKENS_PER_SECOND
@@ -744,6 +759,7 @@ def test_meeting_entry_follows_the_contract():
         "state": "AL",
         "date": "2026-02-16",
         "minutes": 50,
+        "minutes_known": True,
         "fallback_url": "https://pelhamal.api.civicclerk.com/v1/EventsMedia/3397",
     }
     assert op.meeting_entry({**row, "video_url": None, "source_url": None}) is None

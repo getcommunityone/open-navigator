@@ -124,8 +124,43 @@ schema:
     name: is_government
     logicalType: boolean
     physicalType: boolean
-    description: 'True when the Census FUNCSTAT is A (active government) or B/C (consolidated). False for census-designated places and statistical county subdivisions (FUNCSTAT S and others), which have no government and so no website. Website coverage counts only rows where this is true (#2577). Also true for a merged city-county''s balance place (Nashville, Louisville, Indianapolis), the record people search for that government (#2777), for every state, and for reviewed governments Census doesn''t mark active (seed jurisdiction_government_override: the District of Columbia, #2763).'
+    description: 'True when the Census FUNCSTAT is A (active government) or B/C (consolidated). False for census-designated places and statistical county subdivisions (FUNCSTAT S and others), which have no government and so no website. Website coverage counts only rows where this is true (#2577). Also true for a merged city-county''s balance place (Nashville, Louisville, Indianapolis), the record people search for that government (#2777), for every state, for reviewed governments Census doesn''t mark active (seed jurisdiction_government_override: the District of Columbia, #2763), and for independent school districts (#3073). School districts are classified against the Census of Governments 2022 (stg_census__government_unit): independent school districts (sheet = ''school_district'') are true, while dependent school systems run by a county, city, township or state (sheet = ''dependent_school_district'') and fictitious TIGER areas (FUNCSTAT F) are false.'
     required: true
+    quality:
+    - type: library
+      metric: nullValues
+      mustBe: 0
+      dimension: completeness
+      severity: error
+  - id: funcstat
+    name: funcstat
+    logicalType: string
+    physicalType: varchar(1)
+    description: 'Census TIGER functional status (#3911), from int_jurisdictions: A active government, B/C consolidated, S statistical, I inactive, F fictitious, E and others as Census defines them. Null where the source has none. The hosted community site rule (#2754) leaves out places with I or F.'
+    quality:
+    - type: library
+      metric: invalidValues
+      arguments:
+        validValues:
+        - A
+        - B
+        - C
+        - E
+        - F
+        - G
+        - I
+        - M
+        - N
+        - S
+        - T
+      mustBe: 0
+      dimension: conformity
+      severity: warning
+  - id: lsad
+    name: lsad
+    logicalType: string
+    physicalType: varchar(5)
+    description: Census Legal/Statistical Area Description code (#3911), from int_jurisdictions (places only today; null elsewhere).
   - id: governing_jurisdiction_id
     name: governing_jurisdiction_id
     logicalType: string
@@ -138,7 +173,7 @@ schema:
     name: governing_basis
     logicalType: string
     physicalType: text
-    description: 'How governing_jurisdiction_id was chosen: town_or_township, county, or consolidated_city (a merged city-county county pointing to its city record, #2777). Null when it is null.'
+    description: 'How governing_jurisdiction_id was chosen: town_or_township, county, consolidated_city (a merged city-county county pointing to its city record, #2777), or same_area_city (a county with no government pointing to the city or town with the same area, #2763). ''none'' marks a county with no government and no same-area city, governed by its towns and the state (governing_jurisdiction_id null). Otherwise null when governing_jurisdiction_id is null.'
     quality:
     - type: library
       metric: invalidValues
@@ -147,6 +182,8 @@ schema:
         - town_or_township
         - county
         - consolidated_city
+        - same_area_city
+        - none
       mustBe: 0
       dimension: conformity
       severity: error

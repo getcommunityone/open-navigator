@@ -39,6 +39,7 @@ const counts = (o: Partial<ReadCounts> = {}): ReadCounts => ({
   votes_failed: 0,
   votes_split: 0,
   votes_unanimous: 0,
+  includes_openpublica: false,
   ...o,
 })
 const area = (id: string, o: Partial<ReadArea> = {}): ReadArea => ({ area_id: id, name: null, governments: [], quotes: [], votes: [], divergence_quotes: [], ...counts(), ...o })

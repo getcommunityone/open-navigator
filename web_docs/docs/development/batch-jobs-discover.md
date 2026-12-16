@@ -47,6 +47,52 @@ alphabet.
 `counties,municipalities`). `--recheck-after-days 0` turns the cooldown off and searches every jurisdiction still
 missing a channel.
 
+### Places with no government are left out (#3905)
+
+`funcstat` `S` (census designated places and other statistical areas), `I` (inactive) and `N` (nonfunctioning) are never
+queued. They have no council and no meetings. On 2026-12-15 that was 9,750 of the 25,461 cities not searched yet, and
+all 163 places queued as cities in Hawaii.
+
+## A search hit is checked before it is saved (#3905)
+
+When a place's own website gives no channel, Discover searches YouTube. Until 2026-12-15 it saved the first hit, whatever
+it was: Jake Paul for Santa Claus, Georgia, and Matt Walsh for Shiloh. Now `choose_searched_channel` takes the hits in
+order and keeps the first that passes:
+
+1. A channel the place's own website links or embeds is kept.
+2. Its title or handle must not name another government.
+3. Its title or handle must name this place as a government ("City of Sky Valley", "CityOfStatham"), and the title, handle
+   or description must name the state or give the place's website. The whole name must match, so "City of Richmond" is not
+   Richmond Hill. The full pattern-match gate is enough too.
+4. A school district, sheriff, library, church or newsroom with the place's name is refused: it isn't the governing body.
+
+A two-letter state code counts only after a comma, in brackets, or in capitals in the title, so "in", "or" and "me" are
+not read as Indiana, Oregon and Maine.
+
+Refused hits are written with their reason to the `rejected_candidates` column of the state's CSV and are never loaded. A
+real channel with a vague title can be refused, so that column is where to look for missed ones. It is a check on new
+finds, not a list of old channels to delete: many good older channels have titles that name nothing.
+
+Tests: `packages/scrapers/tests/test_searched_channel_gate_3905.py`.
+
+## When a run needs a person (#710)
+
+At the end of a Discover run, and again the moment the first operator block happens, the run writes
+`data/cache/batch_jobs/ACTION_REQUIRED.md` and a copy named
+`discover_action_required_<stamp>.md` in the same folder. One log line points at the stable file:
+ERROR when something needs a person, WARNING when it does not.
+
+**Action required** lists only blocks a person has to fix, each with what to do next:
+
+- `quotaExceeded` — the YouTube Data API quota is spent. Wait until midnight Pacific, then re-run. Places whose search was skipped are not marked checked.
+- `missing_api_key` — `YOUTUBE_API_KEY` is unset.
+- `vpn_wait_exhausted` — the VPN wait ended before the tunnel came back.
+- `uploads_403` — the uploads list came back forbidden, so those channels were not cataloged.
+
+Homepage timeouts and channels the checks refused (the pattern and search gates, and a Jev refusal) are counted under **Other rejects**. They do not go in Action required. The files are a run log, not served data.
+
+Tests: `packages/scrapers/tests/test_discover_action_log_710.py`.
+
 ## Why it used to run for hours (#1591)
 
 The has-a-channel filter matched `jurisdiction_id LIKE 'county_%'`. Jurisdiction ids are now

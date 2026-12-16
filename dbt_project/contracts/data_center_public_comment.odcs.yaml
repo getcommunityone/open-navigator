@@ -114,7 +114,7 @@ schema:
     name: stance_bucket
     logicalType: string
     physicalType: text
-    description: for / against / question / neutral; null when the stance is unknown (never counted as neutral).
+    description: 'The side on data centers: for / against / question / neutral. Not the side on the agenda item. On an item that restricts data centers (a moratorium, a conditional use permit, a regulation, a restriction or a setback), for or against is kept only when the speaker''s own quote says that side about a data center; otherwise null. Null means the side is unknown and is never counted as neutral (#3748).'
     quality:
     - type: library
       metric: invalidValues

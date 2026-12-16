@@ -450,7 +450,7 @@ def test_discover_defaults_recheck_60_days_and_loads_5_videos_from_30_days(monke
     seen: list[list[str]] = []
     csv_path = tmp_path / "c.csv"
     csv_path.write_text("jurisdiction_id\n")
-    monkeypatch.setattr(lmc.subprocess, "run", lambda argv, cwd=None: seen.append(argv) or type("R", (), {"returncode": 0})())
+    monkeypatch.setattr(lmc.subprocess, "run", lambda argv, cwd=None, check=False: seen.append(argv) or type("R", (), {"returncode": 0})())
     assert lmc.load_candidates_for_state(csv_path, "AL", python="py") == 0
     argv = seen[0]
     assert argv[argv.index("--max-videos") + 1] == "5"

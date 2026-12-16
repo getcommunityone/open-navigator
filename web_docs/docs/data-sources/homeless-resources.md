@@ -120,7 +120,7 @@ or to ask at the main entrance or information desk when there is none.
 
 Hospitals aren't in this table yet. A building's own floor maps are a follow-up (#2581).
 
-## Faith-based providers (#2319)
+## Faith-based providers (#2319, #3712)
 
 Churches and other faith-based organizations run many shelters, food pantries, clinics and recovery programs. They are
 listed like any other provider, and the site and the `find_help` MCP tool show a neutral label next to the name:
@@ -131,25 +131,58 @@ Three columns on `homeless_resource` carry it:
 
 | Column | Meaning |
 |---|---|
-| `is_faith_based` | `true` when a rule matches the organization's name; `null` when unknown. Never `false`: a name that matches nothing tells us nothing. |
-| `faith_affiliation` | The named network the name matched (Catholic Charities, The Salvation Army, Society of St. Vincent de Paul, Jewish Family Services ...); `null` when none is named. |
-| `faith_basis` | How we know. Today always `name_match`. `source_category`, `irs_church_or_religious` and `owner_reviewed` are reserved for a source's own category, the IRS church or religious code, and a reviewed list. |
+| `is_faith_based` | `true` when any of the three bases below matches the organization; `null` when unknown. Never `false`: an unmatched listing tells us nothing. |
+| `faith_affiliation` | The named network the name matched (Catholic Charities, The Salvation Army, Society of St. Vincent de Paul, Jewish Family Services ...); `null` when none is named. Preserved even when a stronger basis sets `faith_basis`. |
+| `faith_basis` | How we know, in precedence order: `source_category`, `irs_church_or_religious`, or `name_match` (`owner_reviewed` is reserved for a reviewed list). Null when `is_faith_based` is null. |
 
-The rules are the seed `faith_based_org_rule` (macro `faith_based_flag`), one row per rule:
+### Precedence order
 
-- **network**: a named network, which sets the affiliation (`\mcatholic charities\M`).
-- **word**: an unambiguous word (church, parish, ministries, synagogue, mosque or masjid, Catholic, diocese,
-  gospel), with no affiliation.
-- **exclude**: cut out of the name before matching, to drop false positives: a street ("Church St", "Church Road"),
-  a place ("Falls Church", "Churchill County"), and "parish" in Louisiana, where a parish is a county.
+When more than one signal matches an organization, macro `faith_based_flag` records the strongest basis in this order:
 
-Ambiguous words such as "mission", "temple", "grace" or "faith" are not rules: "Mission St" and "Mission Viejo" are
-places, so a name like that stays `null` until it is reviewed. The dbt test
-`tests/assert_faith_based_org_rule_cases.sql` checks known positives and known false positives; add a case there with
-every new rule.
+1. **`source_category`** — the source directory's own category or taxonomy (`listing_type` for HomelessShelterDirectory,
+   `location_setting` for HRSA, `taxonomy_term_ids` for HSDS/Feed America) names a faith-based or religious category
+   (faith-based, church, religious, ministry, synagogue, mosque/masjid). None of the five currently loaded directories
+   populate a faith-specific category yet (0 rows on 15 Dec 2026), so this activates automatically as soon as an HSDS or
+   211 feed includes one.
+2. **`irs_church_or_religious`** — the organization matches a record in the IRS Exempt Organizations Business Master
+   File (`bronze_organizations_nonprofits_irs`) with foundation code `10` (church) or NTEE major group `X`
+   (religion-related). To avoid cross-city collisions on generic names, a match requires the same `state_code`, the same
+   trimmed case-insensitive organization name, and either the same city or the same 5-digit ZIP code. On 15 Dec 2026,
+   this matched 3,211 listings (722 of which had no name-rule match).
+3. **`name_match`** — a rule from the seed `faith_based_org_rule` matches the organization's cleaned name (26,800
+   additional listings on 15 Dec 2026):
+   - **network**: a named network, which sets `faith_affiliation` (`\mcatholic charities\M`).
+   - **word**: an unambiguous word (church, parish, ministries, synagogue, mosque or masjid, Catholic, diocese,
+     gospel), with no affiliation.
+   - **exclude**: cut out of the name before matching, to drop false positives: a street ("Church St", "Church Road"),
+     a place ("Falls Church", "Churchill County"), and "parish" in Louisiana, where a parish is a county.
+
+Ambiguous words such as "mission", "temple", "grace" or "faith" are not name rules: "Mission St" and "Mission Viejo"
+are places, so a name like that stays `null` unless backed by a source category or an IRS church/religious record. The
+dbt test `tests/assert_faith_based_org_rule_cases.sql` checks all three bases, precedence order, known positives and
+known false positives; add a case there with every new rule.
 
 This flags organizations, which are public. It never infers or tags any person's religion (AGENTS.md, "Privacy and
 data ethics").
+
+## Health centers near a ZIP code (#2375)
+
+`GET /api/health-centers/nearby?zip=&limit=&radius_miles=` (`api/routes/health_centers_nearby.py`) returns the nearest
+listings tagged `health_care`, nearest first, in the same shape as `/api/homeless-resources` with `distance_miles`
+(defaults: 10 results within 25 miles). The search point is the ZIP's centroid from `public.zip_centroid` (one row per
+Census ZCTA, PK `zip`, from the Census gazetteer, public domain). A ZIP is an area, not the reader's location, and it is
+used for that query only: it is not stored, logged or put on a trace span.
+
+- A ZIP the gazetteer doesn't list: no results and a note. We never search around a guessed point.
+- Until `zip_centroid` is published the route answers `available: false`.
+- **`zip_centroid`** (dbt mart, published to `public` and Neon; #2375, 2026-12-16): one row per ZCTA. `zip` (PK, 5
+  characters, leading zeros restored), `latitude` and `longitude` (the gazetteer's internal point), and `state_code` /
+  `state` from the HUD USPS ZIP-county crosswalk (the state with the ZIP's largest residential share; null when HUD
+  has no row, since the gazetteer has none). It reads `bronze.bronze_jurisdictions_zcta`, which the existing loader
+  `python -m ingestion.census.gazetteer --types zcta` fills from the cached Census file, and
+  `bronze.bronze_jurisdictions_zip_county`. Until either bronze table exists the model reads an empty stand-in, so a
+  build never fails.
+- To publish it: run that load if the ZCTA table is empty, then the dbt rebuild (the owner's step).
 
 ## API
 

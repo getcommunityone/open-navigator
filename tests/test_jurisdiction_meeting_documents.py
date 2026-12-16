@@ -9,7 +9,10 @@ from __future__ import annotations
 
 from datetime import date
 
-from api.routes.jurisdiction_meeting_documents import _group_meeting_documents
+from api.routes.jurisdiction_meeting_documents import (
+    _group_meeting_documents,
+    _normalize_jurisdiction_type,
+)
 
 
 def _row(doc_date, body_name, document_type, document_url, source, event_meeting_id):
@@ -70,3 +73,18 @@ def test_route_registered_at_api_path():
         getattr(r, "path", None) or getattr(r, "path_format", None) for r in app.routes
     }
     assert "/api/jurisdiction/{jurisdiction_id}/meeting-documents" in paths
+
+
+def test_normalize_jurisdiction_type():
+    import pytest
+    from fastapi import HTTPException
+
+    assert _normalize_jurisdiction_type(None) is None
+    assert _normalize_jurisdiction_type("  ") is None
+    assert _normalize_jurisdiction_type("city") == "municipality"
+    assert _normalize_jurisdiction_type("municipality") == "municipality"
+    assert _normalize_jurisdiction_type("county") == "county"
+    assert _normalize_jurisdiction_type("school_district") == "school_district"
+    with pytest.raises(HTTPException) as exc:
+        _normalize_jurisdiction_type("planet")
+    assert exc.value.status_code == 400

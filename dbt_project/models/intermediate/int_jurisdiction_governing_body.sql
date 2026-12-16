@@ -21,6 +21,13 @@
         governing_basis = 'consolidated_city', and jurisdictions marks it is_government.
       * No row target when neither exists (Alaska's unorganized borough): governing_jurisdiction_id
         is null there.
+      * Counties with no government (#2763; FUNCSTAT not A/B/C and not a reviewed override): the active
+        city or town with the same area governs (governing_basis = 'same_area_city'): Virginia's
+        independent cities, whose county-equivalent (FUNCSTAT F) duplicates the city record
+        (manassas_51683 -> manassas_5148952), and Nantucket County -> the Town of Nantucket. "Same
+        area" means each covers at least 90% of the other. Otherwise the county is governed by its
+        towns and the state (Massachusetts' abolished counties, Connecticut's counties):
+        governing_jurisdiction_id is null and governing_basis = 'none'.
       * Reviewed governments that Census doesn't mark active (seed jurisdiction_government_override,
         #2763: the District of Columbia) count as governing bodies, so Washington, DC's place points
         to the District.
@@ -30,12 +37,14 @@
     so the projection doesn't matter.
 */
 
-with j as (
+-- Not materialized: kept as separate steps, Postgres guesses 92 places where there are thousands and compares row by row
+-- (over 20 minutes; 1 minute inlined, same rows, 2026-12-15).
+with j as not materialized (
     select jurisdiction_id, geoid, jurisdiction_type, funcstat
     from {{ ref('int_jurisdictions') }}
 ),
 
-gov as (
+gov as not materialized (
     select jurisdiction_id, geoid, jurisdiction_type
     from j
     where funcstat in ('A', 'B', 'C')
@@ -137,6 +146,45 @@ all_rows as (
     from consolidated_counties
 ),
 
+-- #2763: counties with no government of their own.
+nongov_county as (
+    select j.jurisdiction_id, j.geoid, b.geom, st_area(b.geom) as county_area
+    from j
+    inner join {{ ref('stg_census_boundary') }} as b on b.layer = 'county' and b.geoid = j.geoid
+    -- A county with no FUNCSTAT is left out: unknown is not "no government".
+    where j.jurisdiction_type = 'county' and j.funcstat is not null and j.funcstat not in ('A', 'B', 'C')
+      and j.jurisdiction_id not in (select jurisdiction_id from {{ ref('jurisdiction_government_override') }})
+),
+
+-- The active city (place layer) or town (county subdivision layer) covering the same area: each holds at least
+-- 90% of the other. Ties go to the larger overlap, then the city record over the town.
+same_area as (
+    select distinct on (c.jurisdiction_id)
+        c.jurisdiction_id,
+        g.jurisdiction_id as city_jurisdiction_id
+    from nongov_county as c
+    inner join {{ ref('stg_census_boundary') }} as b
+        on b.layer in ('place', 'cousub') and b.state_fips = left(c.geoid, 2) and st_intersects(c.geom, b.geom)
+    inner join gov as g
+        on g.geoid = b.geoid
+       and ((b.layer = 'place' and g.jurisdiction_type = 'municipality')
+            or (b.layer = 'cousub' and g.jurisdiction_type = 'township'))
+    where st_area(st_intersection(c.geom, b.geom)) >= 0.9 * c.county_area
+      and st_area(st_intersection(c.geom, b.geom)) >= 0.9 * st_area(b.geom)
+    order by c.jurisdiction_id, st_area(st_intersection(c.geom, b.geom)) desc,
+        case b.layer when 'place' then 0 else 1 end, g.jurisdiction_id
+),
+
+counties as (
+    select
+        c.jurisdiction_id,
+        s.city_jurisdiction_id as governing_jurisdiction_id,
+        case when s.city_jurisdiction_id is not null then 'same_area_city' else 'none' end as governing_basis,
+        null::text as county_jurisdiction_id
+    from nongov_county as c
+    left join same_area as s on s.jurisdiction_id = c.jurisdiction_id
+),
+
 -- A place whose governing county is a merged city-county points to the city record instead (#2777).
 resolved as (
     select
@@ -148,6 +196,11 @@ resolved as (
         a.county_jurisdiction_id
     from all_rows as a
     left join balance_home as bh on bh.county_jurisdiction_id = a.governing_jurisdiction_id
+
+    union all
+
+    select jurisdiction_id, governing_jurisdiction_id::text, governing_basis::text, county_jurisdiction_id
+    from counties
 )
 
 select jurisdiction_id, governing_jurisdiction_id, governing_basis, county_jurisdiction_id

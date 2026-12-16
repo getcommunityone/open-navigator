@@ -40,6 +40,9 @@ This PR adds the first slice of #3634 (Refs). The Terraform in `infra/azure/serv
 None.
 ### 🟡 Should fix (Important, non-blocking)
 - Fixed. The owner was `data.azuread_client_config.current.object_id`. With `ARM_CLIENT_ID` set, that is the service principal, and the owner would be locked out. `agilenav_owner_object_id` now names the owner, and the docs say to pass it.
+- Fixed (16 Dec 2026). The app was created public, and its sign-in can only be attached after the app exists, so it would
+  have been open to anyone in between, and stayed open if that step failed. `agilenav_public` (default `false`) now keeps
+  it off the internet until the owner has checked the sign-in.
 ### 🔵 Nits / suggestions (Minor)
 - The first revision can fail while the new role assignments take effect. The docs now say to wait and apply again.
 - Key Vault Secrets User is granted at vault scope, so the app can read every secret. The comment now says so. Scoping the role to the two secrets would need them to exist at plan time.

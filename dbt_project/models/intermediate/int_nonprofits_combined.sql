@@ -13,7 +13,7 @@ Priority: NCCS data preferred for financials (more detailed), IRS for base info.
 
 Source tables:
 - bronze_organizations_nonprofits_irs
-- bronze_organizations_nonprofits_nccs
+- bronze_organizations_nonprofits_nccs_history (newest year per EIN, via nccs_latest_per_ein, #3969)
 */
 
 WITH irs_data AS (
@@ -63,8 +63,8 @@ nccs_data AS (
         'nccs' AS datasource,
         ein AS datasource_id,
         loaded_at
-    FROM {{ source('bronze', 'bronze_organizations_nonprofits_nccs') }}
-    WHERE ein IS NOT NULL
+    -- #3969: newest year per EIN from the complete history table, EIN padded to 9 digits (see the macro).
+    FROM {{ nccs_latest_per_ein() }} AS nccs_latest
 ),
 
 -- Combine with IRS as base, NCCS as enrichment

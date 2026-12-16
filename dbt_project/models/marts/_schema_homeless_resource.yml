@@ -123,13 +123,13 @@ models:
         data_type: boolean
         constraints: [{type: not_null}]
       - name: is_faith_based
-        description: "True when a faith_based_org_rule matches the organization's name (#2319); null when unknown, never false. Describes the organization, never a person; nothing is ranked by it."
+        description: "True when the source category, an IRS church/religious record (foundation code 10 or NTEE major group X), or a faith_based_org_rule matches the organization (#2319, #3712); null when unknown, never false. Describes the organization, never a person; nothing is ranked by it."
         data_type: boolean
       - name: faith_affiliation
-        description: "The named network the name matched (e.g. Catholic Charities, The Salvation Army); null when none is named."
+        description: "The named network the name matched (e.g. Catholic Charities, The Salvation Army); null when none is named. Preserved even when a stronger basis sets faith_basis."
         data_type: text
       - name: faith_basis
-        description: "How we know: name_match (a faith_based_org_rule). Null when is_faith_based is null."
+        description: "How we know, in precedence order: source_category (source directory category/taxonomy), irs_church_or_religious (IRS foundation code 10 or NTEE X matched by state, name and city or 5-digit ZIP), or name_match (a faith_based_org_rule). Null when is_faith_based is null."
         data_type: text
         data_tests:
           - accepted_values:

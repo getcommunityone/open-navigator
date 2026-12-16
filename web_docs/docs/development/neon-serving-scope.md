@@ -49,7 +49,8 @@ before it copies anything ([#387](https://github.com/getcommunityone/open-naviga
 The data center tables (`job_claim`, `data_center_site`, `data_center_agenda_item`, `area_concern`) are on the
 allow-list. `job_application_link` is written by the production admin screen, so it is runtime-owned and never copied.
 
-`recorded_meeting_year` (recorded meetings per place and year, about 1 MB) is on the allow-list too
+`recorded_meeting_year` (recorded meetings per place and year, about 1 MB) and `recorded_meeting_quarter`
+(recorded meetings per place and calendar quarter, #1262, read by `/api/data-centers/comment-metrics`) are on the allow-list too
 ([#1194](https://github.com/getcommunityone/open-navigator/issues/1194)). The story timelines and the dumbbell use it to
 tell a real zero year from a year with no recordings; without it production draws those years as gaps. It was first
 published on November 26, 2026 with `--only recorded_meeting_year` (8,076 rows; Neon 363 MB to 364 MB).
@@ -63,6 +64,7 @@ Five comment and speaker tables are on the allow-list too ([#1286](https://githu
 - `data_center_comment_place` (11,255 rows): those comments by place.
 - `segmented_meeting` (13,682 rows): meetings split into segments.
 - `meeting_passage_speaker` (1,921 rows): speaker names on passages, read by `/api/topics/{id}/states`.
+- `event_meeting_type` (5,343 rows, ~0.6 MB, #841): narrow `meeting_type` projection for analysed meetings (`event_meeting_id` PK/FK → `event_meeting`, `video_id`, `state_code`, `meeting_type`), keeping the full `event_youtube_with_jurisdiction` catalog out of Neon.
 
 ### Speaker and comment tables are slimmed for Neon ([#1389](https://github.com/getcommunityone/open-navigator/issues/1389))
 

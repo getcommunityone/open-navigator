@@ -23,6 +23,17 @@
   cost_class: free
   expected_gb: 4
   docs_url: https://open.pluralpolicy.com/data/
+- key: openstates_monthly
+  # #2183: restore data.openstates.org's dump for this month into a new openstates_<yyyy>_<mm> database beside the one
+  # in use, check its counts, then repoint OPENSTATES_DATABASE_URL in .env. Never drops a database. The rows shown are
+  # the bills loaded from the copy in use; run "OpenStates bills" after a refresh to reload them from the new copy.
+  label: OpenStates monthly refresh (new database from the monthly dump)
+  bronze_tables: [bronze_bills_openstates]
+  download_cmd: []                       # the restore downloads the dumps itself (--download)
+  load_cmd: [-m, ingestion.openstates.restore, --month, current, --download, --repoint-env, .env]
+  cost_class: free
+  expected_gb: 10                        # on top of SOURCES_MIN_FREE_GB; the restore also checks its own 40 GB
+  docs_url: https://data.openstates.org/postgres/monthly/
 - key: openstates_officials
   label: OpenStates officials (load from local openstates DB)
   bronze_tables: [bronze_officials_openstates]

@@ -54,6 +54,9 @@ interface Props {
   /** When the story's title may say "hates" / "loves" (#1711, `strongVerbNote(storyId)`): shown under the Overview map. */
   strongVerbNote?: string | null
   onRetry: () => void
+  /** #1694: the story's one notice is offering "Try again" for every failed part, so this screen's button steps back and
+   * its failed line stays quiet. */
+  quietFailure?: boolean
   /** The statement this screen asks (#981): Agree / Disagree / Not sure, then where the reader sits. */
   stance?: ScreenStatement
   /** Overview only (#1134): the story's question worded for the place, and the reader's answer before reading, which the
@@ -121,7 +124,7 @@ export default function StoryScreenView(p: Props) {
 
   const broaden = (
     <div className="stance-broaden">
-      {text.failed && (
+      {text.failed && !p.quietFailure && (
         <button type="button" className="folio-btn" onClick={p.onRetry}>
           Try again
         </button>
@@ -358,7 +361,7 @@ export default function StoryScreenView(p: Props) {
                     ) : (
                       <DumbbellChart topic="data-centers" stateCode={scope.stateCode} scopeLabel={storyScopeLabel(scope)} subject="data centers" idBase={`story-${screen.id}`} />
                     )}
-                    <StatRow stats={stats} label={`What the records cover: ${storyScopeLabel(scope)}`} roll={p.active} screenId={screen.id} />
+                    <StatRow stats={stats} label={`What the records cover: ${storyScopeLabel(scope)}`} roll={p.active} screenId={screen.id} scope={scope} />
                     <p className="stance-note">{statsScopeNote(stats, scope, p.readMeetings)}</p>
                     </>)}
                   </div>

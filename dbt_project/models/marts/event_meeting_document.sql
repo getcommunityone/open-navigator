@@ -40,8 +40,8 @@ SOURCES (UNION ALL, disjoint by construction):
   - staging.stg_suiteone_meeting_documents — the SuiteOne municipal-calendar
     crawl (source = 'suiteone'; dates from the portal listing).
   - staging.stg_scraped_meeting_documents — agenda/minutes PDFs from the
-    nationwide jurisdiction homepage crawl, counties and municipalities in every state,
-    day-dated only (source = 'scraped_meetings'; #392).
+    nationwide jurisdiction homepage crawl, counties, municipalities, and
+    school districts in every state, day-dated only (source = 'scraped_meetings'; #392, #400).
   - staging.stg_platform_meeting_documents — agenda/minutes of meetings read from
     Granicus portals and the Legistar Web API (source = 'legistar' | 'granicus';
     #536). Their content is the agenda/minutes text the platform serves through its
@@ -92,13 +92,20 @@ with docs as (
     select
         event_meeting_document_id,
         jurisdiction_id,
+        jurisdiction_type,
         census_geoid,
         url_sha256,
         state_code,
         state,
         document_type,
         document_url,
-        doc_date,
+        -- #4041: a date more than a year ahead, or minutes dated after today, is a typo in the source link
+        -- ("_10032323"). Unknown is better than wrong (#472): the date goes, the document and its link stay.
+        (case
+            when doc_date > current_date + 365 then null
+            when document_type = 'minutes' and doc_date > current_date then null
+            else doc_date
+        end)::date                                          as doc_date,
         meeting_title,
         body_key,
         -- jurisdiction_id is '<name-slug>_<geoid>' (e.g. 'tuscaloosa_0177256');
@@ -109,16 +116,14 @@ with docs as (
             lower(regexp_replace(jurisdiction_id, '_[^_]*$', '')),
             '[^a-z0-9]+', ' ', 'g'
         )                                                   as juris_name_norm,
-        -- County documents (5-digit county FIPS geoid) link by geoid only; see
-        -- the name-fallback guard in `joined`.
-        coalesce(census_geoid, substring(jurisdiction_id from '_(\d+)$'))
-            ~ '^\d{5}$'                                     as is_county_doc,
         source,
         created_at,
         platform_content
     from (
         select
-            event_meeting_document_id, jurisdiction_id, census_geoid, url_sha256,
+            event_meeting_document_id, jurisdiction_id,
+            'municipality'::text as jurisdiction_type,
+            census_geoid, url_sha256,
             state_code, state, document_type, document_url, doc_date,
             meeting_title, body_key, source, created_at,
             null::text as platform_content
@@ -126,10 +131,12 @@ with docs as (
 
         union all
 
-        -- Nationwide homepage crawl (#392). Disjoint from the SuiteOne model by
+        -- Nationwide homepage crawl (#392, #400). Disjoint from the SuiteOne model by
         -- construction (see stg_scraped_meeting_documents' filter).
         select
-            event_meeting_document_id, jurisdiction_id, census_geoid, url_sha256,
+            event_meeting_document_id, jurisdiction_id,
+            jurisdiction_type,
+            census_geoid, url_sha256,
             state_code, state, document_type, document_url, doc_date,
             meeting_title, body_key, source, created_at,
             null::text as platform_content
@@ -140,7 +147,13 @@ with docs as (
         -- Granicus / Legistar meetings (#536). Carries the agenda / minutes text the
         -- platform serves through its API; disjoint from the two models above by host.
         select
-            event_meeting_document_id, jurisdiction_id, census_geoid, url_sha256,
+            event_meeting_document_id, jurisdiction_id,
+            case
+                when coalesce(census_geoid, substring(jurisdiction_id from '_(\d+)$')) ~ '^\d{5}$'
+                then 'county'::text
+                else 'municipality'::text
+            end as jurisdiction_type,
+            census_geoid, url_sha256,
             state_code, state, document_type, document_url, doc_date,
             meeting_title, body_key, source, created_at,
             content as platform_content
@@ -159,6 +172,7 @@ meetings as (
     select
         event_meeting_id,
         geoid,
+        meeting_jtype,
         state_code,
         juris_name_norm,
         meeting_date_d,
@@ -168,6 +182,18 @@ meetings as (
             event_meeting_id,
             state_code,
             substring(jurisdiction from '(\d{5,7})')        as geoid,
+            -- Normalize event_meeting.jurisdiction_type for type-aware geoid matching (#400).
+            -- School districts require an explicit school_district match so a 7-digit NCES id
+            -- can never attach to a city meeting with the same 7-digit Census place geoid.
+            case
+                when lower(coalesce(jurisdiction_type, '')) = 'school_district' then 'school_district'
+                when lower(coalesce(jurisdiction_type, '')) = 'county' then 'county'
+                when lower(coalesce(jurisdiction_type, '')) in ('city', 'municipality', 'town', 'township', 'village', 'borough') then 'municipality'
+                when lower(coalesce(jurisdiction_name, '') || ' ' || coalesce(body_name, ''))
+                     ~ '(school\s+(board|district)|board\s+of\s+education|\yisd\y|\yusd\y)' then 'school_district'
+                when substring(jurisdiction from '(\d{5,7})') ~ '^\d{5}$' then 'county'
+                else null
+            end                                             as meeting_jtype,
             -- Normalize jurisdiction_name to the bare city token:
             -- lowercase, drop 'city of '/'town of ' prefix, drop a trailing
             -- state name, reduce punctuation to single spaces, trim.
@@ -205,11 +231,9 @@ meetings as (
 -- The name fallback is guarded two ways (#392 review):
 --   * m.geoid is null — a meeting that carries a geoid is matched on it alone;
 --     the name must not override a geoid that says a different government.
---   * not d.is_county_doc — canonical county ids drop "County"
+--   * d.jurisdiction_type = 'municipality' — canonical county ids drop "County"
 --     ('tuscaloosa_01125'), so a county doc's name slug equals the same-named
---     city's normalized name ('tuscaloosa'). A geoid-less county meeting
---     normalizes to 'tuscaloosa county' and never matched that slug anyway, so
---     a county doc's name match could only ever be a city: county documents
+--     city's normalized name ('tuscaloosa'). County and school-district documents
 --     link by geoid only. Test: assert_county_meeting_document_not_linked_to_city.
 joined as (
 
@@ -218,6 +242,7 @@ joined as (
         m.event_meeting_id,
         (m.geoid is not null and m.geoid = d.census_geoid) as geoid_match,
         d.jurisdiction_id,
+        d.jurisdiction_type,
         d.census_geoid,
         d.state_code,
         d.state,
@@ -244,13 +269,23 @@ joined as (
         on m.meeting_date_d = d.doc_date
        and m.body_key       = d.body_key
        and (
-                -- (a) geoid match, preferred when event_meeting embeds the id
-                (m.geoid is not null and m.geoid = d.census_geoid)
+                -- (a) type-aware geoid match (#400): school_district docs match ONLY
+                --     school_district meetings; county/municipality docs never match
+                --     a meeting of a different known type.
+                (
+                    m.geoid is not null
+                and m.geoid = d.census_geoid
+                and (
+                        (d.jurisdiction_type = 'school_district' and m.meeting_jtype = 'school_district')
+                     or (d.jurisdiction_type <> 'school_district' and (m.meeting_jtype is null or m.meeting_jtype = d.jurisdiction_type))
+                    )
+                )
                 -- (b) name fallback: same state + same normalized city name,
-                --     only for geoid-less meetings and non-county documents
+                --     only for geoid-less meetings and municipality documents
              or (
                     m.geoid is null
-                and not d.is_county_doc
+                and d.jurisdiction_type = 'municipality'
+                and (m.meeting_jtype is null or m.meeting_jtype = 'municipality')
                 and m.state_code = d.state_code
                 and m.juris_name_norm <> ''
                 and m.juris_name_norm = d.juris_name_norm
@@ -273,6 +308,7 @@ matched as (
         event_meeting_document_id,
         event_meeting_id,
         jurisdiction_id,
+        jurisdiction_type,
         census_geoid,
         state_code,
         state,
@@ -309,6 +345,7 @@ served as (
         s.event_meeting_document_id,
         s.event_meeting_id,
         s.jurisdiction_id,
+        'municipality'::text                                as jurisdiction_type,
         s.census_geoid,
         s.state_code,
         s.state,
@@ -332,6 +369,7 @@ select
     event_meeting_document_id,
     event_meeting_id,
     jurisdiction_id,
+    jurisdiction_type,
     census_geoid,
     state_code,
     state,
