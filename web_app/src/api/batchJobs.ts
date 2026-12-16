@@ -790,6 +790,8 @@ export type DataSourceRow = {
   last_state: string | null
   running: boolean
   blocked_reason: string | null
+  /** #2183: openstates_monthly only — the dump month of the OpenStates copy in use; null when unknown. */
+  dump_month?: string | null
 }
 export type DataSourcesPayload = { sources: DataSourceRow[]; disk_free_gb: number | null; launch_enabled: boolean }
 export type RefreshResult = { job_id: string | null; dry_run: boolean; commands: string[][]; started: boolean }
