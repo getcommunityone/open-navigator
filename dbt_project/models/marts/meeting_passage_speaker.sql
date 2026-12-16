@@ -1,5 +1,4 @@
--- depends_on: {{ ref('stg_bronze_meeting_speaker_intro') }}
--- depends_on: {{ ref('int_transcript_keyword_topic') }}
+-- depends_on: {{ ref('int_meeting_passage_speaker_input') }}
 {{ config(
     materialized='incremental',
     unique_key='meeting_passage_speaker_id',
@@ -7,10 +6,11 @@
     on_schema_change='fail',
     tags=['marts', 'transcripts', 'speakers', 'serving'],
     contract={'enforced': true},
-    pre_hook=["set local statement_timeout = '2h'"],
-    post_hook=[
-        "{% if is_incremental() %}delete from {{ this }} t where t.video_id in (select video_id from {{ ref('int_school_board_recording') }}) or not exists (select 1 from {{ ref('meeting_speaker_intro') }} i where i.meeting_speaker_intro_id = t.meeting_speaker_intro_id) or (t.topic_transcript_link_id is not null and not exists (select 1 from {{ ref('topic_transcript_link') }} l where l.topic_transcript_link_id = t.topic_transcript_link_id and l.evidence_passage is not null)) or (t.data_center_meeting_mention_id is not null and not exists (select 1 from {{ ref('data_center_meeting_mention') }} m where m.data_center_meeting_mention_id = t.data_center_meeting_mention_id and m.evidence is not null)){% endif %}"
-    ]
+    pre_hook=[
+        "{{ meeting_passage_speaker_scan_table() }}",
+        "set local statement_timeout = '2h'"
+    ],
+    post_hook=["{{ meeting_passage_speaker_sync() }}"]
 ) }}
 
 /*
@@ -37,28 +37,16 @@
 
 with
 {% if not full_scan %}
-watermark as (
-    -- 1-hour lookback buffer absorbs session-TZ / DST shifts and mid-run ingestion skew (#3469).
-    select coalesce(max(attributed_at), '1970-01-01'::timestamp) - interval '1 hour' as wm
-    from {{ this }}
-),
-
 changed_videos as (
-    -- #3469: on incremental runs, recompute only recordings whose introductions,
-    -- keyword-topic links, or transcripts changed since the last build.
-    select distinct s.video_id
-    from {{ ref('stg_bronze_meeting_speaker_intro') }} as s, watermark as w
-    where s.extracted_at > w.wm::timestamptz
-    union
-    select distinct k.video_id
-    from {{ ref('int_transcript_keyword_topic') }} as k, watermark as w
-    where k._scanned_at > w.wm::timestamptz
-    union
-    select distinct d.video_id
-    from {{ ref('event_documents') }} as d, watermark as w
-    where d.document_type = 'transcript'
-      and d.video_id is not null
-      and d.created_at > w.wm
+    -- #3900: clock-free per-recording fingerprint comparison against meeting_passage_speaker_scan.
+    -- Catches intro suppressions/edits, new or changed topic/data-center excerpts, late upstream
+    -- builds, transcript refreshes, and attribution rule changes.
+    select inp.video_id
+    from {{ ref('int_meeting_passage_speaker_input') }} as inp
+    left join {{ this.schema }}.meeting_passage_speaker_scan as sc
+        on sc.video_id = inp.video_id
+    where sc.video_id is null
+       or sc.input_hash is distinct from inp.input_hash
 ),
 {% endif %}
 
@@ -287,6 +275,6 @@ select
         || ', ' || p.gap_chars::text || ' characters before the passage'
         || case when p.turn_marker_between then ', with a ">>" turn marker between' else '' end)::text as attribution_evidence,
     '{{ var("speaker_attribution_version") }}'::text as attribution_version,
-    now()::timestamp                        as attributed_at
+    '{{ run_started_at }}'::timestamp       as attributed_at
 from ruled as p
 join {{ ref('speaker_attribution_rules') }} as r on r.rule_key = p.rule_key
