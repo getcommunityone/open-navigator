@@ -2,91 +2,37 @@
 pr: 4157
 branch: fix/4146-quality-pages-admin-only
 title: "feat(admin): data quality and story quality are for admins only"
-author: jcbowyer
+issue: 4146
 reviewed_at: 2026-12-16
-reviewer: github-actions
-head_sha: eba393d813552d6c50b6950fc51a7115f5a2ba77
+head_sha: 5c357c3cbce88e6a689f4e5d4d7a15dda3c9bfd1
 verdict: approve-with-nits
 ---
 
-# PR Review: feat(admin): data quality and story quality are for admins only
+# Review of PR #4157
 
-## Summary
+**Verdict: approve with nits.** The author session wrote this review; no second reviewer has read the change.
 
-Automated review (#648) for PR #4157 on `fix/4146-quality-pages-admin-only`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+## What I checked
+- The admin guard sits on the router, so a route added later is covered too. A test fails if a new route isn't in its list.
+- None of the six routes is in the shared response cache. The snapshot answer is also marked `private, no-store`.
+- The old file is refused by name before any static folder sees the request, in both API apps. The test proves the file leaks without the guard.
+- The Vite dev and preview servers and nginx refuse the same name. A build, the Hugging Face deploy and the Databricks build leave it out.
+- The deploy script's change is one exclusion in its existing `git add` line. Everything else in `web_app/public/data` still ships, so the census maps are unaffected.
+- The redirects keep the query string, so a saved Story quality link opens on the same story and place.
+- The pages stay in this repository under the owner's exception of 2026-12-13 (#3473): they read the `open_navigator` warehouse.
 
-## Scope of Change
+## Scans
+- Secrets, fabricated data, personal data, destructive data changes: none found. The change takes data off the public site.
 
-- `.huggingface/nginx.conf`
-- `api/admin_only_files.py`
-- `api/app.py`
-- `api/main.py`
-- `api/routes/jurisdiction_mapping.py`
-- `api/static_cache.py`
-- `apps/open-navigator-web/build.sh`
-- `packages/hosting/scripts/huggingface/deploy-huggingface.sh`
-- `packages/ingestion/src/ingestion/jurisdictions/mapping/__init__.py`
-- `packages/ingestion/src/ingestion/jurisdictions/mapping/export_quality_json.py`
-- `packages/ingestion/src/ingestion/jurisdictions/mapping/snapshot.py`
-- `tests/test_quality_admin_only_4146.py`
-- `tests/test_response_cache_allowlist_3540.py`
-- `web_app/adminOnlyData.test.ts`
-- `web_app/adminOnlyData.ts`
-- `web_app/src/App.tsx`
-- `web_app/src/api/jurisdictionMappingMissingYoutube.ts`
-- `web_app/src/api/jurisdictionMappingSnapshot.ts`
-- `web_app/src/api/jurisdictionMappingUnmapped.ts`
-- `web_app/src/api/jurisdictionMappingYoutubeDiagnostics.ts`
-- `web_app/src/components/AdminLayout.test.tsx`
-- `web_app/src/components/AdminLayout.tsx`
-- `web_app/src/components/DataExplorerLayout.tsx`
-- `web_app/src/components/KeepQueryRedirect.tsx`
-- `web_app/src/data/exploreActionPhases.ts`
-- `web_app/src/data/seo/routes.json`
-- `web_app/src/lib/api.types.ts`
-- `web_app/src/pages/JurisdictionMappingQualityPage.tsx`
-- `web_app/src/pages/Settings.tsx`
-- `web_app/src/pages/jurisdiction-quality/EntityQualityDashboard.tsx`
-- `web_app/src/pages/jurisdiction-quality/StateYoutubeCategorySection.tsx`
-- `web_app/src/utils/adminPaths.ts`
-- `web_app/src/utils/dataExplorerPaths.ts`
-- `web_app/src/utils/docsLinks.ts`
-- `web_app/src/utils/qualityPagesAdminOnly.test.tsx`
-- `web_app/tsconfig.node.json`
-- `web_app/vite.config.ts`
-- `web_docs/docs/data-sources/jurisdiction-website-matching.md`
-- `web_docs/docs/deployment/huggingface-spaces.md`
-- `web_docs/docs/development/code-walkthrough.md`
-- …and 3 more
+## Worth knowing
+- Merging doesn't change production. The file stays downloadable there until the owner deploys, and it is also listed in the Hugging Face Space's public files.
+- After that deploy the Data quality page in production says no snapshot is saved, because deploys don't ship the file.
 
-## CI Status
+## 🔵 Nits
+- The file's name is written in five places (API, Vite, nginx and two deploy scripts). They are in different languages, so each has its own copy. Tests cover each one except the dev server's use of it in `vite.config.ts`, which was checked by hand.
+- Some page text still shows table and file names. It is an admin page now, so that is fine for its readers.
 
-See the PR checks on `eba393d81355`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
-
-## Findings
-
-### 🔴 Blocking (Critical)
-
-None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve-with-nits**
+## Checks
+- 29 tests for this change and the 1,413 web tests in the touched folders passed, the web tests on Node 20. So did the hosting, cache, nginx and export tests (295 in that run). `tsc` is clean.
+- On a local server, signed out: 401 on all six routes, 404 on the file.
+- In a browser: the three old addresses reach the admin sign-in, and both pages open for an admin (sign-in stubbed in the browser).
