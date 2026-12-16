@@ -96,6 +96,9 @@ MEETINGS = [
     (18, "v18", "MI", "st_clair_2670680", None, "st_clair_26147"),  # county board filed under the city: county, review
     (19, "v19", "ID", "Kootenai, Idaho", "Kootenai County", "kootenai_16055"),  # county board: no refinement
     (20, "v20", "NC", "macon_3740540", None, "macon_37113"),  # same name, but not in that county: review
+    # alias seed path (#3505). The fixture district's geoid is synthetic; the alias
+    # points at that fixture row, not the real NCES LEA.
+    (21, "v21", "MA", "dover_sherburne_regional_school_district", None, None),
 ]
 
 # meeting body (event_meeting.body_name); others are "City Council"
@@ -131,6 +134,7 @@ EXPECTED = {
     18: ("st_clair_26147", "meeting_video", "meeting_video_disagree"),
     19: ("kootenai_16055", "meeting_video", None),
     20: ("macon_37113", "meeting_video", "meeting_video_disagree"),
+    21: ("dover_sherborn_school_district_2504410", "name_match", None),
 }
 
 
@@ -170,7 +174,12 @@ def test_decision_place_precedence_and_review(seeded_db: str) -> None:
                     is_government boolean, governing_basis text, governing_jurisdiction_id text
                 );
                 CREATE TEMP TABLE tmp_jurisdiction_county_crosswalk (geoid text, county_fips text);
+                CREATE TEMP TABLE tmp_jurisdiction_label_alias (nces_id text, label_key text);
                 """
+            )
+            cur.execute(
+                "INSERT INTO tmp_jurisdiction_label_alias VALUES (%s, %s)",
+                ("2504410", "dover sherburne school district"),
             )
             cur.executemany("INSERT INTO tmp_jurisdictions VALUES (%s, %s, %s, %s, %s, %s, %s, %s)", JURISDICTIONS)
             cur.executemany("INSERT INTO tmp_jurisdiction_county_crosswalk VALUES (%s, %s)", CROSSWALK)

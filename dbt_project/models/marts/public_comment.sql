@@ -20,9 +20,10 @@ STANCE : `stance` is the extraction's own value; `stance_bucket` maps it to
          stance stays null — unknown is never counted as neutral (CLAUDE.md No Fabricated Data).
 HEAT   : 1-5, how heated the comment was by the prompt's rubric; null when unknown.
 ROLE   : the capacity the speaker gave (Resident, Advocacy group, Expert, ...), as extracted.
-LINKS  : event_meeting_id always; event_decision_id only when decision_id names a
-         contested decision that exists in event_decision (uncontested items and
-         general public comment have none).
+LINKS  : event_meeting_id always, from int_event_meeting_key (#2695): source_event_id
+         is the bronze analysis id, which is not the served meeting id. event_decision_id
+         only when decision_id names a contested decision that exists in event_decision
+         (uncontested items and general public comment have none).
 KEYS   : single-column PK (public_comment_id). FK event_meeting_id -> event_meeting is
          an enforced constraint. event_decision is partitioned with a composite PK, so
          that FK is a relationships test, following the event_* family convention.
@@ -74,6 +75,10 @@ select
     l.source_ai_model::text                            as source_ai_model,
     l.extracted_at::timestamp                          as extracted_at
 from latest l
-join meetings m on m.event_meeting_id = l.source_event_id
+-- source_event_id is the bronze analysis id. The meeting is the one whose video
+-- that analysis belongs to (#2695), never the bronze id copied as a meeting id.
+join {{ ref('int_event_meeting_key') }} k
+    on k.analysis_source_id = l.source_event_id
+join meetings m on m.event_meeting_id = k.event_meeting_id
 left join decisions d
     on d.event_decision_id = md5(l.source_event_id || '_' || l.decision_id)

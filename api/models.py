@@ -1,8 +1,10 @@
 """
 Database models for authentication, user management, and social features
 """
+import uuid
 from datetime import datetime, timezone
-from sqlalchemy import BigInteger, CheckConstraint, Column, Date, FetchedValue, Integer, String, DateTime, Boolean, Text, Float, ForeignKey, Identity, Index, UniqueConstraint, func, text
+from sqlalchemy import BigInteger, CheckConstraint, Column, Date, FetchedValue, Integer, SmallInteger, String, DateTime, Boolean, Text, Float, ForeignKey, Identity, Index, JSON, UniqueConstraint, Uuid, func, text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import deferred
 
@@ -225,6 +227,11 @@ class UserLocation(Base):
     jurisdiction_id = Column(String(100), nullable=True)
 
     created_at = Column(DateTime, default=datetime.utcnow)
+
+    # #2895: a place is saved once per user (favorites, /api/me/places). Rows with no jurisdiction_id don't collide.
+    __table_args__ = (
+        Index("uq_user_locations_user_jurisdiction", "user_id", "jurisdiction_id", unique=True),
+    )
 
     def __repr__(self):
         return f"<UserLocation user:{self.user_id} {self.name} ({self.shared_level})>"
@@ -450,6 +457,8 @@ class EmailSend(Base):
     __table_args__ = (
         CheckConstraint("kind IN ('weekly', 'alert_daily')", name="ck_email_send_kind"),
         CheckConstraint("status IN ('sent', 'failed')", name="ck_email_send_status"),
+        # Migration 121 (#3577): tries for this row, so a failed send is retried only once.
+        CheckConstraint("attempts >= 1", name="ck_email_send_attempts"),
         UniqueConstraint("user_id", "kind", "period_key", name="uq_email_send_user_kind_period"),
     )
 
@@ -462,6 +471,7 @@ class EmailSend(Base):
     status = Column(Text, nullable=False)
     provider_message_id = Column(Text, nullable=True)
     sent_at = Column(DateTime(timezone=True), nullable=False, default=_utcnow, server_default=func.now())
+    attempts = Column(SmallInteger, nullable=False, default=1, server_default=text("1"))
 
     def __repr__(self):
         return f"<EmailSend {self.email_send_id} {self.kind} {self.period_key} {self.status}>"
@@ -522,3 +532,152 @@ class EmailUnsubscribeEvent(Base):
 
     def __repr__(self):
         return f"<EmailUnsubscribeEvent {self.email_unsubscribe_event_id} {self.scope} via {self.via}>"
+
+
+class UserPhone(Base):
+    """One reader's number for text alerts (#3783, migration 122).
+
+    ``confirmed_at`` is set only after the reader typed back the code we texted; no alert goes to an unconfirmed row.
+    The code itself is never stored, only its HMAC (``confirm_code_hash``). STOP or account deletion removes the row.
+    Never log ``phone_e164`` or a code.
+    """
+
+    __tablename__ = "user_phone"
+    __table_args__ = (
+        UniqueConstraint("phone_e164", name="uq_user_phone_phone_e164"),
+        CheckConstraint("confirm_attempts >= 0", name="ck_user_phone_confirm_attempts"),
+        CheckConstraint("codes_sent_count >= 0", name="ck_user_phone_codes_sent_count"),
+    )
+
+    user_id = Column(
+        Integer, ForeignKey("user.user_id", ondelete="CASCADE", name="fk_user_phone_user"), primary_key=True
+    )
+    phone_e164 = Column(Text, nullable=False)
+    consent_at = Column(DateTime(timezone=True), nullable=False)
+    consent_version = Column(Text, nullable=False)
+    confirmed_at = Column(DateTime(timezone=True), nullable=True)
+    confirm_code_hash = Column(Text, nullable=True)
+    confirm_code_expires_at = Column(DateTime(timezone=True), nullable=True)
+    confirm_code_sent_at = Column(DateTime(timezone=True), nullable=True)
+    confirm_attempts = Column(SmallInteger, nullable=False, default=0, server_default=text("0"))
+    # Codes texted on codes_sent_on (UTC), to any number: at most 5 a day per account.
+    codes_sent_on = Column(Date, nullable=True)
+    codes_sent_count = Column(SmallInteger, nullable=False, default=0, server_default=text("0"))
+
+    def __repr__(self):
+        # Never the number.
+        return f"<UserPhone user:{self.user_id} confirmed:{self.confirmed_at is not None}>"
+
+
+class TextSend(Base):
+    """One text alert to one reader for one day (#3783, migration 122). The unique key is the claim; holds no number."""
+
+    __tablename__ = "text_send"
+    __table_args__ = (
+        CheckConstraint("status IN ('sent', 'failed')", name="ck_text_send_status"),
+        UniqueConstraint("user_id", "period_key", name="uq_text_send_user_period"),
+    )
+
+    text_send_id = Column(BigInteger().with_variant(Integer, "sqlite"), Identity(), primary_key=True)
+    user_id = Column(
+        Integer, ForeignKey("user.user_id", ondelete="CASCADE", name="fk_text_send_user"), nullable=False
+    )
+    period_key = Column(Date, nullable=False)
+    status = Column(Text, nullable=False)
+    segments = Column(SmallInteger, nullable=True)
+    provider_message_id = Column(Text, nullable=True)
+    sent_at = Column(DateTime(timezone=True), nullable=False, default=_utcnow, server_default=func.now())
+
+    def __repr__(self):
+        return f"<TextSend {self.text_send_id} {self.period_key} {self.status}>"
+
+
+# ============================================================================
+# OBITUARIES (#3238, #3239)
+# ============================================================================
+# App-owned like contact_submission: created by Base.metadata.create_all, never copied by the serving sync
+# (RUNTIME_OWNED in hosting.neon.sync_public_to_neon). The privacy rule: web_docs/docs/development/obituary-privacy.md.
+# The person who died is shown by full name; every living person named in a notice keeps the normal rules (the served
+# obituary_text is the copy the automatic check edited, #3240; submitted_text is private and never served).
+
+#: JSON that is JSONB on Postgres and plain JSON elsewhere (the SQLite route tests).
+_JSONB = JSON().with_variant(JSONB(), "postgresql")
+
+
+class ObituaryPartner(Base):
+    """A funeral home or organisation that may push obituary notices by API (#3239).
+
+    Grain: one row per partner. Only a SHA-256 hash of the partner's API key is stored; the key itself is shown once,
+    when an admin creates the partner (``POST /api/admin/obituary-partners``). A partner starts unverified.
+    """
+
+    __tablename__ = "obituary_partner"
+    __table_args__ = (
+        CheckConstraint("state_code IS NULL OR length(state_code) = 2", name="ck_obituary_partner_state_code"),
+    )
+
+    partner_id = Column(Uuid, primary_key=True, default=uuid.uuid4)
+    name = Column(Text, nullable=False)
+    website_url = Column(Text, nullable=True)
+    city = Column(Text, nullable=True)
+    state_code = Column(String(2), nullable=True)
+    state = Column(Text, nullable=True)
+    verified = Column(Boolean, nullable=False, default=False, server_default=text("false"))
+    api_key_hash = Column(Text, nullable=False, unique=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=_utcnow, server_default=func.now())
+
+    def __repr__(self):
+        return f"<ObituaryPartner {self.partner_id} {self.name}>"
+
+
+class Obituary(Base):
+    """One obituary notice, released by its submitter under an open licence (#3239).
+
+    Grain: one row per notice. Nothing is stored unless ``rights_confirmed`` is true (a CHECK). ``submitted_text`` is
+    private and never served; ``obituary_text`` is the served copy, edited by the privacy check. ``source_partner_id``
+    is null for a family submission. ``submitter_email`` is used only for removal and verification, and is nullable so
+    retention can clear it.
+    """
+
+    __tablename__ = "obituary"
+    __table_args__ = (
+        CheckConstraint("rights_confirmed = true", name="ck_obituary_rights_confirmed"),
+        CheckConstraint("license_type IN ('CC0', 'CC-BY-4.0')", name="ck_obituary_license_type"),
+        CheckConstraint("status IN ('pending_review', 'published', 'archived')", name="ck_obituary_status"),
+        CheckConstraint("photo_url IS NULL OR photo_url LIKE 'https://%'", name="ck_obituary_photo_https"),
+        CheckConstraint("state_code IS NULL OR length(state_code) = 2", name="ck_obituary_state_code"),
+        CheckConstraint("age IS NULL OR age BETWEEN 0 AND 150", name="ck_obituary_age"),
+        Index("ix_obituary_place", "state_code", "city"),
+    )
+
+    id = Column(Uuid, primary_key=True, default=uuid.uuid4)
+    slug = Column(Text, nullable=False, unique=True)
+    full_name = Column(Text, nullable=False)
+    birth_date = Column(Date, nullable=True)
+    death_date = Column(Date, nullable=False)
+    age = Column(SmallInteger, nullable=True)
+    city = Column(Text, nullable=True)
+    region = Column(Text, nullable=True)
+    state_code = Column(String(2), nullable=True)
+    state = Column(Text, nullable=True)
+    submitted_text = deferred(Column(Text, nullable=False))  # private: never served
+    obituary_text = Column(Text, nullable=False)
+    photo_url = Column(Text, nullable=True)
+    service_details = Column(_JSONB, nullable=True)  # {date, time, location_name, address, livestream_url}
+    source_partner_id = Column(
+        Uuid, ForeignKey("obituary_partner.partner_id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    license_type = Column(Text, nullable=False, default="CC-BY-4.0", server_default=text("'CC-BY-4.0'"))
+    rights_confirmed = Column(Boolean, nullable=False)
+    status = Column(Text, nullable=False, default="pending_review", server_default=text("'pending_review'"))
+    privacy_flags = Column(_JSONB, nullable=True)
+    reviewed_at = Column(DateTime(timezone=True), nullable=True)
+    reviewed_by = Column(Text, nullable=True)
+    removed_at = Column(DateTime(timezone=True), nullable=True)
+    submitter_email = Column(Text, nullable=True)  # private: removal and verification only
+    published_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=_utcnow, server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), nullable=False, default=_utcnow, onupdate=_utcnow, server_default=func.now())
+
+    def __repr__(self):
+        return f"<Obituary {self.slug} {self.status}>"

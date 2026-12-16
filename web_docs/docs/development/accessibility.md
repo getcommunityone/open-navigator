@@ -11,8 +11,9 @@ what changes. This page covers the patterns the app uses and how to run the chec
 ## Site-wide
 
 - **Skip link.** `SkipLink` (`web_app/src/components/SkipLink.tsx`) is the first tab stop on every page. It
-  stays off screen until it has focus, then moves focus to the page's `<main id="main-content">`. `Layout` and
-  `HomeV9` each render one `<main>`. Pages inside `Layout` must not add a second one; use a `<div>`.
+  stays off screen until it has focus, then moves focus to the page's `<main id="main-content">` (or the page's
+  `<main>` when that id is absent). `Layout`, `HomeV9`, the previous home page at `/home-original`, and the
+  not-found page each render one `<main>`. Pages inside `Layout` must not add a second one; use a `<div>`.
 - **Focus ring.** `index.css` gives every interactive element a 2px teal `:focus-visible` outline. The rule is
   wrapped in `:where()`, so its specificity is zero and a component's own focus style still wins. Don't remove an
   outline unless you replace it with something just as visible.
@@ -39,8 +40,10 @@ what changes. This page covers the patterns the app uses and how to run the chec
 `useMapKeyboard` (`web_app/src/hooks/useMapKeyboard.tsx`) gives each box or dot map (`StoryStatesMap`,
 `StoryDotMap`, `StoryCountyMap`) the same behaviour:
 
-- The map's `<svg>` is **one tab stop** (`role="group"`, `aria-roledescription="map"`). Focusing it selects the
-  page's scoped state, or the first area.
+- The map's `<svg>` is **one tab stop** (`role="group"`, `aria-roledescription="map"`). Keyboard focus selects the
+  page's scoped state, or the first area. A click or tap focuses the map and does not open that card (#1177).
+- Moving the pointer off the map hides a card the pointer opened. A place the keyboard is showing stays until
+  Escape or until focus leaves the map and its card (#1177).
 - The ←/→ arrow keys move between areas from west to east (↑/↓ still scroll the page) (`westToEast`). Each move shows the area's quote card, as
   hovering does, and announces it through a polite live region, for example "Alabama: 12 meetings; …".
 - Enter or Space opens that area's story, where the map has one. Escape hides the card. Moving focus off the map

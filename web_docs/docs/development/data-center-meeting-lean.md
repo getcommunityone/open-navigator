@@ -208,7 +208,7 @@ How the map chooses:
   least one mapped site gets one teal circle near its centre, area scaled by its count, with the count in white. Hovering
   a circle gives the state's split by status. States with no mapped site get no circle, and sites the inventory gives no
   state for are left out (`stateSiteBubbles` in `siteMarkers.ts`). Hover and click on a state work as on the comment map.
-- On a state, the sites layer is a street map (#2279, `SiteLayerFrame` and `SiteStreetMap`), drilled in place like the
+- On a state, the sites layer is a street map (#2279, `SiteStreetMap`; its old frame `SiteLayerFrame` was removed in #2855), drilled in place like the
   Data explorer's place map: sites close together are one round slate-green numbered bubble that splits as you zoom (clicking it
   zooms in), and each site is a round pin coloured by status, down to street level. A pin's popup gives the site's name,
   operator, status, city and street address when the inventory has one, and a link to its source page. The open pin is

@@ -22,8 +22,9 @@
     headline + outcome >= 0.4. Measured on the 3 debated/uncontested pairs that shared a meeting
     (25 Nov 2026): the 2 that were one action scored 0.44-1.00, the 1 that was two actions scored
     0.18-0.30. A small sample: re-check the threshold as the table grows.
-    PREFERRED: both parts read only the recording's preferred analysis (int_preferred_event_analysis);
-    event_decision is append-only and still holds superseded analyses.
+    PREFERRED: both parts read only the recording's preferred analysis. event_decision.analysis_id
+    is the stable meeting id (#2691), so the preferred bronze analysis is mapped through
+    int_event_meeting_key (#2695). event_decision is append-only and still holds superseded analyses.
     KEYS: PK data_center_decision_id = the source row's own id (event_decision_id or
     event_uncontested_item_id; both are md5 of analysis id and item id, so they can't collide
     with each other's item ids D001 / U001). FK event_meeting_id -> event_meeting.
@@ -42,7 +43,11 @@
 {%- set whole_number = "'^[0-9]+(\\.0+)?$'" %}
 
 with preferred as (
-    select analysis_id from {{ ref('int_preferred_event_analysis') }}
+    -- The preferred bronze analysis's meeting, through the video (#2695).
+    select distinct k.event_meeting_id
+    from {{ ref('int_preferred_event_analysis') }} as p
+    inner join {{ ref('int_event_meeting_key') }} as k
+        on k.analysis_source_id = p.analysis_id
 ),
 
 meetings as (
@@ -75,7 +80,7 @@ contested as (
         from {{ ref('event_decision') }}
         order by event_decision_id, extracted_at desc
     ) as d
-    inner join preferred as pa on pa.analysis_id = d.analysis_id
+    inner join preferred as pa on pa.event_meeting_id = d.analysis_id
     where coalesce(d.headline, '') || ' ' || coalesce(d.decision_statement, '') ~* '{{ dc_regex }}'
 ),
 

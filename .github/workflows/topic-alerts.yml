@@ -1,0 +1,95 @@
+# Topic alerts (#3578; design: web_docs/docs/development/weekly-email-and-alerts-design.md, "As built (#3578)").
+# Runs `python -m core_lib.notify.alerts`: it records new topic alert matches (confirmed agenda items on a topic a reader
+# follows, in a place they follow; never place_discussed_before guesses) and sends the daily alert email to readers who
+# chose daily. Readers who keep the default get their alerts in the Monday email (the weekly-email job in
+# weekly-edition.yml, which matches too).
+#
+# A dry run (the default) counts the matches and the emails and writes nothing. It needs the secrets API_DATABASE_URL,
+# EDITIONS_DATABASE_URL (the serving database: topic_upcoming and the topic names), SMTP_PASSWORD and EMAIL_TOKEN_SECRET
+# (and SMTP_USER to send); without them it says so and stops.
+#
+# No schedule yet. It would run once a day, after the serving database is rebuilt; that cron is added once the owner
+# approves sending, the same rule as the weekly email:
+#   schedule:
+#     - cron: '0 13 * * *'   # every day 13:00 UTC = 7 a.m. Central standard time
+# Until then it runs only by hand.
+name: Topic alerts
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only count the matches and the daily emails; record nothing and send nothing"
+        type: boolean
+        default: true
+      day:
+        description: "The day the alerts are for (YYYY-MM-DD); empty means today (UTC)"
+        type: string
+        default: ''
+      only_user:
+        description: "This one user id only (the owner's account, for a test); empty means everyone"
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  topic-alerts:
+    name: Match topic alerts and send the daily alert email
+    if: github.repository == 'getcommunityone/open-navigator' && github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    env:
+      API_DATABASE_URL: ${{ secrets.API_DATABASE_URL }}
+      EDITIONS_DATABASE_URL: ${{ secrets.EDITIONS_DATABASE_URL }}
+      SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+      EMAIL_TOKEN_SECRET: ${{ secrets.EMAIL_TOKEN_SECRET }}
+      SMTP_USER: ${{ secrets.SMTP_USER }}
+      EMAIL_TRANSPORT: smtp
+      SMTP_HOST: smtp.azurecomm.net
+      SMTP_PORT: '587'
+      EMAIL_FROM: CommunityOne Navigator <support@communityone.com>
+      EMAIL_POSTAL_ADDRESS: 5617 Lakeridge Court, Tuscaloosa, AL 35406
+      PUBLIC_SITE_URL: https://www.communityone.com
+      # Azure Communication Services' starting limits for a custom domain, shared with the weekly email (the job counts
+      # every send of the last hour); raise them here once Azure raises them.
+      EMAIL_RATE_PER_MINUTE: '30'
+      EMAIL_RATE_PER_HOUR: '100'
+      DRY_RUN: ${{ inputs.dry_run }}
+      DAY: ${{ inputs.day }}
+    steps:
+      - name: Check the secrets are set
+        id: gate
+        run: |
+          missing=""
+          for name in API_DATABASE_URL EDITIONS_DATABASE_URL SMTP_PASSWORD EMAIL_TOKEN_SECRET; do
+            if [ -z "${!name}" ]; then missing="$missing $name"; fi
+          done
+          if [ "$DRY_RUN" != "true" ] && [ -z "$SMTP_USER" ]; then missing="$missing SMTP_USER"; fi
+          if [ -n "$missing" ]; then
+            echo "::warning title=Topic alerts not run::Not set:$missing. No alert was matched or sent (#3578)."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.run == 'true'
+      - uses: actions/setup-python@v5
+        if: steps.gate.outputs.run == 'true'
+        with:
+          python-version: '3.11'
+      - name: Install the email job
+        if: steps.gate.outputs.run == 'true'
+        run: pip install -e packages/core-lib
+      - name: Count, or match and send, the topic alerts
+        if: steps.gate.outputs.run == 'true'
+        # Logs and prints counts only: never an address, a token, a user id, a topic, a place or a connection string.
+        # ONLY_USER is set on this step alone, so the test reader's id isn't in every step's log header.
+        env:
+          ONLY_USER: ${{ inputs.only_user }}
+        run: |
+          args=()
+          if [ -n "$DAY" ]; then args+=(--day "$DAY"); fi
+          if [ -n "$ONLY_USER" ]; then args+=(--only-user "$ONLY_USER"); fi
+          if [ "$DRY_RUN" != "true" ]; then args+=(--send); else args+=(--dry-run); fi
+          python -m core_lib.notify.alerts "${args[@]}"

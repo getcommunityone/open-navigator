@@ -204,3 +204,27 @@ def is_pattern_match_discovery(channel: dict[str, Any]) -> bool:
         or ""
     ).strip().lower()
     return method.startswith("pattern_match")
+
+
+_CREATOR_GAMING_RE = re.compile(
+    r"\b(?:roblox|bedwars|minecraft|fortnite|valorant|gameplay|let'?s\s+play|discord\.gg|merch)\b",
+    re.IGNORECASE,
+)
+
+_MEETING_VIDEO_RE = re.compile(
+    r"\b(?:council|commission(?:ers)?|board\s+(?:of|meeting)|supervisors|select\s*board|selectmen|"
+    r"public\s+hearing|planning|zoning|work\s+session|school\s+board|regular\s+meeting|special\s+meeting|"
+    r"town\s+meeting|city\s+meeting)\b",
+    re.IGNORECASE,
+)
+
+
+def looks_like_creator_gaming_videos(video_titles: Sequence[str] | None) -> bool:
+    """True when sample video titles clearly show a gaming/creator channel with no meeting videos (#3489)."""
+    titles = [str(t or "").strip() for t in (video_titles or ()) if str(t or "").strip()]
+    if not titles:
+        return False
+    if any(_MEETING_VIDEO_RE.search(t) for t in titles):
+        return False
+    hits = sum(1 for t in titles if _CREATOR_GAMING_RE.search(t))
+    return hits >= 2 or (len(titles) <= 3 and hits >= 1)

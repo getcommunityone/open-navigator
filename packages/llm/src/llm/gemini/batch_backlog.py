@@ -574,6 +574,8 @@ def collect_results(
         save_part1_response,
     )
     from llm.gemini.transcript_cache_paths import resolve_analysis_path
+    from llm.tracing import meeting_trace, with_trace_id
+    from llm.tracing import span as trace_span
     from llm.usage.calls import record_llm_call, usage_from_genai_response
 
     outcomes: dict[str, str] = dict(manifest.get("results") or {})
@@ -626,7 +628,16 @@ def collect_results(
             finish(video_id, f"failed: {error}")
             continue
         try:
-            save_part1_response(request, text, save_args, usage=usage.as_dict())
+            # #451: one trace per collected result; the batch call itself ran on Google's side, so the trace holds
+            # the result's model, tokens and the parse/save step.
+            with meeting_trace(video_id, stage="part1_batch", jurisdiction_id=video.jurisdiction_id,
+                               job_id=manifest.get("job_id"), model=request.model) as trace:  # fmt: skip
+                trace.set(usage=usage.as_dict(), prompt_file=request.prompt_path.name)
+                trace.set_text("response", text)
+                extra_meta = with_trace_id(None, trace.trace_id)
+                save_kwargs: dict[str, Any] = {"extra_meta": extra_meta} if extra_meta else {}
+                with trace_span("parse_and_save", span_type="PARSER"):
+                    save_part1_response(request, text, save_args, usage=usage.as_dict(), **save_kwargs)
             record_llm_call(provider="gemini", model=request.model, usage=usage, is_ok=True,
                             api_mode="batch", **labels)  # fmt: skip
             finish(video_id, "saved")

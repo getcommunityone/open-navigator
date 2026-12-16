@@ -169,7 +169,8 @@ def _retry_direct(client: Any, url: str, kw: dict[str, Any], exc: BaseException)
     direct = _direct_client(iface, client, kw)
     try:
         return direct.get(url, headers=headers, **extra)
-    except httpx.HTTPError:
+    except httpx.HTTPError as direct_exc:
+        exc.direct_failure = direct_exc  # type: ignore[attr-defined]  # what the home-line retry hit (#3689)
         raise exc from None
 
 

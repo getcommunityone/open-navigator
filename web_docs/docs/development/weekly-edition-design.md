@@ -112,6 +112,17 @@ school district that crosses a county line shows in one county's roll-up only, b
 district boundaries. Closing that needs the NCES school district to county relationship file
 ([#3513](https://github.com/getcommunityone/open-navigator/issues/3513)).
 
+**The NCES loader (#3513, first slice, 2026-12-16).** `python -m ingestion.nces.school_district_county --file <path>`
+(`packages/ingestion/src/ingestion/nces/school_district_county.py`) loads the NCES EDGE school district to county
+relationship file, already downloaded under `data/cache/nces/relationship/`, into
+`bronze.bronze_nces_school_district_county`: one row per (`district_geoid`, `county_geoid`), PK both, with
+`land_area_m2`, `district_land_area_m2` (the sum of the district's parts), `vintage_year` (raw text) and `source_url`.
+It reads `.xlsx`, `.csv` and pipe- or tab-delimited text, matches headers by name, and stops with an error naming the
+columns found when the district id or county column is missing. `--dry-run` reports how many districts cross a county
+line without writing. Still to do: download the file and run the loader (local machine), the staging model, the
+`nces_relationship_file` source in `place_county` (keeping `district_point` only for districts the file lacks), the
+dbt test that every school district with recorded meetings has a county, and the new coverage in the table above.
+
 
 **`place_county`**: one row per (jurisdiction_id, county_jurisdiction_id). PK on both columns; both are FKs to
 `jurisdictions`. Columns: `relationship_source` (`cousub_code` or `census_relationship_file`) and

@@ -27,14 +27,34 @@
     topic; null on a sub-question row, which has no vote of its own. A vote on an item of a topic with no question in
     topic_question is not counted and makes no row (#3167): every row's topic_id is in topic_question.
 
+    OPENPUBLICA (#3294): Open Publica's own public comments on data centers (`data_center_openpublica_comment`,
+    `side in ('for', 'against')` only — `concerns_only` and unclear are never counted as a side) are merged into the
+    data-centers `'all'` grain. A meeting already covered by a Claude read (matching `'openpublica:' || meeting_id`,
+    `meeting_openpublica.video_id`, or `(jurisdiction_id, meeting_date)`) is excluded so no meeting is double counted.
+    `speakers_source` records `'reads'`, `'openpublica'`, or `'both'`.
+
     PK : topic_place_reading_id = md5(topic_id|proposition_slug|jurisdiction_id)
     FK : topic_id -> civicsearch_topic; jurisdiction_id -> jurisdictions
 */
 
-with read_meeting as (
-    select video_id, prompt_version, jurisdiction_id, loaded_at
-    from {{ ref('meeting_reading') }}
-    where jurisdiction_id is not null and is_public_meeting is not false
+with dc_topic as (
+    select topic_id
+    from {{ ref('civicsearch_topic') }}
+    where query_id = 'data-centers'
+    limit 1
+),
+
+read_meeting as (
+    select
+        mr.video_id,
+        mr.prompt_version,
+        mr.jurisdiction_id,
+        mr.loaded_at,
+        coalesce(msm.meeting_date, rm_int.meeting_date) as meeting_date
+    from {{ ref('meeting_reading') }} as mr
+    left join {{ ref('meeting_source_map') }} as msm on msm.source_id = mr.video_id
+    left join {{ ref('int_recorded_meeting') }} as rm_int on rm_int.video_id = mr.video_id
+    where mr.jurisdiction_id is not null and mr.is_public_meeting is not false
 ),
 
 place_read as (
@@ -117,14 +137,126 @@ side_all_meeting_agg as (
     group by 1, 3
 ),
 
+-- #3294: Open Publica data-center public comments with a clear side ('for' or 'against' only;
+-- concerns_only and unclear are excluded). Any meeting already covered by a Claude read
+-- (by video_id or by (jurisdiction_id, meeting_date)) is left out so no meeting is double counted.
+openpublica_side as (
+    select
+        dc.topic_id::integer                                       as topic_id,
+        'all'::text                                                as proposition_slug,
+        c.jurisdiction_id,
+        'openpublica:' || c.meeting_id                             as video_id,
+        c.data_center_openpublica_comment_id                       as speaker_label,
+        'public'::text                                             as speaker_group,
+        c.side
+    from {{ ref('data_center_openpublica_comment') }} as c
+    cross join dc_topic as dc
+    join {{ ref('meeting_openpublica') }} as mo on mo.meeting_id = c.meeting_id
+    where c.jurisdiction_id is not null
+      and c.side in ('for', 'against')
+      and not exists (
+          select 1
+          from read_meeting as rm
+          where rm.video_id = 'openpublica:' || c.meeting_id
+             or (mo.video_id is not null and rm.video_id = mo.video_id)
+             or (
+                 c.meeting_date is not null
+                 and rm.meeting_date = c.meeting_date
+                 and rm.jurisdiction_id = c.jurisdiction_id
+             )
+      )
+),
+
+openpublica_all_meeting as (
+    select
+        topic_id,
+        jurisdiction_id,
+        video_id,
+        bool_or(side = 'for')     as pub_for,
+        bool_or(side = 'against') as pub_against
+    from openpublica_side
+    group by 1, 2, 3
+),
+
+openpublica_all as (
+    select
+        s.topic_id,
+        'all'::text                                                   as proposition_slug,
+        s.jurisdiction_id,
+        count(distinct s.video_id)                                    as meetings_with_sides,
+        count(*) filter (where s.side = 'for')                        as speakers_public_for,
+        count(*) filter (where s.side = 'against')                    as speakers_public_against
+    from openpublica_side as s
+    group by 1, 3
+),
+
+openpublica_all_meeting_agg as (
+    select
+        topic_id,
+        'all'::text as proposition_slug,
+        jurisdiction_id,
+        count(*) filter (where pub_for and not pub_against) as meetings_public_for,
+        count(*) filter (where pub_against and not pub_for) as meetings_public_against,
+        count(*) filter (where pub_for and pub_against)     as meetings_public_mixed
+    from openpublica_all_meeting
+    group by 1, 3
+),
+
+openpublica_sides as (
+    select
+        a.topic_id,
+        a.proposition_slug,
+        a.jurisdiction_id,
+        a.meetings_with_sides,
+        a.speakers_public_for,
+        a.speakers_public_against,
+        m.meetings_public_for,
+        m.meetings_public_against,
+        m.meetings_public_mixed
+    from openpublica_all as a
+    join openpublica_all_meeting_agg as m using (topic_id, proposition_slug, jurisdiction_id)
+),
+
 sides as (
-    select a.*, m.meetings_public_for, m.meetings_public_against, m.meetings_public_mixed
+    select
+        a.topic_id,
+        a.proposition_slug,
+        a.jurisdiction_id,
+        a.meetings_with_sides,
+        a.speakers_public_for,
+        a.speakers_public_against,
+        a.speakers_official_for,
+        a.speakers_official_against,
+        m.meetings_public_for,
+        m.meetings_public_against,
+        m.meetings_public_mixed,
+        true as has_reads_sides,
+        false as has_openpublica_sides
     from side_slug as a
     join side_slug_meeting as m using (topic_id, proposition_slug, jurisdiction_id)
+
     union all
-    select a.*, m.meetings_public_for, m.meetings_public_against, m.meetings_public_mixed
-    from side_all as a
-    join side_all_meeting_agg as m using (topic_id, proposition_slug, jurisdiction_id)
+
+    select
+        coalesce(r.topic_id, op.topic_id)                                               as topic_id,
+        'all'::text                                                                     as proposition_slug,
+        coalesce(r.jurisdiction_id, op.jurisdiction_id)                                 as jurisdiction_id,
+        coalesce(r.meetings_with_sides, 0) + coalesce(op.meetings_with_sides, 0)        as meetings_with_sides,
+        coalesce(r.speakers_public_for, 0) + coalesce(op.speakers_public_for, 0)        as speakers_public_for,
+        coalesce(r.speakers_public_against, 0) + coalesce(op.speakers_public_against, 0) as speakers_public_against,
+        coalesce(r.speakers_official_for, 0)                                            as speakers_official_for,
+        coalesce(r.speakers_official_against, 0)                                        as speakers_official_against,
+        coalesce(rm.meetings_public_for, 0) + coalesce(op.meetings_public_for, 0)       as meetings_public_for,
+        coalesce(rm.meetings_public_against, 0) + coalesce(op.meetings_public_against, 0) as meetings_public_against,
+        coalesce(rm.meetings_public_mixed, 0) + coalesce(op.meetings_public_mixed, 0)   as meetings_public_mixed,
+        (r.topic_id is not null)                                                        as has_reads_sides,
+        (op.topic_id is not null)                                                       as has_openpublica_sides
+    from side_all as r
+    join side_all_meeting_agg as rm using (topic_id, proposition_slug, jurisdiction_id)
+    full outer join openpublica_sides as op
+        on op.topic_id = r.topic_id
+       and op.proposition_slug = r.proposition_slug
+       and op.jurisdiction_id = r.jurisdiction_id
 ),
 
 -- #3157: the read meetings that are ON a topic: tied to it by the keyword linker, or found on it by Pass 2 (a side or a
@@ -233,13 +365,29 @@ select
     coalesce(s.speakers_official_against, 0)::integer                      as speakers_official_against,
     case when k.proposition_slug = 'all' then coalesce(v.votes_passed, 0) end::integer as votes_passed,
     case when k.proposition_slug = 'all' then coalesce(v.votes_failed, 0) end::integer as votes_failed,
-    greatest(coalesce(d.meetings, 0) + coalesce(po.meetings, 0), coalesce(rt.meetings_read, 0))::integer as meetings_discussed,
+    greatest(
+        coalesce(d.meetings, 0) + coalesce(po.meetings, 0),
+        coalesce(rt.meetings_read, 0),
+        coalesce(s.meetings_with_sides, 0)
+    )::integer                                                             as meetings_discussed,
     coalesce(rc.recorded_meetings, 0)::integer                             as recorded_meetings,
     (coalesce(rc.recorded_meetings, 0) >= 20
-        and greatest(coalesce(d.meetings, 0) + coalesce(po.meetings, 0), coalesce(rt.meetings_read, 0)) >= 3)::boolean as meets_floor,
-    pr.loaded_at::timestamptz                                              as loaded_at
+        and greatest(
+            coalesce(d.meetings, 0) + coalesce(po.meetings, 0),
+            coalesce(rt.meetings_read, 0),
+            coalesce(s.meetings_with_sides, 0)
+        ) >= 3)::boolean                                                   as meets_floor,
+    (case
+        when coalesce(s.has_openpublica_sides, false)
+             and (coalesce(s.has_reads_sides, false) or coalesce(rt.meetings_read, 0) > 0)
+            then 'both'
+        when coalesce(s.has_openpublica_sides, false)
+            then 'openpublica'
+        else 'reads'
+    end)::text                                                             as speakers_source,
+    coalesce(pr.loaded_at, current_timestamp)::timestamptz                 as loaded_at
 from keys as k
-join place_read as pr on pr.jurisdiction_id = k.jurisdiction_id
+left join place_read as pr on pr.jurisdiction_id = k.jurisdiction_id
 join {{ ref('jurisdictions') }} as j on j.jurisdiction_id = k.jurisdiction_id
 left join sides as s
     on s.topic_id = k.topic_id and s.proposition_slug = k.proposition_slug and s.jurisdiction_id = k.jurisdiction_id

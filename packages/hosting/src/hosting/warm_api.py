@@ -9,18 +9,20 @@ Run after a rebuild:
   ``python -m hosting.warm_api``                       (the local API, http://localhost:8001)
   ``python -m hosting.warm_api --base-url http://localhost:8001 --timeout 120``
 
-#3532: the API runs several worker processes and each keeps its own response cache, so one call warms one worker. The
-paths are called ``--passes`` times (default 8, twice the local API's 4 workers, as requests don't spread evenly); the first pass reads the cold tables, the
-later ones are fast and fill the other workers' caches.
+#3537: all API worker processes share an on-disk second-level response cache, so one pass warms every worker
+(the default ``--passes`` is 1).
 """
 
 from __future__ import annotations
 
 import argparse
+import json
+import os
 import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable
+from datetime import UTC, datetime
 from typing import Any
 
 from loguru import logger
@@ -37,6 +39,7 @@ TOPICS: tuple[tuple[str, int], ...] = (
     ("traffic-safety", 100010),
     ("access-to-health-care", 100144),
     ("jobs-and-workforce", 100145),
+    ("entertainment", 100146),
 )
 
 #: Paths every home page load reads, whatever the topic (from ``logs/api.log``, 2026-12-14).
@@ -125,6 +128,51 @@ def warm(
     return rows
 
 
+def push_cache_version(
+    base_url: str,
+    version: str | None = None,
+    *,
+    secret: str | None = None,
+    timeout: float = 15.0,
+) -> dict[str, Any] | None:
+    """Tell the API the served data changed (`POST /api/admin/cache-version`, #3551).
+
+    Returns the parsed JSON response (`{"dropped": int, "version": str}`) on 200,
+    or None when `API_CACHE_ADMIN_SECRET` is unset or the request fails (logged, never raises).
+    """
+    token = (secret if secret is not None else os.getenv("API_CACHE_ADMIN_SECRET", "")).strip()
+    if not token:
+        logger.debug("API_CACHE_ADMIN_SECRET not set; skipping cache-version push")
+        return None
+    ver = (version or "").strip() or datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    url = base_url.rstrip("/") + "/api/admin/cache-version"
+    body = json.dumps({"version": ver}).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=body,
+        method="POST",
+        headers={
+            "User-Agent": USER_AGENT,
+            "Content-Type": "application/json",
+            "X-Cache-Admin": token,
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            raw = resp.read()
+            out = json.loads(raw.decode("utf-8"))
+            logger.info(
+                "Cache version pushed to {}: version={!r}, dropped={}",
+                url,
+                out.get("version"),
+                out.get("dropped"),
+            )
+            return out
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError) as err:
+        logger.warning("Cache-version push to {} failed ({}); continuing", url, err)
+        return None
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Warm the API after a rebuild (#3527).")
     ap.add_argument("--base-url", default=DEFAULT_BASE_URL)
@@ -132,9 +180,21 @@ def main(argv: list[str] | None = None) -> int:
         "--timeout", type=float, default=120.0, help="seconds to wait for one path"
     )
     ap.add_argument(
-        "--passes", type=int, default=8, help="times to call every path (twice the API workers, #3532)"
+        "--passes", type=int, default=1, help="times to call every path (1 suffices with the shared worker cache, #3537)"
+    )
+    ap.add_argument(
+        "--version",
+        default=None,
+        help="data version string to push via POST /api/admin/cache-version before warming (#3551)",
+    )
+    ap.add_argument(
+        "--skip-invalidate",
+        action="store_true",
+        help="do not call POST /api/admin/cache-version before warming",
     )
     ns = ap.parse_args(argv)
+    if not ns.skip_invalidate:
+        push_cache_version(ns.base_url, ns.version, timeout=min(ns.timeout, 30.0))
     rows = warm(ns.base_url, warm_paths(), timeout=ns.timeout)
     answered = [r for r in rows if r["status"] is not None]
     if not answered:

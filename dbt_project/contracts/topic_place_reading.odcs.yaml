@@ -190,6 +190,23 @@ schema:
     physicalType: boolean
     description: recorded_meetings >= 20 and meetings_discussed >= 3.
     required: true
+  - id: speakers_source
+    name: speakers_source
+    logicalType: string
+    physicalType: text
+    description: 'Where the row''s public speaker counts come from (#3294): ''reads'' (Claude Pass 2), ''openpublica'' (Open Publica comments), or ''both''.'
+    required: true
+    quality:
+    - type: library
+      metric: invalidValues
+      arguments:
+        validValues:
+        - reads
+        - openpublica
+        - both
+      mustBe: 0
+      dimension: conformity
+      severity: error
   - id: loaded_at
     name: loaded_at
     logicalType: timestamp

@@ -21,3 +21,9 @@ variable "custom_email_domain" {
   type        = string
   default     = "communityone.com"
 }
+
+variable "custom_email_domain_verified" {
+  description = "True once Domain, SPF, DKIM and DKIM2 show Verified for the custom email domain. Azure refuses to link an unverified domain, so the link and the support sender wait for this."
+  type        = bool
+  default     = false
+}

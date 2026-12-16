@@ -38,15 +38,19 @@ heard as (
 -- Captions spell one person several ways ("kettleson" / "ketelson"), so a heard name joins the earliest one with
 -- the same "First L." unless both have a surname and the two surnames differ in at least 60% of their letters
 -- ("price" / "phelps"). On 2026-12-09 that kept 50 of 255 same-"First L." pairs apart, nearly all real people.
+-- A hash self-join on (video_id, display_name), grouped, rather than a correlated min() that scanned all of heard
+-- once per heard name (#3654). Every heard name with a first_index joins itself, so no row is lost; one whose join
+-- finds nothing (a null first_index) gets a null person_first_index from the left join in f1, as before.
 person as (
     select
         h.video_id, h.display_name, h.heard_name,
-        (select min(e.first_index) from heard as e
-         where e.video_id = h.video_id and e.display_name = h.display_name and e.first_index <= h.first_index
-           and not (e.surname <> '' and h.surname <> ''
-                    and levenshtein(e.surname, h.surname)::numeric / greatest(length(e.surname), length(h.surname)) >= 0.6)
-        ) as person_first_index
+        min(e.first_index) as person_first_index
     from heard as h
+    inner join heard as e
+        on e.video_id = h.video_id and e.display_name = h.display_name and e.first_index <= h.first_index
+       and not (e.surname <> '' and h.surname <> ''
+                and levenshtein(e.surname, h.surname)::numeric / greatest(length(e.surname), length(h.surname)) >= 0.6)
+    group by h.video_id, h.display_name, h.heard_name
 ),
 
 f1 as (

@@ -1,3 +1,4 @@
+import ChartFrame from './chart/ChartFrame'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { MapContainer, TileLayer, useMap } from 'react-leaflet'
 import { useQuery } from '@tanstack/react-query'
@@ -283,24 +284,19 @@ export default function PlaceClusterMap({
   const enabledKey = useMemo(() => [...enabled].sort().join(','), [enabled])
 
   const totalPins = useMemo(
-    () => levels.reduce((sum, l) => sum + l.count, 0),
-    [levels],
+    () => levels.reduce((sum, l) => sum + (enabled.has(l.level) ? l.count : 0), 0),
+    [levels, enabled],
   )
 
   return (
-    <div className="bg-white rounded-lg shadow-sm p-5 mb-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <div>
-          <h2 className="text-lg font-bold text-gray-900">Explore the places we index</h2>
-          <p className="text-sm text-gray-500">
-            {isLoading
-              ? 'Loading map…'
-              : `${totalPins.toLocaleString()} indexed places — pan, zoom, and click a pin to open it.`}
-          </p>
-        </div>
-
-        {/* Level filter chips */}
-        <div className="flex flex-wrap items-center gap-2">
+    <ChartFrame
+      className="bg-white rounded-lg shadow-sm p-5 mb-6"
+      titleAs="h2"
+      title={isLoading || error ? 'Explore the places we index' : `${totalPins.toLocaleString()} indexed places in selected levels`}
+      legendFirst
+      legend={
+        <div className="flex flex-wrap items-center gap-2 mb-4">
+          <span>Each dot marks a place. Numbers count nearby places in the same group.</span>
           {levels.map((lvl) => {
             const on = enabled.has(lvl.level)
             const color = levelColor(lvl.level)
@@ -326,8 +322,8 @@ export default function PlaceClusterMap({
             )
           })}
         </div>
-      </div>
-
+      }
+    >
       {error ? (
         <div className="h-[440px] flex items-center justify-center rounded-lg bg-gray-50 text-gray-500">
           Map unavailable right now.
@@ -355,6 +351,6 @@ export default function PlaceClusterMap({
           </MapContainer>
         </div>
       )}
-    </div>
+    </ChartFrame>
   )
 }

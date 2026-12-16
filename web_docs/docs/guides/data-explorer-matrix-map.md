@@ -170,21 +170,37 @@ screen (see "Moving to the next screen" below).
 
 Typing in the Table search, using a select or slider, or reading inside a scrolling figure is never interrupted, and a screen
 taller than the window (a long open table) scrolls natively until its end is in view. The mouse wheel and touch scroll the
-page as usual. Gentle `scroll-snap-type: y proximity` helps a scroll settle on a screen; it is off below 768 px and under reduced
-motion. The key handler is `keepsKey` and `onKey` in `DataExplorerMatrixPage.tsx`.
+page as usual. On a wide window gentle `scroll-snap-type: y proximity` helps a scroll settle on a screen. On a phone (below
+768 px, #920) the page snaps (`y mandatory`): a swipe of any size lands on the next screen's top and stops there, and a screen
+taller than the window scrolls freely to its end before the next swipe moves on. The page's top and its footer are stops too, so
+both stay reachable. Snapping is off under reduced motion. The key handler is `keepsKey` and `onKey` in
+`DataExplorerMatrixPage.tsx`.
 
-## Titles and figures animate in once
+**The next step is always on screen (#920).** Each screen's Continue is its primary action. While it is out of view (most often
+on a phone, inside a tall screen), a bar pinned to the bottom of the window repeats it with the same words: the floating
+Continue from the stories (`FloatingNext`, #915). Pressing it presses the real button. The scroll cue hides while the bar
+shows, so the two never overlap. The page marks the screen in view with `data-state="active"`.
+
+## Titles and figures animate in, and again on return
 
 Group titles and section headlines use the Folio reference's masked line rise: each line of the title sits behind its own
 overflow-hidden mask and rises into place over 900 ms (the `--d-4` duration, `--ease-out` curve), the second line 80 ms after
 the first and the third and later lines 160 ms after, with the eyebrow fading in first and a rule drawing under group titles.
-It plays once, when the title block first has 20% of itself in view above the bottom 10% of the viewport (the reference's
-trigger numbers). The lines are the lines the browser really sets the text in (measured from a hidden copy, and re-measured
+It plays when the title block has 20% of itself in view above the bottom 10% of the viewport (the reference's trigger
+numbers). Since #920 the title goes back once it has left the window completely, so the rise replays when the reader returns, on
+phones and desktop alike. The lines are the lines the browser really sets the text in (measured from a hidden copy, and re-measured
 when the width or the web font changes), so the stagger reads line by line at any width. A filter change swaps the words in
 place and a resize re-flows them, but neither replays the animation. Under reduced motion the titles are simply there. The
 full title text is available to screen readers through a visually hidden copy; the masked lines are hidden from them.
 Charts start their own intro when their section comes into view: bars and lines grow, columns rise, dots and tiles appear. The
-Trend lines draw as you scroll the section into place. Each section does this once.
+Trend lines draw as you scroll the section into place. Each screen also arrives and leaves (#920): while under a quarter of
+it is in view (or, for a screen taller than four windows, while it fills less than half the window) its text and figure rest
+14 px lower at a quarter opacity, and they rise into place over 450 ms as it comes in and sink back as it goes. Once a screen
+has left the window completely its figure's intro is reset, so the bars, columns, dots and tiles play again on return. The
+motion is the story's calm, editorial kind: one ease, no bounce. Under reduced motion none of it runs. Logic: `inViewStep` and
+`titleStep` in `web_app/src/components/matrix/hooks.ts` (unit-tested in `inView.test.ts`); browser check
+`node web_app/e2e/analysis-phone-snap.check.mjs` (390x844 and 360x640 with touch, and a desktop; `--fixture` runs it on a
+test-only payload where the census files aren't generated).
 
 ## Legends you can click
 
@@ -266,6 +282,24 @@ The **choropleth maps** (Map view, the county and town drill-downs, and their le
 `colorFromT()` in `web_app/src/utils/censusMapTransforms.ts`. It runs from mid blue (lowest) to navy (highest) and gets
 strictly darker at every step, so a darker area always has a higher value (#2258). Light grey means no figure on record.
 Blue is only for Census values, never for a side someone took in a meeting.
+
+## Where the national figure comes from
+
+A median, an index or a mean can't be added up from the states. These include median household income, home value, rent
+and age, the Gini index, rent as a share of income, and travel time to work. For those, the national figure is the
+**published United States estimate**: the Census `for=us:1` row of the same ACS 5-year table and vintage as the state
+rows (#2267).
+
+- The Census map export (`python -m ingestion.census.export_census_map_static`, run with `--fetch`) writes it into the
+  `national` block of `state_trends.json`: `{ "NAME": "United States", "<metric_slug>": { "<year>": value } }`, with years
+  as string keys, as in `by_state`.
+- A count (population, housing units, labor force) stays the **sum of the 50 states and DC**. Puerto Rico isn't in the
+  U.S. total.
+- If the export has no national row for a metric and year, nothing is filled in. The scorecard's "Compare vs U.S." falls
+  back to the population-weighted state composite. The design lab's place explorer falls back to the middle value across
+  the areas and says so.
+
+The Map view's "% vs national benchmark" already reads the same `us:1` value from the manifest's `national_ref`.
 
 ## Things to know
 

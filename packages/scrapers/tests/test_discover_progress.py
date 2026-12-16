@@ -52,13 +52,37 @@ def test_stamp_channel_checked_supports_municipalities_entity():
         dp.stamp_channel_checked(conn, state_code="AL", geoid="0177256", entity="planets")
 
 
-def test_stamp_for_a_jurisdiction_updates_both_tables_through_int_jurisdictions():
+def test_stamp_for_a_jurisdiction_updates_all_scraped_tables_through_int_jurisdictions():
     conn, cur = _conn(rowcount=1)
-    assert dp.stamp_channel_checked_for_jurisdiction(conn, "county_13223") == 2
+    assert dp.stamp_channel_checked_for_jurisdiction(conn, "county_13223") == len(dp.SCRAPED_TABLES)
     updates = [s for s in _sqls(cur) if "UPDATE" in s]
-    assert [t for t in (COUNTIES, MUNIS) if any(t in u for u in updates)] == [COUNTIES, MUNIS]
+    assert [t for t in dp.SCRAPED_TABLES if any(t in u for u in updates)] == list(dp.SCRAPED_TABLES)
     assert all("intermediate.int_jurisdictions" in u and "channel_checked_at = NOW()" in u for u in updates)
     assert all("discovered_at" not in u for u in updates)
+
+
+def test_stamp_for_a_jurisdiction_preserves_core_updates_when_optional_table_missing():
+    conn, cur = _conn(rowcount=1)
+    dp._COLUMN_READY.update(dp._CORE_SCRAPED_TABLES)
+
+    def _side_effect(sql, *args):
+        if dp.TOWNSHIPS_TABLE in sql:
+            raise RuntimeError("relation bronze_jurisdictions_townships_scraped does not exist")
+
+    cur.execute.side_effect = _side_effect
+    assert dp.stamp_channel_checked_for_jurisdiction(conn, "county_13223") == 3
+    conn.commit.assert_called_once()
+    conn.rollback.assert_not_called()
+    assert any("ROLLBACK TO SAVEPOINT sp_stamp_optional" in s for s in _sqls(cur))
+
+
+def test_stamp_channel_checked_upserts_township_when_row_missing(monkeypatch):
+    conn, cur = _conn(rowcount=0)
+    monkeypatch.setattr(dp, "ensure_scraped_tables", lambda _c: None)
+    assert dp.stamp_channel_checked(conn, state_code="mi", geoid="2600100100", entity="townships") is True
+    sqls = _sqls(cur)
+    assert any("INSERT INTO bronze.bronze_jurisdictions_townships_scraped" in s for s in sqls)
+    conn.commit.assert_called_once()
 
 
 def test_a_failed_stamp_warns_and_never_raises():
@@ -66,6 +90,36 @@ def test_a_failed_stamp_warns_and_never_raises():
     cur.execute.side_effect = RuntimeError("lock timeout")
     assert dp.stamp_channel_checked(conn, state_code="AL", geoid="01031") is False
     assert dp.stamp_channel_checked_for_jurisdiction(conn, "county_01031") == 0
+    conn.rollback.assert_called()
+
+
+def test_stamp_site_checked_sets_only_the_website_stamp():
+    conn, cur = _conn(rowcount=1)
+    dp._SITE_COLUMN_READY.update(dp.SCRAPED_TABLES)
+    assert dp.stamp_site_checked(conn, state_code="al", geoid="01031") is True
+    update = [s for s in _sqls(cur) if "UPDATE" in s]
+    assert len(update) == 1
+    assert COUNTIES in update[0] and "site_checked_at = NOW()" in update[0]
+    assert "channel_checked_at" not in update[0]
+    assert "discovered_at" not in update[0]
+    assert cur.execute.call_args_list[-1].args[1] == ("AL", "01031")
+    conn.commit.assert_called()
+
+
+def test_site_checked_column_is_added_only_when_missing():
+    conn, cur = _conn(fetch=[(COUNTIES,)])
+    dp._SITE_COLUMN_READY.clear()
+    dp.ensure_site_checked_column(conn)
+    alters = [s for s in _sqls(cur) if "ALTER TABLE" in s]
+    assert len(alters) == 1 and MUNIS in alters[0]
+    assert "ADD COLUMN IF NOT EXISTS site_checked_at" in alters[0]
+
+
+def test_a_failed_site_stamp_warns_and_never_raises():
+    conn, cur = _conn()
+    dp._SITE_COLUMN_READY.update(dp.SCRAPED_TABLES)
+    cur.execute.side_effect = RuntimeError("lock timeout")
+    assert dp.stamp_site_checked(conn, state_code="AL", geoid="01031") is False
     conn.rollback.assert_called()
 
 

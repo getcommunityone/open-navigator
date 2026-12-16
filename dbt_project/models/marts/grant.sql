@@ -3,11 +3,16 @@
    of a full seq-scan of all ~6.7M rows. Without them the unified /search grants
    leg ran ~19s on an unfiltered query and (pre per-type timeout) sank the whole
    homepage past the frontend's 20s abort. Requires the pg_trgm extension, which
-   the first post_hook ensures. #}
+   the first post_hook ensures.
+   maintenance_work_mem 1GB (SET LOCAL, so only this model's transaction): the seven index builds, three of them GIN
+   trigram, run after the table is written and spill less than at the 64 MB server default (#3663). #}
 {{
   config(
     materialized='table',
-    pre_hook=["{{ swap_guard() }}"],
+    pre_hook=[
+      "{{ swap_guard() }}",
+      "set local maintenance_work_mem = '1GB'"
+    ],
     indexes=[
       {'columns': ["grantor_master_org_id"], 'type': 'btree'},
       {'columns': ["grantee_master_org_id"], 'type': 'btree'},
@@ -104,13 +109,9 @@ resolved as (
 )
 
 select
-    {{ dbt_utils.generate_surrogate_key([
-        'grantor_ein', 'grantor_name', 'tax_year',
-        'grantee_name', 'grantee_ein', 'grantee_city',
-        'grantee_state_code', 'grantee_zip', 'irc_section',
-        'cash_grant_amount', 'noncash_assistance_amount',
-        'valuation_method', 'noncash_description', 'purpose', 'source_url'
-    ]) }}                                           as grant_id,
+    -- grant_id is computed once, in int_grants__line (same surrogate key, same 15 columns); recomputing the md5 here
+    -- over ~10M rows gave the identical value (#3663).
+    grant_id,
     cast(grantor_master_org_id as text)             as grantor_master_org_id,
     cast(grantor_ein as text)                       as grantor_ein,
     cast(grantor_name as text)                      as grantor_name,

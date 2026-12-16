@@ -98,7 +98,13 @@ new_link as (
       and not exists (
           select 1 from {{ ref('int_transcript_keyword_topic') }} k
           where k.topic_id = s.topic_id::text
-            and k.video_id in (s.video_id, s.recording_video_id)
+            and k.video_id = s.video_id
+      )
+      -- #3697: a second plain NOT EXISTS, not IN (a, b), so the planner can hash both.
+      and not exists (
+          select 1 from {{ ref('int_transcript_keyword_topic') }} k
+          where k.topic_id = s.topic_id::text
+            and k.video_id = s.recording_video_id
       )
 ),
 

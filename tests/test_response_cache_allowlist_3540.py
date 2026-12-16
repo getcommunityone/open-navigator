@@ -20,6 +20,8 @@ NEVER_GET = (
     "/api/addresses/by-source/lookup",
     "/api/addresses/search",
     "/api/addresses/{address_id}",
+    "/api/governing-body",  # #244: takes the visitor's address
+    "/api/governing-body/officials",  # #245: takes the visitor's address
     "/api/admin/application-links",
     "/api/admin/facebook-meetings",
     "/api/admin/facebook-meetings/download/{job_id}",
@@ -59,6 +61,7 @@ NEVER_GET = (
     "/api/feed/config",
     "/api/feed/places",
     "/api/follows",  # #3569: the signed-in reader's own follows
+    "/api/follows/notify",  # #3577: PUT only (one reader's email switch); listed so no entry ever catches it
     "/api/geocode/reverse",
     "/api/geocode/search",
     "/api/homeless-resources",
@@ -75,6 +78,9 @@ NEVER_GET = (
     "/api/stance/packs/{pack_id}/results",
     "/api/stats/search",
     "/api/unsubscribe",  # #3576: answers about one reader's signed link (a token)
+    "/api/me/email-prefs",  # #3578: one signed-in reader's email settings
+    "/api/me/phone",  # #3783: one signed-in reader's number for texts
+    "/api/me/places",  # #2895: one signed-in reader's favorite places
 )
 
 # GET routes that are public but change before the next publish (final_verdict "cache_short" or "unverified").

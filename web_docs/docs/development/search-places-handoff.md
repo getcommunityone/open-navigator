@@ -1,7 +1,7 @@
 ---
 sidebar_position: 35
 title: Search ↔ Places handoff
-description: Banner and empty-state links from unified search Jurisdictions to the Places browser — never an automatic redirect. Jurisdiction hit URL fix is a separate bug.
+description: Banner and empty-state links from unified search Jurisdictions to the Places browser — never an automatic redirect — and where a jurisdiction hit links.
 ---
 
 # Search ↔ Places handoff
@@ -37,7 +37,8 @@ Issue: [#646](https://github.com/getcommunityone/open-navigator/issues/646).
 |---|---|---|
 | Places browser | `web_app/src/pages/JurisdictionsSearch.tsx` | Level pills, map, chips; unchanged as the place browser |
 | Unified search | `web_app/src/pages/UnifiedSearch.tsx` | Banner + empty-state CTA |
-| Link helper | e.g. `web_app/src/lib/placesBrowseUrl.ts` | Build `/jurisdictions?q=&state=&levels=` |
+| Link helper | `web_app/src/lib/placesBrowseUrl.ts` | `placesBrowseUrl` builds `/jurisdictions?q=&state=&levels=`; `placesHandoffMode` decides banner, empty state or nothing |
+| Banner and empty state | `web_app/src/components/search/PlacesHandoff.tsx` | The two links, above the results |
 
 ## Contract
 
@@ -90,16 +91,17 @@ Places scope UI the same way a user who typed those filters would see them
 
 ---
 
-## Related bug (not this issue): jurisdiction hit URLs
+## Built (2026-12-15, #646)
 
-Tracked separately: [#647](https://github.com/getcommunityone/open-navigator/issues/647).
-
-| | |
-|---|---|
-| **Current URL** (from `search_jurisdictions_pg`) | `/jurisdictions/{geoid}` (or `/jurisdictions/{name}` if geoid missing) |
-| **SPA routes today** | `/jurisdictions` → Places browser only; `/jurisdiction/:jurisdictionId/meetings` → place meetings (Places chips / map) |
-| **Redirect from old URL?** | **No.** `App.tsx` has no `/jurisdictions/:geoid` route and no `Navigate` alias to `/jurisdiction/…/meetings`. |
-| **Target URL** | `/jurisdiction/{geoid}/meetings` |
-| **Tests covering current URL** | **None found** (no pytest/frontend assertion on this `url` string). |
-
-Do not fold #647 into #646 implementation unless both are explicitly scoped in one PR later; keep the handoff shippable without waiting on the URL fix, and vice versa.
+- **When the banner shows.** Every result type is on by default, so "Advanced → Jurisdictions is checked" is read as
+  "the person narrowed the types and kept Places". The banner shows on the Places tab, or with a narrowed type set
+  that includes Places, once that leg has hits. An ordinary search with every type on shows no banner.
+- **Where the empty state shows.** A tab with no hits isn't drawn, so the empty-state link sits above the results.
+  It shows when Places was asked for (`?tab=jurisdictions`, or a narrowed type set with Places), the query isn't
+  empty, and the Places leg found 0 hits. It also shows when no other type found anything.
+- **What is carried.** `q` and `state`. Unified search has no level filter today, so `levels` is carried only when a
+  caller passes it.
+- **Jurisdiction hit URLs** (formerly #647). `search_jurisdictions_pg` now links a place with a geoid to
+  `/jurisdiction/{geoid}/meetings`, the route the Places chips use. A place without a geoid opens the Places browser
+  searched for its name (`/jurisdictions?q=<name>`). A special district still links its own website (#2880). Test:
+  `tests/test_api_jurisdiction_hit_url_646.py`.

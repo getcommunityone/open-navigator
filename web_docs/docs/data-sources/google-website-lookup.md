@@ -109,3 +109,44 @@ session, with no API calls; the owner can overrule on the page.
 
 The same paste-from-Google loop finds the meetings worth reading for each state and question. See
 [Meeting lookup from a Google paste](../development/meeting-lookup-paste.md) (#3422).
+
+## Save a page: directory pages our crawler can't read (#2767)
+
+Some public directory pages refuse automated requests: a bot check ("One moment, please..." on boroughs.org and
+michigantownships.org), a 403, dropped connections, or a cached record of `error`. We never get past a bot check by
+automated means (AGENTS.md, "Scraping"). The allowed path is a person opening the public page in their own browser and
+saving it. The save-a-page queue keeps track of which pages need that, and what each save yielded.
+
+### Built so far (first slice)
+
+`scrapers.state_directories.save_page_queue` (`packages/scrapers/src/scrapers/state_directories/save_page_queue.py`):
+
+- **Tasks** come from the state-directory crawl cache (`data/cache/state_directories/<ST>/index.jsonl`): one task per
+  page whose latest record is `error`, `robots` or `blocked`. A page saved or fetched later (status 200) drops out.
+- **Submit** takes the page's HTML as pasted (view-source, select all, copy). An empty page, one over 5 million
+  characters, or a page that is itself a bot check is refused and nothing is written. Otherwise the page is filed
+  through `import_saved.import_html` as the cached copy of its original URL, with the time it was saved, and the task
+  records the cache file and how many links the page has. `python -m ingestion.state_directories.links` then loads
+  its links like any crawled page.
+- **Moves:** a task to do can be skipped, a skipped task can go back to the queue or be submitted, and a done task is
+  final.
+- **Table** `bronze.bronze_saved_page_task`, one row per URL: `task_id` (bigserial, primary key), `url` (unique),
+  `state_code`, `kind` (`state_directory` or `league`), `reason`, `status` (`todo`, `done` or `skipped`),
+  `saved_path`, `links_found`, `created_at`, `submitted_at`. The pasted HTML is kept in the cache file, not the table.
+  The store creates the table if it is missing and never drops or deletes. Building again adds only new URLs; a URL
+  already queued keeps its status.
+
+```bash
+python -m scrapers.state_directories.save_page_queue build      # add tasks from the cache (--state PA to limit)
+python -m scrapers.state_directories.save_page_queue progress   # done / skipped / to do
+```
+
+Tests: `packages/scrapers/tests/test_save_page_queue.py` (no network) and `tests/db/test_saved_page_task_db_2767.py`
+(a throwaway Postgres). "One moment, please" is now one of the crawler's bot-check markers.
+
+### Not built yet
+
+- The "Save a page" queue on the website lookup admin screen: one task at a time with the page link, what to look for,
+  the paste box, Submit, Skip, Next and Previous, and progress.
+- League directory pages that refused us (lkm.org, omlohio.org) as `league` tasks.
+- After a save, the places the page's links matched, beside the link count.

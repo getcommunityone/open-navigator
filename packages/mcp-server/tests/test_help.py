@@ -114,3 +114,22 @@ def test_bad_need_and_half_a_point_are_tool_errors():
         h.find_help(ctx, "tuscaloosa_0177256", "parking")
     with pytest.raises(tools.ToolError, match="both latitude and longitude"):
         h.find_help(ctx, "tuscaloosa_0177256", "food", latitude=33.0)
+
+
+def test_faith_based_label_is_neutral_and_null_when_unknown():
+    """#2319: a faith-based provider carries a neutral label; unknown stays null, and the order is the API's."""
+    fb = {**SHELTER, "is_faith_based": True, "faith_affiliation": "The Salvation Army"}
+    plain = {**SHELTER, "resource_id": "hsd:3", "name": "Downtown Shelter"}
+    word_only = {**SHELTER, "resource_id": "hsd:4", "name": "First Church Pantry", "is_faith_based": True}
+    ctx, _ = ctx_for(_routes({"available": True, "total": 3, "items": [plain, fb, word_only]}))
+    items = h.find_help(ctx, "tuscaloosa_0177256", "shelter")["items"]
+    assert [i["name"] for i in items] == ["Downtown Shelter", "Salvation Army Center of Hope", "First Church Pantry"]
+    assert items[0]["faith_based"] is None and items[0]["faith_affiliation"] is None and items[0]["faith_label"] is None
+    assert items[1]["faith_based"] is True and items[1]["faith_label"] == "Faith-based (The Salvation Army)"
+    assert items[2]["faith_label"] == "Faith-based" and items[2]["faith_affiliation"] is None
+
+
+def test_faith_label_never_says_secular():
+    assert h.faith_label(None, None) is None
+    assert h.faith_label(False, "Catholic Charities") is None
+    assert h.faith_label(True, "Catholic Charities") == "Faith-based (Catholic Charities)"

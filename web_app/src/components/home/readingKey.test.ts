@@ -408,9 +408,57 @@ describe('readingDivided (#3346: the map uses the headline 20% line)', () => {
     const { readingDivided } = await import('./readingKey')
     expect(readingDivided({ for: 14, against: 1, split: 0 })).toBe(false)
     expect(readingDivided({ for: 1, against: 5, split: 3 })).toBe(true)
-    expect(readingDivided({ for: 4, against: 1, split: 0 })).toBe(true) // exactly 20%
+    expect(readingDivided({ for: 4, against: 1, split: 0 })).toBe(false) // exactly 20%: not Divided since 30% (#3747)
+    expect(readingDivided({ for: 7, against: 3, split: 0 })).toBe(true)
     expect(readingDivided({ for: 0, against: 0, split: 2 })).toBe(true)
     expect(readingDivided({ for: 6, against: 0, split: 0 })).toBe(false)
     expect(readingDivided({ for: 0, against: 0, split: 0 })).toBe(false)
+  })
+})
+
+describe('readingDivided counts residents, not meetings (#3747)', () => {
+  it('1 for and 14 against is not divided; 3 and 12 (exactly 20%) is; 0 and 0 is not', async () => {
+    const { readingDivided, disagreementShare } = await import('./readingKey')
+    // Texas: meetings for 0, against 2, both 1 would be Divided by meetings (1 of 3), but it is 1 of 15 residents
+    expect(readingDivided({ for: 0, against: 2, split: 1, peopleFor: 1, peopleAgainst: 14 })).toBe(false)
+    expect(readingDivided({ for: 0, against: 2, split: 1, peopleFor: 3, peopleAgainst: 12 })).toBe(false) // 20% is no longer Divided (30%, owner 2026-12-15)
+    expect(readingDivided({ for: 0, against: 2, split: 1, peopleFor: 3, peopleAgainst: 7 })).toBe(true) // exactly 30%
+    expect(readingDivided({ for: 0, against: 2, split: 1, peopleFor: 2, peopleAgainst: 7 })).toBe(false) // 22%
+    expect(readingDivided({ for: 1, against: 1, split: 0 })).toBe(true) // Kentucky by meetings fallback
+    expect(readingDivided({ for: 7, against: 3, split: 0 })).toBe(true)
+    expect(readingDivided({ for: 8, against: 2, split: 0 })).toBe(false)
+    expect(readingDivided({ for: 0, against: 2, split: 1, peopleFor: 0, peopleAgainst: 0 })).toBe(true) // sum 0: meetings
+    expect(readingDivided({ for: 0, against: 0, split: 0, peopleFor: 0, peopleAgainst: 0 })).toBe(false)
+    expect(disagreementShare({ for: 0, against: 2, split: 1, peopleFor: 1, peopleAgainst: 14 })).toMatchObject({ basis: 'residents', smaller: 1, sided: 15 })
+  })
+  it('falls back to the meetings where the people counts are missing (an old response)', async () => {
+    const { readingDivided } = await import('./readingKey')
+    expect(readingDivided({ for: 0, against: 2, split: 1 })).toBe(true)
+    expect(readingDivided({ for: 0, against: 2, split: 1, peopleFor: null, peopleAgainst: 14 })).toBe(true)
+    expect(readingDivided({ for: 14, against: 1, split: 0, peopleFor: undefined, peopleAgainst: undefined })).toBe(false)
+  })
+  it('takes the side from the residents where meetings alone give none (North Dakota 0/0/1, 1 for 14 against)', () => {
+    expect(readingFill(r({ read: 3, for: 0, against: 0, split: 1, peopleFor: 1, peopleAgainst: 14 }))).toBe('against')
+    expect(readingThin(r({ read: 3, for: 0, against: 0, split: 1, peopleFor: 1, peopleAgainst: 14 }))).toBe(true)
+    // Wisconsin 0/0/2, 2 for and 11 against
+    expect(readingFill(r({ read: 3, for: 0, against: 0, split: 2, peopleFor: 2, peopleAgainst: 11 }))).toBe('against')
+    // a tie of residents, or no people counts, keeps plum
+    expect(readingFill(r({ for: 0, against: 0, split: 2, peopleFor: 3, peopleAgainst: 3 }))).toBe('neutral')
+    expect(readingFill(r({ for: 0, against: 0, split: 2 }))).toBe('neutral')
+  })
+})
+
+describe('Divided needs 5 residents (#3747)', () => {
+  it('1 and 1 is too few to call (no side); 2 and 3 is Divided; 1 and 3 keeps the larger side light', async () => {
+    const { readingDivided } = await import('./readingKey')
+    expect(readingDivided({ for: 1, against: 1, split: 0, peopleFor: 1, peopleAgainst: 1 })).toBe(false)
+    expect(readingFill(r({ read: 2, for: 1, against: 1, peopleFor: 1, peopleAgainst: 1 }))).toBe('neutral')
+    expect(readingDivided({ for: 1, against: 2, split: 0, peopleFor: 2, peopleAgainst: 3 })).toBe(true)
+    expect(readingDivided({ for: 0, against: 2, split: 0, peopleFor: 1, peopleAgainst: 3 })).toBe(false)
+    const utah = r({ read: 2, for: 0, against: 2, peopleFor: 1, peopleAgainst: 3 })
+    expect(readingFill(utah)).toBe('against')
+    expect(readingThin(utah)).toBe(true)
+    // the meetings fallback keeps the 30% line and has no 5-resident minimum
+    expect(readingDivided({ for: 1, against: 1, split: 0 })).toBe(true)
   })
 })

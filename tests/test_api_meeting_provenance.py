@@ -25,12 +25,19 @@ PROV = {
 class _Conn:
     def __init__(self, prov: dict | None, prov_error: bool = False):
         self.prov, self.prov_error = prov, prov_error
+        self.prov_sql: str | None = None
+        self.prov_params: tuple[Any, ...] | None = None
 
     async def fetchrow(self, sql: str, *params: Any):
         if "event_analysis_provenance" in sql:
+            self.prov_sql = sql
+            self.prov_params = params
             if self.prov_error:
                 raise RuntimeError("relation event_analysis_provenance does not exist")
-            return self.prov
+            # event_meeting_id is not the analysis id. Only the meeting's video resolves it.
+            if params == ("abc123",):
+                return self.prov
+            return None
         return MEETING
 
     async def fetch(self, sql: str, *params: Any):
@@ -77,12 +84,17 @@ def _get(monkeypatch, conn: _Conn) -> httpx.Response:
 
 
 def test_meeting_carries_its_recorded_provenance(monkeypatch) -> None:
-    body = _get(monkeypatch, _Conn(PROV)).json()
+    conn = _Conn(PROV)
+    body = _get(monkeypatch, conn).json()
     p = body["provenance"]
     assert p["model"] == "gemini-2.5-flash-lite"
     assert p["prompt_name"] == "policy_analysis_part_1" and p["prompt_version"] == "a1b2c3"
     assert p["tier"] == "full" and p["analyses_for_meeting"] == 1
     assert p["video_url"] == "https://www.youtube.com/watch?v=abc123"
+    assert conn.prov_params == ("abc123",)
+    assert conn.prov_sql is not None
+    assert "video_id = $1" in conn.prov_sql
+    assert "is_preferred" in conn.prov_sql
 
 
 def test_missing_provenance_never_fails_the_meeting(monkeypatch) -> None:

@@ -27,6 +27,20 @@ invented to fill a screen. The left-out rows are not written on the Overview. Th
 `/data-explorer/story-quality` (`?story=`, `?state=`, `?city=`), which is the quality report for that story and place.
 When nothing was left out, that page says so and does not draw a row per screen.
 
+## When parts fail to load ([#1694](https://github.com/getcommunityone/open-navigator/issues/1694))
+
+Since 16 December 2026, when two or more of a story's datasets fail to load, the story shows **one notice** at the top,
+under the title bar: "N parts of this story could not be loaded right now", with one **Try again** that retries every
+failed part at once. Each failed screen then keeps its quiet line ("This part of the data could not be loaded right
+now") without a button of its own. A single failure keeps that screen's own Try again. A failed screen is still never
+dropped as if it were empty, and nothing is drawn in place of its numbers. The rule is `utils/storyLoadFailures.ts`, the
+notice `components/stance/StoryFailureNotice.tsx`, and `useStoryData` gives `retryFailed`. It covers the chart datasets
+`useStoryData` loads on the Data Center Story; the separate panels (timeline, nonprofits, upcoming, outcomes) keep
+their own lines.
+
+Still open on #1694: fetching only the screen in view and the next one. That waits for the owner's call on what the
+progress bar shows for screens not loaded yet.
+
 ## What was left out, and why
 
 - **County drill-down and box transition** (#1195): the topic endpoints count meetings by state only. Adding a county
@@ -45,6 +59,15 @@ green Next at the bottom right, always visible, and a Close (×) at the top righ
 replaces the inline Next, the floating Next, the phone bar's Next, the cover's pair and the next-story card. The last
 screen's Next is a quiet Done that goes home: readers choose the next story there. The #1234 branch is building the same
 pieces for the Data Center Story; when both are in, the two should share one Close and one Next component.
+
+## One screen name (#1678)
+
+On a wide screen the progress segment shows the screen's name, and that is the only label: the word at the
+top right of the bar and the box above the headline do not repeat it. A phone has no segments, so the box
+keeps the name. A column that still scrolls shows its scrollbar, and a "More below" line while it is not at
+the end. The fixed Next sits in padding under the screen, so it does not cover the figure. A wheel or
+trackpad stops on the next screen (`useActs` holds the page to the neighbouring screen); it does not skip
+one the reader has not reached.
 
 ## Swipe
 

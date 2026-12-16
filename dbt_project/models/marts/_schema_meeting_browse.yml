@@ -86,3 +86,48 @@ models:
           Max item_interestingness.interestingness_score across the meeting's
           decisions, for ranking. NULL when the meeting has no scored item.
         data_type: double precision
+
+unit_tests:
+  # #2695: a publishable bronze analysis includes the meeting the key names for its
+  # video. A meeting whose id equals the bronze id, on a different video, stays out.
+  - name: meeting_browse_includes_the_keyed_meeting
+    model: meeting_browse
+    given:
+      - input: source('bronze', 'bronze_events_analysis_ai')
+        format: sql
+        rows: |
+          select 9000::integer as id, '{}'::jsonb as structured_analysis
+      - input: ref('int_event_meeting_key')
+        format: sql
+        rows: |
+          select 9000::integer as analysis_source_id, 'goodvid'::text as video_id, 50::integer as event_meeting_id
+      - input: ref('event_meeting')
+        format: sql
+        rows: |
+          select 50::integer as event_meeting_id, 'c1'::text as c1_event_id, 'goodvid'::text as video_id,
+                 'Council'::text as body_name, null::text as meeting_summary, '2026-06-01'::text as meeting_date,
+                 null::text as meeting_id, 'AL'::text as state_code, 'Alabama'::text as state,
+                 'Mobile'::text as city, 'Mobile'::text as jurisdiction_name
+          union all
+          select 9000, 'c2', 'wrongvid', 'Council', null, '2026-06-01', null, 'AL', 'Alabama', 'Mobile', 'Mobile'
+      - input: ref('event_documents')
+        format: sql
+        rows: |
+          select 'goodvid'::text as video_id, 'transcript'::text as document_type
+          union all select 'wrongvid', 'transcript'
+      - input: ref('item_interestingness')
+        format: sql
+        rows: |
+          select null::integer as meeting_id, null::double precision as interestingness_score where false
+      - input: ref('meeting_question_link')
+        format: sql
+        rows: |
+          select null::integer as event_meeting_id, null::text as question_id where false
+      - input: ref('meeting_topic_link')
+        format: sql
+        rows: |
+          select null::integer as event_meeting_id where false
+    expect:
+      rows:
+        - {event_meeting_id: 50, video_id: goodvid, has_transcript: true}
+

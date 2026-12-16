@@ -181,3 +181,64 @@ resource "azurerm_container_app_environment" "main" {
     workload_profile_type = "Consumption"
   }
 }
+
+# ---------------------------------------------------------------- container images (#3739)
+# Private images for the admin app (#3634) and the site (#3630). No admin user: people sign in with `az acr login`, and
+# each app pulls with its own managed identity (AcrPull, added with the app), so there is no password to keep or renew.
+resource "azurerm_container_registry" "main" {
+  name                = "cropennavprodeus001"
+  resource_group_name = azurerm_resource_group.services.name
+  location            = var.location
+  sku                 = "Basic"
+  admin_enabled       = false
+  tags                = var.tags
+}
+
+# ---------------------------------------------------------------- email from support@communityone.com (#3576)
+# Design: web_docs/docs/development/weekly-email-and-alerts-design.md.
+
+data "azuread_client_config" "current" {}
+
+# Presses Verify for communityone.com (Domain, SPF, DKIM, DKIM2) once, when created. It only starts the check, which
+# passes once the GoDaddy records in azure-services.md resolve. To run it again, the owner replaces these four.
+resource "azapi_resource_action" "verify_custom_domain" {
+  for_each    = toset(["Domain", "SPF", "DKIM", "DKIM2"])
+  type        = "Microsoft.Communication/emailServices/domains@2023-04-01"
+  resource_id = azurerm_email_communication_service_domain.custom.id
+  action      = "initiateVerification"
+  method      = "POST"
+  body        = { verificationType = each.key }
+}
+
+# Link communityone.com to the Communication Service and add the sender support@communityone.com, after Verify.
+resource "azurerm_communication_service_email_domain_association" "custom" {
+  count                    = var.custom_email_domain_verified ? 1 : 0
+  communication_service_id = azurerm_communication_service.main.id
+  email_service_domain_id  = azurerm_email_communication_service_domain.custom.id
+}
+
+resource "azurerm_email_communication_service_domain_sender_username" "support" {
+  count                   = var.custom_email_domain_verified ? 1 : 0
+  name                    = "support"
+  email_service_domain_id = azurerm_email_communication_service_domain.custom.id
+  display_name            = "CommunityOne Navigator"
+}
+
+# The Entra app SMTP signs in as. Its client secret is made by the owner in the portal and kept in Key Vault and the
+# repository secret SMTP_PASSWORD, never in Terraform state.
+resource "azuread_application" "email_smtp" {
+  display_name = "app-opennav-email-smtp-prod-001"
+  owners       = [data.azuread_client_config.current.object_id]
+}
+
+resource "azuread_service_principal" "email_smtp" {
+  client_id = azuread_application.email_smtp.client_id
+  owners    = [data.azuread_client_config.current.object_id]
+}
+
+resource "azurerm_role_assignment" "email_smtp" {
+  scope                = azurerm_communication_service.main.id
+  role_definition_name = "Communication and Email Service Owner"
+  principal_id         = azuread_service_principal.email_smtp.object_id
+  principal_type       = "ServicePrincipal"
+}

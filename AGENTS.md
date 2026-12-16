@@ -9,6 +9,11 @@ documentation and commit rules, and they apply to every agent.
 Every change starts from a GitHub issue, and agents open it themselves. Don't wait to be asked.
 
 1. **Search open issues first.** If one already covers the work, use it. If not, open one before the first commit.
+   - **Skip issues labelled `cloud-agent` (owner, 2026-12-15).** A cloud Claude session has claimed them. Every local
+     agent (Claude Code, Cursor, Antigravity and others) checks the label before it starts. If you already have work on
+     one, stop and tell the owner what you have and where.
+   - **Say when you claim an issue.** Comment on it with your branch name. A cloud session can't see local work until
+     it's pushed.
 2. **Title:** `<type>(<scope>): <what changes>`, in the Conventional Commit style used for commits
    (for example `fix(census): Connecticut counties render blank on the county map`).
 3. **Labels:** `bug`, `enhancement`, `documentation`, or the feedback labels (`ux-friction`, `copy/content`,
@@ -56,6 +61,14 @@ asked.
   python ~/projects/agile-navigator/scripts/tracker_sync.py attach --apply
   ```
 
+  In a Claude Code cloud session (owner, 2026-12-15), the `JIRA_*` settings are already environment variables and the
+  Jira key is added by the network proxy, so clone agile-navigator into a temporary folder and run the same command:
+
+  ```bash
+  git clone --depth 1 https://github.com/getcommunityone/agile-navigator /tmp/agile-navigator
+  python /tmp/agile-navigator/scripts/tracker_sync.py attach --apply
+  ```
+
   That creates the issue's Jira subtask under the story and appends a `Jira:` line to the issue body, between
   `<!-- jira-sync -->` markers (leave them alone). An issue with no `Story:` line, or one naming a story Jira doesn't
   have, goes onto the quarter's triage story ("Which new issues still need a story?") until someone moves it, so leave
@@ -95,6 +108,13 @@ Lifecycle: [Development docs hygiene](web_docs/docs/development/development-docs
 - **Branch:** `<type>/<issue>-<slug>`, for example `fix/71-ct-county-map`. The type is a Conventional Commit type
   (`feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `perf`, `ci`, `build`, `revert`), then the issue number, then
   a lowercase slug of at most 40 characters. Branches a tool names (`dependabot/*`, `renovate/*`) stay as they are.
+- **Remove your linked worktree after its PR merges.** Confirm the PR merged and its head matches the worktree's
+  HEAD. Check `git worktree list --porcelain` and run `git status --short --untracked-files=all --ignored` there.
+  Keep it if anyone is using it, it is locked, it has unsaved edits or unmerged work, anyone needs untracked or
+  ignored files, or the owner still has a command to run there. If unsure, leave it and ask.
+  From another checkout, run `git worktree remove "<path>"` with the linked worktree's absolute path. Never force
+  removal. If Git refuses, stop. For another session's worktree, also get confirmation from that session or the
+  owner that it is finished and safe to remove. Leave the main checkout and branches alone.
 - **Pull request:** the description says `Closes #<issue>` (or `Refs #<issue>` for one part of a larger issue), so
   merging closes it.
 - **The `PR conventions` check** (`.github/scripts/pr_conventions.py`) enforces both on every pull request opened from
@@ -114,8 +134,11 @@ Lifecycle: [Development docs hygiene](web_docs/docs/development/development-docs
   - a PR that starts a run on limited or paid compute (GPU / Colab, WhisperX diarization, paid LLM endpoints);
   - one that publishes outside this repo (Hugging Face, production deploy, the public docs site beyond a normal merge);
   - one that deletes data, warehouse tables or branches, or changes these agent rules;
-  - one whose Terraform plan creates, changes, replaces or destroys a cloud resource (see Cloud infrastructure);
   - one the owner has said to hold.
+
+  A Terraform PR doesn't wait (owner, 2026-12-15, #3699): merging it changes nothing in Azure, because only the owner
+  applies. Its description lists, in plain words, every resource the plan creates, changes, replaces or destroys (see
+  Cloud infrastructure).
 
   Before merging, check open PRs and recent commits on `main` for the same work. If another session already did it,
   close yours and say so. Enforcing that the review file exists in CI is #648.
@@ -199,6 +222,11 @@ conflict, the rule wins: stop and ask the owner.
   Storing meeting audio is not a voiceprint and is allowed.
 - **Minors and students.** Never name, quote or tag a child or student identified in a meeting or document (school
   board meetings, FERPA). No accounts under 13 (COPPA).
+- **Obituaries: the person who died is the one exception (owner, 2026-12-11, #3239).** An obituary may name the
+  deceased in full. Every living person in it keeps the rules above: other people's names are served as "First L.",
+  grandchildren and other children are not named (a count instead), no home addresses, and no health or religion is
+  tied to a living person. The redaction runs in code before a notice is served; see
+  [Obituary privacy](web_docs/docs/development/obituary-privacy.md).
 - **AI tagging and extraction.** Prompts and classifiers (Gemini, Jev, Claude) may tag what was said, the topic,
   stance and outcome. They may not infer a person's sensitive traits, motives or identity beyond the record. Speaker
   names stay "First L." in served data.
@@ -295,8 +323,8 @@ On 2026-12-14 an agent applied a saved Terraform plan that replaced 15 Azure res
 not seen the plan. Nothing of value was lost, but the same path could have deleted the Databricks workspace. So:
 
 - **Agents never apply.** No `terraform apply` or `destroy`, no `-replace`, no `state rm`, `state mv` or `import`, no
-  `make deploy-all`, `deploy-infra` or `deploy-bundles`, and no `databricks bundle deploy` to prod. The owner runs
-  these.
+  `make deploy-all`, `deploy-infra` or `deploy-bundles`, no `databricks bundle deploy` to prod, and no manual run of the
+  `azure-subscriptions.yml` workflow with `apply` ticked. The owner runs these. No workflow applies on a merge (#3699).
 - **Agents never delete a cloud resource** by any route: Azure (`az ... delete`, `purge`, `az rest` writes, portal),
   Databricks (workspaces, jobs, clusters, catalogs, bundles), Hugging Face (Spaces, datasets, repos) or Neon (projects,
   branches). Ask the owner, and say what it holds and how to get it back.

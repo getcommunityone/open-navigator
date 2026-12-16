@@ -3,6 +3,9 @@
 Runs the real social_follows migrations (085, 093, 099, then 118, with and without 117) on a fresh database inside the
 throwaway cluster (``follows_test``; the shared seed database is not touched), with synthetic ``jurisdictions`` and
 ``person_government`` rows, then calls the route functions with a real SQLAlchemy session.
+
+Since #3577 a place follow turns its weekly email on (``social_follows.notify``, migration 120), so the routes need
+120: ``_ready`` applies 118 and 120. A follow made before 120 stays off.
 """
 
 from __future__ import annotations
@@ -122,6 +125,11 @@ def _follow(db, user_id: int, target_type: str, target_id: str):
         return exc
 
 
+def _ready(dsn: str) -> None:
+    """118 (the follow targets) and 120 (notify, which the routes read and write since #3577)."""
+    asyncio.run(_run(dsn, _migration("118"), _migration("120")))
+
+
 def _check_def(dsn: str) -> str:
     rows = asyncio.run(
         _fetch(
@@ -130,6 +138,8 @@ def _check_def(dsn: str) -> str:
             "WHERE conrelid = 'public.social_follows'::regclass AND contype = 'c'",
         )
     )
+    # 120 adds ck_social_follows_notify_target; the target-type CHECK is the one naming the types.
+    rows = [r for r in rows if "target_type" in r["def"] and "notify" not in r["def"]]
     assert len(rows) == 1, rows
     return rows[0]["def"]
 
@@ -140,7 +150,7 @@ def test_before_118_a_place_follow_is_rejected(follows_db, session):
 
 
 def test_after_118_place_leader_and_topic_follows_are_stored(follows_db, session):
-    asyncio.run(_run(follows_db, _migration("118")))
+    _ready(follows_db)
     check = _check_def(follows_db)
     for allowed in (
         "user",
@@ -189,7 +199,7 @@ def test_unknown_targets_are_404_against_the_real_marts(follows_db, session):
 
 
 def test_list_names_each_target(follows_db, session):
-    asyncio.run(_run(follows_db, _migration("118")))
+    _ready(follows_db)
     _follow(session, 1, "place", PLACE)
     _follow(session, 1, "leader", LEADER)
     listed = asyncio.run(
@@ -206,7 +216,7 @@ def test_list_names_each_target(follows_db, session):
 
 
 def test_the_daily_count_view_has_no_identities(follows_db, session):
-    asyncio.run(_run(follows_db, _migration("118")))
+    _ready(follows_db)
     _follow(session, 1, "place", PLACE)
     _follow(session, 2, "place", PLACE)
     _follow(session, 1, "leader", LEADER)
@@ -247,3 +257,84 @@ def test_118_keeps_cause_while_cause_rows_remain(follows_db):
     )
     check = _check_def(follows_db)
     assert "'place'" in check and "'cause'" in check
+
+
+def test_a_new_place_follow_turns_its_weekly_email_on(follows_db, session):
+    """#3577: on by default for a new place follow; #3578: a new topic follow turns its alerts on; never a leader."""
+    _ready(follows_db)
+    place = _follow(session, 1, "place", PLACE)
+    leader = _follow(session, 1, "leader", LEADER)
+    topic = _follow(session, 1, "topic", "data-centers")
+    assert place.weekly_email is True and place.topic_alerts is False
+    assert leader.weekly_email is False and leader.topic_alerts is False
+    assert topic.weekly_email is False and topic.topic_alerts is True
+    rows = asyncio.run(
+        _fetch(
+            follows_db,
+            "SELECT target_type, notify, notify_changed_at IS NOT NULL AS stamped FROM social_follows ORDER BY id",
+        )
+    )
+    assert [(r["target_type"], r["notify"], r["stamped"]) for r in rows] == [
+        ("place", True, True),
+        ("leader", False, False),
+        ("topic", True, True),
+    ]
+
+
+def test_a_place_followed_before_120_stays_off(follows_db, session):
+    """#3577 Decision 3: never backfilled, and following it again doesn't turn it on behind the reader's back."""
+    asyncio.run(
+        _run(
+            follows_db,
+            _migration("118"),
+            "INSERT INTO social_follows (follower_id, target_type, target_uid) VALUES (1, 'place', 'test_place_al')",
+            _migration("120"),
+        )
+    )
+    again = _follow(session, 1, "place", PLACE)
+    assert again.created is False and again.weekly_email is False
+    listed = asyncio.run(
+        follows.list_follows(
+            Response(),
+            target_type="place",
+            target_id=None,
+            current_user=SimpleNamespace(user_id=1),
+            db=session,
+        )
+    )
+    assert [(i.target_id, i.notify) for i in listed.follows] == [(PLACE, False)]
+
+
+def _notify(db, user_id: int, target_type: str, target_uid: str, on: bool):
+    body = follows.NotifyRequest(target_type=target_type, target_uid=target_uid, on=on)
+    return asyncio.run(
+        follows.set_notify(
+            body, Response(), current_user=SimpleNamespace(user_id=user_id), db=db
+        )
+    )
+
+
+def test_turning_the_weekly_email_off_and_on_on_postgres(follows_db, session):
+    _ready(follows_db)
+    _follow(session, 1, "place", PLACE)
+    off = _notify(session, 1, "place", PLACE, False)
+    off_again = _notify(session, 1, "place", PLACE, False)
+    on = _notify(session, 1, "place", PLACE, True)
+    missing = _notify(session, 2, "place", PLACE, True)
+    assert (off.on, off.changed) == (False, True)
+    assert off_again.changed is False
+    assert (on.on, on.changed) == (True, True)
+    assert missing.status_code == 404
+    events = asyncio.run(
+        _fetch(
+            follows_db,
+            "SELECT user_id, scope, target_uid, via FROM email_unsubscribe_event",
+        )
+    )
+    # One stop recorded: the repeat changed nothing, and turning it on is not a stop.
+    assert events == [
+        {"user_id": 1, "scope": "place", "target_uid": PLACE, "via": "settings"}
+    ]
+    assert asyncio.run(_fetch(follows_db, "SELECT notify FROM social_follows")) == [
+        {"notify": True}
+    ]

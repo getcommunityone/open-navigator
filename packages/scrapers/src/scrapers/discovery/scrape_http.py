@@ -198,6 +198,26 @@ def interface_bound_transport(iface: str) -> httpx.AsyncHTTPTransport:
     return transport
 
 
+# A site's own search only. A page's search box can point at Google or Bing (a custom search form): discovery
+# never fetches a search engine (#3689, AGENTS.md "Scraping").
+_SEARCH_ENGINE_HOSTS = (
+    "bing.com", "duckduckgo.com", "yahoo.com", "baidu.com", "ecosia.org", "startpage.com", "ask.com",
+)
+# Google's search lives at google.<tld>, www.google.<tld> and cse.google.<tld>. sites., docs., drive. and
+# calendar.google.* are where some small towns publish, so they are not search engines.
+_GOOGLE_SEARCH_HOST = re.compile(r"^(?:www\.|cse\.)?google\.(?:com|[a-z]{2,3}|(?:co|com)\.[a-z]{2})$")
+_YANDEX_HOST = re.compile(r"^(?:[a-z0-9-]+\.)*yandex\.[a-z.]+$")
+
+
+def is_search_engine_url(url: str) -> bool:
+    host = (urlsplit(url).hostname or "").lower()
+    if not host:
+        return False
+    if _GOOGLE_SEARCH_HOST.match(host) or _YANDEX_HOST.match(host):
+        return True
+    return any(host == h or host.endswith("." + h) for h in _SEARCH_ENGINE_HOSTS)
+
+
 def _host(url: str) -> str:
     return (urlsplit(url).hostname or "").lower()
 

@@ -1,0 +1,43 @@
+version: 2
+
+models:
+  - name: int_cause_phrase
+    description: >
+      One row per (cause_id, keyword) that int_transcript_keyword_cause matches against transcripts, with the keyword
+      as a sanitized tsquery (#3648): phraseto_tsquery for two or more words, plainto_tsquery for one, and keywords
+      that sanitize to an empty query dropped. A table so the match can run on parallel workers and each tsquery is
+      built once. The vocabulary is kept in sync with int_meeting_cause and int_decision_cause.
+    # Key (CLAUDE.md): PK (cause_id, keyword), enforced in Postgres through the contract. No FK: cause ids come from
+    # the curated vocabulary, and int_transcript_keyword_cause inner-joins stg_everyorg__cause.
+    config:
+      materialized: table
+      contract:
+        enforced: true
+    constraints:
+      - type: primary_key
+        columns: [cause_id, keyword]
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [cause_id, keyword]
+    columns:
+      - name: cause_id
+        description: "EveryOrg cause id (stg_everyorg__cause.cause_id), e.g. 'mental-health'."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+      - name: keyword
+        description: "The curated keyword as written in the vocabulary, e.g. 'mental health'."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+      - name: q
+        description: "The keyword's tsquery: phraseto_tsquery('english', keyword) for 2+ words, else plainto_tsquery; never empty."
+        data_type: tsquery
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null

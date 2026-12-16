@@ -419,3 +419,81 @@ def test_a_bad_exclude_regex_turns_the_cache_off(monkeypatch):
     call(m, scope("/x"))
     call(m, scope("/x"))
     assert app.calls == 2
+
+
+def test_shared_disk_cache_serves_second_worker_and_prunes_on_version_change(tmp_path):
+    """#3537: worker 1 writes to shared_dir (MISS); worker 2 reads SHARED then HIT; version change prunes old files."""
+    wall = Clock()
+    wall.t = 1_700_000_000.0
+    ver = {"v": 1}
+
+    async def get_version():
+        return ver["v"]
+
+    app1, app2 = App(), App()
+    cfg = ResponseCacheConfig(prefixes=("/api/topics",), shared_dir=str(tmp_path), shared_max_mb=1.0)
+    w1 = ResponseCacheMiddleware(app1, cfg, clock=Clock(), version=get_version, wall_clock=wall)
+    w2 = ResponseCacheMiddleware(app2, cfg, clock=Clock(), version=get_version, wall_clock=wall)
+
+    st1, hdr1, body1 = call(w1, scope("/api/topics/data-centers"))
+    assert st1 == 200 and hdr1["x-cache"] == "MISS"
+    assert app1.calls == 1
+
+    # Worker 2 has an empty memory cache, so it reads from the shared store without calling app2.
+    st2, hdr2, body2 = call(w2, scope("/api/topics/data-centers"))
+    assert st2 == 200 and hdr2["x-cache"] == "SHARED"
+    assert body2 == body1 and app2.calls == 0
+
+    # Worker 2's next call is an in-memory HIT.
+    st3, hdr3, _ = call(w2, scope("/api/topics/data-centers"))
+    assert st3 == 200 and hdr3["x-cache"] == "HIT"
+    assert app2.calls == 0
+
+    # Data version changes -> a miss on worker 1 prunes old-version files from shared_dir.
+    ver["v"] = 2
+    w1.clock.t += cfg.version_check_s + 1
+    st4, hdr4, _ = call(w1, scope("/api/topics/other"))
+    assert st4 == 200 and hdr4["x-cache"] == "MISS"
+    cache_files = list(tmp_path.glob("*.cache"))
+    assert len(cache_files) == 1
+
+
+def test_shared_disk_cache_respects_size_bound_and_never_stores_private_responses(tmp_path):
+    """#3537: shared_dir evicts oldest entries over shared_max_mb and skips non-cacheable responses."""
+    wall = Clock()
+    wall.t = 1_700_000_000.0
+    # Tiny cap (~500 bytes) so only one ~300-byte response fits at a time.
+    app = App(body=b'{"x":"' + b"a" * 280 + b'"}')
+    cfg = ResponseCacheConfig(
+        prefixes=("/api/topics",),
+        shared_dir=str(tmp_path),
+        shared_max_mb=500 / (1024 * 1024),
+    )
+    w = ResponseCacheMiddleware(app, cfg, clock=Clock(), wall_clock=wall)
+    call(w, scope("/api/topics/one"))
+    call(w, scope("/api/topics/two"))
+    assert len(list(tmp_path.glob("*.cache"))) == 1
+
+    # Requests with Authorization are never written to shared_dir.
+    before = {p.name for p in tmp_path.glob("*.cache")}
+    call(w, scope("/api/topics/private", headers=[(b"authorization", b"Bearer secret")]))
+    assert {p.name for p in tmp_path.glob("*.cache")} == before
+
+
+def test_shared_cache_config_from_env(monkeypatch, tmp_path):
+    """#3537: API_RESPONSE_CACHE_SHARED_DIR defaults under tempdir, empty disables it, SHARED_MAX_MB parses."""
+    monkeypatch.delenv("T_RESPONSE_CACHE_SHARED_DIR", raising=False)
+    monkeypatch.delenv("T_RESPONSE_CACHE_SHARED_MAX_MB", raising=False)
+    c_default = ResponseCacheConfig.from_env("T", prefixes=("/x",))
+    assert c_default.shared_dir is not None and "open-navigator-response-cache-t" in c_default.shared_dir
+    assert c_default.shared_max_mb == 256.0
+
+    monkeypatch.setenv("T_RESPONSE_CACHE_SHARED_DIR", "")
+    c_off = ResponseCacheConfig.from_env("T", prefixes=("/x",))
+    assert c_off.shared_dir is None
+
+    monkeypatch.setenv("T_RESPONSE_CACHE_SHARED_DIR", str(tmp_path))
+    monkeypatch.setenv("T_RESPONSE_CACHE_SHARED_MAX_MB", "64")
+    c_custom = ResponseCacheConfig.from_env("T", prefixes=("/x",))
+    assert c_custom.shared_dir == str(tmp_path)
+    assert c_custom.shared_max_mb == 64.0

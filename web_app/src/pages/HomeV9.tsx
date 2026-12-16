@@ -95,8 +95,7 @@ html { scroll-behavior: smooth; }
 .v9 .home-story-stepup-btn { font-size: 13px; font-weight: 600; color: #0f766e; text-decoration: underline; background: none; border: 0; padding: 4px 0; cursor: pointer; min-height: 28px; }
 .v9 .home-story-eyebrow { margin: 0; font-size: 11.5px; letter-spacing: 0.01em; color: #0f766e; font-weight: 600; }
 /* Sized so a three-line title, the subhead and both buttons fit one laptop screen (#1176). */
-.v9 .home-story-headline { font-size: clamp(28px, 3.2vw, 46px); font-weight: 800; line-height: 1.08; letter-spacing: -0.015em; margin: 6px 0 10px; color: #1c1917; }
-.v9 .home-story-headline.is-long { font-size: clamp(24px, 2.5vw, 36px); line-height: 1.12; }
+.v9 .home-story-headline { font-size: clamp(24px, 2.5vw, 36px); font-weight: 800; line-height: 1.12; letter-spacing: -0.015em; margin: 6px 0 10px; color: #1c1917; }
 .v9 .home-story-subhead { margin: 0; font-size: clamp(15px, 1.3vw, 17px); line-height: 1.5; color: #44403c; max-width: 34em; }
 .v9 .home-story-basis { margin: 8px 0 0; font-size: 14px; color: #57534e; }
 .v9 .story-basis-more { margin-top: 6px; font-size: 14px; color: #57534e; }
@@ -130,8 +129,8 @@ html { scroll-behavior: smooth; }
 /* #2679: the tiles' eyebrow and line at 14px, like the rest of the hero column. */
 .v9 .home-outcome-eyebrow { font-size: 14px; }
 .v9 .home-outcome-line { font-size: 14px; }
-/* #2702: the card's "What happens next · Alabama" label at 14px (it was 12px), wrapping in balanced lines. */
-.v9 .home-kpi-whose { font-size: 14px; text-wrap: balance; }
+/* #2702, #2697: the card's "What happens next · Alabama" label at 14px in near-black, wrapping in balanced lines. */
+.v9 .home-kpi-whose { font-size: 14px; color: #1c1917; text-wrap: balance; }
 /* #2712: the national page's rows hold four-digit counts ("2,232"), so the number column is wide enough for them. */
 .v9 .home-kpi-num { flex-basis: 3.8rem; }
 /* #2635: the map's colour key at a readable size (ChartFrame draws it at 11px). */
@@ -158,8 +157,7 @@ html { scroll-behavior: smooth; }
    card starts higher. Nothing is dropped: every row stays (#2630). */
 @media (min-width: 768px) and (max-height: 1000px) {
   .v9 .home-stories { padding-top: 10px; }
-  .v9 .home-story-headline { font-size: clamp(26px, min(3.2vw, 4.7vh), 46px); margin: 2px 0 4px; }
-  .v9 .home-story-headline.is-long { font-size: clamp(22px, min(2.5vw, 4vh), 36px); }
+  .v9 .home-story-headline { font-size: clamp(22px, min(2.5vw, 4vh), 36px); margin: 2px 0 4px; }
   .v9 .home-story-subhead { font-size: 15px; line-height: 1.4; }
   .v9 .home-story-basis { margin-top: 4px; }
   /* "How we counted" (closed) sits at the right of Start's row, not on a line of its own; open, it takes the full width. */
@@ -904,7 +902,8 @@ export default function HomeV9() {
   }>({
     queryKey: ['home-v9-org-facets', debouncedQuery, national, stateCode, city],
     queryFn: async () => {
-      const params: Record<string, string> = { types: 'organizations', facets: 'org_type', limit: '1' }
+      // #1225: counts only, so no row search (or snippet) runs for a badge.
+      const params: Record<string, string> = { types: 'organizations', facets: 'org_type', limit: '1', counts_only: 'true' }
       if (debouncedQuery.length >= 2) params.q = debouncedQuery
       if (!national && stateCode) params.state = stateCode
       if (!national && city) params.city = city
@@ -924,6 +923,9 @@ export default function HomeV9() {
       const params: Record<string, string> = {
         types: NON_ORG_SEARCH_CATEGORY_TYPES.join(','),
         limit: '1',
+        // #1225: counts only. The row legs (meetings, documents) were the ~20 s part on a common word; a type with no
+        // count query comes back absent, so its row shows no badge rather than a total from a capped row fetch.
+        counts_only: 'true',
       }
       if (debouncedQuery.length >= 2) params.q = debouncedQuery
       if (!national && stateCode) params.state = stateCode

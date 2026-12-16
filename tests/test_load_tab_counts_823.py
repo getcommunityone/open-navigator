@@ -366,7 +366,8 @@ def test_staging_step_builds_the_one_view_promotion_reads(orch, monkeypatch):
     """#843: promotion joins staging.stg_youtube__event; the step before it must build exactly that view."""
     monkeypatch.setenv("DBT_BIN", "/opt/dbt/bin/dbt")
     argv = orch._step_argv("dbt-staging", Path("/tmp/x.json"))
-    assert argv == ["/opt/dbt/bin/dbt", "run", "--project-dir", "dbt_project", "--select", "stg_youtube__event"]
+    # #3751: behind the build lock; the dbt command itself is unchanged
+    assert argv[argv.index("--") + 1 :] == ["run", "--project-dir", "dbt_project", "--select", "stg_youtube__event"]
     assert orch.step_group("dbt-staging") == "load"
     assert orch.STEP_DEFS["dbt-staging"]["target"] == "local-warehouse"
     order = orch.DEFAULT_STEPS_BY_GROUP["load"]

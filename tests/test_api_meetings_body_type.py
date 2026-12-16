@@ -172,3 +172,22 @@ def test_bodies_route_is_registered_in_the_real_app() -> None:
     paths = [getattr(r, "path", "") for r in app.routes]
     assert "/api/meetings/bodies" in paths
     assert not any(p.startswith("/api/meetings/{") and p.count("/") == 3 and "bills" not in p for p in paths)
+
+
+def test_recent_union_defers_body_type_join_when_unfiltered() -> None:
+    """#3637: when body_type is unset, count_sql skips meeting_body_type and list_sql joins it after LIMIT."""
+    count_sql, list_sql, params = meeting_browse._recent_union_sql(None, None, None, include_openpublica=False, body_type=None)
+    assert params == []
+    assert "meeting_body_type" not in count_sql
+    assert list_sql.count("meeting_body_type") == 1
+    assert list_sql.index("LIMIT") < list_sql.index("meeting_body_type")
+
+    count_op, list_op, _ = meeting_browse._recent_union_sql(None, None, None, include_openpublica=True, body_type=None)
+    assert "meeting_body_type" not in count_op
+    assert list_op.count("meeting_body_type") == 1
+    assert list_op.index("LIMIT") < list_op.index("meeting_body_type")
+
+    count_f, list_f, params_f = meeting_browse._recent_union_sql(None, None, None, include_openpublica=True, body_type="council")
+    assert params_f == ["council"]
+    assert count_f.count("meeting_body_type") == 3
+    assert list_f.count("meeting_body_type") == 3

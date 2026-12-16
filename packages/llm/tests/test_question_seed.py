@@ -24,8 +24,8 @@ def test_every_tier1_topic_has_its_questions_in_order() -> None:
     for orders in per_topic.values():
         assert orders == list(range(1, len(orders) + 1))
     counts = {t: len(o) for t, o in per_topic.items()}
-    assert len(counts) == 7
-    assert sorted(counts.values()) == [2, 2, 3, 3, 3, 5, 5]
+    assert len(counts) == 8
+    assert sorted(counts.values()) == [2, 2, 3, 3, 3, 3, 5, 5]
     assert len({r["proposition_slug"] for r in rows}) == len(rows)
     assert all(r["label"].strip() for r in rows)
 

@@ -7,8 +7,11 @@ models:
   - name: int_local_legislation__mention
     description: >
       One row per (source row, item type, normalized number) naming a numbered local ordinance or resolution, from
-      Open Publica vote items (a bullet listing several gives one row per number) and event_bill. Unnumbered mentions,
-      reference-only mentions (the law being amended or repealed) and non-legislation event_bill rows are left out.
+      Open Publica vote items (a bullet listing several gives one row per number, including a plural list such as
+      "Ordinances 4343 and 4344") and event_bill. Unnumbered mentions, reference-only mentions (the law being amended
+      or repealed), label-like codes (SR1) unless the text says "No.", and non-legislation event_bill rows are left
+      out. A suffix such as -7B stays on the number. An adoption on second reading is adopted where
+      local_legislation_final_reading says second reading is final.
     config:
       tags: ['marts', 'local-legislation']
 
@@ -236,6 +239,12 @@ unit_tests:
         format: sql
         rows: |
           select null::text as video_id, null::text as jurisdiction_id, null::text as jurisdiction_name where false
+      - input: ref('local_legislation_final_reading')
+        format: sql
+        rows: |
+          select null::text as state_code, null::text as jurisdiction_id, null::text as item_type,
+                 null::text as final_reading, null::text as citation
+          where false
     expect:
       rows:
         - {source_row_id: v1, item_type: ordinance, item_subtype: ordinance, normalized_number: '4343', action: adopted, yes_count: 7, no_count: 0}
@@ -287,12 +296,164 @@ unit_tests:
         format: sql
         rows: |
           select * from (values ('yt1', 'j1', 'Pelham'), ('yt2', 'j1', 'Pelham')) as t(video_id, jurisdiction_id, jurisdiction_name)
+      - input: ref('local_legislation_final_reading')
+        format: sql
+        rows: |
+          select null::text as state_code, null::text as jurisdiction_id, null::text as item_type,
+                 null::text as final_reading, null::text as citation
+          where false
     expect:
       rows:
         - {source_row_id: b1, item_type: ordinance, item_subtype: ordinance, normalized_number: '25-01', action: first_reading, jurisdiction_id: j1, meeting_date: 2026-01-05}
         - {source_row_id: b2, item_type: ordinance, item_subtype: ordinance, normalized_number: '25-01', action: adopted, jurisdiction_id: j1, meeting_date: 2026-02-02}
         - {source_row_id: b3, item_type: resolution, item_subtype: resolution, normalized_number: 'R-9', action: postponed, jurisdiction_id: j1, meeting_date: 2026-02-02}
         - {source_row_id: b6, item_type: ordinance, item_subtype: rezoning, normalized_number: '2026-7', action: adopted, jurisdiction_id: j1, meeting_date: 2026-02-02}
+
+  - name: local_legislation_mention_number_edges
+    description: >
+      Plural lists are one item per number, a suffix like -7B stays, and a letter+digit label (SR1) is an item only
+      when the text says "No." (#2890).
+    model: int_local_legislation__mention
+    given:
+      - input: ref('openpublica_meeting_vote')
+        rows:
+          - {openpublica_meeting_vote_id: v_plural, meeting_id: m1, outcome: approved, yes_count: null, no_count: null, item_label: 'Ordinances adopted', outcome_text: 'Ordinances 4343 and 4344 passed 5-0'}
+          - {openpublica_meeting_vote_id: v_sr, meeting_id: m1, outcome: approved, yes_count: null, no_count: null, item_label: 'Second reading', outcome_text: 'Second-reading ordinances SR1, SR2, and SR3 were approved.'}
+          - {openpublica_meeting_vote_id: v_sr_ok, meeting_id: m1, outcome: approved, yes_count: null, no_count: null, item_label: 'Ordinance No. SR1', outcome_text: 'Ordinance No. SR1 was approved.'}
+          - {openpublica_meeting_vote_id: v_suffix, meeting_id: m1, outcome: approved, yes_count: null, no_count: null, item_label: 'Burlingame', outcome_text: 'Resolution 2026-04.13-7B as conditioned, adopted 4-0.'}
+      - input: ref('meeting_openpublica')
+        format: sql
+        rows: |
+          select 'm1'::text as meeting_id, date '2026-03-02' as meeting_date, 'j1'::text as jurisdiction_id,
+                 'Pelham'::text as jurisdiction_name, 'AL'::text as state_code, 'Alabama'::text as state_name,
+                 'https://openpublica.example/m1'::text as openpublica_url
+      - input: ref('event_bill')
+        format: sql
+        rows: |
+          select * from (values
+            ('b_sr', null, 'AL', 'Alabama', 'Decatur', 'Ordinance', 'SR1', 'Second reading label', 'Adopted'),
+            ('b_sr_ok', null, 'AL', 'Alabama', 'Decatur', 'Ordinance', 'No. SR1', 'A numbered code', 'Adopted')
+          ) as t(event_bill_id, c1_event_id, state_code, state, jurisdiction_name, leg_type, official_number, title, status)
+      - input: ref('event_meeting')
+        format: sql
+        rows: |
+          select null::text as c1_event_id, null::integer as event_meeting_id, null::text as video_id,
+                 null::text as meeting_date, null::text as event_date
+          where false
+      - input: ref('meeting_body_type')
+        format: sql
+        rows: |
+          select null::text as video_id, null::text as jurisdiction_id, null::text as jurisdiction_name where false
+      - input: ref('local_legislation_final_reading')
+        format: sql
+        rows: |
+          select null::text as state_code, null::text as jurisdiction_id, null::text as item_type,
+                 null::text as final_reading, null::text as citation
+          where false
+    expect:
+      rows:
+        - {source_row_id: v_plural, item_type: ordinance, normalized_number: '4343', action: adopted, yes_count: 5, no_count: 0}
+        - {source_row_id: v_plural, item_type: ordinance, normalized_number: '4344', action: adopted, yes_count: 5, no_count: 0}
+        - {source_row_id: v_sr_ok, item_type: ordinance, normalized_number: 'SR1', action: adopted, yes_count: null, no_count: null}
+        - {source_row_id: v_suffix, item_type: resolution, normalized_number: '2026-04.13-7B', action: adopted, yes_count: 4, no_count: 0}
+        - {source_row_id: b_sr_ok, item_type: ordinance, normalized_number: 'SR1', action: adopted, yes_count: null, no_count: null}
+
+  - name: local_legislation_mention_titles_and_final_reading
+    description: >
+      Titles lose markdown, a newline, and a parenthesis glued to the number. An adoption on second reading is adopted
+      only where the final-reading seed says so, and only for the item type that seed names (#2890).
+    model: int_local_legislation__mention
+    given:
+      - input: ref('openpublica_meeting_vote')
+        rows:
+          - {openpublica_meeting_vote_id: v_title, meeting_id: m1, outcome: approved, yes_count: null, no_count: null, item_label: 'Resolution 26-01) and **1618 SW New York Ave** (', outcome_text: 'Resolution 26-01) and **1618 SW New York Ave** ('}
+          - {openpublica_meeting_vote_id: v_title2, meeting_id: m1, outcome: approved, yes_count: null, no_count: null, item_label: "Ord. No. 5632).\n  - next bullet", outcome_text: "Ord. No. 5632).\n  - next bullet"}
+          - {openpublica_meeting_vote_id: v_nj, meeting_id: m_nj, outcome: approved, yes_count: null, no_count: null, item_label: 'Ordinance 2500', outcome_text: 'Ordinance 2500 adopted unanimously on second reading.'}
+          - {openpublica_meeting_vote_id: v_al, meeting_id: m_al, outcome: approved, yes_count: null, no_count: null, item_label: 'Ordinance 2501', outcome_text: 'Ordinance 2501 adopted unanimously on second reading.'}
+          - {openpublica_meeting_vote_id: v_sched, meeting_id: m_nj, outcome: approved, yes_count: null, no_count: null, item_label: 'Ordinance 2502', outcome_text: 'Ordinance 2502 approved 7-0; second reading Dec 8.'}
+          - {openpublica_meeting_vote_id: v_nj_res, meeting_id: m_nj, outcome: approved, yes_count: null, no_count: null, item_label: 'Resolution 2503', outcome_text: 'Resolution 2503 adopted on second reading.'}
+      - input: ref('meeting_openpublica')
+        format: sql
+        rows: |
+          select * from (values
+            ('m1', date '2026-03-02', 'j1', 'Pelham', 'AL', 'Alabama', 'https://openpublica.example/m1'),
+            ('m_nj', date '2026-03-02', 'jnj', 'Newark', 'NJ', 'New Jersey', 'https://openpublica.example/mnj'),
+            ('m_al', date '2026-03-02', 'jal', 'Decatur', 'AL', 'Alabama', 'https://openpublica.example/mal')
+          ) as t(meeting_id, meeting_date, jurisdiction_id, jurisdiction_name, state_code, state_name, openpublica_url)
+      - input: ref('event_bill')
+        format: sql
+        rows: |
+          select null::text as event_bill_id, null::text as c1_event_id, null::text as state_code, null::text as state,
+                 null::text as jurisdiction_name, null::text as leg_type, null::text as official_number,
+                 null::text as title, null::text as status
+          where false
+      - input: ref('event_meeting')
+        format: sql
+        rows: |
+          select null::text as c1_event_id, null::integer as event_meeting_id, null::text as video_id,
+                 null::text as meeting_date, null::text as event_date
+          where false
+      - input: ref('meeting_body_type')
+        format: sql
+        rows: |
+          select null::text as video_id, null::text as jurisdiction_id, null::text as jurisdiction_name where false
+      - input: ref('local_legislation_final_reading')
+        format: sql
+        rows: |
+          select 'NJ'::text as state_code, null::text as jurisdiction_id, 'ordinance'::text as item_type,
+                 'second'::text as final_reading, 'N.J.S.A. 40:49-2'::text as citation
+    expect:
+      rows:
+        - {source_row_id: v_title, item_type: resolution, normalized_number: '26-01', title: 'Resolution 26-01 and 1618 SW New York Ave', action: adopted}
+        - {source_row_id: v_title2, item_type: ordinance, normalized_number: '5632', title: 'Ord. No. 5632', action: adopted}
+        - {source_row_id: v_nj, item_type: ordinance, normalized_number: '2500', title: 'Ordinance 2500', action: adopted}
+        - {source_row_id: v_al, item_type: ordinance, normalized_number: '2501', title: 'Ordinance 2501', action: second_reading}
+        - {source_row_id: v_sched, item_type: ordinance, normalized_number: '2502', title: 'Ordinance 2502', action: second_reading}
+        - {source_row_id: v_nj_res, item_type: resolution, normalized_number: '2503', title: 'Resolution 2503', action: second_reading}
+
+  - name: local_legislation_mention_same_government
+    description: >
+      event_bill with no jurisdiction_id and Open Publica with one merge when the state, name, type and number match
+      and only one jurisdiction_id is known. A different name stays on its own key (#2890).
+    model: int_local_legislation__mention
+    given:
+      - input: ref('openpublica_meeting_vote')
+        rows:
+          - {openpublica_meeting_vote_id: v_dup, meeting_id: m1, outcome: approved, yes_count: null, no_count: null, item_label: 'Ordinance 25-01', outcome_text: 'Ordinance 25-01 adopted.'}
+      - input: ref('meeting_openpublica')
+        format: sql
+        rows: |
+          select 'm1'::text as meeting_id, date '2026-02-02' as meeting_date, 'j1'::text as jurisdiction_id,
+                 'Pelham'::text as jurisdiction_name, 'AL'::text as state_code, 'Alabama'::text as state_name,
+                 'https://openpublica.example/m1'::text as openpublica_url
+      - input: ref('event_bill')
+        format: sql
+        rows: |
+          select * from (values
+            ('b_dup', null, 'AL', 'Alabama', 'Pelham', 'Ordinance', '25-01', 'Parking rules', 'Adopted'),
+            ('b_other', null, 'AL', 'Alabama', 'Other Town', 'Ordinance', '99-01', 'Something else', 'Adopted')
+          ) as t(event_bill_id, c1_event_id, state_code, state, jurisdiction_name, leg_type, official_number, title, status)
+      - input: ref('event_meeting')
+        format: sql
+        rows: |
+          select null::text as c1_event_id, null::integer as event_meeting_id, null::text as video_id,
+                 null::text as meeting_date, null::text as event_date
+          where false
+      - input: ref('meeting_body_type')
+        format: sql
+        rows: |
+          select null::text as video_id, null::text as jurisdiction_id, null::text as jurisdiction_name where false
+      - input: ref('local_legislation_final_reading')
+        format: sql
+        rows: |
+          select null::text as state_code, null::text as jurisdiction_id, null::text as item_type,
+                 null::text as final_reading, null::text as citation
+          where false
+    expect:
+      rows:
+        - {source_row_id: v_dup, jurisdiction_id: j1, normalized_number: '25-01', local_legislation_id: 51312186ca06863246ebe43bdf224bac}
+        - {source_row_id: b_dup, jurisdiction_id: j1, normalized_number: '25-01', local_legislation_id: 51312186ca06863246ebe43bdf224bac}
+        - {source_row_id: b_other, jurisdiction_id: null, normalized_number: '99-01', local_legislation_id: a94897a9e9abcb78fd206d1280e68aae}
 
   - name: local_legislation_status_from_readings
     description: >

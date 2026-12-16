@@ -1,4 +1,10 @@
-{{ config(materialized='table', tags=['intermediate', 'money']) }}
+{# work_mem 128MB (SET LOCAL, so only this model's transaction): the row_number() dedupe sorts ~10M lines, which spilled
+   ~3.5 GB of temp files at the 4 MB server default (#3663). #}
+{{ config(
+    materialized='table',
+    tags=['intermediate', 'money'],
+    pre_hook=["set local work_mem = '128MB'"]
+) }}
 
 /*
     One row per grant line from both filings (990 Schedule I and 990-PF Part XV), before the `grant` mart resolves

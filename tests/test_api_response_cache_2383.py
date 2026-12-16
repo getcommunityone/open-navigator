@@ -56,14 +56,15 @@ def test_a_public_route_answer_is_served_from_memory_the_second_time(
 
 
 def _check_probe(app) -> None:
+    import uuid
+
     client = TestClient(app)
-    a = client.get("/api/topics/__cache_probe_2383?x=1")
-    b = client.get("/api/topics/__cache_probe_2383?x=1")
+    url = f"/api/topics/__cache_probe_2383?x={uuid.uuid4().hex}"
+    a = client.get(url)
+    b = client.get(url)
     assert a.status_code == b.status_code == 200
     assert a.json() == b.json() == {"n": 1}
     assert a.headers["x-cache"] == "MISS" and b.headers["x-cache"] == "HIT"
     assert "s-maxage" in a.headers["cache-control"]
-    c = client.get(
-        "/api/topics/__cache_probe_2383?x=1", headers={"Authorization": "Bearer t"}
-    )
+    c = client.get(url, headers={"Authorization": "Bearer t"})
     assert c.json()["n"] == 2

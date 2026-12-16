@@ -1,7 +1,8 @@
 import HowCalculated from '../components/stance/HowCalculated'
 import { foldPlacePossessive, placeWithPossessive } from '../utils/captionPlace'
 import { lazy, Suspense, useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
+import { useStorySearchParams } from '../hooks/useStorySearchParams'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import api from '../lib/api'
 import { fetchTopicStatus, fetchTopicCaptionFacts, fetchTopicDecisions, fetchTopicMeetings, fetchTopicStates } from '../api/topics'
@@ -94,6 +95,7 @@ import { movingAvailability, movingHeadline } from '../utils/topicMoving'
 import { useTopicBallotMeasures } from '../hooks/useTopicBallotMeasures'
 import { ballotAvailability, ballotHeadline } from '../utils/ballotMeasures'
 import NextStepsPanel from '../components/stance/NextStepsPanel'
+import BookHealthAppointment from '../components/actions/BookHealthAppointment'
 import NewsBlock from '../components/stance/NewsBlock'
 import NonprofitsPanel from '../components/stance/NonprofitsPanel'
 import { useTopicOrganizations } from '../hooks/useTopicOrganizations'
@@ -102,7 +104,7 @@ import { useTopicUpcoming } from '../hooks/useTopicUpcoming'
 import { upcomingHeadline } from '../utils/topicUpcoming'
 import OutcomesChain from '../components/stance/OutcomesChain'
 import { useTopicOutcomes } from '../hooks/useTopicOutcomes'
-import { outcomesHeadline } from '../utils/topicOutcomes'
+import { outcomesHeadline, type ChainMeetings } from '../utils/topicOutcomes'
 import { actionLabels, shadeStates, STATUS_LABEL, yearSpan } from '../utils/topicPolicy'
 import '../styles/folio.css'
 import '../styles/stance.css'
@@ -111,7 +113,9 @@ import '../styles/topic-story.css'
 import { HOUSE_STYLE } from '../utils/houseTheme'
 import ScreenBoxes from '../components/stance/ScreenBoxes'
 import UpcomingBoxes from '../components/stance/UpcomingBoxes'
+import FollowTargetButton from '../components/FollowTargetButton'
 import { actionsBoxes, billsBoxes, decidedBoxes, nonprofitsBoxes, recapBoxes, saidBoxes } from '../utils/screenBoxes'
+import { storyHref } from '../utils/storyPath'
 
 // Lazy: the panel pulls in leaflet, which needs `window` at import and is only wanted on the Conferences screen.
 const ConferencesPanel = lazy(() => import('../components/stance/ConferencesPanel'))
@@ -155,7 +159,7 @@ const avail = (q: { isPending: boolean; isError: boolean }, has: () => boolean):
 /** Resolves the story from the topic catalog, then tells it; keyed by the topic so another topic starts fresh. */
 export default function TopicStory({ slug: slugProp }: { slug?: string }) {
   const params = useParams<{ storyId?: string }>()
-  const [sp] = useSearchParams()
+  const [sp] = useStorySearchParams()
   const ref = slugProp ?? params.storyId ?? ''
   // #1851: the registry decides first. The data routes serve any id they are given, so a merged or retired theme is
   // handled here before anything loads.
@@ -249,7 +253,7 @@ export default function TopicStory({ slug: slugProp }: { slug?: string }) {
  * scope until the new level is known, so a place change never blanks the page.
  */
 function TopicStoryScoped({ def, live }: { def: TopicStoryDef; live: ReturnType<typeof useTopicStories>['live'] }) {
-  const [sp] = useSearchParams()
+  const [sp] = useStorySearchParams()
   const raw = (sp.get('state') ?? '').trim().toUpperCase()
   const askedState = STATE_CODES.includes(raw) ? raw : null
   const askedCity = askedState ? (sp.get('city') ?? '').trim() || null : null
@@ -278,7 +282,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
   placeScope: StoryScopeState
   cityAsked: string | null
 }) {
-  const [sp, setSp] = useSearchParams()
+  const [sp, setSp] = useStorySearchParams()
   const navigate = useNavigate()
   const reduced = usePrefersReducedMotion()
   const stateCode = placeScope.effective.stateCode ?? null
@@ -532,7 +536,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
   const mapDrill = useMapDrill()
   const mapState = mapDrill.state ?? stateCode
   const mapOnly = mapDrill.state != null && mapDrill.state !== stateCode
-  const storyHref = (code: string) => `/stories/${def.slug}?${carryReading(new URLSearchParams({ state: code, screen: 'overview' })).toString()}`
+  const stateStoryHref = (code: string) => storyHref(def.slug, null, carryReading(new URLSearchParams({ state: code, screen: 'overview' })))
   // "United States": a map drilled past the story steps back out; on a state story it widens the story, as on the home cards.
   const mapToCountry = () => (stateCode && !mapOnly ? applyPlace(null, null) : mapDrill.open(null))
 
@@ -552,7 +556,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
       zoom={stateCode ? { stateCode } : null}
       // The count the page's own caption facts give for the scope (#1760), so the map's title and the basis line agree.
       officialsTotal={facts?.disagreement_meetings ?? null}
-      href={storyHref}
+      href={stateStoryHref}
       subject={subject}
       stance={stance}
       positionReading={positionReading}
@@ -621,6 +625,10 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
               {lead.subhead && <p className="stance-title-subhead">{lead.subhead}</p>}
               {lead.lede && <p className="stance-title-subhead topic-story-lede">{lead.lede}</p>}
               {!captionQ.isPending && !COUNTED_FROM.test(basis ?? '') && basis != null && <p className="stance-note">{COUNTED_LINE}</p>}
+              {/* #3578: follow the topic for alerts when it is on an agenda in a place the reader follows. */}
+              <div className="mt-3">
+                <FollowTargetButton targetType="topic" targetId={def.slug} name={def.subject} showCount={false} compact />
+              </div>
             </div>
           ),
           right: (
@@ -635,7 +643,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
                 // Center Story. The state outline is kept only when none of its meetings can be placed. #2332: also when only
                 // the map was drilled, with that state's story a link.
                 <>
-                {mapOnly && <MapDrillBar stateCode={mapState} onCountry={mapToCountry} storyHref={storyHref(mapState)} />}
+                {mapOnly && <MapDrillBar stateCode={mapState} onCountry={mapToCountry} storyHref={stateStoryHref(mapState)} />}
                 {reading.survey ? (
                   <SurveyMap data={reading.survey} stateCode={mapState} controls={compareControl} labelledBy="story-h-overview" />
                 ) : (
@@ -663,7 +671,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
                   onTown={mapOnly ? undefined : (c) => {
                     const p = carryReading(new URLSearchParams({ state: mapState, screen: 'overview' }))
                     if (c) p.set('city', c)
-                    navigate(`/stories/${def.slug}?${p.toString()}`)
+                    navigate(storyHref(def.slug, null, p))
                   }}
                   fallback={statesMap}
                 />
@@ -733,8 +741,20 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
         }
       case 'outcomes': {
         const w = actionLabels(def.slug)
+        // #2644: the Meetings figure is the caption facts' count, the same one as the map.
+        const chainMeetings: ChainMeetings | undefined = captionQ.isPending
+          ? undefined
+          : captionQ.isError
+            ? { status: 'error' }
+            : { status: 'ready', count: captionQ.data?.meetings ?? null }
+        const headline =
+          captionQ.isPending || outcomes.isPending
+            ? 'Loading outcomes…'
+            : outcomes.isError
+              ? 'The outcomes could not be loaded right now.'
+              : outcomesHeadline(outcomes.data, topicWord, label, chainMeetings)
         return {
-          headline: loadingOr(outcomes, 'outcomes', () => outcomesHeadline(outcomes.data, topicWord, label)),
+          headline,
           context:
             'From the meetings where it came up to what the public said, what local bodies did, the state bills and what is next. Tap a step to see its records.',
           right: (
@@ -746,6 +766,8 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
               subject={subject}
               actionWords={{ advanced: w.advanced, blocked: w.blocked }}
               dataCenterStory={false}
+              meetingsPending={captionQ.isPending}
+              countedMeetings={chainMeetings}
               onOpenScreen={(id) => {
                 const i = screens.findIndex((x) => x.id === id)
                 if (i >= 0) goTo(i)
@@ -972,7 +994,15 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
           headline: 'What you can do next',
           context: 'Meetings you can attend, the nonprofits on record, and a way to find your own town. Every line is from a real record; where we have none, it says so.',
           right: (
-            <NextStepsPanel topic={def.slug} stateCode={stateCode} city={city} scopeLabel={label} subject={subject} basePath={`/stories/${def.slug}`} />
+            <>
+              <NextStepsPanel topic={def.slug} stateCode={stateCode} city={city} scopeLabel={label} subject={subject} basePath={`/stories/${def.slug}`} />
+              {/* #2375: the health story ends with the 3 nearest health centers to the reader's ZIP, to call and book. */}
+              {def.slug === HEALTH_SLUG && (
+                <div className="sc-block np ns">
+                  <BookHealthAppointment />
+                </div>
+              )}
+            </>
           ),
         }
       case 'recap': {

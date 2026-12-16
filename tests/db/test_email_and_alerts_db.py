@@ -88,7 +88,7 @@ INSERT INTO social_follows (follower_id, target_type, target_uid, created_at) VA
 
 @pytest.fixture()
 def email_db(seeded_db):
-    """A new database with the follows migrations, pre-120 follows, then 120."""
+    """A new database with the follows migrations, pre-120 follows, then 120 and 121 (#3577: email_send.attempts)."""
     asyncio.run(
         _run(
             seeded_db,
@@ -107,6 +107,7 @@ def email_db(seeded_db):
             _migration("118"),
             OLD_FOLLOWS,
             _migration("120"),
+            _migration("121"),
         )
     )
     try:
@@ -146,7 +147,7 @@ async def _rejected(dsn: str, sql: str) -> bool:
 
 
 def test_120_runs_twice_and_follows_from_before_it_stay_off(email_db):
-    asyncio.run(_run(email_db, _migration("120")))
+    asyncio.run(_run(email_db, _migration("120"), _migration("121")))
     rows = _rows(
         email_db,
         "SELECT target_type, notify, notify_changed_at FROM social_follows ORDER BY id",
@@ -192,6 +193,7 @@ def test_the_foreign_keys_cascade_or_set_null(email_db):
         "INSERT INTO email_unsubscribe_event (user_id, scope, target_uid, via) VALUES (1, 'all', 'x', 'link')",
         "INSERT INTO email_unsubscribe_event (user_id, scope, target_uid, via) VALUES (1, 'place', NULL, 'link')",
         "INSERT INTO email_send (user_id, kind, period_key, status) VALUES (99, 'weekly', '2026-12-14', 'sent')",
+        "INSERT INTO email_send (user_id, kind, period_key, status, attempts) VALUES (1, 'weekly', '2026-12-14', 'failed', 0)",
     ],
 )
 def test_checks_and_foreign_keys_reject_bad_rows(email_db, sql):

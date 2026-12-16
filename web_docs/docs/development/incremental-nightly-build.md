@@ -77,6 +77,35 @@ rewritten only when an md5 fingerprint of its text differs from the stored one. 
 every transcript it re-reads; on 8 December 2026 that made 15,816 unchanged transcripts look new and cost 40+ minutes
 of rewriting and re-indexing. An unchanged row keeps its `created_at`, so the topic links don't re-scan it either.
 
+**The text compare runs on candidates only (#3666).** The candidate ids, then their source rows, are built first in
+`MATERIALIZED` CTEs, and only those rows are compared with the stored text. Before this, the planner ran the md5 compare
+on every held transcript (about 356,000) before it joined them to the candidates, reading both texts out of TOAST for
+each. The byte lengths are compared before the md5: they come from the TOAST header without reading the text, and a
+different length means different text.
+
+**ANALYZE runs only after a big change (#3666).** `event_documents` ends with an ANALYZE so the models built after it in
+the same run are planned on fresh statistics (#533). It takes 6 to 17 minutes, because the expression index on
+`to_tsvector('english', content)` makes ANALYZE convert all 30,000 sampled transcripts again. The post-hook
+(`macros/event_documents_analyze.sql`) now runs it only:
+
+- on a full refresh, with `--vars '{full_run: true}'`, or with `--vars '{event_documents_analyze: true}'`;
+- on a table that was never analyzed;
+- when the rows changed since the last analyze (`pg_stat_user_tables.n_mod_since_analyze`) are more than 10% of the
+  table, the same threshold autoanalyze uses.
+
+On a quiet night it is skipped, and autoanalyze catches up on its own schedule. The STATISTICS target of the expression
+index is left as it is: lowering it would make every ANALYZE cheap, but the API's full-text search plans have to be
+checked first.
+
+**More than about 20% changed: ask the owner for a full refresh.** When a load adds or re-reads more than about 20% of
+`event_documents` (about 70,000 of 356,000 rows today), the incremental path rewrites that many rows one delete and
+insert at a time through three GIN indexes, which can cost more than building the table again (158,467 rows took
+140 minutes incrementally). Stop and ask the owner to run
+dbt's full-refresh flag on the named model only (`dbt build --select event_documents` with that flag). The owner runs
+it, since the destructive-operation guard keeps agents from starting it. The first full refresh also renumbers the
+roughly 135,000 rows that still carry pre-#1496 `event_document_id` values; check any table that holds
+`event_document_id` first (today only `meeting_digest`, which is empty).
+
 ## Quote start times (#2547)
 
 `topic_transcript_link.start_seconds` is the second in the recording where the topic first comes up. It is the start of
@@ -196,8 +225,49 @@ update intermediate.int_transcript_keyword_topic t
 
 Build `int_topic_keyword_hash` first, with the same phrases the table was built with.
 
+## Locks (#2345)
+
+Owner, December 7, 2026: "can the other service read without a lock ... look for opportunities to optimize performance
+with no lock." Every read in Postgres takes a lock, but the weakest one, and it conflicts only with ACCESS EXCLUSIVE.
+So the question is which of our writes take a lock that stops readers, and for how long.
+
+| Operation (where we do it) | Lock it takes | What it blocks |
+|---|---|---|
+| `SELECT` (the API, dbt reading a source) | ACCESS SHARE | Only ACCESS EXCLUSIVE. Never another read or a row write. |
+| `INSERT`, `UPDATE`, `DELETE` (loaders, incremental `delete+insert`, the sync post-hooks) | ROW EXCLUSIVE | Plain `CREATE INDEX`, adding a foreign key, and ACCESS EXCLUSIVE. Not reads. |
+| `VACUUM`, `ANALYZE`, `CREATE INDEX CONCURRENTLY` | SHARE UPDATE EXCLUSIVE | Other DDL and other vacuums on the table. Not reads or writes. |
+| `CREATE INDEX` without `CONCURRENTLY` (an index added by hand outside a build) | SHARE | Row writes until it finishes. Not reads. |
+| `CREATE TABLE ... REFERENCES parent` (a contract foreign key on a `__dbt_tmp` build), `ALTER TABLE ... ADD FOREIGN KEY` | SHARE ROW EXCLUSIVE **on the parent**, for the whole transaction | Row writes on the parent, and any DDL on it (a parent's swap, its backup's removal). Not reads. |
+| `REFRESH MATERIALIZED VIEW CONCURRENTLY` | EXCLUSIVE | Row writes. Not reads. |
+| `ALTER TABLE ... RENAME` (dbt's `table` swap), `ALTER TABLE ... ADD COLUMN` (even `IF NOT EXISTS` when the column is there), `DROP TABLE` (dbt removing `__dbt_backup`), `TRUNCATE`, plain `REFRESH MATERIALIZED VIEW`, `CREATE OR REPLACE VIEW` (on the view) | ACCESS EXCLUSIVE | **Everything, reads included.** |
+
+**The queue rule.** A lock request that has to wait also blocks every later request that conflicts with it. One
+ACCESS EXCLUSIVE request waiting behind a long build holds up every new reader behind it, even though the build itself
+never blocked them. That is how the API's topic endpoints hung for 2½ hours on December 7: a backup removal waited on a
+foreign-key build, and every read of the topic tables queued behind the removal.
+
+What we do about each:
+
+- **Incremental models instead of swaps** (the pattern above). A run takes ROW EXCLUSIVE, which never blocks a reader.
+  This is the main fix.
+- **The swaps that remain wait at most `swap_guard`'s `lock_timeout` (10 s) per attempt and retry** for about 30
+  minutes (`postgres__rename_relation`, `dbt_project/macros/swap_guard.sql`), so a long reader delays a swap instead
+  of discarding a finished build. See [Non-blocking table rebuilds](./non-blocking-table-rebuilds.md).
+- **Still open on #2345:**
+  - dbt's removal of `__dbt_backup` runs after commit with no `lock_timeout`, so it can wait without limit and stall
+    readers behind it (the December 7 chain). It needs the same short timeout and retry, and to leave the backup for
+    the next run rather than wait.
+  - Indexes added outside a build should use `CREATE INDEX CONCURRENTLY`.
+  - Loaders should make no schema change at run time. On December 15, 2026, 30 modules under `packages/*/src` still
+    ran `ADD COLUMN IF NOT EXISTS` when they start. New columns belong in a one-off migration step (a loader's
+    `--migrate`) run with a short `lock_timeout` and retry, so a normal run only inserts and updates.
+  - Long analytical reads of tables that are swapped nightly (an intermediate model over `gold.event_documents`) are
+    measured, and any that holds its share lock past 10 minutes is made incremental or narrowed.
+
 ## Next models
 
 1. The keyword links (`int_transcript_keyword_topic`, `int_transcript_keyword_cause`, `topic_transcript_link`),
    keyed on new `video_id`s. A change to the curated topic seed rebuilds only these.
-2. The next largest models in the nightly selector, by measured time (#2341).
+2. The next largest models in the nightly selector, by measured time (#2341). The selector's models, their sources and
+   each source's change column are listed in [Nightly build inventory](./nightly-build-inventory.md), generated by
+   `python -m hosting.nightly_inventory` (add `--run-results` after a build for the times).

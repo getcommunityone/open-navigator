@@ -151,6 +151,7 @@
     'jurisdiction_meeting_source_history':  "_s.state_code in {{states}}",
     'event':                               "_s.state_code in {{states}}",
     'event_meeting':                       "_s.state_code in {{states}}",
+    'event_meeting_type':                  "_s.state_code in {{states}}",
     'event_decision':                      "_s.state_code in {{states}}",
     'event_documents':                     "_s.state_code in {{states}}",
     'event_meeting_document':              "_s.state_code in {{states}}",
@@ -249,6 +250,7 @@
     'trending_term':                       "(_s.state_code in {{states}} or _s.state_code is null)",
     'trending_term_evidence':              "_s.state_code in {{states}}",
     'topic_meeting_year':                  "_s.state_code in {{states}}",
+    'topic_outcome_count':                 "(_s.state_code is null or _s.state_code in {{states}})",
     'data_center_public_comment':          "_s.state_code in {{states}}",
     'data_center_decision':                "_s.state_code in {{states}}",
     'data_center_hearing_verified':        "_s.state_code in {{states}}",
@@ -300,7 +302,7 @@
 
 
 {%- set served = [
-    'event', 'event_meeting', 'event_documents', 'event_meeting_document',
+    'event', 'event_meeting', 'event_meeting_type', 'event_documents', 'event_meeting_document',
     'meeting_document', 'event_analysis_provenance', 'event_decision', 'event_decision_place', 'decision_speakers',
     'event_uncontested_item',
     'event_place_geocoded', 'event_financial_item', 'event_bill', 'event_topic',
@@ -377,6 +379,7 @@
     'local_legislation',
     'meeting_body_type',
     'topic_meeting_year',
+    'topic_outcome_count',
     'segmented_meeting', 'meeting_speaker_position', 'meeting_comment', 'data_center_comment', 'data_center_comment_place',
     'meeting_passage_speaker', 'meeting_speaker_topic_side',
     'topic_place_ranking', 'topic_place_comment',

@@ -59,6 +59,15 @@ def test_vote_under_a_topic_with_no_question_makes_no_row(seeded_db: str) -> Non
                 CREATE TEMP TABLE tmp_topic_place_meeting (topic_id integer, jurisdiction_id text, meetings integer);
                 -- #3165: meetings_read counts read meetings the keyword linker ties to the topic; none needed here.
                 CREATE TEMP TABLE tmp_topic_transcript_link (topic_id integer, video_id text);
+                -- #3294: Open Publica data-center comments and meeting-date dedup sources; empty in this fixture.
+                CREATE TEMP TABLE tmp_civicsearch_topic (topic_id integer, query_id text);
+                CREATE TEMP TABLE tmp_meeting_source_map (source_id text, meeting_date date);
+                CREATE TEMP TABLE tmp_int_recorded_meeting (video_id text, meeting_date date);
+                CREATE TEMP TABLE tmp_data_center_openpublica_comment (
+                    data_center_openpublica_comment_id text, meeting_id text, jurisdiction_id text,
+                    meeting_date date, side text
+                );
+                CREATE TEMP TABLE tmp_meeting_openpublica (meeting_id text, video_id text);
                 CREATE TEMP TABLE tmp_recorded_meeting_year (jurisdiction_id text, recorded_meetings integer);
                 INSERT INTO tmp_recorded_meeting_year VALUES ('j_city', 30);
                 CREATE TEMP TABLE tmp_jurisdictions (

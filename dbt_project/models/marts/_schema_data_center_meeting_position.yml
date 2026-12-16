@@ -21,7 +21,7 @@ models:
       not linked to such a decision; comments on uncontested items; meetings not analysed.
       A speaker of unknown stance is in none of the four counts. votes_for / votes_against
       sum event_decision.vote_tally (yes / no) over the preferred analysis's
-      (int_preferred_event_analysis) data center decisions that recorded both (#1299);
+      (int_preferred_event_analysis, through int_event_meeting_key, #2695) data center decisions that recorded both (#1299);
       they are null, not 0, when decisions_with_tally is 0.
     config:
       materialized: table
@@ -68,12 +68,12 @@ models:
         description: "Full state name of the meeting."
         data_type: text
       - name: speakers_for
-        description: "Public speakers on a data center item whose stance bucket is for. 0 means none was found."
+        description: "Public speakers whose side on data centers is for (data_center_public_comment.stance_bucket, #3748). Praise for a restricting rule is not for. 0 means none was found."
         data_type: integer
         constraints:
           - type: not_null
       - name: speakers_against
-        description: "Public speakers on a data center item whose stance bucket is against."
+        description: "Public speakers whose side on data centers is against (data_center_public_comment.stance_bucket, #3748). A quote that does not say so is not against."
         data_type: integer
         constraints:
           - type: not_null
@@ -216,7 +216,12 @@ models:
           first name only, a role-only id -> null. Never the full surname.
         data_type: text
       - name: stance_bucket
-        description: "for / against / question / neutral; null when the stance is unknown (never counted as neutral)."
+        description: >
+          The side on data centers: for / against / question / neutral. Not the side on the
+          agenda item. On an item that restricts data centers (a moratorium, a conditional use
+          permit, a regulation, a restriction or a setback), for or against is kept only when
+          the speaker's own quote says that side about a data center; otherwise null. Null
+          means the side is unknown and is never counted as neutral (#3748).
         data_type: text
         tests:
           - accepted_values:
@@ -272,6 +277,10 @@ unit_tests:
         format: sql
         rows: |
           select 101::integer as analysis_id
+      - input: ref('int_event_meeting_key')
+        format: sql
+        rows: |
+          select 101::integer as analysis_source_id, 'vid1'::text as video_id, 101::integer as event_meeting_id
       - input: ref('event_meeting')
         format: sql
         rows: |
@@ -345,6 +354,11 @@ unit_tests:
         format: sql
         rows: |
           select null::integer as analysis_id where false
+      - input: ref('int_event_meeting_key')
+        format: sql
+        rows: |
+          select null::integer as analysis_source_id, null::text as video_id,
+                 null::integer as event_meeting_id where false
       - input: ref('event_meeting')
         format: sql
         rows: |
@@ -396,4 +410,75 @@ unit_tests:
       rows:
         - {event_meeting_id: null, video_id: "openpublica:m1", source: openpublica, meeting_id: m1, state_code: AL,
            speakers_for: 1, speakers_against: 1, speakers_question: 0, decisions_with_tally: 1, votes_for: 5, votes_against: 2}
+
+  # #2695: votes follow the meeting the preferred analysis's video names, not a row whose
+  # id happens to equal the bronze analysis id.
+  - name: dc_position_votes_follow_the_meeting_key
+    model: data_center_meeting_position
+    given:
+      - input: ref('int_preferred_event_analysis')
+        format: sql
+        rows: |
+          select 9000::integer as analysis_id
+      - input: ref('int_event_meeting_key')
+        format: sql
+        rows: |
+          select 9000::integer as analysis_source_id, 'goodvid'::text as video_id, 50::integer as event_meeting_id
+      - input: ref('event_meeting')
+        format: sql
+        rows: |
+          select 50::integer as event_meeting_id, 'goodvid'::text as video_id,
+                 '2026-06-01'::text as meeting_date, '2026-06-01'::text as event_date,
+                 'Mobile'::text as jurisdiction_name, 'AL'::text as state_code,
+                 'Alabama'::text as state, '2026-06-02 00:00:00'::timestamp as extracted_at
+          union all
+          select 9000, 'wrongvid', '2026-06-01', '2026-06-01', 'Mobile', 'AL', 'Alabama',
+                 '2026-06-02 00:00:00'::timestamp
+      - input: ref('data_center_meeting_mention')
+        format: sql
+        rows: |
+          select 'goodvid'::text as video_id, '2026-06-01'::date as meeting_date
+      - input: ref('event_decision')
+        format: sql
+        rows: |
+          select 'd-meeting'::text as event_decision_id, 50::integer as analysis_id,
+                 'Approve data center rezoning'::text as headline,
+                 'Rezone for a data center'::text as decision_statement,
+                 '{"yes": 4, "no": 1}'::jsonb as vote_tally,
+                 '2026-06-02 00:00:00'::timestamp as extracted_at
+          union all
+          select 'd-bronze', 9000, 'Approve data center rezoning', 'Rezone for a data center',
+                 '{"yes": 9, "no": 0}'::jsonb, '2026-06-02 00:00:00'::timestamp
+      - input: ref('int_data_center__public_comment')
+        format: sql
+        rows: |
+          select null::integer as event_meeting_id, null::text as stance_bucket,
+                 null::boolean as is_counted where false
+      - input: ref('meeting_openpublica')
+        format: sql
+        rows: |
+          select null::text as meeting_id, null::date as meeting_date, null::text as jurisdiction_name,
+                 null::text as state_code, null::text as state_name where false
+      - input: ref('openpublica_meeting_comment')
+        format: sql
+        rows: |
+          select null::text as meeting_id, null::text as speaker_display, null::text as side,
+                 null::boolean as is_official, null::text as comment_text,
+                 null::text as openpublica_meeting_vote_id where false
+      - input: ref('openpublica_meeting_vote')
+        format: sql
+        rows: |
+          select null::text as openpublica_meeting_vote_id, null::text as outcome_text where false
+      - input: ref('int_data_center_openpublica__vote')
+        format: sql
+        rows: |
+          select null::text as meeting_key, null::integer as votes_for, null::integer as votes_against where false
+      - input: ref('int_not_a_meeting_recording')
+        format: sql
+        rows: |
+          select null::text as video_id where false
+    expect:
+      rows:
+        - {event_meeting_id: 50, video_id: goodvid, decisions_with_tally: 1, votes_for: 4, votes_against: 1, source: youtube}
+
 

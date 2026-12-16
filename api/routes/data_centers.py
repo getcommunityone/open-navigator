@@ -166,6 +166,11 @@ class JobSource(BaseModel):
 class JobClaimsResponse(BaseModel):
     scope: JobClaimScope
     totals: JobClaimTotals = Field(default_factory=JobClaimTotals)
+    total: int | None = Field(
+        None,
+        description="#1292: rows the list holds for these filters (every page, before limit and offset), so a drill-down "
+        "list adds up to its tile. Null when the table isn't here.",
+    )
     items: list[JobClaim]
     # Actual payroll jobs for the scope's state (when scoped) and the nation, newest year (#1019).
     employment: list[PayrollJobs] = Field(default_factory=list)
@@ -270,6 +275,14 @@ def _scope_where(scope: JobClaimScope) -> tuple[list[str], list[Any]]:
     return clauses, params
 
 
+def offset_sql(offset: int, params: list[Any]) -> str:
+    """#1292: `` OFFSET $n`` for a drill-down list's next page, bound; empty for the first page (offset 0)."""
+    if offset <= 0:
+        return ""
+    params.append(offset)
+    return f" OFFSET ${len(params)}"
+
+
 def build_job_claims_totals_query(scope: JobClaimScope) -> tuple[str, list[Any]]:
     """Claims per phase for the whole scope (no limit)."""
     clauses, params = _scope_where(scope)
@@ -282,15 +295,16 @@ def build_job_claims_totals_query(scope: JobClaimScope) -> tuple[str, list[Any]]
     return sql, params
 
 
-def build_job_claims_query(scope: JobClaimScope, limit: int) -> tuple[str, list[Any]]:
+def build_job_claims_query(scope: JobClaimScope, limit: int, offset: int = 0) -> tuple[str, list[Any]]:
     """SQL + positional params for the scope. Values are always bound, never inlined."""
     clauses, params = _scope_where(scope)
     params.append(limit)
+    limit_sql = f"    LIMIT ${len(params)}"
     sql = (
         f"{_SELECT_SQL}"
         f"    WHERE {' AND '.join(clauses)}\n"
         "    ORDER BY meeting_date DESC NULLS LAST, start_seconds ASC NULLS LAST, job_claim_id\n"
-        f"    LIMIT ${len(params)}\n"
+        f"{limit_sql}{offset_sql(offset, params)}\n"
     )
     return sql, params
 
@@ -357,6 +371,7 @@ async def list_job_claims(
     limit: int = Query(
         DEFAULT_LIMIT, ge=1, le=MAX_LIMIT, description="Max rows (1..500)."
     ),
+    offset: int = Query(0, ge=0, description="#1292: rows to skip, so a drill-down list can page up to `total`."),
 ) -> JobClaimsResponse:
     """
     Data-center jobs claims from meetings, split by phase (construction / operations).
@@ -365,7 +380,7 @@ async def list_job_claims(
         GET /api/data-centers/job-claims?state=AL&city=Tuscaloosa&limit=100
     """
     scope = build_scope(state, city, jurisdiction_id)
-    sql, params = build_job_claims_query(scope, limit)
+    sql, params = build_job_claims_query(scope, limit, offset)
     totals_sql, totals_params = build_job_claims_totals_query(scope)
 
     with tracer.start_as_current_span("data-centers.job-claims") as span:
@@ -409,7 +424,9 @@ async def list_job_claims(
         logger.info(
             "🏗️ Data-center job claims -> {} rows (scope={})", len(items), scope.level
         )
-        return await redact_response(JobClaimsResponse(scope=scope, totals=totals, items=items, employment=employment, sources=sources), TEXT_FIELDS)
+        # Every claim in scope, whatever its phase: the list's own rows (the totals query has no limit).
+        total = sum(int(r["claim_count"]) for r in total_rows)
+        return await redact_response(JobClaimsResponse(scope=scope, totals=totals, total=total, items=items, employment=employment, sources=sources), TEXT_FIELDS)
 
 
 # --- Data center sites (DC-4.1, #249) -----------------------------------------
@@ -481,6 +498,11 @@ class DataCenterSitesResponse(BaseModel):
         ..., description="Always false: the source has no city field, so a city filter can't narrow sites."
     )
     counts: DataCenterSiteCounts = Field(default_factory=DataCenterSiteCounts)
+    total: int | None = Field(
+        None,
+        description="#1292: rows the list holds for these filters (every page, before limit and offset), so a drill-down "
+        "list adds up to its tile. Null when the table isn't here.",
+    )
     items: list[DataCenterSite]
 
 
@@ -499,7 +521,7 @@ _SITE_ORDER = (
 
 
 def build_sites_queries(
-    scope: JobClaimScope, status: str | None, limit: int
+    scope: JobClaimScope, status: str | None, limit: int, offset: int = 0
 ) -> tuple[str, list[Any], str, list[Any]]:
     """(items SQL, params, counts SQL, params). Values are bound, never inlined."""
     where: list[str] = []
@@ -517,11 +539,17 @@ def build_sites_queries(
         f"SELECT {_SITE_COLUMNS} FROM data_center_site "
         f"WHERE {' AND '.join(where) or 'TRUE'} ORDER BY {_SITE_ORDER} LIMIT ${len(params)}"
     )
+    items_sql += offset_sql(offset, params)
     counts_sql = (
         "SELECT coalesce(status, 'status_not_published') AS status, count(*)::int AS n "
         f"FROM data_center_site WHERE {counts_where} GROUP BY 1"
     )
     return items_sql, params, counts_sql, counts_params
+
+
+def sites_total(count_rows: list[Any], status: str | None) -> int:
+    """#1292: the sites the list holds: every status in scope, or only ``status`` (the counts query's own rows)."""
+    return sum(int(r["n"]) for r in count_rows if status is None or r["status"] == status)
 
 
 @router.get("/sites", response_model=DataCenterSitesResponse)
@@ -532,6 +560,7 @@ async def list_data_center_sites(
     ),
     status: SiteStatus | None = Query(None, description="Only sites with this status."),
     limit: int = Query(DEFAULT_LIMIT, ge=1, le=MAX_LIMIT),
+    offset: int = Query(0, ge=0, description="#1292: rows to skip, so a drill-down list can page up to `total`."),
 ) -> DataCenterSitesResponse:
     """
     Data center sites (Epoch AI and the US Data Center Registry, CC BY 4.0) with status and
@@ -547,7 +576,7 @@ async def list_data_center_sites(
         state_code=scope.state_code,
         state=scope.state,
     )
-    items_sql, params, counts_sql, counts_params = build_sites_queries(applied, status, limit)
+    items_sql, params, counts_sql, counts_params = build_sites_queries(applied, status, limit, offset)
     with tracer.start_as_current_span("data-centers.sites") as span:
         span.set_attribute("sites.scope_level", applied.level)
         span.set_attribute("sites.status", status or "")
@@ -573,6 +602,7 @@ async def list_data_center_sites(
             scope=applied,
             city_applied=False,
             counts=counts,
+            total=sites_total(count_rows, status),
             items=[DataCenterSite(**dict(r)) for r in rows],
         )
 
@@ -622,11 +652,16 @@ class DataCenterAgendaCounts(BaseModel):
 class DataCenterAgendaItemsResponse(BaseModel):
     scope: JobClaimScope
     counts: DataCenterAgendaCounts = Field(default_factory=DataCenterAgendaCounts)
+    total: int | None = Field(
+        None,
+        description="#1292: rows the list holds for these filters (every page, before limit and offset), so a drill-down "
+        "list adds up to its tile. Null when the table isn't here.",
+    )
     items: list[DataCenterAgendaItem]
 
 
 def build_agenda_queries(
-    scope: JobClaimScope, when: str, limit: int
+    scope: JobClaimScope, when: str, limit: int, offset: int = 0
 ) -> tuple[str, list[Any], str, list[Any]]:
     """(items SQL, params, counts SQL, params). Upcoming first (soonest), then past (newest)."""
     where: list[str] = []
@@ -668,12 +703,26 @@ def build_agenda_queries(
         "a.doc_date DESC NULLS LAST, a.data_center_agenda_item_id "
         f"LIMIT ${len(params)}"
     )
+    items_sql += offset_sql(offset, params)
     counts_sql = (
         "SELECT count(*) FILTER (WHERE a.doc_date >= current_date)::int AS upcoming, "
-        "count(*) FILTER (WHERE a.doc_date < current_date)::int AS past "
+        "count(*) FILTER (WHERE a.doc_date < current_date)::int AS past, "
+        # #1292: "all" lists undated agendas too, so its total is every row, not upcoming + past.
+        "count(*)::int AS all_items "
         f"FROM data_center_agenda_item a WHERE {counts_where}"
     )
     return items_sql, params, counts_sql, counts_params
+
+
+def agenda_total(counts_row: dict[str, Any], when: str) -> int:
+    """#1292: the agendas the list holds for ``when`` (upcoming, past, or all, undated included)."""
+    if when == "upcoming":
+        return int(counts_row.get("upcoming") or 0)
+    if when == "past":
+        return int(counts_row.get("past") or 0)
+    if "all_items" in counts_row:
+        return int(counts_row["all_items"] or 0)
+    return int(counts_row.get("upcoming") or 0) + int(counts_row.get("past") or 0)
 
 
 @router.get("/agenda-items", response_model=DataCenterAgendaItemsResponse)
@@ -682,6 +731,7 @@ async def list_data_center_agenda_items(
     city: str | None = Query(None, description="City; the place by its whole name, not a longer name containing it (Jefferson is not Jefferson County)."),
     when: AgendaWhen = Query("all", description="upcoming (today or later), past, or all."),
     limit: int = Query(DEFAULT_LIMIT, ge=1, le=MAX_LIMIT),
+    offset: int = Query(0, ge=0, description="#1292: rows to skip, so a drill-down list can page up to `total`."),
 ) -> DataCenterAgendaItemsResponse:
     """
     Agendas that mention a data center, upcoming meetings first, each with a quoted,
@@ -697,7 +747,7 @@ async def list_data_center_agenda_items(
         state=scope.state,
         city=scope.city,
     )
-    items_sql, params, counts_sql, counts_params = build_agenda_queries(applied, when, limit)
+    items_sql, params, counts_sql, counts_params = build_agenda_queries(applied, when, limit, offset)
     with tracer.start_as_current_span("data-centers.agenda-items") as span:
         span.set_attribute("agenda_items.scope_level", applied.level)
         span.set_attribute("agenda_items.when", when)
@@ -714,10 +764,12 @@ async def list_data_center_agenda_items(
             span.record_exception(e)
             logger.error("data-centers agenda-items error (scope={}): {}", applied.model_dump(), e)
             raise HTTPException(status_code=500, detail="Failed to load agenda items")
-        counts = DataCenterAgendaCounts(**dict(count_rows[0])) if count_rows else DataCenterAgendaCounts()
+        first = dict(count_rows[0]) if count_rows else {}
+        counts = DataCenterAgendaCounts(upcoming=first.get("upcoming") or 0, past=first.get("past") or 0)
         span.set_attribute("agenda_items.count", len(rows))
         return await redact_response(DataCenterAgendaItemsResponse(
-            scope=applied, counts=counts, items=[DataCenterAgendaItem(**dict(r)) for r in rows]
+            scope=applied, counts=counts, total=agenda_total(first, when),
+            items=[DataCenterAgendaItem(**dict(r)) for r in rows],
         ), TEXT_FIELDS)
 
 
@@ -890,6 +942,17 @@ class DataCenterMeetingMention(BaseModel):
         "exists (never guessed), or when two different speakers match.",
     )
     speaker_role: str | None = Field(None, description="That speaker's role as recorded; null with no speaker.")
+    speaker_stance: Literal["for", "against", "question", "neutral"] | None = Field(
+        None,
+        description="#2457: that speaker's side on the record (data_center_public_comment.stance_bucket of the matched "
+        "comment). Null with no attributed speaker, an unknown side, or matched comments that disagree.",
+    )
+    stance_evidence: str | None = Field(
+        None,
+        description="#2457: the speaker's own words that show the side, verbatim from the transcript (public_comment."
+        "stance_evidence, 25 words or fewer). Null whenever speaker_stance is null or the record has no such words; "
+        "never paraphrased or generated.",
+    )
     ai_outcome: str | None = Field(
         None,
         description="AI reading (#1140, data_center_meeting_lean.dc_outcome) of what officials did with the item: "
@@ -993,6 +1056,12 @@ class DataCenterMeetingMentionCounts(BaseModel):
 class DataCenterMeetingMentionsResponse(BaseModel):
     scope: JobClaimScope
     counts: DataCenterMeetingMentionCounts = Field(default_factory=DataCenterMeetingMentionCounts)
+    total: int | None = Field(
+        None,
+        description="#1292: rows the list holds for these filters (every page, before limit and offset): "
+        "counts.meetings with group=meeting, else counts.passages. Null when the table isn't here or with "
+        "quotes_per_state.",
+    )
     items: list[DataCenterMeetingMention]
 
 
@@ -1055,31 +1124,61 @@ def _mention_where(
     return " AND ".join(where) or "TRUE", params
 
 
+MentionGroup = Literal["passage", "meeting"]
+
+
 def build_mention_queries(
-    scope: JobClaimScope, site_id: str | None, strength: str | None, limit: int, exclude_no_item: bool = False
+    scope: JobClaimScope,
+    site_id: str | None,
+    strength: str | None,
+    limit: int,
+    exclude_no_item: bool = False,
+    *,
+    group: MentionGroup = "passage",
+    offset: int = 0,
 ) -> tuple[str, list[Any], str, list[Any]]:
-    """(items SQL, params, counts SQL, params). Newest meeting first, then by moment in the meeting."""
+    """(items SQL, params, counts SQL, params). Newest meeting first, then by moment in the meeting.
+
+    ``group="meeting"`` (#1292) gives one row per meeting, its first passage, so a drill-down list of the "meetings"
+    tile has as many rows as ``counts.meetings``. ``offset`` pages either list; it is bound only when non-zero."""
     where_sql, params = _mention_where(scope.state_code, scope.city, site_id, strength, exclude_no_item)
     counts_params = list(params)
     params.append(limit)
-    items_sql = (
-        "SELECT m.data_center_meeting_mention_id, m.video_id, m.video_url, m.meeting_title, "
+    page = f"LIMIT ${len(params)}"
+    if offset:
+        params.append(offset)
+        page += f" OFFSET ${len(params)}"
+    columns = (
+        "m.data_center_meeting_mention_id, m.video_id, m.video_url, m.meeting_title, "
         "m.meeting_date, m.jurisdiction_id, m.jurisdiction_name, m.state_code, m.state, "
         "m.passage_index, m.start_seconds::float8 AS start_seconds, m.evidence, "
         "coalesce(m.match_terms, ARRAY[]::text[]) AS match_terms, m.match_strength, "
-        "m.data_center_site_id, s.site_name, m.site_match_basis "
+        "m.data_center_site_id, s.site_name, m.site_match_basis"
+    )
+    source = (
         "FROM data_center_meeting_mention m "
         "LEFT JOIN data_center_site s ON s.data_center_site_id = m.data_center_site_id "
         f"WHERE {where_sql} "
-        "ORDER BY m.meeting_date DESC NULLS LAST, m.video_id, m.passage_index "
-        f"LIMIT ${len(params)}"
     )
+    if group == "meeting":
+        items_sql = (
+            f"SELECT * FROM (SELECT DISTINCT ON (m.video_id) {columns} {source}"
+            "ORDER BY m.video_id, m.passage_index) f "
+            f"ORDER BY f.meeting_date DESC NULLS LAST, f.video_id {page}"
+        )
+    else:
+        items_sql = f"SELECT {columns} {source}ORDER BY m.meeting_date DESC NULLS LAST, m.video_id, m.passage_index {page}"
     counts_sql = (
         "SELECT count(*)::int AS passages, count(DISTINCT m.video_id)::int AS meetings, "
         "count(*) FILTER (WHERE m.match_strength = 'site_specific')::int AS site_specific "
         f"FROM data_center_meeting_mention m WHERE {where_sql}"
     )
     return items_sql, params, counts_sql, counts_params
+
+
+def mention_total(counts: DataCenterMeetingMentionCounts, group: MentionGroup) -> int:
+    """#1292: rows the list holds for these filters: meetings when grouped by meeting, else passages."""
+    return counts.meetings if group == "meeting" else counts.passages
 
 
 def build_mention_state_quotes_query(
@@ -1329,7 +1428,10 @@ _NORM_EVIDENCE = "lower(regexp_replace(regexp_replace(m.evidence, '</?mark>', ''
 MENTION_SPEAKER_SQL = (
     "SELECT m.data_center_meeting_mention_id, "
     "min(c.speaker_display_name) AS speaker_display_name, min(c.speaker_role) AS speaker_role, "
-    "count(DISTINCT c.speaker_id)::int AS speakers "
+    "count(DISTINCT c.speaker_id)::int AS speakers, "
+    "count(DISTINCT c.stance_bucket)::int AS stances, min(c.stance_bucket) AS stance_bucket, "
+    "(array_agg(c.quote ORDER BY length(c.quote) DESC, c.quote) FILTER (WHERE c.stance_bucket IS NOT NULL))[1] "
+    "AS stance_evidence "
     "FROM data_center_meeting_mention m "
     "JOIN data_center_public_comment c ON c.video_id = m.video_id "
     "WHERE m.data_center_meeting_mention_id = ANY($1::text[]) "
@@ -1339,7 +1441,9 @@ MENTION_SPEAKER_SQL = (
 )
 """Who said the quoted words (#1124), only where the record says so: a public comment from the same recording, with a
 name, whose whole verbatim quote (20+ characters) is inside the passage's excerpt. No timing guess, no fuzzy match.
-`speakers` counts people by speaker_id, never by the "First L." shown: John Smith and John Stevens are two (#3002)."""
+`speakers` counts people by speaker_id, never by the "First L." shown: John Smith and John Stevens are two (#3002).
+#2457: the matched comment's quote IS its stance_evidence (data_center_public_comment.quote), so the speaker's side and the
+words that show it come from the same row; `stances` > 1 (the one speaker's matched comments disagree) serves neither."""
 
 MENTION_INTRO_SPEAKER_SQL = (
     "SELECT s.data_center_meeting_mention_id, s.speaker_kind, s.speaker_display_name, s.speaker_role "
@@ -1365,11 +1469,30 @@ def first_l(name: str | None) -> str | None:
     return f"{parts[0]} {last.upper()}." if last else parts[0]
 
 
-async def _mention_extras(conn: Any, rows: list[dict[str, Any]]) -> None:
-    """Add meeting_summary, meeting_url, speaker_display_name and speaker_role to each row in place (#1124).
+_SPEAKER_STANCES = frozenset({"for", "against", "question", "neutral"})
 
-    Each lookup is optional: a serving copy without event_meeting or data_center_public_comment (or a column) leaves
-    the fields null, and the passages are still served."""
+
+def speaker_stance_fields(sp: dict[str, Any]) -> tuple[str | None, str | None]:
+    """The attributed speaker's side and the verbatim words showing it (#2457), or (None, None).
+
+    Served only when the matched comments carry exactly one known side and a non-blank quote: the record's own words,
+    never a made-up reason. A side without words is still served; words without a side are not."""
+    stance = sp.get("stance_bucket")
+    if int(sp.get("stances") or 0) != 1 or stance not in _SPEAKER_STANCES:
+        return None, None
+    words = " ".join(str(sp.get("stance_evidence") or "").split()) or None
+    return stance, words
+
+
+async def _mention_extras(conn: Any, rows: list[dict[str, Any]]) -> None:
+    """Add meeting_summary, meeting_url, speaker_display_name and speaker_role (#1124), and speaker_stance and
+    stance_evidence (#2457), to each row in place.
+
+    The speaker comes from the one counted public comment the passage is named from (data_center_public_comment);
+    only that path sets speaker_stance and stance_evidence. A passage with no such comment falls back to the speaker
+    who introduced themselves in it (meeting_passage_speaker): an official keeps their name, anyone else is "First L.",
+    and no side is set. Each lookup is optional: a serving copy without event_meeting, data_center_public_comment or
+    meeting_passage_speaker (or a column) leaves the fields null, and the passages are still served."""
     video_ids = sorted({r["video_id"] for r in rows if r.get("video_id")})
     mention_ids = [r["data_center_meeting_mention_id"] for r in rows]
     meetings: dict[str, dict[str, Any]] = {}
@@ -1406,6 +1529,7 @@ async def _mention_extras(conn: Any, rows: list[dict[str, Any]]) -> None:
         if sp:
             r["speaker_display_name"] = first_l(sp.get("speaker_display_name"))
             r["speaker_role"] = (sp.get("speaker_role") or None) if r["speaker_display_name"] else None
+            r["speaker_stance"], r["stance_evidence"] = speaker_stance_fields(sp)
             continue
         intro = intro_speakers.get(str(r["data_center_meeting_mention_id"]))
         if intro:
@@ -1476,6 +1600,12 @@ async def list_data_center_meeting_mentions(
         "one per meeting, real public meetings only, meetings where the public mostly opposed first, newest first. "
         "Counts are unchanged.",
     ),
+    group: MentionGroup = Query(
+        "passage",
+        description="#1292: `meeting` lists one row per meeting (its first passage), so the list adds up to "
+        "counts.meetings; `passage` (default) lists every passage.",
+    ),
+    offset: int = Query(0, ge=0, description="#1292: rows to skip, so a drill-down list can page up to `total`."),
 ) -> DataCenterMeetingMentionsResponse:
     """
     Meeting passages where a data center was discussed, newest meeting first, each with a
@@ -1500,6 +1630,8 @@ async def list_data_center_meeting_mentions(
         span.set_attribute("meeting_mentions.site_id", site_clean or "")
         span.set_attribute("meeting_mentions.limit", limit)
         span.set_attribute("meeting_mentions.quotes_per_state", quotes_per_state or 0)
+        span.set_attribute("meeting_mentions.group", group)
+        span.set_attribute("meeting_mentions.offset", offset)
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
@@ -1508,7 +1640,7 @@ async def list_data_center_meeting_mentions(
                 exclude = "excluded_no_item" in await _lean_columns(conn)
                 span.set_attribute("meeting_mentions.excludes_no_item", exclude)
                 items_sql, params, counts_sql, counts_params = build_mention_queries(
-                    applied, site_clean, strength, limit, exclude
+                    applied, site_clean, strength, limit, exclude, group=group, offset=offset
                 )
                 by_state_sql, by_state_params = build_mention_by_state_query(site_clean, strength, exclude)
                 with tracer.start_as_current_span("data-centers.meeting-mentions.query"):
@@ -1614,7 +1746,10 @@ async def list_data_center_meeting_mentions(
         span.set_attribute("meeting_mentions.count", len(items))
         span.set_attribute("meeting_mentions.with_summary", sum(1 for i in items if i.meeting_summary))
         span.set_attribute("meeting_mentions.with_speaker", sum(1 for i in items if i.speaker_display_name))
-        return await redact_response(DataCenterMeetingMentionsResponse(scope=applied, counts=counts, items=items), TEXT_FIELDS)
+        total = None if quotes_per_state else mention_total(counts, group)
+        return await redact_response(
+            DataCenterMeetingMentionsResponse(scope=applied, counts=counts, total=total, items=items), TEXT_FIELDS
+        )
 
 
 # --- company-hosted community meetings and project timelines (#532) ------------------------
@@ -1863,7 +1998,7 @@ class DataCenterProjectsResponse(BaseModel):
 
 
 def build_project_queries(
-    scope: JobClaimScope, project_id: str | None, source: str | None, limit: int
+    scope: JobClaimScope, project_id: str | None, source: str | None, limit: int, offset: int = 0
 ) -> tuple[str, list[Any], str, list[Any]]:
     """(projects SQL, params, count SQL, params). Curated projects first, then by name.
 
@@ -1901,6 +2036,7 @@ def build_project_queries(
         "ORDER BY (p.project_source = 'curated') DESC, p.announced_on DESC NULLS LAST, p.project_name "
         f"LIMIT ${len(params)}"
     )
+    sql += offset_sql(offset, params)
     count_sql = f"SELECT count(*)::int AS n FROM data_center_project p WHERE {where_sql}"
     return sql, params, count_sql, count_params
 
@@ -2022,6 +2158,7 @@ async def list_data_center_projects(
     project_id: str | None = Query(None, description="One data_center_project."),
     source: Literal["curated", "epoch"] | None = Query(None, description="curated (announcements/news) or epoch."),
     limit: int = Query(DEFAULT_LIMIT, ge=1, le=MAX_LIMIT),
+    offset: int = Query(0, ge=0, description="#1292: rows to skip, so a drill-down list can page up to `total`."),
 ) -> DataCenterProjectsResponse:
     """
     Data center projects with their companies, every sourced figure and a timeline:
@@ -2039,7 +2176,7 @@ async def list_data_center_projects(
         city=scope.city,
     )
     project_clean = _clean(project_id)
-    sql, params, count_sql, count_params = build_project_queries(applied, project_clean, source, limit)
+    sql, params, count_sql, count_params = build_project_queries(applied, project_clean, source, limit, offset)
     with tracer.start_as_current_span("data-centers.projects") as span:
         span.set_attribute("projects.scope_level", applied.level)
         span.set_attribute("projects.state_code", applied.state_code or "")

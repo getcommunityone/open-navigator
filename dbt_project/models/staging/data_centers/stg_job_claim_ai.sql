@@ -42,7 +42,8 @@ claims as (
 
 typed as (
     select
-        cast(id as integer)                                          as event_meeting_id,
+        -- Bronze analysis id. The served meeting id is joined below (#2695).
+        cast(id as integer)                                          as analysis_source_id,
         nullif(lower(btrim(claim ->> 'phase')), '')                  as phase,
         {{ safe_nonnegative_integer("claim ->> 'headcount_low'") }}  as headcount_low,
         {{ safe_nonnegative_integer("claim ->> 'headcount_high'") }} as headcount_high,
@@ -84,24 +85,27 @@ attributed as (
 
 select
     md5(
-        event_meeting_id::text
-        || '|' || coalesce(start_seconds::text, '')
-        || '|' || coalesce(phase, '')
-        || '|' || coalesce(quote, '')
+        a.analysis_source_id::text
+        || '|' || coalesce(a.start_seconds::text, '')
+        || '|' || coalesce(a.phase, '')
+        || '|' || coalesce(a.quote, '')
     )                   as job_claim_id,
-    event_meeting_id,
-    phase,
-    headcount_low,
-    headcount_high,
-    starts_on,
-    ends_on,
-    project_name,
-    project_type,
-    coalesce(claim_speaker_name, person_full_name) as speaker_name,
-    coalesce(claim_speaker_role, person_role)      as speaker_role,
-    speaker_person_ref,
-    start_seconds,
-    quote,
-    source_ai_model,
-    extracted_at
-from attributed
+    -- Null when this analysis's video has no served meeting. job_claim drops those.
+    k.event_meeting_id,
+    a.phase,
+    a.headcount_low,
+    a.headcount_high,
+    a.starts_on,
+    a.ends_on,
+    a.project_name,
+    a.project_type,
+    coalesce(a.claim_speaker_name, a.person_full_name) as speaker_name,
+    coalesce(a.claim_speaker_role, a.person_role)      as speaker_role,
+    a.speaker_person_ref,
+    a.start_seconds,
+    a.quote,
+    a.source_ai_model,
+    a.extracted_at
+from attributed as a
+left join {{ ref('int_event_meeting_key') }} as k
+    on k.analysis_source_id = a.analysis_source_id

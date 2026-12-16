@@ -7,12 +7,18 @@
  *   signing in returns to this page.
  * - A target the API doesn't serve (the count answers 404, for a signed-in reader) shows no button at all.
  * - GA `subscribe` fires from `useFollow` only after the server confirms a new follow.
+ * - A place (#3577): before the click the button says the follow brings the weekly email ("Follow · you'll get This
+ *   week in [place] by email on Mondays"); once followed, the weekly email switch shows beside it (`emailSwitch`).
+ * - A topic (#3578): the same, for its alerts ("Follow · you'll get an email when [topic] is on an agenda in a place you
+ *   follow"); once followed, the alerts switch, and "Follow a place…" when the reader follows no place.
  */
 import { useState } from 'react'
 import { CheckIcon } from '@heroicons/react/24/solid'
 import { UserPlusIcon, UserMinusIcon } from '@heroicons/react/24/outline'
 import { useAuth } from '../contexts/AuthContext'
 import { useFollow, type FollowTargetType } from '../lib/follows'
+import WeeklyEmailSwitch from './WeeklyEmailSwitch'
+import TopicAlertSwitch from './TopicAlertSwitch'
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const SIGN_IN_PROVIDERS: { id: string; name: string }[] = [
@@ -37,6 +43,21 @@ export interface FollowTargetButtonProps {
   compact?: boolean
   /** Whether the reader follows it, when the page already loaded their follows (lists); otherwise asked per target. */
   following?: boolean
+  /** A place or a topic: show the email line before following and the switch after (#3577, #3578). Lists that show
+   * their own switch turn it off. */
+  emailSwitch?: boolean
+}
+
+/** What a place's follow button says before the click (#3577): following it brings the weekly email. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function weeklyEmailPromise(name?: string | null): string {
+  return `you'll get This week in ${name || 'this place'} by email on Mondays`
+}
+
+/** What a topic's follow button says before the click (#3578): following it brings alerts, from the places you follow. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function topicAlertPromise(name?: string | null): string {
+  return `you'll get an email when ${name || 'this topic'} is on an agenda in a place you follow`
 }
 
 /** What a click does: signed out opens the sign-in prompt; signed in follows or unfollows. */
@@ -51,14 +72,17 @@ export function SignInToFollow({
   who,
   login,
   returnTo,
+  verb = 'follow',
 }: {
   who: string
   login: (provider: string, returnTo?: string) => void
   returnTo: string
+  /** What signing in lets the reader do: follow (the default) or save a favorite place (#2895). */
+  verb?: 'follow' | 'save'
 }) {
   return (
-    <div role="dialog" aria-label="Sign in to follow" className="rounded-lg border border-gray-200 bg-white p-3 shadow-sm">
-      <p className="text-sm text-gray-700 mb-2">Sign in to follow{who}. You&apos;ll come back to this page.</p>
+    <div role="dialog" aria-label={`Sign in to ${verb}`} className="rounded-lg border border-gray-200 bg-white p-3 shadow-sm">
+      <p className="text-sm text-gray-700 mb-2">Sign in to {verb}{who}. You&apos;ll come back to this page.</p>
       <div className="flex flex-wrap gap-2">
         {SIGN_IN_PROVIDERS.map((p) => (
           <button
@@ -88,6 +112,7 @@ export default function FollowTargetButton({
   showCount = true,
   compact = false,
   following: knownFollowing,
+  emailSwitch = true,
 }: FollowTargetButtonProps) {
   const { isAuthenticated, isLoading: authLoading, login } = useAuth()
   const [prompt, setPrompt] = useState(false)
@@ -111,6 +136,10 @@ export default function FollowTargetButton({
   }
 
   const following = f.following
+  const weekly = targetType === 'place' && emailSwitch
+  const alerts = targetType === 'topic' && emailSwitch
+  const promise = weekly ? weeklyEmailPromise(name) : alerts ? topicAlertPromise(name) : null
+  const promiseId = `follow-email-${targetType}-${targetId}`
   const word = following ? (hover ? 'Unfollow' : 'Following') : 'Follow'
   const Icon = following ? (hover ? UserMinusIcon : CheckIcon) : UserPlusIcon
   const size = compact ? 'px-4 py-1.5 rounded-full text-sm' : 'px-4 py-2 rounded-lg text-sm min-h-[44px]'
@@ -130,6 +159,7 @@ export default function FollowTargetButton({
           aria-pressed={isAuthenticated ? following : undefined}
           aria-label={`${following ? 'Unfollow' : 'Follow'}${who}`}
           aria-expanded={!isAuthenticated ? prompt : undefined}
+          aria-describedby={promise && !following ? promiseId : undefined}
           onMouseEnter={() => setHover(true)}
           onMouseLeave={() => setHover(false)}
           onFocus={() => setHover(true)}
@@ -143,12 +173,19 @@ export default function FollowTargetButton({
           )}
           <span>{word}</span>
         </button>
+        {promise && !following && (
+          <span id={promiseId} className="text-sm text-gray-600" data-testid="follow-email-promise">
+            · {promise}
+          </span>
+        )}
         {showCount && f.count !== null && (
           <span className="text-sm text-gray-600" data-testid="follower-count">
             {followerLabel(f.count)}
           </span>
         )}
       </div>
+      {weekly && following && <WeeklyEmailSwitch targetId={targetId} name={name} />}
+      {alerts && following && <TopicAlertSwitch targetId={targetId} name={name} />}
       {f.error && (
         <p role="alert" className="text-sm text-red-700">
           That didn&apos;t save. Please try again.

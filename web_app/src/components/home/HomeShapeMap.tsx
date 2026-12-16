@@ -12,7 +12,7 @@ import { countyFillWithLocations } from './locationsLayer'
 import { fetchDataCenterSites } from '../../api/dataCenters'
 import { activeSiteCount } from '../../utils/homeSignals'
 import { HOME_CARD_QUERY } from '../../utils/homeWindow'
-import { dataCenterSitePointsQuery } from '../stance/sitePointsQuery'
+import { dataCenterSitePointsQuery, stateSitePointsQuery } from '../stance/sitePointsQuery'
 import { fetchTopicPlaces, type TopicCompare, type TopicDivergence, type TopicSurveyMap, type TopicNeutral, type TopicSide } from '../../api/topics'
 import { STATE_FIPS_TO_CODE } from '../../utils/stateFips'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
@@ -40,7 +40,6 @@ import SiteMarks, { StateSiteBubbles } from '../stance/SiteMarks'
 import SiteCard, { useSiteCard } from '../stance/SiteCard'
 import QuoteCard from '../stance/QuoteCard'
 import { MAP_CARD_EXCERPT_CHARS, resolveVideoId, startFromUrl } from '../stance/quoteCardUtils'
-import RankStrip from './RankStrip'
 import { useMapCardSlot } from '../stance/MapCardSlot'
 import { splitCountyKey, withNoSideMeetings } from '../stance/countyMapKey'
 import { layerNote, ownLayer, parseLayer, resolveLayer, type PickableLayer } from '../stance/mapLayer'
@@ -77,7 +76,6 @@ import {
   countyMeasures,
   fitFrame,
   rankOf,
-  rankStrip,
   sideRowWords,
   stateSided,
   stateSlotColours,
@@ -107,7 +105,7 @@ import type { PlaceCount } from '../stance/StoryCountyMap'
 import type { ShapeReads } from '../../hooks/useQuestionReads'
 import ReadsSummary from './ReadsSummary'
 import HowCalculated from '../stance/HowCalculated'
-import { readsAreaLine, readsBasis, readsCountyReadings, readsMeasure, readsDrawnKey, readsHeadline, readsPassages, sidesKpi, spokePassages, spokeWithin, spokeQuotes, withQuestion, withSpokeControl } from './questionReads'
+import { readsAreaLine, readsAreaReading, readsBasis, readsCountyReadings, readsMeasure, readsDrawnKey, readsHeadline, readsPassages, sidesKpi, spokePassages, spokeWithin, spokeQuotes, withQuestion, withSpokeControl } from './questionReads'
 import { LAYER_BASE, layerPaint, spokePaint, voteEvidence, type VoteEvidence } from './compareLayers'
 import VoteCard from './VoteCard'
 import { meetingPopupLinks } from './meetingPopupLinks'
@@ -300,8 +298,9 @@ export default function HomeShapeMap(p: Props) {
     retry: 1,
   })
   // #2784: the same query, and cached shape, as the national squares map, so a drill from the squares finds its sites.
+  // #3408: a drilled state asks for its own sites only; the national cache, when present, fills it with no fetch.
   const sitePoints = useQuery({
-    ...dataCenterSitePointsQuery(),
+    ...(mapState ? stateSitePointsQuery(qc, mapState) : dataCenterSitePointsQuery()),
     enabled: Boolean(p.siteLayer),
     select: (d) => drawableSites(d.items),
   })
@@ -617,12 +616,6 @@ export default function HomeShapeMap(p: Props) {
   }
   const shown = hover ?? (mapState ? { kind: 'state' as const, id: mapState } : null)
   const callout = infoFor(shown)
-  // #2611: the strip's highlighted bar is labelled with the area's name and rank.
-  const strip = shown
-    ? shown.kind === 'county'
-      ? rankStrip(countySided, shown.id, { name: countyLabel(shown.id), among: 'counties' })
-      : rankStrip(stateSidedBy, shown.id, { name: stateName(shown.id), among: 'states' })
-    : null
 
   // The hover card in the page's slot: a real passage for the state (national) or for the county (drilled).
   // #2606: on a drilled map a neighbouring state shows no quote card; the column keeps its default until a county is hovered.
@@ -731,7 +724,7 @@ export default function HomeShapeMap(p: Props) {
   // #3566: a Divided county's popup (the public took both sides) says why people were against and for.
   const popupArea = popupMeeting && p.reads && readsLayer === 'public' && readsComparable && !spoke && cardCounty ? readsArea.get(cardCounty) : undefined
   const popupReasons =
-    popupArea && readingDivided({ for: popupArea.public_for ?? 0, against: popupArea.public_against ?? 0, split: popupArea.public_both ?? 0 })
+    popupArea && readingDivided(readsAreaReading(popupArea))
       ? sideReasonsView({ data: popupArea, comparable: true, forColor: readingColor('for', false, restrict), againstColor: readingColor('against', false, restrict), sideWords: p.reads?.sideWords, speakersFor: popupArea.public_speakers_for, speakersAgainst: popupArea.public_speakers_against, problem: readsData?.problem_statement, question: readsData?.question_label })
       : null
   const quotePill = (pillFeat || sheetOn) && cardCounty ? (
@@ -959,7 +952,6 @@ export default function HomeShapeMap(p: Props) {
               )}
             </>
   )
-  const stripNode = strip && callout?.rank ? <RankStrip strip={strip} /> : null
   const calloutNode = callout && (
             <aside
               className={calloutClass}
@@ -975,7 +967,6 @@ export default function HomeShapeMap(p: Props) {
                 <>
                   {readingNode}
                   {kpisShown}
-                  {stripNode}
                 </>
               )}
             </aside>
@@ -1164,12 +1155,7 @@ export default function HomeShapeMap(p: Props) {
       {calloutInColumn && cardSlotPortal(slot, calloutNode)}
       {cardSlotPortal(slot, cardShown)}
       {kpisInColumn && <MapKpisInColumn slot={p.kpiSlot} kpis={mapKpis} subject={subject} sides={sidesNow} />}
-      {/* #2518: the hover hint is not drawn (the card and the key say it); a touch screen keeps its one tap line. */}
-      {touch && (
-        <p className="mt-1 text-sm leading-snug text-stone-700" aria-live="off">
-          {mapState ? 'Tap a county to see its numbers.' : 'Tap a state to fly into its counties.'}
-        </p>
-      )}
+      {/* #2885: no phone "Tap a county" / "Tap a state" line. It sat between the colour key and "How to read this map". */}
       {!slot && cardShown}
       {/* #2499: the county-reading sentence below already says how the state's meetings are placed; the state sentence repeated the card. */}
       {stateNote && !sourceNote && <p className="stance-note" data-state-note="">{stateNote}</p>}

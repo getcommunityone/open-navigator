@@ -119,6 +119,11 @@ unit_tests:
         format: sql
         rows: |
           select null::integer as analysis_id where false
+      - input: ref('int_event_meeting_key')
+        format: sql
+        rows: |
+          select null::integer as analysis_source_id, null::text as video_id,
+                 null::integer as event_meeting_id where false
       - input: ref('event_meeting')
         format: sql
         rows: |
@@ -153,4 +158,55 @@ unit_tests:
         - {data_center_decision_id: v2, event_meeting_id: null, contested: false, votes_for: 4, votes_against: 0,
            vote_side: against, video_id: "openpublica:m1", source: openpublica, meeting_id: m1, state_code: AL,
            state: Alabama}
+
+  # #2695: event_decision.analysis_id is the stable meeting id. The preferred bronze
+  # analysis (9000) maps to meeting 50 and video goodvid. A decision stored under the
+  # bronze id is not that meeting.
+  - name: dc_decision_uses_the_meeting_from_the_key
+    model: data_center_decision
+    given:
+      - input: ref('int_preferred_event_analysis')
+        format: sql
+        rows: |
+          select 9000::integer as analysis_id
+      - input: ref('int_event_meeting_key')
+        format: sql
+        rows: |
+          select 9000::integer as analysis_source_id, 'goodvid'::text as video_id, 50::integer as event_meeting_id
+      - input: ref('event_meeting')
+        format: sql
+        rows: |
+          select 50::integer as event_meeting_id, 'goodvid'::text as video_id,
+                 '2026-06-01'::text as meeting_date, '2026-06-01'::text as event_date,
+                 'Mobile'::text as jurisdiction_name, 'AL'::text as state_code,
+                 'Alabama'::text as state, '2026-06-02 00:00:00'::timestamp as extracted_at
+          union all
+          select 9000, 'wrongvid', '2026-06-01', '2026-06-01', 'Mobile', 'AL', 'Alabama',
+                 '2026-06-02 00:00:00'::timestamp
+      - input: ref('event_decision')
+        format: sql
+        rows: |
+          select 'd-meeting'::text as event_decision_id, 50::integer as analysis_id, 'D001'::text as decision_id,
+                 'Approve data center rezoning'::text as headline, 'Rezone for a data center'::text as decision_statement,
+                 'approved'::text as outcome, '{"yes": 4, "no": 1}'::jsonb as vote_tally,
+                 '2026-06-02 00:00:00'::timestamp as extracted_at
+          union all
+          select 'd-bronze', 9000, 'D001', 'Approve data center rezoning', 'Rezone for a data center',
+                 'approved', '{"yes": 9, "no": 0}'::jsonb, '2026-06-02 00:00:00'::timestamp
+      - input: ref('event_uncontested_item')
+        format: sql
+        rows: |
+          select null::text as event_uncontested_item_id, null::integer as event_meeting_id, null::text as item_id,
+                 null::text as headline, null::text as outcome, null::text as vote where false
+      - input: ref('int_data_center_openpublica__vote')
+        format: sql
+        rows: |
+          select null::text as openpublica_meeting_vote_id, null::text as meeting_id, null::text as meeting_key,
+                 null::text as item_label, null::text as outcome, null::integer as votes_for,
+                 null::integer as votes_against, null::date as meeting_date, null::text as jurisdiction_name,
+                 null::text as state_code, null::text as video_url where false
+    expect:
+      rows:
+        - {data_center_decision_id: d-meeting, event_meeting_id: 50, video_id: goodvid, votes_for: 4, votes_against: 1, source: youtube}
+
 

@@ -118,6 +118,18 @@ Stage totals and detail tables on `/admin/batch-jobs` follow the same
 **cohort ∩ state** filter as launches. Selecting Data centers must not show
 national discover progress while launching only DC places.
 
+**Timing, headline totals and batch plans (#678).** The stage report's `timing` (each stage's median pace, last file,
+stale gap and so the /hr and ETA) is read over the same cohort filter as the stage rows: `cohort=data_centers` reads
+only DC jurisdictions' videos (transcripts match through their `bronze_event_youtube` row), `priority` only the
+priority states. `stage_report.scope` names the filter (`all`, `priority`, `data_centers`).
+
+Two things stay national on purpose, and the page says so under **All metrics** when a cohort is selected:
+
+- the headline `totals` (batches, running, files, last transcript / analysis / report), summed over every recent batch
+  and every place;
+- a running batch's expanded plan (`fetch_batch_plan_jurisdictions_cached`), which comes from that batch's own config
+  (states and round-robin order). A batch carries no cohort, so its plan is cached by its states only.
+
 The status / SSE (or refetch) path the page already uses gains an optional
 `cohort` query param (same enum). When omitted, behavior stays as today
 (state filter only) for back-compat.

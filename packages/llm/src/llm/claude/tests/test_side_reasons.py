@@ -58,8 +58,9 @@ CURATED = {
 def test_seed_lists_cover_the_both_sided_questions() -> None:
     lists = _lists()
     questions = {q for q, _ in lists}
-    # One reason list (#3566): 9 curated questions plus the meeting digest's 14 starter lists, every pass2 question.
-    assert len(questions) == 23
+    # One reason list (#3566): 9 curated questions plus the meeting digest's 14 starter lists, every pass2 question;
+    # plus the 3 entertainment questions (#3770).
+    assert len(questions) == 26
     assert CURATED <= questions
     for (q, side), rl in lists.items():
         assert side in ("for", "against")

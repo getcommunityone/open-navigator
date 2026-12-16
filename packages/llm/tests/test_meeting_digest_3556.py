@@ -81,7 +81,7 @@ def test_system_prompt_lists_topics_questions_and_reasons(ctx):
         in ctx.system
     )
     assert "records-everyone: Records everyone, not just suspects" in ctx.system
-    assert len(ctx.seeds.active_topic_ids) == 7
+    assert len(ctx.seeds.active_topic_ids) == 8
 
 
 def test_prompt_version_changes_with_the_prompt(ctx):

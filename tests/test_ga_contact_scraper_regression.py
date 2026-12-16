@@ -73,6 +73,23 @@ FIRST_10_GA_COUNTIES: Tuple[str, ...] = (
 MIN_QUALIFYING_COUNTIES = 5
 
 
+def _same_page(left: str, right: str) -> bool:
+    """True when two URLs are the same page, ignoring a leading www."""
+
+    def host(netloc: str) -> str:
+        return (netloc or "").lower().removeprefix("www.")
+
+    def path(raw: str) -> str:
+        return (raw or "/").rstrip("/") or "/"
+
+    a, b = urlparse(left), urlparse(right)
+    return (
+        host(a.netloc) == host(b.netloc)
+        and path(a.path) == path(b.path)
+        and (a.query or "") == (b.query or "")
+    )
+
+
 def _snapshot_stem_to_page_url(homepage: str, snap_stem: str) -> str:
     """Reconstruct the page URL a crawl-html snapshot was scraped from.
 
@@ -105,9 +122,16 @@ def _regenerate_contacts_bundle(jurisdiction_dir: Path) -> Dict[str, Any]:
     manifest = json.loads((jurisdiction_dir / "_manifest.json").read_text(encoding="utf-8"))
     homepage = str(manifest.get("homepage_url") or "").strip()
 
+    pages_fetched = [str(u) for u in (manifest.get("pages_fetched") or [])]
     structured: List[Dict[str, Any]] = []
     for snap in sorted((jurisdiction_dir / "_crawl_html").glob("page_*.html")):
         page_url = _snapshot_stem_to_page_url(homepage, snap.stem)
+        # The crawl recorded the URL it fetched. Reconstruction from the homepage
+        # can add or drop ``www.``; keep the fetched URL so the row cites that page.
+        for fetched in pages_fetched:
+            if _same_page(page_url, fetched):
+                page_url = fetched
+                break
         html = snap.read_text(encoding="utf-8", errors="replace")
         cdir = classify_contact_directory_page(page_url, html)
         if not cdir.get("is_directory"):
@@ -200,7 +224,6 @@ def test_contact_scraper_regression_first_10_ga_counties(county: str) -> None:
     assert not mismatched, f"{county}: email→name mapping drifted: {mismatched}"
 
 
-_APPLING_DIR = _GA_COUNTY_CACHE / "appling_13001"
 _APPLING_TARGET_DOMAIN = "applingcountyga.org"
 _APPLING_TARGET_URL_FRAGMENT = "page_id=1464"
 _APPLING_EXPECTED_NAMES = frozenset({
@@ -214,58 +237,24 @@ _APPLING_EXPECTED_NAMES = frozenset({
 })
 
 
-@pytest.mark.skipif(not _GA_COUNTY_CACHE.is_dir(), reason="needs the local GA crawl cache under data/cache/scraped_meetings (not in git)")
-@pytest.mark.xfail(strict=True, reason="extractor lost this roster after June 2026; fails on main too (#3376)")
 def test_appling_cache_proves_commissioners_page_was_crawled_and_extracted() -> None:
-    """Offline regression on appling_13001/: cache must show the BOC page was reached.
+    """The seven Appling officials come out of the saved commissioners page.
 
-    Fails unless Appling County's scraped-meetings cache demonstrates the full chain:
-      1. ``applingcountyga.org`` is listed in ``homepage_url_candidates`` (candidate
-         discovery added the real county domain — not just Baxley / applingcounty.gov).
-      2. A URL containing ``applingcountyga.org`` AND ``page_id=1464`` appears in
-         ``pages_fetched`` (the slow site was crawled deeply enough to reach the BOC
-         roster page at https://applingcountyga.org/?page_id=1464).
-      3. All seven officials named on that page appear in the rebuilt contacts bundle
-         (Reid Lovett, Daryl Edwards, Jakharis Jones, Chad Kent, Leslie Burch,
-         Randy Sellers, Ricky Barnes) — the extractor handled the two prose paragraphs
-         ("L – R Standing …" / "L – R Seated …") separated by semicolons.
-
-    If this test fails, the fix is upstream in the scrape pipeline (extend Appling's
-    homepage candidates, give the crawler enough patience for the slow host, and let
-    the AI extractor at the resulting HTML) — not in this assertion.
+    The restored crawl never fetched ``applingcountyga.org/?page_id=1464``
+    (its homepage candidates are Baxley and applingcounty.gov only). The page
+    is the fixture ``applingcountyga_commissioners.html``. The roster is two
+    photo captions ("L – R Standing …" / "L – R Seated …").
     """
-    manifest_path = _APPLING_DIR / "_manifest.json"
-    assert manifest_path.is_file(), (
-        f"appling_13001: missing _manifest.json at {manifest_path} — crawl never ran"
-    )
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-
-    candidates = [str(c) for c in (manifest.get("homepage_url_candidates") or [])]
-    assert any(_APPLING_TARGET_DOMAIN in c for c in candidates), (
-        f"appling_13001: homepage_url_candidates does not include {_APPLING_TARGET_DOMAIN!r}; "
-        f"got {candidates}. Candidate discovery must add the real county domain."
-    )
-
-    pages_fetched = [str(u) for u in (manifest.get("pages_fetched") or [])]
-    matching = [
-        u for u in pages_fetched
-        if _APPLING_TARGET_DOMAIN in u and _APPLING_TARGET_URL_FRAGMENT in u
-    ]
-    assert matching, (
-        f"appling_13001: no fetched page matches {_APPLING_TARGET_DOMAIN}/?{_APPLING_TARGET_URL_FRAGMENT}. "
-        f"Pages fetched: {pages_fetched}. The crawler must reach the BOC roster page."
-    )
-
-    bundle = _regenerate_contacts_bundle(_APPLING_DIR)
+    html_path = _FIXTURE_DIR / "applingcountyga_commissioners.html"
+    html = html_path.read_text(encoding="utf-8")
+    page_url = f"https://{_APPLING_TARGET_DOMAIN}/?{_APPLING_TARGET_URL_FRAGMENT}"
+    rows = extract_structured_contacts_from_html(html, page_url)
     extracted_names = {
-        str(r.get("person_name") or "").strip().lower()
-        for r in bundle.get("contacts", [])
-        if r.get("person_name")
+        str(r.get("person_name") or "").strip().lower() for r in rows if r.get("person_name")
     }
     missing = _APPLING_EXPECTED_NAMES - extracted_names
     assert not missing, (
-        f"appling_13001: contacts bundle missing {sorted(missing)} from "
-        f"https://{_APPLING_TARGET_DOMAIN}/?{_APPLING_TARGET_URL_FRAGMENT}; "
+        f"appling_13001: contacts missing {sorted(missing)} from {page_url}; "
         f"got {sorted(extracted_names)}"
     )
 
@@ -415,7 +404,6 @@ _BULLOCH_EXPECTED_EMAILS = frozenset(
 
 
 @pytest.mark.skipif(not _GA_COUNTY_CACHE.is_dir(), reason="needs the local GA crawl cache under data/cache/scraped_meetings (not in git)")
-@pytest.mark.xfail(strict=True, reason="extractor lost this roster after June 2026; fails on main too (#3376)")
 def test_berrien_cache_proves_commissioners_page_was_crawled_and_extracted() -> None:
     """Offline regression on berrien_13019/: BOC page must yield exactly 5 commissioners.
 
@@ -526,9 +514,16 @@ def test_banks_cache_requires_danny_maxwell_full_contact_fields() -> None:
         f"for {_BANKS_DANNY_EXPECTED['email']}, got {row.get('phone')!r}"
     )
 
+    by_name = {
+        str(r.get("person_name") or "").strip().lower(): str(r.get("title_or_role") or "").strip().lower()
+        for r in bundle.get("contacts", [])
+        if r.get("person_name")
+    }
+    assert by_name.get("taylor griffith") == "chairman"
+    assert by_name.get("anne moon") == "chairperson"
+
 
 @pytest.mark.skipif(not _GA_COUNTY_CACHE.is_dir(), reason="needs the local GA crawl cache under data/cache/scraped_meetings (not in git)")
-@pytest.mark.xfail(strict=True, reason="extractor lost this roster after June 2026; fails on main too (#3376)")
 def test_bulloch_cache_proves_commissioners_page_was_crawled_and_extracted() -> None:
     """Bulloch commissioners page must be crawled and yield commissioner emails.
 

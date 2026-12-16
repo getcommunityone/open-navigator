@@ -6,17 +6,18 @@ version: 2
 models:
   - name: topic_place_meeting
     description: >
-      One row per (topic, government): the distinct topic_transcript_link meetings whose recording is attached to that
-      government (event_youtube_with_jurisdiction), when the government is in jurisdictions, in the link's state, and is
-      a county with a geoid or has coordinates. Meetings that can't be placed are left out; the API reports them as
-      unplaced (state total minus the sum here). The lean counts are the AI reading (topic_meeting_lean) of those
-      meetings, with the same thresholds as /api/topics/{id}/state-map.
+      One row per (topic, government): the distinct dated meetings from the same sources as topic_meeting_year
+      (data_center_meeting_mention minus excluded_no_item for data-centers; int_transcript_keyword_topic +
+      event_documents for all other topics; deduplicated via meeting_source_map and excluding student_event_video,
+      #3178) whose recording is attached to that government (event_youtube_with_jurisdiction), when the government is
+      in jurisdictions, in the link's state, and is a county with a geoid or has coordinates. Meetings that can't be
+      placed are left out; the API reports them as unplaced (state total minus the sum here). The lean counts are the
+      AI reading (topic_meeting_lean) of those meetings, with the same thresholds as /api/topics/{id}/state-map.
     config:
-      # Incremental append (#1776): a build adds the topics that have no rows yet and keeps the rows already here.
-      # The table is on the protected list of the November 30 bronze rebuild: rebuilding it from scratch would shrink
-      # the topics already placed, so check that list before any rebuild from scratch.
-      materialized: incremental
-      incremental_strategy: append
+      # Full table rebuild (#3178): aligns every topic with topic_meeting_year instead of freezing stale incremental
+      # topic_transcript_link rows. Verified before switching: grows from 52,999 rows (67 topics, 558,073 meetings)
+      # to 76,701 rows (105 topics, 829,243 meetings).
+      materialized: table
       on_schema_change: fail
       contract:
         enforced: true

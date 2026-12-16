@@ -5,8 +5,9 @@
 
     Kept: claims with a non-empty verbatim quote and a phase of construction or
     operations, for meetings present in event_meeting (inner join, so every row's
-    event_meeting_id resolves). Everything else stays in stg_job_claim_ai, where
-    warn-level tests count it.
+    event_meeting_id resolves). stg_job_claim_ai.event_meeting_id is the served
+    meeting from int_event_meeting_key, not the bronze analysis id (#2695).
+    Everything else stays in stg_job_claim_ai, where warn-level tests count it.
 
     jurisdiction_id comes from the meeting's video (event_youtube_with_jurisdiction) and
     is kept only when it exists in jurisdictions; otherwise null, so the FK holds.

@@ -191,7 +191,9 @@ joined AS (
     FROM {{ ref('stg_openpublica__transcript') }} t
     JOIN {{ ref('meeting_openpublica') }} o ON o.meeting_id = t.meeting_id
     WHERE NOT coalesce(o.in_our_archive, FALSE)
-      AND NOT (o.video_id IS NOT NULL AND EXISTS (SELECT 1 FROM transcripts y WHERE y.video_id = o.video_id))
+      -- Plain NOT EXISTS (not wrapped in an OR) so Postgres plans one anti-join instead of rescanning the
+      -- transcripts CTE per row (#3646). A NULL video_id never matches, so those rows stay, as before.
+      AND NOT EXISTS (SELECT 1 FROM transcripts y WHERE y.video_id = o.video_id)
 )
 
 select * from joined

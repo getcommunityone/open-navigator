@@ -723,14 +723,46 @@ app.include_router(alpr_camera_points_routes.router, prefix="/api")
 from api.routes import health_center_points as health_center_points_routes
 
 app.include_router(health_center_points_routes.router, prefix="/api")
+# Free medicine from patient assistance programs (#2945): the Access to health care story.
+from api.routes import free_medicine as free_medicine_routes
+
+app.include_router(free_medicine_routes.router, prefix="/api")
+# Which body governs an address: city, town or county (#244)
+from api.routes import governing_body as governing_body_routes
+
+app.include_router(governing_body_routes.router, prefix="/api")
 # Help near a place: shelters, food, health centers (#2289, for the help agent #2294)
 from api.routes import homeless_resources as homeless_resources_routes
 
 app.include_router(homeless_resources_routes.router, prefix="/api")
+# The county a city is in (#1181): Search's "Include all of <County>".
+from api.routes import county_of_city as county_of_city_routes
+
+app.include_router(county_of_city_routes.router, prefix="/api")
+# Health centers near a ZIP (#2375).
+from api.routes import health_centers_nearby as health_centers_nearby_routes
+
+app.include_router(health_centers_nearby_routes.router, prefix="/api")
 # American Job Centers on the Jobs and workforce map (#2709)
 from api.routes import job_resources as job_resources_routes
 
 app.include_router(job_resources_routes.router, prefix="/api")
+# SBA business help offices (SBDC, SCORE, Women's Business Centers) on the Jobs and workforce map (#2837)
+from api.routes import business_help as business_help_routes
+
+app.include_router(business_help_routes.router, prefix="/api")
+# Job help near a place, from the American Job Centers (#2356, for find_help need=jobs)
+from api.routes import jobs_near as jobs_near_routes
+
+app.include_router(jobs_near_routes.router, prefix="/api")
+# Where a state takes unemployment claims, on the jobs map (#3129)
+from api.routes import jobs_unemployment as jobs_unemployment_routes
+
+app.include_router(jobs_unemployment_routes.router, prefix="/api")
+# Public comment per decision by stance, for diverging bars (#854)
+from api.routes import decision_stance as decision_stance_routes
+
+app.include_router(decision_stance_routes.router, prefix="/api")
 # Open workforce grants for nonprofits on the Jobs and workforce story (#2835)
 from api.routes import funding_grants as funding_grants_routes
 
@@ -750,6 +782,10 @@ from api.routes import application_links as application_links_routes
 
 app.include_router(application_links_routes.public_router, prefix="/api")
 app.include_router(application_links_routes.admin_router, prefix="/api")
+# Obituary partners (#3239): an admin creates a partner and gets its API key once.
+from api.routes import obituary_partners as obituary_partners_routes
+
+app.include_router(obituary_partners_routes.admin_router, prefix="/api")
 # Meeting page routes (#3113): /api/meeting/{id}, /{video_id}/transcript, /by-video/{video_id}.
 from api.routes import meetings as meetings_routes
 

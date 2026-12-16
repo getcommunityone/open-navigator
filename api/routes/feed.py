@@ -295,7 +295,13 @@ def put_feed_config(
             # If nothing is flagged primary, treat the first location as primary.
             has_primary = any(loc.is_primary for loc in body.locations)
             primary_loc: Optional[LocationIn] = None
+            seen_jurisdictions: set[str] = set()
             for idx, loc in enumerate(body.locations):
+                # #2895: a place is stored once per user (uq_user_locations_user_jurisdiction); a repeat is dropped.
+                if loc.jurisdiction_id:
+                    if loc.jurisdiction_id in seen_jurisdictions:
+                        continue
+                    seen_jurisdictions.add(loc.jurisdiction_id)
                 is_primary = loc.is_primary or (not has_primary and idx == 0)
                 if is_primary and primary_loc is None:
                     primary_loc = loc

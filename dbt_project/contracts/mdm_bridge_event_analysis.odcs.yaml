@@ -19,14 +19,14 @@ schema:
   name: mdm_bridge_event_analysis
   physicalName: public.mdm_bridge_event_analysis
   logicalType: object
-  description: 'MDM crosswalk linking the AI-extraction family to the golden record: event_meeting (analysis) -> event (master). Joined on YouTube video_id (unique in event). One row per analysis that surfaced in the golden record; INNER join, so event_id is always present. Rebuilt in-run after `event` so its FK tracks event''s volatile ROW_NUMBER() surrogate. No c1_* dependency.'
-  dataGranularityDescription: One row per analysis that surfaced in the golden record; INNER join, so event_id is always present.
+  description: 'MDM crosswalk linking the AI-extraction family to the golden record: event_meeting -> event (master), joined on YouTube video_id. event_meeting_id is the stable meeting id (#2691). A bronze analysis id reaches that meeting through int_event_meeting_key (#2695). One row per meeting that surfaced in the golden record; INNER join, so event_id is always present. Rebuilt in-run after `event` so its FK tracks event''s volatile ROW_NUMBER() surrogate. No c1_* dependency.'
+  dataGranularityDescription: One row per meeting that surfaced in the golden record; INNER join, so event_id is always present.
   properties:
   - id: event_meeting_id
     name: event_meeting_id
     logicalType: integer
     physicalType: integer
-    description: Analysis id — PK here; FK -> event_meeting.event_meeting_id.
+    description: Stable meeting id (#2691) — PK here; FK -> event_meeting.event_meeting_id. Not the bronze analysis id.
     required: true
     unique: true
     primaryKey: true

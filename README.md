@@ -18,7 +18,7 @@ each publishes its agendas, minutes, videos and budgets its own way. CommunityOn
 filings and Census data, and shows what was decided, where, and the passage from the record that says so. Nothing on
 the site is a made-up number: when data is missing, it says so.
 
-**Coverage today:** 1,926,908 nonprofits, 153,235 meetings and events, 34,289 government officials and 4,495 decisions extracted by AI, from [/api/stats](https://www.communityone.com/api/stats) (snapshot dated June 5, 2026, read November 14, 2026). Jurisdiction counts are left out until that endpoint reports them correctly ([#291](https://github.com/getcommunityone/open-navigator/issues/291)).
+**Coverage today:** 356,679 meetings with a transcript, 1,205,027 state bills, 1,990,059 nonprofits (the IRS list of December 7, 2026), about 10 million grants reported on nonprofit and foundation tax filings, 91,767 government officials and 13,605 decisions extracted by AI. These are counts in our data warehouse on December 15, 2026. The live [/api/stats](https://www.communityone.com/api/stats) can show an older snapshot: it changes when we publish, and it gives the date.
 
 **Live:** [communityone.com](https://www.communityone.com) · [docs](https://www.communityone.com/docs) ·
 [API](https://www.communityone.com/api) · MIT License
@@ -34,7 +34,9 @@ These organizations already give us software or a nonprofit discount:
 - [Adobe Express for Nonprofits](https://www.adobe.com/express/business/nonprofits) — graphics and outreach material
 - [Atlassian community license](https://www.atlassian.com/software/views/community-license-request) — Jira
 - [Microsoft Azure for Nonprofits](https://www.microsoft.com/en-us/nonprofits/azure) — cloud credit
+- [Microsoft 365 for Nonprofits](https://www.microsoft.com/en-us/nonprofits/microsoft-365) — Office apps and SharePoint
 - [TechSoup: Intuit QuickBooks](https://www.techsoup.org/intuit) — bookkeeping discount
+- [GitHub for Nonprofits](https://github.com/solutions/industry/nonprofits) — code hosting, and free automated checks because our code is public
 
 <a href="web_docs/docs/pitch/full-text-and-notes.md"><img src="web_docs/static/img/deck-cover.png" alt="Local decisions shape daily life. Most people never see them." width="480"></a>
 
@@ -42,6 +44,7 @@ These organizations already give us software or a nonprofit discount:
 |---|---|
 | **Executives and funders** (12 slides, 10 minutes) | [read the pitch with speaker notes](web_docs/docs/pitch/full-text-and-notes.md) · [slides](https://www.communityone.com/docs/deck/) ([source](web_docs/static/deck/index.html): download and open in a browser) |
 | **Residents** | [the app](https://www.communityone.com) · [guide for citizens](web_docs/docs/for-citizens.md) |
+| **Volunteers** | [Choose a first task](web_docs/docs/volunteers.md) in code review, town review, source collection or crawler monitoring. |
 | **Advocates and nonprofit leaders** | [guide for advocates](web_docs/docs/for-advocates.md) · [accountability strategy](web_docs/docs/guides/accountability-strategy.md) |
 | **Researchers and data analysts** | [data sources](web_docs/docs/data-sources/overview.md) · [data model](web_docs/docs/data-sources/data-model-erd.md) · [citations](CITATIONS.md) |
 | **Developers and data engineers** | [code walkthrough](web_docs/docs/development/code-walkthrough.md) · [quick start](web_docs/docs/quickstart.md) · [architecture](web_docs/docs/architecture.md) · [how we work](AGENTS.md) |

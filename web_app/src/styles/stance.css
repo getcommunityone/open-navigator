@@ -302,7 +302,9 @@
 }
 .stance-game[data-mode='pinned'] .stance-act {
   height: calc(100svh - var(--hdr) - var(--top-h));
-  padding: 16px 48px 16px 28px;
+  /* The fixed Next sits in this padding (#1678), so it does not cover the screen. */
+  box-sizing: border-box;
+  padding: 16px 48px 88px 28px;
   border-bottom: 0;
   background: var(--paper);
 }
@@ -351,13 +353,14 @@
 .stance-game[data-mode='pinned'] .stance-right {
   max-height: 100%;
   overflow-y: auto;
-  /* Same as snap (#1369): tall Overview notes scroll inside the column without a visible bar. */
-  scrollbar-width: none;
+  /* #1678: a column that still scrolls shows the bar. Content is not only reachable through a hidden one. */
+  scrollbar-width: thin;
   padding: 2px 6px 2px 2px;
 }
 .stance-game[data-mode='pinned'] .stance-left::-webkit-scrollbar,
 .stance-game[data-mode='pinned'] .stance-right::-webkit-scrollbar {
-  display: none;
+  width: 8px;
+  height: 8px;
 }
 .stance-card {
   align-self: flex-start;
@@ -968,6 +971,18 @@ a.stance-dot {
   gap: 8px;
 }
 .stance-broaden .folio-btn {
+  margin-top: 0;
+}
+/* #1694: one notice when two or more parts of a story failed to load, with one "Try again". */
+.stance-failure-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 16px;
+  font-size: 0.95rem;
+}
+.stance-failure-notice .folio-btn {
   margin-top: 0;
 }
 .stance-broaden:empty {
@@ -1959,7 +1974,8 @@ select.stance-blank {
   margin: 0;
   padding: 0;
   list-style: none;
-  height: 24px;
+  height: auto;
+  align-items: stretch;
 }
 .stance-pips.is-jump .stance-pips-row > li {
   flex: 1 1 0;
@@ -1969,16 +1985,30 @@ select.stance-blank {
 .stance-pip-btn {
   flex: 1 1 auto;
   display: flex;
-  align-items: center;
-  height: 24px;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 4px;
+  height: auto;
+  min-height: 44px;
   margin: 0;
-  padding: 0;
+  padding: 4px 2px 0;
   border: 0;
   background: transparent;
   cursor: pointer;
 }
+/* #1678: the segment's name is on the bar, not only in a tooltip. */
+.stance-pip-name {
+  font-size: 11px;
+  line-height: 1.25;
+  font-weight: 600;
+  color: #1c1917;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
 .stance-pip-btn .stance-pip {
-  flex: 1 1 auto;
+  flex: 0 0 auto;
+  width: 100%;
 }
 .stance-pip-btn:hover .stance-pip:not(.is-past):not(.is-now) {
   background: color-mix(in srgb, var(--violet-ink) 35%, var(--rule));
@@ -2091,7 +2121,8 @@ html.stance-snap {
   /* A long screen scrolls inside itself; at its ends the gesture is not handed to the page (which would snap to another screen). */
   overscroll-behavior-y: contain;
   padding-bottom: 14px;
-  scrollbar-width: none;
+  /* #1678: the bar is visible, so what is below is not only reachable through a hidden scroller. */
+  scrollbar-width: thin;
 }
 .stance-game[data-mode='snap'] .stance-cover {
   align-items: stretch;
@@ -4273,6 +4304,23 @@ html.stance-snap .stance-intro {
   .stance-left-more[data-on] { display: inline-flex; align-self: flex-start; padding: 4px 0; min-height: 32px; font-size: 14px; }
   /* The headline gives way to the window's height too: a tall headline on a short window is what pushed the rest out. */
   .stance-story .stance-headline { font-size: clamp(22px, min(2.8vw, 4.4vh), 42px); }
+  /* #1678: the progress segment names the screen. The bar's word and the box above the headline do not say it again.
+     A phone keeps the box: the segments are not drawn there, and the bar's word is hidden. */
+  .stance-story .stance-top:has(.stance-pips.is-jump) .stance-counter { display: none; }
+  .stance-story .stance-card-title { display: none; }
+  .stance-story .stance-card:not(:has(.stance-card-eyebrow)) { display: none; }
+}
+.stance-more-below {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin: 0;
+  padding: 6px 0 2px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: #1c1917;
+  background: linear-gradient(transparent, var(--paper, #fff) 45%);
 }
 
 /* #2402: the state map's bubble size key, under the map (the Census bubble map's legend). */

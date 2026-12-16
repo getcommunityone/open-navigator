@@ -34,12 +34,32 @@ CTX = dict(ref=lambda name: f"tmp_{name}", run_started_at=RUN, this=_This("tmp_t
 _batch = itertools.count()
 
 
-def _model(incremental: bool, full_run: bool = False) -> str:
+class _Column(list):
+    def values(self) -> list:
+        return list(self)
+
+
+class _Table:
+    """The part of dbt's run_query() result the model reads: table.columns[0].values()."""
+
+    def __init__(self, rows: list[tuple]) -> None:
+        self.columns = [_Column(r[i] for r in rows) for i in range(len(rows[0]))] if rows else []
+
+
+def _model(cur, incremental: bool, full_run: bool = False) -> str:
+    """Render the model as dbt does at run time; run_query (#3648, the scanned-through mark) runs on `cur`."""
+
+    def run_query(sql: str) -> _Table:
+        cur.execute(sql)
+        return _Table(cur.fetchall())
+
     raw = MODEL_SQL.read_text(encoding="utf-8")
     raw = re.sub(r"\A\s*\{\{\s*config\([\s\S]*?\n\s*\)\s*\}\}", "", raw)
     return jinja2.Environment().from_string(raw).render(
         is_incremental=lambda: incremental,
         var=lambda name, default=None: full_run if name == "full_run" else default,
+        execute=True,
+        run_query=run_query,
         **CTX,
     )
 
@@ -71,7 +91,8 @@ INSERT INTO tmp_int_topic_keyword_hash VALUES ('100005', 'h1');
 CREATE TEMP TABLE tmp_stg_jev__video_meeting_kind (video_id text, meeting_kind text);
 CREATE TEMP TABLE tmp_event_documents (
     video_id text, document_type text, state_code text, jurisdiction_name text, content_length integer,
-    content_tsv tsvector, created_at timestamp, event_document_id text DEFAULT md5(random()::text)
+    content_tsv tsvector, created_at timestamp, event_document_id text DEFAULT md5(random()::text),
+    content text DEFAULT ''
 );
 INSERT INTO tmp_event_documents VALUES
     ('v_old', 'transcript', 'AL', 'Calera',  500, to_tsvector('english', 'ordinance on firearms'), '2026-01-01'),
@@ -110,9 +131,9 @@ def test_incremental_run_scans_only_new_transcripts_and_drops_departed_ones(seed
             cur.execute(SETUP)
             cur.execute(_phrase_view())
             cur.execute(_scan_table())
-            cur.execute(_model(incremental=True))
+            cur.execute(_model(cur, incremental=True))
             assert {r[0] for r in cur.fetchall()} == {"v_new"}  # v_old was scanned before; v_off has no phrase
-            _merge_and_sync(cur, _model(incremental=True))
+            _merge_and_sync(cur, _model(cur, incremental=True))
             assert _rows(cur) == {("v_old", "h1"), ("v_new", "h1")}  # v_gone left event_documents
     finally:
         conn.close()
@@ -127,9 +148,9 @@ def test_changed_keywords_rescan_the_topic_everywhere_and_replace_its_old_links(
             cur.execute(_phrase_view())
             cur.execute(_scan_table())
             cur.execute("UPDATE tmp_int_topic_keyword_hash SET topic_keyword_hash = 'h2'")
-            cur.execute(_model(incremental=True))
+            cur.execute(_model(cur, incremental=True))
             assert {r[0] for r in cur.fetchall()} == {"v_old", "v_new"}  # whole topic re-scanned
-            _merge_and_sync(cur, _model(incremental=True))
+            _merge_and_sync(cur, _model(cur, incremental=True))
             assert _rows(cur) == {("v_old", "h2"), ("v_new", "h2")}
     finally:
         conn.close()
@@ -143,9 +164,9 @@ def test_full_run_flag_rescans_everything_without_a_rebuild(seeded_db: str) -> N
             cur.execute(SETUP)
             cur.execute(_phrase_view())
             cur.execute(_scan_table())
-            cur.execute(_model(incremental=True, full_run=True))
+            cur.execute(_model(cur, incremental=True, full_run=True))
             assert {r[0] for r in cur.fetchall()} == {"v_old", "v_new"}
-            _merge_and_sync(cur, _model(incremental=True, full_run=True), full_run=True)
+            _merge_and_sync(cur, _model(cur, incremental=True, full_run=True), full_run=True)
             assert _rows(cur) == {("v_old", "h1"), ("v_new", "h1")}
     finally:
         conn.close()
@@ -164,10 +185,10 @@ def test_topic_with_no_matches_is_recorded_and_not_rescanned_next_run(seeded_db:
                 "INSERT INTO tmp_civicsearch_topic VALUES (100006, 'Zoning', 'zoning', 'curated', '[\"zoning variance\"]'::jsonb);"
                 "INSERT INTO tmp_int_topic_keyword_hash VALUES ('100006', 'hz')"
             )
-            _merge_and_sync(cur, _model(incremental=True))
+            _merge_and_sync(cur, _model(cur, incremental=True))
             cur.execute("SELECT topic_id, topic_keyword_hash FROM pg_temp.int_transcript_keyword_topic_scan")
             assert set(cur.fetchall()) == {("100005", "h1"), ("100006", "hz")}
-            sql = _model(incremental=True)
+            sql = _model(cur, incremental=True)
             changed = re.search(r"= any \(array\((.*?)\n      \)\)", sql, re.S).group(1)
             cur.execute(changed)
             assert cur.fetchall() == []  # nothing to re-scan: the empty topic is in the scan log

@@ -1,0 +1,46 @@
+version: 2
+
+models:
+  - name: event_meeting_type
+    description: >
+      Narrow public-serving projection of meeting_type for analysed meetings (#841).
+      One row per analysed meeting (event_meeting_id) whose YouTube recording carries
+      a non-blank meeting_type in event_youtube_with_jurisdiction. Keeps the full
+      YouTube catalog out of Neon while powering the meeting type label on
+      /api/decisions, /api/decisions/{id}, and /api/meetings/{id}.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+    columns:
+      - name: event_meeting_id
+        description: "Primary key and foreign key to event_meeting.event_meeting_id."
+        data_type: integer
+        constraints:
+          - type: not_null
+          - type: primary_key
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('event_meeting')
+                field: event_meeting_id
+      - name: video_id
+        description: "YouTube video_id of the analysed meeting (indexed for API lookups)."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+      - name: state_code
+        description: "2-letter US state code from event_meeting (used for state-scoped public serving)."
+        data_type: text
+      - name: meeting_type
+        description: "Stored meeting type from event_youtube_with_jurisdiction (e.g. CITY_COUNCIL, PLANNING_COMMISSION)."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null

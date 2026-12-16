@@ -621,8 +621,11 @@ async def search_jurisdictions_pg(
                     subtitle=f"{jurisdiction_label}",
                     description=f"{jurisdiction_label} in {row['state']}" + (f" • Pop: {row['population']:,}" if row['population'] else ""),
                     # A district has no page yet (#2880): link its own website, or nothing.
+                    # A place with a geoid opens its place page (#646, the route Places' chips use); without one,
+                    # the Places browser searched for its name. /jurisdictions/{geoid} has no route.
                     url=(row['website_url'] if is_district
-                         else f"/jurisdictions/{row['geoid']}" if row['geoid'] else f"/jurisdictions/{row['name']}"),
+                         else f"/jurisdiction/{quote(str(row['geoid']), safe='')}/meetings" if row['geoid']
+                         else f"/jurisdictions?q={quote(str(row['name'] or ''), safe='')}"),
                     score=float(row.get('score', 1.0)) if query else 1.0,
                     metadata={
                         'state': row['state'],

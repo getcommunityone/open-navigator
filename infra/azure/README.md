@@ -111,8 +111,10 @@ az billing invoice-section list --account-name <ba> --profile-name <bp> -o table
 ## CI/CD (GitHub Actions, OIDC — no stored secret)
 
 [`.github/workflows/azure-subscriptions.yml`](../../.github/workflows/azure-subscriptions.yml)
-plans on PRs touching `infra/azure/**` and applies on push to `main`. It authenticates
-via **workload-identity federation** (OIDC), so there is no client secret in GitHub.
+checks and plans on PRs and pushes to `main` touching `infra/azure/**`. **A merge never applies
+anything** (#3699): the workflow applies only when the owner starts it by hand with `apply` ticked.
+The owner normally applies from their own machine with `make deploy-infra`, because the state is there.
+It authenticates via **workload-identity federation** (OIDC), so there is no client secret in GitHub.
 Configure once:
 
 - A **federated credential** on the Azure service principal trusting this repo

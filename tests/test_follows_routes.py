@@ -19,7 +19,7 @@ from sqlalchemy.pool import StaticPool
 
 from api.auth import get_current_user
 from api.database import get_db
-from api.models import Base, SocialFollow, User
+from api.models import Base, EmailUnsubscribeEvent, SocialFollow, User
 from api.routes import follows
 
 # Synthetic targets (not real places or people).
@@ -35,7 +35,14 @@ def session(monkeypatch):
     engine = create_engine(
         "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
     )
-    Base.metadata.create_all(engine, tables=[User.__table__, SocialFollow.__table__])
+    Base.metadata.create_all(
+        engine,
+        tables=[
+            User.__table__,
+            SocialFollow.__table__,
+            EmailUnsubscribeEvent.__table__,
+        ],
+    )
     db = sessionmaker(bind=engine)()
     db.add_all(
         [
@@ -112,6 +119,9 @@ async def test_follow_stores_one_row_and_answers_the_real_count(
         "following": True,
         "follower_count": 1,
         "created": True,
+        # #3577: a new place follow turns its weekly email on; #3578: a new topic follow turns its alerts on.
+        "weekly_email": target_type == "place",
+        "topic_alerts": target_type == "topic",
     }
     assert _rows(session) == [(1, target_type, target_id, None)]
 
@@ -142,6 +152,8 @@ async def test_unfollow_deletes_the_row_and_is_safe_to_repeat(session) -> None:
         "following": False,
         "follower_count": 0,
         "created": False,
+        "weekly_email": False,
+        "topic_alerts": False,
     }
     assert again.status_code == 200 and again.json()["following"] is False
     assert _rows(session) == []
@@ -177,6 +189,17 @@ async def test_unfollow_removes_only_the_readers_own_follow(session) -> None:
             {"params": {"target_type": "place", "target_id": "test_place_al"}},
         ),
         ("GET", "/api/follows", {}),
+        (
+            "PUT",
+            "/api/follows/notify",
+            {
+                "json": {
+                    "target_type": "place",
+                    "target_uid": "test_place_al",
+                    "on": False,
+                }
+            },
+        ),
     ],
 )
 async def test_sign_in_is_required(session, method, path, kwargs) -> None:
@@ -279,3 +302,159 @@ async def test_list_leaves_out_other_follow_kinds(session) -> None:
     async with _client(_app(session)) as client:
         r = await client.get("/api/follows")
     assert r.json() == {"follows": []}
+
+
+# ---------------------------------------------------------------------------------------------- weekly email (#3577)
+
+
+def _notify_rows(db) -> list[tuple]:
+    db.expire_all()
+    return sorted(
+        (
+            f.follower_id,
+            f.target_type,
+            f.target_uid,
+            bool(f.notify),
+            f.notify_changed_at is not None,
+        )
+        for f in db.query(SocialFollow).all()
+    )
+
+
+def _events(db) -> list[tuple]:
+    db.expire_all()
+    return [
+        (e.user_id, e.scope, e.target_uid, e.via)
+        for e in db.query(EmailUnsubscribeEvent).order_by(
+            EmailUnsubscribeEvent.email_unsubscribe_event_id
+        )
+    ]
+
+
+@pytest.mark.asyncio
+async def test_a_new_place_follow_turns_the_weekly_email_on(session) -> None:
+    async with _client(_app(session)) as client:
+        r = await client.post(
+            "/api/follows", json={"target_type": "place", "target_id": "test_place_al"}
+        )
+        listed = await client.get("/api/follows", params={"target_type": "place"})
+    assert r.json()["weekly_email"] is True
+    assert _notify_rows(session) == [(1, "place", "test_place_al", True, True)]
+    assert listed.json()["follows"][0]["notify"] is True
+
+
+@pytest.mark.asyncio
+async def test_a_follow_from_before_the_weekly_email_stays_off(session) -> None:
+    """Decision 3: follows made before migration 120 are never backfilled, and a repeat follow leaves them off."""
+    session.add(
+        SocialFollow(follower_id=1, target_type="place", target_uid="test_place_al")
+    )
+    session.commit()
+    async with _client(_app(session)) as client:
+        again = await client.post(
+            "/api/follows", json={"target_type": "place", "target_id": "test_place_al"}
+        )
+        listed = await client.get("/api/follows", params={"target_type": "place"})
+    assert again.json()["created"] is False and again.json()["weekly_email"] is False
+    assert listed.json()["follows"][0]["notify"] is False
+    assert _notify_rows(session) == [(1, "place", "test_place_al", False, False)]
+
+
+@pytest.mark.asyncio
+async def test_put_notify_turns_it_off_and_on_and_records_the_stop_once(
+    session,
+) -> None:
+    body = {"target_type": "place", "target_uid": "test_place_al"}
+    async with _client(_app(session)) as client:
+        await client.post(
+            "/api/follows", json={"target_type": "place", "target_id": "test_place_al"}
+        )
+        off = await client.put("/api/follows/notify", json={**body, "on": False})
+        off_again = await client.put("/api/follows/notify", json={**body, "on": False})
+        assert _notify_rows(session) == [(1, "place", "test_place_al", False, True)]
+        on = await client.put("/api/follows/notify", json={**body, "on": True})
+    assert off.status_code == 200 and off.headers["cache-control"] == "no-store"
+    assert off.json() == {**body, "on": False, "changed": True}
+    assert off_again.json() == {**body, "on": False, "changed": False}
+    assert on.json() == {**body, "on": True, "changed": True}
+    assert _notify_rows(session) == [(1, "place", "test_place_al", True, True)]
+    # Only the change to off is a stop; the repeat and turning it back on record nothing.
+    assert _events(session) == [(1, "place", "test_place_al", "settings")]
+
+
+@pytest.mark.asyncio
+async def test_put_notify_is_404_unless_the_reader_follows_it(session) -> None:
+    async with (
+        _client(_app(session, user_id=1)) as c1,
+        _client(_app(session, user_id=2)) as c2,
+    ):
+        await c1.post(
+            "/api/follows", json={"target_type": "place", "target_id": "test_place_al"}
+        )
+        theirs = await c2.put(
+            "/api/follows/notify",
+            json={"target_type": "place", "target_uid": "test_place_al", "on": False},
+        )
+        nothing = await c1.put(
+            "/api/follows/notify",
+            json={"target_type": "topic", "target_uid": "data-centers", "on": True},
+        )
+        leader = await c1.put(
+            "/api/follows/notify",
+            json={
+                "target_type": "leader",
+                "target_uid": "ocd-person/test-0001",
+                "on": True,
+            },
+        )
+    assert theirs.status_code == 404 and theirs.headers["cache-control"] == "no-store"
+    assert nothing.status_code == 404
+    # A leader has no email: not a target this route takes.
+    assert leader.status_code == 422
+    # Reader 2 changed nothing of reader 1's.
+    assert _notify_rows(session) == [(1, "place", "test_place_al", True, True)]
+    assert _events(session) == []
+
+
+@pytest.mark.asyncio
+async def test_a_new_topic_follow_turns_its_alerts_on_and_the_switch_turns_them_off(session) -> None:
+    """#3578: on by default, said out loud by the button; turned off and on again with PUT /api/follows/notify."""
+    async with _client(_app(session)) as client:
+        followed = await client.post(
+            "/api/follows", json={"target_type": "topic", "target_id": "data-centers"}
+        )
+        off = await client.put(
+            "/api/follows/notify",
+            json={"target_type": "topic", "target_uid": "data-centers", "on": False},
+        )
+        on = await client.put(
+            "/api/follows/notify",
+            json={"target_type": "topic", "target_uid": "data-centers", "on": True},
+        )
+    assert followed.json()["weekly_email"] is False
+    assert followed.json()["topic_alerts"] is True
+    assert off.json()["changed"] is True and on.json()["changed"] is True
+    assert _notify_rows(session) == [(1, "topic", "data-centers", True, True)]
+    assert _events(session) == [(1, "topic", "data-centers", "settings")]
+
+
+@pytest.mark.asyncio
+async def test_a_topic_followed_before_alerts_existed_stays_off(session) -> None:
+    session.add(SocialFollow(follower_id=1, target_type="topic", target_uid="data-centers"))
+    session.commit()
+    async with _client(_app(session)) as client:
+        again = await client.post(
+            "/api/follows", json={"target_type": "topic", "target_id": "data-centers"}
+        )
+    assert again.json()["created"] is False and again.json()["topic_alerts"] is False
+    assert _notify_rows(session) == [(1, "topic", "data-centers", False, False)]
+
+
+@pytest.mark.asyncio
+async def test_a_leader_follow_never_turns_email_on(session) -> None:
+    async with _client(_app(session)) as client:
+        r = await client.post(
+            "/api/follows", json={"target_type": "leader", "target_id": "ocd-person/test-0001"}
+        )
+    assert (r.json()["weekly_email"], r.json()["topic_alerts"]) == (False, False)
+    assert _notify_rows(session) == [(1, "leader", "ocd-person/test-0001", False, False)]

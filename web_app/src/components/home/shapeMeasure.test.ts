@@ -6,7 +6,7 @@ import { topicStanceForMap } from '../../utils/topicStance'
 import { bandSides } from '../../utils/boxSplit'
 import { areaReading, readingColor, type AreaReading } from './readingKey'
 import { BOX_COLORS, MEETING_GREYS } from './storyColors'
-import { leanBand, leanLine, solidColour, acrossStateNote, areaMeasure, areaSlotColours, calloutFor, countyFills, countyMeasures, countySourceNote, fillStops, fitFrame, rankOf, rankStrip, stateSlotColours, NEITHER_COLOR, COUNTY_LIGHT, MEETINGS_RAMP, meetingsShade, meetingsKey, MEETINGS_NONE, countyShade, countySolid, threeColour, stateLean, leanColour, drilledMode, drilledCountyFill, COUNTY_LOADING, keepsCountyShading, sideRows, SIDE_ROW_COLORS, noSideCountyFill, meetingsNoSideKey, NO_SIDE_RAMP, isSideless, areaShare, shareFill, shareScale, shareKey, shareLine, shareBasis, sharesServed, sharePct, recordedCountyShares, SHARE_PLAIN_KEY } from './shapeMeasure'
+import { leanBand, leanLine, solidColour, acrossStateNote, areaMeasure, areaSlotColours, calloutFor, countyFills, countyMeasures, countySourceNote, fillStops, fitFrame, rankOf, stateSlotColours, NEITHER_COLOR, COUNTY_LIGHT, MEETINGS_RAMP, meetingsShade, meetingsKey, MEETINGS_NONE, countyShade, countySolid, threeColour, stateLean, leanColour, drilledMode, drilledCountyFill, COUNTY_LOADING, keepsCountyShading, sideRows, SIDE_ROW_COLORS, noSideCountyFill, meetingsNoSideKey, NO_SIDE_RAMP, isSideless, areaShare, shareFill, shareScale, shareKey, shareLine, shareBasis, sharesServed, sharePct, recordedCountyShares, SHARE_PLAIN_KEY } from './shapeMeasure'
 import { withNoSideMeetings } from '../stance/countyMapKey'
 
 // Counts as the API serves them: 6 meetings read, all 6 for the "against" side (the test's own rows, not served data).
@@ -84,12 +84,6 @@ describe('fills, rank and callout', () => {
     expect(rankOf(v, 'GA')).toEqual({ rank: 1, total: 3 })
     expect(rankOf(v, 'TX')).toEqual({ rank: 3, total: 3 })
     expect(rankOf(v, 'WY')).toBeNull()
-    expect(rankStrip(v, 'TX')).toEqual({ bars: [1, 1, 1 / 3], at: 2, label: null, among: 'states' })
-    // #2611: the highlighted bar's label is the area's name and its rank (ties share it).
-    expect(rankStrip(v, 'GA', { name: 'Georgia', among: 'states' })).toMatchObject({ at: 1, label: 'Georgia, #1', among: 'states' })
-    expect(rankStrip(v, 'TX', { name: 'Clarke County', among: 'counties' })).toMatchObject({ label: 'Clarke County, #3', among: 'counties' })
-    // Not ranked (no side): no label.
-    expect(rankStrip(v, 'WY', { name: 'Wyoming', among: 'states' })).toMatchObject({ at: -1, label: null })
   })
 
   it('states a real headline, its rank and the split; an em dash where no side is shown', () => {
@@ -375,8 +369,32 @@ describe('the card carries no public or officials reading (#3068)', () => {
     const card = src.slice(src.indexOf('const calloutNode = callout'), src.indexOf('return (', src.indexOf('const calloutNode = callout')))
     expect(card).toContain('{kpisShown ? (')
     expect(card).not.toContain('calloutInColumn && kpisShown')
-    // the reading and the rank strip are only the fallback when there are no rows
+    // the reading is only the fallback when there are no rows (#2885: that fallback draws no rank bars)
     expect(card.indexOf('{readingNode}')).toBeGreaterThan(card.indexOf('{kpisShown ? ('))
+    expect(card).not.toContain('stripNode')
+    expect(card).not.toContain('RankStrip')
+  })
+})
+
+describe('home rank bars and the phone tap line (#2885)', () => {
+  const src = readFileSync(join(__dirname, 'HomeShapeMap.tsx'), 'utf8')
+
+  it('keeps the rank words and does not draw a bar per state or county', () => {
+    expect(src).toContain('data-callout-rank')
+    expect(src).not.toContain('RankStrip')
+    expect(src).not.toContain('data-callout-strip')
+    expect(src).not.toContain('data-rank-strip')
+  })
+
+  it('does not paint the phone tap line between the colour key and how to read this map', () => {
+    expect(src).not.toContain('Tap a county to see its numbers.')
+    expect(src).not.toContain('Tap a state to fly into its counties.')
+    expect(src).toContain('How to read this map')
+  })
+
+  it('still draws the numbers card rows when they are passed', () => {
+    expect(src).toContain('data-callout-columns')
+    expect(src).toContain('{kpisShown}')
   })
 })
 

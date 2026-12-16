@@ -29,6 +29,10 @@
   ANALYZE runs last so the downstream link models built in the same dbt run
   (int_question_transcript_link__evidence, the keyword links) are planned with
   statistics on the fresh table rather than before autovacuum gets to it (#533).
+  It costs 6 to 17 min (the expression GIN's to_tsvector over 30,000 sampled rows), so since #3666 it runs only on a
+  full refresh, full_run, `--vars '{event_documents_analyze: true}'`, a first build, or when more than 10% of the rows
+  changed since the last analyze (see macros/event_documents_analyze.sql). The expression index column's STATISTICS
+  target is left at the default on purpose: lowering it needs the API search plans checked first.
   (This note lives in a Jinja comment, NOT inside the config() list below --
   a `--` SQL comment inside the post_hook list is not valid Jinja and breaks
   `dbt parse` for the whole project.)
@@ -55,11 +59,11 @@
         ] if target.name != 'neon' else []
       )
     ),
-    pre_hook=["{{ swap_guard() }}"],
+    pre_hook=["{{ swap_guard() }}", "set local work_mem = '128MB'", "set local jit = off", "set local statement_timeout = '4h'"],
     post_hook=(
       ["{{ swap_guard_check() }}"]
       + (["{{ event_documents_sync() }}"] if target.name != 'neon' else [])
-      + ([{'sql': "ANALYZE {{ this }}", 'transaction': false}] if target.name != 'neon' else [])
+      + ([{'sql': "{{ event_documents_analyze() }}", 'transaction': false}] if target.name != 'neon' else [])
     )
   )
 }}
@@ -110,55 +114,69 @@ Data flow:
 Used by: api/routes/search_postgres.py (search_documents_pg).
 */
 
+{% if is_incremental() and not var('full_run', false) %}
+-- Candidates: new transcripts, and transcripts fetched again since the last build. Metadata-only changes and
+-- removals are applied by the post-hooks, without touching the text.
+-- #3666: the candidate ids and their source rows are fenced in MATERIALIZED CTEs, so the text compare below runs on the
+-- candidates only. Inlined, the planner filtered every source row (~356k) with the md5 compare before the candidate join.
+WITH cand AS MATERIALIZED (
+    SELECT m.video_id
+    FROM {{ ref('int_event_documents__meta') }} m
+    WHERE NOT EXISTS (SELECT 1 FROM {{ this }} t WHERE t.video_id = m.video_id)
+       OR m.created_at::timestamp > (SELECT coalesce(max(created_at), '1900-01-01'::timestamp) FROM {{ this }})
+    -- #2726: a transcript that gained timed segments since its row was built (captions fetched for a quoted video):
+    -- the row is read again so start_seconds can be cut. Small by nature: only rows whose segments just appeared.
+    OR m.video_id IN (
+        SELECT e.video_id
+        FROM {{ ref('events_text_search') }} e
+        JOIN {{ this }} t ON t.video_id = e.video_id
+        WHERE e.segments IS NOT NULL AND t.segments IS NULL
+    )
+{%- set segments_batch = var('openpublica_segments_batch', 0) | int %}
+{%- if segments_batch > 0 %}
+    -- #2725: Open Publica rows built before their segments were carried hold none. Off by default (a rewrite of
+    -- the rows costs about as much as a full rebuild of them, hours for ~62k): --vars '{openpublica_segments_batch: N}'
+    -- reads N of them again per run, only where Open Publica gave segments. New meetings carry segments from the start.
+    OR m.video_id IN (
+        SELECT t.video_id
+        FROM {{ this }} t
+        WHERE t.document_source = 'openpublica' AND t.segments IS NULL
+          AND EXISTS (SELECT 1 FROM {{ ref('stg_openpublica__transcript') }} s
+                      WHERE 'openpublica:' || s.meeting_id = t.video_id AND s.segment_count > 0)
+        ORDER BY t.video_id
+        LIMIT {{ segments_batch }}
+    )
+{%- endif %}
+),
+
+cand_src AS MATERIALIZED (
+    SELECT *
+    FROM {{ ref('int_event_documents__source') }} j
+    WHERE j.video_id IN (SELECT c.video_id FROM cand c)
+),
+
+-- #2584: a candidate we already hold is rewritten only when its text changed. A re-fetch with the same text (the
+-- Open Publica second pass re-stamps every transcript it re-reads) keeps its row and its created_at, so neither
+-- this table nor the topic links redo it. The byte lengths are compared first: they come from the TOAST header
+-- without reading the text, and a different length means different text. Only equal lengths go on to the md5.
+src AS (
+    SELECT *
+    FROM cand_src j
+    WHERE NOT EXISTS (SELECT 1 FROM {{ this }} t WHERE t.video_id = j.video_id)
+       OR EXISTS (
+            SELECT 1 FROM {{ this }} t
+            WHERE t.video_id = j.video_id
+              AND (octet_length(coalesce(t.content, '')) IS DISTINCT FROM octet_length(coalesce(j.raw_text, ''))
+                   OR md5(coalesce(t.content, '')) IS DISTINCT FROM md5(coalesce(j.raw_text, ''))
+                   OR (t.segments IS NULL AND j.segments IS NOT NULL))
+        )
+)
+{% else %}
 WITH src AS (
     SELECT *
     FROM {{ ref('int_event_documents__source') }} j
-{% if is_incremental() and not var('full_run', false) %}
-    -- Candidates: new transcripts, and transcripts fetched again since the last build. Metadata-only changes and
-    -- removals are applied by the post-hooks, without touching the text.
-    WHERE j.video_id IN (
-        SELECT m.video_id
-        FROM {{ ref('int_event_documents__meta') }} m
-        WHERE NOT EXISTS (SELECT 1 FROM {{ this }} t WHERE t.video_id = m.video_id)
-           OR m.created_at::timestamp > (SELECT coalesce(max(created_at), '1900-01-01'::timestamp) FROM {{ this }})
-        -- #2726: a transcript that gained timed segments since its row was built (captions fetched for a quoted video):
-        -- the row is read again so start_seconds can be cut. Small by nature: only rows whose segments just appeared.
-        OR m.video_id IN (
-            SELECT e.video_id
-            FROM {{ ref('events_text_search') }} e
-            JOIN {{ this }} t ON t.video_id = e.video_id
-            WHERE e.segments IS NOT NULL AND t.segments IS NULL
-        )
-{%- set segments_batch = var('openpublica_segments_batch', 0) | int %}
-{%- if segments_batch > 0 %}
-        -- #2725: Open Publica rows built before their segments were carried hold none. Off by default (a rewrite of
-        -- the rows costs about as much as a full rebuild of them, hours for ~62k): --vars '{openpublica_segments_batch: N}'
-        -- reads N of them again per run, only where Open Publica gave segments. New meetings carry segments from the start.
-        OR m.video_id IN (
-            SELECT t.video_id
-            FROM {{ this }} t
-            WHERE t.document_source = 'openpublica' AND t.segments IS NULL
-              AND EXISTS (SELECT 1 FROM {{ ref('stg_openpublica__transcript') }} s
-                          WHERE 'openpublica:' || s.meeting_id = t.video_id AND s.segment_count > 0)
-            ORDER BY t.video_id
-            LIMIT {{ segments_batch }}
-        )
-{%- endif %}
-    )
-    -- #2584: a candidate we already hold is rewritten only when its text changed. A re-fetch with the same text (the
-    -- Open Publica second pass re-stamps every transcript it re-reads) keeps its row and its created_at, so neither
-    -- this table nor the topic links redo it. md5 is computed for candidates only.
-      AND (
-            NOT EXISTS (SELECT 1 FROM {{ this }} t WHERE t.video_id = j.video_id)
-         OR EXISTS (
-                SELECT 1 FROM {{ this }} t
-                WHERE t.video_id = j.video_id
-                  AND (md5(coalesce(t.content, '')) IS DISTINCT FROM md5(coalesce(j.raw_text, ''))
-                       OR (t.segments IS NULL AND j.segments IS NOT NULL))
-            )
-      )
-{% endif %}
 )
+{% endif %}
 
 SELECT
     -- Stable across builds (#1496): a 60-bit hash of video_id, so incremental rows keep their id. Rows built before

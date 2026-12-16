@@ -18,6 +18,12 @@ on:
       - develop
       - 'release/**'  # a patch PR into release/vX.Y must pass CI before it merges (#3594)
 
+# A new push to a PR cancels that PR's older run, so the queue never tests a commit that was already replaced (#3756).
+# Every other run (main, release, deploy) gets a group of its own and is never cancelled.
+concurrency:
+  group: ci-build-test-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   # Test 1: Frontend TypeScript Build
   frontend-build:
@@ -161,6 +167,11 @@ jobs:
         env:
           REQUIRE_DB_TESTS: '1'
         run: python -m pytest -q -p no:cacheprovider
+
+      - name: MCP server tests and script template docs
+        run: |
+          pip install -e packages/mcp-server
+          python -m pytest -q -p no:cacheprovider packages/mcp-server/tests
 
   # Test 5: API contract types (OpenAPI -> TypeScript)
   # Regenerates web_app/src/lib/api.types.ts from the live FastAPI schema

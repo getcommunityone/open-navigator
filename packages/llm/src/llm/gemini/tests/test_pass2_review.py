@@ -312,3 +312,79 @@ def test_a_one_word_heard_name_is_a_first_name():
     assert pr.shorten_names("We live off Jane Street.", "Jane") == "We live off Jane Street."
     # heard after a title, the one word is a surname, as before
     assert pr.shorten_names("Mr. Etter spoke. Etter agreed.", "Mr. Etter") == "Mr. E. spoke. E. agreed."
+
+
+# --- #3082: rarer opening shapes, heard-name normalisation, and title/stock-phrase false positives ---
+
+
+@pytest.mark.parametrize(
+    ("quote", "expected"),
+    [
+        ("Jane Doe I'm against this.", "Jane D. I'm against this."),
+        ("Jane Doe", "Jane D."),
+        ("Jane Doe - I oppose this.", "Jane D. - I oppose this."),
+        ("Jane Doe — I oppose this.", "Jane D. — I oppose this."),
+        ("Jane Doe; I oppose this.", "Jane D.; I oppose this."),
+        ("Jane Mary Doe, I oppose this.", "Jane D., I oppose this."),
+        ("Jane Doe Jr., I oppose this.", "Jane D. Jr., I oppose this."),
+        ("Dr. Jane Doe, I oppose this.", "Dr. Jane D., I oppose this."),
+        ("Again, Jane Doe, I oppose this.", "Again, Jane D., I oppose this."),
+        ("Sure. Jane Doe, I oppose this.", "Sure. Jane D., I oppose this."),
+        ("Yes, ma'am. Jane Doe, I oppose this.", "Yes, ma'am. Jane D., I oppose this."),
+        ("... Jane Doe, I oppose this.", "... Jane D., I oppose this."),
+        ("[inaudible] Jane Doe, I oppose this.", "[inaudible] Jane D., I oppose this."),
+    ],
+)
+@pytest.mark.parametrize("role", ["public", "resident", "unknown", None])
+def test_rarer_opening_shapes_are_cut_for_non_officials_3082(quote, expected, role):
+    assert pr.private_quote(quote, role, None) == expected
+    assert pr.private_quote(quote, "official", None) == quote
+    assert pr.private_quote(quote, "staff", None) == quote
+
+
+@pytest.mark.parametrize(
+    ("quote", "heard", "expected"),
+    [
+        ("Jane Doe's family lives here.", "Jane", "Jane D.'s family lives here."),
+        ("The speaker Jane Doe opposed this.", "jane", "The speaker Jane D. opposed this."),
+        ("The speaker Jane Doe opposed this.", "Jane:", "The speaker Jane D. opposed this."),
+        ("The speaker Jane Doe opposed this.", "Jane (resident)", "The speaker Jane D. opposed this."),
+        ("The speaker Jane Doe opposed this.", "Jane D.", "The speaker Jane D. opposed this."),
+        ("The speaker Jane Doe opposed this.", "Ms. Jane", "The speaker Jane D. opposed this."),
+        ("We heard Jane Doe speak. Doe agreed.", "jane doe", "We heard Jane D. speak. D. agreed."),
+        ("Thank you, Doe.", "doe", "Thank you, D."),
+        ("Mr. O'Brien spoke. O'Brien agreed.", "Mr. O'Brien", "Mr. O. spoke. O. agreed."),
+        ("We heard Mary-Anne Doe speak.", "Mary-Anne", "We heard Mary-Anne D. speak."),
+    ],
+)
+@pytest.mark.parametrize("role", ["public", "resident", "unknown", None])
+def test_heard_name_normalisation_and_possessive_3082(quote, heard, expected, role):
+    # Control: without a heard name, none of these mid-sentence quotes would be cut.
+    assert pr.private_quote(quote, "public", None) == quote
+    assert pr.private_quote(quote, role, heard) == expected
+
+
+@pytest.mark.parametrize(
+    "quote",
+    [
+        "Councilman Jones, please vote no.",
+        "Councilwoman Smith, please listen.",
+        "Councilmember Davis, we disagree.",
+        "Pastor Smith, thank you for coming.",
+        "Sister Mary, thank you.",
+        "Brother Thomas, thank you.",
+        "Miss Jones, please wait.",
+        "Excuse Me, I was speaking.",
+        "Roll Tide, and Tide fans agree.",
+        "Great Question, thank you.",
+        "Real Estate, that is the issue.",
+        "Fellow Citizens, stand up.",
+        "Item Five: we oppose the rezoning.",
+        "Section Four: read the ordinance.",
+        "God Bless, thank you all.",
+        "Los Angeles, they did this too.",
+        "Mercedes Benz, they built a plant.",
+    ],
+)
+def test_titles_and_stock_phrases_are_not_cut_3082(quote):
+    assert pr.private_quote(quote, "public", None) == quote

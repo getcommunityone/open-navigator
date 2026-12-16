@@ -12,7 +12,7 @@ import { DEFAULT_SIDE } from './readingKey'
 import { topicPositions } from '../../utils/topicPositions'
 import { storyScopeLabel, type StoryScope } from '../../utils/dataStory'
 import { prefetchStoryScope, useStoryScope } from '../../hooks/useStoryScope'
-import { CAPTION_COPY, captionSubhead, captionText, heroCaption, heroTitleStyle, isLongTitle, pickCaption, storyStartLabel, strongVerbNote } from '../../utils/storyCaption'
+import { CAPTION_COPY, captionSubhead, heroCaption, heroTitleStyle, pickCaption, storyStartLabel, strongVerbNote } from '../../utils/storyCaption'
 import '../../styles/story-actions.css'
 import type { TopicStoryDef } from '../../utils/topicStories'
 import MapDrillBar from '../stance/MapDrillBar'
@@ -25,6 +25,7 @@ import { useInsightHeatConcern } from '../chart/useInsightHeatConcern'
 import HomeStoryTitle, { type TopicControl, HomeStorySubhead } from './HomeStoryTitle'
 import { storyStartHref } from '../../utils/storyNav'
 import { track } from '../../lib/analytics'
+import { storyHref } from '../../utils/storyPath'
 
 /** A state's map passages, newest first, at most this many. */
 const QUOTES_PER_STATE = 12
@@ -116,7 +117,6 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
   const caption = pickCaption(def.slug, facts.data, scope)
   // #2604: the title shows at once with neutral words; the data words swap in when the facts arrive.
   const shown = heroCaption(facts.isPending, caption, scope)
-  const title = captionText(shown, topicNoun)
   // Start opens the story past its cover (#1222).
   const href = storyStartHref(def.slug, query)
   const qc = useQueryClient()
@@ -140,7 +140,7 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
         <StepUpScopeLine resolved={placeScope.resolved} />
         <h1
           id="home-story-dc"
-          className={`font-display home-story-headline${isLongTitle(title) ? ' is-long' : ''}`}
+          className="font-display home-story-headline"
           aria-busy={facts.isPending || undefined}
           style={heroTitleStyle(facts.isPending)}
         >
@@ -185,7 +185,7 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
             topicId={def.topicId}
             mapState={mapState ?? null}
             onMapState={(code) => (code ? mapDrill.open(code) : mapToCountry())}
-            bar={mapState ? <MapDrillBar stateCode={mapState} onCountry={mapToCountry} storyHref={mapOnly ? `/stories/${encodeURIComponent(def.slug)}?state=${encodeURIComponent(mapState)}&screen=overview` : null} /> : null}
+            bar={mapState ? <MapDrillBar stateCode={mapState} onCountry={mapToCountry} storyHref={mapOnly ? storyHref(def.slug, mapState, 'screen=overview') : null} /> : null}
             {...buildTopicMapProps({
               slug: def.slug,
               subject: topicNoun.toLowerCase(),
@@ -196,7 +196,7 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
               quotes,
               cardSlot,
               kpiSlot,
-              href: (code) => `/stories/${encodeURIComponent(def.slug)}?state=${encodeURIComponent(code)}&screen=overview`,
+              href: (code) => storyHref(def.slug, code, 'screen=overview'),
               strongVerbNote: strongVerbNote(def.slug),
               reads,
               positions,

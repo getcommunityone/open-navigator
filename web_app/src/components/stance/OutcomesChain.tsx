@@ -3,7 +3,7 @@ import { internalMeetingUrl } from '../../lib/meetingHref'
 import { useTopicOutcomes } from '../../hooks/useTopicOutcomes'
 import { highlightSnippet } from '../../lib/highlight'
 import { GROUP_COLORS } from '../../utils/houseTheme'
-import { chainSteps, stepScreen, type ChainStepId } from '../../utils/topicOutcomes'
+import { chainSteps, stepScreen, type ChainMeetings, type ChainStepId } from '../../utils/topicOutcomes'
 import { upcomingDate } from '../../utils/topicUpcoming'
 import type { OutcomeExample } from '../../api/topicOutcomes'
 import './storyCharts.css'
@@ -21,6 +21,13 @@ interface Props {
   dataCenterStory: boolean
   /** Opens a screen of this story (keeps the place). */
   onOpenScreen: (screen: string) => void
+  /**
+   * Caption facts have not answered yet (#2644). The chain waits, so `steps.meetings` (the wider mention
+   * set for data centers) never flashes as the Meetings figure.
+   */
+  meetingsPending?: boolean
+  /** The Meetings figure from caption facts. Omit to keep `steps.meetings`. */
+  countedMeetings?: ChainMeetings
 }
 
 const fmt = (n: number) => n.toLocaleString('en-US')
@@ -50,14 +57,25 @@ function exampleDetail(step: ChainStepId, e: OutcomeExample) {
  * count, a line in words and up to three linked examples; tapping a step opens its screen. Vertical on a phone,
  * left-to-right on a wide screen. A step with no record says "No recorded … yet".
  */
-export default function OutcomesChain({ topic, stateCode, city, scopeLabel, subject, actionWords, dataCenterStory, onOpenScreen }: Props) {
+export default function OutcomesChain({
+  topic,
+  stateCode,
+  city,
+  scopeLabel,
+  subject,
+  actionWords,
+  dataCenterStory,
+  onOpenScreen,
+  meetingsPending = false,
+  countedMeetings,
+}: Props) {
   const q = useTopicOutcomes(topic, stateCode, city)
   const title = (
     <p className="sc-h">
       What happened next on {subject} · {scopeLabel}
     </p>
   )
-  if (q.isLoading) {
+  if (q.isLoading || meetingsPending) {
     return (
       <div className="sc-block">
         {title}
@@ -74,8 +92,18 @@ export default function OutcomesChain({ topic, stateCode, city, scopeLabel, subj
     )
   }
   const d = q.data
-  const steps = chainSteps(d, subject, actionWords)
-  const refCount = Math.max(1, d.steps.meetings.count)
+  const steps = chainSteps(d, subject, actionWords, countedMeetings)
+  const meetingCount = countedMeetings
+    ? countedMeetings.status === 'ready' && countedMeetings.count != null
+      ? countedMeetings.count
+      : 0
+    : d.steps.meetings.count
+  const refCount = Math.max(1, meetingCount)
+  const sameAsMap = countedMeetings ? ' The Meetings figure is the same one as the map.' : ''
+  const exampleNote =
+    countedMeetings?.status === 'ready' && countedMeetings.count != null && d.steps.meetings.count !== countedMeetings.count
+      ? ' An example under Meetings can be a meeting the map does not count.'
+      : ''
   return (
     <div className="sc-block oc">
       {title}
@@ -134,9 +162,7 @@ export default function OutcomesChain({ topic, stateCode, city, scopeLabel, subj
         })}
       </ol>
       <p className="sc-note">
-        Counts are meetings, never speakers. The public&apos;s lean and what the body did are an AI (Jev) reading of each
-        transcript, not official minutes. A meeting is tied to a state bill only when the transcript, a decision, the agenda
-        or minutes write the bill&apos;s number, in the same state.
+        {`Counts are meetings, never speakers.${sameAsMap}${exampleNote} The public's lean and what the body did are an AI (Jev) reading of each transcript, not official minutes. A meeting is tied to a state bill only when the transcript, a decision, the agenda or minutes write the bill's number, in the same state.`}
       </p>
     </div>
   )

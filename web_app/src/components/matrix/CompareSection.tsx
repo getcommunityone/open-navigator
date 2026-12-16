@@ -1,3 +1,4 @@
+import ChartFrame from '../chart/ChartFrame'
 import { useMemo, useRef } from 'react'
 import { censusMetricRankDirection } from '../../utils/censusDataDictionary'
 import { niceScale } from '../../utils/matrixMapMath'
@@ -156,101 +157,107 @@ function Dumbbell({ ctx, pts, base, lowerBetter, title }: { ctx: MatrixCtx; pts:
   const dirInk = (d: number) => (changeTone(d, lowerBetter) === 'good' ? 'var(--violet-ink)' : 'var(--bad-ink)')
   return (
     <div ref={host}>
-      <p className="folio-chart-title">{title}</p>
-      <div className="folio-legend-inline" aria-label="Legend">
-        <span>
-          <i className="folio-legend-swatch" style={{ border: '2px solid var(--ink)', borderRadius: 999 }} /> {base} (base)
-        </span>
-        <span>
-          <i className="folio-legend-swatch" style={{ background: 'var(--violet)', borderRadius: 999 }} /> {ctx.vintage} (latest)
-        </span>
-        <span>
-          <i className="folio-legend-swatch" style={{ background: good }} />
-          {lowerBetter ? ' better (lower is better for this metric)' : ' higher'}
-        </span>
-        <span>
-          <i className="folio-legend-swatch" style={{ background: bad }} />
-          {lowerBetter ? ' worse' : ' lower'}
-        </span>
-      </div>
-      <svg viewBox={`0 0 ${w} ${h}`} width={w} height={h} role="group" aria-label={title} style={{ display: 'block', overflow: 'visible' }}>
-        {sc.ticks.map((t) => (
-          <g key={t}>
-            <line x1={x(t)} x2={x(t)} y1={TOP - 14} y2={h - 24} stroke={sc.min === t && t === 0 ? 'var(--ink)' : 'var(--rule)'} strokeWidth={t === 0 ? 1.5 : 1} />
-            <text x={x(t)} y={h - 8} textAnchor="middle" className="folio-svg-micro">
-              {ctx.fmt(slug, t)}
-            </text>
-          </g>
-        ))}
-        {pts.map((p, idx) => {
-          const y = TOP + idx * rH
-          const trackY = compact ? 30 : rH / 2
-          const xa = p.a != null ? x(p.a) : null
-          const xc = p.c != null ? x(p.c) : null
-          const delay = ctx.reduced ? 0 : idx * 60
-          const info = { cat: p.r.name, val: `${ctx.fmt(slug, p.a)} → ${ctx.fmt(slug, p.c)}`, sub: `Change: ${signedChange(slug, p.a, p.c, ctx.metrics, ctx.fmt)} (${base} to ${ctx.vintage})` }
-          return (
-            <g
-              key={p.r.fips}
-              tabIndex={0}
-              role="img"
-              aria-label={`${p.r.name}: ${base} ${ctx.fmt(slug, p.a)}, ${ctx.vintage} ${ctx.fmt(slug, p.c)}, change ${signedChange(slug, p.a, p.c, ctx.metrics, ctx.fmt)}`}
-              className="folio-glide"
-              style={{ transform: `translate3d(0, ${y}px, 0)`, cursor: 'pointer' }}
-              {...tt.bind(info)}
-            >
-              <rect x={0} y={0} width={w} height={rH} fill="transparent" />
-              <text x={0} y={compact ? 12 : rH / 2 + 4} className="folio-svg-label">
-                {p.r.name}
-              </text>
-              {xa != null && xc != null && (
-                <line
-                  x1={xa}
-                  x2={xc}
-                  y1={trackY}
-                  y2={trackY}
-                  stroke={dirColor(p.d ?? 0)}
-                  strokeWidth={2}
-                  style={{
-                    transformOrigin: `${xa}px ${trackY}px`,
-                    transform: revealed ? 'scaleX(1)' : 'scaleX(0)',
-                    transition: 'transform var(--d-3) var(--ease-out)',
-                    transitionDelay: `${delay + 120}ms`,
-                  }}
-                />
-              )}
-              {xa != null && (
-                <circle
-                  cx={xa}
-                  cy={trackY}
-                  r={5}
-                  fill="var(--paper)"
-                  stroke="var(--ink)"
-                  strokeWidth={2}
-                  style={{ opacity: revealed ? 1 : 0, transition: 'opacity var(--d-2) var(--ease-out)', transitionDelay: `${delay}ms` }}
-                />
-              )}
-              {xc != null && (
-                <circle
-                  cx={xc}
-                  cy={trackY}
-                  r={6}
-                  fill="var(--violet)"
-                  style={{ opacity: revealed ? 1 : 0, transition: 'opacity var(--d-2) var(--ease-out)', transitionDelay: `${delay + 360}ms` }}
-                />
-              )}
-              <text
-                x={w}
-                y={compact ? 12 : rH / 2 + 4}
-                textAnchor="end"
-                style={{ fontSize: 12, fontWeight: 500, fill: p.d == null ? 'var(--ink-2)' : dirInk(p.d) }}
-              >
-                {signedChange(slug, p.a, p.c, ctx.metrics, ctx.fmt)}
+      <ChartFrame
+        title={title}
+        legendFirst
+        legend={<>
+          <div className="folio-legend-inline" aria-label="Legend">
+            <span>
+              <i className="folio-legend-swatch" style={{ border: '2px solid var(--ink)', borderRadius: 999 }} /> {base} (base)
+            </span>
+            <span>
+              <i className="folio-legend-swatch" style={{ background: 'var(--violet)', borderRadius: 999 }} /> {ctx.vintage} (latest)
+            </span>
+            <span>
+              <i className="folio-legend-swatch" style={{ background: good }} />
+              {lowerBetter ? ' better (lower is better for this metric)' : ' higher'}
+            </span>
+            <span>
+              <i className="folio-legend-swatch" style={{ background: bad }} />
+              {lowerBetter ? ' worse' : ' lower'}
+            </span>
+          </div>
+        </>}
+      >
+        <svg viewBox={`0 0 ${w} ${h}`} width={w} height={h} role="group" aria-label={title} style={{ display: 'block', overflow: 'visible' }}>
+          {sc.ticks.map((t) => (
+            <g key={t}>
+              <line x1={x(t)} x2={x(t)} y1={TOP - 14} y2={h - 24} stroke={sc.min === t && t === 0 ? 'var(--ink)' : 'var(--rule)'} strokeWidth={t === 0 ? 1.5 : 1} />
+              <text x={x(t)} y={h - 8} textAnchor="middle" className="folio-svg-micro">
+                {ctx.fmt(slug, t)}
               </text>
             </g>
-          )
-        })}
-      </svg>
+          ))}
+          {pts.map((p, idx) => {
+            const y = TOP + idx * rH
+            const trackY = compact ? 30 : rH / 2
+            const xa = p.a != null ? x(p.a) : null
+            const xc = p.c != null ? x(p.c) : null
+            const delay = ctx.reduced ? 0 : idx * 60
+            const info = { cat: p.r.name, val: `${ctx.fmt(slug, p.a)} → ${ctx.fmt(slug, p.c)}`, sub: `Change: ${signedChange(slug, p.a, p.c, ctx.metrics, ctx.fmt)} (${base} to ${ctx.vintage})` }
+            return (
+              <g
+                key={p.r.fips}
+                tabIndex={0}
+                role="img"
+                aria-label={`${p.r.name}: ${base} ${ctx.fmt(slug, p.a)}, ${ctx.vintage} ${ctx.fmt(slug, p.c)}, change ${signedChange(slug, p.a, p.c, ctx.metrics, ctx.fmt)}`}
+                className="folio-glide"
+                style={{ transform: `translate3d(0, ${y}px, 0)`, cursor: 'pointer' }}
+                {...tt.bind(info)}
+              >
+                <rect x={0} y={0} width={w} height={rH} fill="transparent" />
+                <text x={0} y={compact ? 12 : rH / 2 + 4} className="folio-svg-label">
+                  {p.r.name}
+                </text>
+                {xa != null && xc != null && (
+                  <line
+                    x1={xa}
+                    x2={xc}
+                    y1={trackY}
+                    y2={trackY}
+                    stroke={dirColor(p.d ?? 0)}
+                    strokeWidth={2}
+                    style={{
+                      transformOrigin: `${xa}px ${trackY}px`,
+                      transform: revealed ? 'scaleX(1)' : 'scaleX(0)',
+                      transition: 'transform var(--d-3) var(--ease-out)',
+                      transitionDelay: `${delay + 120}ms`,
+                    }}
+                  />
+                )}
+                {xa != null && (
+                  <circle
+                    cx={xa}
+                    cy={trackY}
+                    r={5}
+                    fill="var(--paper)"
+                    stroke="var(--ink)"
+                    strokeWidth={2}
+                    style={{ opacity: revealed ? 1 : 0, transition: 'opacity var(--d-2) var(--ease-out)', transitionDelay: `${delay}ms` }}
+                  />
+                )}
+                {xc != null && (
+                  <circle
+                    cx={xc}
+                    cy={trackY}
+                    r={6}
+                    fill="var(--violet)"
+                    style={{ opacity: revealed ? 1 : 0, transition: 'opacity var(--d-2) var(--ease-out)', transitionDelay: `${delay + 360}ms` }}
+                  />
+                )}
+                <text
+                  x={w}
+                  y={compact ? 12 : rH / 2 + 4}
+                  textAnchor="end"
+                  style={{ fontSize: 12, fontWeight: 500, fill: p.d == null ? 'var(--ink-2)' : dirInk(p.d) }}
+                >
+                  {signedChange(slug, p.a, p.c, ctx.metrics, ctx.fmt)}
+                </text>
+              </g>
+            )
+          })}
+        </svg>
+      </ChartFrame>
       <Tooltip tip={tt.tip} />
     </div>
   )

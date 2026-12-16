@@ -1,12 +1,13 @@
 version: 2
 
 # gold/public.event_analysis_provenance: how each AI analysis was made (#798). One row per analysis.
-# Read by GET /api/decisions/{id} to fill the "how this summary was made" panel. Every fact is nullable:
-# a fact the run did not record is NULL and the page leaves it out.
+# Read by GET /api/decision/{id} and GET /api/meeting/{id} through video_id, preferred analysis
+# first (#3682, #2695). Every fact is nullable: a fact the run did not record is NULL and the page
+# leaves it out.
 #
-# Keys: PK analysis_id (= bronze_events_analysis_ai.id = event_decision.analysis_id for the preferred
-# analysis). No foreign key to event_meeting: only the preferred analysis of a meeting is in
-# event_meeting, while this table also holds the analyses that were not chosen.
+# Keys: PK analysis_id (= bronze_events_analysis_ai.id). event_decision.analysis_id is the stable
+# meeting id (#2691), not this key. No foreign key to event_meeting: only the preferred analysis
+# of a meeting is in event_meeting, while this table also holds the analyses that were not chosen.
 
 models:
   - name: event_analysis_provenance

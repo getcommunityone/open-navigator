@@ -576,7 +576,9 @@ state_allow_names as (
     cross join us_state as u
 ),
 
-state_allow as (
+-- materialized (#3675): aggregated once and read from its result, so a low row estimate for the outer side can't
+-- turn it into a nested loop that re-runs the aggregate for every row
+state_allow as materialized (
     -- safe words and whole phrases from our own data (#3085): the names of governments in the state plus every US state name
     select
         n.state_code,

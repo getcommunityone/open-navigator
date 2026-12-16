@@ -21,9 +21,43 @@ don't churn the cache. `tests/test_data_version_3538.py` fails when a cached rou
 
 from __future__ import annotations
 
+import os
+from pathlib import Path
+
 from loguru import logger
 
 from api.database import DB_SCHEMA
+
+#: Default local stamp file written by `POST /api/admin/cache-version` (#3551).
+DEFAULT_VERSION_STAMP_NAME = "data_version.txt"
+
+
+def version_stamp_file(shared_dir: str | Path | None = None) -> Path:
+    """Path to the local data-version stamp file (no DB call on boot, #3551)."""
+    env_path = os.getenv("API_DATA_VERSION_FILE", "").strip()
+    if env_path:
+        return Path(env_path)
+    if shared_dir:
+        return Path(shared_dir) / DEFAULT_VERSION_STAMP_NAME
+    import tempfile
+
+    return Path(tempfile.gettempdir()) / "open-navigator-response-cache-api" / DEFAULT_VERSION_STAMP_NAME
+
+
+def boot_data_version(stamp_file: Path | None = None) -> str | None:
+    """Read the data version at API boot from `API_DATA_VERSION` or the local stamp file (#3551).
+
+    Never queries Postgres so a sleeping database (Lakebase) stays asleep on boot.
+    """
+    env_val = os.getenv("API_DATA_VERSION", "").strip()
+    if env_val:
+        return env_val
+    path = stamp_file or version_stamp_file()
+    try:
+        text = path.read_text(encoding="utf-8").strip()
+    except OSError:
+        return None
+    return text or None
 
 #: Tables in `public` (or the data schema) the API writes at runtime (#3538). Found by reading every INSERT, UPDATE,
 #: DELETE and ORM commit under api/ (14 Dec 2026). A new runtime-written table belongs here, or in
@@ -48,6 +82,13 @@ RUNTIME_WRITTEN_TABLES: tuple[str, ...] = (
     "email_send",
     "alert_match",
     "email_unsubscribe_event",
+    # texts (#3783): the phone routes write the reader's number; the text job writes each day's send
+    "user_phone",
+    "text_send",
+    # obituaries (#3239): the admin partner route writes partners; no cached route reads either table yet (the public
+    # obituary API, #3242, moves `obituary` to RUNTIME_WRITTEN_SERVED_TABLES if its route is cached)
+    "obituary_partner",
+    "obituary",
     # raw SQL writes
     "stance_response",  # api/routes/stance.py; /api/stance is not cached
     "stance_choice_response",  # api/routes/stance.py; /api/stance is not cached

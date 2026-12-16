@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from typing import Any
 
-SCRIPTS_VERSION = "1.4.0"
+SCRIPTS_VERSION = "1.5.0"
 
 NAME = "[your name]"
 WHERE_YOU_LIVE = "[your street or neighborhood]"
@@ -85,6 +85,8 @@ ROLES: dict[str, dict[str, Any]] = {
                 "Thank you for your time.\n\n" + NAME
             ),
             "subject": "{topic} in {place}",
+            # #2565: one line for the person (not the message to the official), filled from the meeting's trip plan.
+            "getting_there": "Getting there: {getting_there}",
         },
     },
     "family_member": {
@@ -99,6 +101,9 @@ ROLES: dict[str, dict[str, Any]] = {
             {"step": "Listen", "how": "Acknowledge their feelings and listen openly, actively and without judgement."},
             {"step": "Offer to help", "how": "Reassure them that mental and substance use disorders are treatable, and help them find and connect to treatment."},
             {"step": "Be patient", "how": "Help rarely happens overnight. Keep offering to listen and help."},
+            # #2565: getting there, from each treatment place's trip plan (directions per mode, parking from the record).
+            {"step": "Plan how to get there", "how": "Each treatment place listed has directions links that show the travel time on your phone, and its parking or a number to call about it when we have one.",
+             "source": "Open Navigator"},
             # Crisis Text Line's guidance, in our words (#2530).
             {"step": "Let them choose", "how": "Ask how you can help, and let them decide what support looks like.",
              "source": "Crisis Text Line"},
@@ -425,11 +430,40 @@ def _meeting_bits(meeting_line: str) -> dict[str, str]:
     }
 
 
-def render_resident(place: str, topic: str, to: str, who: str, meeting_line: str) -> dict[str, str]:
-    """The resident_to_official call, text and email scripts, plus the email subject."""
+def getting_there(trip: dict[str, Any] | None) -> str:
+    """The ``{getting_there}`` text (#2565) from a ``trip_plan`` block: the travel modes to open for the travel time,
+    the arrival note and the parking line. Empty when the trip has none of them, so nothing is said that we don't hold."""
+    if not trip:
+        return ""
+    parts = []
+    modes = list((trip.get("directions") or {}).keys())
+    if modes:
+        parts.append(f"open the {', '.join(modes)} directions to {trip.get('label') or 'see travel time'} from where you are.")
+    if trip.get("arrival_note"):
+        parts.append(trip["arrival_note"])
+    parking = trip.get("parking") or {}
+    if parking.get("text"):
+        if parking.get("quoted"):
+            src = f" ({parking['source_url']})" if parking.get("source_url") else ""
+            parts.append(f'Parking, from the notice: "{parking["text"]}"{src}')
+        else:
+            parts.append(parking["text"])
+    if not parts:
+        return ""
+    line = " ".join(parts)
+    return line[0].upper() + line[1:]
+
+
+def render_resident(
+    place: str, topic: str, to: str, who: str, meeting_line: str, getting_there_text: str = ""
+) -> dict[str, str]:
+    """The resident_to_official call, text and email scripts, the email subject and the "getting there" line (empty
+    when there is no trip plan)."""
     t = ROLES["resident_to_official"]["templates"]
     fields = {"place": place, "topic": topic, "to": to, "who": who, **_meeting_bits(meeting_line)}
-    return {k: v.format(**fields) for k, v in t.items()}
+    out = {k: v.format(**fields) for k, v in t.items() if k != "getting_there"}
+    out["getting_there"] = t["getting_there"].format(getting_there=getting_there_text) if getting_there_text else ""
+    return out
 
 
 def self_support_guide() -> dict[str, Any]:
@@ -477,7 +511,12 @@ def role_guide(role: str) -> dict[str, Any]:
 def to_markdown() -> str:
     """Every role's templates, rendered with sample values, as the docs page script-templates.md (#2530)."""
     sample = render_resident("Tuscaloosa", "Traffic safety", "Walt Maddox, Mayor", "Walt Maddox",
-                             "City Council meets on 2026-12-16 at City Hall (directions: <link>).")
+                             "City Council meets on 2026-12-16 at City Hall (directions: <link>).",
+                             getting_there({"directions": {m: "<link>" for m in ("driving", "transit", "walking")},
+                                            "label": "see travel time",
+                                            "arrival_note": "Arrive 15 minutes early if you want to sign up to speak.",
+                                            "parking": {"text": "Parking isn't listed. Call <office phone> to ask.",
+                                                        "quoted": False}}))
     lines = [
         "---",
         "title: Script templates",
@@ -503,6 +542,11 @@ def to_markdown() -> str:
                 lines += [f"### {ch.capitalize()}", "", "```text", sample[ch], "```", ""]
             lines += ["### Email", "", f"Subject: {sample['subject']}", "", "```text", sample["email"], "```", ""]
             lines += ["A call also returns follow-up links to the same office: a text (`sms:`) and an email (`mailto:`)", ""]
+            lines += ["### Getting there", "",
+                      "Returned beside the script (not in it) when the meeting has a place to route to (#2565). Parking is",
+                      "quoted from the meeting's notice when the record has it; otherwise the office phone line is shown, and",
+                      "with neither there is no parking line. The arrival note is left out when sign-up is online.", "",
+                      "```text", sample["getting_there"], "```", ""]
         if key in GUIDE_CREDITS and r["templates"].get("conversation"):
             lines += ["### Opening line", "", "```text", r["templates"]["conversation"], "```", ""]
         if key != "resident_to_official" and r.get("templates", {}).get("text"):

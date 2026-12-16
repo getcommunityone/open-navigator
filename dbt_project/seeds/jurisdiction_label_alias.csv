@@ -1,0 +1,5 @@
+nces_id,label_key,issue,evidence
+2504290,dover sherborn school district,3505,"Meeting labels Dover-Sherborn Regional School District and dover_sherborn_regional_school_district. The label key drops the word regional, so it is longer than the directory name Dover-Sherborn."
+2504290,dover sherburne school district,3505,"Meeting slug dover_sherburne_regional_school_district misspells Sherborn as Sherburne."
+2504290,dover sherburne regional,3505,"Meeting slug dover_sherburne_regional misspells Sherborn and does not say school district."
+2504290,dover sherborn and dover sherborn school district,3505,"Meeting label Dover, Sherborn, and Dover-Sherborn Regional School District names the regional district together with the two towns. Attached to the regional district, the government that had no jurisdictions row."

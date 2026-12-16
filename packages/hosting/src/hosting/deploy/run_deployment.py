@@ -341,7 +341,8 @@ def _step_argv(key: str, result_path: Optional[Path] = None, ref: Optional[str] 
         elif tok == "{python}":
             out.append(sys.executable)
         elif tok == "{dbt}":
-            out.append(dbt_bin())
+            # One build at a time (#3751). The guard finds dbt through DBT_BIN, set in the step's environment.
+            out += [sys.executable, "-m", "hosting.dbt_guard", "--"]
         else:
             out.append(tok)
     if ref and key == "web":
@@ -439,6 +440,7 @@ def _child_env() -> Dict[str, str]:
     profiles_dir = dbt_profiles_dir(env)
     if profiles_dir:
         env["DBT_PROFILES_DIR"] = profiles_dir
+    env["DBT_BIN"] = dbt_bin()  # hosting.dbt_guard runs this dbt (#3751)
     return env
 
 

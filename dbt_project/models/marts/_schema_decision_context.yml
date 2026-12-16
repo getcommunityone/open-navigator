@@ -325,6 +325,16 @@ unit_tests:
         format: sql
         rows: |
           select null::integer as id, null::jsonb as structured_analysis where false
+      # Text matches do not need a meeting. These stay empty so the new refs resolve (#2695).
+      - input: ref('int_event_meeting_key')
+        format: sql
+        rows: |
+          select null::integer as analysis_source_id, null::text as video_id,
+                 null::integer as event_meeting_id where false
+      - input: ref('int_preferred_event_analysis')
+        format: sql
+        rows: |
+          select null::integer as analysis_id where false
     expect:
       rows:
         - {event_decision_id: d1, operator_name: Amazon, matched_text: 'Amazon Web Services', text_field: headline, evidence_source: decision_text, start_seconds: null, data_center_meeting_mention_id: null, evidence: '<mark>Amazon Web Services</mark> Data Center Rezoning Approved', master_org_id: m_amazon}
@@ -360,6 +370,24 @@ unit_tests:
           union all select 3, 'v3'
           union all select 4, 'v4'
           union all select 5, 'v5'
+      # Identity map: this fixture's analysis id is still the meeting id. The join
+      # goes through the key anyway (#2695).
+      - input: ref('int_event_meeting_key')
+        format: sql
+        rows: |
+          select 1::integer as analysis_source_id, 'v1'::text as video_id, 1::integer as event_meeting_id
+          union all select 2, 'v2', 2
+          union all select 3, 'v3', 3
+          union all select 4, 'v4', 4
+          union all select 5, 'v5', 5
+      - input: ref('int_preferred_event_analysis')
+        format: sql
+        rows: |
+          select 1::integer as analysis_id
+          union all select 2
+          union all select 3
+          union all select 4
+          union all select 5
       - input: source('bronze', 'bronze_events_analysis_ai')
         format: sql
         rows: |
@@ -418,6 +446,56 @@ unit_tests:
         - {event_decision_id: p6, operator_name: Hillwood, matched_text: Hillwood, text_field: meeting_passage, evidence_source: meeting_passage, data_center_meeting_mention_id: mm6, start_seconds: 10, evidence: 'the applicant is <mark>Hillwood</mark> tonight.'}
         - {event_decision_id: p6, operator_name: Equinix, matched_text: Equinix, text_field: meeting_passage, evidence_source: meeting_passage, data_center_meeting_mention_id: mm7, start_seconds: 900, evidence: 'the applicant is <mark>Equinix</mark> tonight.'}
         # p3 (companies named in passing, no cue) and p4 (untimed passage, window known): no rows
+
+  # #2695: the discussion window is on the bronze analysis, found through the meeting's
+  # video. A bronze row whose id equals the meeting id must not supply the window.
+  - name: company_mention_window_follows_the_meeting_video
+    model: decision_company_mention
+    given:
+      - input: ref('event_decision')
+        rows:
+          - {event_decision_id: p-key, extracted_at: '2026-06-01', analysis_id: 50, decision_id: D001, state_code: GA, headline: 'Data center ordinance', decision_statement: 'Denied.'}
+      - input: ref('event_meeting')
+        format: sql
+        rows: |
+          select 50::integer as event_meeting_id, 'goodvid'::varchar as video_id
+          union all select 9000, 'wrongvid'
+      - input: ref('int_event_meeting_key')
+        format: sql
+        rows: |
+          select 9000::integer as analysis_source_id, 'goodvid'::text as video_id, 50::integer as event_meeting_id
+      - input: ref('int_preferred_event_analysis')
+        format: sql
+        rows: |
+          select 9000::integer as analysis_id
+      - input: source('bronze', 'bronze_events_analysis_ai')
+        format: sql
+        rows: |
+          select 9000 as id, '{"decisions": [{"decision_id": "D001", "media_anchor": {"timestamp_start_seconds": 0, "timestamp_end_seconds": 200}}]}'::jsonb as structured_analysis
+          union all
+          select 50, '{"decisions": [{"decision_id": "D001", "media_anchor": {"timestamp_start_seconds": 10000, "timestamp_end_seconds": 20000}}]}'::jsonb
+      - input: ref('data_center_meeting_mention')
+        format: sql
+        rows: |
+          select 'mm-good'::text as data_center_meeting_mention_id, 'goodvid'::text as video_id, 0 as passage_index, 10::numeric as start_seconds
+      - input: ref('int_data_center_transcript__passage')
+        rows:
+          - {video_id: goodvid, passage_index: 0, passage_text: 'the applicant is Amazon tonight.'}
+      - input: ref('data_center_operators')
+        rows:
+          - {operator_name: Amazon, aliases: Amazon}
+      - input: ref('data_center_site')
+        format: sql
+        rows: |
+          select null::text as data_center_site_id, null::text as owner, null::text as users,
+                 null::text as project, null::text as state_code, null::text as source where false
+      - input: ref('mdm_organization_data_center')
+        format: sql
+        rows: |
+          select null::text as master_org_id, null::text as company_name, null::text[] as aliases where false
+    expect:
+      rows:
+        - {event_decision_id: p-key, operator_name: Amazon, matched_text: Amazon, evidence_source: meeting_passage, data_center_meeting_mention_id: mm-good, start_seconds: 10}
 
   # #508: only a street-level place that agrees with the decision's own government is
   # labelled; speech-to-text county names and contradicting places are not.

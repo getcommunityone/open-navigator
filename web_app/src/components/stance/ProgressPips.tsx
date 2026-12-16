@@ -49,6 +49,11 @@ export default function ProgressPips({ count, active, done, labels, onJump }: Pr
                   onClick={() => onJump(i)}
                 >
                   <span className={pipClass(i, active, done)} aria-hidden="true" />
+                  {name ? (
+                    <span className="stance-pip-name" aria-hidden="true">
+                      {name}
+                    </span>
+                  ) : null}
                 </button>
               </li>
             )

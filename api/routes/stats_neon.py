@@ -58,6 +58,9 @@ _TABLE_COLUMN_FALLBACKS: Dict[str, frozenset] = {
             "total_revenue",
             "total_assets",
             "trending_causes",
+            "legislation_by_type",
+            "organizations_by_type",
+            "events_by_kind",
             "last_updated",
         }
     ),
@@ -385,6 +388,9 @@ async def get_stats(
                 'decisions': 0,
                 'total_revenue': 0,
                 'total_assets': 0,
+                'legislation_by_type': {},
+                'organizations_by_type': {},
+                'events_by_kind': {},
                 'last_updated': None,
                 'source': 'neon',
                 'note': 'No data available for this location'
@@ -423,6 +429,11 @@ async def get_stats(
                 'total_revenue': stats.get('total_revenue', 0),
                 'total_assets': stats.get('total_assets', 0),
                 'trending_causes': stats.get('trending_causes'),  # Include trending causes from dbt
+                # Breakdown maps (#3404): kind -> positive integer; kinds with no rows are absent.
+                # None when the serving table predates the column.
+                'legislation_by_type': _clean_count_map(stats.get('legislation_by_type')),
+                'organizations_by_type': _clean_count_map(stats.get('organizations_by_type')),
+                'events_by_kind': _clean_count_map(stats.get('events_by_kind')),
                 'last_updated': stats.get('last_updated'),
                 'source': 'neon'
             }
@@ -566,10 +577,16 @@ async def fetch_stats_from_neon(
             
             if result:
                 # Parse JSONB fields if they exist
+                import json
                 result_dict = dict(result)
-                if result_dict.get('trending_causes') and isinstance(result_dict['trending_causes'], str):
-                    import json
-                    result_dict['trending_causes'] = json.loads(result_dict['trending_causes'])
+                for json_col in (
+                    'trending_causes',
+                    'legislation_by_type',
+                    'organizations_by_type',
+                    'events_by_kind',
+                ):
+                    if result_dict.get(json_col) and isinstance(result_dict[json_col], str):
+                        result_dict[json_col] = json.loads(result_dict[json_col])
                 return result_dict
             return None
             
@@ -579,6 +596,31 @@ async def fetch_stats_from_neon(
 
 
 _REFERENCE_COUNTS_CACHE: Dict[str, Any] = {}
+
+
+def _clean_count_map(value: Any) -> Optional[Dict[str, int]]:
+    """Return a {kind: int} map with only positive counts, or None when absent.
+
+    Kinds with no rows are omitted rather than serialized as stand-in 0s (#3404).
+    """
+    if value is None:
+        return None
+    if isinstance(value, str):
+        import json
+        value = json.loads(value)
+    if not isinstance(value, dict):
+        return None
+    out: Dict[str, int] = {}
+    for k, v in value.items():
+        if v is None:
+            continue
+        try:
+            iv = int(v)
+        except (TypeError, ValueError):
+            continue
+        if iv > 0:
+            out[str(k)] = iv
+    return out
 
 
 def _int_or_none(value: Any) -> Optional[int]:

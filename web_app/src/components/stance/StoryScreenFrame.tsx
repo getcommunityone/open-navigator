@@ -1,5 +1,29 @@
 import { useColumnFit } from './useColumnFit'
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
+
+/** A column that can still scroll says so (#1678). The line sticks to the bottom of that column. */
+function ColumnMoreBelow({ el, revision }: { el: HTMLDivElement | null; revision: string }) {
+  const [on, setOn] = useState(false)
+  useEffect(() => {
+    if (!el) return
+    const check = () => setOn(el.scrollHeight > el.clientHeight + 8 && el.scrollTop + el.clientHeight < el.scrollHeight - 8)
+    check()
+    const frame = requestAnimationFrame(check)
+    el.addEventListener('scroll', check, { passive: true })
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(check)
+    ro?.observe(el)
+    const mo = typeof MutationObserver === 'undefined' ? null : new MutationObserver(check)
+    mo?.observe(el, { childList: true, subtree: true })
+    return () => {
+      cancelAnimationFrame(frame)
+      el.removeEventListener('scroll', check)
+      ro?.disconnect()
+      mo?.disconnect()
+    }
+  }, [el, revision])
+  if (!on) return null
+  return <p className="stance-more-below">More below</p>
+}
 import { Link } from 'react-router-dom'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
 import { useScreenActive } from './ActiveScreen'
@@ -57,6 +81,12 @@ export default function StoryScreenFrame(props: Props) {
   const p = { ...props, active }
   const leftRef = useRef<HTMLDivElement>(null)
   const rightRef = useRef<HTMLDivElement>(null)
+  const [leftEl, setLeftEl] = useState<HTMLDivElement | null>(null)
+  const [rightEl, setRightEl] = useState<HTMLDivElement | null>(null)
+  useEffect(() => {
+    setLeftEl(leftRef.current)
+    setRightEl(rightRef.current)
+  })
   // The place for the map's hover card, in the text column (#1768); a phone has no card and one column.
   const [cardSlot, setCardSlot] = useState<HTMLDivElement | null>(null)
   const nextRef = useRef<HTMLButtonElement>(null)
@@ -132,6 +162,7 @@ export default function StoryScreenFrame(props: Props) {
             </button>
           )}
           <ScreenNav ref={nextRef} nextLabel={p.nextLabel} onNext={p.onNext} onPrev={p.onPrev} primary={p.navPrimary} />
+          <ColumnMoreBelow el={leftEl} revision={p.headline} />
         </div>
         <MapCardSlotProvider value={phone ? null : cardSlot}>
         <div className="stance-right" ref={rightRef}>
@@ -145,6 +176,7 @@ export default function StoryScreenFrame(props: Props) {
               {more ? 'Less' : 'More on this screen'} {more ? '↑' : '↓'}
             </button>
           )}
+          <ColumnMoreBelow el={rightEl} revision={p.headline} />
         </div>
         </MapCardSlotProvider>
         {/* Last in the grid, so Tab reaches the card right after the map and Shift+Tab from it lands on the map (#1768). CSS

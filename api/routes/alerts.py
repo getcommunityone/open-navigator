@@ -1,3 +1,11 @@
+"""``POST /api/alerts/proximity``: a radius alert around an exact map point. Nothing in the site calls it.
+
+Not part of topic alerts (#3578). The design drops radius alerts: an exact point is more personal data than a place
+needs, a followed place already covers it, and AGENTS.md "Our users' data" says a looked-up address is used, not
+stored. The route and its stored rows are left as they are; retiring them, and deleting the points already stored, is
+a separate owner call (web_docs/docs/development/weekly-email-and-alerts-design.md, Decision 7).
+"""
+
 from fastapi import APIRouter, Depends
 from opentelemetry import trace
 from sqlalchemy.orm import Session

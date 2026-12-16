@@ -72,6 +72,48 @@ text.
 - `meeting_body`: one row per matched meeting, with FKs to `governing_body`, `jurisdictions`, `platform_meeting` and
   `event_meeting`, the title, date, recording URL and which text and pattern matched.
 
+## Kinds of body (body_group, body_subtype)
+
+`governing_body` sorts each body into the owner's kinds of local body (#3092, 2026-12-10). The seed
+`seeds/body_type_group.csv` (PK `body_type`) gives every `body_type` a `body_group` and a default `body_subtype`. Name
+rules in `governing_body.sql` then refine it. The first rule that matches wins:
+
+| body_group | What it holds | body_subtype values |
+|---|---|---|
+| `governing` | City or town council, board of county commissioners or supervisors, select board or aldermen, town meeting | `council`, `county_commission`, `select_board`, `town_meeting`, `representative_town_meeting` |
+| `committee` | Standing or special committees, and advisory committees | `standing`, `advisory`, `committee_of_the_whole` |
+| `board_commission` | Planning commissions, zoning boards and boards of adjustment, regulatory and oversight bodies | `planning`, `planning_zoning`, `zoning_adjustment`, `historic_preservation`, `commission`, `board`, `advisory`, `oversight` |
+| `special_district` | School boards, authorities and district boards | `school_board`, `authority`, `water_sewer`, `fire`, `transit`, `parks`, `industrial_development` |
+| `state` | A state legislative chamber, outside the local groups | `legislature_chamber` |
+| `unknown` | A `body_type` the seed doesn't list (add it to the seed) | null |
+
+The name rules, matched case-insensitively on `body_name` at word edges:
+
+1. **Town meeting first** (the owner's top priority): "Representative Town Meeting", then "Town Meeting", on any type but
+   a committee or a state chamber, and not when the name also says committee, association or study ("Town Meeting
+   Study Committee" stays a committee). "Town Council Meeting" doesn't match.
+2. **Governing names on a board, commission or committee:** selectmen, selectwomen, select board, selectboard,
+   alderman or aldermen go to `select_board`. Board of (county) commissioners or supervisors, county board or
+   commission (of) commissioners or supervisors, county commissioners, fiscal court, commissioners court, quorum court
+   or police jury go to `county_commission`. "County Board of Health" stays a board.
+3. **Advisory:** "advisory" or "task force" on a committee (group `committee`), board or commission (group
+   `board_commission`), before the special-district words, so "Water Quality Advisory Board" is advisory.
+4. **Special districts among boards and authorities:** water, sewer, wastewater, sanitation, utilities or stormwater go to
+   `water_sewer`. Fire or emergency services go to `fire`. Transit, transportation authority, airport or port authority
+   go to `transit`. Park or parks (and recreation) district goes to `parks`. Industrial development, or an economic
+   development authority or corporation (a commission too), goes to `industrial_development`. A council's "Water
+   Committee" stays a committee.
+5. "Committee of the whole" goes to `committee_of_the_whole`.
+6. **Oversight boards and commissions:** ethics, civil service, police review or oversight, civilian review,
+   conservation or library go to `oversight`.
+
+Counts by group, from the `body_type` counts of 2026-12-10, before the name rules move any body: governing 1,590
+(council 1,411, county commission 179), committee 2,406, board_commission 3,899 (board 2,729, commission 359, planning
+commission 351, board of adjustment 220, planning and zoning 160, historic preservation 80), special_district 1,392
+(school board 1,214, authority 178), state 100. The name rules move some boards and committees into governing and
+special_district. The counts after them come from the next rebuild:
+`select body_group, body_subtype, count(*) from public.governing_body group by 1, 2 order by 1, 3 desc`.
+
 ## Members and roles (body_membership)
 
 `body_membership` has one row per body × member × role (a council member who is also president pro tem has two
@@ -145,6 +187,23 @@ and Richard Henry, across the council, its committees and Planning and Zoning.
   ended seats, officials heard and recent meetings; the Close comes from Layout like every sub-page. Empty states say
   "not on file" instead of showing a number. Checked at Pixel 7 and 1440 by `web_app/e2e/who-governs.check.mjs`.
 
+## Communities governed by a town or county (#2762)
+
+A Census community with no government of its own (Arlington, VA, governed by Arlington County) has no bodies, so its
+page used to show "No governing bodies on file". `jurisdictions.governing_jurisdiction_id` (#2753) names the town,
+township or county that governs it, and the place page now uses it:
+
+- `GET /api/jurisdictions/{id}/bodies` adds `governing_jurisdiction_id`, `governing_basis` (`town_or_township`,
+  `county` or `consolidated_city`) and `governing_name` (the governing place's `display_name`, else its name). All
+  three are null for a government. A served copy built before #2753 still answers, with them null.
+- The place page says, in plain words, "Arlington is part of Arlington County", with a link to that government's
+  page. The ⓘ explains that the Census Bureau treats Arlington as a community with no government of its own. A merged
+  city-county reads "Davidson County is governed by Nashville (...)".
+- Under that line, the page shows the governing place's "Who governs" section: its bodies, with their meetings on
+  file and links to each body's meetings. It goes only one level, so a governing place's own governing place is
+  never followed.
+- Search is unchanged and still finds the community by its own name.
+
 ## Coverage (local warehouse, 2026-11-28)
 
 Places are jurisdictions other than states. "Member with a role" = a current seat from a roster source (officials data,
@@ -200,3 +259,45 @@ latest 1, so a quiet body is not empty. Seven columns only (`governing_body_id`,
 `meeting_date`, `video_id`, `video_url`, `event_meeting_id`); `video_url` is NULL when it is the plain YouTube watch link
 for `video_id` and the API rebuilds it. Totals live in `governing_body.meeting_count`, so the body page reads "showing
 the latest N of `meeting_count`". `GET /api/bodies/{id}?limit=` now defaults to 25 and caps at 25.
+
+## Which body governs an address (#244, first part)
+
+`GET /api/governing-body?address=<one line>` (`api/routes/governing_body.py`) answers whether the city, the town or the
+county governs an address, so a resident doesn't lobby a body with no say over it.
+
+- **Point in polygon:** the U.S. Census Geocoder's `geographies/onelineaddress` (public, no key, current boundaries),
+  with the layers Incorporated Places, County Subdivisions and Counties. We load no boundary files for this.
+- **The rule (`pick_bodies`):**
+  1. Inside an active incorporated place (Census FUNCSTAT `A`), the place governs: `basis: incorporated_place`.
+  2. Outside every place, an active county subdivision (FUNCSTAT `A`, `B` or `C`: a town or township government)
+     governs: `basis: town_or_township`.
+  3. Otherwise the county: `basis: county`.
+
+  A census-designated place is never a government. `county` is always returned too, because the county governs
+  county matters either way.
+- **Our ids:** the GEOIDs match `jurisdictions.geoid` (place 7 digits, county subdivision 10, county 5). A body Census
+  matched that we don't hold comes back with the Census name and `jurisdiction_id: null`, never a guessed id.
+- **Privacy:** the address is used for the lookup only. It is never stored or logged.
+- Still to do under #244: the address box in the UI that shows the answer and links the body's page, and a check on a
+  set of known addresses near city limits.
+
+## The officials of the body that governs an address (#245, first part)
+
+`GET /api/governing-body/officials?address=<one line>&limit=10` (`api/routes/governing_body.py`) answers who sits on
+the body that governs an address, and how to reach them, so a resident can contact the people whose vote counts.
+
+- **Which body:** the same resolution as `GET /api/governing-body` (above). A city or town gets its government's
+  officials (`contact_official.office` `government` or `executive`), and unincorporated county land gets the county's
+  officers (`office = 'county'`). The SQL is `api/routes/official_contacts.py`'s, so the two routes can't drift.
+- **Matching the name:** Census's name loses its kind of place ("Testville city" → "Testville", `place_key`), and
+  the county loses "County" or "Parish". The state is ours when we hold the body, else it is read from the GEOID's first
+  two digits (`core_lib.jurisdictions.state_fips`).
+- **What is served:** current officials who have an official phone or email on record, mayor or chair first, with
+  their office, district, phone, email, the government's website and where an email was copied from. Officials are
+  public in their role, and the site never contacts anyone itself (`AGENTS.md`, "Privacy and data ethics").
+- **Empty and unavailable:** no officials on record gives an empty list and a note that says so. An unpublished
+  `contact_official` or an unknown state gives `available: false`. Nothing is filled in.
+- **Not yet:** which council district the address is in. That needs council district boundaries, so every seat is
+  listed with its district as recorded, and the note says so. State legislators are not returned either.
+- Tests: `tests/test_api_governing_body_officials_245.py`. The address is never stored or logged, and both routes are
+  on the response cache's never list.

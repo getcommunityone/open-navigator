@@ -63,6 +63,11 @@ next night's run always picks it up). Past meetings keep the skip-if-done rule. 
 about the file: `source_etag`, `source_last_modified` and `source_length` (nullable; rows read before #2026 have
 none), so a changed agenda can be seen in the table. The run logs how many documents of upcoming meetings it read.
 
+A re-read is a conditional GET (#3183): the stored `source_etag` and `source_last_modified` go back as `If-None-Match`
+and `If-Modified-Since`, on every redirect hop. A `304 Not Modified` keeps the stored text, method and stamp and moves
+only `extracted_at`, and the run logs it as unchanged. A document never read, or read from a server that gave neither
+header, is fetched in full as before.
+
 The nightly crawl reads the portals and then their documents every night (`.claude/commands/nightly-crawl.md`,
 step 1b, #3180).
 
@@ -73,3 +78,21 @@ shared DDL in `scrapers.suiteone.doctext` when it runs. `event_meeting_document`
 (all three readers) before rebuilding `event_meeting_document`**, or the rebuild loses the document text.
 After a refill, rebuild that one model by name and compare the count of documents with content to the count
 before (4,960 with more than 50 words on 2026-12-05).
+
+## Tuscaloosa's SuiteOne archive is served from a snapshot (#2044)
+
+Tuscaloosa's SuiteOne documents can't be rebuilt from their source. Their bronze rows
+(`bronze_events_meetings_municipalities_scraped`) were lost in the 2026-11-30 drop, and the SuiteOne portal is dead
+(#394, #442), so `stg_suiteone_meeting_documents` returns no Tuscaloosa rows. Before the #2010 rebuild, the 2,626
+SuiteOne rows still in `gold.event_meeting_document` (all `tuscaloosa_0177256`, 469 with text) were copied to
+`bronze.bronze_suiteone_document_snapshot_20261206`, with a `pg_dump` kept on the owner's machine.
+
+- `event_meeting_document` serves every snapshot row that no live row has (the `served` CTE). A live row with the same
+  `event_meeting_document_id` always wins, so a SuiteOne city that is crawled again replaces its own snapshot rows.
+- The snapshot is a declared dbt source (`dbt_project/models/staging/_staging.yml`). Its columns are the mart's, text
+  included, so its documents keep their text even if `bronze_meeting_document_text` is refilled without them.
+- `dbt_project/tests/assert_suiteone_archive_documents_are_served.sql` fails, at error severity, for any snapshot row
+  the mart no longer serves. The nightly crawl stops before publishing when it fails, so a rebuild that loses the
+  archive never reaches Neon. `guard_no_shrink` alone can't catch it: new portal documents raise the total.
+- Never drop the snapshot table. Tuscaloosa's meetings since March 2026 come from CivicClerk
+  (`stg_platform_meeting_documents`, #2011), so nothing will ever replace the older archive.

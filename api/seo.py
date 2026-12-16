@@ -75,6 +75,20 @@ REGISTRY_STORIES: dict[str, dict[str, str]] = STORY_COPY.get("stories", {})
 TOPIC_COPY: dict[str, dict[str, str]] = STORY_COPY.get("topics", {})
 # The one state-name map the server and the app share (web_app/src/data/seo/states.json): 50 states + DC.
 STATE_NAMES: dict[str, str] = _load_json("states.json")
+
+
+def state_slug(code: str) -> str:
+    """``"NY"`` -> ``"new-york"``: the state segment of a story's path URL (#2216), the app's ``stateSlug``."""
+    return re.sub(r"\s+", "-", STATE_NAMES[code].strip().lower())
+
+
+# "new-york" -> "NY", for the path URL /stories/<slug>/<state-slug> (#2216).
+STATE_CODE_BY_SLUG: dict[str, str] = {state_slug(c): c for c in STATE_NAMES}
+
+
+def story_state_url(story_url: str, state_code: str) -> str:
+    """``https://…/stories/guns/new-york``: a story's state page, the canonical form since #2216."""
+    return f"{story_url}/{state_slug(state_code)}"
 # Real detail routes (decisions, meetings, committees…): indexable. Meetings, committees, decisions and bills are
 # listed in their own sitemaps (api.seo_detail).
 INDEXABLE_PREFIXES: list[str] = ROUTES_DATA.get("indexablePrefixes", [])
@@ -274,8 +288,13 @@ class RouteMeta:
     breadcrumbs: list[Breadcrumb] = field(default_factory=list)
     # Escaped HTML for the fallback body under the description: a detail page's summary, decisions and links (#2206).
     body_html_extra: str = ""
+    # Extra JSON-LD objects (schema.org), rendered after the breadcrumbs, one <script> each (#2217: a meeting's Event).
+    jsonld: list[dict[str, Any]] = field(default_factory=list)
     # The path (and query) these tags were rendered for; set by render_spa_page.
     rendered_for: str = ""
+    # og:url / twitter:url when the shared link is not the canonical page (a story scoped to a city, #1939); else the
+    # canonical is used.
+    og_url: str = ""
 
     @property
     def heading(self) -> str:
@@ -297,6 +316,24 @@ def _first(query: Mapping[str, Any], key: str) -> str | None:
         v = v[0] if v else None
     v = (v or "").strip() if isinstance(v, str) else None
     return v or None
+
+
+# A ?city= worth naming in a preview: letters, spaces, periods, apostrophes and hyphens, as a place name is written.
+_CITY_RE = re.compile(r"[A-Za-z][A-Za-z .'-]{0,39}")
+
+
+def city_label(raw: str | None, state_code: str | None) -> str | None:
+    """``"Tuscaloosa, Alabama"`` for a story scoped to a city (#1939), or None.
+
+    Only with a real state, and only a value shaped like a place name (the app shows the same ``?city=`` as its scope
+    label). It is not checked against the warehouse, so a city page is never indexed: it keeps the state page as its
+    canonical and is marked noindex."""
+    if not raw or not state_code or state_code not in STATE_NAMES:
+        return None
+    city = " ".join(raw.split())
+    if not _CITY_RE.fullmatch(city):
+        return None
+    return f"{city}, {STATE_NAMES[state_code]}"
 
 
 def story_page_title(topic_title: str, state_name: str | None = None) -> str:
@@ -328,9 +365,10 @@ def route_meta(
                 robots="noindex, nofollow",
             )
 
-    m = re.fullmatch(r"/stories/([^/]+)", p)
+    m = re.fullmatch(r"/stories/([^/]+)(?:/([^/]+))?", p)
     if m:
         slug = m.group(1)
+        path_state = m.group(2)
         catalog = stories if stories is not None else fallback_stories()
         story = catalog.get(slug)
         if story is None and stories is None and TOPIC_COPY.get(slug, {}).get("title"):
@@ -344,16 +382,26 @@ def route_meta(
                 f"{base}{p}",
                 robots=robots,
             )
-        # Only a real state (states.json) is a scope; anything else is ignored rather than named in the title.
-        state_code = (_first(query, "state") or "").upper() or None
-        if state_code not in STATE_NAMES:
-            state_code = None
         story_url = f"{base}/stories/{quote(slug)}"
-        state_url = (
-            f"{story_url}?{urlencode({'state': state_code})}"
-            if state_code
-            else story_url
-        )
+        # The state is the path segment (/stories/guns/new-york, #2216) or ?state=XX (still served; its canonical is the
+        # path URL). Only a real state (states.json) is a scope; anything else is ignored rather than named.
+        # An explicit ?state= wins over the path segment, as in the app (the header's place pick adds one; StoryRoute then
+        # moves it into the path).
+        query_state = (_first(query, "state") or "").upper() or None
+        if path_state is not None and query_state not in STATE_NAMES:
+            state_code = STATE_CODE_BY_SLUG.get(path_state.lower())
+            if state_code is None:
+                # Not a state: the app shows the story without a scope, so it is not a page of its own.
+                return RouteMeta(
+                    page_title(story_page_title(story.title)),
+                    story.lede,
+                    story_url,
+                    robots="noindex, follow",
+                    og_type="article",
+                )
+        else:
+            state_code = query_state if query_state in STATE_NAMES else None
+        state_url = story_state_url(story_url, state_code) if state_code else story_url
         label = STATE_NAMES.get(state_code) if state_code else None
         # A state with no meetings for this story is a real filter (the page says so) but a thin page: keep it out
         # of the index and point its canonical at the story. Only when the catalog loaded; never on a guess.
@@ -369,6 +417,15 @@ def route_meta(
         ]
         if state_code and not thin:
             crumbs.append(Breadcrumb(label or state_code, state_url))
+        # #1939: a story scoped to a city names it in the title and description, so a pasted link previews with its
+        # place. The page itself stays the state's (canonical, breadcrumbs); og:url is the shared, city-scoped link.
+        city_raw = _first(query, "city")
+        place = city_label(city_raw, state_code)
+        og_url = ""
+        if place:
+            label = place
+            robots = "noindex, follow"
+            og_url = f"{state_url}?{urlencode({'city': ' '.join((city_raw or '').split())})}"
         description = f"{label}: {story.lede}" if label else story.lede
         return RouteMeta(
             page_title(story_page_title(story.title, label)),
@@ -377,6 +434,7 @@ def route_meta(
             robots=robots,
             og_type="article",
             breadcrumbs=crumbs,
+            og_url=og_url,
         )
 
     route = ROUTES.get(p)
@@ -486,7 +544,7 @@ def render_body(meta: RouteMeta) -> str:
 
 def render_index(doc: str, meta: RouteMeta) -> str:
     """``index.html`` with this route's title, description, canonical, robots and OpenGraph/Twitter tags, plus a
-    BreadcrumbList JSON-LD block when the route has breadcrumbs, and the route's text in ``#root`` (``render_body``)."""
+    BreadcrumbList JSON-LD block when the route has breadcrumbs, then any other JSON-LD (``meta.jsonld``), and the route's text in ``#root`` (``render_body``)."""
     body = render_body(meta)
     doc, n = re.subn(
         r'<div id="root">\s*</div>',
@@ -500,16 +558,17 @@ def render_index(doc: str, meta: RouteMeta) -> str:
             meta.canonical,
         )
     t, d, c = _attr(meta.title), _attr(meta.description), _attr(meta.canonical)
+    og = _attr(meta.og_url) if meta.og_url else c
     doc = _sub_or_insert(doc, r"<title>.*?</title>", f"<title>{t}</title>")
     for attr, name, value in (
         ("name", "title", t),
         ("name", "description", d),
         ("name", "robots", _attr(meta.robots)),
         ("property", "og:type", _attr(meta.og_type)),
-        ("property", "og:url", c),
+        ("property", "og:url", og),
         ("property", "og:title", t),
         ("property", "og:description", d),
-        ("name", "twitter:url", c),
+        ("name", "twitter:url", og),
         ("name", "twitter:title", t),
         ("name", "twitter:description", d),
     ):
@@ -537,6 +596,16 @@ def render_index(doc: str, meta: RouteMeta) -> str:
         doc = re.sub(
             r"</head>",
             lambda _m: f"    {block}\n  </head>",
+            doc,
+            count=1,
+            flags=re.IGNORECASE,
+        )
+    for obj in meta.jsonld:
+        payload = json.dumps(obj, ensure_ascii=False).replace("</", "<\\/")
+        block = f'<script type="application/ld+json" data-seo="jsonld">{payload}</script>'
+        doc = re.sub(
+            r"</head>",
+            lambda _m, b=block: f"    {b}\n  </head>",
             doc,
             count=1,
             flags=re.IGNORECASE,
@@ -613,7 +682,7 @@ def sitemap_urls(
     stories: Mapping[str, Story] | None, static_lastmod: date | None = None
 ) -> list[SitemapUrl]:
     """Every indexable URL: the public routes flagged ``sitemap`` in routes.json, every live story, and each story's
-    state pages (``/stories/<slug>?state=XX``, the app's own scope pattern) for states with enough meetings.
+    state pages (``/stories/<slug>/<state-slug>``, #2216) for states with enough meetings.
 
     ``static_lastmod`` is the date the built app was deployed (index.html's mtime); a story's lastmod is the date of
     its newest linked meeting. A date that isn't known is left out."""
@@ -635,7 +704,7 @@ def sitemap_urls(
             if st.meetings >= SITEMAP_STATE_MIN_MEETINGS:
                 urls.append(
                     SitemapUrl(
-                        f"{story_url}?{urlencode({'state': code})}",
+                        story_state_url(story_url, code),
                         st.last_meeting,
                         "weekly",
                         "0.6",

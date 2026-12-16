@@ -17,13 +17,17 @@
     Levels: national, state, county, city, jurisdiction
 
     Data Sources:
-    - bronze_organizations_nonprofits: Nonprofit counts, revenue, assets (1.95M orgs)
-    - bronze_events: Meeting/event counts
+    - int_nonprofits_unified: Nonprofit counts, revenue, assets
+    - event_documents (document_type = 'transcript'): Recorded meeting counts (events_count)
     - mdm_person: Person counts (people in the geography)
     - contact_official: Civic leader counts (leaders_count)
     - mdm_bridge_person_organization: Nonprofit board/leader counts
       (nonprofit_leaders_count — a DISTINCT, additive population)
-    - bronze_bills: Bill counts
+    - bills: OpenStates bill counts (bills_count)
+    - legislative_item: Legislation counts by level and type (legislation_by_type)
+    - mdm_organization (last_seen_year >= 2024): Organization counts by org_type (organizations_by_type)
+    - event_documents / meeting_reading / meeting_reading_vote / organization_event / venue_event:
+      Event counts by kind (events_by_kind)
     - event_policy_decision (+ int_jurisdictions): Decision counts by jurisdiction
     - int_trending_causes_by_jurisdiction: Trending causes by jurisdiction
 */
@@ -128,27 +132,83 @@ city_to_county_map AS (
     ORDER BY state_code, city, org_count DESC  -- Largest county first!
 ),
 
-event_stats AS (
-    -- Aggregate event counts by state and city
+-- Recorded meetings with a transcript from the served event_documents mart (#3404).
+-- Decision: web_docs/docs/development/stats-aggregate-sources.md
+transcript_events AS (
     SELECT
         state_code,
-        city,
-        COUNT(*) as events_count
-    FROM {{ source('bronze', 'bronze_events_localview') }}
+        jurisdiction_type,
+        jurisdiction_name,
+        NULLIF(TRIM(city), '') AS city
+    FROM {{ ref('event_documents') }}
+    WHERE document_type = 'transcript'
+),
+
+event_state_stats AS (
+    SELECT
+        state_code,
+        COUNT(*) AS events_count
+    FROM transcript_events
     WHERE state_code IS NOT NULL
-    GROUP BY state_code, city
+    GROUP BY state_code
+),
+
+event_city_stats AS (
+    -- Non-county transcripts keyed on UPPER city/place name for city rows and city->county rollup.
+    SELECT
+        state_code,
+        {{ normalize_place_key("COALESCE(city, NULLIF(TRIM(jurisdiction_name), ''))") }} AS city_upper,
+        COUNT(*) AS events_count
+    FROM transcript_events
+    WHERE state_code IS NOT NULL
+      AND jurisdiction_type IS DISTINCT FROM 'county'
+      AND COALESCE(city, NULLIF(TRIM(jurisdiction_name), '')) IS NOT NULL
+    GROUP BY 1, 2
+),
+
+event_county_direct AS (
+    -- County-government transcripts matched directly to the county row.
+    SELECT
+        state_code,
+        UPPER(
+            CASE
+                WHEN TRIM(jurisdiction_name) ~* '(county|parish|borough|municipality|census area)$'
+                    THEN TRIM(jurisdiction_name)
+                ELSE TRIM(jurisdiction_name) || ' County'
+            END
+        ) AS county_upper,
+        COUNT(*) AS events_count
+    FROM transcript_events
+    WHERE state_code IS NOT NULL
+      AND jurisdiction_type = 'county'
+      AND NULLIF(TRIM(jurisdiction_name), '') IS NOT NULL
+    GROUP BY 1, 2
 ),
 
 county_event_stats AS (
-    -- Pre-aggregate event counts by county (OPTIMIZATION + CASE-INSENSITIVE!)
+    -- County total = direct county-government meetings + city meetings mapped to primary county.
     SELECT
-        c2c.state_code,
-        c2c.primary_county as county,
-        SUM(es.events_count) as events_count
-    FROM event_stats es
-    JOIN city_to_county_map c2c 
-        ON UPPER(es.city) = UPPER(c2c.city) AND es.state_code = c2c.state_code
-    GROUP BY c2c.state_code, c2c.primary_county
+        state_code,
+        county_upper,
+        SUM(events_count) AS events_count
+    FROM (
+        SELECT state_code, county_upper, events_count
+        FROM event_county_direct
+        UNION ALL
+        SELECT
+            c2c.state_code,
+            UPPER(c2c.primary_county) AS county_upper,
+            SUM(es.events_count) AS events_count
+        FROM event_city_stats es
+        JOIN (
+            SELECT DISTINCT ON (state_code, UPPER(city))
+                state_code, UPPER(city) AS city_upper, primary_county
+            FROM city_to_county_map
+            ORDER BY state_code, UPPER(city)
+        ) c2c ON es.city_upper = c2c.city_upper AND es.state_code = c2c.state_code
+        GROUP BY c2c.state_code, UPPER(c2c.primary_county)
+    ) combined
+    GROUP BY state_code, county_upper
 ),
 
 -- Person counts from the MDM person master, by geography.
@@ -193,7 +253,11 @@ leader_board_stats AS (
 
 -- One scan of the bridge for the state rows (#291), instead of a correlated
 -- COUNT(DISTINCT) per state or a SUM of per-city distinct counts.
-leader_board_state_stats AS (
+-- MATERIALIZED (#3647): this CTE is used once, inside the correlated
+-- subquery in state_stats, so Postgres would inline it and push the
+-- state_code filter in, re-scanning the 13 GB bridge once per state.
+-- MATERIALIZED computes it once and the subquery reads the small result.
+leader_board_state_stats AS MATERIALIZED (
     SELECT
         state_code,
         COUNT(DISTINCT officer_person_uid) as board_count
@@ -204,13 +268,276 @@ leader_board_state_stats AS (
 ),
 
 bill_stats AS (
-    -- Count bills by state
+    -- Count OpenStates bills from the served gold bills model (#3404).
     SELECT
-        LEFT(jurisdiction, 2) as state_code,
-        COUNT(*) as bills_count
-    FROM {{ source('bronze', 'bronze_bills') }}
-    WHERE jurisdiction IS NOT NULL
-    GROUP BY LEFT(jurisdiction, 2)
+        state_code,
+        COUNT(*) AS bills_count
+    FROM {{ ref('bills') }}
+    WHERE state_code IS NOT NULL
+    GROUP BY state_code
+),
+
+-- Legislation counts by level and item_type from legislative_item (#3404).
+legislation_typed AS (
+    SELECT
+        li.state_code,
+        CASE
+            WHEN li.level = 'state' AND li.item_type = 'bill' THEN 'state_bill'
+            WHEN li.level = 'state' AND li.item_type = 'resolution' THEN 'state_resolution'
+            WHEN li.item_type = 'ballot_measure' THEN 'ballot_measure'
+            WHEN li.level = 'local' AND li.item_type = 'ordinance' THEN 'local_ordinance'
+            WHEN li.level = 'local' AND li.item_type = 'resolution' THEN 'local_resolution'
+            ELSE li.level || '_' || li.item_type
+        END AS item_kind,
+        CASE
+            WHEN li.level = 'local' AND j.jurisdiction_type = 'county' THEN 'county'
+            WHEN li.level = 'local' AND j.name IS NOT NULL THEN 'city'
+            ELSE 'state'
+        END AS grain,
+        CASE
+            WHEN li.level = 'local' AND j.jurisdiction_type = 'county' THEN UPPER(j.name)
+            WHEN li.level = 'local' AND j.name IS NOT NULL THEN {{ normalize_place_key('j.name') }}
+        END AS place_key
+    FROM {{ ref('legislative_item') }} li
+    LEFT JOIN {{ ref('int_jurisdictions') }} j ON j.jurisdiction_id = li.jurisdiction_id
+),
+
+legislation_national_by_type AS (
+    SELECT COALESCE(jsonb_object_agg(item_kind, cnt), '{}'::jsonb) AS legislation_by_type
+    FROM (
+        SELECT item_kind, COUNT(*)::INTEGER AS cnt
+        FROM legislation_typed
+        GROUP BY item_kind
+    ) t
+),
+
+legislation_state_by_type AS (
+    SELECT state_code, jsonb_object_agg(item_kind, cnt) AS legislation_by_type
+    FROM (
+        SELECT state_code, item_kind, COUNT(*)::INTEGER AS cnt
+        FROM legislation_typed
+        WHERE state_code IS NOT NULL
+        GROUP BY state_code, item_kind
+    ) t
+    GROUP BY state_code
+),
+
+legislation_county_by_type AS (
+    SELECT state_code, place_key AS county_upper, jsonb_object_agg(item_kind, cnt) AS legislation_by_type
+    FROM (
+        SELECT state_code, place_key, item_kind, COUNT(*)::INTEGER AS cnt
+        FROM legislation_typed
+        WHERE grain = 'county' AND state_code IS NOT NULL AND place_key IS NOT NULL
+        GROUP BY state_code, place_key, item_kind
+    ) t
+    GROUP BY state_code, place_key
+),
+
+legislation_city_by_type AS (
+    SELECT state_code, place_key AS city_upper, jsonb_object_agg(item_kind, cnt) AS legislation_by_type
+    FROM (
+        SELECT state_code, place_key, item_kind, COUNT(*)::INTEGER AS cnt
+        FROM legislation_typed
+        WHERE grain = 'city' AND state_code IS NOT NULL AND place_key IS NOT NULL
+        GROUP BY state_code, place_key, item_kind
+    ) t
+    GROUP BY state_code, place_key
+),
+
+-- Organization counts by org_type, seen in 2024 or later (#3404).
+org_recent_base AS (
+    SELECT
+        state_code,
+        NULLIF(TRIM(city_norm), '') AS city_norm,
+        org_type
+    FROM {{ ref('mdm_organization') }}
+    WHERE last_seen_year >= 2024
+      AND org_type IS NOT NULL
+),
+
+org_national_by_type AS (
+    SELECT COALESCE(jsonb_object_agg(org_type, cnt), '{}'::jsonb) AS organizations_by_type
+    FROM (
+        SELECT org_type, COUNT(*)::INTEGER AS cnt
+        FROM org_recent_base
+        GROUP BY org_type
+    ) t
+),
+
+org_state_by_type AS (
+    SELECT state_code, jsonb_object_agg(org_type, cnt) AS organizations_by_type
+    FROM (
+        SELECT state_code, org_type, COUNT(*)::INTEGER AS cnt
+        FROM org_recent_base
+        WHERE state_code IS NOT NULL
+        GROUP BY state_code, org_type
+    ) t
+    GROUP BY state_code
+),
+
+org_city_counts AS (
+    SELECT
+        state_code,
+        UPPER(city_norm) AS city_upper,
+        org_type,
+        COUNT(*)::INTEGER AS cnt
+    FROM org_recent_base
+    WHERE state_code IS NOT NULL AND city_norm IS NOT NULL
+    GROUP BY state_code, UPPER(city_norm), org_type
+),
+
+org_city_by_type AS (
+    SELECT state_code, city_upper, jsonb_object_agg(org_type, cnt) AS organizations_by_type
+    FROM org_city_counts
+    GROUP BY state_code, city_upper
+),
+
+org_county_by_type AS (
+    SELECT state_code, county_upper, jsonb_object_agg(org_type, cnt) AS organizations_by_type
+    FROM (
+        SELECT
+            c2c.state_code,
+            UPPER(c2c.primary_county) AS county_upper,
+            oc.org_type,
+            SUM(oc.cnt)::INTEGER AS cnt
+        FROM org_city_counts oc
+        JOIN (
+            SELECT DISTINCT ON (state_code, UPPER(city))
+                state_code, UPPER(city) AS city_upper, primary_county
+            FROM city_to_county_map
+            ORDER BY state_code, UPPER(city)
+        ) c2c ON oc.city_upper = c2c.city_upper AND oc.state_code = c2c.state_code
+        GROUP BY c2c.state_code, UPPER(c2c.primary_county), oc.org_type
+    ) t
+    GROUP BY state_code, county_upper
+),
+
+-- Other event kinds for events_by_kind (#3404):
+-- meetings_read_in_full, votes_recorded, organization_events, public_venue_events.
+-- (meetings_with_transcript reuses transcript_events / event_*_stats above.)
+other_events_geo AS (
+    SELECT
+        'meetings_read_in_full'::TEXT AS event_kind,
+        mr.state_code,
+        CASE WHEN j.jurisdiction_type = 'county' THEN 'county' WHEN j.name IS NOT NULL THEN 'city' END AS grain,
+        CASE
+            WHEN j.jurisdiction_type = 'county' THEN UPPER(j.name)
+            WHEN j.name IS NOT NULL THEN {{ normalize_place_key('j.name') }}
+        END AS place_key
+    FROM {{ ref('meeting_reading') }} mr
+    LEFT JOIN {{ ref('int_jurisdictions') }} j ON j.jurisdiction_id = mr.jurisdiction_id
+
+    UNION ALL
+
+    SELECT
+        'votes_recorded'::TEXT AS event_kind,
+        mv.state_code,
+        CASE WHEN j.jurisdiction_type = 'county' THEN 'county' WHEN j.name IS NOT NULL THEN 'city' END AS grain,
+        CASE
+            WHEN j.jurisdiction_type = 'county' THEN UPPER(j.name)
+            WHEN j.name IS NOT NULL THEN {{ normalize_place_key('j.name') }}
+        END AS place_key
+    FROM {{ ref('meeting_reading_vote') }} mv
+    LEFT JOIN {{ ref('int_jurisdictions') }} j ON j.jurisdiction_id = mv.jurisdiction_id
+
+    UNION ALL
+
+    SELECT
+        'organization_events'::TEXT AS event_kind,
+        oe.state_code,
+        CASE WHEN NULLIF(TRIM(oe.city), '') IS NOT NULL THEN 'city' END AS grain,
+        CASE WHEN NULLIF(TRIM(oe.city), '') IS NOT NULL THEN UPPER(TRIM(oe.city)) END AS place_key
+    FROM {{ ref('organization_event') }} oe
+
+    UNION ALL
+
+    SELECT
+        'public_venue_events'::TEXT AS event_kind,
+        ve.state_code,
+        CASE WHEN j.jurisdiction_type = 'county' THEN 'county' WHEN j.name IS NOT NULL THEN 'city' END AS grain,
+        CASE
+            WHEN j.jurisdiction_type = 'county' THEN UPPER(j.name)
+            WHEN j.name IS NOT NULL THEN {{ normalize_place_key('j.name') }}
+        END AS place_key
+    FROM {{ ref('venue_event') }} ve
+    LEFT JOIN {{ ref('int_jurisdictions') }} j ON j.jurisdiction_id = ve.jurisdiction_id
+),
+
+events_national_by_kind AS (
+    SELECT COALESCE(jsonb_object_agg(event_kind, cnt), '{}'::jsonb) AS events_by_kind
+    FROM (
+        SELECT 'meetings_with_transcript'::TEXT AS event_kind, COUNT(*)::INTEGER AS cnt
+        FROM transcript_events
+        HAVING COUNT(*) > 0
+        UNION ALL
+        SELECT event_kind, COUNT(*)::INTEGER AS cnt
+        FROM other_events_geo
+        GROUP BY event_kind
+        HAVING COUNT(*) > 0
+    ) t
+),
+
+events_state_by_kind AS (
+    SELECT state_code, jsonb_object_agg(event_kind, cnt) AS events_by_kind
+    FROM (
+        SELECT state_code, 'meetings_with_transcript'::TEXT AS event_kind, events_count::INTEGER AS cnt
+        FROM event_state_stats
+        WHERE events_count > 0
+        UNION ALL
+        SELECT state_code, event_kind, COUNT(*)::INTEGER AS cnt
+        FROM other_events_geo
+        WHERE state_code IS NOT NULL
+        GROUP BY state_code, event_kind
+        HAVING COUNT(*) > 0
+    ) t
+    GROUP BY state_code
+),
+
+events_city_by_kind AS (
+    SELECT state_code, city_upper, jsonb_object_agg(event_kind, cnt) AS events_by_kind
+    FROM (
+        SELECT state_code, city_upper, 'meetings_with_transcript'::TEXT AS event_kind, events_count::INTEGER AS cnt
+        FROM event_city_stats
+        WHERE events_count > 0
+        UNION ALL
+        SELECT state_code, place_key AS city_upper, event_kind, COUNT(*)::INTEGER AS cnt
+        FROM other_events_geo
+        WHERE grain = 'city' AND state_code IS NOT NULL AND place_key IS NOT NULL
+        GROUP BY state_code, place_key, event_kind
+        HAVING COUNT(*) > 0
+    ) t
+    GROUP BY state_code, city_upper
+),
+
+events_county_by_kind AS (
+    SELECT state_code, county_upper, jsonb_object_agg(event_kind, cnt) AS events_by_kind
+    FROM (
+        SELECT state_code, county_upper, 'meetings_with_transcript'::TEXT AS event_kind, events_count::INTEGER AS cnt
+        FROM county_event_stats
+        WHERE events_count > 0
+        UNION ALL
+        SELECT state_code, county_upper, event_kind, SUM(cnt)::INTEGER AS cnt
+        FROM (
+            SELECT state_code, place_key AS county_upper, event_kind, COUNT(*) AS cnt
+            FROM other_events_geo
+            WHERE grain = 'county' AND state_code IS NOT NULL AND place_key IS NOT NULL
+            GROUP BY state_code, place_key, event_kind
+            UNION ALL
+            SELECT c2c.state_code, UPPER(c2c.primary_county) AS county_upper, oe.event_kind, COUNT(*) AS cnt
+            FROM other_events_geo oe
+            JOIN (
+                SELECT DISTINCT ON (state_code, UPPER(city))
+                    state_code, UPPER(city) AS city_upper, primary_county
+                FROM city_to_county_map
+                ORDER BY state_code, UPPER(city)
+            ) c2c ON oe.place_key = c2c.city_upper AND oe.state_code = c2c.state_code
+            WHERE oe.grain = 'city' AND oe.state_code IS NOT NULL AND oe.place_key IS NOT NULL
+            GROUP BY c2c.state_code, UPPER(c2c.primary_county), oe.event_kind
+        ) sub
+        GROUP BY state_code, county_upper, event_kind
+        HAVING SUM(cnt) > 0
+    ) t
+    GROUP BY state_code, county_upper
 ),
 
 decision_stats AS (
@@ -391,8 +718,8 @@ national_stats AS (
         -- COALESCE every SUM to 0: an empty source set makes SUM() return NULL, which
         -- would violate the not_null grain test (a jurisdiction with zero of X reads 0, not NULL).
         COALESCE((SELECT SUM(nonprofits_count) FROM nonprofit_stats), 0)::INTEGER as nonprofits_count,
-        COALESCE((SELECT SUM(events_count) FROM event_stats), 0)::INTEGER as events_count,
-        COALESCE((SELECT SUM(bills_count) FROM bill_stats), 0)::INTEGER as bills_count,
+        COALESCE((SELECT COUNT(*) FROM transcript_events), 0)::INTEGER as events_count,
+        COALESCE((SELECT COUNT(*) FROM {{ ref('bills') }}), 0)::INTEGER as bills_count,
         COALESCE((SELECT SUM(persons_count) FROM person_stats), 0)::INTEGER as persons_count,
         -- leaders_count = civic officials ONLY (contact_official), matching the
         -- search "Leaders" drilldown. The nonprofit board population is a disjoint
@@ -412,6 +739,9 @@ national_stats AS (
         
         -- National trending causes
         (SELECT trending_causes FROM national_trending_causes LIMIT 1) as trending_causes,
+        COALESCE((SELECT legislation_by_type FROM legislation_national_by_type LIMIT 1), '{}'::jsonb) as legislation_by_type,
+        COALESCE((SELECT organizations_by_type FROM org_national_by_type LIMIT 1), '{}'::jsonb) as organizations_by_type,
+        COALESCE((SELECT events_by_kind FROM events_national_by_kind LIMIT 1), '{}'::jsonb) as events_by_kind,
         CURRENT_TIMESTAMP as last_updated
 ),
 
@@ -428,7 +758,7 @@ state_stats AS (
         COALESCE((SELECT school_districts_count FROM jurisdiction_counts WHERE state_code = nps.state_code), 0)::INTEGER as school_districts_count,
         COALESCE((SELECT governments_count FROM jurisdiction_counts WHERE state_code = nps.state_code), 0)::INTEGER as governments_count,
         SUM(nps.nonprofits_count)::INTEGER as nonprofits_count,
-        COALESCE((SELECT SUM(events_count) FROM event_stats WHERE state_code = nps.state_code), 0)::INTEGER as events_count,
+        COALESCE((SELECT events_count FROM event_state_stats WHERE state_code = nps.state_code), 0)::INTEGER as events_count,
         COALESCE((SELECT bills_count FROM bill_stats WHERE state_code = nps.state_code), 0)::INTEGER as bills_count,
         COALESCE((SELECT SUM(persons_count) FROM person_stats WHERE state_code = nps.state_code), 0)::INTEGER as persons_count,
         -- leaders_count = civic officials ONLY (matches search drilldown);
@@ -441,11 +771,22 @@ state_stats AS (
         
         -- State-level trending causes (aggregated from all jurisdictions in state)
         stc.trending_causes,
+        COALESCE(lst.legislation_by_type, '{}'::jsonb) as legislation_by_type,
+        COALESCE(ost.organizations_by_type, '{}'::jsonb) as organizations_by_type,
+        COALESCE(est.events_by_kind, '{}'::jsonb) as events_by_kind,
         
         CURRENT_TIMESTAMP as last_updated
     FROM nonprofit_stats nps
     LEFT JOIN state_trending_causes stc ON nps.state_code = stc.state_code
-    GROUP BY nps.state_code, stc.trending_causes
+    LEFT JOIN legislation_state_by_type lst ON nps.state_code = lst.state_code
+    LEFT JOIN org_state_by_type ost ON nps.state_code = ost.state_code
+    LEFT JOIN events_state_by_kind est ON nps.state_code = est.state_code
+    GROUP BY
+        nps.state_code,
+        stc.trending_causes,
+        lst.legislation_by_type,
+        ost.organizations_by_type,
+        est.events_by_kind
 ),
 
 -- County level stats (FIX: Use pre-aggregated events!)
@@ -479,14 +820,23 @@ county_stats AS (
         -- County trending causes (aggregate from jurisdictions in this county)
         -- Note: We don't have county-level decisions, so this will be NULL for now
         NULL::JSONB as trending_causes,
+        COALESCE(lct.legislation_by_type, '{}'::jsonb) as legislation_by_type,
+        COALESCE(oct.organizations_by_type, '{}'::jsonb) as organizations_by_type,
+        COALESCE(ect.events_by_kind, '{}'::jsonb) as events_by_kind,
         CURRENT_TIMESTAMP as last_updated
     FROM nonprofit_stats nps
     LEFT JOIN county_event_stats ces
-        ON nps.county = ces.county AND nps.state_code = ces.state_code
+        ON UPPER(nps.county) = ces.county_upper AND nps.state_code = ces.state_code
     LEFT JOIN (
         SELECT state_code, place_key AS county, SUM(decisions_count) AS decisions_count
         FROM decision_stats WHERE grain = 'county' GROUP BY state_code, place_key
     ) cds ON cds.state_code = nps.state_code AND cds.county = nps.county
+    LEFT JOIN legislation_county_by_type lct
+        ON UPPER(nps.county) = lct.county_upper AND nps.state_code = lct.state_code
+    LEFT JOIN org_county_by_type oct
+        ON UPPER(nps.county) = oct.county_upper AND nps.state_code = oct.state_code
+    LEFT JOIN events_county_by_kind ect
+        ON UPPER(nps.county) = ect.county_upper AND nps.state_code = ect.state_code
     WHERE nps.county IS NOT NULL
 ),
 
@@ -500,13 +850,15 @@ county_stats AS (
 city_keys AS (
     SELECT state_code, UPPER(city) AS city_upper FROM nonprofit_city_stats WHERE city IS NOT NULL
     UNION
-    SELECT state_code, UPPER(city) AS city_upper FROM event_stats WHERE city IS NOT NULL
+    SELECT state_code, city_upper FROM event_city_stats WHERE city_upper IS NOT NULL
     UNION
     SELECT state_code, UPPER(city_norm) AS city_upper FROM person_stats WHERE city_norm IS NOT NULL
     UNION
     SELECT state_code, place_key AS city_upper FROM decision_stats WHERE grain = 'city' AND place_key IS NOT NULL
     UNION
     SELECT state_code, UPPER(city_norm) AS city_upper FROM leader_board_stats WHERE city_norm IS NOT NULL
+    UNION
+    SELECT state_code, city_upper FROM legislation_city_by_type WHERE city_upper IS NOT NULL
 ),
 
 -- City level stats (union-anchored). Each metric is re-aggregated to the
@@ -542,6 +894,9 @@ city_stats AS (
 
         -- City-level trending causes (from jurisdiction-specific decisions)
         tcd.trending_causes,
+        COALESCE(lci.legislation_by_type, '{}'::jsonb) as legislation_by_type,
+        COALESCE(oci.organizations_by_type, '{}'::jsonb) as organizations_by_type,
+        COALESCE(eci.events_by_kind, '{}'::jsonb) as events_by_kind,
 
         CURRENT_TIMESTAMP as last_updated
     FROM city_keys ck
@@ -558,10 +913,14 @@ city_stats AS (
                SUM(total_assets) AS total_assets
         FROM nonprofit_city_stats GROUP BY state_code, UPPER(city)
     ) ncs ON ncs.state_code = ck.state_code AND ncs.city_upper = ck.city_upper
-    LEFT JOIN (
-        SELECT state_code, UPPER(city) AS city_upper, SUM(events_count) AS events_count
-        FROM event_stats WHERE city IS NOT NULL GROUP BY state_code, UPPER(city)
-    ) es ON es.state_code = ck.state_code AND es.city_upper = ck.city_upper
+    LEFT JOIN event_city_stats es
+        ON es.state_code = ck.state_code AND es.city_upper = ck.city_upper
+    LEFT JOIN legislation_city_by_type lci
+        ON lci.state_code = ck.state_code AND lci.city_upper = ck.city_upper
+    LEFT JOIN org_city_by_type oci
+        ON oci.state_code = ck.state_code AND oci.city_upper = ck.city_upper
+    LEFT JOIN events_city_by_kind eci
+        ON eci.state_code = ck.state_code AND eci.city_upper = ck.city_upper
     LEFT JOIN (
         SELECT state_code, UPPER(city_norm) AS city_upper, SUM(persons_count) AS persons_count
         FROM person_stats GROUP BY state_code, UPPER(city_norm)

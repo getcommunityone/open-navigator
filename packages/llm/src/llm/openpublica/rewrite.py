@@ -34,7 +34,9 @@ from typing import Any
 
 from loguru import logger
 
+from llm.usage.budget import check_budget
 from llm.usage.calls import LLMCallUsage, record_llm_call
+from llm.usage.prices import load_prices, model_price
 
 MODEL = "claude-haiku-5-5"
 MAX_TOKENS = 1024  # the prompt caps the summary at 220 words; a longer answer is a failure, not a summary
@@ -258,6 +260,78 @@ def split_requests(
     return batches
 
 
+STAGE = "openpublica_rewrite"  # the usage rows' stage, so ``LLM_BUDGET_USD_OPENPUBLICA_REWRITE`` applies (#3031)
+
+
+def chunk_worst_usd(chunk: Sequence[dict[str, Any]], model: str = MODEL, prices: dict[str, Any] | None = None) -> float:
+    """The most one batch can cost: its input (about 4 characters a token) plus ``MAX_TOKENS`` of output per
+    request, at the model's batch rates. 0 when the model has no sourced batch price: the daily and monthly
+    limits still hold, but this batch's own size can't be added to them."""
+    prices = prices if prices is not None else load_prices()
+    rates = model_price(model, "batch", prices)
+    if not rates:
+        return 0.0
+    chars = sum(len(r["params"]["system"]) + len(r["params"]["messages"][0]["content"]) for r in chunk)
+    output = MAX_TOKENS * len(chunk)
+    return round((chars // 4 * rates["input_usd_per_1m"] + output * rates["output_usd_per_1m"]) / 1_000_000, 6)
+
+
+def budget_stop(model: str, estimate_usd: float, *, check: Any = check_budget) -> str | None:
+    """``None`` when a batch costing up to ``estimate_usd`` fits the spending budget, else the reason it doesn't
+    (``llm.usage.budget``, #3031). At the default ``LLM_DAILY_BUDGET_USD=0`` nothing is sent."""
+    decision = check(model=model, stage=STAGE, estimate_usd=estimate_usd)
+    return None if decision.allowed else decision.reason
+
+
+def _anthropic_client() -> Any:
+    import anthropic
+
+    return anthropic.Anthropic()
+
+
+def send_batches(
+    chunks: Sequence[Sequence[dict[str, Any]]],
+    *,
+    model: str,
+    record: Any,
+    client_factory: Any = _anthropic_client,
+    check: Any = check_budget,
+    prices: dict[str, Any] | None = None,
+    pending_requests: int = 0,
+) -> dict[str, Any]:
+    """Create one batch per chunk while each fits the spending budget, calling ``record(batch, chunk)`` for each.
+
+    ``{"batch_ids": [...]}``, plus ``"stopped"`` (the reason) when the budget stopped the run. No client is made
+    when the first batch doesn't fit, so a machine at the default budget of 0 needs no key.
+
+    ``pending_requests`` is how many requests sit in batches submitted earlier and not yet collected: their usage is
+    not logged yet, so each counts at this run's average worst case per request."""
+    prices = prices if prices is not None else load_prices()
+    out: dict[str, Any] = {"batch_ids": []}
+    client = None
+    # A batch's usage is logged only when it is collected, so uncollected batches (earlier runs' and this run's)
+    # are added by hand.
+    worsts = [chunk_worst_usd(chunk, model, prices) for chunk in chunks]
+    n_requests = sum(len(c) for c in chunks)
+    committed = max(0, pending_requests) * (sum(worsts) / n_requests if n_requests else 0.0)
+    for i, (chunk, worst) in enumerate(zip(chunks, worsts), 1):
+        stop = budget_stop(model, committed + worst, check=check)
+        if stop:
+            logger.warning(
+                "STOP: budget: {} ({}); {} of {} batch(es) not sent", stop, model, len(chunks) - i + 1, len(chunks)
+            )
+            out["stopped"] = stop
+            break
+        if client is None:
+            client = client_factory()
+        batch = client.messages.batches.create(requests=list(chunk))
+        logger.info("Created batch {} ({}/{}, {:,} requests); recording it", batch.id, i, len(chunks), len(chunk))
+        record(batch, chunk)
+        out["batch_ids"].append(batch.id)
+        committed += worst
+    return out
+
+
 def _connect(database_url: str):
     import psycopg2
 
@@ -302,13 +376,7 @@ def submit(args: argparse.Namespace) -> dict[str, Any]:
             )
             return summary
 
-        import anthropic
-
-        client = anthropic.Anthropic()
-        summary["batch_ids"] = []
-        for i, chunk in enumerate(chunks, 1):
-            batch = client.messages.batches.create(requests=chunk)
-            logger.info("Created batch {} ({}/{}, {:,} requests); recording it", batch.id, i, len(chunks), len(chunk))
+        def record(batch: Any, chunk: Sequence[dict[str, Any]]) -> None:
             with conn.cursor() as cur:
                 cur.execute(
                     f"INSERT INTO {BATCH_TABLE} "
@@ -324,8 +392,15 @@ def submit(args: argparse.Namespace) -> dict[str, Any]:
                     ],
                 )
             conn.commit()
-            summary["batch_ids"].append(batch.id)
-        logger.success("Submitted {} batch(es) with {:,} requests", len(chunks), len(requests))
+
+        with conn.cursor() as cur:
+            cur.execute(f"SELECT coalesce(sum(request_count), 0) FROM {BATCH_TABLE} WHERE collected_at IS NULL")
+            pending = int(cur.fetchone()[0])
+        if pending:
+            logger.info("{:,} request(s) in uncollected batches count against the budget", pending)
+        summary.update(send_batches(chunks, model=args.model, record=record, pending_requests=pending))
+        if summary["batch_ids"]:
+            logger.success("Submitted {} of {} batch(es)", len(summary["batch_ids"]), len(chunks))
         return summary
     finally:
         conn.close()

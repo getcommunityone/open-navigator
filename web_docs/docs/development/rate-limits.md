@@ -264,6 +264,8 @@ All are environment variables. `API_` is the web API; the MCP server reads the s
 | `API_RESPONSE_CACHE_TTL_S` | `300` | seconds a cached answer is kept while the data version is unknown |
 | `API_RESPONSE_CACHE_VERSIONED_TTL_S` | `21600` | seconds a cached answer is kept while the data version is known (#3532) |
 | `API_RESPONSE_CACHE_MAX_MB` | `128` | memory for cached bodies, per worker |
+| `API_RESPONSE_CACHE_SHARED_DIR` | `<tempdir>/open-navigator-response-cache-api` | shared on-disk second-level cache read by every worker (`X-Cache: SHARED`); empty string turns it off (#3537) |
+| `API_RESPONSE_CACHE_SHARED_MAX_MB` | `256` | byte cap for the shared on-disk cache; oldest files are evicted when full (#3537) |
 | `API_RESPONSE_CACHE_PREFIXES` | public data routes | comma separated path prefixes; replaces the built-in list |
 | `API_RESPONSE_CACHE_EXACT` | the exact paths above | comma separated exact paths; replaces the built-in list (#3540) |
 | `API_RESPONSE_CACHE_EXCLUDE` | the stance results pattern | comma separated regexes searched against the path; added to the built-in list, never replacing it. A bad regex turns the cache off (#3540) |

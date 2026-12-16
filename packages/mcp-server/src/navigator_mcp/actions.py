@@ -3,6 +3,10 @@
 * ``directions_url`` / ``get_directions``: a Google Maps directions link in the public Maps URLs format
   (``https://www.google.com/maps/dir/?api=1&destination=...``). Free, no key; it opens in the browser or the phone's
   Maps app. No starting point is sent: the person's device picks it, so we never handle their location.
+* ``trip_plan`` (#2565): a "Plan your trip" block: a directions link per travel mode, each labelled "see travel time"
+  (Maps works the estimate out on the person's device; we compute no number and send no starting point), an arrival
+  note for a meeting whose public comment sign-up isn't known to be online, and parking quoted from the record or a
+  call-the-office line. Nothing is guessed: with no parking text and no office phone there is no parking line.
 * ``contact_script``: a standard call, text or email script to an official about one topic, built from real data
   (the topic, the next meeting with its directions link, the official's office phone or email). A call script ends
   with follow-up links to the same office: an ``sms:`` text and a ``mailto:`` email. The person's name and view stay
@@ -23,6 +27,7 @@ from navigator_mcp.scripts import (
     ROLES,
     SCRIPTS_VERSION,
     family_member_guide,
+    getting_there,
     know_before_you,
     know_before_you_go,
     render_resident,
@@ -30,10 +35,15 @@ from navigator_mcp.scripts import (
     self_support_guide,
 )
 
-ACTIONS_VERSION = "1.1.0"
+ACTIONS_VERSION = "1.2.0"
 MAPS_DIR = "https://www.google.com/maps/dir/"
 TRAVEL_MODES = ("driving", "walking", "bicycling", "transit")
 CHANNELS = ("call", "text", "email")
+# The modes "Plan your trip" links (#2565): the ones most people use to reach a meeting or an appointment.
+TRIP_MODES = ("driving", "transit", "walking")
+TRIP_KINDS = ("meeting", "service")
+TRAVEL_TIME_LABEL = "see travel time"
+ARRIVAL_NOTE = "Arrive 15 minutes early if you want to sign up to speak."
 
 
 class ActionError(ValueError):
@@ -67,6 +77,53 @@ def directions_url(
             raise ActionError(f"travel_mode must be one of: {', '.join(TRAVEL_MODES)}")
         params["travelmode"] = travel_mode
     return MAPS_DIR + "?" + urlencode(params, quote_via=quote)
+
+
+def trip_plan(
+    name: str | None = None,
+    address: str | None = None,
+    city: str | None = None,
+    state: str | None = None,
+    latitude: float | None = None,
+    longitude: float | None = None,
+    parking_text: str | None = None,
+    parking_source_url: str | None = None,
+    office_phone: str | None = None,
+    kind: str = "meeting",
+    comment_signup_online: bool | None = None,
+) -> dict[str, Any]:
+    """The "Plan your trip" block for a meeting or a service (#2565).
+
+    * ``directions``: ``{mode: url}`` for each of ``TRIP_MODES``, empty when there is nothing to route to. Each opens
+      Maps on the person's device, which shows the travel time from wherever they are (``label``). No starting point
+      is ever put in a URL.
+    * ``arrival_note``: for a meeting only, and only when its public comment sign-up is not known to be online
+      (``comment_signup_online`` is not True); None otherwise.
+    * ``parking``: the record's own parking sentence, quoted with its source link; else "Parking isn't listed. Call
+      <office phone> to ask." when we hold the official office phone; else None.
+    """
+    if kind not in TRIP_KINDS:
+        raise ActionError(f"kind must be one of: {', '.join(TRIP_KINDS)}")
+    directions: dict[str, str] = {}
+    for mode in TRIP_MODES:
+        url = directions_url(name, address, city, state, latitude, longitude, mode)
+        if url is None:
+            break
+        directions[mode] = url
+    text = " ".join((parking_text or "").split())
+    phone = " ".join((office_phone or "").split())
+    if text:
+        parking: dict[str, Any] | None = {"text": text, "source_url": parking_source_url or None, "quoted": True}
+    elif phone:
+        parking = {"text": f"Parking isn't listed. Call {phone} to ask.", "source_url": None, "quoted": False}
+    else:
+        parking = None
+    return {
+        "directions": directions,
+        "label": TRAVEL_TIME_LABEL,
+        "arrival_note": ARRIVAL_NOTE if kind == "meeting" and comment_signup_online is not True else None,
+        "parking": parking,
+    }
 
 
 def get_directions(
@@ -146,11 +203,13 @@ def _meeting_line(m: dict[str, Any] | None) -> str:
 def build_scripts(
     place_name: str, topic_name: str, official: dict[str, Any] | None, meeting: dict[str, Any] | None
 ) -> dict[str, str]:
-    """The resident_to_official scripts (templates in navigator_mcp.scripts, #2526)."""
+    """The resident_to_official scripts (templates in navigator_mcp.scripts, #2526), with the meeting's one-line
+    "getting there" step (#2565) when the meeting has a trip plan."""
     who = (official or {}).get("name") or "the council"
     office = (official or {}).get("office")
     to = f"{who}, {office}" if office and who != "the council" else who
-    return render_resident(place_name, topic_name, to, who, _meeting_line(meeting))
+    trip = (meeting or {}).get("trip")
+    return render_resident(place_name, topic_name, to, who, _meeting_line(meeting), getting_there(trip))
 
 
 def contact_script(issue: dict[str, Any], channel: str, official: str | None = None) -> dict[str, Any]:
@@ -184,6 +243,7 @@ def contact_script(issue: dict[str, Any], channel: str, official: str | None = N
         "to": None if to is None else {k: to.get(k) for k in ("name", "office", "phone", "email", "contact_url")},
         "script": s[channel],
         "subject": s["subject"] if channel == "email" else None,
+        "getting_there": s["getting_there"] or None,
         "call_url": f"tel:{_digits(phone)}" if channel == "call" and _digits(phone) else None,
         "follow_up": follow_up if channel == "call" else None,
         "text_url": follow_up["text_url"] if channel == "text" else None,
@@ -191,7 +251,7 @@ def contact_script(issue: dict[str, Any], channel: str, official: str | None = N
         "next_meeting": None if meeting is None else {
             "date": meeting.get("date"), "time": meeting.get("time"), "body": meeting.get("body"),
             "location": meeting.get("location"), "directions_url": meeting.get("directions_url"),
-            "source_url": meeting.get("source_url"),
+            "source_url": meeting.get("source_url"), "trip": meeting.get("trip"),
         },
         "notes": notes,
     }

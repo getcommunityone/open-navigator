@@ -2,6 +2,7 @@
 // breadcrumbs, region detail (value, true rank, parent comparison, change, sparkline), and a ranked list that does
 // the map's job for keyboard, screen-reader and phone users. Blue is the only Census hue; it never means a stance.
 import { useEffect, useMemo, useState } from 'react'
+import { nationalFigure, officialNationalValue, type NationalTrendsBlock } from '../../../utils/censusNational'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { feature } from 'topojson-client'
@@ -17,7 +18,7 @@ interface Metric { slug: string; label: string; format: string; table?: string }
 interface Manifest { vintage: string; metrics: Metric[]; state_topo_cdn: string; county_topo_cdn: string }
 type TopoJson = { objects: Record<string, unknown> }
 type RowMap = Record<string, { GEOID?: string; NAME?: string; [k: string]: unknown }>
-interface Trends { by_state?: RowMap; byGeoid?: RowMap; vintages?: string[] }
+interface Trends { by_state?: RowMap; byGeoid?: RowMap; vintages?: string[]; national?: NationalTrendsBlock | null }
 
 async function getJson<T>(url: string): Promise<T> { const r = await fetch(url); if (!r.ok) throw new Error(url); return (await r.json()) as T }
 const ordinal = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`
@@ -159,17 +160,29 @@ export default function PlaceExplorer({ state }: { state: string | null; city?: 
     return { id: fips, name: STATE_CODE_TO_NAME[state!] ?? state!, value: series.find((s) => s.y === effYear)?.v ?? null, series, raw: r }
   }, [level, fips, metric, stateTrendsQ.data, effYear, state])
   const detail: Row | null = selected ?? stateRow
+  // the national figure (#2267): the published U.S. value for medians and rates, the sum of the states and DC for counts,
+  // and the middle area only when the export has neither
+  const national = useMemo(
+    () => (metric && level === 'nation'
+      ? nationalFigure(metric.format, officialNationalValue(stateTrendsQ.data, effYear, metric.slug), rows.map((r) => ({ fips: r.id, value: r.value })))
+      : null),
+    [metric, level, stateTrendsQ.data, effYear, rows],
+  )
   const parentValue = useMemo(() => {
     if (!metric) return null
-    if (level === 'nation') {
-      const vals = rows.map((r) => r.value).filter((v): v is number => v != null).sort((a, b) => a - b)
-      return vals.length ? vals[Math.floor(vals.length / 2)]! : null
-    }
+    if (level === 'nation') return national?.value ?? null
     if (level === 'state' && fips) return seriesOf(stateTrendsQ.data?.by_state?.[fips], metric.slug).find((s) => s.y === effYear)?.v ?? null
     if (level === 'county' && countyGeoid) return seriesOf(countyTrendsQ.data?.byGeoid?.[countyGeoid], metric.slug).find((s) => s.y === effYear)?.v ?? null
     return null
-  }, [level, metric, rows, fips, stateTrendsQ.data, countyTrendsQ.data, effYear, countyGeoid])
-  const parentName = level === 'nation' ? `the middle value across all ${rows.filter((r) => r.value != null).length} areas in this export` : level === 'state' ? (STATE_CODE_TO_NAME[state!] ?? state) : (countyParam ?? 'County')
+  }, [level, metric, national, fips, stateTrendsQ.data, countyTrendsQ.data, effYear, countyGeoid])
+  const middleName = `the middle value across all ${rows.filter((r) => r.value != null).length} areas in this export`
+  const nationalName = national?.basis === 'official' ? 'the United States' : national?.basis === 'sum' ? 'the United States (sum of the states and DC)' : middleName
+  const nationalSource = national?.basis === 'official'
+    ? 'The national figure is the published United States estimate from the same table.'
+    : national?.basis === 'sum'
+      ? 'The national figure is the sum of the 50 states and DC.'
+      : 'There is no national figure for this metric in this export; the national comparison is the middle value across the areas served (states and DC).'
+  const parentName = level === 'nation' ? nationalName : level === 'state' ? (STATE_CODE_TO_NAME[state!] ?? state) : (countyParam ?? 'County')
   const levelName = level === 'nation' ? 'areas in this export (states, DC and any territories served)' : level === 'state' ? `counties in ${STATE_CODE_TO_NAME[state!] ?? state}` : `cities and towns in ${countyParam ?? 'this county'}`
 
   const ext = useMemo(() => quantileExtent(rows.map((r) => r.value)), [rows])
@@ -296,7 +309,7 @@ export default function PlaceExplorer({ state }: { state: string | null; city?: 
             <section className="mw-card p-5" aria-label="United States overview">
               <p className="mw-eyebrow">United States</p>
               <h3 className="mw-display text-2xl font-bold mt-1">Pick a state to see its detail</h3>
-              <p className="mt-2 text-[15px]">The middle value across all {rows.filter((r) => r.value != null).length} areas in this export is <strong>{fmtVal(metric, parentValue)}</strong> for {metric.label.toLowerCase()} in {effYear}. There is no national median in this export, so no single “national” figure is shown as a state&apos;s. Choose a state on the map, in the picker, or in the ranked list.</p>
+              <p className="mt-2 text-[15px]">{national?.basis === 'official' || national?.basis === 'sum' ? <>The United States figure for {metric.label.toLowerCase()} in {effYear} is <strong>{fmtVal(metric, parentValue)}</strong>{national.basis === 'sum' ? ' (the sum of the 50 states and DC)' : ' (the published Census estimate)'}.</> : <>The middle value across all {rows.filter((r) => r.value != null).length} areas in this export is <strong>{fmtVal(metric, parentValue)}</strong> for {metric.label.toLowerCase()} in {effYear}. This export has no national figure for it, so no single “national” figure is shown as a state&apos;s.</>} Choose a state on the map, in the picker, or in the ranked list.</p>
             </section>
           )}
           {detail && (
@@ -310,7 +323,7 @@ export default function PlaceExplorer({ state }: { state: string | null; city?: 
                 <li>Change since {firstPt?.y ?? '—'}: <strong>{change == null ? '—' : `${change >= 0 ? '+' : ''}${fmtVal(metric, change)}`}</strong>{metric.format === 'currency' ? ' · not adjusted for inflation' : ''}</li>
               </ul>
               <div className="mt-3"><Sparkline data={detailSeries} metric={metric} /></div>
-              <p className="text-xs mt-2" style={{ color: 'var(--mw-muted)' }}>Source: U.S. Census Bureau, American Community Survey via CommunityOne Census export. Figures are the {effYear} estimates{metric.table ? ` (table ${metric.table})` : ''}; place shapes are the {manifestQ.data!.vintage} vintage. There is no national median in this export; the national comparison is the middle value across the areas served (states and DC).</p>
+              <p className="text-xs mt-2" style={{ color: 'var(--mw-muted)' }}>Source: U.S. Census Bureau, American Community Survey via CommunityOne Census export. Figures are the {effYear} estimates{metric.table ? ` (table ${metric.table})` : ''}; place shapes are the {manifestQ.data!.vintage} vintage.{level === 'nation' ? ` ${nationalSource}` : ''}</p>
               <p className="text-sm mt-2 flex flex-wrap gap-3">
                 <Link className="mw-table-link" to={`/data-explorer/map/us/2024/${metric.slug}`}>Full data explorer →</Link>
                 <Link className="mw-table-link" to={`${base('stories')}?${new URLSearchParams({ ...(state ? { state } : {}), ...(placeParam ? { city: placeParam } : {}) }).toString()}`}>Meetings in this place →</Link>

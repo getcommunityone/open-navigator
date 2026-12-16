@@ -90,6 +90,12 @@ video under whichever town it was refreshing, and its upsert overwrote `jurisdic
     #3329 before their states join the check.
   - The served tables take the seed through `event_youtube_with_jurisdiction`, so a rebuild of bronze can't bring the
     old filing back. The run-operation only writes the same answer back into bronze and the append-only marts.
+- **Retired place ids (#2924).** Bronze still stores ids from before places were keyed
+  `{slug}_{geoid}`, such as `municipality_<geoid>` and `county_<geoid>`. The serving view
+  keeps an id that already names a `jurisdictions` row. Otherwise it uses the one live row
+  with that census type and geoid. A place and a school district can share a 7-digit geoid,
+  so the old prefix picks the type; when that pair is not exactly one row, the id is null.
+  A relationships test fails if a served id is missing from `jurisdictions`.
 
 ## YOUR QUESTION
 
@@ -537,3 +543,36 @@ Rules that keep it from crying wolf:
   code (`pasadenatx.gov` is not Pasadena, CA).
 - **State agency hosts are ignored**: `oregon.gov`, `mass.gov`, `ny.gov`.
 - **Suggestions are reviewed by a person** before they go into the `youtube_channel_attribution_override` seed (#526).
+
+---
+
+## Run speed: quota, dead hosts and search engines (#3689)
+
+A discovery run over all places spent days on work that could not succeed (35 hours for 1,713 of 35.2k places). The
+rules below keep a run moving. They live in `scrapers.youtube.youtube_channel_discovery`,
+`scrapers.discovery.scrape_http`, and the restart stamps in `scrapers.youtube.discover_progress`.
+
+- **A spent YouTube quota stops API searches until a key is back.** `search.list` has its own daily allowance, apart
+  from a key's other calls. A 429 whose message says "Search Queries per day" means today's searches on that key are
+  spent: no wait, no retry, and that key is set aside for searches only, in this process. The shared whole-key state is
+  never touched, so `channels.list`, `playlistItems` and every other job on the machine keep the key. Any other 429
+  waits once (`Retry-After`, up to 30 seconds) and retries; a longer `Retry-After`, or a second 429, moves on to the
+  next key. `quotaExceeded` / `dailyLimitExceeded` still set the whole key aside until midnight Pacific. When no key
+  can search, discovery skips the API searches, logs one warning, and resumes after the reset. A place whose API search
+  was skipped or failed is not stamped `channel_checked_at` (the site check and the search both done), so a later run
+  tries the search again. When the website check itself finished, `site_checked_at` is set on the same scraped row. A
+  restart within the recheck window skips that website fetch and still queues the place for the YouTube search, then
+  continues with places whose sites are not checked yet (#3693).
+- **A dead town website is skipped for 20 minutes** (`DEAD_HOST_TTL_SECONDS`). This is opt-in: only channel
+  discovery's fetches of a town's own site (`scrapers.discovery.dead_hosts.async_get_town_site`) use it. A host is
+  marked only after a DNS failure or connect timeout on both the VPN route and the one home-line retry (#2555), and only
+  when a check run at that moment shows a known-good host reachable with the VPN route up before and after. Concurrent
+  failures share one check, run in a worker thread. API and shared vendor hosts (googleapis, YouTube, Legistar, Vimeo,
+  Granicus and similar) are never marked, and the platform readers are unchanged. A 403 or 429 from a host stops
+  everything on that host, including its site-search URLs.
+- **No search engine is ever requested.** A page's search box can point at Google or Bing (a custom search form).
+  Discovery drops those URLs (`scrape_http.is_search_engine_url`), and the browser fetch refuses them. The DuckDuckGo
+  lookup in `website_youtube_search` was removed. A test (`tests/test_discover_speed_3689.py`) asserts no discovery
+  path builds one.
+- **Guessed site-search URLs are tried once**, for the first query only, and only on a host whose homepage loaded.
+  The site's own search forms found on that homepage are still used.

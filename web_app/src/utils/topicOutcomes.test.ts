@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { TopicOutcomesResponse } from '../api/topicOutcomes'
-import { chainSteps, outcomesHeadline, partsSentence, stepScreen } from './topicOutcomes'
+import { chainSteps, outcomesHeadline, partsSentence, stepScreen, type ChainMeetings } from './topicOutcomes'
 
 const step = (count: number) => ({ available: true, count, examples: [] })
 const resp = (over: Partial<TopicOutcomesResponse['steps']> = {}): TopicOutcomesResponse => ({
@@ -55,6 +55,39 @@ describe('the chain from meeting to outcome (#1314)', () => {
     expect(outcomesHeadline(d, 'water fluoridation', 'National')).toBe(
       'Across America, water fluoridation came up in 466 meetings; local bodies voted or put it off in 88 and 2 named a state bill.',
     )
+  })
+
+  it('uses the caption facts meeting count, not the wider mention set (#2644)', () => {
+    const d = resp({
+      meetings: step(91),
+      actions: { ...step(32), by_outcome: { advanced: 20, tabled: 12 } },
+    })
+    const counted: ChainMeetings = { status: 'ready', count: 89 }
+    expect(outcomesHeadline(d, 'data centers', 'Alabama', counted)).toBe(
+      'In Alabama, data centers came up in 89 meetings; local bodies voted or put it off in 32.',
+    )
+    expect(chainSteps(d, 'data centers', words, counted).find((s) => s.id === 'meetings')).toMatchObject({
+      count: 89,
+      available: true,
+      line: 'Meetings where data centers came up.',
+    })
+  })
+
+  it('does not fill in the outcomes meeting count when caption facts have no figure (#2644)', () => {
+    const d = resp({ meetings: step(91) })
+    expect(outcomesHeadline(d, 'data centers', 'Alabama', { status: 'ready', count: null })).toBe(
+      'What happened after data centers came up.',
+    )
+    expect(outcomesHeadline(d, 'data centers', 'Alabama', { status: 'error' })).toBe('What happened after data centers came up.')
+    expect(chainSteps(d, 'data centers', words, { status: 'ready', count: null }).find((s) => s.id === 'meetings')).toMatchObject({
+      available: false,
+      count: 0,
+      line: 'The meeting count is not on record.',
+    })
+    expect(chainSteps(d, 'data centers', words, { status: 'error' }).find((s) => s.id === 'meetings')).toMatchObject({
+      available: false,
+      line: 'The meeting count could not be loaded right now.',
+    })
   })
 
   it('opens each step on its own screen', () => {

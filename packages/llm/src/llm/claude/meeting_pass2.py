@@ -332,6 +332,11 @@ def check_sides(
             "role": turn.role if turn else None,
             "t0_sec": turn.t0_sec if turn else None,
         }
+        if "reason_words" in side:
+            words, why = checked_reason_words(side.get("reason_words"), value, turn)
+            row["reason_words"] = words
+            if why:
+                row["reason_words_dropped"] = why
         flag = (
             flags.get(str(row.get("turn_id") or ""))
             or flags.get(str(corrected_from or ""))
@@ -343,6 +348,26 @@ def check_sides(
             row["flagged"] = flag
         kept.append(row)
     return kept, dropped
+
+
+def checked_reason_words(raw: Any, side: Any, turn: NumberedTurn | None) -> tuple[str | None, str | None]:
+    """(reason_words to keep, why they were dropped) for one side (#3581).
+
+    Kept only on a quoted side, when they are 5 to 30 words and appear whole and in order in the side's own turn (the
+    one the quote was found in). Anything else is dropped to null with a reason; the side itself always stays."""
+    if raw is None:
+        return None, None
+    text = " ".join(str(raw).split())
+    if not text:
+        return None, None
+    n = len(normalize(text).split())
+    if side not in QUOTED_SIDES:
+        return None, "reason_words on a side that takes no position"
+    if n < QUOTE_MIN_WORDS or n > REASON_WORDS_MAX:
+        return None, f"reason_words not {QUOTE_MIN_WORDS} to {REASON_WORDS_MAX} words"
+    if turn is None or not quote_in_turn(text, turn.text):
+        return None, "reason_words not found in that turn"
+    return text, None
 
 
 def canonical_outcome(value: Any) -> str | None:
@@ -422,10 +447,13 @@ def derive_outcome(vote: dict[str, Any]) -> tuple[str, str | None]:
 def derive_outcomes(data: dict[str, Any]) -> tuple[dict[str, str], list[str]]:
     """item_id -> derived outcome for every listed item; items with no vote are no_vote.
 
-    Also returns the problems, each of which escalates: a result that contradicts its tally; a vote on an item the
-    answer doesn't list (it is left out of the outcomes, so a summary claim about it is caught as an unknown item);
-    ``votes`` that isn't a list (a dict keyed by item, say: nothing in it is read); a vote that isn't an object; and two
-    votes on one item whose outcomes differ (the item's outcome is then ``unclear``, never one of the two picked)."""
+    Also returns the problems, each of which escalates to Sonnet and, if Sonnet answers the same way, to the review
+    queue: a result that contradicts its tally; a vote on an item the answer doesn't list (it is left out of the
+    outcomes, so a summary claim about it is caught as an unknown item); ``votes`` that isn't a list (a dict keyed by
+    item, say: nothing in it is read); a vote that isn't an object; and two votes on one item whose outcomes differ
+    (``I<n>: <k> votes disagree (<outcomes>)``). Two real outcomes on one item — an amendment failing before the main
+    motion passes, or a motion to table followed by a later vote — trigger this same check: the item is served as
+    ``unclear`` (never one of the two picked) until a person or a motion-level schema settles it (#3083)."""
     outcomes = {
         str(i.get("item_id")): "no_vote"
         for i in _as_list(data.get("items"))
@@ -746,8 +774,13 @@ def attempt_rows(attempts: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
 # any side entry; below ``MIN_SIDES_RECALL`` the meeting fails and takes the failed-check route (Sonnet).
 
 #: The report's ``prompt_version`` after a sides pass. v1 reports are not touched; the report file is
-#: ``pass2-v3-<stamp>-report.json``, which ``llm.claude.load_pass2`` already globs.
-SIDES_PROMPT_VERSION = "pass2-v3"
+#: ``pass2-v4-<stamp>-report.json``, which ``llm.claude.load_pass2`` already globs (``pass2-*``).
+#: v4 (#3581): each quoted side may carry ``reason_words``, the speaker's own words that give the reason.
+SIDES_PROMPT_VERSION = "pass2-v4"
+#: Sides reports of every version, newest last, for the steps that read a meeting's latest sides report.
+SIDES_REPORT_VERSIONS = ("pass2-v3", SIDES_PROMPT_VERSION)
+#: Longest ``reason_words`` kept, in words (the same cap as a quote).
+REASON_WORDS_MAX = 30
 WINDOW_TOKENS = 20_000
 #: Tokens per character of a rendered transcript, measured on the 10 AL meetings (99,277 tokens for 246,756 characters
 #: is 2.49 characters a token). Rounded down, so a window is never more than its target.
@@ -812,6 +845,10 @@ Rules:
 - For for, against and asked_question, quote is REQUIRED: copy 5 to 30 consecutive words exactly as they appear in that
   speaker's turn. For every side, turn_id is the id of one of that speaker's turns and speaker_label is the label shown
   on it.
+- When the speaker says why they take their side, choose a quote that gives the reason, not only the words that state
+  the position ("I support the moratorium"). Also copy the words that give the reason, 5 to 30 consecutive words
+  exactly as they appear in the same turn, into reason_words. When the speaker gives no reason, reason_words is null.
+  Never write a reason the speaker did not say, and never sum it up in your own words.
 - Sub-questions are read only from the list above. Skip speakers who talk about something else.
 - Never infer a health condition, religion, immigration status or other sensitive trait. If a speaker describes their
   own illness or personal case, or may be a minor or a student, list the turn_id in flags with the reason. Flag a turn
@@ -819,7 +856,8 @@ Rules:
 
 Return ONLY one JSON object, no markdown fences, with exactly these keys:
 {{
- "sides": [{{"proposition_slug": str, "speaker_label": str, "side": str, "turn_id": str, "quote": str}}],
+ "sides": [{{"proposition_slug": str, "speaker_label": str, "side": str, "turn_id": str, "quote": str,
+   "reason_words": str|null}}],
  "flags": [{{"turn_id": str, "reason": "possible_minor"|"student"|"individual_case"}}]
 }}"""
 
@@ -1341,9 +1379,11 @@ def run_keep_short(ns: argparse.Namespace, *, audio_root: Path | None = None) ->
     from llm.gemini import audio_extract as ae
 
     video_dir = (audio_root or ae._audio_root()) / ns.video_id
-    reports = sorted(video_dir.glob(f"{SIDES_PROMPT_VERSION}-*-report.json"), key=_stamp)
+    reports = sorted(
+        (p for v in SIDES_REPORT_VERSIONS for p in video_dir.glob(f"{v}-*-report.json")), key=_stamp
+    )
     if not reports:
-        logger.error("{}: no {} report", video_dir, SIDES_PROMPT_VERSION)
+        logger.error("{}: no sides report ({})", video_dir, ", ".join(SIDES_REPORT_VERSIONS))
         return 1
     path = reports[-1]
     report = json.loads(path.read_text(encoding="utf-8"))

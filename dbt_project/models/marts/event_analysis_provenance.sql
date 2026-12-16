@@ -13,8 +13,10 @@
 /*
 How each AI analysis was made (#798): one row per analysis in bronze_events_analysis_ai.
 
-The decision page's "how this summary was made" panel reads this by analysis_id
-(= event_decision.analysis_id). It carries only facts the analysis run recorded:
+The decision page and the meeting page read this by video_id, preferred analysis
+first (is_preferred, then generated_at). event_decision.analysis_id is the stable
+meeting id (#2691), not bronze_events_analysis_ai.id, so it is not this lookup key.
+It carries only facts the analysis run recorded:
 
   * ai_model, generated_at   - bronze ai_model, created_at
   * analysis_tier            - light | full, from the run metadata (NULL before migration 115)

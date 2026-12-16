@@ -10,20 +10,22 @@
       * it has a decision whose headline or decision_statement says a data center word
         (data_center_regex);
       * it has a public comment that int_data_center__public_comment counts.
-    Only analysed meetings can have a row (event_meeting_id is the analysis), so this is a
-    subset of the recordings in data_center_meeting_mention.
+    Only analysed meetings can have a row, so this is a subset of the recordings in
+    data_center_meeting_mention. The meeting id is event_meeting's stable id.
 
     SPEAKERS: public speakers on a data center item only (the rule and its known misses are
-    in int_data_center__public_comment), each speaker once per meeting, by stance_bucket.
-    A speaker whose stance is unknown (null) is in none of the four counts. 0 means the
+    in int_data_center__public_comment), each speaker once per meeting, by the side on
+    data centers (data_center_side_on_centers, #3748), not the side on the agenda item.
+    A speaker whose side is unknown (null) is in none of the four counts. 0 means the
     meeting was analysed and no such speaker was found.
 
     VOTES: event_decision.vote_tally is JSONB {"yes": n, "no": n}; either value may be a
     number, a numeric string or null. A decision has a recorded tally only when BOTH parse
     as whole numbers. dc_decisions reads only the recording's preferred analysis
-    (int_preferred_event_analysis, the same rule as data_center_decision, #1299) so
-    superseded analyses in append-only event_decision never drift the vote tiles from the
-    drill-down list. decisions_with_tally counts those among the meeting's data center
+    (int_preferred_event_analysis mapped through int_event_meeting_key, the same rule as
+    data_center_decision, #1299, #2695) so superseded analyses in append-only event_decision
+    never drift the vote tiles from the drill-down list. event_decision.analysis_id is the
+    stable meeting id, not the bronze analysis id. decisions_with_tally counts those among the meeting's data center
     decisions; votes_for / votes_against sum them and are NULL (not 0) when there is none.
     Votes on uncontested (consent) items are not in event_decision and are not counted.
     Design: web_docs/docs/development/data-center-who-spoke-up.md
@@ -38,7 +40,11 @@
 {%- set whole_number = "'^[0-9]+(\\.0+)?$'" %}
 
 with preferred as (
-    select analysis_id from {{ ref('int_preferred_event_analysis') }}
+    -- The preferred bronze analysis's meeting, through the video (#2695).
+    select distinct k.event_meeting_id
+    from {{ ref('int_preferred_event_analysis') }} as p
+    inner join {{ ref('int_event_meeting_key') }} as k
+        on k.analysis_source_id = p.analysis_id
 ),
 
 meetings as (
@@ -74,7 +80,7 @@ dc_decisions as (
         from {{ ref('event_decision') }}
         order by event_decision_id, extracted_at desc
     ) as d
-    inner join preferred as pa on pa.analysis_id = d.analysis_id
+    inner join preferred as pa on pa.event_meeting_id = d.analysis_id
     where coalesce(d.headline, '') || ' ' || coalesce(d.decision_statement, '') ~* '{{ dc_regex }}'
 ),
 
@@ -91,12 +97,17 @@ votes as (
 speakers as (
     select
         event_meeting_id,
-        count(*) filter (where stance_bucket = 'for')::integer      as speakers_for,
-        count(*) filter (where stance_bucket = 'against')::integer  as speakers_against,
-        count(*) filter (where stance_bucket = 'question')::integer as speakers_question,
-        count(*) filter (where stance_bucket = 'neutral')::integer  as speakers_neutral
-    from {{ ref('int_data_center__public_comment') }}
-    where is_counted
+        count(*) filter (where side_on_data_centers = 'for')::integer      as speakers_for,
+        count(*) filter (where side_on_data_centers = 'against')::integer  as speakers_against,
+        count(*) filter (where side_on_data_centers = 'question')::integer as speakers_question,
+        count(*) filter (where side_on_data_centers = 'neutral')::integer  as speakers_neutral
+    from (
+        select
+            event_meeting_id,
+            {{ data_center_side_on_centers('stance_bucket', 'decision_headline', 'stance_evidence') }} as side_on_data_centers
+        from {{ ref('int_data_center__public_comment') }}
+        where is_counted
+    ) as sided
     group by event_meeting_id
 ),
 

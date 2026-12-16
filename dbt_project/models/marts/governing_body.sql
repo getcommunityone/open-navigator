@@ -22,6 +22,11 @@
     meeting_count: distinct meeting dates on file (re-uploads and the same meeting from two sources count once);
     undated meetings count once each.
     is_primary: the place's own legislative body (city council / county commission / a school district's board).
+    body_group / body_subtype (#3092): the owner's kinds of local body. The seed body_type_group maps every body_type to a
+    group and a default subtype; name rules then recognise a town meeting or representative town meeting (any type but a
+    state chamber), a board of selectmen, aldermen or county commissioners/supervisors (governing), special districts by
+    what they run (water and sewer, fire, transit, parks, industrial development) among boards and authorities, and
+    advisory committees, boards and commissions. A body_type missing from the seed is body_group 'unknown'.
     Design: web_docs/docs/development/governing-bodies.md
 */
 
@@ -87,8 +92,9 @@ body as (
     select jurisdiction_id, body_key from meeting_body_stats
     union
     select jurisdiction_id, body_key from roster_body
-)
+),
 
+typed as (
 select
     md5(b.jurisdiction_id || '|' || b.body_key)::text                       as governing_body_id,
     b.jurisdiction_id::text                                                  as jurisdiction_id,
@@ -127,3 +133,70 @@ left join meeting_body_stats as s on s.jurisdiction_id = b.jurisdiction_id and s
 left join name_vote as nv on nv.jurisdiction_id = b.jurisdiction_id and nv.body_key = b.body_key
 left join type_vote as tv on tv.jurisdiction_id = b.jurisdiction_id and tv.body_key = b.body_key
 left join roster_body as r on r.jurisdiction_id = b.jurisdiction_id and r.body_key = b.body_key
+),
+
+-- #3092: the owner's kinds of local body. First match wins; the seed gives the default for the body_type.
+classified as (
+    select
+        t.*,
+        case
+            when t.body_type not in ('legislature_chamber', 'committee')
+                 and t.body_name ~* '\mrepresentative town meeting\M'
+                 and t.body_name !~* '\m(committee|association|study)\M'
+                then 'representative_town_meeting'
+            when t.body_type not in ('legislature_chamber', 'committee') and t.body_name ~* '\mtown meeting\M'
+                 and t.body_name !~* '\m(committee|association|study)\M'
+                then 'town_meeting'
+            when t.body_type in ('board', 'commission', 'committee')
+                 and t.body_name ~* '\m(select ?(men|women|man|woman|board|persons?)|selectboard|alderm[ae]n|alderpersons?)\M'
+                then 'select_board'
+            when t.body_type in ('board', 'commission')
+                 and t.body_name ~* '\m(board of (county )?(commissioners|supervisors)|county (board|commission)( of)? (commissioners|supervisors)|county commissioners|fiscal court|commissioners court|quorum court|police jury)\M'
+                then 'county_commission'
+            when t.body_type in ('committee', 'board', 'commission') and t.body_name ~* '\m(advisory|task force)\M'
+                then 'advisory'
+            when t.body_type in ('board', 'authority')
+                 and t.body_name ~* '\m(water|sewer|wastewater|sanitation|sanitary|utilit(y|ies)|stormwater)\M'
+                then 'water_sewer'
+            when t.body_type in ('board', 'authority') and t.body_name ~* '\m(fire|fire protection|emergency services)\M'
+                then 'fire'
+            when t.body_type in ('board', 'authority') and t.body_name ~* '\m(transit|transportation authority|airport|port authority)\M'
+                then 'transit'
+            when t.body_type in ('board', 'authority') and t.body_name ~* '\mparks? (and recreation )?district\M'
+                then 'parks'
+            when t.body_type in ('board', 'authority', 'commission')
+                 and t.body_name ~* '\m(industrial development|economic development (authority|corporation))\M'
+                then 'industrial_development'
+            when t.body_type = 'committee' and t.body_name ~* '\mcommittee of the whole\M' then 'committee_of_the_whole'
+            when t.body_type in ('board', 'commission')
+                 and t.body_name ~* '\m(ethics|civil service|police (review|oversight|commission)|civilian review|conservation|library|trustees of the library)\M'
+                then 'oversight'
+        end as name_subtype,
+        g.body_group as seed_group,
+        g.body_subtype as seed_subtype
+    from typed as t
+    left join {{ ref('body_type_group') }} as g on g.body_type = t.body_type
+)
+
+select
+    governing_body_id,
+    jurisdiction_id,
+    state_code,
+    state,
+    body_key,
+    body_name,
+    body_type,
+    (case
+        when name_subtype in ('representative_town_meeting', 'town_meeting', 'select_board', 'county_commission') then 'governing'
+        when name_subtype in ('water_sewer', 'fire', 'transit', 'parks', 'industrial_development') then 'special_district'
+        when name_subtype = 'advisory' and body_type = 'committee' then 'committee'
+        when name_subtype in ('advisory', 'oversight') then 'board_commission'
+        else coalesce(seed_group, 'unknown')
+    end)::text                                                               as body_group,
+    coalesce(name_subtype, seed_subtype)::text                               as body_subtype,
+    is_primary,
+    meeting_count,
+    first_meeting_date,
+    last_meeting_date,
+    sources
+from classified

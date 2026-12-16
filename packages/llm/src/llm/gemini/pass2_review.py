@@ -127,14 +127,21 @@ _GREETED = re.compile(
 )
 # A full name that opens the quote or a sentence and is followed by "from <Place>": "Jane Doe from District 4."
 _FROM_START = re.compile(rf"(?:^|(?<=[.!?]\s))(?P<name>{_NAME})(?=\s+from\s+[A-Z])")
-# A full name (first, an optional middle initial, last) that opens the quote, after a filler word or two ("Yes,",
-# "Um,", "Okay."), and ends at a comma, a full stop or a colon, with no name heard for the turn needed: "Jane Doe, I'm
-# against this.", "Um, Jane Doe. I live here.", "Jane Q. Doe: ...". The non-name word lists keep "City Council,"
-# "Tuscaloosa County." and "Good evening," as they are.
-_FILLER = r"(?i:yes|yeah|yep|um+|uh+|okay|ok|so|well|alright|all\s+right)"
+# A full name (first, optional middle name/initial, last) that opens the quote, after a filler word or two ("Yes,",
+# "Um,", "Okay.", "Again,", "Sure.", "Yes, ma'am.", "[inaudible]", "...") and an optional title ("Dr."), and ends at
+# punctuation (comma, full stop, colon, semicolon, dash), end-of-quote, or a first-person clause opener ("Jane Doe I'm
+# against this."), with optional suffix ("Jr.", "Sr.", "II", "III", "IV"). The non-name word lists keep "City Council,"
+# "Tuscaloosa County.", "Councilman Jones,", "Pastor Smith," and "Roll Tide," as they are.
+_FILLER = (
+    r"(?i:yes,?\s+(?:ma['’]?am|sir)|no,?\s+(?:ma['’]?am|sir)|yes|yeah|yep|um+|uh+|okay|ok|so|well|"
+    r"alright|all\s+right|again|sure)|\[inaudible\]|…|\.{2,}"
+)
+_SUFFIX = r"(?:,?\s+(?:Jr\.?|Sr\.?|II|III|IV))"
 _OPENS_QUOTE = re.compile(
-    rf"^(?P<lead>[\s\"'“‘(\[—–-]*(?:{_FILLER}\s*[,.!]?\s+)*)"
-    rf"(?P<name>{_TOKEN}(?:\s+{_INITIAL})?\s+{_TOKEN})(?=\s*[,.:](?![\w.]))"
+    rf"^(?P<lead>[\s\"'“‘(\[—–-]*(?:(?:{_FILLER})\s*[,.!:;—–-]?\s+)*(?:{_TITLE}\s+)?)"
+    rf"(?P<name>{_TOKEN}(?:\s+(?:{_INITIAL}|{_TOKEN})){{1,2}})"
+    rf"(?=(?:{_SUFFIX})?(?:\s*[,.:;—–-](?![\w.])|\s*$"
+    rf"|\s+(?:I(?:['’](?:m|ve|ll|d))?\b|we(?:['’](?:re|ve|ll|d))?\b)))"
 )
 # "my last name is Doe": the surname alone.
 _LAST_NAME = re.compile(rf"\b(?P<lead>(?i:my\s+last\s+name\s+is|my\s+surname\s+is|last\s+name['’]s)\s+)(?P<sur>{_TOKEN})")
@@ -156,6 +163,8 @@ _NOT_NAME_WORDS = {
     "retired", "totally", "completely", "absolutely", "deeply", "truly", "honored", "honoured", "pleased", "worried",
     "tired", "angry", "upset", "thankful", "requesting", "urging", "please", "thank", "thanks", "good", "evening",
     "morning", "afternoon", "hello", "hi", "yes", "no", "okay", "ok", "chairman", "chair", "mayor", "council",
+    "councilman", "councilwoman", "councilmember", "pastor", "sister", "brother", "miss", "excuse", "roll",
+    "great", "real", "fellow", "item", "section", "god", "los", "mercedes", "jr", "sr", "ii", "iii", "iv",
     "commissioner", "commissioners", "members", "member", "today", "tonight", "now", "again", "still", "only",
     "one", "two", "three", "first", "last", "new", "old", "big", "small", "all", "every", "your", "our", "my",
     "holy", "pro", "public", "catholic", "christmas", "easter", "thanksgiving", "monday", "tuesday", "wednesday",
@@ -227,24 +236,28 @@ def shorten_names(text: str, known_name: str | None = None) -> str:
       sentence before "from <Place>" ("Jane D. from District 4").
     - A full name anywhere just before an address, phone or email (scrubbed or not, after a comma, full stop,
       semicolon, "of", "at" or a dash), "here", "speaking", "is my name", "resident of" or "I live".
-    - A full name (an optional middle initial) that opens the quote, after a filler word or two ("Yes,", "Um,",
-      "Okay."), and ends at a comma, a full stop or a colon, heard name or not ("Jane D., I'm against this.", "Um,
-      Jane D. I live here.").
+    - A full name (with optional title, middle name/initial, or suffix) that opens the quote, after a filler word or
+      two ("Yes,", "Um,", "Okay.", "Again,", "Sure.", "Yes, ma'am.", "[inaudible]", "..."), ending at punctuation
+      (comma, full stop, colon, semicolon, dash), end-of-quote, or "I / I'm / we" ("Jane D. I'm against this.").
     - Another person a speaker names after "my neighbor / husband / wife / friend ..." is cut the same way; a child's
       full name ("my son ...", "my daughter ...") is removed.
     - A name spelled out letter by letter ("J-A-N-E D-O-E") is removed.
-    - The surname of every name cut above, and of ``known_name`` (the name the transcript heard for the turn), is cut
-      to its initial wherever else it appears ("I'm Jane D., J. D."), except before a street or place word ("Smith
-      Street"); the heard name is also cut in full wherever it appears. A heard name that is only a role word
-      ("Chairman") is ignored. A one-word heard name followed by a capitalised word is a first name ("Jane" in "Jane
-      Doe" -> "Jane D."), and that surname is cut wherever else it appears; heard after a title ("Mr. Doe") or never
-      followed by a surname, the word is cut where it stands alone, as a surname may be.
+    - The surname of every name cut above, and of ``known_name`` (the name the transcript heard for the turn,
+      normalised to drop parenthetical notes like "(resident)", trailing punctuation/initials, and leading titles, and
+      matched case-insensitively), is cut to its initial wherever else it appears ("I'm Jane D., J. D."), except before
+      a street or place word ("Smith Street"); the heard name is also cut in full wherever it appears. A heard name
+      that is only a role word ("Chairman") is ignored. A one-word heard name followed by a capitalised word (including
+      a possessive like "Jane Doe's family" -> "Jane D.'s family") is a first name, and that surname is cut wherever
+      else it appears; heard after a title ("Mr. Doe") or never followed by a surname, the word is cut where it stands
+      alone, as a surname may be.
 
     Name words may be any letters ("LaShonda", "DeLuca", "José Núñez"). A middle name or initial is dropped with the
     surname. A run with a possessive or a place, body or company word ("Tuscaloosa County", "Alabama Power's", "Black
-    Lives Matter") is left alone, and so is a run that starts with an ordinary word ("I am Very Concerned", "Holy
-    Spirit"). This is a pattern rule, so it can miss an unusual introduction; the heard name covers the turn's own
-    speaker when the transcript caught it."""
+    Lives Matter") is left alone, and so is a run that starts with an ordinary word, title or stock phrase ("I am Very
+    Concerned", "Holy Spirit", "Councilman Jones,", "Pastor Smith,", "Roll Tide,", "Great Question,", "Item Five:").
+    Shapes still not caught: a private person's full name appearing mid-sentence with no introduction, address cue,
+    relation cue, or heard name; and a quote opening with a name followed immediately by an arbitrary non-pronoun
+    word and no punctuation."""
     surnames: list[str] = []
 
     def replace_run(m: re.Match[str], group: str, *, lower_ok: bool, child: bool = False) -> str:
@@ -315,43 +328,72 @@ def shorten_names(text: str, known_name: str | None = None) -> str:
     text = _GREETED.sub(plain, text)
     text = _FROM_START.sub(plain, text)
     text = _OPENS_QUOTE.sub(plain, text)
-    heard = str(known_name or "").strip()
+    heard = re.sub(r"\([^)]*\)", " ", str(known_name or "")).strip()
+    heard = re.sub(r"[:;,]+$", "", heard).strip()
+    heard_no_title = re.sub(rf"^{_TITLE}\s+", "", heard).strip()
     words = [
-        w
-        for w in re.split(r"\s+", heard)
-        if w and w != "-" and w.lower().rstrip(".") not in _ROLE_WORDS
+        w.rstrip(":;,")
+        for w in re.split(r"\s+", heard_no_title)
+        if w and w != "-" and w.rstrip(":;,.").lower() not in _ROLE_WORDS
     ]
+    # Drop a trailing single-letter initial ("Jane D." -> ["Jane"]) so it acts as a heard first name (#3082).
+    if len(words) >= 2 and re.fullmatch(r"[A-Za-z]\.?", words[-1]):
+        words.pop()
     if len(words) >= 2:
         # a following full stop is taken into the "L." so "Tracy Etter." doesn't become "Tracy E.."
-        full = r"\b" + r"\s+".join(re.escape(w) for w in words) + r"\b\.?"
-        text = re.sub(full, _short(words[0], words[-1]), text, flags=re.IGNORECASE)
-        surnames.append(words[-1])
-    elif len(words) == 1 and len(words[0]) > 1 and _is_cap(words[0]):
+        full = (
+            r"\b(?P<first>"
+            + re.escape(words[0])
+            + r")"
+            + (
+                r"\s+" + r"\s+".join(re.escape(w) for w in words[1:-1])
+                if len(words) > 2
+                else ""
+            )
+            + r"\s+(?P<last>"
+            + re.escape(words[-1])
+            + r")\b\.?"
+        )
+        text = re.sub(
+            full,
+            lambda m: _short(m.group("first"), m.group("last")),
+            text,
+            flags=re.IGNORECASE,
+        )
+        surnames.append(words[-1][0].upper() + words[-1][1:])
+    elif len(words) == 1 and len(words[0]) > 1 and bool(re.fullmatch(_TOKEN, words[0])):
         # an earlier rule may already have cut "Jane Doe" to "Jane D.": then "Jane" is the first name too
         found: list[str] = [""] if re.search(rf"\b(?i:{re.escape(words[0])}){_CUT}", text) else []
-        if not re.match(rf"{_TITLE}\s", heard):  # "Jane": a first name; the capitalised word after it is the surname
 
-            def first_then_surname(m: re.Match[str]) -> str:
-                sur = m.group("sur")
-                if (
-                    not _is_cap(sur)
-                    or sur.lower() in _NOT_NAME_WORDS
-                    or sur in _NOT_SURNAMES
-                    or sur.endswith(("'s", "’s"))
-                ):
-                    return m.group(0)
-                found.append(sur)
-                short = _short(m.group("first"), sur)
-                return short[:-1] if m.string[m.end() : m.end() + 1] == "." else short
+        def first_then_surname(m: re.Match[str]) -> str:
+            sur = m.group("sur")
+            poss = ""
+            if sur.endswith(("'s", "’s")):
+                poss = sur[-2:]
+                sur = sur[:-2]
+            if (
+                not _is_cap(sur)
+                or sur.lower() in _NOT_NAME_WORDS
+                or sur in _NOT_SURNAMES
+            ):
+                return m.group(0)
+            found.append(sur)
+            short = _short(m.group("first"), sur)
+            if poss:
+                return short + poss
+            return short[:-1] if m.string[m.end() : m.end() + 1] == "." else short
 
-            text = re.sub(
-                rf"\b(?P<first>(?i:{re.escape(words[0])}))(?:\s+{_INITIAL})?\s+(?P<sur>{_TOKEN})",
-                first_then_surname,
-                text,
-            )
-        # Heard with a title ("Mr. Doe"), or never followed by a surname ("Thank you, Doe."): it may be the surname,
-        # so it is cut where it stands alone; a first name cut to its initial costs less than a surname shown.
-        surnames.extend([w for w in found if w] if found else words)
+        text = re.sub(
+            rf"\b(?P<first>(?i:{re.escape(words[0])}))(?:\s+{_INITIAL})?\s+(?P<sur>{_TOKEN})",
+            first_then_surname,
+            text,
+        )
+        # Heard with a title ("Mr. Doe") and never followed by a surname, or never followed by a surname at all
+        # ("Thank you, Doe."): it may be the surname, so it is cut where it stands alone.
+        if found:
+            surnames.extend([w for w in found if w])
+        else:
+            surnames.append(words[0][0].upper() + words[0][1:])
     not_place = r"(?!\s+(?:" + "|".join(sorted(_NOT_SURNAMES | {"Street", "Lane", "Park", "Hall", "Way"})) + r")\b)"
     for sur in dict.fromkeys(surnames):
         # the surname alone ("Ms. Doe", "J. Doe") also identifies the person
@@ -423,20 +465,33 @@ def collect(cache_root: Path, meetings: list[dict[str, Any]]) -> list[dict[str, 
         compare_path = _latest(list(folder.glob("transcribe-*-compare.json")))
         compare = json.loads(compare_path.read_text()) if compare_path else {}
         outcomes = r.get("outcomes") or {}
-        items = [
-            {
-                "title": str(
-                    i.get("title") or ""
-                ),  # agenda items are public business, not speech
-                "citation": i.get("citation"),
-                "type": i.get("legislation_type"),
-                "topic": topic_of(i.get("topic_id")),
-                "outcome": outcomes.get(str(i.get("item_id")), "no_vote"),
-                "t": t0.get(str(i.get("turn_id"))),
-            }
-            for i in r.get("items") or []
-            if isinstance(i, dict)
-        ]
+        problems = r.get("problems") or []
+        disagree_notes: dict[str, str] = {}
+        for prob in problems:
+            if not isinstance(prob, str):
+                continue
+            m_prob = re.match(r"^([^:]+):\s*(\d+\s+votes disagree\s*\([^)]*\))$", prob.strip())
+            if m_prob:
+                disagree_notes[m_prob.group(1).strip()] = m_prob.group(2).strip()
+        items = []
+        for i in r.get("items") or []:
+            if not isinstance(i, dict):
+                continue
+            item_id = str(i.get("item_id"))
+            outcome = outcomes.get(item_id, "no_vote")
+            items.append(
+                {
+                    "title": str(
+                        i.get("title") or ""
+                    ),  # agenda items are public business, not speech
+                    "citation": i.get("citation"),
+                    "type": i.get("legislation_type"),
+                    "topic": topic_of(i.get("topic_id")),
+                    "outcome": outcome,
+                    "outcome_note": disagree_notes.get(item_id) if outcome == "unclear" else None,
+                    "t": t0.get(str(i.get("turn_id"))),
+                }
+            )
         sides = [
             {
                 "topic": topic_of(s.get("proposition_slug")),
