@@ -1,0 +1,95 @@
+version: 2
+
+# #2327: the place page header photo, from Wikimedia Commons with its credit. Built into gold, published to public
+# (publish_public_serving's served list), read by GET /api/jurisdiction/{jurisdiction_id}/photo.
+
+models:
+  - name: place_photo
+    description: >
+      One row per jurisdiction with a freely licensed Wikimedia Commons photo (PK place_photo_id =
+      'place_photo:' || jurisdiction_id; FK jurisdiction_id -> jurisdictions). Counties match on their 5-digit geoid,
+      cities on their 7-digit Census place geoid. The banner (P948) is preferred over the main image (P18). Only public
+      domain, CC0, CC BY and CC BY-SA files with a named author and https links are kept; a place with no row shows a
+      plain header. Source: bronze_wikidata_place_image (ingestion.wikidata.place_images).
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+    columns:
+      - name: place_photo_id
+        description: "Primary key: 'place_photo:' || jurisdiction_id."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: primary_key
+        data_tests: [unique, not_null]
+      - name: jurisdiction_id
+        description: "FK -> jurisdictions.jurisdiction_id. One photo per place."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: unique
+          - type: foreign_key
+            to: ref('jurisdictions')
+            to_columns: [jurisdiction_id]
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: image_url
+        description: "Commons thumbnail URL at 1600 px (https)."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: credit_author
+        description: "The file's author as Commons gives it, for the credit line."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: license
+        description: "Licence short name as Commons gives it (e.g. 'CC BY-SA 4.0', 'Public domain')."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: license_url
+        description: "Link to the licence deed; null when Commons gives none or it isn't an http(s) link."
+        data_type: text
+      - name: commons_page_url
+        description: "The file's Commons page (https), linked from the credit."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: source_property
+        description: "P948 (page banner) or P18 (main image)."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['P948', 'P18']
+      - name: wikidata_id
+        description: "The Wikidata item the file came from (Q-id), for provenance."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: file_name
+        description: "Commons file name (without 'File:')."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: width
+        description: "Original image width in pixels, from Commons; null when not reported."
+        data_type: integer
+      - name: height
+        description: "Original image height in pixels, from Commons; null when not reported."
+        data_type: integer
+      - name: fetched_at
+        description: "When the Commons metadata was read (freshness)."
+        data_type: timestamptz
+        constraints:
+          - type: not_null

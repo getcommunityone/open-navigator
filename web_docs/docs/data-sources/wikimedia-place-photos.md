@@ -58,10 +58,27 @@ Contract choice (cloud worker 2, 2026-12-16): no single "place endpoint" exists 
 under `/api/jurisdiction/{id}/`, next to `/documents` and `/meeting-documents`, and `available` tells "mart not built"
 from "no photo".
 
+## The mart (2026-12-16)
+
+`stg_wikidata__place_image` cleans `bronze.bronze_wikidata_place_image`, and `place_photo` (gold, published to
+`public` by `publish_public_serving`) keeps one row per jurisdiction:
+
+- **Grain and keys:** PK `place_photo_id` (`'place_photo:' || jurisdiction_id`), FK `jurisdiction_id` →
+  `jurisdictions`, unique. Columns: `image_url`, `credit_author`, `license`, `license_url`, `commons_page_url`,
+  `source_property`, plus `wikidata_id`, `file_name`, `width`, `height` and `fetched_at` for provenance.
+- **Join:** a county on its 5-digit FIPS (Wikidata P882), a city on its 7-digit Census place code (P774, state +
+  place). School districts and states get no photo here.
+- **Kept:** public domain, CC0, CC BY and CC BY-SA files with a named author and https links (the same rule the API
+  checks again). NC, ND or unclear licences are left out.
+- **One per place:** the banner (P948) first, then the wider file, then the lowest Wikidata id.
+- Contract: `dbt_project/contracts/place_photo.odcs.yaml`.
+
+Decision (cloud worker 5, 2026-12-16): the join is on FIPS only; GNIS isn't in `jurisdictions`, so a place whose
+Wikidata item has no FIPS gets no photo rather than a guessed match.
+
 ## Still to do
 
 - Run the loader, and fill the cache nationwide first, one SPARQL request per state.
-- The `place_photo` mart (one row per jurisdiction; PK `place_photo_id`, FK `jurisdiction_id`, joined on FIPS or GNIS),
-  published to `public`.
+- Build `place_photo` on the warehouse and publish it (the mart's PR waits on the owner's dbt rebuild).
 - Put `PlacePhotoHeader` on the place page (the jurisdiction view) once the mart has rows, keeping the home page's
   numbers card rules (AGENTS.md).
