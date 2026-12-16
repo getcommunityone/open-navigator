@@ -1,0 +1,92 @@
+version: 2
+
+# #1063: organizations named as applicants or petitioners in Tuscaloosa meetings, linked to mdm_organization.
+# Built into gold, published to public (publish_public_serving's served list), for the organization page.
+
+models:
+  - name: organization_meeting_mention
+    description: >
+      One row per meeting mention (event_person row) of an applicant or petitioner that names exactly one organization
+      in mdm_organization (PK organization_meeting_mention_id). Tuscaloosa, Alabama only. The match is deterministic:
+      the recorded name reads as an organization, its normalize_org_name form equals org_name_norm, in the same state
+      and city, and only one organization matches. Individuals are never matched or enriched. evidence keeps the name
+      and role exactly as the record gives them.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+    columns:
+      - name: organization_meeting_mention_id
+        description: "Primary key: md5('org_meeting_mention|' || event_person_id || '|' || master_org_id)."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: primary_key
+        data_tests: [unique, not_null]
+      - name: master_org_id
+        description: "FK -> mdm_organization.master_org_id: the organization the record names."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: foreign_key
+            to: ref('mdm_organization')
+            to_columns: [master_org_id]
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('mdm_organization')
+                field: master_org_id
+      - name: event_person_id
+        description: >
+          FK -> event_person.event_person_id: the meeting mention. Tested, not a database constraint: event_person is
+          partitioned by extracted_at, so its key is (event_person_id, extracted_at).
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('event_person')
+                field: event_person_id
+              config:
+                severity: warn
+      - name: event_meeting_id
+        description: "The meeting (event_meeting.event_meeting_id, via event_person.analysis_id)."
+        data_type: text
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('event_meeting')
+                field: event_meeting_id
+              config:
+                severity: warn
+      - name: role
+        description: "'applicant' or 'petitioner', read from the recorded role."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['applicant', 'petitioner']
+      - name: event_date
+        description: "The meeting's date; null when the meeting has no ISO date."
+        data_type: date
+      - name: jurisdiction_name
+        description: "The meeting's jurisdiction as event_person gives it."
+        data_type: text
+      - name: state_code
+        description: "2-letter state code."
+        data_type: varchar(2)
+      - name: state
+        description: "Full state name."
+        data_type: text
+      - name: evidence
+        description: "The name and role exactly as the record gives them: '\"<name>\", <role>'."
+        data_type: text
+        constraints:
+          - type: not_null
