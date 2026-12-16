@@ -344,6 +344,7 @@
     'special_districts',
     'homeless_resource',
     'care_location',
+    'hospital_ed_time',
     'place_law_area',
     'job_resource',
     'public_service_link',
