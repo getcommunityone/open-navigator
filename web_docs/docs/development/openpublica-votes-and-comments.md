@@ -206,3 +206,22 @@ center story's **Asked a question** box (`speakers_question`) counted every Open
 served. A hand check of 12 served ones found all 12 real questions. Most people who ask something also take a side or
 raise a concern, and they keep that side, so the category stays small. 363 public comments stay `unclear` (Jev below
 0.8).
+
+## Decision (15 Dec 2026, #2887): general public comment with nothing to take a side on is `no_position`
+
+The full run's hand check found its misses in general public comment: comments with no proposal to be for or against,
+read by Jev as "for". Every Open Publica comment comes from the "Public Comments & Testimony" section, so the section
+can't tell them apart. The rule uses what the comment points at instead:
+
+- A Jev `for` or `against` becomes `no_position` (still `side_method = 'jev'`) when the comment names no item (no
+  `item_key`) **and** has no word-match vote candidate in its meeting (`int_openpublica_comment__vote_candidate`).
+- A comment that names an item, or has a candidate vote, keeps Jev's side. A rule `for` or `against`, from the wording,
+  never changes.
+- No names change (`side`, `side_method`, `vote_link_method` keep their values). Counts downstream (data center
+  positions, topic place readings) lose only these misread sides.
+
+Still open on #2887:
+
+- Score a labelled sample of 100 Jev sides and 50 Jev vote links and record accuracy by confidence band here.
+- Confirm or change the thresholds (0.8 side, 0.7 vote) from that sample.
+- Count how many comments the rule moved after the rebuild.

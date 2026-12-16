@@ -97,6 +97,28 @@ No dbt change; it reads existing `public` tables.
 Coming up, decisions, the weekly edition link, and state bills and ballot measures are not on the page yet: they join
 it as their own issues under this design.
 
+## Address, sitemap and social preview (built 2026-12-16, #3913)
+
+**Decision (cloud worker 3, 2026-12-16): the address stays a path on our own site, `/community/<jurisdiction_id>`,
+not a subdomain per place.** A path can't be mistaken for a government's own site the way
+`abbeville.communityone.com` could, it needs no DNS, certificate or Terraform change (agents never apply those, AGENTS.md
+"Cloud infrastructure"), and it keeps one canonical page per place. The owner can still choose subdomains later; if
+so, a subdomain must never look like a `.gov` site (no `gov`, `city-of` or seal-like words in it), and that change is
+the owner's to apply.
+
+- **Sitemap.** `api/seo_detail.py` has a sitemap kind `community`: `/sitemap-community-<n>.xml` lists
+  `/community/<jurisdiction_id>` for every place `GET /api/community-sites/{id}` answers as eligible (the same
+  `ELIGIBLE_WHERE` rule over `public.jurisdictions`). It has no `lastmod`, because the page is assembled from several
+  tables.
+- **Server-side title and social preview.** The first HTML response for `/community/<id>` carries its own title,
+  description, canonical and Open Graph tags (`community_meta`): "A CommunityOne page about [place], [state]", and the
+  description ends "Not a government website." It never says "official website". A place that isn't eligible (it has
+  a website, or isn't a Census place or a real town or township) gets `noindex`.
+- Tests: `tests/test_seo.py` (`test_community_*`).
+
+The "thin pages" threshold below (a page goes live only where at least one section has real records) is not applied
+to the sitemap yet; it waits on the re-measure in #3914.
+
 ## The question
 
 Some places have no website: residents there can't find, in one place, what their local government decided, when it
@@ -170,6 +192,25 @@ We can explain the steps and prepare the facts the form asks for, from public re
 its type and its Census code. We can't register a domain for a government or act as its authorizing official.
 Communities can't get `.gov`, because they aren't governments.
 
+### Help text for a government (draft for the help page)
+
+> **Getting a free .gov address for your town**
+>
+> Only your government can ask for a `.gov` domain, and only an official of your government can approve it. We can't
+> request one for you. It is free for US towns, townships, cities and counties.
+>
+> 1. Someone who works for your government, or for it, signs in at get.gov with a login.gov account.
+> 2. They fill in the request: your government's legal name, its type (city, town, township, county), a contact, and
+>    the name you want (for example `abbevilleal.gov`).
+> 3. An authorizing official of your government (for a town, usually the mayor or the clerk) approves it.
+> 4. CISA checks that you are a US government and registers the domain to you.
+>
+> From public records we can give you your legal name, type and Census code as we hold them, to check against your
+> own records. When your site is live, tell us its address and we link to it at the top of the CommunityOne page.
+
+The facts we prepare come from `public.jurisdictions` (`name`, `jurisdiction_type`, the Census geoid). Nothing is
+prepared or sent for a community, which can't get `.gov`.
+
 ## Outreach
 
 - **Only the owner contacts a government**, at its official address, by hand. No agent and no automation sends
@@ -178,6 +219,31 @@ Communities can't get `.gov`, because they aren't governments.
   the right to correct or remove the page.
 - Residents are never contacted. A resident who asks for their place's page is answered; nobody is emailed unasked.
 - Any later bulk message follows CAN-SPAM: who it is from, why, and how to opt out.
+
+### Outreach draft (for the owner to send by hand)
+
+Nothing below is sent by an agent or a job. The owner fills in the brackets from the place's page and sends it from
+their own address to the government's official address only.
+
+```text
+Subject: A free page about [place] on CommunityOne, and help with a .gov address
+
+Hello,
+
+I run CommunityOne (https://www.communityone.com), a free, nonprofit civic website. We found that [place] has no
+website, so we made a plain page that lists your public meetings and officials from public records:
+[page link]
+
+It is clearly marked as a CommunityOne page, not your official site. Three things, none of them conditional:
+
+1. The page is free. Nothing is sold and no one pays for it.
+2. If you would like a free .gov address of your own, we can explain the get.gov steps and share the public facts
+   the form asks for. Only your government can request it.
+3. If anything is wrong, or you would rather we take the page down, reply and we will correct it or remove it.
+
+Thank you,
+John Bowyer, CommunityOne
+```
 
 ## Who can claim or edit it
 

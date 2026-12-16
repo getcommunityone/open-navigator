@@ -1066,7 +1066,48 @@ def test_failed_sitemap_refill_stores_nothing_and_the_next_request_retries():
 def test_sitemap_queries_keep_student_events_and_people_out():
     for k in ("meetings", "decisions", "bills"):
         assert "meeting_title" in seo_detail.SITEMAP_KINDS[k].base_sql, k
-    assert set(seo_detail.SITEMAP_KINDS) == {"meetings", "bodies", "decisions", "bills"}
+    assert set(seo_detail.SITEMAP_KINDS) == {"meetings", "bodies", "decisions", "bills", "community"}
+
+
+# --- Hosted community pages (#3913) ------------------------------------------------------------------------------
+
+_COMMUNITY_ROW = {
+    "jurisdiction_id": "geo_0100124",
+    "name": "Abbeville",
+    "display_name": "Abbeville",
+    "state_code": "AL",
+    "state": "Alabama",
+    "jurisdiction_category": "municipality",
+    "is_government": True,
+    "website_url": None,
+    "governing_basis": None,
+}
+
+
+def test_community_sitemap_lists_only_eligible_places():
+    sql = seo_detail.SITEMAP_KINDS["community"].base_sql
+    assert "FROM jurisdictions j" in sql and seo_detail.ELIGIBLE_WHERE.strip() in sql
+    urls = seo_detail.chunk_urls("community", [{"id": "geo_0100124", "lastmod": None}])
+    assert urls[0].loc.endswith("/community/geo_0100124")
+    assert seo_detail.parse_detail("/community/geo_0100124") == ("community", "geo_0100124")
+
+
+def test_community_meta_says_a_communityone_page_never_official():
+    m = seo_detail.community_meta(_COMMUNITY_ROW)
+    assert m.title == "A CommunityOne page about Abbeville, Alabama | CommunityOne"
+    assert m.description.startswith("A CommunityOne page about Abbeville, Alabama:")
+    assert m.description.endswith("Not a government website.")
+    assert m.canonical.endswith("/community/geo_0100124")
+    assert m.robots == "index, follow"
+    for text in (m.title, m.description, m.heading):
+        assert "official website" not in text.lower() and "official site" not in text.lower()
+
+
+def test_community_meta_noindex_for_a_place_with_its_own_website_or_a_district():
+    row = {**_COMMUNITY_ROW, "website_url": "https://www.cityofabbeville.example"}
+    assert seo_detail.community_meta(row).robots == "noindex, follow"
+    district = {**_COMMUNITY_ROW, "jurisdiction_category": "special_district"}
+    assert seo_detail.community_meta(district).robots == "noindex, follow"
 
 
 def test_student_event_decision_and_bill_are_noindex():

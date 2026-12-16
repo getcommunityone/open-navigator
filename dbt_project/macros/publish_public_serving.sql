@@ -479,7 +479,7 @@
         'select jurisdiction_finance_id, category, amount, share_pct '
         'from gold.jurisdiction_finance_category',
     'event_meeting_document':
-        'select event_meeting_document_id, event_meeting_id, jurisdiction_id, census_geoid, '
+        'select event_meeting_document_id, event_meeting_id, jurisdiction_id, jurisdiction_type, census_geoid, '
         'state_code, state, document_type, document_url, doc_date, body_name, meeting_title, '
         'case when content ~* \'data cent(er|re)|hyperscale|server farm\' '
         'or event_meeting_document_id in (select event_meeting_document_id from gold.data_center_agenda_item) '

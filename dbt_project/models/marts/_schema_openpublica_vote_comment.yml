@@ -207,6 +207,7 @@ unit_tests:
           - {openpublica_meeting_comment_id: c12, meeting_id: m1, comment_index: 12, speaker_name: 'Rosa Diaz', speaker_role: null, is_official: false, is_person: true, comment_text: 'Raised concerns and asked who will pay for the new water line.'}
           - {openpublica_meeting_comment_id: c13, meeting_id: m1, comment_index: 13, speaker_name: 'Sam Ortiz', speaker_role: null, is_official: false, is_person: true, comment_text: 'Raised concerns about parking downtown.'}
           - {openpublica_meeting_comment_id: c14, meeting_id: m1, comment_index: 14, speaker_name: 'Lee Park', speaker_role: null, is_official: false, is_person: true, comment_text: 'Talked about the library hours.'}
+          - {openpublica_meeting_comment_id: c15, meeting_id: m1, comment_index: 15, speaker_name: 'Kim Reyes', speaker_role: null, is_official: false, is_person: true, comment_text: 'Called for a ceasefire.'}
       - input: source('bronze', 'bronze_openpublica_comment_jev')
         format: sql
         rows: |
@@ -216,6 +217,11 @@ unit_tests:
           union all select 'c12', 'asked_question', 0.9, '{}'::jsonb
           union all select 'c13', 'for', 0.95, '{}'::jsonb
           union all select 'c14', 'asked_question', 0.85, '{}'::jsonb
+          union all select 'c15', 'for', 0.95, '{}'::jsonb
+      # #2887: c3 shares words with a vote in its meeting; c15 has nothing to be for or against
+      - input: ref('int_openpublica_comment__vote_candidate')
+        rows:
+          - {openpublica_meeting_comment_id: c3, openpublica_meeting_vote_id: v41, meeting_id: m1}
       - input: ref('openpublica_meeting_vote')
         rows:
           - {openpublica_meeting_vote_id: v41, meeting_id: m1, item_key: '2026-41'}
@@ -235,3 +241,5 @@ unit_tests:
         - {openpublica_meeting_comment_id: c12, speaker_display: 'Rosa D.', item_key: null, side: asked_question, side_method: jev, openpublica_meeting_vote_id: null, vote_link_method: null}
         - {openpublica_meeting_comment_id: c13, speaker_display: 'Sam O.', item_key: null, side: concerns_only, side_method: rule, openpublica_meeting_vote_id: null, vote_link_method: null}
         - {openpublica_meeting_comment_id: c14, speaker_display: 'Lee P.', item_key: null, side: asked_question, side_method: jev, openpublica_meeting_vote_id: null, vote_link_method: null}
+        # #2887: Jev's "for" on a general comment with no item and no candidate vote takes no side
+        - {openpublica_meeting_comment_id: c15, speaker_display: 'Kim R.', item_key: null, side: no_position, side_method: jev, openpublica_meeting_vote_id: null, vote_link_method: null}

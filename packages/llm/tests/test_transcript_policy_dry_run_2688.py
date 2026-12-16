@@ -71,6 +71,8 @@ def offline(monkeypatch):
     monkeypatch.setattr(mtp, "call_gemini_text", _boom)
     monkeypatch.setattr(mtp, "ensure_valid_gemini_api_key", _boom)
     monkeypatch.setattr(mtp, "_db_events_enabled", lambda _args: False)
+    # The spending budget (#3031) has its own tests; here every call fits.
+    monkeypatch.setattr(mtp, "budget_stop_reason", lambda *_a, **_k: None)
     return calls
 
 

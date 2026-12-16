@@ -19,6 +19,10 @@
     unclear. A comment left unclear takes Jev's reading when its probability is 0.8 or more (side_method jev,
     #2779; no_position and asked_question are Jev answers only); below that it stays unclear. #2991: a rule
     concerns_only comment that Jev reads as asked_question at 0.8 or more becomes asked_question (side_method jev).
+    #2887: every Open Publica comment is from the general public-comment period, so a Jev for / against with nothing
+    to take a side on is a miss (a ceasefire call, a social media complaint read as "for"). A Jev for / against
+    becomes no_position (side_method jev) when the comment names no item (no item_key) and has no word-match vote
+    candidate in its meeting (int_openpublica_comment__vote_candidate). Rule for / against never change.
 
     item_key is the first item / ordinance number, read as in openpublica_meeting_vote; a comment links to the vote on
     the same item_key in the same meeting (vote_link_method item_key); otherwise to the word-match candidate Jev rates
@@ -83,7 +87,11 @@ linked as (
         j.side_p,
         x.openpublica_meeting_vote_id as exact_vote_id,
         jv.vote_id                    as jev_vote_id,
-        jv.p                          as jev_vote_p
+        jv.p                          as jev_vote_p,
+        exists (
+            select 1 from {{ ref('int_openpublica_comment__vote_candidate') }} vc
+            where vc.openpublica_meeting_comment_id = f.openpublica_meeting_comment_id
+        )                             as has_vote_candidate
     from final f
     left join jev j on j.openpublica_meeting_comment_id = f.openpublica_meeting_comment_id
     left join lateral (
@@ -119,6 +127,9 @@ select
     (case
         when l.side = 'concerns_only' and l.side_choice = 'asked_question' and l.side_p >= 0.8 then 'asked_question'
         when l.side <> 'unclear' then l.side
+        -- #2887: general public comment that names no item and has no candidate vote takes no side
+        when l.side_p >= 0.8 and l.side_choice in ('for', 'against')
+             and l.item_key is null and not l.has_vote_candidate then 'no_position'
         when l.side_p >= 0.8 then l.side_choice
         else 'unclear'
     end)::text                                                            as side,
