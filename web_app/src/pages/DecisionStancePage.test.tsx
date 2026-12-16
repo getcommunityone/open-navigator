@@ -38,6 +38,9 @@ describe('stanceTitle', () => {
     )
     expect(stanceTitle([d('a', 5, 1)], 'National')).toBe('More speakers spoke for than against on this decision · National')
     expect(stanceTitle([d('a', 2, 2)], 'National')).toBe('As many speakers spoke for as against this decision · National')
+    expect(stanceTitle([d('a', 2, 2), d('b', 1, 1)], 'National')).toBe(
+      'As many speakers spoke for as against on each of these 2 decisions · National',
+    )
     expect(stanceTitle([d('a', 2, 1), d('b', 1, 2)], 'National')).toBe(
       'Speakers for and against were each ahead on 1 of these 2 decisions · National',
     )
@@ -105,6 +108,18 @@ describe('DecisionStancePage', () => {
     })
     expect(unpublished).toContain('published yet')
     expect(unpublished).not.toContain('data-chart-frame')
+  })
+
+  it('says a page past the end is empty, not that nothing is recorded', () => {
+    const html = render('/decision-stance?page=99', ['decision-stance', '', 'net_support', 99], {
+      available: true,
+      order: 'net_support',
+      total: 300,
+      items: [],
+    })
+    expect(html).toContain('No decisions on this page')
+    expect(html).not.toContain('No public comment recorded')
+    expect(html).not.toContain('of 300')
   })
 
   it('shows loading, not zero, while the request is pending', () => {

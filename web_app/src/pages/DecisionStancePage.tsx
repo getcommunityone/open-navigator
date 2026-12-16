@@ -2,7 +2,7 @@
 // first. Every figure is the API's own count (`GET /api/decision-stance`, from `decision_public_stance`); nothing is
 // estimated. The scope (`?state=`) and the order (`?order=`) live in the URL, so the label, the query and the bars move
 // together and survive a refresh.
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
 import ChartFrame from '../components/chart/ChartFrame'
 import DivergingBars from '../components/matrix/DivergingBars'
@@ -54,9 +54,9 @@ export function stanceTitle(items: DecisionStanceItem[], scope: string): string 
   const on = (k: number) => (n === 1 ? 'this decision' : `${fmt(k)} of these ${fmt(n)} decisions`)
   if (moreAgainst > moreFor) return `More speakers spoke against than for on ${on(moreAgainst)} · ${scope}`
   if (moreFor > moreAgainst) return `More speakers spoke for than against on ${on(moreFor)} · ${scope}`
-  return n === 1
-    ? `As many speakers spoke for as against this decision · ${scope}`
-    : `Speakers for and against were each ahead on ${fmt(moreFor)} of these ${fmt(n)} decisions · ${scope}`
+  if (n === 1) return `As many speakers spoke for as against this decision · ${scope}`
+  if (moreFor === 0) return `As many speakers spoke for as against on each of these ${fmt(n)} decisions · ${scope}`
+  return `Speakers for and against were each ahead on ${fmt(moreFor)} of these ${fmt(n)} decisions · ${scope}`
 }
 
 export function stanceTitleSupport(items: DecisionStanceItem[], total: number): string | null {
@@ -91,6 +91,7 @@ export default function DecisionStancePage() {
         },
         { 'decision_stance.has_state': !!stateCode, 'decision_stance.order': order },
       ),
+    placeholderData: keepPreviousData,
   })
 
   const update = (next: Record<string, string | null>) => {
@@ -104,14 +105,13 @@ export default function DecisionStancePage() {
 
   const items = data?.items ?? []
   const { rows, maxSide } = stanceBars(items)
-  const noComment = items.filter((d) => !d.speakers_total || d.speakers_total <= 0)
   const total = data?.total ?? 0
   const lastPage = Math.max(0, Math.ceil(total / PAGE_SIZE) - 1)
-  // Net support order has the API sort; the bars keep that order on the page.
-  const ordered = order === 'net_support' ? rows : rows.slice().sort((a, b) => {
-    const tot = (id: string) => items.find((d) => d.event_decision_id === id)?.speakers_total ?? 0
-    return tot(b.id) - tot(a.id)
-  })
+  // stanceBars orders by net support; for "Most speakers" keep the API's own order.
+  const rank = new Map(items.map((d, i) => [d.event_decision_id, i]))
+  const ordered = order === 'net_support' ? rows : rows.slice().sort((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0))
+  // A hand-edited ?page= past the end: say so rather than claim nothing is recorded.
+  const pastEnd = items.length === 0 && total > 0
 
   return (
     <div className="space-y-6">
@@ -177,7 +177,14 @@ export default function DecisionStancePage() {
           caption={`Each bar is one decision: speakers against to the left, for to the right. Sorted by ${ORDER_LABEL[order].toLowerCase()}.`}
           legend={STANCE_BAR_LEGEND.map((l) => ({ key: l.key, label: l.label, color: l.color }))}
         >
-          {ordered.length > 0 ? (
+          {pastEnd ? (
+            <p className="text-sm text-gray-700" role="status" data-past-end>
+              No decisions on this page.{' '}
+              <button type="button" className="underline" onClick={() => update({ page: null })}>
+                Go to the first page
+              </button>
+            </p>
+          ) : ordered.length > 0 ? (
             <DivergingBars
               rows={ordered}
               maxSide={maxSide}
@@ -191,19 +198,10 @@ export default function DecisionStancePage() {
               {NO_PUBLIC_COMMENT} for {scope === 'National' ? 'any decision' : scope}.
             </p>
           )}
-          {noComment.length > 0 && (
-            <ul className="mt-3 space-y-1 text-sm text-gray-700">
-              {noComment.map((d) => (
-                <li key={d.event_decision_id}>
-                  {d.headline || 'Decision'}: {NO_PUBLIC_COMMENT}
-                </li>
-              ))}
-            </ul>
-          )}
         </ChartFrame>
       )}
 
-      {data?.available && total > PAGE_SIZE && (
+      {data?.available && total > PAGE_SIZE && !pastEnd && (
         <nav className="flex items-center justify-between text-sm" aria-label="Pages">
           <button type="button" disabled={page <= 0} onClick={() => update({ page: page > 1 ? String(page - 1) : null })}>
             Previous
