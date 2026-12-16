@@ -64,5 +64,18 @@ None.
 ## Test Coverage
 Uniqueness, not-nulls, `n_mentions >= 0`, and a dbt unit test with known answers.
 
+## Second pass: first count finished on the local warehouse, 2026-12-16
+
+| Check | Result |
+|---|---|
+| Rows | 1,684,952, one per curated topic link; 310,872 meetings |
+| Links not counted, stale, or counted the old way | 0, 0, 0 |
+| Links with 0 mentions | 1,123 (a phrase at a piece's edge, or past the positions a tsvector keeps) |
+| Seven highest data center and water fluoridation meetings | within 3 mentions of a plain text search (573 against 573, 541 against 540, 423 against 424) |
+| dbt tests | 9 of 9 pass, the three unit tests included |
+
+A batch of 10,000 also passed the 5 GB temp limit, so the default is now 5,000. No run at 5,000 failed.
+
 ## Verdict
-approve-with-nits. Leave it for the owner's dbt rebuild before merging.
+approve-with-nits. The rebuild the hold was for is done, and the owner asked for the held PRs to be built, compared and
+merged. Nothing serves this table yet.
