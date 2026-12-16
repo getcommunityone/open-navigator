@@ -145,9 +145,14 @@ selectors:
   # ---------------------------------------------------------------------------
   - name: topic_legislation
     description: >
-      topic_legislation_category and topic_legislation_bill, built together (#2693).
+      int_topic_bill_match_hash, int_topic_bill_match, topic_legislation_category, and topic_legislation_bill,
+      built together (#2693, #2698).
     definition:
       union:
+        - method: fqn
+          value: int_topic_bill_match_hash
+        - method: fqn
+          value: int_topic_bill_match
         - method: fqn
           value: topic_legislation_category
         - method: fqn

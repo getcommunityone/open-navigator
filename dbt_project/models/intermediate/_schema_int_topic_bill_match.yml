@@ -1,0 +1,62 @@
+version: 2
+
+# #2698: incremental keyword + scope matching of state bills to curated topics,
+# replacing the full 1.55M-bill regex scan inside topic_legislation_bill.
+
+models:
+  - name: int_topic_bill_match_hash
+    description: >
+      One row per curated topic, fingerprinting keywords and scope rules (curated_topics +
+      topic_legislation_scope) so int_topic_bill_match re-scans only topics whose match definition changed.
+    columns:
+      - name: topic_id
+        data_tests:
+          - unique
+          - not_null
+      - name: topic_query_id
+        data_tests:
+          - not_null
+      - name: topic_match_hash
+        data_tests:
+          - not_null
+
+  - name: int_topic_bill_match
+    description: >
+      Incremental keyword + scope match of state bills (bills + stg_openstates__bill_abstract)
+      against curated_topics and topic_legislation_scope (#2698). Grain: one row per (topic_id, bill_uid).
+      Consumed by topic_legislation_bill, which recomputes category and status in full.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - topic_id
+              - bill_uid
+    columns:
+      - name: topic_id
+        description: "Curated topic id (civicsearch_topic.topic_id)."
+        data_tests:
+          - not_null
+      - name: topic_query_id
+        description: "Curated topic slug (curated_topics.query_id)."
+        data_tests:
+          - not_null
+      - name: bill_uid
+        description: "Bill identifier (bills.bill_uid)."
+        data_tests:
+          - not_null
+      - name: matched_term
+        description: "First keyword from the topic's regex that matched the bill's subjects, title, or abstract."
+        data_tests:
+          - not_null
+      - name: topic_match_hash
+        description: "Fingerprint of the topic's keywords and scope patterns at scan time."
+        data_tests:
+          - not_null
+      - name: bill_updated_at
+        description: "bills.dbt_loaded_at::timestamp when this bill was last scanned."
+        data_tests:
+          - not_null
+      - name: _scanned_at
+        description: "dbt run_started_at timestamp when this row was written."
+        data_tests:
+          - not_null
