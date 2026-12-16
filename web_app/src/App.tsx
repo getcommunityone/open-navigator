@@ -50,6 +50,7 @@ import DataRequestsAdminPage from './pages/DataRequestsAdminPage'
 import Hackathons from './pages/Hackathons'
 import OpenSource from './pages/OpenSource'
 import About from './pages/About'
+import Corrections from './pages/Corrections'
 import AdvocacyTopics from './pages/AdvocacyTopics'
 import FactChecking from './pages/FactChecking'
 import UnifiedSearch from './pages/UnifiedSearch'
@@ -419,6 +420,7 @@ function App() {
         <Route path="hackathons" element={<Hackathons />} />
         <Route path="opensource" element={<OpenSource />} />
         <Route path="about" element={<About />} />
+        <Route path="corrections" element={<Corrections />} />
         <Route path="advocacy-topics" element={<AdvocacyTopics />} />
         <Route path="fact-checking" element={<FactChecking />} />
       </Route>

@@ -99,8 +99,18 @@ button.
 **Decision (cloud worker 2, 2026-12-16):** the button shows on every quote with a comment id, not only Tuscaloosa's.
 Every request is reviewed by hand during the pilot, so a wider door changes nothing on the site by itself.
 
-**Not built yet** (later slices of #1064): the review screen for moderators, the serving marts honouring an approved
-hide or remove within a day, and the public Corrections and removals page.
+### Built so far: the public Corrections and removals page (#1064, third slice)
+
+`/corrections` (`web_app/src/pages/Corrections.tsx`, linked from every page's footer and listed in the sitemap) tells
+anyone shown on the site how to ask: a quoted resident uses **Is this you?** under the quote; an official claims their
+page with the email on their government's website; anything else goes to the contact email or Chat & Contact. It says
+that hide and remove need no proof, that a person reviews every request and nothing changes until it is approved, that
+we keep only what the person writes and they can delete it, and that we never contact them unasked. It names only steps
+the site has today and gives no time for a change to show, because serving an approved hide or remove is not built yet.
+Tests: `Corrections.test.tsx`.
+
+**Not built yet** (later slices of #1064): the review screen for moderators, and the serving marts honouring an approved
+hide or remove within a day (then the page can say how soon a change shows).
 
 ## What an official can do (#1062)
 
