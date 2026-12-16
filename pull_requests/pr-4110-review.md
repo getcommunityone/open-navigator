@@ -40,7 +40,7 @@ Verdict: approve-with-nits.
 
 ## Findings
 ### 🔴 Blocking (Critical)
-None.
+- Fixed here: the Frontend Build failed because `FollowTargetButton.test.tsx` calls `SignInToFollow` as a plain function, which can't call a hook. `SignInToFollow` now takes `providers` as a prop, and its callers (`FollowTargetButton`, `SaveFavoritePlaceButton`) call `useOfferedProviders`. Full `npx vitest run`: 403 files, 3233 passed.
 ### 🟡 Should fix (Important, non-blocking)
 None.
 ### 🔵 Nits / suggestions (Minor)

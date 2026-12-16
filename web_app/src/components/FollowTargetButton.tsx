@@ -74,20 +74,22 @@ export function SignInToFollow({
   login,
   returnTo,
   verb = 'follow',
+  providers = SIGN_IN_PROVIDERS,
 }: {
   who: string
   login: (provider: string, returnTo?: string) => void
   returnTo: string
   /** What signing in lets the reader do: follow (the default) or save a favorite place (#2895). */
   verb?: 'follow' | 'save'
+  /** #4086: the sign-in methods set up on this site, from the caller's `useOfferedProviders` (a plain function stays
+   *  hook-free so it can be rendered on its own). */
+  providers?: readonly { id: string; name: string }[]
 }) {
-  // #4086: only the sign-in methods set up on this site.
-  const offeredProviders = useOfferedProviders(SIGN_IN_PROVIDERS, (p) => p.id)
   return (
     <div role="dialog" aria-label={`Sign in to ${verb}`} className="rounded-lg border border-gray-200 bg-white p-3 shadow-sm">
       <p className="text-sm text-gray-700 mb-2">Sign in to {verb}{who}. You&apos;ll come back to this page.</p>
       <div className="flex flex-wrap gap-2">
-        {offeredProviders.map((p) => (
+        {providers.map((p) => (
           <button
             key={p.id}
             type="button"
@@ -117,6 +119,8 @@ export default function FollowTargetButton({
   following: knownFollowing,
   emailSwitch = true,
 }: FollowTargetButtonProps) {
+  // #4086: only the sign-in methods set up on this site.
+  const offeredProviders = useOfferedProviders(SIGN_IN_PROVIDERS, (p) => p.id)
   const { isAuthenticated, isLoading: authLoading, login } = useAuth()
   const [prompt, setPrompt] = useState(false)
   const [hover, setHover] = useState(false)
@@ -194,7 +198,7 @@ export default function FollowTargetButton({
           That didn&apos;t save. Please try again.
         </p>
       )}
-      {prompt && !isAuthenticated && <SignInToFollow who={who} login={login} returnTo={window.location.href} />}
+      {prompt && !isAuthenticated && <SignInToFollow who={who} login={login} returnTo={window.location.href} providers={offeredProviders} />}
     </div>
   )
 }
