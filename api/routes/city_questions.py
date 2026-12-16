@@ -41,7 +41,10 @@ QuestionKey = Literal["license_count", "license_rules"]
 _JURISDICTION_ID = r"^[a-z0-9][a-z0-9_-]{0,80}_[0-9]{2,12}$"
 
 _EMAIL = re.compile(r"[A-Za-z0-9._%+'-]{1,64}@[A-Za-z0-9.-]{1,255}")
-_PHONE = re.compile(r"(?<![\w/])(?:\+?1[ .-]?)?(?:\(\d{3}\)|\d{3})[ .-]?\d{3}[ .-]\d{4}(?!\d)")
+#: Ten digits with or without separators, or a local 555-0100. Not a date, a year range or digits inside a link.
+_PHONE = re.compile(r"(?<![\w/-])(?:(?:\+?1[ .-]?)?(?:\(\d{3}\)|\d{3})[ .-]?\d{3}[ .-]?\d{4}|\d{3}[.-]\d{4})(?![\w-])")
+#: Replies waiting for one place. More than this adds nothing, and a flood would bury the real ones.
+MAX_WAITING = 5
 
 
 class CityQuestion(BaseModel):
@@ -103,6 +106,11 @@ class ReplyIn(_About):
         v = (v or "").strip()
         if v and not re.match(r"https?://[^\s<>\"]+$", v, re.IGNORECASE):
             raise ValueError("the link must start with http:// or https://")
+        v = v.split("#", 1)[0]
+        if "@" in v or "%40" in v:  # an email address in the link: keep the page, drop the rest
+            v = v.split("?", 1)[0]
+            if "@" in v or "%40" in v:
+                raise ValueError("the link holds an email address")
         return v or None
 
     @field_validator("replied_on")
@@ -129,6 +137,7 @@ _PLACE_SQL = """
     FROM jurisdictions
     WHERE state_code = $1 AND jurisdiction_type IN ('city', 'town', 'municipality')
       AND lower(name) IN (lower($2), lower($2) || ' city', lower($2) || ' town', lower($2) || ' village')
+    ORDER BY (jurisdiction_type = 'city') DESC, jurisdiction_id
     LIMIT 10
 """
 _CAPS_SQL = """
@@ -149,13 +158,13 @@ def one_place(rows: list[Any]) -> Any | None:
     return found[0] if len(found) == 1 else None
 
 
-async def _rows(conn: Any, sql: str, *args: Any) -> list[Any]:
-    """The rows, or none while the relation isn't published here yet."""
+async def _rows(conn: Any, sql: str, *args: Any) -> list[Any] | None:
+    """The rows, or ``None`` while the relation isn't published here yet."""
     try:
         return list(await conn.fetch(sql, *args))
     except (asyncpg.exceptions.UndefinedTableError, asyncpg.exceptions.UndefinedColumnError):
         logger.info("a relation city-questions reads is not published yet")
-        return []
+        return None
 
 
 def build_question(place: str, caps: list[Any]) -> CityQuestion | None:
@@ -200,7 +209,7 @@ def _clean(v: Any) -> str | None:
     return (str(v).strip() or None) if v is not None else None
 
 
-def pick_contact(topic: list[Any], office: list[Any], website_url: Any) -> CityContact:
+def pick_contact(topic: list[Any] | None, office: list[Any] | None, website_url: Any) -> CityContact:
     """The topic's own office where we hold it, else city hall. Both fields come from one source, so it can be cited."""
     for rows in (topic, office):
         if rows and (_clean(rows[0]["email"]) or _clean(rows[0]["phone"])):
@@ -251,6 +260,14 @@ def _record_ask(a: AskedIn) -> None:
 
 def _store_reply(r: ReplyIn) -> None:
     with _open_session() as db:
+        waiting = (
+            db.query(CityQuestionReply.city_question_reply_id)
+            .filter(CityQuestionReply.jurisdiction_id == r.jurisdiction_id, CityQuestionReply.topic_slug == r.topic)
+            .filter(CityQuestionReply.status.in_(("pending", "owner")))
+            .count()
+        )
+        if waiting >= MAX_WAITING:
+            raise HTTPException(status_code=409, detail="We already have replies for this place to check. Thank you.")
         db.add(
             CityQuestionReply(
                 jurisdiction_id=r.jurisdiction_id, topic_slug=r.topic, question_key=r.question_key,
@@ -280,11 +297,14 @@ async def city_question(
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
-                p = one_place(await _rows(conn, _PLACE_SQL, code, city.strip()))
+                p = one_place(await _rows(conn, _PLACE_SQL, code, city.strip()) or [])
                 if p is None:
                     return CityQuestionOut()
                 jid = p["jurisdiction_id"]
-                question = build_question(p["name"], await _rows(conn, _CAPS_SQL, topic, jid))
+                caps = await _rows(conn, _CAPS_SQL, topic, jid)
+                if caps is None:  # we can't tell what we already know about this place, so we don't ask
+                    return CityQuestionOut()
+                question = build_question(p["name"], caps)
                 if question is None:
                     return CityQuestionOut(jurisdiction_id=jid, jurisdiction_name=p["name"])
                 contact = pick_contact(await _rows(conn, _TOPIC_CONTACT_SQL, topic, jid), await _rows(conn, _OFFICE_SQL, jid), p["website_url"])
@@ -311,6 +331,8 @@ async def _save(name: str, about: _About, fn: Any) -> None:
             known = await _known_place(about.jurisdiction_id)
             if known:
                 await run_in_threadpool(fn, about)
+        except HTTPException:
+            raise
         except Exception as exc:  # noqa: BLE001
             span.record_exception(exc)
             # Only the error's type: a database error can quote the reply's text.

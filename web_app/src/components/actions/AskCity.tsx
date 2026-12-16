@@ -33,8 +33,9 @@ export default function AskCity({ topic, stateCode, city }: Props) {
 export function AskCityPanel({ data, topic, stateCode, startOpen = false }: { data: CityQuestionOut; topic: string; stateCode: string; startOpen?: boolean }) {
   const [open, setOpen] = useState(startOpen)
   const [script, setScript] = useState(false)
-  const [copied, setCopied] = useState(false)
+  const [copied, setCopied] = useState<'no' | 'yes' | 'failed'>('no')
   const [replying, setReplying] = useState(false)
+  const [everOpened, setEverOpened] = useState(startOpen)
   const { question, contact, jurisdiction_id: id, jurisdiction_name: name } = data
   if (!question || !id || !name) return null
   const about = { topic, jurisdiction_id: id, question_key: question.key } as AskAbout
@@ -50,7 +51,8 @@ export function AskCityPanel({ data, topic, stateCode, startOpen = false }: { da
     void postAsked(about, method).catch(() => undefined)
   }
   const toggle = () => {
-    if (!open) {
+    if (!open && !everOpened) {
+      setEverOpened(true)
       track('select_content', { topic, state_code: stateCode, content_type: 'action_open', item_id: 'ask_city' })
       countAskStep('opened', step)
     }
@@ -59,10 +61,10 @@ export function AskCityPanel({ data, topic, stateCode, startOpen = false }: { da
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(question.body)
-      setCopied(true)
+      setCopied('yes')
       asked('copy')
     } catch {
-      setCopied(false)
+      setCopied('failed')
     }
   }
 
@@ -80,7 +82,7 @@ export function AskCityPanel({ data, topic, stateCode, startOpen = false }: { da
           </p>
           {data.last_asked_on && (
             <p className="ma-note" data-asked="">
-              Someone opened this question on {shortDay(data.last_asked_on)}. The city may already be answering it, so you may want to wait.
+              Someone opened this question on {shortDay(data.last_asked_on)}. If they sent it, the city may already be working on an answer.
             </p>
           )}
           {data.has_pending_reply && <p className="ma-note">A reader has sent us a reply. We’re checking it.</p>}
@@ -98,7 +100,7 @@ export function AskCityPanel({ data, topic, stateCode, startOpen = false }: { da
             </button>
           )}
           <button type="button" className="ma-opt" onClick={() => void copy()}>
-            {copied ? 'Copied ✓' : 'Copy the question'}
+            {copied === 'yes' ? 'Copied ✓' : 'Copy the question'}
           </button>
           {!mailto && site && (
             <a className="ma-opt" href={site} target="_blank" rel="noopener noreferrer">
@@ -116,7 +118,13 @@ export function AskCityPanel({ data, topic, stateCode, startOpen = false }: { da
               </a>
             </div>
           )}
-          {replying && <ReplyForm about={about} step={step} />}
+          <p className="ma-note" role="status" hidden={copied === 'no'}>
+            {copied === 'yes' ? 'Copied.' : copied === 'failed' ? 'Copying didn’t work. Select the question and copy it.' : ''}
+          </p>
+          {/* Kept mounted once open, so closing it neither loses the text nor lets the same reply be sent twice. */}
+          <div className="ma-script" hidden={!replying}>
+            <ReplyForm about={about} step={step} />
+          </div>
         </div>
       )}
     </div>
@@ -142,7 +150,7 @@ function ReplyForm({ about, step }: { about: AskAbout; step: { topic: string; st
       setState('failed')
     }
   }
-  if (state === 'sent') return <p className="ma-note" role="status">Thank you. We’ll check it before we show it.</p>
+  if (state === 'sent') return <p className="ma-note" role="status">Thank you. We’ll check the number before we show it.</p>
   return (
     <form className="ma-script" onSubmit={(e) => void submit(e)}>
       <p className="ma-note">Paste what the city said. Leave out names; we remove email addresses and phone numbers.</p>

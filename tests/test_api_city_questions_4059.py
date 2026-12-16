@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+import asyncpg
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -162,7 +163,41 @@ def test_an_unknown_place_is_not_stored(site):
         assert db.query(CityQuestionReply).count() == 0
 
 
+def test_unknown_caps_mean_no_question_not_the_wrong_one(site):
+    client, conn, _ = site
+    real = conn.fetch
+
+    async def fetch(sql, *args):
+        if "FROM place_law_area" in sql:
+            raise asyncpg.exceptions.UndefinedColumnError("license_cap")
+        return await real(sql, *args)
+
+    conn.fetch = fetch
+    assert client.get("/api/city-questions", params=ASK).json()["available"] is False
+
+
+def test_a_flood_of_replies_for_one_place_stops(site):
+    client, _, session = site
+    codes = [client.post("/api/city-questions/replies", json={**ABOUT, "reply_text": "It is 87."}).status_code for _ in range(cq.MAX_WAITING + 1)]
+    assert codes == [201] * cq.MAX_WAITING + [409]
+    with session() as db:
+        assert db.query(CityQuestionReply).count() == cq.MAX_WAITING
+
+
+@pytest.mark.parametrize("phone", ["2055551234", "205 5551234", "205.555.1234", "+1 (205) 555-1234", "555-1234"])
+def test_phone_numbers_are_removed_however_written(phone):
+    assert cq.without_contact_details(f"87 issued, call {phone}.") == "87 issued, call [phone removed]."
+
+
+def test_an_email_in_the_link_is_not_kept(site):
+    client, _, session = site
+    for url, code in (("https://x.gov/r?email=a@b.com#me", 201), ("https://x.gov/a%40b.com", 422), ("https://x.gov/code?nodeId=25", 201)):
+        assert client.post("/api/city-questions/replies", json={**ABOUT, "reply_text": "It is 87.", "source_url": url}).status_code == code
+    with session() as db:
+        assert {r.source_url for r in db.query(CityQuestionReply)} == {"https://x.gov/r", "https://x.gov/code?nodeId=25"}
+
+
 def test_numbers_in_a_reply_survive_the_redaction():
-    assert cq.without_contact_details("150 cap, 87 issued on 2026-12-01; see https://x.gov/a/2055550100") == (
-        "150 cap, 87 issued on 2026-12-01; see https://x.gov/a/2055550100"
+    assert cq.without_contact_details("150 cap, 87 issued on 2026-12-01 for 2025-2026; see https://x.gov/a/2055550100") == (
+        "150 cap, 87 issued on 2026-12-01 for 2025-2026; see https://x.gov/a/2055550100"
     )

@@ -40,8 +40,9 @@ backups leave them out, and `public_reader` can't read them.
 | `city_question_ask` | place, topic and question | the date last asked and a count |
 | `city_question_reply` | reply sent in | the reply, its link and date, and `status` |
 
-Neither holds who asked or who replied. Email addresses and phone numbers are taken out of a reply before it is stored.
-Names aren't detected, so the form asks readers to leave them out, and the reply itself is never served.
+Neither has a field for who asked or who replied. Email addresses and phone numbers are taken out of a reply, and email
+addresses out of its link, before it is stored. Names aren't detected, so a pasted name stays in the private text: the form
+asks readers to leave them out, and the reply itself is never served. At most five replies wait for one place at a time.
 
 **A reply is never shown until it is checked.** It starts as `pending`. The page says only that a reply is being checked.
 
