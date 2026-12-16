@@ -78,10 +78,24 @@ PK (`state_code`, `tax_year`, `filing_status`, `bracket_floor`). A state with no
   note says so. The income is used for one calculation and never stored or logged.
 - Tests: `tests/test_api_state_income_tax_353.py`.
 
+**The modal line (2026-12-16).** `MoneyGameModal.tsx` ("estimate" stage) asks the route for the reader's income
+once the income slider has rested for 0.4 seconds (`fetchStateIncomeTax` in `web_app/src/api/localFinance.ts`), and
+`web_app/src/lib/stateIncomeTaxLine.ts` turns the answer into the line:
+
+- With an estimate, "State income tax" joins the bill as its own colour in the donut and the legend, counts in the
+  total, and the share sentence says "going to state and local government". The footnote names the tax year, the
+  filing status, the effective rate and the source.
+- A no-income-tax state shows "State income tax · $0 (none in this state)" in the legend and adds nothing to the total.
+- A 404 (no brackets loaded for the state, which is every state until the table is loaded) hides the line. So does an
+  empty income slider.
+- **Decision (cloud worker 6, 2026-12-16):** the modal asks with `filing_status=single`, and the footnote says
+  "filing single". A filing-status choice would add a control for a figure most readers only glance at; it can come
+  later if readers ask.
+- Tests: `web_app/src/lib/stateIncomeTaxLine.test.ts`, `web_app/src/api/stateIncomeTax.test.ts`.
+
 Still to do for #353:
 
 - Load the sourced table to bronze and model `state_income_tax_bracket` in dbt (ingestion run and dbt rebuild).
-- Add the "State income tax" line to `MoneyGameModal.tsx` ("estimate" stage), hidden on a 404.
 
 ## Still to do (#3470)
 
