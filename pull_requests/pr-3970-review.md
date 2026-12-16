@@ -19,7 +19,11 @@ Incidental mentions used to inflate the number of data center decisions. Both de
 - 0bd2aae and 6d87d29 integrate main
 - Reviewed range `4f0e815..6d87d29`
 
-## CI Status
+## Follow-up review
+
+Backend Tests flagged two stale generated contracts. Regenerating them changed only the description of a qualifying decision in the decision contract and public API product. No keys, columns or types changed. All 179 contracts and their data products passed `python -m models.odcs --check`. The four scans and whitespace check remain clean. Fresh CI is required.
+
+## CI Status at initial review
 | Check | Status at review |
 |---|---|
 | Frontend Build | Pending |
