@@ -59,7 +59,7 @@ turn as (
         t.speaker_meeting_label,
         coalesce(ga.role, {{ mr_turn_role('t.role') }})                         as speaker_role,
         -- the read called them an official: their voice label may be the chair's, so only their own turns follow them
-        (ga.role is distinct from ga.role_read)                                 as role_corrected,
+        coalesce(ga.role_read in ('official', 'staff') and ga.role = 'public', false) as role_corrected,
         nullif(trim(t.speaker_name), '')                                        as heard_name,
         t.turn_text,
         t.loaded_at,
