@@ -229,6 +229,33 @@ def auth_redirect_params(jwt_token: str, user: Any, provider: str) -> dict[str, 
 
 
 # OAuth routes
+class SignInProviders(BaseModel):
+    """The sign-in methods this site can start (#4086): those whose client id and secret are both set here."""
+
+    providers: list[str]
+
+
+# The order the sign-in screens list them in.
+PROVIDER_ORDER = ("google", "facebook", "github", "huggingface")
+
+
+def configured_providers(env: Any = None) -> list[str]:
+    """The providers with both settings non-empty, in ``PROVIDER_ORDER``. Names only: no setting's value leaves here."""
+    env = os.environ if env is None else env
+    out = []
+    for name in PROVIDER_ORDER:
+        config = OAUTH_PROVIDERS[name]
+        if (env.get(config["client_id_env"]) or "").strip() and (env.get(config["client_secret_env"]) or "").strip():
+            out.append(name)
+    return out
+
+
+@router.get("/providers", response_model=SignInProviders)
+def sign_in_providers() -> SignInProviders:
+    """#4086: which sign-in buttons to offer. A provider not set up on this site would only answer 503, so it is left out."""
+    return SignInProviders(providers=configured_providers())
+
+
 @router.get("/login/{provider}")
 async def oauth_login(
     provider: str,

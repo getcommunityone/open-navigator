@@ -12,7 +12,8 @@ import { StarIcon as StarSolid } from '@heroicons/react/24/solid'
 import { StarIcon as StarOutline } from '@heroicons/react/24/outline'
 import { useAuth } from '../contexts/AuthContext'
 import { findFavorite, useFavoritePlaces, type FavoriteTarget } from '../lib/favoritePlaces'
-import { SignInToFollow } from './FollowTargetButton'
+import { SIGN_IN_PROVIDERS, SignInToFollow } from './FollowTargetButton'
+import { useOfferedProviders } from '../hooks/useOfferedProviders'
 
 export interface SaveFavoritePlaceButtonProps {
   /** The place: its jurisdiction id, or the state and city the header shows. Null hides the button. */
@@ -30,6 +31,8 @@ export function saveClickAction(signedIn: boolean, saved: boolean): 'prompt' | '
 }
 
 export default function SaveFavoritePlaceButton({ target, name, compact = false }: SaveFavoritePlaceButtonProps) {
+  // #4086: only the sign-in methods set up on this site.
+  const offeredProviders = useOfferedProviders(SIGN_IN_PROVIDERS, (p) => p.id)
   const { isAuthenticated, isLoading: authLoading, login } = useAuth()
   const fav = useFavoritePlaces(isAuthenticated)
   const [prompt, setPrompt] = useState(false)
@@ -74,7 +77,7 @@ export default function SaveFavoritePlaceButton({ target, name, compact = false 
         </p>
       )}
       {prompt && !isAuthenticated && (
-        <SignInToFollow who={who} login={login} returnTo={window.location.href} verb="save" />
+        <SignInToFollow who={who} login={login} returnTo={window.location.href} verb="save" providers={offeredProviders} />
       )}
     </div>
   )
