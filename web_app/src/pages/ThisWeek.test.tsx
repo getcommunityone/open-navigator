@@ -83,6 +83,7 @@ function render(path: string, id: string, listData: EditionList, editions: Editi
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
+          <Route path="/this-week" element={<ThisWeek />} />
           <Route path="/this-week/:jurisdictionId" element={<ThisWeek />} />
           <Route path="/this-week/:jurisdictionId/:weekStart" element={<ThisWeek />} />
         </Routes>
@@ -229,5 +230,21 @@ describe('This week page (#3514)', () => {
     const html = render(`/this-week/${SHERBORN}/2026-11-30`, SHERBORN, list([e]), [e])
     expect(html).toContain('data-testid="topics-note"')
     expect(html).toContain('The 10 most-discussed of 23 topics that came up.')
+  })
+})
+
+describe('past newsletters (#4130)', () => {
+  it('lists every week, newest first, each linking to its paper', () => {
+    const html = render(`/this-week/${SHERBORN}/archive`, SHERBORN, list([edition(), edition({ week_start: '2026-11-23' })]))
+    expect(html).toContain('Past newsletters · Sherborn, Massachusetts')
+    expect(html.indexOf(`/this-week/${SHERBORN}/2026-11-30`)).toBeGreaterThan(-1)
+    expect(html.indexOf(`/this-week/${SHERBORN}/2026-11-23`)).toBeGreaterThan(html.indexOf(`/this-week/${SHERBORN}/2026-11-30`))
+    expect(html).toContain('tab=following')
+  })
+  it('says so when the place has none, and asks for a place when none is chosen', () => {
+    expect(render(`/this-week/${SHERBORN}/archive`, SHERBORN, list([], { display_name: 'Sherborn, Massachusetts' }))).toContain(
+      'No weekly newsletter for Sherborn, Massachusetts yet.',
+    )
+    expect(render('/this-week?view=archive', SHERBORN, list([]))).toContain('Pick a place to see its past newsletters.')
   })
 })
