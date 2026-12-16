@@ -701,6 +701,7 @@ app.include_router(application_links_routes.admin_router, prefix="/api")
 from api.routes import obituary_partners as obituary_partners_routes
 
 app.include_router(obituary_partners_routes.admin_router, prefix="/api")
+app.include_router(obituary_partners_routes.partner_router, prefix="/api")
 # Jev meeting-kind review / override (#668).
 from api.routes import meeting_kind_reviews as meeting_kind_reviews_routes
 
