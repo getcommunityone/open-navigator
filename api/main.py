@@ -735,6 +735,10 @@ app.include_router(data_requests_routes.router, prefix="/api")
 from api.routes import person_claims as person_claims_routes
 
 app.include_router(person_claims_routes.router, prefix="/api")
+# Place header photo from Wikimedia Commons with its credit (#2327). Router prefix is "/jurisdiction".
+from api.routes import place_photo as place_photo_routes
+
+app.include_router(place_photo_routes.router, prefix="/api")
 
 # Custom Swagger UI with logo.
 # Served at /api/docs (not /docs) so the /docs/ path is free for the Docusaurus
