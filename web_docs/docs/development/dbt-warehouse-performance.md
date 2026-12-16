@@ -186,7 +186,9 @@ Run every `build`, `run`, `seed` and `snapshot` on the local warehouse through t
 including one failed try, although no filing had been loaded since December 9. Both are now incremental:
 
 1. `int_grants__filing` (a small table, rebuilt each run) has one row per tax filing with a hash of its grant lines. Load
-   times can't show what is new, because the loaders reload whole files and every row gets a new one.
+   times can't show what is new, because the loaders reload whole files and every row gets a new one. Its query reads all
+   10.3 million lines in 5.7 minutes on five processes (664,156 filings, local warehouse, 2026-12-16). On one it took 11.5:
+   the two forms had different amount types, and Postgres doesn't split the work after such a union.
 2. `int_grants__line` deletes the lines of filings that are gone, amended or changed, then reads only the latest filings it
    has no lines for. A change to the `patient_assistance_pattern` seed reads every line again.
 3. `grant` writes only the grants that are missing or whose organization match, state or city changed, and keeps its

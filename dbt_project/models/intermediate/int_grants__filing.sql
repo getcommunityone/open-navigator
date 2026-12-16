@@ -2,7 +2,7 @@
     materialized='table',
     indexes=[{'columns': ['filing_key'], 'unique': true}],
     tags=['intermediate', 'money'],
-    pre_hook=["set local work_mem = '128MB'"]
+    pre_hook=["set local work_mem = '128MB'", "set local max_parallel_workers_per_gather = 4"]
 ) }}
 
 /*

@@ -7,6 +7,10 @@
       * grant_id: the surrogate hash over the full line grain (identical lines share it).
       * filing_key: one filing of one grantor, tax year and form. The IRS e-file object id in source_url tells filings
         apart; lines with no object id count as one filing.
+
+    Both legs of the union must have the same column types: the 990 amounts are bigint in staging and the 990-PF ones
+    numeric. With a difference Postgres can't split the work after the union across processes. The text of the number,
+    and so grant_id, is the same either way.
 */
 
 select
@@ -36,7 +40,8 @@ from (
             grantor_ein, grantor_name, tax_year,
             grantee_name, grantee_ein, grantee_city,
             grantee_state_code, grantee_zip, irc_section,
-            cash_grant_amount, noncash_assistance_amount,
+            cash_grant_amount::numeric as cash_grant_amount,
+            noncash_assistance_amount::numeric as noncash_assistance_amount,
             valuation_method, noncash_description, purpose, source_url,
             '990'::text as filing_form, is_same_charity_transfer
         from {{ ref('stg_grants_gt990__schedule_i') }}
