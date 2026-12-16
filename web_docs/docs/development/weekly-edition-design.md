@@ -302,6 +302,30 @@ editions wins, then a city, a town, a county, a school district, the most populo
 The edition models are `full_refresh=false`, so the cleanup reaches stored editions only after the two tables are
 dropped by hand and rebuilt (the local database; production has none yet).
 
+## Serving on Neon (#3515)
+
+`publish_public_serving` serves both tables. In the default `view` mode that costs nothing: the views read gold. In
+`materialize` mode (the self-contained public layer sized for Neon, whose budget is under 500 MB for everything) the
+tables are copied, and the whole archive would not fit. Measured on the local build (2026-12-13):
+
+| Relation | Every week back to 2006 | Last 52 weeks |
+|---|---:|---:|
+| `weekly_edition` | 1,263,790 editions (about 141 MB) | not measured yet |
+| `weekly_edition_item` | 3,270,324 lines (about 1.4 GB) | 682,070 lines |
+
+So materialize mode keeps a window: only editions whose `week_start` is within the last 52 weeks, and only their
+lines (decision, cloud worker 1, 2026-12-15: a bounded window rather than slimming topic passages, because it keeps
+every served edition whole). The var `weekly_edition_serving_weeks` (default 52) changes it. Both tables use the same
+cut-off, so every served line keeps its edition, and the previous and next links, which the API computes from the
+served table, stay inside the window. The full archive stays in gold.
+
+The API needs no change for this: `GET /api/editions` lists only what `public.weekly_edition` holds, and an edition
+outside the window answers 404 "No edition for this place and week", as an unknown week always has; never a 500. The
+standalone tables get their own primary-key indexes and a `(jurisdiction_id, week_start, section, rank_in_section)`
+index for the edition page.
+
+Still to measure on a materialize-mode publish: the window's size in MB for both tables, recorded here and on #3515.
+
 ## Tests
 
 - **dbt:** keys and relationships on all three models; `section`, `edition_kind` and `source_kind` values; every

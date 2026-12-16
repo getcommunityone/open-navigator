@@ -86,7 +86,8 @@ models:
       edition; from the launch week to the last full week, every week does, quiet or not (#3518). A city, town or township, or school district gets a place
       edition; a county gets one county_rollup edition holding its own lines and its places' lines. Counts come
       from int_weekly_edition__source. Append-only: a published edition is never rewritten (full_refresh=false).
-      Served at GET /api/editions.
+      Served at GET /api/editions. In materialize mode (the Neon-sized public layer) only the last 52 weeks are
+      published (var weekly_edition_serving_weeks, #3515); the full archive stays in gold.
     config:
       contract:
         enforced: true
@@ -209,7 +210,8 @@ models:
       One row per line of a weekly edition. Titles and summaries are copied from the source record and every line
       links to it (source_url). In a county roll-up each line names the government it came from
       (from_jurisdiction_id). Append-only like weekly_edition; a meeting or decision that arrives after its week
-      was published goes to the next edition's analysed_since section.
+      was published goes to the next edition's analysed_since section. In materialize mode only the lines of the
+      last 52 weeks' editions are published, the same window as weekly_edition (#3515).
     config:
       contract:
         enforced: true
