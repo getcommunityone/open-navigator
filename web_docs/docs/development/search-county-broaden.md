@@ -1,6 +1,6 @@
 ---
 title: Search county broaden
-description: How Search offers "Include all of &lt;County&gt;" for any city, from the served city-to-county crosswalk (#1181).
+description: How Search offers "Include all of" a city's county, from the served city-to-county crosswalk (#1181).
 sidebar_label: Search county broaden
 ---
 
