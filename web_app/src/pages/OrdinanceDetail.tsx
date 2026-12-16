@@ -1,6 +1,6 @@
 import { Link, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { fetchOrdinance, type OrdinanceDetailResponse } from '../api/ordinances'
+import { fetchOrdinance, type OrdinanceAction, type OrdinanceDetailResponse } from '../api/ordinances'
 
 /** Plain words for the shared status vocabulary. */
 const STATUS_WORDS: Record<string, string> = {
@@ -27,6 +27,29 @@ export function formatDate(iso: string | null): string | null {
   const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])))
   if (Number.isNaN(d.getTime())) return iso
   return d.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' })
+}
+
+/** Plain words for a recorded action. */
+const ACTION_WORDS: Record<string, string> = {
+  introduced: 'Introduced',
+  first_reading: 'First reading',
+  second_reading: 'Second reading',
+  adopted: 'Adopted',
+  failed: 'Failed',
+  postponed: 'Postponed',
+  referred: 'Referred',
+  other: 'Other action',
+}
+
+/** "Adopted, 5 to 0" when a tally is recorded; the action alone otherwise. A missing tally is left out, never 0. */
+export function actionLabel(a: Pick<OrdinanceAction, 'action' | 'yes_count' | 'no_count'>): string {
+  const words = ACTION_WORDS[a.action] ?? a.action.replace(/_/g, ' ')
+  return a.yes_count != null && a.no_count != null ? `${words}, ${a.yes_count} to ${a.no_count}` : words
+}
+
+/** Our own meeting page when the action came from a meeting we analysed. */
+export function actionMeetingHref(a: Pick<OrdinanceAction, 'event_meeting_id'>): string | null {
+  return a.event_meeting_id != null ? `/meetings/${a.event_meeting_id}` : null
 }
 
 function safeUrl(url: string | null): string | null {
@@ -73,7 +96,7 @@ export function OrdinanceDetailView({ state }: { state: OrdinanceViewState }) {
   if (state.kind === 'not_found') {
     return <Message title="Ordinance not found" body="We have no ordinance with that address." />
   }
-  const { ordinance, amendments, available } = state.data
+  const { ordinance, actions, available } = state.data
   if (!available || !ordinance) {
     return <Message title="Ordinance records aren't published yet" body="Check back once they are loaded." />
   }
@@ -90,6 +113,14 @@ export function OrdinanceDetailView({ state }: { state: OrdinanceViewState }) {
           {ordinance.identifier}
           {ordinance.title ? `: ${ordinance.title}` : ''}
         </h1>
+
+        {(ordinance.jurisdiction_name || ordinance.item_subtype === 'ordinance_amendment') && (
+          <p className="mt-1 text-sm text-gray-600">
+            {[ordinance.item_subtype === 'ordinance_amendment' ? 'An amendment to an ordinance' : null, [ordinance.jurisdiction_name, ordinance.state_code].filter(Boolean).join(', ')]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
+        )}
 
         <dl className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
           <div>
@@ -109,7 +140,7 @@ export function OrdinanceDetailView({ state }: { state: OrdinanceViewState }) {
         {sourceHref && (
           <p className="mt-4 text-sm">
             <a href={sourceHref} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">
-              View the source document
+              View the meeting record
             </a>
           </p>
         )}
@@ -118,40 +149,34 @@ export function OrdinanceDetailView({ state }: { state: OrdinanceViewState }) {
           <h2 id="ordinance-text" className="text-lg font-semibold text-gray-900 mb-2">
             Full text
           </h2>
-          {ordinance.full_text ? (
-            <pre className="whitespace-pre-wrap break-words text-sm text-gray-800 bg-gray-50 border border-gray-200 rounded p-4 font-sans leading-relaxed">
-              {ordinance.full_text}
-            </pre>
-          ) : (
-            <p className="text-sm text-gray-600">The text of this ordinance isn't available. See the source document.</p>
-          )}
+          <p className="text-sm text-gray-600">We don't hold the text of this ordinance yet. The meeting record above is where it came up.</p>
         </section>
 
-        <section className="mt-6" aria-labelledby="ordinance-amendments">
-          <h2 id="ordinance-amendments" className="text-lg font-semibold text-gray-900 mb-2">
-            Amendments
+        <section className="mt-6" aria-labelledby="ordinance-actions">
+          <h2 id="ordinance-actions" className="text-lg font-semibold text-gray-900 mb-2">
+            What happened
           </h2>
-          {amendments.length === 0 ? (
-            <p className="text-sm text-gray-600">No amendments on file.</p>
+          {actions.length === 0 ? (
+            <p className="text-sm text-gray-600">No actions on record.</p>
           ) : (
-            <ul className="space-y-3">
-              {amendments.map((a) => {
-                const href = safeUrl(a.source_url)
-                const when = formatDate(a.amended_date)
+            <ol className="space-y-3">
+              {actions.map((a) => {
+                const when = formatDate(a.meeting_date)
+                const href = actionMeetingHref(a)
                 return (
-                  <li key={a.amendment_uid} className="border border-gray-200 rounded p-3 text-sm">
-                    <div className="font-medium text-gray-900">{a.identifier ?? 'Amendment'}</div>
+                  <li key={a.local_legislation_action_id} className="border border-gray-200 rounded p-3 text-sm">
+                    <div className="font-medium text-gray-900">{actionLabel(a)}</div>
                     {when && <div className="text-gray-500">{when}</div>}
-                    {a.description && <p className="mt-1 text-gray-800">{a.description}</p>}
+                    {a.action_text && <p className="mt-1 text-gray-800">“{a.action_text}”</p>}
                     {href && (
-                      <a href={href} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">
-                        Source for this amendment
-                      </a>
+                      <Link to={href} className="text-blue-600 hover:underline">
+                        Open the meeting
+                      </Link>
                     )}
                   </li>
                 )
               })}
-            </ul>
+            </ol>
           )}
         </section>
 
@@ -167,6 +192,7 @@ export function OrdinanceDetailView({ state }: { state: OrdinanceViewState }) {
 
 export default function OrdinanceDetail() {
   const { ordinanceUid = '' } = useParams<{ ordinanceUid: string }>()
+  // The route keeps its :ordinanceUid name; the value is now the item's local_legislation_id (#237).
   const q = useQuery({
     queryKey: ['ordinance', ordinanceUid],
     queryFn: () => fetchOrdinance(ordinanceUid),

@@ -57,31 +57,45 @@ dbt can't run in CI here, so the models were built against a throwaway Postgres 
 
 ## Detail API (CORE-1.1.3)
 
-`GET /api/ordinances/{ordinance_uid}` (`api/routes/ordinances.py`, 2026-12-16) serves one ordinance:
+**2026-12-16, moved to `local_legislation` (#237, owner decision).** The one legislative item model (#2829,
+[legislative-item-model.md](legislative-item-model.md)) replaces `ordinances` and `ordinance_amendments`, which were
+never filled. They are not published, and the detail API and page read `local_legislation` instead.
 
-- **`ordinance`:** identifier, title, `status` (the vocabulary above, or `null`), `status_raw`, `full_text`,
-  `source_url`, and `introduced_date` and `final_action_date` as ISO dates.
-- **`amendments`:** each with its own `source_url`, oldest first; an undated amendment comes last.
+`GET /api/ordinances/{local_legislation_id}` (`api/routes/ordinances.py`) serves one item whose `item_type` is
+`ordinance` (an amendment is an ordinance with `item_subtype = ordinance_amendment`). A resolution or an unknown id is a
+404.
 
-Blank text or titles come back `null`, never as an empty string. While `ordinances` isn't in the `public` schema the
-route answers 200 with `available: false` and `ordinance: null`. An unknown uid is a 404 and a database error is a 503.
-Tests: `tests/test_api_ordinance_detail_237.py`.
+- **`ordinance`:** `local_legislation_id`, `item_subtype`, `jurisdiction_id`, `jurisdiction_name`, `state_code`,
+  `identifier`, `title`, `status` (the shared list: introduced, pending, passed, enacted, failed, vetoed, or `null` when
+  the actions don't say), `status_raw` (the source's own words), `source_url` (the meeting record; only `http(s)`), and
+  `introduced_date` and `final_action_date` as ISO dates.
+- **`actions`:** from `local_legislation_action`, oldest first: `meeting_date`, `action` (introduced, first_reading,
+  second_reading, adopted, failed, postponed, referred, other), `yes_count` and `no_count` when recorded, `action_text`,
+  `source`, and the meeting it came from (`meeting_id` for Open Publica, `event_meeting_id` for our own meetings).
+- **No full text.** The model holds none, so none is served.
 
-Still to come: adding both marts to `publish_public_serving` (a dbt change).
+Blank text comes back `null`, never an empty string. While `local_legislation` isn't in `public` the route answers 200
+with `available: false`. A database error is a 503. Tests: `tests/test_api_ordinance_detail_237.py`.
 
 ## Detail page (CORE-1.1.3)
 
-`/ordinances/:ordinanceUid` (`web_app/src/pages/OrdinanceDetail.tsx`, client `web_app/src/api/ordinances.ts`) shows one
-ordinance:
+`/ordinances/:ordinanceUid` (`web_app/src/pages/OrdinanceDetail.tsx`, client `web_app/src/api/ordinances.ts`). The
+parameter keeps its name; its value is now the `local_legislation_id`.
 
-- **Heading:** identifier and title. **Status** in plain words (introduced, pending, passed, enacted, failed, vetoed).
-  When `status` is null the page shows `status_raw` labelled as the source's wording, never a guess.
-- **Body:** introduced and final-action dates, the full text (preformatted), a link to the source document, and the
-  amendments list, each with its own source link.
+- **Heading:** identifier and title, then the government ("An amendment to an ordinance · Testville, AL" for an
+  amendment). **Status** in plain words; when it is null the page shows `status_raw` labelled as the source's wording,
+  never a guess.
+- **Body:** introduced and final-action dates; a link to the meeting record; "We don't hold the text of this ordinance
+  yet"; and **What happened**, each action in plain words with its tally only where one was recorded ("Adopted, 5 to
+  0"), the date, the source's words quoted, and **Open the meeting** for one of our analysed meetings.
 - **States:** loading; `available: false` shows "Ordinance records aren't published yet"; a 404 shows "Ordinance not
-  found"; any other error shows a plain error line. A missing date or text reads "Not reported" or "isn't available".
+  found"; any other error shows a plain error line.
 
 Tests: `web_app/src/pages/OrdinanceDetail.test.tsx`.
+
+**Still to do (#237):** remove `ordinances`, `ordinance_amendments`, their staging models, bronze sources and the
+`ordinance_status_map` seed (a dbt delete, held for the owner's merge); amendments listed under the ordinance they
+amend once `local_legislation` carries that link; the ordinance text, once a source gives it.
 
 ## When to revisit
 

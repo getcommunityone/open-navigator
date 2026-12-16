@@ -14,27 +14,42 @@ const UID = 'a'.repeat(32)
 const base: OrdinanceDetailResponse = {
   available: true,
   ordinance: {
-    ordinance_uid: UID,
+    local_legislation_id: UID,
+    item_subtype: 'ordinance',
     jurisdiction_id: 'test_place_al',
-    platform_code: 'test',
+    jurisdiction_name: 'Testville',
+    state_code: 'ZZ',
     identifier: 'Ord. T-1',
     title: 'Test title',
     status: 'enacted',
     status_raw: 'Adopted',
-    full_text: 'Section 1.\nTest body line.',
-    source_url: 'https://example.test/ord/t-1',
+    source_url: 'https://example.test/meeting/1',
     introduced_date: '2026-01-05',
     final_action_date: '2026-02-09',
   },
-  amendments: [
+  actions: [
     {
-      amendment_uid: 'am1',
-      identifier: 'Amend. 1',
-      description: 'Changes section 1.',
-      amended_date: '2026-03-02',
-      source_url: 'https://example.test/amend/1',
+      local_legislation_action_id: 'a1',
+      meeting_date: '2026-01-05',
+      action: 'first_reading',
+      yes_count: null,
+      no_count: null,
+      action_text: 'First reading of Ord. T-1',
+      source: 'openpublica',
+      meeting_id: 'op-1',
+      event_meeting_id: null,
     },
-    { amendment_uid: 'am2', identifier: null, description: null, amended_date: null, source_url: 'https://example.test/amend/2' },
+    {
+      local_legislation_action_id: 'a2',
+      meeting_date: '2026-02-09',
+      action: 'adopted',
+      yes_count: 5,
+      no_count: 0,
+      action_text: null,
+      source: 'event_bill',
+      meeting_id: null,
+      event_meeting_id: 77,
+    },
   ],
 }
 
@@ -55,27 +70,37 @@ function render(seed: OrdinanceDetailResponse | null) {
 describe('Ordinance detail page (#237)', () => {
   beforeEach(() => mockedGet.mockReset())
 
-  it('shows a full ordinance with its text, dates, source and amendments', () => {
+  it('shows the ordinance, its place, dates, meeting record and what happened', () => {
     const html = render(base)
     expect(html).toContain('Ord. T-1: Test title')
+    expect(html).toContain('Testville, ZZ')
     expect(html).toContain('Enacted')
     expect(html).toContain('January 5, 2026')
     expect(html).toContain('February 9, 2026')
-    expect(html).toContain('Test body line.')
-    expect(html).toContain('href="https://example.test/ord/t-1"')
-    expect(html).toContain('href="https://example.test/amend/1"')
-    expect(html).toContain('href="https://example.test/amend/2"')
-    expect(html).toContain('Changes section 1.')
+    expect(html).toContain('href="https://example.test/meeting/1"')
+    expect(html).toContain('First reading')
+    expect(html).toContain('First reading of Ord. T-1')
+    // A tally shows only where it was recorded; a missing one is never shown as 0.
+    expect(html).toContain('Adopted, 5 to 0')
+    expect(html).not.toContain('First reading, ')
+    expect(html).toContain('href="/meetings/77"')
+    // The model holds no text: the page says so instead of showing an empty ordinance.
+    expect(html).toContain('We don&#x27;t hold the text of this ordinance yet')
   })
 
-  it("shows the source's own wording, labelled, when status is null", () => {
-    const html = render({ ...base, ordinance: { ...base.ordinance!, status: null, status_raw: 'Adopted' }, amendments: [] })
-    expect(html).toContain("Adopted (the source&#x27;s wording)")
-    expect(html).toContain('No amendments on file.')
+  it("shows the source's own wording, labelled, when status is null, and says when no action is on record", () => {
+    const html = render({ ...base, ordinance: { ...base.ordinance!, status: null, status_raw: 'Tabled' }, actions: [] })
+    expect(html).toContain("Tabled (the source&#x27;s wording)")
+    expect(html).toContain('No actions on record.')
+  })
+
+  it('names an amendment as one', () => {
+    const html = render({ ...base, ordinance: { ...base.ordinance!, item_subtype: 'ordinance_amendment' } })
+    expect(html).toContain('An amendment to an ordinance · Testville, ZZ')
   })
 
   it('says records are not published yet when available is false', () => {
-    const html = render({ available: false, ordinance: null, amendments: [] })
+    const html = render({ available: false, ordinance: null, actions: [] })
     expect(html).toContain("Ordinance records aren&#x27;t published yet")
   })
 

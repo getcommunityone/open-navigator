@@ -1,50 +1,60 @@
 /**
- * API client for GET /api/ordinances/{ordinance_uid} (CORE-1.1.3, #237).
+ * API client for GET /api/ordinances/{local_legislation_id} (CORE-1.1.3, #237).
  *
- * `available: false` (200) means the ordinance marts aren't published yet;
- * an unknown uid is a 404 (returned here as null); anything else throws.
+ * Reads the one legislative item model (`local_legislation`, #2829), which replaced the old ordinance marts (owner,
+ * 2026-12-16). `available: false` (200) means it isn't published yet; an unknown id is a 404 (returned here as null);
+ * anything else throws.
  */
 
 import api from '../lib/api'
 
-/** The shared status vocabulary; null when the source's wording can't be mapped. */
+/** The shared status list; null when the actions don't say. */
 export type OrdinanceStatus = 'introduced' | 'pending' | 'passed' | 'enacted' | 'failed' | 'vetoed'
 
 export interface Ordinance {
-  ordinance_uid: string
-  jurisdiction_id: string
-  platform_code: string
+  local_legislation_id: string
+  /** `ordinance`, `ordinance_amendment` or `rezoning`. */
+  item_subtype: string | null
+  jurisdiction_id: string | null
+  jurisdiction_name: string | null
+  state_code: string | null
   identifier: string
   title: string | null
   status: string | null
   status_raw: string | null
-  full_text: string | null
-  source_url: string
+  source_url: string | null
   /** ISO date (YYYY-MM-DD). */
   introduced_date: string | null
   /** ISO date (YYYY-MM-DD). */
   final_action_date: string | null
 }
 
-export interface OrdinanceAmendment {
-  amendment_uid: string
-  identifier: string | null
-  description: string | null
+/** One recorded action on the ordinance, from the meeting it came up at. */
+export interface OrdinanceAction {
+  local_legislation_action_id: string
   /** ISO date (YYYY-MM-DD). */
-  amended_date: string | null
-  source_url: string
+  meeting_date: string | null
+  /** introduced, first_reading, second_reading, adopted, failed, postponed, referred or other. */
+  action: string
+  yes_count: number | null
+  no_count: number | null
+  action_text: string | null
+  /** `openpublica` or `event_bill`. */
+  source: string
+  meeting_id: string | null
+  event_meeting_id: number | null
 }
 
 export interface OrdinanceDetailResponse {
   available: boolean
   ordinance: Ordinance | null
-  amendments: OrdinanceAmendment[]
+  actions: OrdinanceAction[]
 }
 
-/** One ordinance with its amendments, or null when the uid is unknown (404). */
-export async function fetchOrdinance(ordinanceUid: string): Promise<OrdinanceDetailResponse | null> {
+/** One ordinance with its actions, or null when the id is unknown (404). */
+export async function fetchOrdinance(id: string): Promise<OrdinanceDetailResponse | null> {
   try {
-    const res = await api.get<OrdinanceDetailResponse>(`/ordinances/${encodeURIComponent(ordinanceUid)}`)
+    const res = await api.get<OrdinanceDetailResponse>(`/ordinances/${encodeURIComponent(id)}`)
     return res.data
   } catch (err) {
     if ((err as { response?: { status?: number } })?.response?.status === 404) return null
