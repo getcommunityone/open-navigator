@@ -18,6 +18,7 @@ import {
   type DrillJobClaim,
   type DrillSite,
   type DrillProject,
+  type DrillPassage,
 } from '../../api/storyDrill'
 import { internalMeetingUrl, meetingPageHref } from '../../lib/meetingHref'
 import { hasQuoteText, highlightSnippet } from '../../lib/highlight'
@@ -206,6 +207,27 @@ function DisagreementRow({ m }: { m: DrillDisagreementMeeting }) {
   )
 }
 
+/** #1292: a quoted meeting passage: its verbatim words (matched words marked), the meeting and a link to the moment. */
+function PassageRow({ m }: { m: DrillPassage }) {
+  const href = internalMeetingUrl(m.jump_url) ?? internalMeetingUrl(m.video_url)
+  return (
+    <li className="kpi-drill-row">
+      <p className="kpi-drill-title">{m.meeting_title ?? (place(m.jurisdiction_name, m.state_code) || 'Meeting')}</p>
+      {hasQuoteText(m.evidence) && <blockquote className="kpi-drill-quote">“{highlightSnippet(m.evidence)}”</blockquote>}
+      <p className="kpi-drill-meta">
+        {place(m.jurisdiction_name, m.state_code)}
+        {m.meeting_date ? ` · ${m.meeting_date}` : ''}
+        {href && (
+          <>
+            {' · '}
+            <Link to={href}>Open this passage</Link>
+          </>
+        )}
+      </p>
+    </li>
+  )
+}
+
 /** #1292: an agenda that names a data center, with its verbatim excerpt (matched words marked) and the document. */
 function AgendaRow({ a }: { a: DrillAgendaItem }) {
   return (
@@ -323,6 +345,7 @@ function rowsOf(pages: DrillPage[]): ReactNode[] {
     if (p.kind === 'claims') return p.items.map((c) => <ClaimRow key={c.job_claim_id} c={c} />)
     if (p.kind === 'sites') return p.items.map((s) => <SiteRow key={s.data_center_site_id} s={s} />)
     if (p.kind === 'projects') return p.items.map((x) => <ProjectRow key={x.project_id} p={x} />)
+    if (p.kind === 'passages') return p.items.map((m) => <PassageRow key={m.data_center_meeting_mention_id} m={m} />)
     return p.items.map((c) => <CommentRow key={c.data_center_comment_id} c={c} />)
   })
 }
@@ -347,6 +370,7 @@ export function drillSummary(d: DrillKind, first: DrillPage | undefined, scopeLa
 }
 
 const RECORD_NOUN = {
+  passages: ['meeting passage', 'meeting passages'],
   agendas: ['agenda', 'agendas'],
   claims: ['jobs claim', 'jobs claims'],
   sites: ['site', 'sites'],
