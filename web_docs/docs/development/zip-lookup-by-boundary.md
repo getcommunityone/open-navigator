@@ -39,6 +39,6 @@ sliver of a neighbouring town doesn't clutter it, unless that would leave fewer 
   `population integer`; PK (`zcta`, `jurisdiction_id`)) from Census 2020 block populations and the place, county and
   school district boundaries. Special districts count once their boundaries load (#2928).
 - The route `GET /api/lookup/zip/{zip}` that reads it and calls `resolve_zip`.
-- `AddressLookup` asking the question, and the plain link "Special districts in <County> (N)" when no district
+- `AddressLookup` asking the question, and the plain link "Special districts in &lt;County&gt; (N)" when no district
   boundaries exist.
 - Privacy: the ZIP is used, never stored or logged with an identity.
