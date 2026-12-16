@@ -4749,3 +4749,11 @@ Listed in the [state grants, budgets and ACFR inventory](../development/state-gr
 - **California State Controller, By The Numbers**: https://bythenumbers.sco.ca.gov/ . State open data terms. Recommended. Date reviewed: 27 Nov 2026.
 - **New York Office of the State Comptroller local government data**: https://data.ny.gov/ . Open Data terms. Recommended. Date reviewed: 27 Nov 2026.
 - **MSRB EMMA**: https://emma.msrb.org/ . Terms restrict automated collection; link out only, never ingested.
+
+### Wikimedia Commons place photos (#2327)
+
+- **Wikimedia Commons**: https://commons.wikimedia.org/ , file details from the API https://commons.wikimedia.org/w/api.php
+  (`prop=imageinfo`, `extmetadata`). Each file has its own free licence or public domain status. CC BY and CC BY-SA
+  files need the author, the licence and a link, so every place photo shows a credit line linking to its Commons page
+  ("[author] · [licence] · via Wikimedia Commons"). The files are chosen through Wikidata (P948 page banner, then P18
+  image), and Wikidata itself is CC0. Loader: `python -m ingestion.wikidata.place_images`. Date reviewed: 15 Dec 2026.
