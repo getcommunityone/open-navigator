@@ -32,12 +32,43 @@ terms-of-service risk of downloading public government meeting recordings from Y
   (the Google Drive folder, the bronze tracking columns, `data/cache/youtube_audio`) keyed by `video_id`
   and skips it. A file held only locally is uploaded, not downloaded again.
 
+## Widened to every government meeting (December 9, 2026)
+
+The owner widened the exception on December 9, 2026, logged in
+[#2970](https://github.com/getcommunityone/open-navigator/issues/2970). The owner's words: **"we need to log a high
+priority task to download all video youtube and other in opus audio format not high quality and store in azure and do
+proper diarization - that is key to unlocking value"**. The original text above is kept as the record of the first
+decision.
+
+- **Scope:** every government meeting recording, not only the 2026 data-center meetings. In the downloader that is
+  `--scope all-meetings --year <year>`: every video in `bronze.bronze_event_youtube` on a channel tied to a
+  jurisdiction and dated in the year, minus the rows `public.meeting_video_kind` marks as not a public meeting. The
+  data-center scope stays as it was.
+- **Where the audio goes:** Azure Blob Storage, not Google Drive. The account is `stopennavprodeus001` and the
+  container is `meeting-audio`, under `<state>/<jurisdiction>/` (owner, 2026-12-14, #3570, #3633;
+  `hosting.azure.blob_store`). Google Drive (`--storage gdrive`) is still there for the older runs.
+- **Quality:** mono Opus at 16 to 24 kbps, which is low quality but enough for speech. `all-meetings` defaults to
+  24 kbps, about 11 MB an hour. About 300,000 hours of YouTube meetings come to roughly 3.3 TB. The data-center scope
+  keeps 64 kbps unless `--opus-bitrate` says otherwise. Every re-encode is mono.
+- **Everything under "Limits every run keeps" still applies.** That means one download at a time, slowly, backing off
+  and then stopping on a 403, a 429 or a bot check, no rotating proxies, and public government meetings only. It also
+  means the rule against downloading twice.
+- **Still to come on #2970:**
+  - government portals first, then YouTube, then the Open Publica video link
+    ([#1256](https://github.com/getcommunityone/open-navigator/issues/1256));
+  - the Open Publica scope;
+  - diarization on the stored audio
+    ([#1251](https://github.com/getcommunityone/open-navigator/issues/1251)), with each GPU run approved by the
+    owner in session;
+  - the cost written down before any paid step.
+
 ## The conflict with AGENTS.md
 
 AGENTS.md, "Privacy and data ethics", says to honour a site's terms and to cite or link where the terms
 forbid automated collection. YouTube's terms forbid downloading. The repo's downloader also uses a
 cookies file and yt-dlp's EJS challenge solver so YouTube lists formats at all. This page records the
-owner's exception for this scope. It does not widen the rule anywhere else.
+owner's exception for this scope, widened on December 9, 2026 to every government meeting recording (above). It
+does not widen the rule anywhere else.
 
 ## Limits every run keeps
 
@@ -52,7 +83,8 @@ owner's exception for this scope. It does not widen the rule anywhere else.
   this replaces the earlier limit of "the existing cookies file only, no new cookies".
   yt-dlp sends its default browser-style headers; the EJS solver is fetched from GitHub at run time. YouTube is reached only through the VPN guard
   ([#488](https://github.com/getcommunityone/open-navigator/issues/488)).
-- **Audio only,** re-encoded to 64 kbps Opus (about 28 MB per hour).
+- **Audio only,** re-encoded to mono Opus: 64 kbps (about 28 MB an hour) for data centers, 24 kbps (about 11 MB an
+  hour) for all meetings.
 - **Public government meetings only.**
 
 ## Preferred source

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { PUBLIC_ROUTES, routeMeta, sitemapRoutes, stateName, storyPageTitle } from './routeMeta'
+import { cityLabel, PUBLIC_ROUTES, routeMeta, sitemapRoutes, stateName, storyPageTitle } from './routeMeta'
 import { serverRenderedFor } from '../components/RouteMetaSync'
 import { documentTitle, DEFAULT_DOCUMENT_TITLE } from './useDocumentTitle'
 
@@ -129,5 +129,18 @@ describe('routeMeta (#1430)', () => {
   it('story titles match the shared helper', () => {
     expect(documentTitle(storyPageTitle('pickleball'))).toBe('Pickleball — Data story | CommunityOne')
     expect(PUBLIC_ROUTES.every((r) => r.path.startsWith('/'))).toBe(true)
+  })
+
+  it('a city-scoped story names the city in a real state, keeps the state canonical and is not indexed (#1939)', () => {
+    const m = routeMeta('/stories/guns/alabama', '?city=Tuscaloosa&screen=overview')
+    expect(m.title).toBe('Gun control in Tuscaloosa, Alabama — Data story | CommunityOne')
+    expect(m.description).toMatch(/^Tuscaloosa, Alabama: /)
+    expect(m.canonical).toBe(`${BASE}/stories/guns/alabama`)
+    expect(m.robots).toBe('noindex, follow')
+    // No state, or a value that isn't shaped like a place name: the city is not named.
+    expect(routeMeta('/stories/guns', '?city=Tuscaloosa').title).toBe('Gun control — Data story | CommunityOne')
+    expect(routeMeta('/stories/guns/alabama', '?city=<b>x</b>').title).toBe('Gun control in Alabama — Data story | CommunityOne')
+    expect(cityLabel("  Coeur  d'Alene ", 'ID')).toBe("Coeur d'Alene, Idaho")
+    expect(cityLabel('Tuscaloosa', 'ZZ')).toBeNull()
   })
 })
