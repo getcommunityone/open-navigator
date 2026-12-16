@@ -51,7 +51,12 @@ Tests: `packages/ingestion/tests/test_county_context_loaders_1260.py`.
 
 - `stg_mit__county_president`: one row per year, county FIPS, candidate and party. `year` is an integer. Where a county
   and candidate have a `TOTAL` row it is used; otherwise the vote modes are summed. Rows without a 5-digit county FIPS
-  are dropped. `party_group` is `DEMOCRAT`, `REPUBLICAN` or `OTHER`.
+  are dropped, and so are summary rows with no party (`TOTAL VOTES CAST`, `UNDERVOTES`), which would count votes twice.
+  `party_group` is `DEMOCRAT`, `REPUBLICAN` or `OTHER`. Three kinds of codes are put right (checked in version 20):
+  - **Alaska** reports by state house district, and three district codes are also borough codes (02020 is District 20 and
+    Anchorage). Every district row is dropped, so Alaska has no county results.
+  - **Kansas City, Missouri** is reported apart from the rest of Jackson County, so its votes are added to Jackson County.
+  - **Oglala Lakota County, South Dakota** gets its current code, 46102 (the file has 46113).
 - `stg_usda__rucc`: one row per county FIPS, `rucc_2023` as an integer, and `rural_urban`: `urban` for codes 1 to 3
   (metro) and `rural` for 4 to 9 (nonmetro).
 - `county_political_context`: one row per county FIPS that matches a county in `jurisdictions`. Its primary key is
@@ -66,6 +71,7 @@ Tests: `packages/ingestion/tests/test_county_context_loaders_1260.py`.
 
 ## Still to build
 
-- Download both files and run the loaders on the warehouse machine, then rebuild these three models.
+- Connecticut's results are by its eight old counties, and `jurisdictions` holds its nine planning regions, so
+  Connecticut has no results here until the two are matched.
 - Carry `county_fips` onto data center comments (or a bridge) and declare the foreign key, then count the red vs blue
   and rural vs urban splits.

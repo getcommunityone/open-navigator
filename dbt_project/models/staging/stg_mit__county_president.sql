@@ -6,15 +6,29 @@
     Types pinned here: year integer, county_fips 5-digit text, votes bigint. Some states report by vote mode (ELECTION
     DAY, EARLY, ABSENTEE, PROVISIONAL) instead of TOTAL. Where a county and candidate have a TOTAL row it is used as
     is; otherwise the modes are summed. Rows with no county FIPS (statewide write-ins, overseas) are dropped, never
-    guessed. party_group is DEMOCRAT, REPUBLICAN or OTHER, from the source's party column.
+    guessed. Summary rows (TOTAL VOTES CAST in TX, WI, WV and SC; UNDERVOTES in VT and WY) have no party and are not a
+    candidate's votes, so they are dropped too: counting them would double those counties. party_group is DEMOCRAT,
+    REPUBLICAN or OTHER, from the source's party column.
+
+    COUNTY CODES THAT AREN'T COUNTIES (checked in version 20):
+      * Alaska reports by state house district, coded 02001 to 02040. Three of those codes are also real boroughs
+        (02020 is District 20 and Anchorage), so every "DISTRICT nn" row is dropped. Alaska has no county results;
+      * Kansas City, Missouri (36000) is reported apart from the rest of Jackson County. The city's election board covers
+        only its Jackson County part, so its votes are added to Jackson County (29095);
+      * Oglala Lakota County, South Dakota still has its code from before 2015 (46113); it is 46102 now.
 */
 
 with source as (
     select
         year::integer                                  as year,
         upper(nullif(trim(state_po), ''))::text        as state_code,
-        nullif(trim(county_name), '')::text            as county_name,
-        nullif(trim(county_fips), '')::text            as county_fips,
+        (case when trim(county_fips) = '36000' and trim(state_po) = 'MO' then 'JACKSON'
+              else nullif(trim(county_name), '') end)::text as county_name,
+        (case
+            when trim(county_fips) = '36000' and trim(state_po) = 'MO' then '29095'
+            when trim(county_fips) = '46113' then '46102'
+            else nullif(trim(county_fips), '')
+        end)::text                                     as county_fips,
         nullif(trim(candidate), '')::text              as candidate,
         upper(nullif(trim(party), ''))::text           as party,
         upper(coalesce(nullif(trim(mode), ''), 'TOTAL'))::text as mode,
@@ -23,6 +37,8 @@ with source as (
     from {{ source('bronze', 'bronze_mit_county_president') }}
     where upper(coalesce(office, 'US PRESIDENT')) = 'US PRESIDENT'
       and county_fips ~ '^[0-9]{5}$'
+      and nullif(trim(party), '') is not null
+      and not (trim(state_po) = 'AK' and county_name ~* '^\s*district\M')
 ),
 
 has_total as (

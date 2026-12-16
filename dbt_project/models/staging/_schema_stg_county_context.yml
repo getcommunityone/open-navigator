@@ -47,3 +47,31 @@ models:
         tests:
           - accepted_values:
               values: ['urban', 'rural']
+
+unit_tests:
+  - name: stg_mit_county_president_counts_each_vote_once
+    description: >
+      #1260: a TOTAL row is used instead of its modes (Testshire), modes are summed where there is no TOTAL (Modeland), a
+      blank mode is a total, and a summary row with no party (TOTAL VOTES CAST) is not a candidate's votes. An Alaska house
+      district is dropped, Kansas City joins Jackson County, and Oglala Lakota gets its current code.
+    model: stg_mit__county_president
+    given:
+      - input: source('bronze', 'bronze_mit_county_president')
+        rows:
+          - {year: 2024, state_po: TX, county_name: TESTSHIRE, county_fips: "48001", office: US PRESIDENT, candidate: A, party: DEMOCRAT, mode: TOTAL, candidatevotes: 10}
+          - {year: 2024, state_po: TX, county_name: TESTSHIRE, county_fips: "48001", office: US PRESIDENT, candidate: A, party: DEMOCRAT, mode: EARLY VOTING, candidatevotes: 6}
+          - {year: 2024, state_po: TX, county_name: TESTSHIRE, county_fips: "48001", office: US PRESIDENT, candidate: B, party: REPUBLICAN, mode: null, candidatevotes: 12}
+          - {year: 2024, state_po: TX, county_name: TESTSHIRE, county_fips: "48001", office: US PRESIDENT, candidate: TOTAL VOTES CAST, party: null, mode: null, candidatevotes: 22}
+          - {year: 2024, state_po: TX, county_name: MODELAND, county_fips: "48003", office: US PRESIDENT, candidate: A, party: DEMOCRAT, mode: ELECTION DAY, candidatevotes: 3}
+          - {year: 2024, state_po: TX, county_name: MODELAND, county_fips: "48003", office: US PRESIDENT, candidate: A, party: DEMOCRAT, mode: ABSENTEE, candidatevotes: 4}
+          - {year: 2024, state_po: AK, county_name: DISTRICT 20, county_fips: "02020", office: US PRESIDENT, candidate: A, party: DEMOCRAT, mode: TOTAL, candidatevotes: 9}
+          - {year: 2024, state_po: MO, county_name: JACKSON, county_fips: "29095", office: US PRESIDENT, candidate: A, party: DEMOCRAT, mode: TOTAL, candidatevotes: 20}
+          - {year: 2024, state_po: MO, county_name: KANSAS CITY, county_fips: "36000", office: US PRESIDENT, candidate: A, party: DEMOCRAT, mode: TOTAL, candidatevotes: 5}
+          - {year: 2024, state_po: SD, county_name: OGLALA LAKOTA, county_fips: "46113", office: US PRESIDENT, candidate: A, party: DEMOCRAT, mode: TOTAL, candidatevotes: 8}
+    expect:
+      rows:
+        - {county_fips: "48001", candidate: A, party_group: DEMOCRAT, candidate_votes: 10}
+        - {county_fips: "48001", candidate: B, party_group: REPUBLICAN, candidate_votes: 12}
+        - {county_fips: "48003", candidate: A, party_group: DEMOCRAT, candidate_votes: 7}
+        - {county_fips: "29095", candidate: A, party_group: DEMOCRAT, candidate_votes: 25}
+        - {county_fips: "46102", candidate: A, party_group: DEMOCRAT, candidate_votes: 8}

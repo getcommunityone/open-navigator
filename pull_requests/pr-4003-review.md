@@ -64,6 +64,24 @@ can show it.
 | Tests | 19 dbt tests. The SQL was run on synthetic rows in a throwaway Postgres (TOTAL vs modes, null fills, unmatched FIPS) |
 | dbt DAG | new leaf models; `dbt ls --select county_political_context+` lists only its own tests |
 
+## Second pass: built on the local warehouse, 2026-12-16
+
+The first build showed four counties wrong or missing because of how the source codes them. All are fixed in
+`stg_mit__county_president`, with a unit test (`stg_mit_county_president_counts_each_vote_once`).
+
+| Place | Before | After |
+|---|---|---|
+| Anchorage, AK (02020) | one Alaska election district's 7,267 votes | blank: Alaska reports by district, not county |
+| Jackson County, MO (29095) | 193,729 votes, Kansas City's left out | 318,017 votes |
+| Oglala Lakota County, SD (46102) | blank, the source uses its old code 46113 | 3,062 votes |
+| All counties | 153,008,600 votes | 153,111,437 votes |
+
+- 3,222 rows, 3,104 with a result. Blank: Alaska (30), Connecticut (9, the source uses the old counties), Puerto Rico
+  (78, no presidential vote) and Kalawao, HI (1).
+- The national change equals the sum of the county changes (+124,288 + 3,062 - 24,513).
+- 36 of 36 build steps and tests pass.
+
 ## Verdict
 
-approve-with-nits. Do not merge without the owner: `hold: dbt rebuild`.
+approve-with-nits. The rebuild the hold was for is done, and the owner asked for the held rebuild PRs to be built,
+compared and merged.
