@@ -153,6 +153,10 @@ MEETING_RESULT_CAP = 25
 # shows a page, so the most-recent pool yields exactly the displayed rows.
 MEETING_CANDIDATE_POOL = 400
 
+# Meeting documents (agendas, minutes) get the same treatment: rank the newest matches, highlight one page (#4140).
+MEETING_DOC_CANDIDATE_POOL = 200
+MEETING_DOC_SNIPPET_CHARS = 50_000
+
 # Connection pools (created on first request)
 _db_pool = None  # Production database pool (Neon)
 _db_pool_lock: asyncio.Lock | None = None
@@ -273,6 +277,8 @@ _MEETING_DOC_TSV = (
     "to_tsvector('english', coalesce(content, '') || ' ' || coalesce(meeting_title, '') "
     "|| ' ' || coalesce(body_name, ''))"
 )
+# Ranking reads only the opening of each candidate's text; matching and the total use all of it (#4140).
+_MEETING_DOC_RANK_TSV = _MEETING_DOC_TSV.replace("coalesce(content, '')", "left(coalesce(content, ''), 20000)")
 
 async def detect_place_in_query(query: Optional[str]) -> tuple:
     """Detect a "<city> <state>" place inside a free-text search query.
@@ -2616,14 +2622,14 @@ async def search_meeting_documents_pg(
     """Full-text search over official meeting documents (agenda / minutes /
     attachments) backed by public.event_meeting_document.
 
-    Mirrors search_documents_pg but over the (tiny, ~2,900-row) meeting-document
-    mart: no two-phase candidate pool / SET LOCAL needed. Matches the STORED
-    content_tsv (GIN-indexed) which covers extracted PDF text plus title/body
-    metadata. The mart has no city/jurisdiction_name column, so the display name
+    Mirrors search_documents_pg: the newest MEETING_DOC_CANDIDATE_POOL matches are picked from the index first, then
+    ranked on their opening text, then the page is highlighted (#4140). Matching covers the served text plus
+    title/body; ensure_search_indexes indexes that expression. The total still counts every match
+    (search.count_meeting_documents). The mart has no city/jurisdiction_name column, so the display name
     and the optional city filter are derived from the jurisdiction_id slug.
 
     Args:
-        query: Search text (matched against content_tsv)
+        query: Search text (matched against the served text, title and body)
         state: Filter by state code ('AL') or full name ('Alabama')
         city: Filter by city name (matched against the jurisdiction_id slug)
         document_type: One of 'agenda' | 'minutes' | 'attachment' (whitelisted)
@@ -2675,13 +2681,17 @@ async def search_meeting_documents_pg(
             param_idx += 1
 
             order_by = (
-                f"ts_rank({_MEETING_DOC_TSV}, plainto_tsquery('english', ${q_idx})) DESC, "
+                f"ts_rank({_MEETING_DOC_RANK_TSV}, plainto_tsquery('english', ${q_idx})) DESC, "
                 "doc_date DESC NULLS LAST"
             )
+            _opening = f"left(coalesce(content, meeting_title, ''), {MEETING_DOC_SNIPPET_CHARS})"
+            _tsq = f"plainto_tsquery('english', ${q_idx})"
+            _hl = "'MaxFragments=2, MinWords=5, MaxWords=18, StartSel=<mark>, StopSel=</mark>'"
+            # Some documents run to 3 million characters: highlight the opening when the match is in it.
             snippet_sql = (
-                "ts_headline('english', coalesce(content, meeting_title, ''), "
-                f"plainto_tsquery('english', ${q_idx}), "
-                "'MaxFragments=2, MinWords=5, MaxWords=18, StartSel=<mark>, StopSel=</mark>')"
+                f"CASE WHEN to_tsvector('english', {_opening}) @@ {_tsq} "
+                f"THEN ts_headline('english', {_opening}, {_tsq}, {_hl}) "
+                f"ELSE ts_headline('english', coalesce(content, meeting_title, ''), {_tsq}, {_hl}) END"
             )
         else:
             order_by = "doc_date DESC NULLS LAST, event_meeting_document_id"
@@ -2693,7 +2703,7 @@ async def search_meeting_documents_pg(
             order_by = f"doc_date {_doc_dir} NULLS LAST, event_meeting_document_id"
 
         where_sql = " AND ".join(where_clauses) if where_clauses else "TRUE"
-        capped_limit = min(limit, 50)
+        capped_limit = min(limit, DOCUMENT_RESULT_CAP)
         safe_offset = max(offset, 0)
 
         select_cols = (
@@ -2702,13 +2712,37 @@ async def search_meeting_documents_pg(
             "state_code, state, word_count"
         )
 
-        sql = f"""
-            SELECT {select_cols}, {snippet_sql} AS snippet
-            FROM event_meeting_document
-            WHERE {where_sql}
-            ORDER BY {order_by}
-            LIMIT ${param_idx} OFFSET ${param_idx + 1}
-        """
+        if query and query.strip():
+            # Ids first: sorting every match with its text would read every match's text.
+            pool_size = max(MEETING_DOC_CANDIDATE_POOL, safe_offset + capped_limit)
+            sql = f"""
+                WITH pool AS MATERIALIZED (
+                    SELECT event_meeting_document_id
+                    FROM event_meeting_document
+                    WHERE {where_sql}
+                    ORDER BY doc_date {_doc_dir or 'DESC'} NULLS LAST, event_meeting_document_id
+                    LIMIT {pool_size}
+                ),
+                candidates AS MATERIALIZED (
+                    SELECT {select_cols}, content
+                    FROM pool JOIN event_meeting_document USING (event_meeting_document_id)
+                ),
+                page AS MATERIALIZED (
+                    SELECT *, row_number() OVER (ORDER BY {order_by}, event_meeting_document_id) AS page_rank
+                    FROM candidates
+                    ORDER BY page_rank
+                    LIMIT ${param_idx} OFFSET ${param_idx + 1}
+                )
+                SELECT {select_cols}, {snippet_sql} AS snippet FROM page ORDER BY page_rank
+            """
+        else:
+            sql = f"""
+                SELECT {select_cols}, {snippet_sql} AS snippet
+                FROM event_meeting_document
+                WHERE {where_sql}
+                ORDER BY {order_by}
+                LIMIT ${param_idx} OFFSET ${param_idx + 1}
+            """
         params.append(capped_limit)
         params.append(safe_offset)
 
