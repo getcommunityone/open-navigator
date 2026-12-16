@@ -12,6 +12,9 @@ in the [`Makefile`](https://github.com/getcommunityone/open-navigator/blob/main/
 [quickstart](../quickstart.md#database-backups) covers the one-time Drive setup. Tracking issue:
 [#1775](https://github.com/getcommunityone/open-navigator/issues/1775).
 
+How big everything is, and where each kind of data should live:
+[Data size and storage](../development/data-size-and-storage.md).
+
 ## What each command copies
 
 | Command | Copies | Personal data in the file? | Where it goes |
