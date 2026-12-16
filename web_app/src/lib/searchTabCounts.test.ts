@@ -36,6 +36,13 @@ describe('fetchTabCounts (#4139)', () => {
     expect(get.mock.calls[0][0].types).toBe('bills')
   })
 
+  it('sends nothing when only the legislation browse tab is selected', async () => {
+    const get = vi.fn()
+    const out = await fetchTabCounts(get, { q: 'water' }, ['legislation'])
+    expect(get).not.toHaveBeenCalled()
+    expect(out.type_totals).toEqual({})
+  })
+
   it('leaves a type out (no made-up zero) when the fallback call fails', async () => {
     const get = vi.fn().mockResolvedValueOnce({ type_totals: { bills: 2 } }).mockRejectedValueOnce(new Error('timeout'))
     const out = await fetchTabCounts(get, { q: 'x' }, ['bills', 'jurisdictions'])

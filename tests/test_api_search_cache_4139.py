@@ -186,3 +186,29 @@ def test_search_takes_no_reader_and_reader_routes_are_refused():
     for fn in (with_request, with_dependency):
         with pytest.raises(TypeError):
             search_cache.cached_search(fn)
+
+
+def test_the_data_version_comes_from_the_real_middleware_property(monkeypatch):
+    """The key reads ResponseCacheMiddleware.current_version (a property), not a stub (review of #4158)."""
+    from core_lib.http.response_cache import (
+        ResponseCacheConfig,
+        ResponseCacheMiddleware,
+    )
+
+    from api.routes import cache_admin
+
+    async def app(scope, receive, send):  # pragma: no cover - never called
+        pass
+
+    mw = ResponseCacheMiddleware(
+        app, config=ResponseCacheConfig(prefixes=("/api/x",)), initial_version="v-real"
+    )
+    monkeypatch.setattr(cache_admin, "_middleware_refs", [])
+    cache_admin.register_response_cache_middleware(mw)
+    assert search_cache.current_data_version() == "v-real"
+
+
+def test_a_failing_request_leaves_no_lock_behind(legs):
+    res = _client_get([{"q": "water", "types": "bills", "facets": "nope"}])[0]
+    assert res.status_code == 400
+    assert search_cache._locks == {}

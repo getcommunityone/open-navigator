@@ -122,7 +122,7 @@ def current_data_version() -> Hashable | None:
         mw = ref()
         if mw is not None:
             try:
-                return mw.current_version()
+                return mw.current_version  # a property on ResponseCacheMiddleware
             except Exception:  # noqa: BLE001
                 return None
     return None
@@ -180,31 +180,36 @@ def cached_search(fn: Callable[..., Awaitable[Any]]) -> Callable[..., Awaitable[
             stats["hits"] += 1
             return _with_callers_query(hit[1], kwargs.get("q"))
         lock = _locks.setdefault(key, asyncio.Lock())
-        async with lock:
-            hit = _store.get(key)
-            if hit and time.monotonic() - hit[0] < ttl:
-                _store.move_to_end(key)
-                stats["hits"] += 1
-                return _with_callers_query(hit[1], kwargs.get("q"))
-            stats["misses"] += 1
-            token = _degraded.set(False)
-            try:
-                answer = await fn(**kwargs)
-                degraded = _degraded.get()
-            finally:
-                _degraded.reset(token)
-            # Only a whole, successful answer is kept: a JSONResponse is an error (500) and a degraded answer is
-            # missing a leg.
-            if isinstance(answer, dict) and not degraded:
-                _store[key] = (time.monotonic(), answer)
-                _store.move_to_end(key)
-                while len(_store) > max_entries():
-                    _store.popitem(last=False)
-            else:
-                stats["not_kept"] += 1
-                logger.debug("search cache: answer not kept (degraded={})", degraded)
-        if not lock.locked() and _locks.get(key) is lock:
-            _locks.pop(key, None)
+        try:
+            async with lock:
+                hit = _store.get(key)
+                if hit and time.monotonic() - hit[0] < ttl:
+                    _store.move_to_end(key)
+                    stats["hits"] += 1
+                    return _with_callers_query(hit[1], kwargs.get("q"))
+                stats["misses"] += 1
+                token = _degraded.set(False)
+                try:
+                    answer = await fn(**kwargs)
+                    degraded = _degraded.get()
+                finally:
+                    _degraded.reset(token)
+                # Only a whole, successful answer is kept: a JSONResponse is an error (500) and a degraded answer
+                # is missing a leg.
+                if isinstance(answer, dict) and not degraded:
+                    _store[key] = (time.monotonic(), answer)
+                    _store.move_to_end(key)
+                    while len(_store) > max_entries():
+                        _store.popitem(last=False)
+                else:
+                    stats["not_kept"] += 1
+                    logger.debug(
+                        "search cache: answer not kept (degraded={})", degraded
+                    )
+        finally:
+            # Also on a 4xx or a cancelled request, so unique failing requests can't grow the lock map.
+            if not lock.locked() and _locks.get(key) is lock:
+                _locks.pop(key, None)
         return answer
 
     return wrapper

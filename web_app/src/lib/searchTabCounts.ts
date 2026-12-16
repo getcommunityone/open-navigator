@@ -39,6 +39,8 @@ export async function fetchTabCounts(
   extraParams: Record<string, unknown> = {},
 ): Promise<TabCountsResponse> {
   const types = selectedTypes.filter((t) => !NOT_SEARCH_TYPES.has(t))
+  // Nothing to count (only a browse tab is selected): an empty `types` would make the API count every type.
+  if (types.length === 0) return { type_totals: {}, total_results: 0 }
   const first = await get({ ...baseParams, ...extraParams, types: types.join(','), limit: 1, page: 1, counts_only: 'true' })
   const totals: Record<string, number | undefined> = { ...(first.type_totals ?? {}) }
   const missing = types.filter((t) => typeof totals[t] !== 'number')
