@@ -307,8 +307,16 @@ made or stored in any table or cache file. Residents are matched only within one
 record shows. Officials are linked across meetings by the roster match (`speaker_roster_confirmed`), never by voice
 (AGENTS.md "Privacy and data ethics").
 
+**Earlier speakers in each slice's prompt.** From the second slice on, `transcribe` adds the speakers already heard
+to the slice's Pass 1 prompt, as text: one row per slice label with its role, the name heard (`-` if none) and the first
+12 words of its last turn (`speaker_stitch.earlier_speakers`), for at most the 30 who spoke most recently. Gemini keeps
+its own `S1`, `S2` labels for the clip, but gives a listed person's role and name when it is clearly the same person, so
+the stitch above can join the labels. It treats an unsure voice as new. The batch (`llm.gemini.audio_batch`) sends every
+slice at once, so its prompts carry no list. The prompt's version is `transcribe-v2` (`TRANSCRIBE_PROMPT_VERSION`), and
+each run's result JSON records it as `transcribe_prompt_version`. A slice whose reply is already saved is reused as it
+was read.
+
 **Still to come on #3396:**
-- feed the earlier slices' speaker list into each slice's Pass 1 prompt;
 - load `speaker_meeting_label` into `meeting_reading_turn` and `meeting_reading_side` (a dbt change), and count
   meeting-wide speakers;
 - check j4_vXWmIF2o;

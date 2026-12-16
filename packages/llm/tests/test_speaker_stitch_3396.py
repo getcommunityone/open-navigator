@@ -133,3 +133,46 @@ def test_a_failed_speaker_map_never_stops_the_run(tmp_path: Path, monkeypatch):
     monkeypatch.setattr(ae, "write_speaker_map", boom)
     ae._safe_speaker_map(tmp_path / "transcribe-x.txt", ["5 | s1:S1 | public | - | hi"])  # warns, no raise
     ae._safe_speaker_map(tmp_path / "transcribe-y.txt", [])
+
+
+# --- The earlier slices' speaker list in each slice's Pass 1 prompt (#3396, slice 2) ---
+
+
+def test_earlier_speakers_lists_each_label_with_its_role_name_and_last_words():
+    lines = [
+        "10 | s1:S1 | official | Council President Jane Doe | We are called to order.",
+        "40 | s1:S2 | public | - | I live on Main | Street and I oppose this.",
+        "900 | s1:S1 | official | - | Thank you. Next item please, the zoning request on Elm.",
+    ]
+    rows = ss.earlier_speakers(lines, max_words=5)
+    assert rows == [
+        's1:S1 | official | Council President Jane Doe | last said: "Thank you. Next item please, ..."',
+        's1:S2 | public | - | last said: "I live on Main / ..."',
+    ]  # the "|" in the text can't break the columns; a later "-" never erases the name heard
+
+
+def test_earlier_speakers_keeps_only_the_most_recent_speakers_in_first_appearance_order():
+    lines = [f"{i * 10} | s1:S{i} | public | - | turn {i}" for i in range(1, 6)]
+    lines.append("100 | s1:S1 | official | - | back again")
+    rows = ss.earlier_speakers(lines, max_speakers=3)
+    assert [r.split(" | ")[0] for r in rows] == ["s1:S1", "s1:S4", "s1:S5"]
+    assert rows[0].startswith("s1:S1 | official |")  # the role last given
+
+
+def test_earlier_speakers_is_empty_before_the_first_slice_and_skips_junk_lines():
+    assert ss.earlier_speakers([]) == []
+    assert ss.earlier_speakers(["NO_AUDIO", "header | x", "12 |  | official | - | no label"]) == []
+
+
+def test_the_prompt_carries_earlier_speakers_only_when_there_are_some():
+    from llm.gemini import audio_extract as ae
+
+    plain = ae.transcribe_prompt("Northport", "AL", "2024-09-23", None, 1800)
+    assert plain == ae.transcribe_prompt("Northport", "AL", "2024-09-23", None, 1800, earlier=[])
+    assert "already heard" not in plain
+    rows = ss.earlier_speakers(["10 | s1:S1 | official | Jane Doe | Order, please."])
+    with_list = ae.transcribe_prompt("Northport", "AL", "2024-09-23", None, 1800, earlier=rows)
+    assert with_list.startswith(plain)
+    assert rows[0] in with_list
+    assert "If you are not sure, treat it as a new speaker." in with_list
+    assert ae.TRANSCRIBE_PROMPT_VERSION == "transcribe-v2"

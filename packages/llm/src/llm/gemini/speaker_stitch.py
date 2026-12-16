@@ -183,6 +183,56 @@ def stitch_lines(lines: Sequence[str]) -> dict[str, str]:
     return stitch(rows)
 
 
+EARLIER_SPEAKERS_MAX = 30  # speakers listed in a slice's prompt: the most recent ones, so the prompt stays short
+EARLIER_WORDS_MAX = 12  # words of each speaker's last line
+
+
+def _cell(value: str) -> str:
+    """One prompt cell: no ``|`` (the column separator) and no line breaks."""
+    return " ".join(str(value or "").replace("|", "/").split())
+
+
+def earlier_speakers(
+    lines: Sequence[str], *, max_speakers: int = EARLIER_SPEAKERS_MAX, max_words: int = EARLIER_WORDS_MAX
+) -> list[str]:
+    """The speakers already heard in a meeting, as text for the next slice's Pass 1 prompt (#3396).
+
+    ``lines`` are the turn lines read so far (``'abs_sec | s1:S1 | role | name | text'``). One row per slice label:
+    ``'s1:S1 | official | Jane Doe | last said: "..."'``, with the role and name last given for it (``-`` when no
+    name was heard) and the first ``max_words`` words of its last turn. Only the ``max_speakers`` who spoke most
+    recently are kept, listed in order of first appearance.
+
+    Text only: the list carries what the transcript already says, never audio or a voice profile (AGENTS.md "Voice
+    fingerprints: public officials only", #3559)."""
+    seen: dict[str, dict[str, object]] = {}
+    for ln in lines:
+        parts = [x.strip() for x in str(ln).split("|", 4)]
+        if len(parts) != 5 or not (parts[0].isascii() and parts[0].isdigit()):
+            continue
+        sec, label, role, name, text = int(parts[0]), parts[1], parts[2], parts[3], parts[4]
+        if not label:
+            continue
+        row = seen.setdefault(label, {"first": sec, "last": -1, "role": "", "name": "", "text": ""})
+        row["first"] = min(int(row["first"]), sec)
+        if role and role.strip().lower() not in _UNKNOWN:
+            row["role"] = role
+        if person_name(name) is not None:
+            row["name"] = name
+        if sec >= int(row["last"]):
+            row["last"], row["text"] = sec, text
+    recent = sorted(seen.items(), key=lambda kv: (int(kv[1]["last"]), kv[0]), reverse=True)[: max(0, max_speakers)]
+    recent.sort(key=lambda kv: (int(kv[1]["first"]), kv[0]))
+    out = []
+    for label, row in recent:
+        words = _cell(str(row["text"])).split()
+        said = " ".join(words[:max_words]) + (" ..." if len(words) > max_words else "")
+        out.append(
+            f'{_cell(label)} | {_cell(str(row["role"])) or "unknown"} | {_cell(str(row["name"])) or "-"} | '
+            f'last said: "{said}"'
+        )
+    return out
+
+
 def sidecar_path(turn_file: Path) -> Path:
     return turn_file.with_name(turn_file.stem + ".speakers.json")
 
