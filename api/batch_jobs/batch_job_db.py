@@ -92,9 +92,9 @@ def ensure_batch_job_tables(conn: Any) -> None:
         ensure_tables(conn)
         conn.commit()
     except Exception as exc:
+        # Said once, not on every list call: without the run tables the list still reads youtube_batch_job_runs.
         conn.rollback()
         logger.warning("batch_job_run tables not ready: %s", safe_error(exc))
-        return
     _ENSURED = True
 
 

@@ -35,7 +35,7 @@ These tables are written by the application when a run finishes. dbt does not re
 | dbt | a Load-tab step whose key starts with `dbt-` finishes | parent + `batch_job_run_dbt` + one step per node |
 | Load or Deploy | that orchestrator step, or the job itself, finishes | parent only |
 
-`bronze.youtube_batch_job_runs` and `bronze.bronze_gpu_run` stay. Readers of those tables keep working. Migration `121_batch_job_run.sql` copies the rows that are already there. New YouTube and GPU writes update the old table and the new pair together. A failure to write the new pair does not roll back the old row.
+`bronze.youtube_batch_job_runs` and `bronze.bronze_gpu_run` stay. Readers of those tables keep working. Migration `123_batch_job_run.sql` copies the rows that are already there. New YouTube and GPU writes update the old table and the new pair together. A failure to write the new pair does not roll back the old row.
 
 A GPU step is still appended to the usage log by `llm.usage.gpu` first. It appears in `batch_job_run` when the log is loaded, which is the same moment it appears in `bronze.bronze_gpu_run`. The parent status for a loaded GPU row is `completed` because the log line is written after the step returns, including when the step raised. The log does not store a separate success flag.
 

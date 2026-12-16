@@ -9,13 +9,14 @@ import pytest
 from core_lib.batch_job_run import (
     dbt_fields_from_run_results,
     duration_from_bounds,
+    ensure_tables,
     flag_value,
     migration_path,
     record_dbt,
     record_gpu,
     record_youtube,
-    reset_ensure_for_tests,
     screen_elapsed,
+    scrub,
     selector_from_argv,
     statements_from_migration,
 )
@@ -23,6 +24,50 @@ from core_lib.db import dsn_host, resolve_target_database_url
 
 STARTED = datetime(2026, 12, 14, 21, 47, tzinfo=UTC)
 FINISHED = STARTED + timedelta(minutes=40)
+
+
+class _FakeConn:
+    """Just enough of a connection for ``ensure_tables``: whether the tables exist, and what was run."""
+
+    def __init__(self):
+        self.exists = False
+        self.ran: list[str] = []
+
+    def cursor(self):
+        return self
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        return False
+
+    def execute(self, sql, _params=None):
+        self.ran.append(sql)
+        if "CREATE TABLE" in sql:
+            self.exists = True
+
+    def fetchone(self):
+        return (self.exists,)
+
+
+def test_tables_are_made_again_after_a_rollback():
+    """A rollback to a savepoint removes the new tables, so the next call must create them, not trust a flag."""
+    conn = _FakeConn()
+    ensure_tables(conn)
+    assert any("CREATE TABLE" in s for s in conn.ran)
+    conn.ran.clear()
+    ensure_tables(conn)
+    assert not any("CREATE TABLE" in s for s in conn.ran)
+    conn.exists = False  # the savepoint was rolled back
+    ensure_tables(conn)
+    assert any("CREATE TABLE" in s for s in conn.ran)
+
+
+def test_a_stored_command_has_no_password():
+    command = "load --dsn postgresql://me:" + "hunter2" + "@db/x password=" + "hunter2"
+    assert "hunter2" not in scrub(command)
+    assert scrub("dbt build --select jurisdictions") == "dbt build --select jurisdictions"
 
 
 def test_duration_is_the_clock_difference():
@@ -138,7 +183,6 @@ def warehouse():
         pytest.skip("local warehouse is not configured")
     import psycopg2
 
-    reset_ensure_for_tests()
     conn = psycopg2.connect(url, connect_timeout=5)
     try:
         yield conn

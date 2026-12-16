@@ -24,13 +24,12 @@ from typing import Any
 
 from loguru import logger
 
-MIGRATION_NAME = "121_batch_job_run.sql"
+from core_lib.redact import redact_secrets
+
+MIGRATION_NAME = "123_batch_job_run.sql"
 JOB_KINDS = ("youtube", "gpu", "dbt", "load", "deploy")
 _SECRET_URL = re.compile(r"://[^@\s/]+@")
 _SECRET_KV = re.compile(r"(?i)\b(password|pwd)\s*=\s*\S+")
-
-_ensured = False
-
 
 def recording_enabled() -> bool:
     """True unless recording is switched off, or this process is a pytest run.
@@ -49,9 +48,12 @@ def recording_enabled() -> bool:
 
 def safe_error(exc: BaseException) -> str:
     """An error line with passwords and URL userinfo removed."""
-    text = _SECRET_URL.sub("://***@", str(exc))
-    text = _SECRET_KV.sub(r"\1=***", text)
-    return text[:300]
+    return scrub(str(exc))[:300]
+
+
+def scrub(text: str) -> str:
+    """``text`` with URL userinfo, ``password=`` values and known key formats replaced."""
+    return redact_secrets(_SECRET_KV.sub(r"\1=***", _SECRET_URL.sub("://***@", text)))
 
 
 def duration_from_bounds(started_at: Any, finished_at: Any) -> float | None:
@@ -194,21 +196,18 @@ def statements_from_migration(sql: str) -> list[str]:
 
 
 def ensure_tables(conn: Any) -> None:
-    """Create the five tables and copy existing YouTube and GPU rows. Once per process."""
-    global _ensured
-    if _ensured:
-        return
-    sql = migration_path().read_text(encoding="utf-8")
+    """Create the five tables, and copy existing YouTube and GPU rows, when they are not there yet.
+
+    The database is asked each time rather than a flag kept in this process: callers run this inside a savepoint, and
+    a rollback there takes the new tables away again while a flag would still say they exist.
+    """
     with conn.cursor() as cur:
-        for statement in statements_from_migration(sql):
+        cur.execute("SELECT to_regclass('bronze.batch_job_run_step') IS NOT NULL")
+        row = cur.fetchone()
+        if row and row[0]:
+            return
+        for statement in statements_from_migration(migration_path().read_text(encoding="utf-8")):
             cur.execute(statement)
-    _ensured = True
-
-
-def reset_ensure_for_tests() -> None:
-    """Allow a test to run the migration again in a fresh process state."""
-    global _ensured
-    _ensured = False
 
 
 def upsert_parent(
@@ -250,7 +249,7 @@ def upsert_parent(
                 "id": str(uuid.uuid4()),
                 "source_ref": source_ref,
                 "job_kind": job_kind,
-                "command": command,
+                "command": scrub(command) if command else command,
                 "status": status or "unknown",
                 "started_at": started_at,
                 "finished_at": finished_at,

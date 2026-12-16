@@ -6,7 +6,7 @@
 --
 -- Apply:
 --   psql "$OPEN_NAVIGATOR_DATABASE_URL" -v ON_ERROR_STOP=1 \
---     -f packages/hosting/scripts/neon/migrations/121_batch_job_run.sql
+--     -f packages/hosting/scripts/neon/migrations/123_batch_job_run.sql
 
 BEGIN;
 

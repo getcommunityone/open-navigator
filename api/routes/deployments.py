@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.concurrency import run_in_threadpool
 from loguru import logger
 from pydantic import BaseModel, Field
 
@@ -486,7 +487,8 @@ def _attach_run_durations(jobs: List[DeploymentJobModel]) -> None:
     """Fill duration and dbt node steps from ``bronze.batch_job_run``.
 
     A job with no row keeps ``duration_seconds`` null. The screen shows an em
-    dash for that, rather than a duration computed in the browser.
+    dash for that, rather than a duration computed in the browser. This opens a
+    blocking connection, so the routes call it in a worker thread.
     """
     if not jobs:
         return
@@ -541,7 +543,7 @@ async def list_deployments(
     if g is not None and g not in ("load", "deploy"):
         raise HTTPException(status_code=400, detail="group must be 'load' or 'deploy'")
     jobs = [j for j in _list_jobs() if g is None or j.group == g][:limit]
-    _attach_run_durations(jobs)
+    await run_in_threadpool(_attach_run_durations, jobs)
     steps = [d for d in _STEP_DEFS if g is None or d["group"] == g]
     return DeploymentsListResponse(
         jobs=jobs,
@@ -556,7 +558,7 @@ async def get_deployment(job_id: str) -> DeploymentJobModel:
     job = _read_job(_job_path(job_id))
     if job is None:
         raise HTTPException(status_code=404, detail=f"deployment job not found: {job_id}")
-    _attach_run_durations([job])
+    await run_in_threadpool(_attach_run_durations, [job])
     return job
 
 
