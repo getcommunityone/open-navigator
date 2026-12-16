@@ -38,6 +38,7 @@ import {
 import {
   LAUNCH_VANISHED_STOP,
   outsideRunningSteps,
+  pageJobsBusy,
   plainLogLine,
   vanishedLaunchSteps,
 } from '../lib/launchVanished'
@@ -1989,12 +1990,22 @@ export default function BatchJobStatusPage() {
               ;(stepStages[s] ?? []).forEach((g) => runningStages.add(g))
             })
             // One launch at a time: Stop is the only action while busy (#761).
-            const pipelineBusy =
-              runningSteps.size > 0 || stalledSteps.size > 0 || !!ls?.busy
-            const canRunStage = (_g: PipelineStage) =>
-              !!ls?.enabled && !launching && !pipelineBusy
+            // A job started outside the page blocks only its own step (#3902).
+            const pipelineBusy = pageJobsBusy(
+              runningSteps.size + stalledSteps.size,
+              !!ls?.busy,
+              outsideSteps.size,
+            )
+            const canRunStage = (g: PipelineStage) =>
+              !!ls?.enabled &&
+              !launching &&
+              !pipelineBusy &&
+              !outsideSteps.has(stageStep[g] ?? '')
             const canRunBackfill =
-              !!ls?.enabled && !launching && !pipelineBusy
+              !!ls?.enabled &&
+              !launching &&
+              !pipelineBusy &&
+              !outsideSteps.has('backfill')
             /** Which launch step a stage's ■ Stop should target. */
             const stopStepForStage = (stage: PipelineStage): string | null => {
               const step = stageStep[stage]
@@ -2241,7 +2252,7 @@ export default function BatchJobStatusPage() {
                         {launching ? 'Launching…' : `▶ Run all · ${scopeLaunchLabel}`}
                       </button>
                     ) : null}
-                    {ls?.enabled && (ls?.busy || runningSteps.size > 0 || stalledSteps.size > 0) ? (
+                    {ls?.enabled && pipelineBusy ? (
                       <button
                         type="button"
                         disabled={stopping}

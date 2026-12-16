@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   LAUNCH_VANISHED_STOP,
   outsideRunningSteps,
+  pageJobsBusy,
   plainLogLine,
   vanishedLaunchSteps,
 } from './launchVanished'
@@ -15,6 +16,13 @@ describe('a job started outside the page (#3902)', () => {
     ]
     expect(outsideRunningSteps(steps, ['catalog']).map((s) => s.step)).toEqual(['discover'])
     expect(outsideRunningSteps(undefined, [])).toEqual([])
+  })
+
+  it('leaves the other Run buttons on while a job started elsewhere runs', () => {
+    expect(pageJobsBusy(0, true, 1)).toBe(false)
+    expect(pageJobsBusy(1, true, 1)).toBe(true)
+    expect(pageJobsBusy(0, true, 0)).toBe(true)
+    expect(pageJobsBusy(0, false, 0)).toBe(false)
   })
 
   it('drops the time, level and module from a log line', () => {

@@ -26,6 +26,18 @@ export function outsideRunningSteps(
   return (steps ?? []).filter((s) => s.state === 'running' && !tracked.has(s.step))
 }
 
+/**
+ * Whether the page has its own job to stop, which blocks the other Run buttons (#761). The API also reports busy for a
+ * job started outside the page: that one blocks only its own step, and Stop all can't reach it (#3902).
+ */
+export function pageJobsBusy(
+  trackedSteps: number,
+  apiBusy: boolean,
+  outsideSteps: number,
+): boolean {
+  return trackedSteps > 0 || (apiBusy && outsideSteps === 0)
+}
+
 /** A log line without its time, level and module: "Done — wrote 5 new rows". */
 export function plainLogLine(line: string | undefined): string {
   return (line ?? '')
