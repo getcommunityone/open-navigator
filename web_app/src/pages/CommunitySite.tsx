@@ -1,5 +1,7 @@
 import { Link, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
+import LoadError from '../components/loading/LoadError'
+import PageSkeleton from '../components/loading/PageSkeleton'
 import api from '../lib/api'
 import { withSpan } from '../instrumentation'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
@@ -195,7 +197,7 @@ export function CommunitySiteView({ data }: { data: Site }) {
  */
 export default function CommunitySite() {
   const { jurisdictionId = '' } = useParams<{ jurisdictionId: string }>()
-  const { data, isLoading, isError } = useQuery<Site | TakenDown>({
+  const { data, isLoading, isError, refetch } = useQuery<Site | TakenDown>({
     queryKey: ['community-site', jurisdictionId],
     queryFn: () =>
       withSpan(
@@ -223,10 +225,8 @@ export default function CommunitySite() {
   return (
     <div className="min-h-screen page-bg">
       <div className="mx-auto max-w-3xl px-4 pb-10 sm:px-6">
-        {isLoading && <p className="text-gray-600">Loading…</p>}
-        {isError && (
-          <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-red-700">This page could not be loaded.</p>
-        )}
+        {isLoading && <PageSkeleton what="this community’s page" />}
+        {isError && <LoadError what="this page" onRetry={() => void refetch()} />}
         {takenDown && <CommunitySiteTakenDownView data={takenDown} />}
         {site && <CommunitySiteView data={site} />}
       </div>

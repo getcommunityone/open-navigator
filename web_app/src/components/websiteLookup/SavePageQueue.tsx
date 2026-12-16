@@ -15,6 +15,7 @@ import {
   submitSavePage,
   type SavePageView,
 } from '../../api/websiteLookup'
+import PanelSkeleton from '../loading/PanelSkeleton'
 import { apiErrorText, progressLabel, safePageUrl, yieldLabel } from '../../utils/savePageQueue'
 
 const KEY = ['admin', 'website-lookup', 'save-page'] as const
@@ -90,7 +91,7 @@ export default function SavePageQueue({ onBack }: { onBack: () => void }) {
       </p>
       {progress && <p className="text-[11px] text-slate-600">{progressLabel(progress)}</p>}
       {view.isError && <p className="text-xs text-rose-700" role="alert">{apiErrorText(view.error)}</p>}
-      {view.isLoading && <p className="text-xs text-slate-500">Loading…</p>}
+      {view.isLoading && <PanelSkeleton what="the next page to save" minHeight={160} />}
       {!view.isLoading && !view.isError && !task && (
         <p className="text-sm text-slate-600">
           {cursor.mode === 'previous' ? 'This is the first page in the queue.' : 'No pages left to save.'} Add pages

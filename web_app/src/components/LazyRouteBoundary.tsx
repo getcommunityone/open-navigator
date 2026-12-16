@@ -1,4 +1,5 @@
 import { Component, Suspense, type ReactNode } from 'react'
+import PageSkeleton from './loading/PageSkeleton'
 import { lazyRouteFailureMessage } from '../utils/lazyRouteMessage'
 import { isStaleChunkError, isStaleReloadPending, reloadOnceForStaleDeploy } from '../utils/staleDeploy'
 
@@ -40,11 +41,7 @@ export default class LazyRouteBoundary extends Component<Props, State> {
   render() {
     const { name, children } = this.props
     if (this.state.failed && (this.state.reloading || (isStaleReloadPending() && isStaleChunkError(this.state.error)))) {
-      return (
-        <p role="status" className="p-4 text-sm text-slate-600">
-          Loading the latest version of {name}…
-        </p>
-      )
+      return <PageSkeleton what="the latest version of this page" />
     }
     if (this.state.failed) {
       const m = lazyRouteFailureMessage(name, this.state.error)
@@ -63,16 +60,7 @@ export default class LazyRouteBoundary extends Component<Props, State> {
         </div>
       )
     }
-    return (
-      <Suspense
-        fallback={
-          <p role="status" className="p-4 text-sm text-slate-600">
-            Loading {name}…
-          </p>
-        }
-      >
-        {children}
-      </Suspense>
-    )
+    // #3687: "this page", never `name`: some of those are our own names for a route ("Data story").
+    return <Suspense fallback={<PageSkeleton what="this page" />}>{children}</Suspense>
   }
 }

@@ -8,6 +8,7 @@ import { AuthProvider } from './contexts/AuthContext'
 import { LocationProvider } from './contexts/LocationContext'
 import ScrollToTop from './components/ScrollToTop'
 import App from './App'
+import { LoadingStatusProvider } from './components/loading/LoadingStatus'
 import './index.css'
 import { installExtensionConsoleNoiseFilter } from './utils/filterExtensionConsoleNoise'
 import { installStaleDeployReload } from './utils/staleDeploy'
@@ -46,7 +47,10 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
         <ScrollToTop />
         <AuthProvider>
           <LocationProvider>
-            <App />
+            {/* #3687: one spoken loading status, and one visible line, for every loader on the page. */}
+            <LoadingStatusProvider>
+              <App />
+            </LoadingStatusProvider>
           </LocationProvider>
         </AuthProvider>
       </BrowserRouter>
