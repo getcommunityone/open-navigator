@@ -2,12 +2,16 @@
 
 Public:
     POST /api/obituaries/submit   ObituarySubmit -> 201 {id, status: "pending_review"}
+    POST /api/obituaries/{id}/removal-request   {email, reason} -> 202 {status: "received"}
 
 Admin (``require_admin``):
     GET  /api/admin/obituaries?status=pending_review|published|archived
     POST /api/admin/obituaries/{id}/approve   {obituary_text?} -> published
     POST /api/admin/obituaries/{id}/reject    {obituary_text?} -> archived, never published
     POST /api/admin/obituaries/{id}/archive   {obituary_text?} -> archived, taken down
+    GET  /api/admin/obituaries/removal-requests?status=open|archived|dismissed
+    POST /api/admin/obituaries/removal-requests/{request_id}/archive   -> the notice archived, the request closed
+    POST /api/admin/obituaries/removal-requests/{request_id}/dismiss   -> the request closed, the notice unchanged
 
 A family notice is never live on arrival: it is saved as ``pending_review`` after the automatic privacy check
 (``core_lib.privacy.obituary.redact``) writes the served copy. The submitted text and the submitter's email stay private
@@ -37,7 +41,7 @@ from sqlalchemy.orm import Session, undefer
 
 from api.auth import require_admin
 from api.database import get_db
-from api.models import Obituary, User
+from api.models import Obituary, ObituaryRemovalRequest, User
 from api.seo import STATE_NAMES
 
 router = APIRouter(prefix="/obituaries", tags=["obituaries"])
@@ -336,3 +340,160 @@ def archive_obituary(
 ) -> ModerationResult:
     with tracer.start_as_current_span("obituaries.archive"):
         return _moderate(obituary_id, "archive", body, db, user)
+
+
+# --- Removal requests (#3243) -------------------------------------------------------------------------------------
+
+REMOVAL_STATUSES = ("open", "archived", "dismissed")
+
+
+class RemovalRequestBody(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+    reason: str = Field(min_length=1, max_length=2_000)
+
+    @field_validator("email")
+    @classmethod
+    def _email(cls, v: str) -> str:
+        v = v.strip()
+        if not _EMAIL_RE.match(v):
+            raise ValueError("email is not an email address")
+        return v.lower()
+
+    @field_validator("reason")
+    @classmethod
+    def _reason(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("reason is required")
+        return v
+
+
+class RemovalRequestReceived(BaseModel):
+    status: Literal["received"] = "received"
+
+
+class RemovalQueueItem(BaseModel):
+    """What an admin sees for a removal request: the request, the notice it names, and whether the email matched."""
+
+    request_id: uuid.UUID
+    obituary_id: uuid.UUID
+    notice_slug: str | None = None
+    notice_full_name: str | None = None
+    notice_status: str | None = None
+    requester_email: str | None
+    reason: str
+    email_matches_submitter: bool
+    status: str
+    created_at: datetime | None
+    resolved_at: datetime | None
+
+
+@router.post(
+    "/{obituary_id}/removal-request",
+    response_model=RemovalRequestReceived,
+    status_code=202,
+)
+def request_removal(
+    obituary_id: uuid.UUID, body: RemovalRequestBody, db: Session = Depends(get_db)
+) -> RemovalRequestReceived:
+    """Save a family's request to take a notice down, for an admin to act on in one click.
+
+    The answer is the same whatever the notice's status and whether the email matched, so the route can't be used to
+    learn a submitter's email. An unknown id is a 404 (ids are random UUIDs). The email and reason are never logged.
+    """
+    with tracer.start_as_current_span("obituaries.removal_request"):
+        notice = db.get(Obituary, obituary_id)
+        if notice is None:
+            raise HTTPException(status_code=404, detail="notice not found")
+        submitter = (notice.submitter_email or "").strip().lower()
+        req = ObituaryRemovalRequest(
+            obituary_id=notice.id,
+            requester_email=body.email,
+            reason=body.reason,
+            email_matches_submitter=bool(submitter) and secrets.compare_digest(submitter, body.email),
+            status="open",
+        )
+        db.add(req)
+        db.commit()
+        logger.info("removal request {} saved for obituary {}", req.request_id, notice.id)
+        return RemovalRequestReceived()
+
+
+@admin_router.get("/removal-requests", response_model=list[RemovalQueueItem])
+def list_removal_requests(
+    status: Literal["open", "archived", "dismissed"] = Query("open"),
+    limit: int = Query(100, ge=1, le=500),
+    db: Session = Depends(get_db),
+) -> list[RemovalQueueItem]:
+    with tracer.start_as_current_span("obituaries.admin_removal_list"):
+        rows = (
+            db.query(ObituaryRemovalRequest, Obituary)
+            .outerjoin(Obituary, Obituary.id == ObituaryRemovalRequest.obituary_id)
+            .filter(ObituaryRemovalRequest.status == status)
+            .order_by(
+                ObituaryRemovalRequest.created_at.asc()
+                if status == "open"
+                else ObituaryRemovalRequest.created_at.desc()
+            )
+            .limit(limit)
+            .all()
+        )
+        return [
+            RemovalQueueItem(
+                request_id=r.request_id,
+                obituary_id=r.obituary_id,
+                notice_slug=n.slug if n else None,
+                notice_full_name=n.full_name if n else None,
+                notice_status=n.status if n else None,
+                requester_email=r.requester_email,
+                reason=r.reason,
+                email_matches_submitter=bool(r.email_matches_submitter),
+                status=r.status,
+                created_at=r.created_at,
+                resolved_at=r.resolved_at,
+            )
+            for r, n in rows
+        ]
+
+
+def _resolve_removal(request_id: uuid.UUID, action: str, db: Session, user: User) -> ModerationResult:
+    req = db.get(ObituaryRemovalRequest, request_id, with_for_update=True)
+    if req is None:
+        raise HTTPException(status_code=404, detail="removal request not found")
+    if req.status != "open":
+        raise HTTPException(status_code=409, detail=f"removal request is {req.status}, not open")
+    notice = db.get(Obituary, req.obituary_id, with_for_update=True)
+    now = _now()
+    if action == "archive" and notice is not None and notice.status != "archived":
+        notice.status = "archived"
+        notice.removed_at = now
+        notice.reviewed_at = now
+        notice.reviewed_by = f"user:{user.user_id}"
+    req.status = "archived" if action == "archive" else "dismissed"
+    req.resolved_at = now
+    req.resolved_by = f"user:{user.user_id}"
+    db.commit()
+    logger.info("removal request {} {} by admin {}", req.request_id, req.status, user.user_id)
+    return ModerationResult(id=req.obituary_id, status=notice.status if notice is not None else "archived")
+
+
+@admin_router.post("/removal-requests/{request_id}/archive", response_model=ModerationResult)
+def archive_from_removal_request(
+    request_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_admin),
+) -> ModerationResult:
+    """One click: take the notice down and close the request."""
+    with tracer.start_as_current_span("obituaries.removal_archive"):
+        return _resolve_removal(request_id, "archive", db, user)
+
+
+@admin_router.post("/removal-requests/{request_id}/dismiss", response_model=ModerationResult)
+def dismiss_removal_request(
+    request_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_admin),
+) -> ModerationResult:
+    """Close the request and leave the notice as it is."""
+    with tracer.start_as_current_span("obituaries.removal_dismiss"):
+        return _resolve_removal(request_id, "dismiss", db, user)

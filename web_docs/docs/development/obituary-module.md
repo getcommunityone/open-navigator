@@ -115,9 +115,34 @@ rejected notice is stored as `archived` with `reviewed_at` set and no `published
 rejection (never published) from a takedown (`removed_at` set) without a new status value. The reviewer is stored as
 `user:<id>`, not an email.
 
+### Removal requests and retention (#3243, second slice)
+
+- **`POST /api/obituaries/{id}/removal-request`** (public) takes `{email, reason}` and answers
+  `202 {status: "received"}`. It saves a row in `obituary_removal_request` (one row per request; PK `request_id`, FK
+  `obituary_id` → `obituary.id`; private `requester_email` and `reason`; `email_matches_submitter`; `status`
+  `open|archived|dismissed`; `resolved_at`, `resolved_by`, `created_at`). The answer is the same whether or not the
+  email matches the submitter's, so the route can't be used to test an email. An unknown id is a 404. The email and
+  reason are never logged or returned publicly. Rate limit: 5 a minute per IP (the `/api/obituaries/` rule; the longer
+  submit rule still wins for the form).
+- **Admins:** `GET /api/admin/obituaries/removal-requests?status=open|archived|dismissed` (default `open`, oldest
+  first) lists each request with the notice's slug, name and status, and whether the email matched.
+  `POST /api/admin/obituaries/removal-requests/{request_id}/archive` takes the notice down (`archived`, `removed_at`)
+  and closes the request in one click; `/dismiss` closes it and leaves the notice. A closed request is a 409.
+- A request is honoured even when the email doesn't match, when the risk to the family is plausible (AGENTS.md,
+  "Correction and removal"); the match only helps the admin decide.
+- **Retention:** `python -m hosting.retention.obituary [--dry-run]` (`packages/hosting/src/hosting/retention/obituary.py`)
+  sets `obituary.submitter_email` and `obituary_removal_request.requester_email` to NULL 90 days after `created_at`
+  and keeps the rest of each row. It is not scheduled yet: running it against Neon is the owner's step (see below).
+- The new table is a runtime table in the API database. Migration 119 revoked `public_reader`'s default privilege, so
+  the read-only role can't read it.
+
+**Decision (cloud worker 1, 2026-12-16):** removal requests get their own table rather than new columns on `obituary`,
+because the API creates tables with `create_all`, which adds a new table but never alters an existing one. The admin
+can also dismiss a request (spam), which leaves the notice as it is.
+
 ### Not built yet (#3243)
 
 - The form page at `/obituaries/submit`, with the rights checkbox and the plain-words privacy note.
 - The moderation screen. Admin pages now live in agile-navigator (AGENTS.md); its screen calls the routes above.
-- `POST /api/obituaries/{id}/removal-request` with `{email, reason}`, and a one-click archive for it.
-- Retention: clear `submitter_email` 90 days after submission.
+- A schedule for `hosting.retention.obituary` (a workflow like `contact-retention.yml`), which writes to the API
+  database, so the owner turns it on.
