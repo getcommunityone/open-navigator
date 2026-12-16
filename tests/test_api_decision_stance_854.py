@@ -112,3 +112,42 @@ def test_unpublished_mart_is_unavailable_not_zero(monkeypatch) -> None:
 
 def test_limit_is_capped(monkeypatch) -> None:
     assert _get(monkeypatch, _Conn(), {"limit": 101}).status_code == 422
+
+
+def _get_one(monkeypatch, conn: _Conn, decision_id: str) -> httpx.Response:
+    async def pool():
+        return _Pool(conn)
+
+    monkeypatch.setattr(ds, "get_db_pool", pool)
+    app = FastAPI()
+    app.include_router(ds.router, prefix="/api")
+
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
+            return await c.get(f"/api/decision-stance/{decision_id}")
+
+    return asyncio.run(go())
+
+
+def test_one_decision_returns_its_counts(monkeypatch) -> None:
+    conn = _Conn(rows=[_row()])
+    r = _get_one(monkeypatch, conn, "101")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["available"] is True
+    assert body["item"]["speakers_total"] == 8
+    assert body["item"]["net_support"] == 3
+    sql, params = conn.calls[0]
+    assert "s.event_decision_id = $1" in sql and "LIMIT 1" in sql
+    assert params == ("101",)
+
+
+def test_one_decision_without_comment_is_null_not_zero(monkeypatch) -> None:
+    r = _get_one(monkeypatch, _Conn(rows=[]), "202")
+    assert r.status_code == 200
+    assert r.json() == {"available": True, "item": None}
+
+
+def test_one_decision_unpublished_mart(monkeypatch) -> None:
+    r = _get_one(monkeypatch, _Conn(missing=True), "202")
+    assert r.json() == {"available": False, "item": None}

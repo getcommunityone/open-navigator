@@ -3,7 +3,8 @@
 Reads ``public.decision_public_stance`` (one row per decision with at least one public-comment row of known stance;
 ``dbt_project/models/marts/decision_public_stance.sql``) joined to ``event_decision`` for the headline and place. Every
 figure is the mart's own count; nothing is estimated. A decision with no public comment has no row, so it is never
-listed here: a page that shows one decision says "No public comment recorded" when ``GET`` finds nothing.
+listed by ``GET /api/decision-stance``; ``GET /api/decision-stance/{event_decision_id}`` answers ``item: null`` for it, and
+the decision's own page says "No public comment recorded".
 
 Default order is net support (speakers for minus speakers against), highest first. Net support is a plain count for one
 decision, not a trend across places or years (CLAUDE.md, Trends Are Shares).
@@ -52,6 +53,13 @@ class DecisionStanceResponse(BaseModel):
     items: list[DecisionStance] = Field(default_factory=list)
 
 
+class DecisionStanceOneResponse(BaseModel):
+    available: bool = Field(..., description="False while decision_public_stance isn't published; item is then null.")
+    item: DecisionStance | None = Field(
+        None, description="The decision's counts, or null when it has no public-comment row (no public comment recorded)."
+    )
+
+
 _ORDER = {
     "net_support": "(s.speakers_for - s.speakers_against) DESC, s.speakers_total DESC, s.event_decision_id",
     "total": "s.speakers_total DESC, s.event_decision_id",
@@ -97,6 +105,13 @@ def build_stance_query(
         LIMIT ${len(params) - 1} OFFSET ${len(params)}
     """
     return sql, params, count_sql, count_params
+
+
+def build_one_query(event_decision_id: str) -> tuple[str, list[Any]]:
+    """One decision's row (same columns as the list), by its id. No row means no public comment recorded."""
+    sql, _params, _c, _cp = build_stance_query(None, None, "net_support", 1, 0)
+    sql = sql.replace("WHERE TRUE", "WHERE s.event_decision_id = $1").replace("LIMIT $1 OFFSET $2", "LIMIT 1")
+    return sql, [event_decision_id]
 
 
 def to_item(r: Any) -> DecisionStance:
@@ -149,3 +164,24 @@ async def list_decision_stance(
             available=True, state_code=state_code, city=city, order=order,
             total=int(total or 0), items=[to_item(r) for r in rows],
         )
+
+
+@router.get("/{event_decision_id}", response_model=DecisionStanceOneResponse)
+async def get_decision_stance(event_decision_id: str) -> DecisionStanceOneResponse:
+    """One decision's public comment by stance; ``item`` is null when none is recorded (never an estimate)."""
+    decision_id = event_decision_id.strip()
+    if not decision_id or len(decision_id) > 64:
+        raise HTTPException(status_code=422, detail="A decision id is required.")
+    sql, params = build_one_query(decision_id)
+    with tracer.start_as_current_span("decision-stance.one"):
+        try:
+            pool = await get_db_pool()
+            async with pool.acquire() as conn:
+                rows = await conn.fetch(sql, *params)
+        except asyncpg.exceptions.UndefinedTableError as e:
+            logger.warning("decision stance: relation not published yet ({})", e)
+            return DecisionStanceOneResponse(available=False)
+        except Exception as exc:
+            logger.exception("decision stance (one) failed")
+            raise HTTPException(status_code=503, detail="Public comment for this decision is unavailable right now.") from exc
+        return DecisionStanceOneResponse(available=True, item=to_item(rows[0]) if rows else None)
