@@ -83,3 +83,12 @@ def test_launch_switch_defaults_off(monkeypatch):
 
 def test_local_dsn_malformed_url_is_none():
     assert sr.local_dsn({"OPEN_NAVIGATOR_DATABASE_URL": "postgresql://u:p@[::1/db"}) is None
+
+
+def test_openstates_dump_month_reads_the_restored_database_name():
+    # #2183: only a copy named openstates_<yyyy>_<mm> has a known month; anything else is None, never a guess.
+    restored = "postgresql://u:p@localhost:5433/openstates_2026_12"
+    assert sr.openstates_dump_month({"OPENSTATES_DATABASE_URL": restored}) == "2026-12"
+    assert sr.openstates_dump_month({"OPENSTATES_DATABASE_URL": "postgresql://u:p@localhost:5433/openstates"}) is None
+    assert sr.openstates_dump_month({"OPENSTATES_DATABASE_URL": ""}) is None
+    assert sr.openstates_dump_month({}) is None
