@@ -142,6 +142,14 @@ export type LaunchLog = {
   current_since: string
   /** Operator blocker from the log tail (billing / VPN) (#699). */
   blocker?: string | null
+  /** False when this log's run has ended, so the page says "Not running" above it (#3967). */
+  is_live?: boolean
+  /** When the run started (ISO), from the log's name. */
+  started_at?: string | null
+  /** Exit code from the `.exit` file beside the log; null while running or when the run left none. */
+  exit_code?: number | null
+  /** Plain reason the run ended ("finished", "exit 127"); empty while live. */
+  ended_reason?: string
 }
 
 export async function fetchLaunchLog(step: string): Promise<LaunchLog> {

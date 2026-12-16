@@ -223,6 +223,14 @@ already taken there gets the file's modified time added.
 
 When auto-resume removes a row from `launch.json` it logs why: `process gone`, `resume limit`, or `stopped by the owner`. If the child died without writing `.exit`, the API writes one whose first line is `vanished` and whose second line is the reason. The launch wrapper also records an exit code if the shell itself is signalled. Two status polls take a lock on `launch.json` so one cannot overwrite a launch the other just resumed.
 
+## An old log is labelled, not shown as the live one (#3967)
+
+An open step tails its newest `launch_<step>_*.log`, whether or not that run is still going. `GET /api/batch-jobs/launch/log` now says which: `is_live` (a page launch with a live pid owns the log, or a live process holds it open for writing), `started_at` (from the log's name), `exit_code` (from the `.exit` file beside it, null while running or when the run left none) and `ended_reason`.
+
+- **A live run's log** looks as it always did.
+- **An ended run** gets one plain line above the log: "Not running. Last run: today 8:03 am, failed (exit 127)." A good run says "finished"; a run that left no exit status says "ended without an exit status".
+- **A job started elsewhere.** When the log's run has ended but the step's output files are still landing (the newest file is under 10 minutes old), something the page didn't start is running, for example a captions rebuild started in a terminal that writes its own log under `data/cache/rebuild_logs/`. The line then says "A job started elsewhere is running this step. The log below is from an earlier run: …", so the old log isn't read as that job's log.
+
 ## A bad line in `.env` (#3966)
 
 Videos, Transcripts, Analyze and Reports read their settings from `.env`. A line with no `NAME=` in front of it, such as a
