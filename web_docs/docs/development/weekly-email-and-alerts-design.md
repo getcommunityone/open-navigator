@@ -349,7 +349,55 @@ show the state without sending the number back.
   - Tests: `tests/test_twilio_incoming_3783.py` (signed in the test with Twilio's algorithm, no number or body in the
     logs).
 
-Not built yet: the daily job with its 9:00 to 20:00 window and monthly limit, and the Settings → Following switch.
+- **The job** `python -m core_lib.notify.text_alerts [--send] [--only-user N]`
+  (`packages/core-lib/src/core_lib/notify/text_alerts.py`). Dry run by default: it counts the matches it would record
+  and the texts it would send, and writes nothing. Meant to run hourly, so each place's window is met.
+  - **Who:** readers whose `user_phone.confirmed_at` is set, with a verified, active sign-in. Stopping all email
+    (`user_email_pref.all_off_at`) doesn't stop texts; STOP does, by deleting the number. The job records these
+    readers' matches itself (`topic_alerts.match` with its own reader query), since the email job records only readers
+    email may reach.
+  - **What:** one confirmed item per text, by the email alerts' rule (`match_basis` `agenda_text` or
+    `official_notice`, a topic followed with alerts on, in a followed place, dated today or later where the item is):
+    the soonest match no text has carried. The text is the topic, the item's own title, the government, the date (and
+    time), the item's link, how many more are waiting, and "Reply STOP to end", for example `Open Navigator, Data
+    centers: Regular meeting, Testville, AL, Dec 16 6:00 PM. https://… +1 more. Reply STOP to end`. Every word is
+    copied from the `topic_upcoming` row or the topic's name. It aims at one SMS segment: curly quotes and accents are
+    made plain so one character can't force a 70-character segment, then the time is dropped, then the title is
+    shortened or dropped; the link is never changed, and an item whose link alone passes 3 segments is not texted.
+  - **Once:** migration `123_alert_match_text_send.sql` adds `alert_match.text_send_id` (FK to `text_send`, ON DELETE
+    SET NULL; `AlertMatch.text_send_id` in `api/models.py`). The send sets it in its transaction, so a match is texted
+    once; the other matches wait for the next day's text. `email_send_id` is separate, so an item can go out by email
+    and by text.
+  - **One a day:** `text_send (user_id, period_key)` is claimed in the transaction that sends. Any row for the day,
+    sent or failed, means no text that day: a failed text isn't retried the same day, and its item stays untexted for
+    the next day's.
+  - **9:00 to 20:00 where the place is:** the zone comes from the item's state (`core_lib.meeting_calendar
+    .state_time_zone`, states wholly in one zone), and `period_key` is the date there. An item outside its window
+    waits for a later run.
+  - **Monthly limit:** `TEXT_MONTHLY_LIMIT` counts texts (messages, not segments): `text_send` rows with status
+    `sent` whose day falls in the run's calendar month (UTC). Unset means none are sent. When it is reached the job
+    stops and its summary (and a warning) says how many readers were left out. Readers are taken soonest item first,
+    so the limit cuts the latest ones. The segments of each text are stored on its row.
+  - **Logs:** counts only (readers, texts, segments, left out, the month's count). Never a number, a code, a body, a
+    user id, a topic or a place; a failed delivery logs the exception's class name only.
+  - **Tests:** `packages/core-lib/tests/test_text_alerts.py` (the text, the window, the CLI) and
+    `tests/db/test_text_alerts_db_3783.py` (the job on Postgres with the fake transport: confirmed readers only, one a
+    day, quiet hours, an unknown zone, the monthly limit and the left-out count, an unset limit, a failed text, a dry
+    run that sends and writes nothing, no number or body in the logs).
+
+Decisions (2026-12-16, the job):
+
+- **Unknown time zone.** A place in a state split across zones (Texas, Florida, Indiana and others) or with no state is
+  texted only while it is 9:00 to 20:00 in every zone it could be in: Eastern and Pacific for the lower 48 (12:00 to
+  20:00 Eastern), Alaska and Hawaii-Aleutian for Alaska. A shorter window, but never early or late for anyone.
+- **The monthly limit counts messages,** since the setting is the most texts a month and nearly every text is one
+  segment.
+- **One item a text,** the soonest, with a count of the rest, so a text stays one segment and every item it names has
+  its link.
+- **A failed text isn't retried the same day:** `text_send` has no attempts count, and a second try the same day could
+  double-text a reader if the first did arrive.
+
+Not built yet: the Settings → Following switch.
 
 ## Tests
 

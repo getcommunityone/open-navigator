@@ -534,13 +534,15 @@ class EmailSend(Base):
 class AlertMatch(Base):
     """A confirmed agenda item (``topic_upcoming``) for a topic a reader follows, in a place they follow.
 
-    One row per (reader, item), so a match is never sent twice; ``email_send_id`` is the email that carried it.
+    One row per (reader, item), so a match is never sent twice; ``email_send_id`` is the email that carried it and
+    ``text_send_id`` the text (#3783).
     """
 
     __tablename__ = "alert_match"
     __table_args__ = (
         UniqueConstraint("user_id", "topic_upcoming_id", name="uq_alert_match_user_item"),
         Index("idx_alert_match_email_send", "email_send_id"),
+        Index("idx_alert_match_text_send", "text_send_id"),
     )
 
     alert_match_id = Column(BigInteger().with_variant(Integer, "sqlite"), Identity(), primary_key=True)
@@ -555,6 +557,12 @@ class AlertMatch(Base):
     email_send_id = Column(
         BigInteger().with_variant(Integer, "sqlite"),
         ForeignKey("email_send.email_send_id", ondelete="SET NULL", name="fk_alert_match_email_send"),
+        nullable=True,
+    )
+    # The text that carried this match (#3783, migration 123); set with the send, so a match is texted once.
+    text_send_id = Column(
+        BigInteger().with_variant(Integer, "sqlite"),
+        ForeignKey("text_send.text_send_id", ondelete="SET NULL", name="fk_alert_match_text_send"),
         nullable=True,
     )
 
