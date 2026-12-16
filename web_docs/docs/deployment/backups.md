@@ -1,7 +1,7 @@
 ---
 sidebar_position: 17
 title: Backups
-description: What each backup command copies, where the file goes, how long it is kept, how to restore it, and which tables the live app writes that no backup covers yet.
+description: What each backup command copies, where the file goes, how long it is kept, how to restore it, and and the private command for the tables the live app writes.
 ---
 
 # Backups
@@ -32,8 +32,8 @@ equal to `RUNTIME_OWNED` in `packages/hosting/src/hosting/neon/sync_public_to_ne
 
 ## How long it is kept
 
-Nothing deletes old dumps, and nothing runs on a schedule. Every dump is made by hand and stays in the Drive folder
-until a person removes it.
+Nothing deletes old `make backup-*` dumps, and nothing runs on a schedule. Every dump is made by hand and stays in the
+Drive folder until a person removes it. The app-tables command below keeps 30 days of its own files.
 
 ## How to restore
 
@@ -47,17 +47,53 @@ Each restore goes into a **local** database, never production:
 
 A restore of one day's file into an empty database has not been tried and written down yet (#1775).
 
-## Not backed up yet
+## The app's own tables: a private backup command
 
-The tables the live app writes (`PII_EXCLUDE_TABLES`) are in **no** backup of the live database. `backup-neon` leaves
-them out on purpose, so a snapshot can be shared without personal data. Before #1775 it dumped them in a file that said
-"no PII". Until a separate, private backup exists, losing the live database would lose readers' answers, accounts and
-contact messages.
+The tables the live app writes (`PII_EXCLUDE_TABLES`) are in **no** `make backup-*` file of the live database.
+`backup-neon` leaves them out on purpose, so a snapshot can be shared without personal data. Before #1775 it dumped
+them in a file that said "no PII".
 
-Still open on #1775, each needing the owner's choice or the live database:
+`python -m hosting.backup.runtime_tables` (16 December 2026, #1775) is the private complement. It dumps **only** those
+tables, read from `RUNTIME_OWNED`, so the list can't drift from the one the publish step and the `Makefile` use:
 
-- **Where a private backup of those tables may be kept** (the owner's Drive or cloud storage), since the file holds
-  names and emails.
-- **A daily job** that dumps them to a dated file and keeps 30 days, reusing these targets rather than a new dump
-  command.
-- **One restore of a day's file into an empty database**, with the steps added to this page.
+```bash
+# See the command and what would be deleted; runs nothing
+python -m hosting.backup.runtime_tables --target prod --out /path/to/private/folder --dry-run
+# Dump today's file and delete this command's own files older than 30 days
+python -m hosting.backup.runtime_tables --target prod --out /path/to/private/folder --keep-days 30
+```
+
+- `--target prod` reads `NEON_DATABASE_URL`, `--target dev` reads `NEON_DATABASE_URL_DEV`, and `--database-url`
+  overrides both. The pooler host is swapped for the direct one, as `backup-neon` does.
+- It writes `runtime_tables_<target>_<YYYY-MM-DD>.dump` (`pg_dump -Fc`, no owners or grants). A failed dump leaves no
+  file and deletes nothing.
+- It then deletes only its own files (`runtime_tables_*.dump`) in that folder dated more than `--keep-days` ago. It
+  never touches any other file.
+- It only reads the database, and never prints the password.
+- **The file holds names, emails and phone numbers.** The command refuses a folder inside the repository checkout, so
+  the file can't be committed by mistake. Keep it in a private place only the owner can open, never in a shared or
+  public folder.
+
+### Restoring the app's tables
+
+Into an empty local database, never production:
+
+```bash
+createdb -h localhost -p 5433 runtime_restore_check
+pg_restore --no-owner --no-privileges -h localhost -p 5433 -d runtime_restore_check \
+  /path/to/private/folder/runtime_tables_prod_2026-12-16.dump
+psql -h localhost -p 5433 -d runtime_restore_check -c 'SELECT count(*) FROM public.stance_choice_response'
+dropdb -h localhost -p 5433 runtime_restore_check   # when done: it holds personal data
+```
+
+The views over these tables (`follow_daily_count`, `email_subscription_daily_count`) are restored with them.
+
+## Still open on #1775
+
+Each needs the owner's choice or the live database:
+
+- **Where the private files are kept** (the owner's Drive or cloud storage), and that a job may read the production
+  database every day.
+- **The daily schedule** that runs the command above on the owner's machine.
+- **One restore of a real day's file** into an empty database, following the steps above, with the date and result
+  added to this page. The steps have not been run on a real file yet.

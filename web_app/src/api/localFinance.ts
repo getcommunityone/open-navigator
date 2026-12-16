@@ -141,3 +141,42 @@ export async function fetchCombinedFinance(params: LocalFinanceParams): Promise<
   const res = await api.get<CombinedFinance>('/local-finance/combined', { params: q })
   return res.data
 }
+
+// REAL state individual income-tax estimate (#353) from a sourced bracket table
+// (public.state_income_tax_bracket). A 404 means the state has no brackets loaded
+// yet: we return null and the money modal hides the line (no placeholder).
+export interface StateIncomeTax {
+  state_code: string
+  state: string
+  /** Tax year, a string on the wire. */
+  tax_year: string
+  filing_status: 'single' | 'married_joint' | string
+  household_income: number
+  standard_deduction: number | null
+  personal_exemption: number | null
+  taxable_income: number
+  estimated_tax: number
+  effective_rate_pct: number
+  /** True for a state with no wage income tax: the line shows $0, labelled. */
+  no_income_tax: boolean
+  brackets: { bracket_floor: number; rate_pct: number }[]
+  source: string
+  note: string
+}
+
+export async function fetchStateIncomeTax(params: {
+  state: string
+  income: number
+  filing_status?: 'single' | 'married_joint'
+}): Promise<StateIncomeTax | null> {
+  try {
+    const res = await api.get<StateIncomeTax>('/local-finance/state-income-tax', {
+      params: { state: params.state, income: params.income, filing_status: params.filing_status ?? 'single' },
+    })
+    return res.data
+  } catch (err: unknown) {
+    const status = (err as { response?: { status?: number } })?.response?.status
+    if (status === 404) return null
+    throw err
+  }
+}

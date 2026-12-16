@@ -111,12 +111,12 @@ models:
                 to: ref('jurisdictions')
                 field: jurisdiction_id
       - name: governing_basis
-        description: "How governing_jurisdiction_id was chosen: town_or_township, county, or consolidated_city (a merged city-county county pointing to its city record, #2777). Null when it is null."
+        description: "How governing_jurisdiction_id was chosen: town_or_township, county, consolidated_city (a merged city-county county pointing to its city record, #2777), or same_area_city (a county with no government pointing to the city or town with the same area, #2763). 'none' marks a county with no government and no same-area city, governed by its towns and the state (governing_jurisdiction_id null). Otherwise null when governing_jurisdiction_id is null."
         data_type: text
         tests:
           - accepted_values:
               arguments:
-                values: ['town_or_township', 'county', 'consolidated_city']
+                values: ['town_or_township', 'county', 'consolidated_city', 'same_area_city', 'none']
       - name: search_text
         description: "FTS blob: name + state + state_code + type (+ county for counties). Backs the API to_tsvector match/rank."
         data_type: text

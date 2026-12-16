@@ -268,7 +268,7 @@ def test_all_four_statuses_and_found_channels_classified(disposable_conn) -> Non
         "site_error": 2,
         "searched_no_match": 1,
     }
-    assert out["entity_counts"] == {"counties": 3, "municipalities": 2}
+    assert out["entity_counts"] == {"counties": 3, "cities": 2, "townships": 0, "school_districts": 0}
 
 
 @pytest.mark.db

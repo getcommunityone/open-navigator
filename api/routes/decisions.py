@@ -200,7 +200,8 @@ _DOCUMENTS_SQL = """
         document_url,
         doc_date,
         body_name,
-        census_geoid
+        census_geoid,
+        jurisdiction_type
     FROM event_meeting_document
     WHERE event_meeting_id = $1
     ORDER BY
@@ -485,7 +486,16 @@ async def get_decision(event_decision_id: str) -> DecisionDetail:
                         # so we can estimate when they'll post. Done here so it
                         # runs while the connection is still held.
                         has_minutes_pre = any(dr["document_type"] == "minutes" for dr in doc_rows)
-                        geoid_pre = next((dr["census_geoid"] for dr in doc_rows if dr["census_geoid"]), None)
+                        # #400: jurisdiction_minutes_publish_lag is municipality-only (SuiteOne);
+                        # skip it for school districts so a colliding 7-digit NCES id never picks up a city's lag.
+                        geoid_pre = next(
+                            (
+                                dr["census_geoid"]
+                                for dr in doc_rows
+                                if dr["census_geoid"] and dr.get("jurisdiction_type") != "school_district"
+                            ),
+                            None,
+                        )
                         if not has_minutes_pre and geoid_pre:
                             try:
                                 lag_row = await conn.fetchrow(_MINUTES_LAG_SQL, geoid_pre)

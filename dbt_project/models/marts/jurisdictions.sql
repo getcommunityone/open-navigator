@@ -273,7 +273,9 @@ api_ready AS (
         -- (int_jurisdiction_governing_body). Null for governments, and where the governing body
         -- isn't in this table.
         gq.jurisdiction_id AS governing_jurisdiction_id,
-        CASE WHEN gq.jurisdiction_id IS NOT NULL THEN gb.governing_basis END AS governing_basis,
+        -- #2763: 'none' marks a county governed by its towns and the state (no governing body to point to).
+        CASE WHEN gq.jurisdiction_id IS NOT NULL OR gb.governing_basis = 'none' THEN gb.governing_basis END
+            AS governing_basis,
 
         -- Search blob: name + state + type (+ county when present)
         TRIM(

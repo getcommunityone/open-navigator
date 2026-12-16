@@ -59,3 +59,72 @@ def test_unknown_service_is_a_tool_error():
     ctx, _ = ctx_for(BASE_ROUTES)
     with pytest.raises(tools.ToolError, match="service must be one of"):
         h.get_service(ctx, "tuscaloosa_0177256", "file_my_taxes")
+
+
+# --- care services (#2897): the same links and 911 notice as GET /api/help/care-links -------------------------------
+
+NOTICE = "In an emergency, call 911 or go to the nearest emergency room. Don't wait on a website."
+DCH = {
+    "facility_name": "DCH Regional Medical Center", "ccn": "010092",
+    "links": [
+        {"link_kind": "er_wait", "label": "Posted emergency room wait", "url_or_phone": "https://example.org/er-wait",
+         "publisher": "health_system", "checked_on": "2026-12-01"},
+        {"link_kind": "phone", "label": "Call to ask if they're running behind", "url_or_phone": "205-555-0100",
+         "publisher": "facility", "checked_on": "2026-12-01"},
+    ],
+    "fallback": None,
+}
+PHONE_ONLY = {
+    "facility_name": "Clinic A", "ccn": None,
+    "links": [{"link_kind": "phone", "label": "Call", "url_or_phone": "205-555-0101", "publisher": "facility",
+               "checked_on": "2026-12-01"}],
+    "fallback": "Clinic A posts no wait or booking page we could check. Call 205-555-0101 and ask if they're running behind.",
+}
+
+
+def _care_routes(body, kind="er"):
+    return BASE_ROUTES + [("/api/help/care-links", {"kind": kind}, body)]
+
+
+def test_care_service_returns_links_in_order_with_the_911_notice_first():
+    ctx, api = ctx_for(_care_routes({"available": True, "facilities": [DCH]}))
+    out = h.get_service(ctx, "tuscaloosa_0177256", "emergency room")
+    path, params = api.calls[-1]
+    assert path == "/api/help/care-links"
+    assert params == {"jurisdiction_id": "tuscaloosa_0177256", "kind": "er"}
+    assert out["service"] == "emergency_room" and out["available"] is True
+    assert out["emergency_notice"] == NOTICE and out["notes"][0] == NOTICE
+    assert "isn't medical advice" in out["not_medical_advice"]
+    kinds = [link["link_kind"] for link in out["facilities"][0]["links"]]
+    assert kinds == ["er_wait", "phone"]  # the API's order is kept
+    assert all(link["checked_on"] for link in out["facilities"][0]["links"])
+
+
+@pytest.mark.parametrize("service,kind", [("urgent care", "urgent"), ("Urgent-Care", "urgent"), ("doctor", "clinic")])
+def test_care_service_names_map_to_the_api_kind(service, kind):
+    ctx, api = ctx_for(_care_routes({"available": True, "facilities": [PHONE_ONLY]}, kind))
+    out = h.get_service(ctx, "tuscaloosa_0177256", service)
+    assert api.calls[-1][1]["kind"] == kind
+    assert out["facilities"][0]["fallback"].startswith("Clinic A posts no wait")  # phone fallback, not an empty promise
+
+
+def test_care_service_without_links_says_so_and_keeps_the_notice():
+    ctx, _ = ctx_for(_care_routes({"available": False, "facilities": [], "note": "Wait-time and booking links aren't loaded yet."}))
+    out = h.get_service(ctx, "tuscaloosa_0177256", "emergency_room")
+    assert out["available"] is False and out["facilities"] == []
+    assert out["emergency_notice"] == NOTICE and "aren't loaded yet" in out["note"]
+
+
+def test_care_service_api_error_still_gives_the_notice():
+    from navigator_mcp.api import APIError
+
+    ctx, api = ctx_for(BASE_ROUTES)
+
+    def boom(path, params=None):
+        if path == "/api/help/care-links":
+            raise APIError("Open Navigator API error 500 on /api/help/care-links")
+        return type(api).get_json(api, path, params)
+
+    api.get_json = boom
+    out = h.get_service(ctx, "tuscaloosa_0177256", "urgent_care")
+    assert out["available"] is False and out["emergency_notice"] == NOTICE and "unavailable" in out["note"]

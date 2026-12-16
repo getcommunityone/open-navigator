@@ -8,12 +8,12 @@
 /*
 staging.stg_scraped_meeting_documents — agenda/minutes PDFs from the nationwide
 jurisdiction homepage crawl (scripts/discovery/comprehensive_discovery_pipeline_jurisdiction
--> load_scraped_meetings_manifests_to_bronze), for counties and municipalities in
-every state. Issue #392.
+-> load_scraped_meetings_manifests_to_bronze), for counties, municipalities, and
+school districts in every state. Issues #392, #400.
 
 GRAIN: one row per scraped meeting document (jurisdiction_id, url_sha256).
 
-SOURCE: bronze.bronze_events_meetings_{counties,municipalities}_scraped, admitting
+SOURCE: bronze.bronze_events_meetings_{counties,municipalities,school_districts}_scraped, admitting
 only rows that are:
   - resource_kind = 'pdf' with a non-empty url;
   - doc_type IN ('agenda','minutes') (the crawl's URL/anchor classifier);
@@ -29,11 +29,10 @@ only rows that are:
     scraper owns those portals and publishes the clean link, so publishing the
     crawl's copy would show the same agenda twice, once broken.
 
-SCHOOL DISTRICTS are left out on purpose: their 7-digit NCES ids can equal a
-city's 7-digit place geoid, and both the mart's geoid match and the
-/jurisdictions/{geoid}/meeting-documents lookup key on census_geoid, so a
-district's agenda would attach to (and list under) a city. Adding them needs a
-type-aware key first.
+SCHOOL DISTRICTS (#400): included with jurisdiction_type = 'school_district'.
+Because a 7-digit NCES district id can equal a 7-digit Census place geoid,
+event_meeting_document carries jurisdiction_type and restricts geoid matching
+and API geoid lookups by type so district agendas never attach to a city.
 
 event_meeting_document_id uses the same md5(jurisdiction_id || '|' || url_sha256)
 surrogate as the SuiteOne model, so the union in the mart stays one row per doc.
@@ -55,6 +54,13 @@ with source as (
            doc_type, resource_category, resource_kind, meeting_date, meeting_date_source,
            meeting_title, manifest_relative_path, loaded_at
     from {{ source('bronze', 'bronze_events_meetings_municipalities_scraped') }}
+
+    union all
+
+    select 'school_district'::text, jurisdiction_id, census_geoid, state_code, url, url_sha256,
+           doc_type, resource_category, resource_kind, meeting_date, meeting_date_source,
+           meeting_title, manifest_relative_path, loaded_at
+    from {{ source('bronze', 'bronze_events_meetings_school_districts_scraped') }}
 
 ),
 

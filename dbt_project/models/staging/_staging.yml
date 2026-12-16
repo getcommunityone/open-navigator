@@ -3419,12 +3419,12 @@ models:
   - name: stg_scraped_meeting_documents
     description: >
       Agenda/minutes PDFs from the nationwide jurisdiction homepage crawl
-      (bronze.bronze_events_meetings_{counties,municipalities}_scraped), every
-      state. Day-dated only (manifest_year_only dates are excluded), no
+      (bronze.bronze_events_meetings_{counties,municipalities,school_districts}_scraped),
+      every state. Day-dated only (manifest_year_only dates are excluded), no
       SuiteOne portal links, and disjoint from stg_suiteone_meeting_documents.
-      School districts are excluded until documents carry a type-aware key.
-      One row per (jurisdiction_id, url_sha256). Feeds event_meeting_document
-      (#392).
+      Carries jurisdiction_type so 7-digit NCES school-district ids never collide
+      with 7-digit Census place geoids (#400). One row per (jurisdiction_id, url_sha256).
+      Feeds event_meeting_document (#392).
     columns:
       - name: event_meeting_document_id
         description: "Stable surrogate — md5(jurisdiction_id || '|' || url_sha256), same formula as the SuiteOne model."
@@ -3436,14 +3436,14 @@ models:
         tests:
           - not_null
       - name: jurisdiction_type
-        description: "'county' or 'municipality' (the bronze table the row came from)."
+        description: "'county', 'municipality', or 'school_district' (the bronze table the row came from)."
         tests:
           - not_null
           - accepted_values:
               arguments:
-                values: ['county', 'municipality']
+                values: ['county', 'municipality', 'school_district']
       - name: census_geoid
-        description: "Census GEOID of the jurisdiction (5-digit county, 7-digit place)."
+        description: "Census/NCES GEOID of the jurisdiction (5-digit county, 7-digit place, or 7-digit NCES district)."
         tests:
           - not_null
       - name: url_sha256
