@@ -33,12 +33,24 @@ sliver of a neighbouring town doesn't clutter it, unless that would leave fewer 
 - Tests: `tests/test_zip_lookup.py` (a whole ZIP, a ZIP partly inside city limits, a multi-city ZIP, the 95% edge,
   slivers, special districts, no rows).
 
+- `api/routes/zip_lookup.py` (2026-12-16): `GET /api/lookup/zip/{zip}` reads `zip_jurisdiction_overlap` joined to
+  `jurisdictions` for the name and returns `resolve_zip`'s body plus `available`.
+  - Until the mart is published on the database, the answer is `available: false` with empty `resolved` and
+    `questions`, so the site keeps its geocoder choices. Nothing is filled in.
+  - A ZIP with no overlap rows is `available: true` with empty lists.
+  - The unincorporated part of a ZIP (`layer='place'`, a county's id) is named "&lt;County&gt; (unincorporated)".
+  - A row whose jurisdiction has no name in `jurisdictions` is left out, never shown under a made-up name.
+  - A ZIP that isn't 5 digits (or ZIP+4) is a 400. The ZIP isn't logged or put on a trace span.
+  - Tests: `tests/test_api_zip_lookup_route_2927.py`.
+
+Contract addition (cloud worker 2, 2026-12-16): the response gains `available` (boolean, default `true`), the same
+pattern as the meeting-bill routes, so the client can tell "mart not built" from "ZIP not covered".
+
 ## Not built yet
 
 - `zip_jurisdiction_overlap` (one row per `zcta` × `jurisdiction_id`; `layer`, `population_share numeric(5,4)`,
   `population integer`; PK (`zcta`, `jurisdiction_id`)) from Census 2020 block populations and the place, county and
   school district boundaries. Special districts count once their boundaries load (#2928).
-- The route `GET /api/lookup/zip/{zip}` that reads it and calls `resolve_zip`.
 - `AddressLookup` asking the question, and the plain link "Special districts in &lt;County&gt; (N)" when no district
   boundaries exist.
 - Privacy: the ZIP is used, never stored or logged with an identity.
