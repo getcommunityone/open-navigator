@@ -70,6 +70,7 @@ import MeetingDetail from './pages/MeetingDetail'
 import OpenPublicaMeeting from './pages/OpenPublicaMeeting'
 import MeetingByVideo from './pages/MeetingByVideo'
 import BodyDetail from './pages/BodyDetail'
+import CommunitySite from './pages/CommunitySite'
 import MeetingDocuments from './pages/MeetingDocuments'
 import ThisWeek from './pages/ThisWeek'
 import Unsubscribe from './pages/Unsubscribe'
@@ -82,7 +83,7 @@ import { recordLocation } from './lib/pageClose'
 import { STORIES } from './utils/dataStory'
 import { useTopicStories } from './hooks/useTopicStories'
 import { useDocumentTitle } from './utils/useDocumentTitle'
-import { stateName, storyPageTitle } from './utils/routeMeta'
+import { cityLabel, stateName, storyPageTitle } from './utils/routeMeta'
 import RouteMetaSync from './components/RouteMetaSync'
 import { BoxFlightProvider } from './components/stance/BoxFlightProvider'
 
@@ -218,7 +219,7 @@ function StoryRoute() {
   const reg = STORIES[storyId]
   const topic = reg ? reg.topic : stories[storyId]?.title
   // The same title the server sends in the page's HTML (#1430): "Gun control in Alabama — Data story".
-  useDocumentTitle(topic ? storyPageTitle(topic, stateName(params.get('state'))) : 'Data story')
+  useDocumentTitle(topic ? storyPageTitle(topic, cityLabel(params.get('city'), params.get('state')) ?? stateName(params.get('state'))) : 'Data story')
   const ready = loadedStoryPage()
   // #2216: the path form is canonical. ?state=XX (an old link, or the header's place pick) moves into the path, and a path
   // segment that isn't a state is dropped, in place (replace), keeping the navigation's state so a pick still remounts.
@@ -368,6 +369,7 @@ function App() {
         {/* A recording with no analyzed meeting: video on top, whatever summary we hold below (#3069). */}
         <Route path="meetings/video/:videoId" element={<MeetingByVideo />} />
         <Route path="bodies/:bodyId" element={<BodyDetail />} />
+        <Route path="community/:jurisdictionId" element={<CommunitySite />} />
         <Route path="jurisdiction/:jurisdictionId/meetings" element={<MeetingDocuments />} />
         {/* Weekly edition, "This week in <place>" (#3514): latest, a given week, or the header's saved place. */}
         <Route path="this-week" element={<ThisWeek />} />

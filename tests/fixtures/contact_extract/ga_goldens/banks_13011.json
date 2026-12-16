@@ -1,9 +1,10 @@
 {
- "contact_count": 11,
+ "contact_count": 13,
  "department_office_count": 0,
  "email_names": {
   "1fdd9d686f979343": "chris ausburn",
   "3502fbf21fcfa517": "keith roberts",
+  "8caf4335e9b115b4": "taylor griffith",
   "9c18976ebff07761": "danny maxwell",
   "cb1351863e47f16a": "bo garrison",
   "e504ff56b1d1b0ad": "becky carlan",
@@ -12,12 +13,14 @@
  "emails": [
   "1fdd9d686f979343",
   "3502fbf21fcfa517",
+  "8caf4335e9b115b4",
   "9c18976ebff07761",
   "cb1351863e47f16a",
   "e504ff56b1d1b0ad",
   "ed6c90d328a84fc6"
  ],
  "names": [
+  "anne moon",
   "becky carlan",
   "bo garrison",
   "chris ausburn",
@@ -25,6 +28,7 @@
   "keith roberts",
   "planning department",
   "scott wheatley, chairman jay o'kelley, vice chairman jason hensley, member jody parks, member adam swinehart, member",
-  "tax commissioner"
+  "tax commissioner",
+  "taylor griffith"
  ]
 }

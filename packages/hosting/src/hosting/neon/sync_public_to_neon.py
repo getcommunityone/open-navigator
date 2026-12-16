@@ -110,6 +110,8 @@ RUNTIME_OWNED = frozenset(
         # claims of a person page and the edits a claimant makes (#2416: written by the running app)
         "person_claim",
         "person_profile_edit",
+        # a resident's claim, correction, hide or removal request on their quoted comment (#1064)
+        "speaker_claim",
         # a signed-in user's alerts for decisions near their places (#2416: written by the running app)
         "proximity_alerts",
         # email settings, sends, alert matches and unsubscribe records (#3576: written by the app and the email jobs)
@@ -117,6 +119,12 @@ RUNTIME_OWNED = frozenset(
         "email_send",
         "alert_match",
         "email_unsubscribe_event",
+        # readers' phone numbers for text alerts and each day's text (#3783: written by the app and the text job)
+        "user_phone",
+        "text_send",
+        # obituary partners (hashed API keys) and notices, private submitted text included (#3239: written by the app)
+        "obituary_partner",
+        "obituary",
         # views over those personal tables (no identities in them, but they can't be restored without their tables)
         "follow_daily_count",
         "email_subscription_daily_count",
@@ -218,6 +226,7 @@ CIVIC_SERVING = frozenset(
         "event_bill",
         "event_topic",
         "event_meeting",
+        "event_meeting_type",  # #841: narrow meeting_type projection for analysed meetings (~0.6 MB)
         "event_meeting_document",
         "event_analysis_provenance",  # #798: how each analysis was made (one small row per analysis)
         # event_documents is intentionally absent — see DEDICATED_LOADER above

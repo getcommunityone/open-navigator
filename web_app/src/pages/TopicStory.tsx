@@ -95,6 +95,7 @@ import { movingAvailability, movingHeadline } from '../utils/topicMoving'
 import { useTopicBallotMeasures } from '../hooks/useTopicBallotMeasures'
 import { ballotAvailability, ballotHeadline } from '../utils/ballotMeasures'
 import NextStepsPanel from '../components/stance/NextStepsPanel'
+import BookHealthAppointment from '../components/actions/BookHealthAppointment'
 import NewsBlock from '../components/stance/NewsBlock'
 import NonprofitsPanel from '../components/stance/NonprofitsPanel'
 import { useTopicOrganizations } from '../hooks/useTopicOrganizations'
@@ -993,7 +994,15 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
           headline: 'What you can do next',
           context: 'Meetings you can attend, the nonprofits on record, and a way to find your own town. Every line is from a real record; where we have none, it says so.',
           right: (
-            <NextStepsPanel topic={def.slug} stateCode={stateCode} city={city} scopeLabel={label} subject={subject} basePath={`/stories/${def.slug}`} />
+            <>
+              <NextStepsPanel topic={def.slug} stateCode={stateCode} city={city} scopeLabel={label} subject={subject} basePath={`/stories/${def.slug}`} />
+              {/* #2375: the health story ends with the 3 nearest health centers to the reader's ZIP, to call and book. */}
+              {def.slug === HEALTH_SLUG && (
+                <div className="sc-block np ns">
+                  <BookHealthAppointment />
+                </div>
+              )}
+            </>
           ),
         }
       case 'recap': {

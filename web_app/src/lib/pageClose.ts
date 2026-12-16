@@ -51,6 +51,7 @@ const LABELS: Record<string, string> = {
   decisions: 'the decision',
   meetings: 'the meeting',
   bodies: 'the body',
+  community: 'the community page',
   stories: 'data stories',
   organizations: 'the organization',
   nonprofits: 'nonprofits',

@@ -167,7 +167,8 @@ cards (#3595, the owner's screenshot of 14 December 2026):
 
 ## Not in this change
 
-- **Pass 2 asking for the reason words (pass2-v4)** is its own issue (linked from #3566): it changes the Pass 2 prompt
-  and output schema, so it gets its own version and check.
+- **Pass 2 asking for the reason words (pass2-v4)** is its own issue, #3581. The sides pass prompt and its
+  `reason_words` field shipped first (see [Meeting reading tables](./meeting-reading-tables.md), "Reason words"); the
+  dbt column on `meeting_reading_side` and the known-answer check on the check set come next.
 - An HDBSCAN pass over "other" that proposes new reasons, reusing `cluster_arguments.py`.
 - Showing other states' supporters when one side is thin (not decided).

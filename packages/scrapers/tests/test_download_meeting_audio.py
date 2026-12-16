@@ -359,3 +359,49 @@ def test_azure_size_mismatch_removes_the_blob_and_keeps_the_local_file(tmp_path:
 def test_local_target_still_works(tmp_path: Path):
     args = dma.parse_args(["--target", "local", "--output-dir", str(tmp_path)])
     assert isinstance(dma.build_target(args), dma.LocalTarget)
+
+
+# --- all-meetings scope (#2970) ---
+
+
+def test_all_meetings_scope_reads_every_catalogued_government_video():
+    sql = dma.scope_sql("all-meetings")
+    assert "FROM bronze.bronze_event_youtube" in sql.split("),")[0]
+    assert "jurisdiction_id IS NOT NULL" in sql
+    assert "data_center_meeting" not in sql
+    # Same tail as the data-centers scope: non-meetings drop out, tracking aggregated per video.
+    assert "COALESCE(k.is_public_meeting, true)" in sql
+    assert sql.split("y0 AS")[1] == dma.scope_sql("data-centers").split("y0 AS")[1]
+
+
+def test_scope_flag_accepts_all_meetings_and_picks_its_bitrate():
+    args = dma.parse_args(["--scope", "all-meetings", "--year", "2025", "--dry-run"])
+    assert args.scope == "all-meetings" and args.year == 2025
+    assert args.opus_bitrate == 24
+    assert 16 <= args.opus_bitrate <= 24
+
+
+def test_transcode_is_mono_at_the_scope_bitrate(tmp_path: Path, monkeypatch):
+    src = tmp_path / "a.opus"
+    src.write_bytes(b"x")
+    calls = []
+
+    def fake_run(argv, check):
+        calls.append(argv)
+        Path(argv[-1]).write_bytes(b"y")
+
+    monkeypatch.setattr(dma, "audio_bitrate_kbps", lambda p: 120.0)
+    monkeypatch.setattr(dma.subprocess, "run", fake_run)
+    dma.transcode_if_needed(src, 24)
+    argv = calls[0]
+    assert argv[argv.index("-ac") + 1] == "1"
+    assert argv[argv.index("-b:a") + 1] == "24k"
+
+
+def test_default_bitrate_is_24_kbps_mono_on_every_scope():
+    """#3898: 64 kbps made files about three times the 16-24 kbps plan (#2970)."""
+    assert dma.DEFAULT_OPUS_KBPS == 24
+    assert dma.parse_args(["--data-centers-2026"]).opus_bitrate == 24
+    for scope in dma.SCOPES:
+        assert dma.parse_args(["--scope", scope]).opus_bitrate == 24
+    assert dma.parse_args(["--data-centers-2026", "--opus-bitrate", "16"]).opus_bitrate == 16

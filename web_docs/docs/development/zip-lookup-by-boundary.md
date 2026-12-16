@@ -1,0 +1,56 @@
+---
+title: ZIP lookup by boundary overlap
+description: How a ZIP resolves to its city or unincorporated county, county, school district and special districts from Census population overlap, and when the reader is asked a question.
+---
+
+# ZIP lookup by boundary overlap
+
+Issue: [#2927](https://github.com/getcommunityone/open-navigator/issues/2927) (epic #2870).
+
+Today `AddressLookup` takes the city from geocoder results (`resolveZipToChoices` in `web_app/src/utils/resolvePlace.ts`).
+It can't tell a ZIP wholly inside one city from one that is partly unincorporated, and it can't place special districts.
+
+## The rule (owner, 2026-12-09)
+
+The reader takes an action only when the ZIP has more than one answer. For each layer (`place`, `county`,
+`school_district`, `special_district:<function code>`):
+
+- one jurisdiction holds at least **95%** of the ZIP's population → it is resolved, with no question;
+- otherwise the reader gets **one question for that layer only**, one choice per jurisdiction, each with its real
+  population share (for example "Is your home inside Tuscaloosa city limits?").
+
+The unincorporated part of a ZIP has `layer='place'` and the county's `jurisdiction_id`. A layer with no overlap rows is
+neither resolved nor asked; nothing is filled in.
+
+Decision (cloud worker 2, 2026-12-15): a choice under **1%** of the ZIP's population is left out of a question, so a
+sliver of a neighbouring town doesn't clutter it, unless that would leave fewer than two choices.
+
+## Built so far
+
+- `api/zip_lookup.py`: `resolve_zip(zip, rows)` turns overlap rows into the `GET /api/lookup/zip/{zip}` body
+  `{zip, resolved: [{layer, jurisdiction_id, name}], questions: [{layer, choices: [{jurisdiction_id, name,
+  population_share}]}]}`. `normalize_zip` accepts `35401` or `35401-1234` and refuses anything else.
+- Tests: `tests/test_zip_lookup.py` (a whole ZIP, a ZIP partly inside city limits, a multi-city ZIP, the 95% edge,
+  slivers, special districts, no rows).
+
+- `api/routes/zip_lookup.py` (2026-12-16): `GET /api/lookup/zip/{zip}` reads `zip_jurisdiction_overlap` joined to
+  `jurisdictions` for the name and returns `resolve_zip`'s body plus `available`.
+  - Until the mart is published on the database, the answer is `available: false` with empty `resolved` and
+    `questions`, so the site keeps its geocoder choices. Nothing is filled in.
+  - A ZIP with no overlap rows is `available: true` with empty lists.
+  - The unincorporated part of a ZIP (`layer='place'`, a county's id) is named "&lt;County&gt; (unincorporated)".
+  - A row whose jurisdiction has no name in `jurisdictions` is left out, never shown under a made-up name.
+  - A ZIP that isn't 5 digits (or ZIP+4) is a 400. The ZIP isn't logged or put on a trace span.
+  - Tests: `tests/test_api_zip_lookup_route_2927.py`.
+
+Contract addition (cloud worker 2, 2026-12-16): the response gains `available` (boolean, default `true`), the same
+pattern as the meeting-bill routes, so the client can tell "mart not built" from "ZIP not covered".
+
+## Not built yet
+
+- `zip_jurisdiction_overlap` (one row per `zcta` × `jurisdiction_id`; `layer`, `population_share numeric(5,4)`,
+  `population integer`; PK (`zcta`, `jurisdiction_id`)) from Census 2020 block populations and the place, county and
+  school district boundaries. Special districts count once their boundaries load (#2928).
+- `AddressLookup` asking the question, and the plain link "Special districts in &lt;County&gt; (N)" when no district
+  boundaries exist.
+- Privacy: the ZIP is used, never stored or logged with an identity.

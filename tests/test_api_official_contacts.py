@@ -12,12 +12,20 @@ from api.routes import official_contacts
 
 
 class _Conn:
-    def __init__(self, rows=None, missing=False):
+    def __init__(self, rows=None, missing=False, office=None, office_missing=False):
         self.rows = rows or []
         self.missing = missing
+        self.office = office or []
+        self.office_missing = office_missing
         self.calls: list[tuple[str, tuple[Any, ...]]] = []
+        self.office_calls: list[tuple[str, tuple[Any, ...]]] = []
 
     async def fetch(self, sql: str, *params: Any):
+        if "jurisdiction_contact" in sql:  # city hall (#2481), recorded apart from the officials query
+            self.office_calls.append((sql, params))
+            if self.office_missing:
+                raise asyncpg.exceptions.UndefinedTableError("missing")
+            return self.office
         self.calls.append((sql, params))
         if self.missing:
             raise asyncpg.exceptions.UndefinedTableError("missing")
@@ -106,7 +114,9 @@ def test_blank_fields_are_null_and_duplicate_names_collapse(monkeypatch) -> None
 def test_missing_table_is_unavailable_not_an_error(monkeypatch) -> None:
     r = _get(monkeypatch, _Conn(missing=True), {"state": "AL", "city": "Tuscaloosa"})
     assert r.status_code == 200
-    assert r.json() == {"state_code": "AL", "city": "Tuscaloosa", "available": False, "officials": []}
+    assert r.json() == {
+        "state_code": "AL", "city": "Tuscaloosa", "available": False, "officials": [], "office_contact": None,
+    }
 
 
 def test_bad_state_is_rejected(monkeypatch) -> None:
@@ -204,3 +214,49 @@ def test_county_key_strips_only_a_trailing_county_or_parish():
     assert _county_key("County") == "County"
     assert _county_key("Anderson") == "Anderson"
     assert _county_key("x" + " " * 5000 + "y county") == "x y"
+
+
+# --- City hall's phone and email beside the officials (#2481) ---
+
+
+def _office(**kw) -> dict[str, Any]:
+    # A test fixture, not real data.
+    base = {"phone": "205-555-0199", "email": "cityhall@example.gov", "source_url": "https://league.example/al"}
+    base.update(kw)
+    return base
+
+
+def test_office_contact_is_served_beside_the_officials(monkeypatch) -> None:
+    conn = _Conn(rows=[], office=[_office()])
+    body = _get(monkeypatch, conn, {"state": "al", "city": " Tuscaloosa "}).json()
+    assert body["officials"] == []
+    assert body["office_contact"] == {
+        "phone": "205-555-0199", "email": "cityhall@example.gov", "source_url": "https://league.example/al",
+    }
+    sql, params = conn.office_calls[0]
+    assert sql is official_contacts._OFFICE_SQL and params == ("AL", "Tuscaloosa")
+
+
+def test_office_contact_is_null_when_missing_ambiguous_blank_or_unpublished(monkeypatch) -> None:
+    q = {"state": "AL", "city": "Tuscaloosa"}
+    assert _get(monkeypatch, _Conn(rows=[_row()]), q).json()["office_contact"] is None  # no row
+    two = _Conn(office=[_office(), _office(phone="205-555-0111")])
+    assert _get(monkeypatch, two, q).json()["office_contact"] is None  # a city and a town of one name
+    blank = _Conn(office=[_office(phone=" ", email=None)])
+    assert _get(monkeypatch, blank, q).json()["office_contact"] is None
+    r = _get(monkeypatch, _Conn(rows=[_row()], office_missing=True), q)
+    assert r.status_code == 200 and r.json()["office_contact"] is None
+    assert r.json()["officials"][0]["name"] == "Pat Example"  # the officials still come back
+
+
+def test_office_contact_survives_an_unpublished_officials_table(monkeypatch) -> None:
+    body = _get(monkeypatch, _Conn(missing=True, office=[_office(email=None)]), {"state": "AL", "city": "Tuscaloosa"}).json()
+    assert body["available"] is False and body["officials"] == []
+    assert body["office_contact"]["phone"] == "205-555-0199" and body["office_contact"]["email"] is None
+
+
+def test_office_sql_matches_the_place_and_needs_a_contact() -> None:
+    sql = official_contacts._OFFICE_SQL
+    assert "FROM jurisdiction_contact" in sql and "JOIN jurisdictions" in sql
+    assert "j.state_code = $1" in sql and "LIMIT 2" in sql
+    assert "phone), '') IS NOT NULL OR nullif(trim(jc.email)" in sql

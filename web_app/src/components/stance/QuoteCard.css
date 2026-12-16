@@ -612,6 +612,12 @@ div.qcard-media {
 .qcard-mmq-speaker {
   font-weight: 700;
 }
+/* #2457: the side chip beside the speaker in the wide layout; inline so it sits on the quote's first line. */
+.qcard-mmq-side {
+  display: inline;
+  padding: 1px 8px;
+  vertical-align: baseline;
+}
 /* #2975, #3197: the quote buttons (Previous, Next, sound), now in the pill on the map (.map-quote-controls below). */
 .map-card-btn {
   display: inline-flex;

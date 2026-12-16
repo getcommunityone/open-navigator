@@ -14,8 +14,9 @@
     data_center_meeting_mention. The meeting id is event_meeting's stable id.
 
     SPEAKERS: public speakers on a data center item only (the rule and its known misses are
-    in int_data_center__public_comment), each speaker once per meeting, by stance_bucket.
-    A speaker whose stance is unknown (null) is in none of the four counts. 0 means the
+    in int_data_center__public_comment), each speaker once per meeting, by the side on
+    data centers (data_center_side_on_centers, #3748), not the side on the agenda item.
+    A speaker whose side is unknown (null) is in none of the four counts. 0 means the
     meeting was analysed and no such speaker was found.
 
     VOTES: event_decision.vote_tally is JSONB {"yes": n, "no": n}; either value may be a
@@ -96,12 +97,17 @@ votes as (
 speakers as (
     select
         event_meeting_id,
-        count(*) filter (where stance_bucket = 'for')::integer      as speakers_for,
-        count(*) filter (where stance_bucket = 'against')::integer  as speakers_against,
-        count(*) filter (where stance_bucket = 'question')::integer as speakers_question,
-        count(*) filter (where stance_bucket = 'neutral')::integer  as speakers_neutral
-    from {{ ref('int_data_center__public_comment') }}
-    where is_counted
+        count(*) filter (where side_on_data_centers = 'for')::integer      as speakers_for,
+        count(*) filter (where side_on_data_centers = 'against')::integer  as speakers_against,
+        count(*) filter (where side_on_data_centers = 'question')::integer as speakers_question,
+        count(*) filter (where side_on_data_centers = 'neutral')::integer  as speakers_neutral
+    from (
+        select
+            event_meeting_id,
+            {{ data_center_side_on_centers('stance_bucket', 'decision_headline', 'stance_evidence') }} as side_on_data_centers
+        from {{ ref('int_data_center__public_comment') }}
+        where is_counted
+    ) as sided
     group by event_meeting_id
 ),
 
