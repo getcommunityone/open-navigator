@@ -735,6 +735,9 @@ app.include_router(data_requests_routes.router, prefix="/api")
 from api.routes import person_claims as person_claims_routes
 
 app.include_router(person_claims_routes.router, prefix="/api")
+from api.routes import speaker_claims as speaker_claims_routes
+
+app.include_router(speaker_claims_routes.router, prefix="/api")
 
 # Custom Swagger UI with logo.
 # Served at /api/docs (not /docs) so the /docs/ path is free for the Docusaurus

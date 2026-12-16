@@ -47,6 +47,42 @@ them uninvited.** That includes data brokers, people-search sites, social media 
 
 Hide and remove take effect on the site within a day. Anything a resident adds is theirs to change or delete.
 
+### Built so far: the request and its table (#1064, first slice)
+
+**Endpoints** (all need a signed-in user; `api/routes/speaker_claims.py`, tests `tests/test_api_speaker_claims.py`):
+
+| Method and path | Body | Returns |
+|---|---|---|
+| `POST /api/people/comments/{public_comment_id}/claim` | `{requested_action, confirms_meeting, gist?, display_name?, note?}` | 201 `{speaker_claim_id, public_comment_id, requested_action, status: pending, created_at}`; `404` when the id isn't a served comment |
+| `GET /api/people/comments/{public_comment_id}/claim` | | the signed-in user's own requests on that comment, newest first |
+| `DELETE /api/people/comments/claims/{speaker_claim_id}` | | 204; deletes the user's own request and everything they typed. Anyone else's id answers `404` |
+
+`public_comment_id` is the id a quote carries on the site: a `public.public_comment` id (stance quotes) or a
+`public.meeting_comment` id (the data center quotes, served as `data_center_comment_id`). The API checks it against
+both and records which (`comment_source`).
+
+| `requested_action` | What the person asks | Needs |
+|---|---|---|
+| `claim` | show their full name or organization | `confirms_meeting: true`, the `gist` of what they said, and `display_name` |
+| `correct` | fix the attribution | `confirms_meeting: true`, the `gist`, and `display_name` or a `note` |
+| `hide` | show "A resident" instead of their name | nothing more (no name accepted) |
+| `remove` | take the quote down; the recording link stays | nothing more (no name accepted) |
+| `feedback` | tell us how to improve | a `note` |
+
+Hide and remove need no verification, because a removal is honoured when the risk to the person is plausible; a
+moderator still decides. One user may hold at most five open requests on one comment (429 after that). The response
+never echoes what the person typed, and the logs record only the ids and the action.
+
+**Storage.** `speaker_claim`, app-owned like `person_claim` (created by `Base.metadata.create_all`, runtime-owned in
+the Neon sync, outside the data-version hash, revoked from `public_reader` in migration 119): one row per request, PK
+`speaker_claim_id`, FK `user_id` → `user` (deleting the account deletes the requests). `public_comment_id` is text, not
+a foreign key, because dbt drops and rebuilds the comment marts (the same reason as `person_claim.person_id`).
+`status` is `pending`, `approved` or `rejected`.
+
+**Not built yet** (later slices of #1064): the **Is this you?** button on Tuscaloosa quotes, the review screen for
+moderators, the serving marts honouring an approved hide or remove within a day, and the public Corrections and
+removals page.
+
 ## What an official can do (#1062)
 
 An official whose verified sign-in email matches the official address on their government's own page can claim their

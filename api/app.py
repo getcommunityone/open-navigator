@@ -807,6 +807,9 @@ app.include_router(data_requests_routes.router, prefix="/api")
 from api.routes import person_claims as person_claims_routes
 
 app.include_router(person_claims_routes.router, prefix="/api")
+from api.routes import speaker_claims as speaker_claims_routes
+
+app.include_router(speaker_claims_routes.router, prefix="/api")
 # Legislative items and their type/subtype facets (#2893). Router prefix is "/legislation".
 from api.routes import legislation as legislation_routes
 
