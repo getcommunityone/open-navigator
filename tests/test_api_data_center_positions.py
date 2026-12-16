@@ -584,3 +584,29 @@ def test_by_place_failure_never_fails_the_totals(get) -> None:
     body = resp.json()
     assert body["available"] is True and body["by_place"] == []
     assert body["totals"]["speakers_against"] == 4
+
+
+def test_approved_hide_and_remove_apply_to_served_quotes(get, monkeypatch) -> None:
+    """#1064: an approved hide shows "A resident"; an approved remove drops the quote."""
+    from api.routes import speaker_claims
+
+    seen: list[list[str]] = []
+
+    def actions(ids, *_a, **_k):
+        seen.append(sorted(ids))
+        return {"c-against": "hide", "c-for": "remove"}
+
+    monkeypatch.setattr(speaker_claims, "approved_hide_remove", actions)
+    conn = _Conn(
+        totals=[_totals()],
+        quotes=[
+            _quote("against", speaker_display_name="Audra T."),
+            _quote("for", speaker_display_name="Ben K."),
+            _quote("question", speaker_display_name="Cal M."),
+        ],
+    )
+    body = get(conn, {"state": "AL"}).json()
+    assert seen == [["c-against", "c-for", "c-question"]]
+    assert [q["speaker_display_name"] for q in body["quotes"]["against"]] == ["A resident"]
+    assert body["quotes"]["for"] == []
+    assert [q["speaker_display_name"] for q in body["quotes"]["question"]] == ["Cal M."]

@@ -53,7 +53,7 @@ import SurveyMap from '../components/stance/SurveyMap'
 import { topicStateQuotes } from '../utils/topicStateQuotes'
 import StoryStatesMap from '../components/home/StoryStatesMap'
 import TopicCountyMap from '../components/stance/TopicCountyMap'
-import { HEALTH_SLUG, JOBS_SLUG, SHELTERS_SLUG, TRAFFIC_SLUG } from '../components/stance/mapLayer'
+import { ENTERTAINMENT_SLUG, HEALTH_SLUG, JOBS_SLUG, SHELTERS_SLUG, TRAFFIC_SLUG } from '../components/stance/mapLayer'
 import MapDrillBar from '../components/stance/MapDrillBar'
 import { useMapDrill } from '../hooks/useMapDrill'
 import { MAP_STATE_PARAM } from '../utils/mapDrill'
@@ -546,6 +546,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
       cameraLayer={def.slug === 'license-plate-readers'}
       healthLayer={def.slug === HEALTH_SLUG}
       crashLayer={def.slug === TRAFFIC_SLUG}
+      venueLayer={def.slug === ENTERTAINMENT_SLUG}
       byState={nationalCounts.data?.states ?? national.data?.states}
       quotes={quotes}
       highlight={stateCode}
@@ -810,7 +811,14 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
           context: positionsContext(screen),
           right: counts ? (
             <>
-              <TopicPositionsBreakdown counts={counts} words={words} scopeLabel={label} labelledBy="story-h-positions" who={who} />
+              <TopicPositionsBreakdown
+                counts={counts}
+                words={words}
+                scopeLabel={label}
+                labelledBy="story-h-positions"
+                who={who}
+                drill={{ topic: def.slug, side, proposition: propositionParam ?? null, scope: { stateCode: stateCode ?? undefined, city } }}
+              />
               {/* Topics read with their own five positions (water fluoridation) also show them in full (#1274). */}
               <PositionBreakdown topic={def.slug} stateCode={stateCode ?? undefined} scopeLabel={stateLabel} subject={subject} fiveOnly proposition={propositionParam} />
             </>

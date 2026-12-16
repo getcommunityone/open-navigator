@@ -36,6 +36,7 @@ import LayerSwitch from '../stance/LayerSwitch'
 import CameraLayerFrame from '../stance/CameraLayerFrame'
 import HealthLayerFrame from '../stance/HealthLayerFrame'
 import CrashLayerFrame from '../stance/CrashLayerFrame'
+import VenueLayerFrame from '../stance/VenueLayerFrame'
 import RulesLayerFrame from '../stance/RulesLayerFrame'
 import { useRuleAreas } from '../../api/rentalRules'
 import SurveyMap from '../stance/SurveyMap'
@@ -186,6 +187,8 @@ interface Props {
   healthLayer?: boolean
   /** #4022: the Traffic safety story's locations layer, clustered deadly road crashes. */
   crashLayer?: boolean
+  /** #3978: the Entertainment story's locations layer, clustered music venues and parks. */
+  venueLayer?: boolean
   /** #3478: Homelessness and shelters shows shelter points from /api/homeless-resources/shelter-points. */
   shelterLayer?: boolean
   /** #3478: Jobs and workforce shows American Job Center points from /api/job-resources/points. */
@@ -239,7 +242,7 @@ export default function HomeShapeMap(p: Props) {
   // #3102: short-term rentals offers where a place's own law allows them, in a state where one has been read.
   const rulesTopic = p.topicSlug === RENTALS_SLUG
   const rules = useRuleAreas(mapState, rulesTopic)
-  const requestedLayer = ownLayer(parseLayer(layerParams), p.shelterLayer ? 'shelters' : p.jobLayer ? 'jobs' : p.cameraLayer ? 'cameras' : p.healthLayer ? 'health' : p.crashLayer ? 'crashes' : rulesTopic ? 'rules' : p.siteLayer ? 'sites' : null)
+  const requestedLayer = ownLayer(parseLayer(layerParams), p.shelterLayer ? 'shelters' : p.jobLayer ? 'jobs' : p.cameraLayer ? 'cameras' : p.healthLayer ? 'health' : p.crashLayer ? 'crashes' : p.venueLayer ? 'venues' : rulesTopic ? 'rules' : p.siteLayer ? 'sites' : null)
   const onLayer = (l: PickableLayer) =>
     setLayerParams(
       (prev) => {
@@ -474,7 +477,7 @@ export default function HomeShapeMap(p: Props) {
     [p.siteLayer, p.shelterLayer, p.jobLayer, activeSitePoints, mapState],
   )
   const hasLocations = Boolean(p.siteLayer || p.shelterLayer || p.jobLayer)
-  const choice = resolveLayer({ requested: requestedLayer, hasSides: mapState ? hasSides || mode === 'loading' : nationalSides, hasSites: hasLocations && activeSitePoints.length > 0, hasCameras: Boolean(p.cameraLayer), hasHealth: Boolean(p.healthLayer), hasCrashes: Boolean(p.crashLayer), hasRules: rules.pending || rules.places.length > 0 })
+  const choice = resolveLayer({ requested: requestedLayer, hasSides: mapState ? hasSides || mode === 'loading' : nationalSides, hasSites: hasLocations && activeSitePoints.length > 0, hasCameras: Boolean(p.cameraLayer), hasHealth: Boolean(p.healthLayer), hasCrashes: Boolean(p.crashLayer), hasVenues: Boolean(p.venueLayer), hasRules: rules.pending || rules.places.length > 0 })
   const showSites = choice.layer === 'sites'
   // #2916: no sides anywhere: the regions (states, or a state's counties) shade by their meetings.
   const meetingsView = !showSites && (mapState ? mode === 'meetings' : !nationalSides && hasStance)
@@ -834,6 +837,21 @@ export default function HomeShapeMap(p: Props) {
       </>
     )
   }
+  if (mapState && p.venueLayer && choice.layer === 'venues') {
+    // #2630: the numbers card keeps its rows under this layer too.
+    const venueKpis = calloutKpis(mapState, p.kpis)
+    const venueCard = venueKpis ? (
+      <aside className={placement.className} data-callout="" data-callout-in-column={placement.inColumn ? '' : undefined} aria-live="off">
+        <div className="min-w-0" data-callout-columns="">{venueKpis}</div>
+      </aside>
+    ) : null
+    return (
+      <>
+        <VenueLayerFrame stateCode={mapState} scopeLabel={stateName(mapState)} note={layerNote(choice, stateName(mapState))} controls={<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="venues" />} />
+        {slot ? cardSlotPortal(slot, venueCard) : venueCard}
+      </>
+    )
+  }
   if (mapState && p.healthLayer && choice.layer === 'health')
     return <HealthLayerFrame stateCode={mapState} scopeLabel={stateName(mapState)} note={layerNote(choice, stateName(mapState))} controls={<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="health" />} />
   if (mapState && p.cameraLayer && choice.layer === 'cameras')
@@ -1034,6 +1052,7 @@ export default function HomeShapeMap(p: Props) {
             {p.cameraLayer && <LayerSwitch layer={choice.layer} onLayer={onLayer} locations="cameras" />}
             {rules.places.length > 0 && <LayerSwitch layer={choice.layer} onLayer={onLayer} locations="rules" />}
             {p.crashLayer && <LayerSwitch layer={choice.layer} onLayer={onLayer} locations="crashes" />}
+            {p.venueLayer && <LayerSwitch layer={choice.layer} onLayer={onLayer} locations="venues" />}
             {p.healthLayer && <LayerSwitch layer={choice.layer} onLayer={onLayer} locations="health" />}
             {p.shelterLayer && (shelterPoints.data?.length ?? 0) > 0 && <LayerSwitch layer={choice.layer} onLayer={onLayer} locations="shelters" />}
             {p.jobLayer && (jobPoints.data?.length ?? 0) > 0 && <LayerSwitch layer={choice.layer} onLayer={onLayer} locations="jobs" />}

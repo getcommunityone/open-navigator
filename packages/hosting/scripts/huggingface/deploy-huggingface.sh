@@ -524,6 +524,14 @@ git push "$PUSH_URL" huggingface-deploy:main --force
 
 echo ""
 echo "✅ Deployment initiated!"
+
+# Add any new key event to Google Analytics (#4101). Skipped until it is set up, and never fails the deploy.
+if [ -n "${GA_ADMIN_SERVICE_ACCOUNT:-}" ]; then
+    echo ""
+    echo "📈 Checking Google Analytics key events..."
+    python -m hosting.analytics.key_events --apply --events-file "$PWD/web_app/src/lib/analytics.ts" \
+        || echo "⚠️  Key events were not updated. The deploy is fine; run: python -m hosting.analytics.key_events"
+fi
 echo ""
 echo "==========================================================="
 echo "🎉 Next Steps:"

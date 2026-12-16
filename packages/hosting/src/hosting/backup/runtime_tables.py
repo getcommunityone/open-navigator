@@ -20,8 +20,20 @@ Run it::
 - The file holds names, emails and phone numbers. It refuses to write inside this repository's checkout (so it can't
   be committed by mistake), and it never prints the database password.
 
-Where the files are kept, and that a job may read the production database every day, is the owner's choice (#1775).
-Restore steps: ``web_docs/docs/deployment/backups.md``.
+Google Drive (owner, 2026-12-16)::
+
+    RUNTIME_BACKUP_DRIVE_DIR="/mnt/i/My Drive/open-navigator-private" \
+        python -m hosting.backup.runtime_tables --target prod --out /path/to/private/folder --upload-drive
+
+- ``--upload-drive`` copies the finished dump into ``RUNTIME_BACKUP_DRIVE_DIR``, a folder that Google Drive for Desktop
+  syncs (the same pattern as ``make backup``). The Drive sign-in stays in the Drive app: this module never sees a
+  credential, and the folder path is the only setting. The copy goes through a ``.partial`` file, then the same
+  ``--keep-days`` pruning runs in the Drive folder.
+- Before copying it checks the size: a dump over Google Drive's daily upload limit (750 GB per account,
+  ``--drive-daily-limit-bytes``) is not copied. It logs a warning and exits 0, and the local dump stays.
+
+The owner chose the Drive and said yes to a daily read-only run against production (#1775). Restore steps:
+``web_docs/docs/deployment/backups.md``.
 """
 
 from __future__ import annotations
@@ -29,6 +41,7 @@ from __future__ import annotations
 import argparse
 import os
 import re
+import shutil
 import subprocess
 import sys
 from datetime import date, datetime, timedelta, timezone
@@ -45,6 +58,10 @@ FILE_RE = re.compile(
     r"^runtime_tables_(?P<target>prod|dev|custom)_(?P<day>\d{4}-\d{2}-\d{2})\.dump$"
 )
 REPO_ROOT = Path(__file__).resolve().parents[5]
+#: The Google Drive for Desktop folder the dump is copied into with --upload-drive (#1775). A path, never a credential.
+DRIVE_DIR_ENV = "RUNTIME_BACKUP_DRIVE_DIR"
+#: Google Drive's upload limit per account per day: 750 GB.
+DRIVE_DAILY_LIMIT_BYTES = 750 * 1000**3
 
 
 def runtime_tables() -> list[str]:
@@ -119,6 +136,55 @@ def expired_files(out_dir: Path, keep_days: int, today: date) -> list[Path]:
     return old
 
 
+def resolve_drive_dir(
+    env: dict[str, str] | None = None, repo_root: Path = REPO_ROOT
+) -> Path:
+    """The Drive folder from ``RUNTIME_BACKUP_DRIVE_DIR``; it must exist (Drive for Desktop is running) and be outside
+    the repository checkout."""
+    env = os.environ if env is None else env
+    raw = (env.get(DRIVE_DIR_ENV) or "").strip().strip('"').strip("'")
+    if not raw:
+        raise SystemExit(
+            f"--upload-drive needs {DRIVE_DIR_ENV}: the Google Drive for Desktop folder to copy into."
+        )
+    drive_dir = check_out_dir(Path(raw), repo_root)
+    if not drive_dir.is_dir():
+        raise SystemExit(
+            f"{DRIVE_DIR_ENV}={drive_dir} is not a folder; is Google Drive for Desktop running and the drive mounted?"
+        )
+    return drive_dir
+
+
+def upload_to_drive(
+    dump: Path,
+    drive_dir: Path,
+    *,
+    keep_days: int,
+    today: date,
+    limit_bytes: int = DRIVE_DAILY_LIMIT_BYTES,
+) -> Path | None:
+    """Copy ``dump`` into the Drive folder and prune this module's old files there. ``None`` (with a warning) when the
+    dump is over the daily upload limit: nothing is copied or deleted then."""
+    size = dump.stat().st_size
+    if size > limit_bytes:
+        logger.warning(
+            "Not copied to Drive: {} is {:,} bytes, over the daily upload limit of {:,} bytes. The local dump stays.",
+            dump.name,
+            size,
+            limit_bytes,
+        )
+        return None
+    dest = drive_dir / dump.name
+    partial = dest.with_name(dest.name + ".partial")
+    shutil.copyfile(dump, partial)
+    partial.replace(dest)
+    logger.success("Copied {} to Drive ({:,} bytes)", dest, size)
+    for path in expired_files(drive_dir, keep_days, today):
+        path.unlink()
+        logger.info("Deleted {} from Drive (older than {} days)", path.name, keep_days)
+    return dest
+
+
 def run(
     target: str,
     out_dir: Path,
@@ -131,11 +197,15 @@ def run(
     runner=subprocess.run,
     env: dict[str, str] | None = None,
     repo_root: Path = REPO_ROOT,
+    upload_drive: bool = False,
+    drive_limit_bytes: int = DRIVE_DAILY_LIMIT_BYTES,
 ) -> Path:
-    """Dump the runtime tables to a dated file in ``out_dir``, then prune this module's files older than ``keep_days``."""
+    """Dump the runtime tables to a dated file in ``out_dir``, then prune this module's files older than ``keep_days``.
+    With ``upload_drive``, copy the dump into the Drive folder too (checked before anything is dumped)."""
     day = today or datetime.now(timezone.utc).date()
     url = resolve_url(target, database_url, env)
     out_dir = check_out_dir(out_dir, repo_root)
+    drive_dir = resolve_drive_dir(env, repo_root) if upload_drive else None
     label = "custom" if database_url else target
     out_file = out_dir / file_name(label, day)
     cmd = dump_command(url, out_file, pg_dump)
@@ -147,6 +217,10 @@ def run(
         logger.info("Dry run: {}", " ".join(cmd[:-1] + [redact(url)]))
         for path in expired_files(out_dir, keep_days, day):
             logger.info("Dry run: would delete {}", path.name)
+        if drive_dir is not None:
+            logger.info("Dry run: would copy {} to {}", out_file.name, drive_dir)
+            for path in expired_files(drive_dir, keep_days, day):
+                logger.info("Dry run: would delete {} from Drive", path.name)
         return out_file
     out_dir.mkdir(parents=True, exist_ok=True)
     partial = out_file.with_suffix(".dump.partial")
@@ -162,6 +236,14 @@ def run(
     for path in expired_files(out_dir, keep_days, day):
         path.unlink()
         logger.info("Deleted {} (older than {} days)", path.name, keep_days)
+    if drive_dir is not None:
+        upload_to_drive(
+            out_file,
+            drive_dir,
+            keep_days=keep_days,
+            today=day,
+            limit_bytes=drive_limit_bytes,
+        )
     return out_file
 
 
@@ -195,6 +277,17 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="print the command and what would be deleted",
     )
+    parser.add_argument(
+        "--upload-drive",
+        action="store_true",
+        help=f"also copy the dump into the Google Drive for Desktop folder in {DRIVE_DIR_ENV}",
+    )
+    parser.add_argument(
+        "--drive-daily-limit-bytes",
+        type=int,
+        default=DRIVE_DAILY_LIMIT_BYTES,
+        help="skip the Drive copy, with a warning, when the dump is larger (default 750 GB)",
+    )
     args = parser.parse_args(argv)
     run(
         args.target,
@@ -203,6 +296,8 @@ def main(argv: list[str] | None = None) -> int:
         keep_days=args.keep_days,
         dry_run=args.dry_run,
         pg_dump=args.pg_dump,
+        upload_drive=args.upload_drive,
+        drive_limit_bytes=args.drive_daily_limit_bytes,
     )
     return 0
 
