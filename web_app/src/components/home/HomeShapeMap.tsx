@@ -35,6 +35,7 @@ import MapSkeleton, { NATIONAL_MAP_ASPECT } from '../stance/MapSkeleton'
 import LayerSwitch from '../stance/LayerSwitch'
 import CameraLayerFrame from '../stance/CameraLayerFrame'
 import HealthLayerFrame from '../stance/HealthLayerFrame'
+import CrashLayerFrame from '../stance/CrashLayerFrame'
 import RulesLayerFrame from '../stance/RulesLayerFrame'
 import { useRuleAreas } from '../../api/rentalRules'
 import SurveyMap from '../stance/SurveyMap'
@@ -183,6 +184,8 @@ interface Props {
   cameraLayer?: boolean
   /** #2960: the Access to health care story: the switch offers Health center locations, drawn as clustered pins. */
   healthLayer?: boolean
+  /** #4022: the Traffic safety story's locations layer, clustered deadly road crashes. */
+  crashLayer?: boolean
   /** #3478: Homelessness and shelters shows shelter points from /api/homeless-resources/shelter-points. */
   shelterLayer?: boolean
   /** #3478: Jobs and workforce shows American Job Center points from /api/job-resources/points. */
@@ -236,7 +239,7 @@ export default function HomeShapeMap(p: Props) {
   // #3102: short-term rentals offers where a place's own law allows them, in a state where one has been read.
   const rulesTopic = p.topicSlug === RENTALS_SLUG
   const rules = useRuleAreas(mapState, rulesTopic)
-  const requestedLayer = ownLayer(parseLayer(layerParams), p.shelterLayer ? 'shelters' : p.jobLayer ? 'jobs' : p.cameraLayer ? 'cameras' : p.healthLayer ? 'health' : rulesTopic ? 'rules' : p.siteLayer ? 'sites' : null)
+  const requestedLayer = ownLayer(parseLayer(layerParams), p.shelterLayer ? 'shelters' : p.jobLayer ? 'jobs' : p.cameraLayer ? 'cameras' : p.healthLayer ? 'health' : p.crashLayer ? 'crashes' : rulesTopic ? 'rules' : p.siteLayer ? 'sites' : null)
   const onLayer = (l: PickableLayer) =>
     setLayerParams(
       (prev) => {
@@ -471,7 +474,7 @@ export default function HomeShapeMap(p: Props) {
     [p.siteLayer, p.shelterLayer, p.jobLayer, activeSitePoints, mapState],
   )
   const hasLocations = Boolean(p.siteLayer || p.shelterLayer || p.jobLayer)
-  const choice = resolveLayer({ requested: requestedLayer, hasSides: mapState ? hasSides || mode === 'loading' : nationalSides, hasSites: hasLocations && activeSitePoints.length > 0, hasCameras: Boolean(p.cameraLayer), hasHealth: Boolean(p.healthLayer), hasRules: rules.pending || rules.places.length > 0 })
+  const choice = resolveLayer({ requested: requestedLayer, hasSides: mapState ? hasSides || mode === 'loading' : nationalSides, hasSites: hasLocations && activeSitePoints.length > 0, hasCameras: Boolean(p.cameraLayer), hasHealth: Boolean(p.healthLayer), hasCrashes: Boolean(p.crashLayer), hasRules: rules.pending || rules.places.length > 0 })
   const showSites = choice.layer === 'sites'
   // #2916: no sides anywhere: the regions (states, or a state's counties) shade by their meetings.
   const meetingsView = !showSites && (mapState ? mode === 'meetings' : !nationalSides && hasStance)
@@ -776,8 +779,10 @@ export default function HomeShapeMap(p: Props) {
   const cardShown = siteCardNode || quoteCardShown
 
   // --- Loading and failure (only before the first national shapes: a drill never shows a skeleton).
-  if (statesFailed) return <MapSkeleton aspect={NATIONAL_MAP_ASPECT} stateCode={mapState} error onRetry={() => void refetch()} />
-  if (!svgReady || p.stanceLoading) return <MapSkeleton aspect={NATIONAL_MAP_ASPECT} stateCode={mapState} />
+  // #3687: the finished map's title, controls and key sit above it, so their room is held.
+  const reserve = mapState ? 'home-state' : 'home-national'
+  if (statesFailed) return <MapSkeleton aspect={NATIONAL_MAP_ASPECT} stateCode={mapState} reserve={reserve} error onRetry={() => void refetch()} />
+  if (!svgReady || p.stanceLoading) return <MapSkeleton aspect={NATIONAL_MAP_ASPECT} stateCode={mapState} reserve={reserve} />
 
   // A license plate reader topic's drilled state with its camera layer: the clustered camera map (#2229).
   // #2960: the Access to health care story's drilled state with its health center layer: the clustered map.
@@ -810,6 +815,22 @@ export default function HomeShapeMap(p: Props) {
       <>
         <RulesLayerFrame places={rules.places} scopeLabel={stateName(mapState)} controls={<LayerSwitch layer="rules" onLayer={onLayer} locations="rules" />} />
         {slot ? cardSlotPortal(slot, ruleCard) : ruleCard}
+      </>
+    )
+  }
+  // #4022: the Traffic safety story's drilled state with its deadly crashes: the clustered map.
+  if (mapState && p.crashLayer && choice.layer === 'crashes') {
+    // #2630: the numbers card keeps its rows under this layer too.
+    const crashKpis = calloutKpis(mapState, p.kpis)
+    const crashCard = crashKpis ? (
+      <aside className={placement.className} data-callout="" data-callout-in-column={placement.inColumn ? '' : undefined} aria-live="off">
+        <div className="min-w-0" data-callout-columns="">{crashKpis}</div>
+      </aside>
+    ) : null
+    return (
+      <>
+        <CrashLayerFrame stateCode={mapState} scopeLabel={stateName(mapState)} note={layerNote(choice, stateName(mapState))} controls={<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="crashes" />} />
+        {slot ? cardSlotPortal(slot, crashCard) : crashCard}
       </>
     )
   }
@@ -1012,6 +1033,7 @@ export default function HomeShapeMap(p: Props) {
             {(p.siteLayer && (sitePoints.data?.length ?? 0) > 0) && <LayerSwitch layer={choice.layer} onLayer={onLayer} />}
             {p.cameraLayer && <LayerSwitch layer={choice.layer} onLayer={onLayer} locations="cameras" />}
             {rules.places.length > 0 && <LayerSwitch layer={choice.layer} onLayer={onLayer} locations="rules" />}
+            {p.crashLayer && <LayerSwitch layer={choice.layer} onLayer={onLayer} locations="crashes" />}
             {p.healthLayer && <LayerSwitch layer={choice.layer} onLayer={onLayer} locations="health" />}
             {p.shelterLayer && (shelterPoints.data?.length ?? 0) > 0 && <LayerSwitch layer={choice.layer} onLayer={onLayer} locations="shelters" />}
             {p.jobLayer && (jobPoints.data?.length ?? 0) > 0 && <LayerSwitch layer={choice.layer} onLayer={onLayer} locations="jobs" />}

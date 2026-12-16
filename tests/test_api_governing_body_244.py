@@ -83,3 +83,15 @@ def test_unmatched_address_is_an_empty_answer(monkeypatch) -> None:
 
 def test_census_down_is_503(monkeypatch) -> None:
     assert _get(monkeypatch, None, fail=True).status_code == 503
+
+
+def test_lookups_have_a_rate_limit_rule_and_are_never_response_cached() -> None:
+    """#244: each lookup calls the Census Geocoder, so it is rate-limited; the address must never be kept in a cache."""
+    from api.main import rate_limit_config, response_cache_config
+
+    rule = rate_limit_config.rules["/api/governing-body"]
+    assert rate_limit_config.rule_for("/api/governing-body") is rule
+    assert rate_limit_config.rule_for("/api/governing-body/officials") is rule
+    assert rule is not rate_limit_config.default
+    assert not response_cache_config.matches("/api/governing-body")
+    assert not response_cache_config.matches("/api/governing-body/officials")

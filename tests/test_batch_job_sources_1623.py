@@ -244,3 +244,17 @@ def test_openstates_monthly_source_is_listed_with_its_dump_month(env, monkeypatc
         "-m", "ingestion.openstates.restore", "--month", "current", "--download", "--repoint-env", ".env",
     ]
     assert not any("drop" in part.lower() for part in cmd)
+
+
+def test_schedule_is_listed_and_off_by_default(env, monkeypatch):
+    # #2183: the monthly refresh names its schedule; it is on only when SOURCES_SCHEDULE_ENABLED lists it.
+    _, c, _ = env
+    monkeypatch.delenv("SOURCES_SCHEDULE_ENABLED", raising=False)
+    by = {s["key"]: s for s in c.req("GET", "/api/batch-jobs/sources").json()["sources"]}
+    assert by["openstates_monthly"]["schedule"] == "monthly_first"
+    assert by["openstates_monthly"]["schedule_enabled"] is False
+    assert by["tpc"]["schedule"] is None and by["tpc"]["schedule_enabled"] is False
+    monkeypatch.setenv("SOURCES_SCHEDULE_ENABLED", "openstates_monthly,tpc")
+    by = {s["key"]: s for s in c.req("GET", "/api/batch-jobs/sources").json()["sources"]}
+    assert by["openstates_monthly"]["schedule_enabled"] is True
+    assert by["tpc"]["schedule_enabled"] is False  # no schedule in the registry, so listing it turns nothing on

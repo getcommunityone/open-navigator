@@ -1,0 +1,241 @@
+/* The loading kit (#3687): one grey, one slow sweep, one spinner with one line. Design: web_docs/docs/development/loading-states.md.
+   Fixed hexes: --paper turns lavender inside .folio, and the grey must never match a map's data shading. */
+:root {
+  --ld-fill: #d6d3d1;
+  --ld-surface: #fff;
+  --ld-line: #e7e5e4;
+  --ld-text: #57534e;
+  --ld-brand: #0f766e;
+}
+
+.ld-box {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  background: var(--ld-surface);
+  border: 1px solid var(--ld-line);
+  border-radius: var(--ld-radius, 8px);
+}
+.ld-pad {
+  padding: 16px;
+}
+.ld-bar {
+  display: block;
+  height: 12px;
+  border-radius: 4px;
+  background: var(--ld-fill);
+}
+.ld-bar + .ld-bar {
+  margin-top: 10px;
+}
+.ld-bar--title {
+  height: 20px;
+}
+.ld-picture {
+  display: block;
+  aspect-ratio: 16 / 9;
+  border-radius: 4px;
+  background: var(--ld-fill);
+  margin-bottom: 12px;
+}
+
+/* One slow sweep. White on white, so it shows only on the grey shapes. */
+.ld-box::after,
+.map-skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(100deg, transparent 20%, rgba(255, 255, 255, 0.55) 50%, transparent 80%);
+  transform: translateX(-100%);
+  animation: ld-sweep 1.6s ease-in-out infinite;
+}
+@keyframes ld-sweep {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* Nothing for 200ms, so a fast load never flashes. The space is held from the first frame. */
+.ld-in {
+  animation: ld-in 200ms ease-out 200ms both;
+}
+@keyframes ld-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* The spinner and its line fade in once the wait is worth a word. */
+.ld-appear {
+  animation: ld-in 200ms ease-out both;
+}
+
+/* The one line a slow load shows, with its spinner. */
+.ld-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font: 400 14px/20px var(--font-body);
+  color: var(--ld-text);
+}
+/* On top of shapes, the line sits on solid white so it can always be read. */
+.ld-chip {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  padding: 6px 14px 6px 8px;
+  border: 1px solid var(--ld-line);
+  border-radius: 999px;
+  background: #fff;
+}
+/* On a map the same line is a card in the middle, where the reader is looking. */
+.ld-card {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  padding: 12px 18px 12px 14px;
+  border: 1px solid var(--ld-line);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 6px 20px rgba(28, 25, 23, 0.1);
+  color: #292524;
+  font-weight: 600;
+}
+
+.ld-table-head {
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--ld-line);
+}
+.ld-table-cols {
+  padding: 8px 16px;
+  font-size: 10px;
+  line-height: 15px;
+  font-weight: 600;
+  color: var(--ld-text);
+}
+.ld-table-row {
+  box-sizing: border-box;
+  padding: 8px 16px;
+  border-top: 1px solid var(--ld-line);
+}
+.ld-table-row > *,
+.ld-table-cols > * {
+  min-width: 0;
+}
+.ld-row-name {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  color: #292524;
+}
+/* A phone's columns are too narrow for a row's name: it takes its own line, over the row's bars. */
+@media (max-width: 639px) {
+  .ld-table-cols:has(~ .ld-table-row .ld-row-name) {
+    display: none;
+  }
+  .ld-row-name {
+    grid-column: 1 / -1;
+  }
+}
+
+.ld-page {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 24px;
+}
+.ld-page-title {
+  margin: 0;
+  font: 700 24px/32px var(--font-body);
+  color: #1c1917;
+}
+.ld-page-line {
+  min-height: 20px;
+  margin: 8px 0 16px;
+}
+.ld-page .ld-box {
+  min-height: 60vh;
+}
+
+/* A pending number. ::before, so the span itself stays empty. */
+[data-ld-inline]::before {
+  content: '';
+  display: inline-block;
+  width: var(--ld-w, 2ch);
+  height: 0.7em;
+  border-radius: 4px;
+  background: var(--ld-fill);
+  animation: ld-in 200ms ease-out 200ms both;
+}
+
+/* A button at work keeps its label and its width. */
+.ld-busy {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.ld-error {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 16px;
+  text-align: center;
+  font: 400 14px/20px var(--font-body);
+  color: #44403c;
+}
+.ld-error p {
+  margin: 0;
+}
+.ld-retry,
+.map-skeleton-retry {
+  min-height: 40px;
+  padding: 8px 18px;
+  border: 1px solid var(--ld-brand);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ld-brand);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ld-retry:focus-visible,
+.map-skeleton-retry:focus-visible {
+  outline: 3px solid var(--ld-brand);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ld-box::after,
+  .map-skeleton::after {
+    content: none;
+  }
+  /* Keeps the 200ms wait, drops the fade. */
+  .ld-in,
+  [data-ld-inline]::before {
+    animation: ld-in 1ms linear 200ms both;
+  }
+  .ld-appear {
+    animation: none;
+  }
+}

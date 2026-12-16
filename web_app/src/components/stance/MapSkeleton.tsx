@@ -1,8 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { COUNTIES_ALBERS_TOPO, STATES_ALBERS_TOPO, fetchTopo, toFeats, type Feat } from '../../lib/dotMatrix'
 import { STATE_FIPS_TO_CODE } from '../../utils/stateFips'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
+import Bar from '../loading/Bar'
+import { LoadingLine, OwnStatus, useLoadingLine } from '../loading/LoadingStatus'
+import { SLOW_AFTER_MS } from '../loading/words'
 import './MapSkeleton.css'
 
 /** The national maps' box (the us-atlas Albers frame, 975 × 610). */
@@ -32,9 +35,9 @@ export function useStateAspect(stateCode: string | null | undefined): number {
 interface Props {
   /** Width over height of the map that will replace it, so nothing around it moves when it arrives. */
   aspect: number
-  /** What a screen reader hears while it loads. */
+  /** What is loading, when it isn't the place's meetings ("Loading shelter locations in Ohio"); also the slow line. */
   label?: string
-  /** After this long, one plain "Loading …" line (#3406). */
+  /** After this long, the spinner card with one plain "Loading …" line (#3406, #3687). */
   slowAfterMs?: number
   /** The load failed: the plain message and Try again at once, over the outline. */
   error?: boolean
@@ -44,6 +47,11 @@ interface Props {
   fit?: boolean
   /** A drilled state (2-letter code): its outline and county lines draw as soon as the shapes are in (#3406). Absent: the states. */
   stateCode?: string | null
+  /**
+   * #3687: the home page's finished map has a title, controls and a key above it and notes below. Their room is held from the
+   * first frame, so the map doesn't drop when they arrive. The sizes are in MapSkeleton.css, measured on the finished page.
+   */
+  reserve?: 'none' | 'home-national' | 'home-state'
 }
 
 const shapePath = (f: Feat): string =>
@@ -68,29 +76,30 @@ function useOutline(stateCode: string | null | undefined): { paths: string[]; vi
 }
 
 /**
- * The box a story or home map holds while its readings load (#1328, #3406). Once the static shapes are in, the box draws them
- * (the states, or the drilled state's county lines) in the plain no-data colour with a gentle shimmer; the shading fills in when
- * the readings arrive. It holds no number, caption, legend or card. A slow load says one plain line ("Loading Georgia's
- * meetings…"); a failure says so with Try again, over the outline.
+ * The box a story or home map holds while its readings load (#1328, #3406, #3687). Once the static shapes are in, the box
+ * draws them (the states, or the drilled state's county lines) in the kit's one grey, and a soft teal wave runs along the lines; the shading fills in
+ * when the readings arrive. It holds no number, caption, legend or card. A slow load shows the kit's spinner and one plain line in a small card
+ * ("Loading Georgia's meetings…"); a failure says so with Try again, over the still outline.
  */
-export default function MapSkeleton({ aspect, label = 'Loading the map', slowAfterMs = 2500, error = false, onRetry, fit = false, stateCode = null }: Props) {
+export default function MapSkeleton({ aspect, label, slowAfterMs = SLOW_AFTER_MS, error = false, onRetry, fit = false, stateCode = null, reserve = 'none' }: Props) {
   const qc = useQueryClient()
-  const [slow, setSlow] = useState(slowAfterMs <= 0)
   const outline = useOutline(stateCode)
-  useEffect(() => {
-    if (error || slowAfterMs <= 0) return
-    const t = setTimeout(() => setSlow(true), slowAfterMs)
-    return () => clearTimeout(t)
-  }, [error, slowAfterMs])
+  const place = stateCode ? STATE_CODE_TO_NAME[stateCode] ?? stateCode : null
+  const line = label ? `${label}\u2026` : place ? `Loading ${place}\u2019s meetings\u2026` : 'Loading the meetings\u2026'
+  const { showLine, ownStatus } = useLoadingLine({ text: line, slowAfterMs, active: !error })
   const retry = () => {
-    setSlow(false)
     if (onRetry) onRetry()
     else void qc.refetchQueries({ type: 'active' })
   }
-  const place = stateCode ? STATE_CODE_TO_NAME[stateCode] ?? stateCode : null
-  const line = place ? `Loading ${place}\u2019s meetings\u2026` : 'Loading the meetings\u2026'
+  const held = reserve !== 'none'
   const box = (
-    <div className={`map-skeleton${error ? ' is-stuck' : ''}${outline ? ' has-outline' : ''}`} style={{ aspectRatio: String(aspect) }} role="status" aria-live="polite" data-testid="map-skeleton">
+    <div
+      className={`map-skeleton${error ? ' is-stuck' : ''}${outline ? ' has-outline' : ''}`}
+      style={{ aspectRatio: String(aspect) }}
+      aria-busy={error ? undefined : 'true'}
+      data-loading={error ? undefined : ''}
+      data-testid="map-skeleton"
+    >
       {outline ? (
         <svg className="map-skeleton-shapes" viewBox={outline.viewBox} preserveAspectRatio="xMidYMid meet" aria-hidden="true" data-testid="map-skeleton-shapes">
           {outline.paths.map((d, i) => (
@@ -98,25 +107,45 @@ export default function MapSkeleton({ aspect, label = 'Loading the map', slowAft
           ))}
         </svg>
       ) : null}
+      {outline && !error ? (
+        <div className="map-skeleton-wave" aria-hidden="true">
+          <svg viewBox={outline.viewBox} preserveAspectRatio="xMidYMid meet">
+            <path d={outline.paths.join('')} />
+          </svg>
+        </div>
+      ) : null}
       {error ? (
-        <div className="map-skeleton-msg">
+        <div className="map-skeleton-msg ld-error" role="alert">
           <p>The map could not be loaded right now.</p>
           <button type="button" className="map-skeleton-retry" onClick={retry}>
             Try again
           </button>
         </div>
-      ) : slow ? (
-        <p className="map-skeleton-line">{line}</p>
       ) : (
-        <span className="sr-only">{label}…</span>
+        <>
+          <OwnStatus show={ownStatus} text={`${label ?? 'Loading the map'}\u2026`} />
+          <LoadingLine show={showLine} text={line} className="ld-card ld-appear" />
+        </>
       )}
     </div>
   )
-  return fit ? (
+  const sized = fit ? (
     <div className="stance-map-fit stance-map-fit--skeleton" style={{ ['--map-ar' as string]: aspect.toFixed(4) }}>
       {box}
     </div>
   ) : (
     box
+  )
+  if (!held) return sized
+  return (
+    <div className="map-skeleton-frame" data-reserve={reserve}>
+      {!error && (
+        <div className="map-skeleton-head ld-in">
+          <Bar width="45%" title />
+          <Bar width="70%" />
+        </div>
+      )}
+      {sized}
+    </div>
   )
 }
