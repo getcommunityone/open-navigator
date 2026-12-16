@@ -56,7 +56,7 @@ models:
                 severity: warn
       - name: event_meeting_id
         description: "The meeting (event_meeting.event_meeting_id, via event_person.analysis_id)."
-        data_type: text
+        data_type: integer
         data_tests:
           - relationships:
               arguments:

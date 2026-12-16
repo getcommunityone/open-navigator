@@ -77,8 +77,8 @@ schema:
       severity: error
   - id: event_meeting_id
     name: event_meeting_id
-    logicalType: string
-    physicalType: text
+    logicalType: integer
+    physicalType: integer
     description: The meeting (event_meeting.event_meeting_id, via event_person.analysis_id).
     relationships:
     - type: foreignKey

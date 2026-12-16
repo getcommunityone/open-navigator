@@ -71,7 +71,7 @@ select distinct on (n.event_person_id)
     md5('org_meeting_mention|' || n.event_person_id || '|' || c.master_org_id)::text as organization_meeting_mention_id,
     c.master_org_id::text                                                         as master_org_id,
     n.event_person_id::text                                                       as event_person_id,
-    n.analysis_id::text                                                           as event_meeting_id,
+    n.analysis_id::integer                                                         as event_meeting_id,
     lower(substring(lower(n.role) from '(applicant|petitioner)'))::text           as role,
     mt.event_date::date                                                           as event_date,
     n.jurisdiction_name::text                                                     as jurisdiction_name,
