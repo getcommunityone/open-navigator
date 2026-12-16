@@ -1,55 +1,34 @@
 ---
 pr: 4048
+issue: 4044
 branch: fix/4044-location-cluster-key
 title: "fix(map): job center and shelter map keys stop naming data center sites"
 author: jcbowyer
 reviewed_at: 2026-12-16
-reviewer: github-actions
-head_sha: 7a9244a8508a4315955a3aab54cf7cfc03a49268
-verdict: approve
+reviewer: claude (nightly self-patch, self-review)
+verdict: approve-with-nits
 ---
 
 # PR Review: fix(map): job center and shelter map keys stop naming data center sites
 
-## Summary
+Closes #4044. Frontend only: `siteMarkers.ts`, `HomeShapeMap.tsx`, one new test file, one dated docs line.
 
-Automated review (#648) for PR #4048 on `fix/4044-location-cluster-key`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+## Done when, line by line
+- The Job centers key has one grouped-pins entry, and it says job centers: ✅ tested (`locationClusterKey4044.test.ts`).
+- The Shelters key has one grouped-pins entry, and it says shelters: ✅ tested.
+- The Data centers key is unchanged: ✅ tested. The default argument is still `CLUSTER_KEY`, and the existing `siteLayer2792.test.ts` still passes.
+- A test covers all three: ✅. On main's `siteLayerKey` it fails 3 of 4.
 
-## Scope of Change
+## Rubric
+- 🔴 Blocking: none. There's no data, API or privacy surface, and every key label comes from the existing constants.
+- 🟡 Should fix: none.
+- Chart legend rule (`chart-title-and-legend-rule.md`): the change brings the key in line with what is drawn.
+- Docs: dated line in `web_docs/docs/guides/data-stories.md`.
 
-- `web_app/src/components/home/HomeShapeMap.tsx`
-- `web_app/src/components/stance/locationClusterKey4044.test.ts`
-- `web_app/src/components/stance/siteMarkers.ts`
-- `web_docs/docs/guides/data-stories.md`
+## Nits
+- Small behaviour change: the job or shelter grouped entry used to show whenever more than one pin was drawn. It now shows only when pins are actually grouped, matching the data center layer. This is the right behaviour, and the PR body says so.
+- The wiring in `HomeShapeMap.tsx` itself has no component test. The pure helpers it calls are tested.
+- The 2 eslint errors (`_sx`/`_sy` at `siteMarkers.ts:259`) predate this PR.
 
-## CI Status
-
-See the PR checks on `7a9244a8508a`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
-
-## Findings
-
-### 🔴 Blocking (Critical)
-
-None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+## Not verified
+- The page was not viewed in a browser.
