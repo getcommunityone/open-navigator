@@ -29,7 +29,7 @@ select
             regexp_replace(trim(kw.elem), '([.^$*+?()\[\]{}|\\])', '\\\1', 'g'),
             '[\s-]+', ' ', 'g'
         ),
-        ' ', '[\s-]+', 'g'
+        ' ', '[\\s-]+', 'g'
     )                                                   as kw_regex
 from {{ ref('civicsearch_topic') }} t
 cross join lateral jsonb_array_elements_text(t.keyword_stats) as kw(elem)
