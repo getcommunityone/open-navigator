@@ -53,7 +53,7 @@ export default function RulesLayerFrame({ places, scopeLabel, controls }: { plac
     <figure className="stance-map stance-map--rules" data-layer="rules">
       <ChartFrame
         title={<>{rulesTitle(places)} {places.length === 1 && <HowCalculated caption={{ method: rulesBasis(places[0]), basis: '' }} link={{ href: places[0].areas[0].law_url, label: 'Read the ordinance' }} />}</>}
-        caption="Click an area for its rule"
+        caption="Click an area for its rule; zoom out for the whole city"
         legend={ruleKey(places)}
         controls={controls}
         source={
@@ -70,7 +70,7 @@ export default function RulesLayerFrame({ places, scopeLabel, controls }: { plac
       >
         {everywhere.map(({ a, place }) => (
           <p key={a.place_law_area_id} className="stance-note" data-rule-everywhere="">
-            <strong>{a.rule_type === 'banned' ? 'Not allowed anywhere' : 'Everywhere'} in {place}:</strong> {a.rule_text} <a href={a.law_url}>{a.section_cite}</a>
+            <strong>{a.rule_type === 'banned' ? 'Not allowed anywhere' : 'Everywhere'} in {place}:</strong> {a.rule_text} <a href={a.law_url} className="underline">{a.section_cite}</a>
           </p>
         ))}
         <Suspense fallback={<div style={{ height: 'min(70vh, 560px)' }} role="status">Loading the rules map…</div>}>
