@@ -221,6 +221,15 @@ already taken there gets the file's modified time added.
 
 When auto-resume removes a row from `launch.json` it logs why: `process gone`, `resume limit`, or `stopped by the owner`. If the child died without writing `.exit`, the API writes one whose first line is `vanished` and whose second line is the reason. The launch wrapper also records an exit code if the shell itself is signalled. Two status polls take a lock on `launch.json` so one cannot overwrite a launch the other just resumed.
 
+## A bad line in `.env` (#3966)
+
+Videos, Transcripts, Analyze and Reports read their settings from `.env`. A line with no `NAME=` in front of it, such as a
+key pasted on its own, is skipped and the job carries on. The log says which line to fix and never shows what is on it:
+
+`WARNING: .env line 206 has no NAME= in front of it; skipped.`
+
+Each value must fit on one line. Before this, one bad line ended every one of these steps with exit code 127.
+
 ## Still open on #796
 
 - Storing the tier on each analysis in the database for display (a new column). It is tracked with the provenance
