@@ -520,6 +520,7 @@ from api.routes import meeting_bill_links as meeting_bill_links_routes
 from api.routes import meeting_calendar as meeting_calendar_routes
 from api.routes import conversion_events as conversion_events_routes  # #2297 step 3
 from api.routes import topic_caption_facts as topic_caption_facts_routes
+from api.routes import topic_reading_meetings as topic_reading_meetings_routes
 from api.routes import organizations as organizations_routes
 from api.routes import money_and_talk as money_and_talk_routes
 from api.routes import grandkid_outlook as grandkid_outlook_routes
@@ -628,6 +629,7 @@ app.include_router(meeting_calendar_routes.router)
 app.include_router(conversion_events_routes.router)
 # Prefix ("/api/topics") baked into the router (#1125): the facts behind a topic caption.
 app.include_router(topic_caption_facts_routes.router)
+app.include_router(topic_reading_meetings_routes.router)
 # Prefix ("/api/organizations") baked into the router (#1015): the organization page.
 app.include_router(organizations_routes.router)
 # Prefix ("/api/money-and-talk") baked into the router — include with NO extra prefix.

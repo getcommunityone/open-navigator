@@ -593,6 +593,14 @@ What doesn't open:
 - A figure that is 0, "not recorded" or "—" is plain text: there is nothing to list.
 - The caption comments have **no quote**. `meeting_comment` stores no comment text, on purpose (privacy by construction, #1233), so the list links to the moment in the recording instead, and says why. A comment the segmenter flagged as a possible minor is still listed, so the count adds up, but with no name, no link and no keywords.
 - The overview's **meetings** count and the topic story's position bars don't open yet. The agendas, jobs claims, sites and projects counts open (second part of #1292, 15 Dec 2026), and the **meeting passages** count opens its passages (fourth part, 16 Dec 2026).
+  - **16 Dec 2026, fifth part of #1292:** the topic story's position bars have their list endpoint,
+    `GET /api/topics/{topic}/meetings-by-reading?reading=against|for|split|silent&state=&city=&side=&proposition=&limit=&offset=`.
+    It reads the scope, side and proposition exactly as `caption-facts` does (the same default proposition), and each
+    reading filters on the same SQL fragment as its `public_<reading>_meetings` count, so `total` is the bar's number:
+    one row per meeting (place, date, title where the record has one), newest first. A v4 topic reads `v4_stance` on
+    the chosen side; any other topic reads `topic_meeting_lean` (`data_center_meeting_lean` for data centers) without
+    keyword false hits. pytest checks each fragment against the count's. The bars don't open yet: the drill on
+    `TopicPositionsBreakdown` is next.
   - **16 Dec 2026, third part of #1292:** `GET /api/data-centers/meeting-mentions` now takes `group=meeting`, which gives one row per meeting (its first passage, newest meeting first), and `offset`. It returns `total`: `counts.meetings` when grouped, `counts.passages` otherwise, and null with `quotes_per_state`. So a list of meetings adds up to the meetings count, and a list of passages adds up to the passages count.
   - **16 Dec 2026, fourth part of #1292:** the **meeting passages** count opens its passages (the ungrouped list, whose `total` is `counts.passages`). The meetings drill is still to come: when the topic's readings are known, the meetings tile shows the read meetings (#2077), not `counts.meetings`, so its drill has to open the meetings the readings count.
   - **15 Dec 2026, first part of #1292:** `GET /api/data-centers/sites`, `/agenda-items`, `/job-claims` and `/projects` now take `offset` next to `limit`, and return `total`: the number of rows the list holds for its filters, across every page. Sites count only the `status` asked for, agendas count `when` (with **all**, undated agendas included), and job claims count every phase. `total` is null when the table isn't there. The tiles don't open yet. Still to do: `meeting-mentions` grouped one row per meeting, the topic story's meetings-by-reading list, and the drills themselves.
