@@ -17,29 +17,106 @@ from loguru import logger
 
 COUNTIES_TABLE = "bronze.bronze_jurisdictions_counties_scraped"
 MUNICIPALITIES_TABLE = "bronze.bronze_jurisdictions_municipalities_scraped"
-SCRAPED_TABLES = (COUNTIES_TABLE, MUNICIPALITIES_TABLE)
+TOWNSHIPS_TABLE = "bronze.bronze_jurisdictions_townships_scraped"
+SCHOOL_DISTRICTS_TABLE = "bronze.bronze_jurisdictions_school_districts_scraped"
+SCRAPED_TABLES = (COUNTIES_TABLE, MUNICIPALITIES_TABLE, TOWNSHIPS_TABLE, SCHOOL_DISTRICTS_TABLE)
 ENTITY_TABLES = {
     "counties": COUNTIES_TABLE,
     "county": COUNTIES_TABLE,
+    "cities": MUNICIPALITIES_TABLE,
+    "city": MUNICIPALITIES_TABLE,
     "municipalities": MUNICIPALITIES_TABLE,
     "municipality": MUNICIPALITIES_TABLE,
+    "townships": TOWNSHIPS_TABLE,
+    "township": TOWNSHIPS_TABLE,
+    "town": TOWNSHIPS_TABLE,
+    "towns": TOWNSHIPS_TABLE,
+    "school_districts": SCHOOL_DISTRICTS_TABLE,
+    "school_district": SCHOOL_DISTRICTS_TABLE,
 }
 
 _COLUMN_READY: set[str] = set()
 _SITE_COLUMN_READY: set[str] = set()
+_TABLES_READY: bool = False
 
 
 def _table_for_entity(entity: str) -> str:
     key = (entity or "").strip().lower()
     table = ENTITY_TABLES.get(key)
     if table is None:
-        raise ValueError(f"Unknown discover entity: {entity!r} (expected 'counties' or 'municipalities')")
+        raise ValueError(
+            f"Unknown discover entity: {entity!r} "
+            "(expected 'counties', 'cities'/'municipalities', 'townships', or 'school_districts')"
+        )
     return table
 
 
+def ensure_scraped_tables(conn: Any) -> None:
+    """Ensure townships_scraped exists and school_districts_scraped has YouTube channel columns (#3072)."""
+    global _TABLES_READY
+    if _TABLES_READY:
+        return
+    from scrapers.youtube.schema_guard import set_local_lock_timeout
+
+    cur = conn.cursor()
+    try:
+        set_local_lock_timeout(cur)
+        cur.execute(
+            """
+            CREATE TABLE IF NOT EXISTS bronze.bronze_jurisdictions_townships_scraped (
+                geoid VARCHAR(20) NOT NULL,
+                usps VARCHAR(2) NOT NULL,
+                discovered_at TIMESTAMPTZ,
+                homepage_url TEXT,
+                homepage_final_url TEXT,
+                gsa_matched_domain TEXT,
+                discovery_source TEXT,
+                status TEXT,
+                completeness_score NUMERIC,
+                youtube_channel_url TEXT,
+                youtube_channel_id TEXT,
+                youtube_channel_selection_method TEXT,
+                youtube_channel_selection_confidence NUMERIC,
+                payload JSONB,
+                jurisdiction_id TEXT,
+                jurisdiction_type TEXT DEFAULT 'township',
+                jurisdiction_id_source TEXT DEFAULT 'township_geoid',
+                channel_checked_at TIMESTAMPTZ,
+                site_checked_at TIMESTAMPTZ,
+                PRIMARY KEY (usps, geoid)
+            )
+            """
+        )
+        for tbl in (SCHOOL_DISTRICTS_TABLE, TOWNSHIPS_TABLE):
+            cur.execute(
+                """
+                SELECT 1 FROM information_schema.tables
+                WHERE table_schema = 'bronze' AND table_name = %s
+                """,
+                (tbl.split(".", 1)[1],),
+            )
+            if cur.fetchone():
+                for col_ddl in (
+                    "youtube_channel_url TEXT",
+                    "youtube_channel_id TEXT",
+                    "youtube_channel_selection_method TEXT",
+                    "youtube_channel_selection_confidence NUMERIC",
+                    "channel_checked_at TIMESTAMPTZ",
+                    "site_checked_at TIMESTAMPTZ",
+                ):
+                    cur.execute(f"ALTER TABLE {tbl} ADD COLUMN IF NOT EXISTS {col_ddl}")
+        conn.commit()
+        _TABLES_READY = True
+    finally:
+        cur.close()
+
+
+_CORE_SCRAPED_TABLES = (COUNTIES_TABLE, MUNICIPALITIES_TABLE)
+
+
 def ensure_channel_checked_column(conn: Any) -> None:
-    """Add ``channel_checked_at`` to whichever scraped table lacks it (once per process)."""
-    if _COLUMN_READY.issuperset(SCRAPED_TABLES):
+    """Add ``channel_checked_at`` to whichever core scraped table lacks it (once per process)."""
+    if _COLUMN_READY.issuperset(_CORE_SCRAPED_TABLES):
         return
     from scrapers.youtube.schema_guard import set_local_lock_timeout
 
@@ -56,21 +133,21 @@ def ensure_channel_checked_column(conn: Any) -> None:
             """
         )
         have = {str(r[0]) for r in cur.fetchall()}
-        for table in SCRAPED_TABLES:
+        for table in _CORE_SCRAPED_TABLES:
             if table not in have:
                 set_local_lock_timeout(cur)
                 cur.execute(
                     f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS channel_checked_at TIMESTAMPTZ"
                 )
         conn.commit()
-        _COLUMN_READY.update(SCRAPED_TABLES)
+        _COLUMN_READY.update(_CORE_SCRAPED_TABLES)
     finally:
         cur.close()
 
 
 def ensure_site_checked_column(conn: Any) -> None:
-    """Add ``site_checked_at`` to whichever scraped table lacks it (once per process, #3693)."""
-    if _SITE_COLUMN_READY.issuperset(SCRAPED_TABLES):
+    """Add ``site_checked_at`` to whichever core scraped table lacks it (once per process, #3693)."""
+    if _SITE_COLUMN_READY.issuperset(_CORE_SCRAPED_TABLES):
         return
     from scrapers.youtube.schema_guard import set_local_lock_timeout
 
@@ -87,14 +164,14 @@ def ensure_site_checked_column(conn: Any) -> None:
             """
         )
         have = {str(r[0]) for r in cur.fetchall()}
-        for table in SCRAPED_TABLES:
+        for table in _CORE_SCRAPED_TABLES:
             if table not in have:
                 set_local_lock_timeout(cur)
                 cur.execute(
                     f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS site_checked_at TIMESTAMPTZ"
                 )
         conn.commit()
-        _SITE_COLUMN_READY.update(SCRAPED_TABLES)
+        _SITE_COLUMN_READY.update(_CORE_SCRAPED_TABLES)
     finally:
         cur.close()
 

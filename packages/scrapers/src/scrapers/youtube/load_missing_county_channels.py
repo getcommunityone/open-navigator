@@ -33,6 +33,7 @@ if str(_REPO_ROOT) not in sys.path:
 
 from scrapers.youtube.discover_progress import (
     ensure_channel_checked_column,
+    ensure_scraped_tables,
     ensure_site_checked_column,
     stamp_channel_checked,
     stamp_site_checked,
@@ -72,15 +73,18 @@ DEFAULT_DAYS = 30
 DEFAULT_LAUNCH_MIN_POPULATION = 10_000
 ORDER_CHOICES: tuple[str, ...] = ("checked", "launch-first")
 LAUNCH_FILTERS: tuple[str, ...] = ("only", "exclude")
-DEFAULT_ENTITIES: tuple[str, ...] = ("counties", "municipalities")
+DEFAULT_ENTITIES: tuple[str, ...] = ("counties", "cities", "townships", "school_districts")
 _ENTITY_SPEC: dict[str, tuple[str, str]] = {
     "counties": ("county", "bronze.bronze_jurisdictions_counties_scraped"),
+    "cities": ("municipality", "bronze.bronze_jurisdictions_municipalities_scraped"),
     "municipalities": ("municipality", "bronze.bronze_jurisdictions_municipalities_scraped"),
+    "townships": ("township", "bronze.bronze_jurisdictions_townships_scraped"),
+    "school_districts": ("school_district", "bronze.bronze_jurisdictions_school_districts_scraped"),
 }
 
 
 def parse_entities(raw: str | Iterable[str] | None) -> tuple[str, ...]:
-    """Parse ``--entities`` (e.g. ``'counties,municipalities'``) into deduplicated entity names (#1593)."""
+    """Parse ``--entities`` (e.g. ``'counties,cities,townships,school_districts'``) into deduplicated names (#1593, #3072)."""
     if raw is None:
         return DEFAULT_ENTITIES
     parts = raw.split(",") if isinstance(raw, str) else list(raw)
@@ -140,8 +144,12 @@ def missing_jurisdictions_sql(
     if key not in _ENTITY_SPEC:
         raise ValueError(f"Unknown entity {entity!r}; expected one of {', '.join(DEFAULT_ENTITIES)}")
     jtype, scraped_table = _ENTITY_SPEC[key]
+    gov_scoped = key in ("townships", "school_districts")
+    need_public_join = bool(launch) or gov_scoped
     launch_join = (
-        "\n        LEFT JOIN public.jurisdictions p ON p.jurisdiction_id = j.jurisdiction_id" if launch else ""
+        "\n        LEFT JOIN public.jurisdictions p ON p.jurisdiction_id = j.jurisdiction_id"
+        if need_public_join
+        else ""
     )
     sql = f"""
         SELECT
@@ -180,6 +188,8 @@ def missing_jurisdictions_sql(
           AND (s.channel_checked_at IS NULL
                OR s.channel_checked_at < NOW() - make_interval(days => %(recheck_days)s))
     """
+    if gov_scoped:
+        sql += "          AND (COALESCE(p.is_government, false) OR NULLIF(p.website_url, '') IS NOT NULL)\n"
     if with_cohort:
         sql += "          AND j.jurisdiction_id = ANY(%(jids)s)\n"
     if launch == "only":
@@ -229,7 +239,9 @@ def fetch_missing_jurisdictions(
         params["jids"] = list(data_center_jids)
 
     with psycopg2.connect(database_url) as conn:
-        # Progress columns are added by the writer; make sure they exist before we filter and read them.
+        # Progress columns and townships/school_districts scraped tables are ensured before querying (#3072).
+        if key in ("townships", "school_districts"):
+            ensure_scraped_tables(conn)
         ensure_channel_checked_column(conn)
         ensure_site_checked_column(conn)
         with conn.cursor() as cur:
@@ -525,8 +537,15 @@ async def discover_channels(
         for idx, row in enumerate(rows, 1):
             county_name = str(row["county_name"]).strip()
             raw_type = str(row.get("jurisdiction_type") or row.get("entity") or "county").strip().lower()
-            is_municipality = raw_type in ("municipality", "municipalities")
-            jtype = "municipality" if is_municipality else "county"
+            if raw_type in ("municipality", "municipalities", "city", "cities"):
+                jtype = "municipality"
+            elif raw_type in ("township", "townships", "town", "towns"):
+                jtype = "township"
+            elif raw_type in ("school_district", "school_districts"):
+                jtype = "school_district"
+            else:
+                jtype = "county"
+            is_municipality = jtype != "county"
             raw_website = str(row.get("website_url") or "").strip()
             website = raw_website or None
             if skip_homepage_scrape:

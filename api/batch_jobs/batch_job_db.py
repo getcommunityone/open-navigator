@@ -1064,71 +1064,109 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
             logger.debug("pipeline_stage_report unavailable: %s", exc2)
             return out
 
-    # Stage 0 (channel discovery) lives in the scraped-jurisdiction tables, not in
-    # bronze_event_youtube: per state, how many jurisdictions have a YouTube channel
-    # found (done) out of all scraped (total); failed = still missing a channel.
-    # Grouped by entity (counties vs municipalities) so the Discover cell can split
-    # the combined coverage; the per-entity rows sum back to the combined total.
-    DISCOVER_ENTITIES = ("counties", "municipalities")
+    # Stage 0 (channel discovery) counts governments of each type (#3072):
+    # Counties, Cities, Towns and townships, and School districts. Each denominator
+    # includes public.jurisdictions rows where is_government is true, or the place
+    # has a website_url or a known YouTube channel (leaving out non-government CDPs
+    # and statistical townships). Per-entity rows sum back to the combined total.
+    DISCOVER_ENTITIES = ("counties", "cities", "townships", "school_districts")
     discover_by_state: Dict[str, Dict[str, Any]] = {}
     # Last activity: when a channel was found, or when a Discover run last tried the
     # jurisdiction, whichever is later (#770). ``activity`` is SQL from discover_last_at_sql.
     activity = discover_last_at_sql(conn)
     try:
         with conn.cursor() as cur:
-            if jid_filter is not None:
-                cur.execute(
+            # Check which optional scraped tables have youtube_channel_id so pre-#3072 DBs still work.
+            cur.execute(
+                """
+                SELECT table_name
+                FROM information_schema.columns
+                WHERE table_schema = 'bronze'
+                  AND table_name IN ('bronze_jurisdictions_townships_scraped',
+                                     'bronze_jurisdictions_school_districts_scraped')
+                  AND column_name = 'youtube_channel_id'
+                """
+            )
+            extra_scraped = {str(r[0]) for r in cur.fetchall()}
+            scraped_legs = [
+                f"""
+                SELECT 'county'::text AS jtype, usps, geoid,
+                       (COALESCE(NULLIF(youtube_channel_id, ''), NULLIF(youtube_channel_url, '')) IS NOT NULL) AS has_ch,
+                       {activity} AS activity_at
+                  FROM bronze.bronze_jurisdictions_counties_scraped
+                """,
+                f"""
+                SELECT 'city'::text AS jtype, usps, geoid,
+                       (COALESCE(NULLIF(youtube_channel_id, ''), NULLIF(youtube_channel_url, '')) IS NOT NULL) AS has_ch,
+                       {activity} AS activity_at
+                  FROM bronze.bronze_jurisdictions_municipalities_scraped
+                """,
+            ]
+            if "bronze_jurisdictions_townships_scraped" in extra_scraped:
+                scraped_legs.append(
                     f"""
-                    SELECT j.state_code AS st, s.entity,
-                        COUNT(*)::int AS total,
-                        COUNT(*) FILTER (
-                            WHERE COALESCE(NULLIF(s.youtube_channel_id, ''),
-                                           NULLIF(s.youtube_channel_url, '')) IS NOT NULL
-                        )::int AS done,
-                        MAX(s.activity_at) AS last_at
-                    FROM (
-                        SELECT usps, geoid, youtube_channel_id, youtube_channel_url,
-                               {activity} AS activity_at, 'counties' AS entity
-                          FROM bronze.bronze_jurisdictions_counties_scraped
-                        UNION ALL
-                        SELECT usps, geoid, youtube_channel_id, youtube_channel_url,
-                               {activity} AS activity_at, 'municipalities' AS entity
-                          FROM bronze.bronze_jurisdictions_municipalities_scraped
-                    ) s
-                    JOIN intermediate.int_jurisdictions j
-                      ON j.geoid = s.geoid AND j.state_code = s.usps
-                    WHERE COALESCE(s.usps, '') <> ''
-                      AND j.jurisdiction_id = ANY(%s)
-                      AND (%s::text[] IS NULL OR j.state_code = ANY(%s))
-                    GROUP BY j.state_code, s.entity
-                    """,
-                    (jid_filter, sf_a, sf_b),
+                    SELECT 'town'::text AS jtype, usps, geoid,
+                           (COALESCE(NULLIF(youtube_channel_id, ''), NULLIF(youtube_channel_url, '')) IS NOT NULL) AS has_ch,
+                           {activity} AS activity_at
+                      FROM bronze.bronze_jurisdictions_townships_scraped
+                    """
                 )
-            else:
-                cur.execute(
+            if "bronze_jurisdictions_school_districts_scraped" in extra_scraped:
+                scraped_legs.append(
                     f"""
-                    SELECT usps AS st, entity,
-                        COUNT(*)::int AS total,
-                        COUNT(*) FILTER (
-                            WHERE COALESCE(NULLIF(youtube_channel_id, ''),
-                                           NULLIF(youtube_channel_url, '')) IS NOT NULL
-                        )::int AS done,
-                        MAX(activity_at) AS last_at
-                    FROM (
-                        SELECT usps, youtube_channel_id, youtube_channel_url,
-                               {activity} AS activity_at, 'counties' AS entity
-                          FROM bronze.bronze_jurisdictions_counties_scraped
-                        UNION ALL
-                        SELECT usps, youtube_channel_id, youtube_channel_url,
-                               {activity} AS activity_at, 'municipalities' AS entity
-                          FROM bronze.bronze_jurisdictions_municipalities_scraped
-                    ) j
-                    WHERE COALESCE(usps, '') <> ''
-                      AND (%s::text[] IS NULL OR usps = ANY(%s))
-                    GROUP BY usps, entity
-                    """,
-                    (sf_a, sf_b),
+                    SELECT 'school_district'::text AS jtype, usps, geoid,
+                           (COALESCE(NULLIF(youtube_channel_id, ''), NULLIF(youtube_channel_url, '')) IS NOT NULL) AS has_ch,
+                           {activity} AS activity_at
+                      FROM bronze.bronze_jurisdictions_school_districts_scraped
+                    """
                 )
+            scraped_union = "\nUNION ALL\n".join(scraped_legs)
+            jf_a = jid_filter
+            jf_b = jid_filter
+            cur.execute(
+                f"""
+                WITH scraped AS (
+                    {scraped_union}
+                ),
+                known_ch AS (
+                    SELECT DISTINCT jurisdiction_id
+                    FROM intermediate.int_events_channels
+                    WHERE jurisdiction_id IS NOT NULL
+                )
+                SELECT
+                    j.state_code AS st,
+                    CASE j.jurisdiction_type
+                        WHEN 'county' THEN 'counties'
+                        WHEN 'city' THEN 'cities'
+                        WHEN 'town' THEN 'townships'
+                        WHEN 'school_district' THEN 'school_districts'
+                    END AS entity,
+                    COUNT(*)::int AS total,
+                    COUNT(*) FILTER (
+                        WHERE COALESCE(s.has_ch, false) OR c.jurisdiction_id IS NOT NULL
+                    )::int AS done,
+                    MAX(s.activity_at) AS last_at
+                FROM public.jurisdictions j
+                LEFT JOIN scraped s
+                  ON s.jtype = j.jurisdiction_type
+                 AND s.usps = j.state_code
+                 AND s.geoid = j.geoid
+                LEFT JOIN known_ch c
+                  ON c.jurisdiction_id = j.jurisdiction_id
+                WHERE j.jurisdiction_type IN ('county', 'city', 'town', 'school_district')
+                  AND COALESCE(j.state_code, '') <> ''
+                  AND (
+                      COALESCE(j.is_government, false)
+                      OR NULLIF(j.website_url, '') IS NOT NULL
+                      OR COALESCE(s.has_ch, false)
+                      OR c.jurisdiction_id IS NOT NULL
+                  )
+                  AND (%s::text[] IS NULL OR j.jurisdiction_id = ANY(%s))
+                  AND (%s::text[] IS NULL OR j.state_code = ANY(%s))
+                GROUP BY 1, 2
+                """,
+                (jf_a, jf_b, sf_a, sf_b),
+            )
             for st, entity, total, done, last_at in cur.fetchall():
                 rec = discover_by_state.setdefault(
                     str(st), {"total": 0, "done": 0, "last_at": "", "breakdown": {}}
@@ -1140,7 +1178,74 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
                     "entity": str(entity), "total": int(total), "done": int(done),
                 }
     except Exception:
-        conn.rollback()  # scraped tables absent — discover stage degrades to zeros
+        conn.rollback()  # public.jurisdictions absent (e.g. minimal test DB) — fall back to scraped tables
+        try:
+            with conn.cursor() as cur:
+                if jid_filter is not None:
+                    cur.execute(
+                        f"""
+                        SELECT j.state_code AS st, s.entity,
+                            COUNT(*)::int AS total,
+                            COUNT(*) FILTER (
+                                WHERE COALESCE(NULLIF(s.youtube_channel_id, ''),
+                                               NULLIF(s.youtube_channel_url, '')) IS NOT NULL
+                            )::int AS done,
+                            MAX(s.activity_at) AS last_at
+                        FROM (
+                            SELECT usps, geoid, youtube_channel_id, youtube_channel_url,
+                                   {activity} AS activity_at, 'counties' AS entity
+                              FROM bronze.bronze_jurisdictions_counties_scraped
+                            UNION ALL
+                            SELECT usps, geoid, youtube_channel_id, youtube_channel_url,
+                                   {activity} AS activity_at, 'municipalities' AS entity
+                              FROM bronze.bronze_jurisdictions_municipalities_scraped
+                        ) s
+                        JOIN intermediate.int_jurisdictions j
+                          ON j.geoid = s.geoid AND j.state_code = s.usps
+                        WHERE COALESCE(s.usps, '') <> ''
+                          AND j.jurisdiction_id = ANY(%s)
+                          AND (%s::text[] IS NULL OR j.state_code = ANY(%s))
+                        GROUP BY j.state_code, s.entity
+                        """,
+                        (jid_filter, sf_a, sf_b),
+                    )
+                else:
+                    cur.execute(
+                        f"""
+                        SELECT s.usps AS st, s.entity,
+                            COUNT(*)::int AS total,
+                            COUNT(*) FILTER (
+                                WHERE COALESCE(NULLIF(s.youtube_channel_id, ''),
+                                               NULLIF(s.youtube_channel_url, '')) IS NOT NULL
+                            )::int AS done,
+                            MAX(activity_at) AS last_at
+                        FROM (
+                            SELECT usps, geoid, youtube_channel_id, youtube_channel_url,
+                                   {activity} AS activity_at, 'counties' AS entity
+                              FROM bronze.bronze_jurisdictions_counties_scraped
+                            UNION ALL
+                            SELECT usps, geoid, youtube_channel_id, youtube_channel_url,
+                                   {activity} AS activity_at, 'municipalities' AS entity
+                              FROM bronze.bronze_jurisdictions_municipalities_scraped
+                        ) s
+                        WHERE COALESCE(s.usps, '') <> ''
+                          AND (%s::text[] IS NULL OR s.usps = ANY(%s))
+                        GROUP BY s.usps, s.entity
+                        """,
+                        (sf_a, sf_b),
+                    )
+                for st, entity, total, done, last_at in cur.fetchall():
+                    rec = discover_by_state.setdefault(
+                        str(st), {"total": 0, "done": 0, "last_at": "", "breakdown": {}}
+                    )
+                    rec["total"] += int(total)
+                    rec["done"] += int(done)
+                    rec["last_at"] = _max_iso(rec["last_at"], _iso(last_at))
+                    rec["breakdown"][str(entity)] = {
+                        "entity": str(entity), "total": int(total), "done": int(done),
+                    }
+        except Exception:
+            conn.rollback()  # scraped tables absent — discover stage degrades to zeros
 
     # Transcript coverage for the *YouTube pipeline* only: same population as the
     # Videos stage (bronze_event_youtube rows we attempted captions for). Using
@@ -1205,7 +1310,7 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
                 "total": int(bd[e]["total"]),
                 "failed": max(0, int(bd[e]["total"]) - int(bd[e]["done"])),
             }
-            for e in (*DISCOVER_ENTITIES, "openpublica")
+            for e in (*DISCOVER_ENTITIES, "municipalities", "openpublica")
             if e in bd
         ]
         return {

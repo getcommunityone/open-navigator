@@ -52,11 +52,11 @@ def test_stamp_channel_checked_supports_municipalities_entity():
         dp.stamp_channel_checked(conn, state_code="AL", geoid="0177256", entity="planets")
 
 
-def test_stamp_for_a_jurisdiction_updates_both_tables_through_int_jurisdictions():
+def test_stamp_for_a_jurisdiction_updates_all_scraped_tables_through_int_jurisdictions():
     conn, cur = _conn(rowcount=1)
-    assert dp.stamp_channel_checked_for_jurisdiction(conn, "county_13223") == 2
+    assert dp.stamp_channel_checked_for_jurisdiction(conn, "county_13223") == len(dp.SCRAPED_TABLES)
     updates = [s for s in _sqls(cur) if "UPDATE" in s]
-    assert [t for t in (COUNTIES, MUNIS) if any(t in u for u in updates)] == [COUNTIES, MUNIS]
+    assert [t for t in dp.SCRAPED_TABLES if any(t in u for u in updates)] == list(dp.SCRAPED_TABLES)
     assert all("intermediate.int_jurisdictions" in u and "channel_checked_at = NOW()" in u for u in updates)
     assert all("discovered_at" not in u for u in updates)
 
