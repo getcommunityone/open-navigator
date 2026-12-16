@@ -94,8 +94,8 @@ masked.
 
 - Built on the warehouse 2026-12-16: 5,359 turns may show a phrase; 369,884 turns served, the same number as before.
   Reading about 100 names now shown in residents' turns found no person's name, and one home address on a street named
-  like a place ("... Trail"). A name right after a number now stays masked (62 turns), with a fixture; rebuilt and none
-  is left.
+  like a place ("... Trail"). A name right after a number now stays masked (62 turns), with a fixture. After the
+  rebuild 9 official or staff turns still have one, all read: highways, agencies and business addresses, no home.
 
 ## Verdict
 **approve**
