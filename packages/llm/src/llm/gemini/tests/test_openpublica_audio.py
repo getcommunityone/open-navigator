@@ -1025,3 +1025,11 @@ def test_a_meeting_whose_audio_is_far_shorter_than_listed_is_not_transcribed(
         ae.run_transcribe(_media_ns(cap=10.0, minutes=371))
     assert fake.posts == [] and files.uploaded == []
     assert not (cache / "_audio").exists()
+
+
+def test_check_size_refuses_only_a_listed_size_over_the_limit():
+    op.check_size(None, 100)
+    op.check_size(100, 100)
+    op.check_size(10**12, None)
+    with pytest.raises(op.TooLarge):
+        op.check_size(101, 100)

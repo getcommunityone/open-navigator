@@ -91,6 +91,10 @@ class DiskSpaceLow(RuntimeError):
     """A download would leave less than :data:`MIN_FREE_BYTES` free: the meeting fails, nothing is written."""
 
 
+class TooLarge(RuntimeError):
+    """The host lists the file as larger than the caller's ``max_bytes``: nothing was downloaded (#4127)."""
+
+
 def free_bytes(path: Path) -> int:
     """Free bytes on the filesystem that holds ``path``."""
     return shutil.disk_usage(path).free
@@ -471,7 +475,12 @@ def local_audio(src: Path, dest: Path) -> Path:
 
 
 def download_and_extract(
-    client: httpx.Client, url: str, dest_dir: Path, *, size: int | None = None
+    client: httpx.Client,
+    url: str,
+    dest_dir: Path,
+    *,
+    size: int | None = None,
+    extract: Callable[[Path, Path], Path] = local_audio,
 ) -> Path:
     """Download the recording file at ``url`` into ``dest_dir`` (:func:`_stream_to`, which resumes a dropped connection
     with Range), extract its audio locally (:func:`local_audio`) and delete the downloaded file (#3552). An mp3 is kept
@@ -489,7 +498,7 @@ def download_and_extract(
         _stream_to(client, url, src)
         if suffix == ".mp3":
             return src.rename(dest_dir / "audio.mp3")
-        return local_audio(src, dest_dir / "audio.mp3")
+        return extract(src, dest_dir / "audio.mp3")
     finally:
         # the video (or a partial download) never stays on disk
         src.unlink(missing_ok=True)
@@ -502,14 +511,25 @@ def _listed_size(entry: dict[str, Any] | None) -> int | None:
         return None
 
 
+def check_size(size: int | None, max_bytes: int | None) -> None:
+    """Raise :class:`TooLarge` when the host lists more than ``max_bytes`` (no limit, or no listed size: go on)."""
+    if max_bytes is not None and size is not None and size > max_bytes:
+        raise TooLarge(f"{size / 1e6:,.0f} MB is over the {max_bytes / 1e6:,.0f} MB limit")
+
+
 def download_audio(
     media_url: str,
     dest_dir: Path,
     *,
     fallback_url: str | None = None,
     client: httpx.Client | None = None,
+    extract: Callable[[Path, Path], Path] = local_audio,
+    max_bytes: int | None = None,
 ) -> Path:
     """Download the meeting's audio into ``dest_dir`` and return its path.
+
+    ``extract`` turns a downloaded video into audio (default: the mp3 Pass 1 reads). With ``max_bytes``, an archive.org
+    file listed as larger raises :class:`TooLarge` before it is downloaded (#4127).
 
     An archive.org ``media_url``: the item's smallest audio derivative, else the recording file itself, downloaded and
     its audio extracted locally (:func:`download_and_extract`, #3552). Only when archive.org has no copy (404, or an item
@@ -533,7 +553,9 @@ def download_audio(
         is_file: bool = False,
     ) -> Path:
         if is_file or is_direct_media_url(url):
-            out = download_and_extract(client, url, dest_dir, size=size)
+            out = download_and_extract(
+                client, url, dest_dir, size=size, extract=extract
+            )
         else:
             check_media_url(client, url)
             logger.info("Reading the audio track of {} (a stream, not a file)", url)
@@ -560,6 +582,7 @@ def download_audio(
                     pick["name"],
                     pick.get("size"),
                 )
+                check_size(_listed_size(pick), max_bytes)
                 check_disk_space(dest_dir, _listed_size(pick))
                 out = _stream_to(
                     client, url, dest_dir / ("source" + Path(pick["name"]).suffix)
@@ -583,6 +606,7 @@ def download_audio(
                 ),
                 None,
             )
+            check_size(_listed_size(original), max_bytes)
             return read_recording(
                 media_url,
                 archive_length_seconds((original or {}).get("length")),

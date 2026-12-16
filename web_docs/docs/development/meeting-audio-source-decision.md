@@ -92,6 +92,18 @@ does not widen the rule anywhere else.
 When a government portal (SuiteOne, Granicus) hosts the same meeting, the portal is the better source:
 its terms allow access. Preferring it is [#1256](https://github.com/getcommunityone/open-navigator/issues/1256).
 
+### archive.org before YouTube (December 16, 2026)
+
+Open Publica keeps a copy of most of its recordings on archive.org, usually with a small MP3 beside the video. The
+downloader reads those from archive.org, including the copy of a video that is also on YouTube, so they cost YouTube no
+request ([#4127](https://github.com/getcommunityone/open-navigator/issues/4127)). On that date
+`public.meeting_openpublica` had 32,631 archive.org meetings from 2026, about 54,662 hours.
+
+- `--fetch-from archive` downloads only what archive.org holds. `--fetch-from youtube` downloads only the rest.
+- `--scope openpublica` covers every Open Publica meeting of the year.
+- Requests go one at a time as `open-navigator`. A 403 or a second 429 counts as a block, as it does for YouTube.
+- Recordings on any other host are counted and left out until #1256.
+
 ## How to run it
 
 `packages/scrapers/src/scrapers/youtube/README_AUDIO_DOWNLOAD.md`, section "Meeting audio to Google Drive".
