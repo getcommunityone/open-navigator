@@ -79,12 +79,32 @@ python -m ingestion.ballot_locations.validate --scope state:AL --from-warehouse 
 - **Bar:** statewide recall of at least 90% (`passes_bar`). Below it the location is "not found", never guessed, and
   the command exits 1.
 
+## Bronze and `ballot_measure_location`
+
+`python -m ingestion.ballot_locations.load_bronze` (`--dry-run` counts the files, `--bootstrap` creates the empty
+tables) lands what `find` and `validate` wrote, typed, one scope at a time. A rerun replaces the rows of the scopes
+in the files and leaves the others.
+
+| Table | Grain (primary key) | Columns |
+|---|---|---|
+| `bronze.bronze_ballot_location_candidate` | (scope, url) | rank, score, page_score, link_score, depth, found_at |
+| `bronze.bronze_ballot_location_validation` | (scope, measure_key) | title, label, election_year, matched, url and passage (evidence), and the run's chosen_url, passes_bar, bar, checked_at |
+
+dbt reads the validation rows through `stg_ballot_location__validation` (scope parsed into `scope_level`,
+`state_code`, `county_name`) into **`ballot_measure_location`**: one row per state or county whose chosen page passed
+the bar. PK `ballot_measure_location_id` (md5 of the scope), FK `jurisdiction_id` → `jurisdictions`; `state_code`,
+`state`, `url`, `recall` (matched_cases / cases), `cases`, `matched_cases`, `validated_at`. A scope below the bar has
+no row ("not found"). A county scope joins to its county by state and name ("Jefferson", "Jefferson County",
+"Jefferson Parish" or "Jefferson Borough"); one that matches no county is left out. The `on-run-start` hook
+`ensure_ballot_location_tables` creates the bronze tables empty, so the models build before the first load.
+
+**Decision (cloud worker 3, 2026-12-16):** the model keeps only scopes that passed, so `url` is never null. It isn't
+in `public` yet: it is published when "On the ballot" reads it.
+
 ## Not built yet
 
 - The seed list: each state's Secretary of State (or elections) site and each county's `website_url` from
   `jurisdictions`, and a first run of the finder for the 27 states with 2024 answers (owner's machine).
 - Scanned PDFs (no text layer) read as empty; reading them would need OCR.
-- Bronze `bronze_ballot_location_candidate` and `bronze_ballot_location_validation`. dbt `ballot_measure_location`
-  (PK, FK to the jurisdiction, recall, cases, validated_at).
 - Scheduled checks of passing locations for new measures, feeding "On the ballot".
 - Results, per state, once the harness runs.

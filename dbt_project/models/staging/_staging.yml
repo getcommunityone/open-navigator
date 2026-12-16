@@ -2595,6 +2595,41 @@ sources:
           - name: loaded_at
             description: "When the row was landed."
 
+      - name: bronze_ballot_location_candidate
+        description: |
+          Ballot-measure location candidates (#2110): one row per (scope, url), the pages
+          `ingestion.ballot_locations.find` ranked for a state or county. Landed typed by
+          `python -m ingestion.ballot_locations.load_bronze`, which replaces a scope's rows on reload.
+        columns:
+          - name: scope
+            description: "state:XX or county:XX:<name>. Primary key with url."
+          - name: url
+            description: "Candidate page (official domains only)."
+          - name: rank
+            description: "The finder's rank, 1 = best."
+          - name: found_at
+            description: "When the finder scored the page."
+
+      - name: bronze_ballot_location_validation
+        description: |
+          Ballot-measure location known-answer checks (#2110): one row per (scope, measure_key), a past
+          measure matched (or not) against the finder's pages by `ingestion.ballot_locations.validate`,
+          with the matching url and passage as evidence and the run's chosen_url, passes_bar and bar.
+          Landed by `python -m ingestion.ballot_locations.load_bronze`.
+        columns:
+          - name: scope
+            description: "state:XX or county:XX:<name>. Primary key with measure_key."
+          - name: measure_key
+            description: "The past measure's key."
+          - name: matched
+            description: "Whether a candidate page names the measure for its election year."
+          - name: chosen_url
+            description: "The page that named the most cases in the run."
+          - name: passes_bar
+            description: "Whether the run passed the bar (90% statewide)."
+          - name: checked_at
+            description: "When the validation ran."
+
       - name: bronze_ballot_measures_powerbi
         description: |
           Ballot measures scraped from a public Power BI dashboard (~9,670 rows) —
