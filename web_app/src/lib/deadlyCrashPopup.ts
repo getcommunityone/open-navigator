@@ -7,9 +7,11 @@ import { escapeHtml } from './mapPopup'
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 
-/** The source writes cities in capitals: "FOREST PARK" reads "Forest Park". Any other spelling is kept. */
-export function cityWords(name: string): string {
-  return name === name.toUpperCase() ? name.toLowerCase().replace(/(^|[\s\-/(.'])([a-z])/g, (_, a: string, b: string) => a + b.toUpperCase()) : name
+/** The source writes cities in capitals: "FOREST PARK" reads "Forest Park". Its "(HISTORICAL)" tag on a place name is
+ *  dropped. Any other spelling is kept. */
+export function cityWords(raw: string): string {
+  const name = raw.replace(/\s*\(historical\)\s*$/i, '')
+  return name === name.toUpperCase() ? name.toLowerCase().replace(/(^|[\s\-/(.'`])([a-z])/g, (_, a: string, b: string) => a + b.toUpperCase()) : name
 }
 
 export function crashPlace(p: Pick<CrashPoint, 'city_name' | 'county_name' | 'state_code'>): string {

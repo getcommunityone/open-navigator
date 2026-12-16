@@ -58,6 +58,7 @@ describe('Deadly crashes layer (#4022)', () => {
     expect(cityWords('FOREST PARK')).toBe('Forest Park')
     expect(cityWords('WINSTON-SALEM')).toBe('Winston-Salem')
     expect(cityWords("COEUR D'ALENE")).toBe("Coeur D'Alene")
+    expect(cityWords('EAST WINDSOR (HISTORICAL)')).toBe('East Windsor')
     expect(cityWords('McDonough')).toBe('McDonough')
   })
 
