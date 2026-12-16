@@ -106,7 +106,7 @@ def test_groups_are_per_kind_and_a_single_place_is_a_point_with_its_card(monkeyp
         and p["town"] == "Atlanta"
     )
     assert p["source_url"] == "https://www.openstreetmap.org/node/1"
-    assert "meeting_count" not in p  # not served yet: left out, never 0
+    assert p["meeting_count"] is None  # no venue match: null, never 0 (#4135)
     assert d["attribution"] == "© OpenStreetMap contributors"
     assert d["attribution_url"].startswith("https://www.openstreetmap.org/copyright")
     assert "volunteers" in d["coverage_note"]
