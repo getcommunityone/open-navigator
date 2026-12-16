@@ -739,6 +739,10 @@ app.include_router(homeless_resources_routes.router, prefix="/api")
 from api.routes import health_centers_nearby as health_centers_nearby_routes
 
 app.include_router(health_centers_nearby_routes.router, prefix="/api")
+# Where to check an ER or clinic's wait or open appointments: links only, with the 911 notice (#2897).
+from api.routes import care_links as care_links_routes
+
+app.include_router(care_links_routes.router, prefix="/api")
 # American Job Centers on the Jobs and workforce map (#2709)
 from api.routes import job_resources as job_resources_routes
 
