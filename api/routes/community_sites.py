@@ -13,6 +13,7 @@ district, a school district or a state. Read from ``public.jurisdictions``:
 Endpoints:
 
 - ``GET /api/community-sites``: eligible places, filtered by ``state_code``, ordered by name.
+- ``POST /api/community-sites/{id}/takedown``: hide the page at once (#3912); see the takedown section below.
 - ``GET /api/community-sites/{id}``: one place's site. ``id`` is the jurisdiction_id or the Census geoid. 404 for an
   unknown place; an ineligible place answers 200 with ``eligible`` false and the reason, and no sections.
 
@@ -30,7 +31,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, HTTPException, Query
 from loguru import logger
 from opentelemetry import trace
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 
 from api.routes.governing_bodies import (
     _BODIES_SQL,
@@ -195,9 +196,82 @@ _LIST_SQL = f"""
     LEFT JOIN public.jurisdictions g ON g.jurisdiction_id = j.governing_jurisdiction_id
     WHERE {ELIGIBLE_WHERE}
       AND ($1::text IS NULL OR j.state_code = $1)
+      AND NOT EXISTS (
+          SELECT 1 FROM public.community_site_takedown t
+          WHERE t.jurisdiction_id = j.jurisdiction_id AND t.status = 'hidden'
+      )
     ORDER BY j.display_name, j.jurisdiction_id
     LIMIT $2 OFFSET $3
 """
+
+
+# --- Takedown (#3912) ------------------------------------------------------------------------------------------------
+# A request hides the page at once; an admin restores it (admin UI lives in agile-navigator). Data minimisation: we
+# store the jurisdiction, a short reason and the time. No name, email or contact is collected, and the reason is never
+# logged. The table is app-owned and created on first use, the same pattern as public.donation_action.
+TAKEDOWN_TABLE = "public.community_site_takedown"
+TAKEDOWN_CREATE_SQL = f"""
+CREATE TABLE IF NOT EXISTS {TAKEDOWN_TABLE} (
+    takedown_id     bigserial PRIMARY KEY,
+    jurisdiction_id text NOT NULL REFERENCES public.jurisdictions (jurisdiction_id),
+    reason          text NOT NULL CHECK (char_length(reason) BETWEEN 1 AND 500),
+    status          text NOT NULL DEFAULT 'hidden' CHECK (status IN ('hidden', 'restored')),
+    requested_at    timestamptz NOT NULL DEFAULT now(),
+    restored_at     timestamptz
+);
+CREATE UNIQUE INDEX IF NOT EXISTS community_site_takedown_one_hidden
+    ON {TAKEDOWN_TABLE} (jurisdiction_id) WHERE status = 'hidden'
+"""
+_TAKEDOWN_INSERT_SQL = f"""
+INSERT INTO {TAKEDOWN_TABLE} (jurisdiction_id, reason) VALUES ($1, $2)
+ON CONFLICT (jurisdiction_id) WHERE status = 'hidden' DO NOTHING
+RETURNING takedown_id, requested_at
+"""
+_TAKEDOWN_HIDDEN_SQL = (
+    f"SELECT 1 FROM {TAKEDOWN_TABLE} WHERE jurisdiction_id = $1 AND status = 'hidden' LIMIT 1"
+)
+_RESOLVE_SQL = """
+    SELECT j.jurisdiction_id FROM public.jurisdictions j
+    WHERE j.jurisdiction_id = $1 OR j.geoid = $1
+    ORDER BY (j.jurisdiction_id = $1) DESC, j.jurisdiction_type
+    LIMIT 1
+"""
+_takedown_table_ready = False
+
+
+async def _ensure_takedown_table(conn: Any) -> None:
+    """Create the takedown table once per process (idempotent DDL)."""
+    global _takedown_table_ready
+    if not _takedown_table_ready:
+        await conn.execute(TAKEDOWN_CREATE_SQL)
+        _takedown_table_ready = True
+
+
+class TakedownIn(BaseModel):
+    reason: str = Field(..., min_length=1, max_length=500)
+
+    @field_validator("reason")
+    @classmethod
+    def _strip(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("reason is required")
+        return v
+
+
+class TakedownOut(BaseModel):
+    jurisdiction_id: str
+    hidden: bool
+    already_hidden: bool
+    requested_at: datetime | None = None
+
+
+def hidden_page_error() -> HTTPException:
+    """410 Gone with no page content: only the flag the UI needs to show 'this page was taken down'."""
+    return HTTPException(
+        status_code=410,
+        detail={"hidden": True, "message": "This community page was taken down at a request."},
+    )
 
 
 def governing_link(row: dict[str, Any]) -> GoverningLink | None:
@@ -252,6 +326,7 @@ async def list_community_sites(
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
+                await _ensure_takedown_table(conn)
                 rows = [dict(r) for r in await conn.fetch(_LIST_SQL, sc, limit, offset)]
         except Exception as exc:  # noqa: BLE001 - surface as 500 without internals
             logger.error("community site list failed for {}: {}", sc, exc)
@@ -296,6 +371,9 @@ async def get_community_site(jurisdiction_id: str) -> CommunitySite:
                 if found is None:
                     raise HTTPException(status_code=404, detail="Unknown jurisdiction")
                 row = dict(found)
+                await _ensure_takedown_table(conn)
+                if await conn.fetchrow(_TAKEDOWN_HIDDEN_SQL, row["jurisdiction_id"]):
+                    raise hidden_page_error()
                 eligible, reason = eligibility(
                     row.get("jurisdiction_category"),
                     row["is_government"],
@@ -350,4 +428,36 @@ async def get_community_site(jurisdiction_id: str) -> CommunitySite:
             bodies=assemble_bodies(bodies, members, speakers),
             recent_meetings=[SiteMeeting(**m) for m in meetings],
             sources=sources(row.get("published_at")),
+        )
+
+
+@router.post("/{jurisdiction_id}/takedown", response_model=TakedownOut)
+async def request_takedown(jurisdiction_id: str, body: TakedownIn) -> TakedownOut:
+    """Hide a place's community page at once. Repeating the request changes nothing (``already_hidden`` true).
+
+    ``jurisdiction_id`` is the jurisdiction_id or the Census geoid. 404 for an unknown place. Only the reason is
+    stored, and it is never logged.
+    """
+    with tracer.start_as_current_span("community_site_takedown") as span:
+        span.set_attribute("jurisdiction_id", jurisdiction_id)
+        try:
+            pool = await get_db_pool()
+            async with pool.acquire() as conn:
+                found = await conn.fetchrow(_RESOLVE_SQL, jurisdiction_id)
+                if found is None:
+                    raise HTTPException(status_code=404, detail="Unknown jurisdiction")
+                jid = found["jurisdiction_id"]
+                await _ensure_takedown_table(conn)
+                inserted = await conn.fetchrow(_TAKEDOWN_INSERT_SQL, jid, body.reason)
+        except HTTPException:
+            raise
+        except Exception as exc:  # noqa: BLE001 - surface as 500 without internals
+            logger.error("community site takedown failed for {}: {}", jurisdiction_id, type(exc).__name__)
+            raise HTTPException(status_code=500, detail="Failed to record the takedown request")
+        logger.info("community site hidden by takedown request: {}", jid)
+        return TakedownOut(
+            jurisdiction_id=jid,
+            hidden=True,
+            already_hidden=inserted is None,
+            requested_at=inserted["requested_at"] if inserted else None,
         )

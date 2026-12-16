@@ -238,3 +238,24 @@ Filed after the owner's go and linked on #2754:
 5. Re-measure the candidates after #2577, by kind and state, and pick a pilot state
    ([#3914](https://github.com/getcommunityone/open-navigator/issues/3914)). The donation link from the existing channel
    waits for that pilot.
+
+## Built: takedown (2026-12-16, #3912)
+
+A takedown request hides a place's page at once. Claim and "From [government]" links are not built yet.
+
+- **Table:** `public.community_site_takedown`, app-owned and created on first use (the `public.donation_action`
+  pattern). One row per request. Columns: `takedown_id` bigserial **primary key**; `jurisdiction_id` text not null,
+  **foreign key** to `public.jurisdictions(jurisdiction_id)`; `reason` text not null (1 to 500 characters);
+  `status` text (`hidden` or `restored`, default `hidden`); `requested_at` timestamptz; `restored_at` timestamptz null.
+  A unique partial index allows only one `hidden` row per jurisdiction, which makes a repeat request a no-op.
+- **Route:** `POST /api/community-sites/{jurisdiction_id}/takedown`, body `{"reason": "..."}`. The id may be the
+  `jurisdiction_id` or the Census geoid. Answers 200 `{jurisdiction_id, hidden: true, already_hidden, requested_at}`,
+  404 for an unknown place, 422 for a missing, blank or over-long reason.
+- **Effect:** `GET /api/community-sites/{id}` answers **410** with `{"detail": {"hidden": true, "message": ...}}` and
+  no page content, and the page drops out of `GET /api/community-sites`. Other pages are untouched. The UI on
+  `/community/:jurisdictionId` can show a plain "taken down" state on that 410.
+- **Data minimisation:** only the reason and the time are stored. No name, email or contact is collected, and the
+  reason is never logged. Anyone can ask; the review needs nothing more.
+- **Restore:** an admin sets `status = 'restored'` and `restored_at`. The admin screen belongs in agile-navigator and is
+  not built here.
+- Tests: `tests/test_api_community_site_takedown_3912.py`.
