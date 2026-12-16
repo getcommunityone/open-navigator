@@ -33,7 +33,8 @@ Details: `infra/azure/README.md`.
 | Communication Services + Email | `acs-opennav-prod-eastus-001`, `ecs-opennav-prod-eastus-001` | Sends the weekly place paper and alerts. |
 | Log Analytics (30 days, 0.5 GB/day cap) | `log-opennav-prod-eastus-001` | Logs for Container Apps. |
 | Container Apps environment (Consumption) | `cae-opennav-prod-eastus-001` | Base for crawl jobs. No jobs yet. |
-| Container registry (Basic) | `cropennavprodeus001` | Private images for the admin app (#3634) and, later, the site (#3630). |
+| Container registry (Basic) | `cropennavprodeus001` | Private images for the dev site (#3843) and, later, the site (#3630) and the admin app (#3634). |
+| Container App, dev site | `ca-opennav-nonprod-eastus-001` | A dev copy of the public site ([below](#the-dev-site-3843)). |
 
 Rules the Terraform sets:
 
@@ -42,6 +43,48 @@ Rules the Terraform sets:
 - The person who runs Terraform gets Storage Blob Data Contributor and Key Vault Secrets Officer. Cloud jobs will get
   their own managed identities when they are added.
 - The subscription budget alert in `infra/azure/budget.tf` already covers these resources. There is no second budget.
+
+## The dev site (#3843)
+
+A copy of the public site to look at a change on the internet before it reaches www.communityone.com (owner,
+2026-12-15). The admin app isn't needed in Azure for this: the pipeline admin pages (batch jobs, website lookup,
+Facebook meetings, news refresh, read review, meeting kinds) are still part of this site.
+
+| | |
+|---|---|
+| Address | `terraform output services` in `infra/azure`, `dev_site_url` |
+| App | `ca-opennav-nonprod-eastus-001`, the live site's image (`Dockerfile.huggingface`), 1 CPU and 2 GB |
+| Idle | No copy runs. The first visit after a quiet spell waits for the app to start. |
+| Database | Lakebase branch `dev` of project `opennav-prod`, also asleep after 5 idle minutes. It starts as a copy of `production`, accounts included, and changes to it never reach `production`. |
+| Secrets | Five `dev-site-*` secrets in Key Vault. The app's own identity can read those five and nothing else. |
+| Search engines | `SITE_NOINDEX=1`: `robots.txt` turns crawlers away and pages carry `X-Robots-Tag: noindex, nofollow`. |
+| Jobs | It can't start batch jobs or deployments. |
+
+Anyone with the address can open it. Sign-in and the admin checks work as on the live site.
+
+**Create it or update everything.** Only the owner runs this, from an up-to-date `main` checkout, signed in with
+`az login` and `databricks auth login -p opennav-prod`:
+
+```bash
+make deploy-dev-site
+```
+
+It builds the image, makes the database branch and the secrets, then shows Terraform's plan and waits for `yes` twice:
+first for the registry and the app's identity, then for the app, once its image is there. It is safe to run again, and
+no step deletes anything.
+
+**Send a new version only:** `python -m hosting.azure.dev_site build`, then `push`, then `ship`. `build` uses the last
+commit, not uncommitted work, so nothing private in the checkout can end up in the image.
+
+**Google sign-in** works once the owner adds `<dev_site_url>/api/auth/callback/google` to the authorized redirect URIs of
+the site's Google OAuth client (https://console.cloud.google.com/apis/credentials).
+
+**Know before you share it:**
+
+- The branch keeps `production`'s database password, because Lakebase copies logins to a new branch. Treat the
+  `dev-site-database-url` secret like the live one.
+- New data reaches the dev site only when someone publishes to the `dev` branch or resets it from `production`.
+- Admin pages that read the local warehouse or `data/cache` (Website lookup, for example) may be empty there.
 
 ## Reading and writing meeting audio and crawl results (#3633)
 
@@ -86,6 +129,8 @@ unless the subscription's credit covers it).
 | Log Analytics, capped at 0.5 GB a day | up to about $35, usually far less |
 | Container Apps environment with no jobs | $0 |
 | Container registry, Basic: $0.1666 a day, 10 GB included, then $0.10 per GB a month | about $5 |
+| Dev site app (#3843): billed only while it runs; light use should fit the monthly free allowance | about $0 |
+| Dev site database: $0.111 per CU-hour at 0.5 CU, only while awake | about 6 cents per hour awake |
 
 ### Why Azure's registry and not a free one
 
