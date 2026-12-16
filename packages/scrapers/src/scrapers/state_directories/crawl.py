@@ -60,6 +60,7 @@ US_STATE_CODES = frozenset(
 BOT_MARKERS = (
     "just a moment", "cf-challenge", "cf-browser-verification", "g-recaptcha", "hcaptcha",
     "attention required", "verify you are human", "are you a robot", "access denied",
+    "one moment, please",  # boroughs.org, michigantownships.org (#2767)
 )  # fmt: skip
 
 
