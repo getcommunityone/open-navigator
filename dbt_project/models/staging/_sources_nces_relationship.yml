@@ -1,0 +1,11 @@
+version: 2
+
+sources:
+  - name: bronze
+    schema: bronze
+    tables:
+      - name: bronze_nces_school_district_county
+        description: >
+          NCES EDGE school district to county relationship file (#3513), one row per (district_geoid, county_geoid),
+          PK both, with land_area_m2 (the district's land in that county), district_land_area_m2 (the sum of its
+          parts), vintage_year (raw text) and source_url. Loaded by ingestion.nces.school_district_county.
