@@ -44,6 +44,13 @@ verdict is approve; merging waits for the owner's dbt rebuild (`hold: dbt rebuil
 None.
 ### 🟡 Should fix (Important, non-blocking)
 None.
+### Found on the first build (16 Dec 2026)
+- `int_nonprofits_combined` went from 3,602,653 to 3,754,376 EINs and every column gained values. Three older checks
+  failed, as they would have before this PR: blank cities and states that come from the source, and a `not_null` on
+  `has_county_fips`, a column this model doesn't have. The first two now fail only above 10,000 rows, and the columns
+  the model doesn't have are gone from its schema. `organizations_nonprofits` isn't built on this warehouse, and
+  `int_nonprofits_nccs_with_zcta` is switched off.
+
 ### 🔵 Nits / suggestions (Minor)
 - `int_nonprofits_unified` keeps its own copy of the dedupe; it could call the macro too. Left alone to keep this PR to the three models the issue names.
 
