@@ -585,7 +585,7 @@ models:
       
       Source Tables:
       - bronze_organizations_nonprofits_irs (1.95M orgs)
-      - bronze_organizations_nonprofits_nccs (1.8M orgs)
+      - bronze_organizations_nonprofits_nccs_history, newest year per EIN (nccs_latest_per_ein, #3969)
       
       Deduplication: Full outer join on EIN, COALESCE to prefer NCCS data
     columns:
