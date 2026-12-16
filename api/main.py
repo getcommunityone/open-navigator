@@ -227,6 +227,9 @@ rate_limit_config = RateLimitConfig.from_env(
         "/api/contact/submit": "10/minute burst 3",
         # #2297: identity-free action counts; a page sends a handful per visit.
         "/api/conversion-events": "30/minute burst 10",
+        # #3242: the free public obituary API and its RSS feed, open to any site.
+        "/api/v1/public/obituaries": "100/minute burst 100",
+        "/obituaries/feed.xml": "100/minute burst 100",
     },
     exempt=("/health", "/api/health", "/api/ready", "/api/spa-shell", "/static/", "/data/"),
 )
@@ -240,6 +243,12 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+# #3242: the free public API answers any site's browser (Access-Control-Allow-Origin: *, no credentials). Added after
+# CORSMiddleware so it runs outside it; every other path keeps the allowlist above.
+from api.public_cors import PublicCORSMiddleware
+from api.routes.public_obituaries import PUBLIC_PREFIXES
+
+app.add_middleware(PublicCORSMiddleware, prefixes=PUBLIC_PREFIXES)
 
 # Compress responses (notably the large /data JSON marts — county_metrics is
 # ~2.6MB, jurisdiction_mapping_quality ~6.6MB; both compress ~5-10x).
@@ -457,6 +466,7 @@ from api.routes import documents as documents_routes
 from api.routes import jurisdiction_documents as jurisdiction_documents_routes
 from api.routes import jurisdiction_meeting_documents as jurisdiction_meeting_documents_routes
 from api.routes import governing_bodies as governing_bodies_routes
+from api.routes import community_sites as community_sites_routes
 from api.routes import event_bills as event_bills_routes
 from api.routes import meetings as meetings_routes
 from api.routes import meeting_comparison as meeting_comparison_routes
@@ -544,6 +554,7 @@ app.include_router(policy_questions_routes.router, prefix="/api")
 app.include_router(jurisdiction_documents_routes.router, prefix="/api")
 app.include_router(jurisdiction_meeting_documents_routes.router, prefix="/api")
 app.include_router(governing_bodies_routes.router, prefix="/api")
+app.include_router(community_sites_routes.router, prefix="/api")  # #2754
 app.include_router(documents_routes.router, prefix="/api")
 app.include_router(event_bills_routes.router, prefix="/api")
 app.include_router(meetings_routes.router, prefix="/api")
@@ -664,6 +675,10 @@ app.include_router(governing_body_routes.router, prefix="/api")
 from api.routes import homeless_resources as homeless_resources_routes
 
 app.include_router(homeless_resources_routes.router, prefix="/api")
+# The county a city is in (#1181): Search's "Include all of <County>".
+from api.routes import county_of_city as county_of_city_routes
+
+app.include_router(county_of_city_routes.router, prefix="/api")
 # Health centers near a ZIP (#2375).
 from api.routes import health_centers_nearby as health_centers_nearby_routes
 
@@ -672,6 +687,10 @@ app.include_router(health_centers_nearby_routes.router, prefix="/api")
 from api.routes import job_resources as job_resources_routes
 
 app.include_router(job_resources_routes.router, prefix="/api")
+# SBA business help offices (SBDC, SCORE, Women's Business Centers) on the Jobs and workforce map (#2837)
+from api.routes import business_help as business_help_routes
+
+app.include_router(business_help_routes.router, prefix="/api")
 # Job help near a place, from the American Job Centers (#2356, for find_help need=jobs)
 from api.routes import jobs_near as jobs_near_routes
 
@@ -703,6 +722,10 @@ app.include_router(application_links_routes.admin_router, prefix="/api")
 from api.routes import obituary_partners as obituary_partners_routes
 
 app.include_router(obituary_partners_routes.admin_router, prefix="/api")
+from api.routes import public_obituaries as public_obituaries_routes
+
+app.include_router(public_obituaries_routes.router, prefix="/api")
+app.include_router(public_obituaries_routes.feed_router)
 # Jev meeting-kind review / override (#668).
 from api.routes import meeting_kind_reviews as meeting_kind_reviews_routes
 

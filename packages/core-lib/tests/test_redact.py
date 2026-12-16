@@ -90,3 +90,25 @@ def test_a_looked_up_address_is_never_logged():
     assert redact_secrets("/x?state=AL&address=1%20Main&limit=5", known_values=[]) == "/x?state=AL&address=***&limit=5"
     # Only the parameter: a field merely ending in "address" is left alone.
     assert redact_secrets("/x?email_address_count=3", known_values=[]) == "/x?email_address_count=3"
+def test_the_access_log_masks_a_readers_zip_and_point():
+    """#2375: the nearby-health-centers ZIP and a lat/lon never reach the uvicorn access log."""
+    import logging
+
+    from core_lib.redact import RedactingLogFilter, redact_locations
+
+    assert redact_locations("GET /api/health-centers/nearby?zip=35401&limit=3") == (
+        f"GET /api/health-centers/nearby?zip={MASK}&limit=3"
+    )
+    assert redact_locations("/api/homeless-resources?lat=33.2098&lon=-87.5692&tag=health_care") == (
+        f"/api/homeless-resources?lat={MASK}&lon={MASK}&tag=health_care"
+    )
+    # A parameter that only ends in "zip" (gzip=) or other params stay as they are.
+    assert redact_locations("/x?gzip=1&state=AL") == "/x?gzip=1&state=AL"
+
+    record = logging.LogRecord(
+        "uvicorn.access", logging.INFO, __file__, 1, '%s - "%s %s HTTP/%s" %d',
+        ("127.0.0.1:5000", "GET", "/api/health-centers/nearby?zip=35401&limit=3", "1.1", 200), None,
+    )
+    assert RedactingLogFilter().filter(record)
+    assert record.args[2] == f"/api/health-centers/nearby?zip={MASK}&limit=3"
+    assert record.args[4] == 200

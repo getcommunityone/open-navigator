@@ -71,6 +71,7 @@ import MeetingDetail from './pages/MeetingDetail'
 import OpenPublicaMeeting from './pages/OpenPublicaMeeting'
 import MeetingByVideo from './pages/MeetingByVideo'
 import BodyDetail from './pages/BodyDetail'
+import CommunitySite from './pages/CommunitySite'
 import MeetingDocuments from './pages/MeetingDocuments'
 import ThisWeek from './pages/ThisWeek'
 import Unsubscribe from './pages/Unsubscribe'
@@ -371,6 +372,7 @@ function App() {
         {/* A recording with no analyzed meeting: video on top, whatever summary we hold below (#3069). */}
         <Route path="meetings/video/:videoId" element={<MeetingByVideo />} />
         <Route path="bodies/:bodyId" element={<BodyDetail />} />
+        <Route path="community/:jurisdictionId" element={<CommunitySite />} />
         <Route path="jurisdiction/:jurisdictionId/meetings" element={<MeetingDocuments />} />
         {/* Weekly edition, "This week in <place>" (#3514): latest, a given week, or the header's saved place. */}
         <Route path="this-week" element={<ThisWeek />} />

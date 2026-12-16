@@ -735,6 +735,10 @@ app.include_router(governing_body_routes.router, prefix="/api")
 from api.routes import homeless_resources as homeless_resources_routes
 
 app.include_router(homeless_resources_routes.router, prefix="/api")
+# The county a city is in (#1181): Search's "Include all of <County>".
+from api.routes import county_of_city as county_of_city_routes
+
+app.include_router(county_of_city_routes.router, prefix="/api")
 # Health centers near a ZIP (#2375).
 from api.routes import health_centers_nearby as health_centers_nearby_routes
 
@@ -743,6 +747,10 @@ app.include_router(health_centers_nearby_routes.router, prefix="/api")
 from api.routes import job_resources as job_resources_routes
 
 app.include_router(job_resources_routes.router, prefix="/api")
+# SBA business help offices (SBDC, SCORE, Women's Business Centers) on the Jobs and workforce map (#2837)
+from api.routes import business_help as business_help_routes
+
+app.include_router(business_help_routes.router, prefix="/api")
 # Job help near a place, from the American Job Centers (#2356, for find_help need=jobs)
 from api.routes import jobs_near as jobs_near_routes
 
