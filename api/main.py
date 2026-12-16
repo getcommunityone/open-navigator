@@ -616,6 +616,10 @@ app.include_router(money_and_talk_routes.router)
 app.include_router(grandkid_outlook_routes.router)
 # Prefix ("/api/local-finance") baked into the router — include with NO extra prefix.
 app.include_router(local_finance_routes.router)
+# State income-tax estimate for the money modal's bill (#353); prefix "/api/local-finance" baked in.
+from api.routes import state_income_tax as state_income_tax_routes
+
+app.include_router(state_income_tax_routes.router)
 app.include_router(benchmark_routes.router)
 # Prefix ("/api/browse") baked into the router — include with NO extra prefix.
 app.include_router(browse_routes.router)
