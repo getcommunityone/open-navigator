@@ -225,6 +225,8 @@ rate_limit_config = RateLimitConfig.from_env(
         "/api/document/proxy": "30/minute burst 15",
         "/api/chat/meetings": "20/minute burst 5",
         "/api/contact/submit": "10/minute burst 3",
+        # #3243: family obituary form; a person sends one notice.
+        "/api/obituaries/submit": "5/minute burst 2",
         # #2297: identity-free action counts; a page sends a handful per visit.
         "/api/conversion-events": "30/minute burst 10",
         # #3242: the free public obituary API and its RSS feed, open to any site.
@@ -694,6 +696,10 @@ app.include_router(health_centers_nearby_routes.router, prefix="/api")
 from api.routes import job_resources as job_resources_routes
 
 app.include_router(job_resources_routes.router, prefix="/api")
+# One ordinance's text, status and amendments (CORE-1.1.3, #237)
+from api.routes import ordinances as ordinances_routes
+
+app.include_router(ordinances_routes.router, prefix="/api")
 # SBA business help offices (SBDC, SCORE, Women's Business Centers) on the Jobs and workforce map (#2837)
 from api.routes import business_help as business_help_routes
 
@@ -729,6 +735,11 @@ app.include_router(application_links_routes.admin_router, prefix="/api")
 from api.routes import obituary_partners as obituary_partners_routes
 
 app.include_router(obituary_partners_routes.admin_router, prefix="/api")
+# Family obituary form and moderation queue (#3243).
+from api.routes import obituaries as obituaries_routes
+
+app.include_router(obituaries_routes.router, prefix="/api")
+app.include_router(obituaries_routes.admin_router, prefix="/api")
 from api.routes import public_obituaries as public_obituaries_routes
 
 app.include_router(public_obituaries_routes.router, prefix="/api")
@@ -767,10 +778,17 @@ app.include_router(data_requests_routes.router, prefix="/api")
 from api.routes import person_claims as person_claims_routes
 
 app.include_router(person_claims_routes.router, prefix="/api")
+from api.routes import speaker_claims as speaker_claims_routes
+
+app.include_router(speaker_claims_routes.router, prefix="/api")
 # ZIP -> places from boundary overlap, asking only when it splits (#2927). Router prefix is "/lookup".
 from api.routes import zip_lookup as zip_lookup_routes
 
 app.include_router(zip_lookup_routes.router, prefix="/api")
+# Place header photo from Wikimedia Commons with its credit (#2327). Router prefix is "/jurisdiction".
+from api.routes import place_photo as place_photo_routes
+
+app.include_router(place_photo_routes.router, prefix="/api")
 
 # Custom Swagger UI with logo.
 # Served at /api/docs (not /docs) so the /docs/ path is free for the Docusaurus

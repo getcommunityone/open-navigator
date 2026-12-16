@@ -5,9 +5,9 @@
     Grain: one row per decision: an event_decision (contested, debated) or an
     event_uncontested_item (taken up without debate: consent agenda, routine approval).
 
-    A decision is about a data center when its headline (or, for a contested decision, its
-    decision_statement) says a data center word (data_center_regex), the same test as
-    data_center_meeting_position and int_data_center__public_comment. Moratoria and ordinances
+    Both lists and the meeting vote totals use is_data_center_decision (#945).
+    A statement alone can mention a data center in passing. The headline must name one.
+    Moratoria and ordinances
     often pass on the consent agenda, so leaving out uncontested items hid the most decisive
     actions (#932 found 11 of them).
 
@@ -39,7 +39,6 @@
     Design: web_docs/docs/development/data-center-who-spoke-up.md
 */
 
-{%- set dc_regex = data_center_regex() %}
 {%- set whole_number = "'^[0-9]+(\\.0+)?$'" %}
 
 with preferred as (
@@ -76,12 +75,12 @@ contested as (
         null::text                                                  as vote_text
     from (
         select distinct on (event_decision_id)
-            event_decision_id, analysis_id, decision_id, headline, decision_statement, outcome, vote_tally
+            event_decision_id, analysis_id, decision_id, headline, outcome, vote_tally
         from {{ ref('event_decision') }}
         order by event_decision_id, extracted_at desc
     ) as d
     inner join preferred as pa on pa.event_meeting_id = d.analysis_id
-    where coalesce(d.headline, '') || ' ' || coalesce(d.decision_statement, '') ~* '{{ dc_regex }}'
+    where {{ is_data_center_decision('d.headline', 'd.outcome') }}
 ),
 
 uncontested as (
@@ -96,7 +95,7 @@ uncontested as (
         null::integer                                               as votes_against,
         u.vote                                                      as vote_text
     from {{ ref('event_uncontested_item') }} as u
-    where coalesce(u.headline, '') ~* '{{ dc_regex }}'
+    where {{ is_data_center_decision('u.headline', 'u.outcome') }}
       and not exists (
           select 1
           from contested as c

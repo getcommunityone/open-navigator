@@ -59,7 +59,7 @@
         ] if target.name != 'neon' else []
       )
     ),
-    pre_hook=["{{ swap_guard() }}", "set local statement_timeout = '4h'"],
+    pre_hook=["{{ swap_guard() }}", "set local work_mem = '128MB'", "set local jit = off", "set local statement_timeout = '4h'"],
     post_hook=(
       ["{{ swap_guard_check() }}"]
       + (["{{ event_documents_sync() }}"] if target.name != 'neon' else [])

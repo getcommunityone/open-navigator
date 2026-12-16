@@ -217,7 +217,9 @@ already taken there gets the file's modified time added.
 
 `GET /api/batch-jobs/launch` includes `launch_steps`. Each step has `state` (`running`, `exited`, or `vanished`) and `ended_reason`.
 
-`vanished` means the pid is gone and the launch left no numeric exit code. The page says **Stopped: the process ended without an exit status**, with the last log line and its time, and a **Resume** button. A step that is still running but quiet stays on the inactivity warning. A dead one does not.
+`vanished` means the pid is gone and the launch left no numeric exit code. The page says **Stopped: the process ended without an exit status**, with the time, and a **Resume** button. The last log line is on its own line in grey, without its time, level and module, so a job's last good news isn't shown in red (#3902). A step that is still running but quiet stays on the inactivity warning. A dead one does not.
+
+**A job started outside the page (#3902).** `launch.json` only lists jobs the page started. For a step with no live row there, the API checks whether a live process holds the step's newest `launch_<step>_*.log` open for writing. If one does, the step's `state` is `running` with `ended_reason` `started outside this page`, `busy` is true, and starting a second copy is refused (409). The step is not in `running_steps`, because **Stop** can only stop jobs the page started. Only that step's **Run** button is off; the other steps can still be started.
 
 When auto-resume removes a row from `launch.json` it logs why: `process gone`, `resume limit`, or `stopped by the owner`. If the child died without writing `.exit`, the API writes one whose first line is `vanished` and whose second line is the reason. The launch wrapper also records an exit code if the shell itself is signalled. Two status polls take a lock on `launch.json` so one cannot overwrite a launch the other just resumed.
 

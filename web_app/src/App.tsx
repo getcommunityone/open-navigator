@@ -58,6 +58,7 @@ import JurisdictionsSearch from './pages/JurisdictionsSearch'
 import PolicyMap from './pages/PolicyMap'
 import DecisionsMapPage from './pages/DecisionsMapPage'
 import WhoGovernsPage from './pages/WhoGovernsPage'
+import DecisionStancePage from './pages/DecisionStancePage'
 import CensusDrilldownMapPage from './pages/CensusDrilldownMapPage'
 import DataExplorerLayout from './components/DataExplorerLayout'
 import AdminLayout from './components/AdminLayout'
@@ -263,6 +264,8 @@ function App() {
         <Route path="decisions-map" element={<DecisionsMapPage />} />
         {/* Does the city, the town or the county govern an address (#244)? */}
         <Route path="who-governs" element={<WhoGovernsPage />} />
+        {/* Public comment by decision as diverging bars, net support first (#854). */}
+        <Route path="decision-stance" element={<DecisionStancePage />} />
         <Route path="policy-questions" element={<PolicyQuestionsPage />} />
         <Route path="policy-question/:questionId" element={<PolicyQuestionPage />} />
         <Route path="browse-topics" element={<BrowseTopics />} />
