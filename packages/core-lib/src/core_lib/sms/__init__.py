@@ -10,6 +10,7 @@ message body.
 
 from core_lib.sms.confirm import (
     CODE_TTL_MINUTES,
+    MAX_CODES_PER_DAY,
     MAX_CONFIRM_ATTEMPTS,
     RESEND_AFTER_SECONDS,
     code_hash,
@@ -39,6 +40,7 @@ from core_lib.sms.transports import (
 
 __all__ = [
     "CODE_TTL_MINUTES",
+    "MAX_CODES_PER_DAY",
     "MAX_CONFIRM_ATTEMPTS",
     "MAX_SEGMENTS",
     "RESEND_AFTER_SECONDS",

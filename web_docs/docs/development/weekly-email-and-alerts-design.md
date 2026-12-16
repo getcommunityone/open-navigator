@@ -323,7 +323,7 @@ January 1, 2027 launch ([Text and email providers](text-and-email-providers-deci
   - `GET /api/me/phone` answers `{has_phone, confirmed, last_digits}` (the last two digits only).
   - `PUT /api/me/phone` `{phone, consent_version}` stores the number unconfirmed and texts a 6-digit code (202). US
     numbers only, typed any common way (`core_lib.sms.normalize_us_phone`); anything else is 422. The same number,
-    already confirmed, is 200 and texts nothing. A new code at most once a minute (429 with `Retry-After`). A number
+    already confirmed, is 200 and texts nothing. A new code at most once a minute and 5 times a UTC day per account, whatever the number, so one account can't text many strangers (429 with `Retry-After`; counted in `codes_sent_on`, `codes_sent_count`). A number
     another account has is 409. A new number must be confirmed again. A failed text is 502 and can be retried at once.
   - `POST /api/me/phone/confirm` `{code}`: the right code sets `confirmed_at`. A wrong one is 400 with
     `attempts_left`; after 5 wrong tries or 10 minutes the code is spent (410).
@@ -332,7 +332,7 @@ January 1, 2027 launch ([Text and email providers](text-and-email-providers-deci
     logs) and `tests/db/test_user_phone_db_3783.py` (the migration on Postgres: keys, CHECKs, the cascade).
 
 Decisions (cloud worker 8, 2026-12-16): US numbers only, since the sender is a US 10DLC number; the code lasts 10
-minutes, allows 5 wrong tries and can be re-sent once a minute; a number another account has answers 409 (sign-in is
+minutes, allows 5 wrong tries and can be re-sent once a minute, 5 a day per account; a number another account has answers 409 (sign-in is
 required to ask, so this tells a stranger nothing they can use at scale); `GET /api/me/phone` is added so Settings can
 show the state without sending the number back.
 

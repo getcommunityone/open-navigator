@@ -6,6 +6,8 @@
 --                No text alert goes to a row with confirmed_at NULL. The confirm code is never stored: only its
 --                HMAC-SHA256 (confirm_code_hash), when it expires, when it was sent (one code a minute at most) and
 --                how many wrong tries were made (5 at most). Confirming clears the four code columns.
+--                codes_sent_on / codes_sent_count: codes texted that UTC day by this account, to any number (5 at
+--                most), so one account can't text many people who never asked.
 --   text_send    one row per (reader, day): the claim that stops a second text that day (UNIQUE user_id, period_key),
 --                whether it was sent or failed, and how many SMS segments it took. It never holds a number.
 --
@@ -30,11 +32,14 @@ CREATE TABLE IF NOT EXISTS public.user_phone (
     confirm_code_expires_at  timestamptz,
     confirm_code_sent_at     timestamptz,
     confirm_attempts         smallint    NOT NULL DEFAULT 0,
+    codes_sent_on            date,
+    codes_sent_count         smallint    NOT NULL DEFAULT 0,
     PRIMARY KEY (user_id),
     CONSTRAINT fk_user_phone_user FOREIGN KEY (user_id) REFERENCES public."user" (user_id) ON DELETE CASCADE,
     CONSTRAINT uq_user_phone_phone_e164 UNIQUE (phone_e164),
     CONSTRAINT ck_user_phone_e164 CHECK (phone_e164 ~ '^\+[1-9][0-9]{7,14}$'),
-    CONSTRAINT ck_user_phone_confirm_attempts CHECK (confirm_attempts >= 0)
+    CONSTRAINT ck_user_phone_confirm_attempts CHECK (confirm_attempts >= 0),
+    CONSTRAINT ck_user_phone_codes_sent_count CHECK (codes_sent_count >= 0)
 );
 
 COMMENT ON TABLE public.user_phone IS

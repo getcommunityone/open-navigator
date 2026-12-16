@@ -546,6 +546,7 @@ class UserPhone(Base):
     __table_args__ = (
         UniqueConstraint("phone_e164", name="uq_user_phone_phone_e164"),
         CheckConstraint("confirm_attempts >= 0", name="ck_user_phone_confirm_attempts"),
+        CheckConstraint("codes_sent_count >= 0", name="ck_user_phone_codes_sent_count"),
     )
 
     user_id = Column(
@@ -559,6 +560,9 @@ class UserPhone(Base):
     confirm_code_expires_at = Column(DateTime(timezone=True), nullable=True)
     confirm_code_sent_at = Column(DateTime(timezone=True), nullable=True)
     confirm_attempts = Column(SmallInteger, nullable=False, default=0, server_default=text("0"))
+    # Codes texted on codes_sent_on (UTC), to any number: at most 5 a day per account.
+    codes_sent_on = Column(Date, nullable=True)
+    codes_sent_count = Column(SmallInteger, nullable=False, default=0, server_default=text("0"))
 
     def __repr__(self):
         # Never the number.

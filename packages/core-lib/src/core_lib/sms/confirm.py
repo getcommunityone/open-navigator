@@ -22,6 +22,8 @@ CODE_LENGTH = 6
 CODE_TTL_MINUTES = 10
 MAX_CONFIRM_ATTEMPTS = 5
 RESEND_AFTER_SECONDS = 60
+# Codes one account may have texted in a UTC day, to any numbers (so one account can't text many strangers).
+MAX_CODES_PER_DAY = 5
 
 _NOT_DIGIT = re.compile(r"[^\d]")
 _ALLOWED = re.compile(r"^[\d\s().+\-]+$")

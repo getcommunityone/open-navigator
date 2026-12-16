@@ -6,8 +6,8 @@ Routes (prefix ``/api/me``), sign-in required (401 without it), every answer ``C
   so Settings can say "texts go to the number ending 00" without sending the number back. Reading never writes.
 * ``PUT /api/me/phone`` with ``{phone, consent_version}`` stores the number unconfirmed, with when and to which wording
   the reader agreed, and texts a 6-digit code (202, ``{confirmed: false, code_sent: true, expires_in_minutes}``).
-  US numbers only (422 otherwise). The same number, already confirmed, answers 200 and texts nothing. A new code for
-  the same number goes at most once a minute (429 with ``Retry-After``). A number another reader has is 409. A new
+  US numbers only (422 otherwise). The same number, already confirmed, answers 200 and texts nothing. A new code goes
+  at most once a minute and 5 times a UTC day per account, whatever the number (429 with ``Retry-After``). A number another reader has is 409. A new
   number replaces the old one and must be confirmed again. If the text can't be sent the answer is 502.
 * ``POST /api/me/phone/confirm`` with ``{code}`` sets ``confirmed_at`` when the code matches (200 ``{confirmed:
   true}``). A wrong code is 400 with ``attempts_left``; after 5 wrong tries, or 10 minutes, the code is spent (410:
@@ -27,6 +27,7 @@ from datetime import UTC, datetime, timedelta
 
 from core_lib.sms import (
     CODE_TTL_MINUTES,
+    MAX_CODES_PER_DAY,
     MAX_CONFIRM_ATTEMPTS,
     RESEND_AFTER_SECONDS,
     OutgoingText,
@@ -112,6 +113,13 @@ def _aware(value: datetime | None) -> datetime | None:
     return value.replace(tzinfo=UTC)
 
 
+def _seconds_to_midnight(now: datetime) -> int:
+    midnight = datetime.combine(
+        now.date() + timedelta(days=1), datetime.min.time(), tzinfo=UTC
+    )
+    return max(int((midnight - now).total_seconds()), 1)
+
+
 def _unavailable(db: Session, exc: SQLAlchemyError) -> JSONResponse:
     db.rollback()
     # The class name only: the error's text can quote the number or the user id.
@@ -177,11 +185,9 @@ async def put_phone(
                 return _json(
                     200, PhoneSet(confirmed=True, code_sent=False).model_dump()
                 )
-            sent_at = (
-                _aware(row.confirm_code_sent_at)
-                if row is not None and row.phone_e164 == phone
-                else None
-            )
+            # Per account, whatever the number: switching numbers must not get round the limits, or one account
+            # could text many people who never asked.
+            sent_at = _aware(row.confirm_code_sent_at) if row is not None else None
             if sent_at is not None and now - sent_at < timedelta(
                 seconds=RESEND_AFTER_SECONDS
             ):
@@ -193,6 +199,19 @@ async def put_phone(
                         "detail": "A code was just sent. Wait a minute before asking for another."
                     },
                     {"Retry-After": str(max(wait, 1))},
+                )
+            today = now.date()
+            sent_today = (
+                row.codes_sent_count or 0
+                if row is not None and row.codes_sent_on == today
+                else 0
+            )
+            if sent_today >= MAX_CODES_PER_DAY:
+                span.set_attribute("phone.outcome", "daily_limit")
+                return _json(
+                    429,
+                    {"detail": "Too many codes today. Try again tomorrow."},
+                    {"Retry-After": str(_seconds_to_midnight(now))},
                 )
             other = db.execute(
                 select(UserPhone.user_id).where(
@@ -216,6 +235,8 @@ async def put_phone(
             row.confirm_code_expires_at = now + timedelta(minutes=CODE_TTL_MINUTES)
             row.confirm_code_sent_at = now
             row.confirm_attempts = 0
+            row.codes_sent_on = today
+            row.codes_sent_count = sent_today + 1
             db.commit()
         except IntegrityError:
             # Another reader saved the same number between our check and the commit.
@@ -238,6 +259,7 @@ async def put_phone(
             # Let the reader ask again at once rather than wait out the minute.
             try:
                 row.confirm_code_sent_at = None
+                row.codes_sent_count = max((row.codes_sent_count or 1) - 1, 0)
                 db.commit()
             except SQLAlchemyError as exc:
                 return _unavailable(db, exc)

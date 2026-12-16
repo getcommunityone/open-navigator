@@ -430,3 +430,35 @@ async def test_no_number_or_code_in_logs(session, sender) -> None:
     assert lines, "expected the routes to log their outcomes"
     for secret in (PHONE, "2055550100", "555-0100", code):
         assert secret not in joined
+
+
+@pytest.mark.asyncio
+async def test_switching_numbers_does_not_skip_the_minute(session, sender) -> None:
+    async with _client(_app(session, sender)) as client:
+        assert (await client.put("/api/me/phone", json=BODY)).status_code == 202
+        res = await client.put("/api/me/phone", json={**BODY, "phone": "205-555-0199"})
+    assert res.status_code == 429
+    assert len(sender.transport.sent) == 1
+    assert _row(session).phone_e164 == PHONE
+
+
+@pytest.mark.asyncio
+async def test_at_most_five_codes_a_day_to_any_numbers(session, sender) -> None:
+    async with _client(_app(session, sender)) as client:
+        statuses = []
+        for i in range(6):
+            res = await client.put(
+                "/api/me/phone", json={**BODY, "phone": f"205-555-01{10 + i}"}
+            )
+            statuses.append(res.status_code)
+            row = _row(session)
+            row.confirm_code_sent_at = datetime.now(UTC) - timedelta(minutes=2)
+            session.commit()
+    assert statuses == [202, 202, 202, 202, 202, 429]
+    assert len(sender.transport.sent) == 5
+    # A new day starts a new count.
+    row = _row(session)
+    row.codes_sent_on = datetime.now(UTC).date() - timedelta(days=1)
+    session.commit()
+    async with _client(_app(session, sender)) as client:
+        assert (await client.put("/api/me/phone", json=BODY)).status_code == 202
