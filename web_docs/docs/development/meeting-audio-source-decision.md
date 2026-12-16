@@ -47,9 +47,10 @@ decision.
 - **Where the audio goes:** Azure Blob Storage, not Google Drive. The account is `stopennavprodeus001` and the
   container is `meeting-audio`, under `<state>/<jurisdiction>/` (owner, 2026-12-14, #3570, #3633;
   `hosting.azure.blob_store`). Google Drive (`--storage gdrive`) is still there for the older runs.
-- **Quality:** mono Opus at 16 to 24 kbps, which is low quality but enough for speech. `all-meetings` defaults to
-  24 kbps, about 11 MB an hour. About 300,000 hours of YouTube meetings come to roughly 3.3 TB. The data-center scope
-  keeps 64 kbps unless `--opus-bitrate` says otherwise. Every re-encode is mono.
+- **Quality:** mono Opus at 16 to 24 kbps, which is low quality but enough for speech. Every scope defaults to
+  24 kbps, measured at 10.9 MB an hour (#3898). About 300,000 hours of YouTube meetings come to roughly 3.3 TB. The
+  data-center scope used 64 kbps (29.4 MB an hour) until #3898; `--opus-bitrate` still sets any rate for a run. Every
+  re-encode is mono.
 - **Everything under "Limits every run keeps" still applies.** That means one download at a time, slowly, backing off
   and then stopping on a 403, a 429 or a bot check, no rotating proxies, and public government meetings only. It also
   means the rule against downloading twice.
@@ -83,8 +84,7 @@ does not widen the rule anywhere else.
   this replaces the earlier limit of "the existing cookies file only, no new cookies".
   yt-dlp sends its default browser-style headers; the EJS solver is fetched from GitHub at run time. YouTube is reached only through the VPN guard
   ([#488](https://github.com/getcommunityone/open-navigator/issues/488)).
-- **Audio only,** re-encoded to mono Opus: 64 kbps (about 28 MB an hour) for data centers, 24 kbps (about 11 MB an
-  hour) for all meetings.
+- **Audio only,** re-encoded to mono Opus at 24 kbps (10.9 MB an hour, measured) on every scope (#3898).
 - **Public government meetings only.**
 
 ## Preferred source

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { coverageCase, coverageCaseLine } from './coverageCase'
+import { countyRecorded, coverageCase, coverageCaseLine, recordedAllPlaceable } from './coverageCase'
 import { stanceMapKey, NO_RECORDINGS_LABEL, QUIET_LABEL } from '../components/home/StoryStatesMap'
 
 describe('coverageCase (#1693)', () => {
@@ -39,5 +39,27 @@ describe('the key entries', () => {
     expect(stanceMapKey.quiet()).toMatchObject({ key: 'quiet', label: QUIET_LABEL })
     expect(stanceMapKey.noRecordings()).toMatchObject({ key: 'no-recordings', label: NO_RECORDINGS_LABEL, shape: 'box' })
     expect(stanceMapKey.noRecordings().color).not.toBe(stanceMapKey.quiet().color)
+  })
+})
+
+describe('countyRecorded (#1918)', () => {
+  it('is unknown until recorded coverage is served, 0 for a county no recorded government falls in, else its count', () => {
+    expect(countyRecorded(null, '01001')).toBeUndefined()
+    const shares = new Map([['01001', { recorded: 40 }]])
+    expect(countyRecorded(shares, '01001')).toBe(40)
+    expect(countyRecorded(shares, '01005')).toBe(0)
+    expect(coverageCase(0, countyRecorded(shares, '01005'))).toBe('none')
+    expect(coverageCase(0, countyRecorded(null, '01005'))).toBe('unknown')
+  })
+
+  it('reads a county with no recorded count as unknown, not none', () => {
+    expect(countyRecorded(new Map([['01001', { recorded: null }]]), '01001')).toBeUndefined()
+  })
+
+  it('draws "no recordings" only when every recorded government can be placed', () => {
+    const r = (o: object) => ({ jurisdiction_type: 'city', geoid: '0100124', county_geoid: null, latitude: null, longitude: null, ...o })
+    expect(recordedAllPlaceable(null)).toBe(false)
+    expect(recordedAllPlaceable([r({ county_geoid: '01001' }), r({ latitude: 33, longitude: -86 }), r({ jurisdiction_type: 'county', geoid: '01003' })])).toBe(true)
+    expect(recordedAllPlaceable([r({ county_geoid: '01001' }), r({})])).toBe(false)
   })
 })
