@@ -45,6 +45,7 @@ def place(
         "published_at": PUBLISHED,
         "governing_name": governing_name,
         "governing_state_code": "VA" if governing else None,
+        "governing_state_name": "Virginia" if governing else None,
         "governing_website_url": gov_site,
     }
 
@@ -179,9 +180,19 @@ def test_eligibility_rule(category, is_gov, website, expected):
     assert cs.eligibility(category, is_gov, website) == expected
 
 
+def test_merged_city_county_county_is_not_eligible():
+    # Davidson County points at Nashville's record (#2777), which holds the website.
+    assert cs.eligibility("county", True, None, "consolidated_city") == (
+        False,
+        "consolidated_city",
+    )
+    assert cs.eligibility("municipality", False, None, "county") == (True, None)
+
+
 def test_sql_rule_matches_the_python_rule():
     where = " ".join(cs.ELIGIBLE_WHERE.split())
-    assert "j.website_url IS NULL" in where
+    assert "nullif(btrim(j.website_url), '') IS NULL" in where
+    assert "j.governing_basis IS DISTINCT FROM 'consolidated_city'" in where
     assert "j.jurisdiction_category IN ('municipality', 'county')" in where
     assert "(j.jurisdiction_category = 'township' AND j.is_government)" in where
     assert (
@@ -202,6 +213,7 @@ def test_community_shows_its_governing_county(monkeypatch):
         "jurisdiction_id": "county_51001",
         "name": "Example County",
         "state_code": "VA",
+        "state": "Virginia",
         "website_url": "https://county.example.gov",
         "governing_basis": "county",
     }

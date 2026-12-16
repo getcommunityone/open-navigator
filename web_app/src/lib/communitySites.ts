@@ -5,7 +5,7 @@
  */
 import type { GoverningBody } from './governingBodies'
 
-export type IneligibleReason = 'not_a_census_place' | 'statistical_subdivision' | 'has_website'
+export type IneligibleReason = 'not_a_census_place' | 'statistical_subdivision' | 'consolidated_city' | 'has_website'
 
 export interface SitePlace {
   jurisdiction_id: string
@@ -23,6 +23,7 @@ export interface GoverningLink {
   jurisdiction_id: string
   name: string
   state_code: string | null
+  state: string | null
   website_url: string | null
   governing_basis: string | null
 }
@@ -75,6 +76,8 @@ export function ineligibleLine(site: Pick<CommunitySite, 'ineligible_reason' | '
   switch (site.ineligible_reason) {
     case 'has_website':
       return `${name} has its own website, so we don't host a page for it.`
+    case 'consolidated_city':
+      return `${name} is part of a merged city and county government, which has its own page.`
     case 'statistical_subdivision':
       return `${name} is an area the Census draws for counting, not a town, so we don't host a page for it.`
     default:

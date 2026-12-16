@@ -13,7 +13,7 @@ const community: CommunitySite = {
   eligible: true,
   ineligible_reason: null,
   governing: {
-    jurisdiction_id: 'example_county_51001', name: 'Example County', state_code: 'VA',
+    jurisdiction_id: 'example_county_51001', name: 'Example County', state_code: 'VA', state: 'Virginia',
     website_url: 'https://county.example.gov', governing_basis: 'county',
   },
   bodies: [{
@@ -87,5 +87,6 @@ describe('hosted community site (#2754)', () => {
     expect(html).toContain('href="https://lakeview.example.gov"')
     expect(html).not.toContain(NOT_OFFICIAL)
     expect(ineligibleLine({ ...community, ineligible_reason: 'not_a_census_place' })).toContain('Census places, towns, townships and counties')
+    expect(ineligibleLine({ ...community, ineligible_reason: 'consolidated_city' })).toContain('merged city and county')
   })
 })

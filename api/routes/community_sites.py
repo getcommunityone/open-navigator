@@ -50,12 +50,13 @@ PLACE_CATEGORIES = frozenset({"municipality", "county"})
 SUBDIVISION_CATEGORY = "township"
 
 IneligibleReason = Literal[
-    "not_a_census_place", "statistical_subdivision", "has_website"
+    "not_a_census_place", "statistical_subdivision", "consolidated_city", "has_website"
 ]
 
 # The same rule as eligibility(), for SQL over public.jurisdictions (alias j).
 ELIGIBLE_WHERE = """
-    j.website_url IS NULL
+    nullif(btrim(j.website_url), '') IS NULL
+    AND j.governing_basis IS DISTINCT FROM 'consolidated_city'
     AND (
         j.jurisdiction_category IN ('municipality', 'county')
         OR (j.jurisdiction_category = 'township' AND j.is_government)
@@ -66,14 +67,23 @@ RECENT_MEETINGS = 5
 
 
 def eligibility(
-    category: str | None, is_government: bool | None, website_url: str | None
+    category: str | None,
+    is_government: bool | None,
+    website_url: str | None,
+    governing_basis: str | None = None,
 ) -> tuple[bool, IneligibleReason | None]:
-    """Whether a place gets a hosted site, and why not when it doesn't."""
+    """Whether a place gets a hosted site, and why not when it doesn't.
+
+    A merged city-county's county row (Davidson County) points at its city record (governing_basis
+    'consolidated_city', #2777), which holds the government's website: it is not a place with no website.
+    """
     if category == SUBDIVISION_CATEGORY:
         if not is_government:
             return False, "statistical_subdivision"
     elif category not in PLACE_CATEGORIES:
         return False, "not_a_census_place"
+    if governing_basis == "consolidated_city":
+        return False, "consolidated_city"
     if website_url and website_url.strip():
         return False, "has_website"
     return True, None
@@ -97,6 +107,7 @@ class GoverningLink(BaseModel):
     jurisdiction_id: str
     name: str
     state_code: str | None = None
+    state: str | None = None
     website_url: str | None = None
     governing_basis: str | None = None
 
@@ -153,7 +164,8 @@ _PLACE_SQL = """
            j.jurisdiction_category, j.is_government, j.website_url, j.governing_jurisdiction_id, j.governing_basis,
            j.published_at,
            coalesce(nullif(btrim(g.display_name), ''), g.name) AS governing_name,
-           g.state_code AS governing_state_code, g.website_url AS governing_website_url
+           g.state_code AS governing_state_code, g.state_name AS governing_state_name,
+           g.website_url AS governing_website_url
     FROM public.jurisdictions j
     LEFT JOIN public.jurisdictions g ON g.jurisdiction_id = j.governing_jurisdiction_id
     WHERE j.jurisdiction_id = $1 OR j.geoid = $1
@@ -195,6 +207,7 @@ def governing_link(row: dict[str, Any]) -> GoverningLink | None:
             jurisdiction_id=row["jurisdiction_id"],
             name=row.get("display_name") or row["name"],
             state_code=row.get("state_code"),
+            state=row.get("state_name"),
             website_url=row.get("website_url"),
         )
     if not row.get("governing_jurisdiction_id") or not row.get("governing_name"):
@@ -203,6 +216,7 @@ def governing_link(row: dict[str, Any]) -> GoverningLink | None:
         jurisdiction_id=row["governing_jurisdiction_id"],
         name=row["governing_name"],
         state_code=row.get("governing_state_code"),
+        state=row.get("governing_state_name"),
         website_url=row.get("governing_website_url"),
         governing_basis=row.get("governing_basis"),
     )
@@ -286,6 +300,7 @@ async def get_community_site(jurisdiction_id: str) -> CommunitySite:
                     row.get("jurisdiction_category"),
                     row["is_government"],
                     row.get("website_url"),
+                    row.get("governing_basis"),
                 )
                 gov = governing_link(row)
                 if eligible and gov is not None:
