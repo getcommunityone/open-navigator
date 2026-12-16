@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import fs from 'fs'
 import path from 'path'
+import { adminOnlyData } from './adminOnlyData'
 
 /** Local writable @assistant-ui tree when root-owned node_modules blocks npm (#630). */
 const auiVendor = path.resolve(__dirname, 'vendor/aui-nm/node_modules/@assistant-ui/react')
@@ -30,6 +31,7 @@ const auiAliases = fs.existsSync(auiVendor)
 // https://vitejs.dev/config/
 export default defineConfig({
   plugins: [
+    adminOnlyData(), // #4146: the website quality file is never served or built as a public file
     react(),
     VitePWA({
       registerType: 'autoUpdate',

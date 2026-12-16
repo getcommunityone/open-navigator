@@ -238,15 +238,6 @@ const phaseActCards: ExploreCard[] = [
 
 const phaseBuildCards: ExploreCard[] = [
   {
-    title: 'Jurisdiction Data Quality',
-    description:
-      'County (NACo), city (USCM / mayors-style directories), and school district (NCES) website mapping rates — plus dbt gold tables for LLM exports.',
-    icon: ChartBarIcon,
-    path: '/data-explorer/jurisdiction-quality',
-    color: '#1d7874',
-    stats: 'Coverage & sources',
-  },
-  {
     title: 'Explore data',
     description:
       'ACS map and scorecard — browse the national map, drill into states and places, and compare multi-year trends.',
