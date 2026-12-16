@@ -4,17 +4,16 @@ branch: fix/4127-archive-audio
 title: "fix(audio): download Open Publica meetings from archive.org, not a made-up YouTube link"
 author: jcbowyer
 reviewed_at: 2026-12-16
-reviewer: github-actions
-head_sha: a4b32bb92a61d81274405dddc4379daf40956929
-verdict: approve
+reviewer: claude-code
+head_sha: 054e6f1f086f868d6dd061a799ce9b84edca5462
+verdict: approve-with-nits
 ---
 
 # PR Review: fix(audio): download Open Publica meetings from archive.org, not a made-up YouTube link
 
 ## Summary
 
-Automated review (#648) for PR #4131 on `fix/4127-archive-audio`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Open Publica meetings are downloaded from their own archive.org link instead of an invented YouTube one. Read in full by the author agent: the scope SQL, the host filter, the size limit, the direct Opus encode and the closed read transaction. Requests stay one at a time as open-navigator, and a 403 or second 429 stops the run. Run for real on the data center scope on 2026-12-16: files are in Azure and no open transaction is left behind.
 
 ## Scope of Change
 
@@ -35,7 +34,7 @@ See the PR checks on `a4b32bb92a61`.
 
 ## Strengths
 
-- Automated scans found no secret/credential patterns in added lines.
+- Each behaviour change has a test, and the docs page changes in the same pull request.
 
 ## Findings
 
@@ -45,12 +44,13 @@ None.
 
 ### 🟡 Should fix (Important)
 
-None from automated heuristics.
+None.
 
 ### 🔵 Nit (Minor)
 
-None from automated heuristics.
+- A stopped run (SIGTERM) leaves its one temp folder in `/tmp`.
+- Opus complexity 3 at 16 kHz was chosen for speed. Its effect on diarization accuracy hasn't been measured.
 
 ## Verdict
 
-**approve**
+**approve-with-nits**
