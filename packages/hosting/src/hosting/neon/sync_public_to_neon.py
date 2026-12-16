@@ -117,6 +117,9 @@ RUNTIME_OWNED = frozenset(
         "email_send",
         "alert_match",
         "email_unsubscribe_event",
+        # readers' phone numbers for text alerts and each day's text (#3783: written by the app and the text job)
+        "user_phone",
+        "text_send",
         # obituary partners (hashed API keys) and notices, private submitted text included (#3239: written by the app)
         "obituary_partner",
         "obituary",
