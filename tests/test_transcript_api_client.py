@@ -7,9 +7,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 import requests
-
 from core_lib.http import USER_AGENT
-
 from scrapers.youtube.transcript_api_client import (
     _fetched_to_payload,
     build_proxy_config,
@@ -19,9 +17,9 @@ from scrapers.youtube.transcript_api_client import (
     format_transcript_error,
     resolve_webshare_filter_ip_locations,
     resolve_webshare_proxy_credentials,
+    resolve_ytdlp_proxy_url,
     summarize_transcript_payload,
     transcript_failure_hint,
-    resolve_ytdlp_proxy_url,
     webshare_enabled,
 )
 
