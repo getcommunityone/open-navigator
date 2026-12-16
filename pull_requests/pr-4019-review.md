@@ -11,6 +11,7 @@ verdict: approve-with-nits
 # PR Review: feat(dbt): hospital_ed_time mart for typical ER visit time per hospital
 
 ## Summary
+Updated after merging main (where `care_location` landed) and adding `care_location_id`.
 Adds a staging view and a contracted `hospital_ed_time` mart over the CMS OP-18b/OP-18c bronze rows, published to
 `public`. Only reported figures are kept, so no hospital shows a made-up 0, and every row carries its period and
 source. The composite PK matches the issue's contract; the FK to `hospital` waits for that mart, as the issue allows.
@@ -36,7 +37,8 @@ The compiled SQL behaves as intended on fixtures. Approve with nits; merge waits
 
 ## Strengths
 - Keeps the period on every row, so the site can't present the figure as live.
-- Address columns kept for the interim Care Locations match.
+- `care_location_id` links each row to its Care Locations hospital point only on a single, place-agreeing match
+  (checked on fixtures: an address match across ZIP+4 and abbreviations; an ambiguous name left null).
 
 ## Findings
 ### 🔴 Blocking (Critical)
