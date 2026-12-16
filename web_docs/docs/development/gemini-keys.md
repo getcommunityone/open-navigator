@@ -58,6 +58,10 @@ in AI Studio before tagging it `free`.
 
 - `reason` is `daily_quota` or `no_credit`; `until` is the time the key is tried again.
 - It holds key names only, never a key value. Nothing logs a key value either.
+- The llm test suite removes provider keys for each test and puts them back after (`packages/llm/tests/conftest.py`,
+  #4093). That includes every `GEMINI_API_KEY` and `GEMINI_API_KEY_n`, the tier tags, and the other model-provider
+  keys. A failure report replaces a key value with `[redacted]`. `LLM_SKIP_DOTENV=1` still stops a CLI under test
+  from reading `.env`. A test that needs a key sets a fake one itself.
 - It is written to a temporary file and moved into place with `os.replace`, so two processes on the same day never
   read half a file. A missing or corrupt file counts as empty.
 - Delete the file, or one entry, to try a key again before the reset (for example after a top-up).
