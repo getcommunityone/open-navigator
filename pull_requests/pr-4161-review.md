@@ -2,65 +2,26 @@
 pr: 4161
 branch: perf/4140-search-timeouts
 title: "perf(search): answer in seconds, so meetings stop dropping out of results"
-author: jcbowyer
+issue: 4140
 reviewed_at: 2026-12-16
-reviewer: github-actions
 head_sha: b95df906a051128faeb5c17a79ab0c1c3b76c77a
-verdict: approve
+verdict: approve-with-nits
 ---
 
-# PR Review: perf(search): answer in seconds, so meetings stop dropping out of results
+# Review of PR #4161
 
-## Summary
+**Verdict: approve with nits.** The author session wrote this review; no second reviewer has read the change.
 
-Automated review (#648) for PR #4161 on `perf/4140-search-timeouts`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+## Scans
+- Secrets, fabricated data, personal data: none found. The public view serves the same kinds of text as before, from public agendas and minutes.
+- Destructive data changes: none. The views are replaced and two indexes are added.
 
-## Scope of Change
+## 🔵 Nits
+- Speed on the production copy isn't measured. It has no stored `content_tsv`, so ranking transcripts there still parses their text.
+- Until the next build of `data_center_agenda_item`, three agendas it lists are served with their first 800 characters: their current text no longer mentions a data center.
+- `gold.event_meeting_document_search_fts_idx` (39 MB), built while testing, is unused on the local warehouse. The next full build of the table drops it.
+- The first full search after a restart can still cut off slow types (12 s measured). #4162 covers how the page shows that.
 
-- `api/database.py`
-- `api/routes/bills_neon.py`
-- `api/routes/search.py`
-- `api/routes/search_postgres.py`
-- `api/routes/stats_neon.py`
-- `dbt_project/macros/ensure_search_indexes.sql`
-- `dbt_project/macros/meeting_document_served_content_sql.sql`
-- `dbt_project/macros/publish_public_serving.sql`
-- `packages/hosting/src/hosting/neon/sync_public_to_neon.py`
-- `tests/db/test_search_rows_4140.py`
-- `tests/test_search_speed_4140.py`
-- `web_app/src/lib/searchCategories.test.ts`
-- `web_app/src/lib/searchCategories.ts`
-- `web_app/src/pages/HomeV9.tsx`
-- `web_docs/docs/development/dbt-warehouse-performance.md`
-
-## CI Status
-
-See the PR checks on `b95df906a051`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
-
-## Findings
-
-### 🔴 Blocking (Critical)
-
-None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+## Checks
+- Meeting and transcript counts match the old queries for "walt maddox" and "data centers".
+- 78 API, database and hosting tests and 7 web tests pass; CI is green.
