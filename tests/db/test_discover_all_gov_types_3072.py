@@ -1,0 +1,176 @@
+"""#3072: Discover counts counties, cities, towns/townships, and school districts from public.jurisdictions.
+
+Verifies that:
+- All four government types appear in the Discover breakdown (``counties``, ``cities``,
+  ``townships``, ``school_districts``) and sum back to the combined total.
+- Non-government CDPs and statistical townships (``is_government = false``, no
+  ``website_url``, no known channel) are excluded from the denominator.
+- A jurisdiction with ``website_url`` or a known channel (scraped or ``int_events_channels``)
+  is included even when ``is_government`` is false.
+- ``done`` counts channels from both scraped bronze tables and ``int_events_channels``.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from datetime import UTC, datetime
+
+import psycopg2
+import pytest
+
+from api.batch_jobs.batch_job_db import pipeline_stage_report
+from tests.test_failure_grid_800 import is_disposable_dsn
+
+
+def _seed_fixture(conn) -> None:
+    now = datetime(2026, 12, 15, 12, 0, tzinfo=UTC)
+    with conn.cursor() as cur:
+        cur.execute("DROP SCHEMA IF EXISTS bronze CASCADE; CREATE SCHEMA bronze;")
+        cur.execute("DROP SCHEMA IF EXISTS intermediate CASCADE; CREATE SCHEMA intermediate;")
+        cur.execute(
+            """
+            CREATE TABLE public.jurisdictions (
+                jurisdiction_id text PRIMARY KEY,
+                jurisdiction_type text NOT NULL,
+                state_code text NOT NULL,
+                geoid text NOT NULL,
+                name text,
+                is_government boolean,
+                website_url text
+            );
+            CREATE TABLE intermediate.int_events_channels (
+                channel_id text PRIMARY KEY,
+                jurisdiction_id text
+            );
+            CREATE TABLE bronze.bronze_jurisdictions_counties_scraped (
+                usps text,
+                geoid text,
+                discovered_at timestamptz,
+                channel_checked_at timestamptz,
+                youtube_channel_id text,
+                youtube_channel_url text
+            );
+            CREATE TABLE bronze.bronze_jurisdictions_municipalities_scraped (
+                usps text,
+                geoid text,
+                discovered_at timestamptz,
+                channel_checked_at timestamptz,
+                youtube_channel_id text,
+                youtube_channel_url text
+            );
+            CREATE TABLE bronze.bronze_event_youtube (
+                video_id text PRIMARY KEY,
+                jurisdiction_id text,
+                state_code text,
+                last_updated timestamptz,
+                transcript_download_at timestamptz,
+                transcript_file_error text,
+                policy_analysis_at timestamptz,
+                policy_analysis_error text,
+                policy_report_at timestamptz,
+                policy_report_error text,
+                policy_analysis_full_at timestamptz,
+                policy_analysis_full_error text,
+                policy_report_full_at timestamptz,
+                policy_report_full_error text
+            );
+            CREATE TABLE bronze.bronze_event_youtube_transcript (
+                video_id text PRIMARY KEY,
+                created_at timestamptz,
+                last_updated timestamptz
+            );
+            """
+        )
+
+        # Ensure AL surfaces as a candidate state in pipeline_stage_report.
+        cur.execute(
+            """
+            INSERT INTO bronze.bronze_event_youtube (video_id, jurisdiction_id, state_code, transcript_download_at)
+            VALUES ('vid_al_1', 'county_01073', 'AL', %s)
+            """,
+            (now,),
+        )
+
+        cur.executemany(
+            """
+            INSERT INTO public.jurisdictions
+                (jurisdiction_id, jurisdiction_type, state_code, geoid, name, is_government, website_url)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
+            """,
+            [
+                # Counties: 2 governments, 1 has scraped channel
+                ("county_01073", "county", "AL", "01073", "Jefferson County", True, "https://jccal.org"),
+                ("county_01125", "county", "AL", "01125", "Tuscaloosa County", True, None),
+                # Cities: 1 incorporated city (no channel) + 1 non-gov CDP (excluded!)
+                ("city_0177256", "city", "AL", "0177256", "Tuscaloosa", True, "https://tuscaloosa.com"),
+                ("cdp_0199999", "city", "AL", "0199999", "Unincorporated CDP", False, None),
+                # Townships: 1 government township (no channel) + 1 statistical township (excluded!)
+                ("town_0188881", "town", "AL", "0188881", "Example Township", True, None),
+                ("town_0188882", "town", "AL", "0188882", "Statistical Township", False, None),
+                # School districts: 1 independent (channel in int_events_channels),
+                # 1 dependent with website (included, not done), 1 dependent without website/channel (excluded!)
+                ("sd_0100001", "school_district", "AL", "0100001", "Birmingham City Schools", True, None),
+                ("sd_0100002", "school_district", "AL", "0100002", "Dependent SD With Site", False, "https://sd.edu"),
+                ("sd_0100003", "school_district", "AL", "0100003", "Dependent SD No Site", False, None),
+            ],
+        )
+
+        cur.execute(
+            """
+            INSERT INTO bronze.bronze_jurisdictions_counties_scraped
+                (usps, geoid, discovered_at, channel_checked_at, youtube_channel_id)
+            VALUES ('AL', '01073', %s, %s, 'UC_JEFFERSON')
+            """,
+            (now, now),
+        )
+        cur.execute(
+            """
+            INSERT INTO intermediate.int_events_channels (channel_id, jurisdiction_id)
+            VALUES ('UC_BHAM_SD', 'sd_0100001')
+            """
+        )
+    conn.commit()
+
+
+@pytest.fixture
+def disposable_conn(seeded_db: str) -> Iterator[object]:
+    db_name = "discover_gov_types_3072_test"
+    test_dsn = seeded_db.replace("/postgres?", f"/{db_name}?")
+    assert is_disposable_dsn(test_dsn)
+
+    admin = psycopg2.connect(seeded_db)
+    admin.autocommit = True
+    try:
+        with admin.cursor() as cur:
+            cur.execute(f"DROP DATABASE IF EXISTS {db_name}")
+            cur.execute(f"CREATE DATABASE {db_name}")
+
+        conn = psycopg2.connect(test_dsn)
+        try:
+            _seed_fixture(conn)
+            yield conn
+        finally:
+            conn.close()
+    finally:
+        with admin.cursor() as cur:
+            cur.execute(f"DROP DATABASE IF EXISTS {db_name}")
+        admin.close()
+
+
+@pytest.mark.db
+def test_discover_counts_all_four_gov_types_and_excludes_non_govs(disposable_conn) -> None:
+    report = pipeline_stage_report(disposable_conn)
+    al_disc = next(r for r in report["rows"] if r["stage"] == "discover" and r["scope"] == "AL")
+    by_entity = {b["entity"]: b for b in al_disc["breakdown"]}
+
+    assert list(by_entity.keys()) == ["counties", "cities", "townships", "school_districts"]
+    assert by_entity["counties"] == {"entity": "counties", "done": 1, "total": 2, "failed": 1}
+    assert by_entity["cities"] == {"entity": "cities", "done": 0, "total": 1, "failed": 1}
+    assert by_entity["townships"] == {"entity": "townships", "done": 0, "total": 1, "failed": 1}
+    assert by_entity["school_districts"] == {"entity": "school_districts", "done": 1, "total": 2, "failed": 1}
+
+    assert al_disc["total"] == 6
+    assert al_disc["done"] == 2
+    assert al_disc["failed"] == 4
+    assert sum(b["total"] for b in al_disc["breakdown"]) == al_disc["total"]
+    assert sum(b["done"] for b in al_disc["breakdown"]) == al_disc["done"]

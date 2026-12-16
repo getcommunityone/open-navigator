@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { fetchOfficialContacts, type OfficialContact } from '../../api/officialContacts'
+import { fetchOfficialContacts, type OfficeContact, type OfficialContact } from '../../api/officialContacts'
 import { track, type ShareMethod } from '../../lib/analytics'
 import { smsHref } from '../../utils/actionScripts'
 import { officialActionEvents, type TrackCall } from '../../utils/officialActionEvents'
@@ -44,7 +44,12 @@ export default function OfficialActions({ topic, stateCode, city, subject }: Pro
   if (q.isError) return <p className="sc-note">Who to contact could not be loaded right now.</p>
   const officials = q.data?.officials ?? []
   if (!q.data?.available || officials.length === 0) {
-    return <p className="sc-note">No official phone or email for {city}&apos;s officials is on record yet.</p>
+    return (
+      <>
+        <p className="sc-note">No official phone or email for {city}&apos;s officials is on record yet.</p>
+        <OfficeContactLine contact={q.data?.office_contact ?? null} city={city} />
+      </>
+    )
   }
   return (
     <ul className="np-list" data-testid="official-actions">
@@ -54,6 +59,31 @@ export default function OfficialActions({ topic, stateCode, city, subject }: Pro
         </li>
       ))}
     </ul>
+  )
+}
+
+/**
+ * "Call city hall" (#2481): when no official has a direct line, the place's general office phone and email, with the
+ * page it came from. Renders nothing when we hold neither, so nothing is made up.
+ */
+export function OfficeContactLine({ contact, city }: { contact: OfficeContact | null; city: string }) {
+  const tel = telHref(contact?.phone ?? null)
+  const email = contact?.email ?? null
+  if (!contact || (!tel && !email)) return null
+  return (
+    <p className="sc-note" data-testid="office-contact">
+      {tel ? (
+        <a href={tel}>Call {city} city hall: {contact.phone}</a>
+      ) : null}
+      {tel && email ? ' · ' : null}
+      {email ? <a href={`mailto:${email}`}>Email {city} city hall</a> : null}
+      {contact.source_url ? (
+        <>
+          {' '}
+          (<a href={contact.source_url} target="_blank" rel="noopener noreferrer">source</a>)
+        </>
+      ) : null}
+    </p>
   )
 }
 

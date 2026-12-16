@@ -102,3 +102,87 @@ def test_staff_in_a_present_list_do_not_inherit_a_member_title():
         "Present: Council Members Al Bee and Cal Dee, Planner Joe Smith, City Attorney Ed Fox\n\n"
     )
     assert set(_by_key(rows)) == {"al bee", "cal dee"}
+
+
+# --- bronze writer and per-file loader -----------------------------------------------------------------------------
+
+import json
+from datetime import datetime, timezone
+
+import pytest
+
+TRANSCRIPT = "Clerk: Mayor Cole? >> Here. Council Member Diaz? >> Present. Commissioner Lee? >> Here."
+
+
+class _Conn:
+    def __init__(self) -> None:
+        self.executed: list[tuple[str, object]] = []
+        self.commits = 0
+
+    def cursor(self):
+        conn = self
+
+        class _Cur:
+            def execute(self, sql, params=None) -> None:
+                conn.executed.append((sql, params))
+
+            def close(self) -> None:
+                pass
+
+        return _Cur()
+
+    def commit(self) -> None:
+        self.commits += 1
+
+
+def test_minutes_win_and_roll_call_surnames_do_not_duplicate_members():
+    rows = _by_key(rc.members_for_meeting(MINUTES, TRANSCRIPT))
+    # "Mayor Cole" and "Council Member Diaz" in the roll call are Ann Cole and Bo Diaz from the minutes
+    assert "cole" not in rows and "diaz" not in rows
+    assert rows["ann cole"].source == "minutes"
+    # a member only the roll call names is added from the transcript
+    assert rows["lee"].source == "transcript" and rows["lee"].title == "Commissioner"
+
+
+def test_members_for_meeting_reads_either_source_alone():
+    assert {r.member_name_key for r in rc.members_for_meeting(transcript=TRANSCRIPT)} == {"cole", "diaz", "lee"}
+    assert rc.members_for_meeting() == []
+
+
+def test_write_attendance_upserts_one_row_per_member():
+    conn = _Conn()
+    when = datetime(2026, 12, 16, tzinfo=timezone.utc)
+    members = rc.members_for_meeting(MINUTES, TRANSCRIPT)
+    n = rc.write_attendance(
+        conn, meeting_id="m1", members=members, source_url="https://example.gov/minutes.pdf", fetched_at=when
+    )
+    assert n == len(members) == 6 and conn.commits == 1
+    assert "CREATE TABLE IF NOT EXISTS bronze.bronze_meeting_attendance" in conn.executed[0][0]
+    assert "PRIMARY KEY (meeting_id, member_name_key)" in conn.executed[0][0]
+    rows = [p for _, p in conn.executed[1:]]
+    assert {r["meeting_id"] for r in rows} == {"m1"}
+    assert {r["extractor_version"] for r in rows} == {rc.EXTRACTOR_VERSION}
+    assert rows[0]["source_url"] == "https://example.gov/minutes.pdf" and rows[0]["fetched_at"] == when
+
+
+def test_write_attendance_refuses_a_missing_meeting_id_or_unknown_source():
+    with pytest.raises(ValueError):
+        rc.write_attendance(_Conn(), meeting_id=" ", members=[], source_url=None, fetched_at=datetime.now(timezone.utc))
+    bad = rc.RollCallMember("Ann Cole", "ann cole", "Mayor", "video", "Mayor Ann Cole", 0)
+    with pytest.raises(ValueError):
+        rc.write_attendance(_Conn(), meeting_id="m", members=[bad], source_url=None, fetched_at=datetime.now(timezone.utc))
+
+
+def test_cli_dry_run_prints_rows_and_writes_nothing(tmp_path, capsys, monkeypatch):
+    minutes = tmp_path / "minutes.txt"
+    minutes.write_text(MINUTES)
+    monkeypatch.setitem(__import__("sys").modules, "psycopg2", None)  # a dry run must never connect
+    assert rc.main(["--meeting-id", "m1", "--minutes", str(minutes)]) == 0
+    rows = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+    assert {r["member_name_key"] for r in rows} == {"ann cole", "bo diaz", "cy ford", "dee ohara", "ed mckay"}
+    assert {r["meeting_id"] for r in rows} == {"m1"}
+
+
+def test_cli_needs_a_file():
+    with pytest.raises(SystemExit):
+        rc.main(["--meeting-id", "m1"])
