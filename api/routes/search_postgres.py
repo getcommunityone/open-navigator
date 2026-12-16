@@ -2,7 +2,7 @@
 PostgreSQL-based search functions
 Uses indexed search tables for fast queries (10-100x faster than parquet)
 """
-from typing import Any, Dict, Optional, List
+from typing import Any, Dict, Optional, List, Tuple
 from urllib.parse import quote
 from loguru import logger
 import asyncio
@@ -446,6 +446,164 @@ async def resolve_county_name(county_fips: Optional[str]) -> Optional[str]:
     return county_name
 
 
+def _jurisdiction_branches(
+    query: Optional[str],
+    state: Optional[str],
+    city: Optional[str],
+    jurisdiction_levels: Optional[List[str]],
+    geoid: Optional[str],
+    district_functions: Optional[List[str]],
+    district_county_id: Optional[str],
+    min_population: Optional[int],
+    has_website: bool,
+) -> Tuple[List[str], List[Any]]:
+    """The SELECTs (places, special districts) a jurisdictions search reads, and their parameters.
+
+    The result list and its count (#4145) are both built from this, so they can't disagree. No SELECT means no match.
+    """
+    # Map frontend level IDs to database types
+    level_mapping = {
+        'city': 'city',
+        'county': 'county',
+        'town': 'town',
+        'village': 'village',
+        'school_district': 'school_district',
+        'special_district': 'special_district',
+        'state': 'state'
+    }
+
+    # #2873: which tables to read. Special districts live in public.special_districts (until #2880).
+    functions = [f.strip() for f in (district_functions or []) if f and f.strip()]
+    district_county = (district_county_id or '').strip()
+    levels = set(jurisdiction_levels or [])
+    include_districts = bool(functions) or bool(district_county) or 'special_district' in levels
+    include_places = (
+        not functions and not district_county and (not levels or bool(levels - {'special_district'}))
+    )
+    if geoid and geoid.strip():
+        include_districts = False  # a GEOID names a Census place; districts have none
+    if min_population:
+        include_districts = False  # districts have no population on record (#4145)
+    if not include_places and not include_districts:
+        return [], []
+
+    # Build SQL query
+    where_clauses = []
+    params = []
+    param_idx = 1
+    has_query = query and query.strip()
+
+    # Text search filter first (if present) - must be $1 for score calculation
+    score_param_idx = None
+    if has_query:
+        # Use search_text field which includes name + state + type for better matching
+        where_clauses.append(f"to_tsvector('english', COALESCE(search_text, display_name)) @@ plainto_tsquery('english', ${param_idx})")
+        params.append(query)
+        score_param_idx = param_idx
+        param_idx += 1
+
+    # State filter
+    state_param_idx = city_param_idx = None
+    if state:
+        where_clauses.append(f"state_code = ${param_idx}")
+        params.append(state.upper())
+        state_param_idx = param_idx
+        param_idx += 1
+
+    # City filter
+    if city:
+        where_clauses.append(f"LOWER(display_name) LIKE LOWER(${param_idx})")
+        params.append(f"%{city}%")
+        city_param_idx = param_idx
+        param_idx += 1
+
+    # Exact GEOID filter (homepage Browse places deep links).
+    if geoid and geoid.strip() and include_places:
+        where_clauses.append(f"geoid = ${param_idx}")
+        params.append(geoid.strip())
+        param_idx += 1
+
+    # Jurisdiction level filter
+    if jurisdiction_levels and include_places:
+        db_types = [level_mapping.get(level) for level in jurisdiction_levels
+                    if level_mapping.get(level) and level != 'special_district']
+        if db_types:
+            placeholders = ','.join([f"${param_idx + i}" for i in range(len(db_types))])
+            # Filter on the canonical jurisdiction_type column (the mart exposes
+            # the API-level values city/county/town/.../state under that name).
+            where_clauses.append(f"jurisdiction_type IN ({placeholders})")
+            params.extend(db_types)
+            param_idx += len(db_types)
+
+    # Minimum population and website (#4145). A place with no population on record is left out, never guessed in.
+    if min_population:
+        where_clauses.append(f"population >= ${param_idx}")
+        params.append(int(min_population))
+        param_idx += 1
+    if has_website:
+        where_clauses.append("NULLIF(btrim(website_url), '') IS NOT NULL")
+
+    # Build final WHERE clause
+    where_sql = " AND ".join(where_clauses) if where_clauses else "TRUE"
+
+    # #2873: special districts come from their own table, with the same text, state and city filters.
+
+    d_where = []
+    if has_query:
+        d_where.append(
+            f"to_tsvector('english', name || ' ' || COALESCE(district_function, '') || ' ' || "
+            f"COALESCE(county_name, '')) @@ plainto_tsquery('english', ${score_param_idx})"
+        )
+    if state:
+        d_where.append(f"state_code = ${state_param_idx}")
+    if city:
+        d_where.append(f"LOWER(mailing_city) LIKE LOWER(${city_param_idx})")
+    if functions:
+        d_where.append(f"district_function_code = ANY(${param_idx}::text[])")
+        params.append(functions)
+        param_idx += 1
+    if district_county:
+        d_where.append(f"county_jurisdiction_id = ${param_idx}")
+        params.append(district_county)
+        param_idx += 1
+    if has_website:
+        d_where.append("NULLIF(btrim(website_url), '') IS NOT NULL")
+    d_where_sql = " AND ".join(d_where) if d_where else "TRUE"
+
+    if has_query:
+        select_score = f"ts_rank(to_tsvector('english', COALESCE(search_text, display_name)), plainto_tsquery('english', ${score_param_idx})) as score"
+        d_score = (
+            f"ts_rank(to_tsvector('english', name || ' ' || COALESCE(district_function, '') || ' ' || "
+            f"COALESCE(county_name, '')), plainto_tsquery('english', ${score_param_idx})) as score"
+        )
+    else:
+        select_score = "1.0 as score"
+        d_score = "1.0 as score"
+
+    branches = []
+    if include_places:
+        branches.append(f"""
+            SELECT display_name as name, jurisdiction_type as type, state_code, state_name as state,
+                   county_name as county, geoid, population, latitude, longitude, website_url,
+                   jurisdiction_id, NULL::text as district_function_code, NULL::text as district_function,
+                   NULL::boolean as is_tracked, 0 as tracked_rank, {select_score}
+            FROM jurisdictions
+            WHERE {where_sql}""")
+    if include_districts:
+        # Tracked districts (#2874) first among equal scores.
+        branches.append(f"""
+            SELECT name, 'special_district' as type, state_code, state_name as state,
+                   county_name as county, NULL::text as geoid, NULL::bigint as population,
+                   NULL::double precision as latitude, NULL::double precision as longitude, website_url,
+                   jurisdiction_id, district_function_code, district_function,
+                   is_tracked, CASE WHEN is_tracked THEN 0 ELSE 1 END as tracked_rank, {d_score}
+            FROM special_districts
+            WHERE {d_where_sql}""")
+    if not branches:
+        return [], []
+    return branches, params
+
+
 async def search_jurisdictions_pg(
     query: Optional[str] = None,
     state: Optional[str] = None,
@@ -456,6 +614,8 @@ async def search_jurisdictions_pg(
     offset: int = 0,
     district_functions: Optional[List[str]] = None,
     district_county_id: Optional[str] = None,
+    min_population: Optional[int] = None,
+    has_website: bool = False,
 ) -> List[SearchResult]:
     """
     Search jurisdictions using PostgreSQL full-text search
@@ -474,6 +634,9 @@ async def search_jurisdictions_pg(
         jurisdiction_levels: Filter by types (city, county, town, school_district, etc.)
         limit: Max results
         offset: Pagination offset
+        min_population: Keep places with at least this many people (#4145). Places with no population on record, which
+            include every town and special district, are left out.
+        has_website: Keep places with a website on record (#4145)
     
     Returns:
         List of SearchResult objects
@@ -484,138 +647,17 @@ async def search_jurisdictions_pg(
     try:
         pool = await get_db_pool()
         
-        # Map frontend level IDs to database types
-        level_mapping = {
-            'city': 'city',
-            'county': 'county',
-            'town': 'town',
-            'village': 'village',
-            'school_district': 'school_district',
-            'special_district': 'special_district',
-            'state': 'state'
-        }
-        
-        # #2873: which tables to read. Special districts live in public.special_districts (until #2880).
-        functions = [f.strip() for f in (district_functions or []) if f and f.strip()]
-        district_county = (district_county_id or '').strip()
-        levels = set(jurisdiction_levels or [])
-        include_districts = bool(functions) or bool(district_county) or 'special_district' in levels
-        include_places = (
-            not functions and not district_county and (not levels or bool(levels - {'special_district'}))
+        branches, params = _jurisdiction_branches(
+            query, state, city, jurisdiction_levels, geoid, district_functions, district_county_id,
+            min_population, has_website,
         )
-        if geoid and geoid.strip():
-            include_districts = False  # a GEOID names a Census place; districts have none
-        if not include_places and not include_districts:
-            return []
-
-        # Build SQL query
-        where_clauses = []
-        params = []
-        param_idx = 1
-        has_query = query and query.strip()
-        
-        # Text search filter first (if present) - must be $1 for score calculation
-        score_param_idx = None
-        if has_query:
-            # Use search_text field which includes name + state + type for better matching
-            where_clauses.append(f"to_tsvector('english', COALESCE(search_text, display_name)) @@ plainto_tsquery('english', ${param_idx})")
-            params.append(query)
-            score_param_idx = param_idx
-            param_idx += 1
-        
-        # State filter
-        state_param_idx = city_param_idx = None
-        if state:
-            where_clauses.append(f"state_code = ${param_idx}")
-            params.append(state.upper())
-            state_param_idx = param_idx
-            param_idx += 1
-        
-        # City filter
-        if city:
-            where_clauses.append(f"LOWER(display_name) LIKE LOWER(${param_idx})")
-            params.append(f"%{city}%")
-            city_param_idx = param_idx
-            param_idx += 1
-
-        # Exact GEOID filter (homepage Browse places deep links).
-        if geoid and geoid.strip() and include_places:
-            where_clauses.append(f"geoid = ${param_idx}")
-            params.append(geoid.strip())
-            param_idx += 1
-        
-        # Jurisdiction level filter
-        if jurisdiction_levels and include_places:
-            db_types = [level_mapping.get(level) for level in jurisdiction_levels
-                        if level_mapping.get(level) and level != 'special_district']
-            if db_types:
-                placeholders = ','.join([f"${param_idx + i}" for i in range(len(db_types))])
-                # Filter on the canonical jurisdiction_type column (the mart exposes
-                # the API-level values city/county/town/.../state under that name).
-                where_clauses.append(f"jurisdiction_type IN ({placeholders})")
-                params.extend(db_types)
-                param_idx += len(db_types)
-        
-        # Build final WHERE clause
-        where_sql = " AND ".join(where_clauses) if where_clauses else "TRUE"
-
-        # #2873: special districts come from their own table, with the same text, state and city filters.
-
-        d_where = []
-        if has_query:
-            d_where.append(
-                f"to_tsvector('english', name || ' ' || COALESCE(district_function, '') || ' ' || "
-                f"COALESCE(county_name, '')) @@ plainto_tsquery('english', ${score_param_idx})"
-            )
-        if state:
-            d_where.append(f"state_code = ${state_param_idx}")
-        if city:
-            d_where.append(f"LOWER(mailing_city) LIKE LOWER(${city_param_idx})")
-        if functions:
-            d_where.append(f"district_function_code = ANY(${param_idx}::text[])")
-            params.append(functions)
-            param_idx += 1
-        if district_county:
-            d_where.append(f"county_jurisdiction_id = ${param_idx}")
-            params.append(district_county)
-            param_idx += 1
-        d_where_sql = " AND ".join(d_where) if d_where else "TRUE"
-
-        if has_query:
-            select_score = f"ts_rank(to_tsvector('english', COALESCE(search_text, display_name)), plainto_tsquery('english', ${score_param_idx})) as score"
-            d_score = (
-                f"ts_rank(to_tsvector('english', name || ' ' || COALESCE(district_function, '') || ' ' || "
-                f"COALESCE(county_name, '')), plainto_tsquery('english', ${score_param_idx})) as score"
-            )
-        else:
-            select_score = "1.0 as score"
-            d_score = "1.0 as score"
-
-        branches = []
-        if include_places:
-            branches.append(f"""
-                SELECT display_name as name, jurisdiction_type as type, state_code, state_name as state,
-                       county_name as county, geoid, population, latitude, longitude, website_url,
-                       jurisdiction_id, NULL::text as district_function_code, NULL::text as district_function,
-                       NULL::boolean as is_tracked, 0 as tracked_rank, {select_score}
-                FROM jurisdictions
-                WHERE {where_sql}""")
-        if include_districts:
-            # Tracked districts (#2874) first among equal scores.
-            branches.append(f"""
-                SELECT name, 'special_district' as type, state_code, state_name as state,
-                       county_name as county, NULL::text as geoid, NULL::bigint as population,
-                       NULL::double precision as latitude, NULL::double precision as longitude, website_url,
-                       jurisdiction_id, district_function_code, district_function,
-                       is_tracked, CASE WHEN is_tracked THEN 0 ELSE 1 END as tracked_rank, {d_score}
-                FROM special_districts
-                WHERE {d_where_sql}""")
         if not branches:
             return []
+        param_idx = len(params) + 1
 
         sql = f"""
             SELECT * FROM ({" UNION ALL ".join(branches)}) r
-            ORDER BY score DESC, tracked_rank, name ASC
+            ORDER BY score DESC, tracked_rank, name ASC, jurisdiction_id  -- the id keeps pages from repeating a name
             LIMIT ${param_idx}
             OFFSET ${param_idx + 1}
         """
@@ -667,6 +709,29 @@ async def search_jurisdictions_pg(
     except Exception as e:
         logger.error(f"PostgreSQL jurisdictions search error: {e}")
         return []
+
+
+async def count_jurisdictions_pg(
+    query: Optional[str] = None,
+    state: Optional[str] = None,
+    city: Optional[str] = None,
+    jurisdiction_levels: Optional[List[str]] = None,
+    geoid: Optional[str] = None,
+    district_functions: Optional[List[str]] = None,
+    district_county_id: Optional[str] = None,
+    min_population: Optional[int] = None,
+    has_website: bool = False,
+) -> int:
+    """How many rows ``search_jurisdictions_pg`` matches with the same filters (#4145). Raises when the query fails."""
+    branches, params = _jurisdiction_branches(
+        query, normalize_state_input(state), city, jurisdiction_levels, geoid, district_functions, district_county_id,
+        min_population, has_website,
+    )
+    if not branches:
+        return 0
+    pool = await get_db_pool()
+    async with pool.acquire() as conn:
+        return int(await conn.fetchval(f"SELECT count(*) FROM ({' UNION ALL '.join(branches)}) r", *params) or 0)
 
 
 async def search_persons_pg(

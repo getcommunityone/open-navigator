@@ -25,7 +25,7 @@ Then, for each video left, one at a time: download audio-only Opus with yt-dlp i
 WSL disk, upload it (``rclone copyto``), check the remote size, delete the temp copy, stamp the
 tracking columns, and sleep. A 403, a 429 or a YouTube bot check doubles the pause; ``--max-blocks``
 of them in a row stop the run (exit code 3) instead of retrying harder. No proxies and no custom user
-agent; the repo's existing cookies file is used if present. YouTube is reached only through the VPN
+agent; the repo's cookies file is sent only when YouTube asks for a sign-in. YouTube is reached only through the VPN
 (``vpn_guard``, #488).
 
 Open Publica meetings (#4127): a ``video_id`` of ``openpublica:<meeting_id>`` is not a YouTube id, so the recording is
@@ -90,14 +90,11 @@ SOURCE_FOLDERS: dict[str, str] = {
 AUDIO_EXTENSIONS = (".opus", ".m4a", ".mp3", ".webm", ".ogg", ".wav", ".aac", ".flac")
 EXIT_BLOCKED = 3
 
-_BLOCK_MARKERS = (
-    "http error 403",
-    "http error 429",
-    "too many requests",
-    "sign in to confirm",
-    "not a bot",
-    "403: forbidden",
-)
+#: The host refused the request: stop, never "try again signed in".
+_REFUSED_MARKERS = ("http error 403", "http error 429", "too many requests", "403: forbidden")
+#: YouTube's "Please sign in" answer.
+_SIGN_IN_MARKERS = ("sign in", "not a bot")
+_BLOCK_MARKERS = (*_REFUSED_MARKERS, "sign in to confirm", "not a bot")
 
 
 def repo_root() -> Path:
@@ -117,6 +114,12 @@ def is_block_error(message: str) -> bool:
     """True when a yt-dlp error means YouTube refused us (403, 429 or a bot check)."""
     low = (message or "").lower()
     return any(marker in low for marker in _BLOCK_MARKERS)
+
+
+def is_sign_in_error(message: str) -> bool:
+    """True when YouTube asked us to sign in, the one case the cookies file is for (AGENTS.md, #3483)."""
+    low = (message or "").lower()
+    return any(m in low for m in _SIGN_IN_MARKERS) and not any(m in low for m in _REFUSED_MARKERS)
 
 
 def is_audio_file(name: str) -> bool:
@@ -644,6 +647,9 @@ def download_audio(
 ) -> Path:
     """Download one recording's audio to ``<out_stem>.opus``; raise ``Blocked`` on a 403/429/bot check.
 
+    YouTube is asked without cookies. Only when it answers "sign in" is the cookies file sent, once. Sending a stale
+    file with every request got every sound file refused with a 403.
+
     An archive.org link is read from archive.org (:func:`download_archive_audio`); anything else goes to yt-dlp.
     """
     from llm.gemini.openpublica_audio import archive_identifier
@@ -656,12 +662,20 @@ def download_audio(
     from scrapers.youtube.vpn_guard import require_vpn
 
     require_vpn()
-    try:
-        with yt_dlp.YoutubeDL(ydl_options(out_stem, kbps, cookies)) as ydl:
+
+    def fetch(with_cookies: Path | None) -> None:
+        with yt_dlp.YoutubeDL(ydl_options(out_stem, kbps, with_cookies)) as ydl:
             ydl.download([url])
-    except (
-        Exception
-    ) as exc:  # yt-dlp raises DownloadError with the HTTP status in the text
+
+    try:
+        try:
+            fetch(None)
+        except Exception as exc:  # yt-dlp raises DownloadError with the answer in the text
+            if not (cookies and cookies.is_file() and is_sign_in_error(str(exc))):
+                raise
+            logger.info("  YouTube asks for a sign-in; trying once with the cookies file")
+            fetch(cookies)
+    except Exception as exc:
         if is_block_error(str(exc)):
             raise Blocked(str(exc)) from exc
         raise

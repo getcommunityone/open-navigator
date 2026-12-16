@@ -1929,6 +1929,24 @@ async def count_grant_opportunities(query: Optional[str] = None) -> int:
             return 0
 
 
+async def count_jurisdictions(**filters: Any) -> int:
+    """How many jurisdictions match the Places filters (#4145), the same rows search_jurisdictions_pg lists. Cached 1h.
+
+    Raises when the query fails, so the caller leaves the total out instead of showing 0.
+    """
+    cache_key = f"count_jurisdictions_{sorted(filters.items())}"
+    now = datetime.now()
+    cached_time = _count_cache_ttl.get(cache_key)
+    if cache_key in _count_cache and cached_time and (now - cached_time).total_seconds() < 3600:
+        return _count_cache[cache_key]
+    with tracer.start_as_current_span("search.count_jurisdictions") as span:
+        count = await search_postgres.count_jurisdictions_pg(**filters)
+        span.set_attribute("search.count", count)
+        _count_cache[cache_key] = count
+        _count_cache_ttl[cache_key] = now
+        return count
+
+
 async def count_news(query: Optional[str] = None, state: Optional[str] = None, city: Optional[str] = None) -> int:
     """Count news stories in scope after the serving-time name gate (the same rows search_news_pg lists). Cached 1h."""
     cache_key = f"count_news_{query}_{state}_{city}"
@@ -2020,6 +2038,8 @@ async def unified_search(
     jurisdiction_levels: Optional[str] = Query(None, description="Comma-separated jurisdiction levels: city,county,town,village,school_district,special_district,state"),
     district_function: Optional[str] = Query(None, description="Comma-separated Census special-district function codes (e.g. '24' fire, '91' water, '52' libraries). Narrows the jurisdictions results to special districts with those functions (#2873); see /search/special-district-functions."),
     district_county: Optional[str] = Query(None, description="A county's jurisdiction_id. Narrows the jurisdictions results to special districts listed in that county (by the county of the district's mailing address, #2927). filters.district_county_name echoes the county's name from the matched districts."),
+    min_population: Optional[int] = Query(None, ge=0, le=100_000_000, description="Keep jurisdictions with at least this many people (#4145). Places with no population on record, which include every town and special district, are left out. Jurisdictions only."),
+    has_website: bool = Query(False, description="Keep jurisdictions with a website on record (#4145). Jurisdictions only."),
     ntee_code: Optional[str] = Query(None, description="Filter organizations by NTEE code"),
     org_type: Optional[str] = Query(None, description="Comma-separated organization sub-types (OR'd), applied to the organizations type: nonprofit, foundation (private foundations, IRS foundation_code 02/03/04), church (places of worship), government, company (businesses + companies), healthcare, education, political. Omit for every searchable org type."),
     facets: Optional[str] = Query(None, description="Comma-separated facet counts to compute. 'org_type' adds org_type_totals (real per-sub-type org counts for this query/place scope) when organizations is requested."),
@@ -2259,7 +2279,16 @@ async def unified_search(
             search_tasks.append(('causes', search_postgres.search_causes_pg(q, limit=search_limit, offset=search_offset)))
 
         if 'jurisdictions' in requested_types:
-            search_tasks.append(('jurisdictions', search_postgres.search_jurisdictions_pg(q, state, city, jurisdiction_levels_list, geoid=geoid, limit=search_limit, offset=search_offset, district_functions=[f.strip() for f in district_function.split(',')] if district_function else None, district_county_id=district_county)))
+            place_filters = dict(
+                geoid=geoid,
+                district_functions=[f.strip() for f in district_function.split(',')] if district_function else None,
+                district_county_id=district_county,
+                min_population=min_population,
+                has_website=has_website,
+            )
+            search_tasks.append(('jurisdictions', search_postgres.search_jurisdictions_pg(
+                q, state, city, jurisdiction_levels_list, limit=search_limit, offset=search_offset, **place_filters,
+            )))
 
         is_filtered = bool(q) or bool(state) or bool(city) or bool(jurisdiction_id) or bool(county_fips and county_fips.strip())
 
@@ -2298,6 +2327,13 @@ async def unified_search(
         if is_filtered and 'persons' in requested_types:
             count_tasks.append(('persons', count_persons(
                 query=q, state=state, city=city, jurisdiction_id=jurisdiction_id
+            )))
+
+        # #4145: the Places page asks for jurisdictions alone and pages through them, so it needs the real total. A mixed
+        # search doesn't run it (one query fewer per search, #4139).
+        if requested_types == ['jurisdictions'] and not counts_only:
+            count_tasks.append(('jurisdictions', count_jurisdictions(
+                query=q, state=state, city=city, jurisdiction_levels=jurisdiction_levels_list, **place_filters,
             )))
 
         if 'meetings' in requested_types:
@@ -2554,6 +2590,9 @@ async def unified_search(
                     ),
                     None,
                 ) if district_county else None,
+                # #4145: jurisdictions only; null when the filter is off.
+                "min_population": min_population or None,
+                "has_website": has_website or None,
                 "ntee_code": ntee_code,
                 "org_type": org_types,
                 "topic_id": topic_id,

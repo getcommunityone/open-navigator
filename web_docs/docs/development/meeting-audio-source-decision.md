@@ -82,6 +82,9 @@ does not widen the rule anywhere else.
   YouTube session. Since 2026-12-13 a person may refresh it when it goes stale, under the rule in
   AGENTS.md ("YouTube sign-in cookies", [#3483](https://github.com/getcommunityone/open-navigator/issues/3483));
   this replaces the earlier limit of "the existing cookies file only, no new cookies".
+  The cookies file is sent only when YouTube answers "sign in", once per video, and never after a 403 or 429
+  ([#4149](https://github.com/getcommunityone/open-navigator/issues/4149)). Until 2026-12-16 it went out with
+  every request, and YouTube refused every sound file with a 403.
   yt-dlp sends its default browser-style headers; the EJS solver is fetched from GitHub at run time. YouTube is reached only through the VPN guard
   ([#488](https://github.com/getcommunityone/open-navigator/issues/488)).
 - **Audio only,** re-encoded to mono Opus at 24 kbps (10.9 MB an hour, measured) on every scope (#3898).
