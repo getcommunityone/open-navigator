@@ -194,10 +194,23 @@ numbers:** for each ER, urgent care and clinic we list, it shows where to check.
 `not_medical_advice`, `facilities` and `links`. The notice is first in its notes, and it is returned even when no link
 is loaded or the API fails.
 
+**Place page (built, third part of #2897, 16 Dec 2026)**
+
+On the place page's "Get help here" section, the **Health care** tab (`?help=health_care`) shows "Check a wait or book a
+visit", followed by the place name, above the listings (`web_app/src/components/place/CareLinks.tsx`). It calls
+`/api/help/care-links?jurisdiction_id=` with no kind, so every kind of link shows, wait pages first and phone last.
+
+- The 911 notice is the first line, whatever happens: while loading, when the request fails, when the table isn't
+  published and when the place has no links. The "isn't medical advice" line follows.
+- Each facility lists its links with their plain labels and the date each was checked. A web link opens only when it is
+  `http(s)`; a phone becomes a `tel:` link. A third-party link reads "(other estimates)".
+- A facility with only a phone shows the API's phone fallback.
+- No links, or no table yet, says so in plain words and tells the reader to call. Nothing is made up.
+- Only the place is sent. Nothing about the reader is asked for or kept.
+
 **Still to come on #2897**
 
-- the hand-checked Tuscaloosa seed and its dbt model with the tests above;
-- the place page's help section.
+- the hand-checked Tuscaloosa seed and its dbt model with the tests above.
 
 **Phase 2 (a separate issue):** a live wait number, shown only where the facility publishes it publicly and its terms
 allow reuse. It shows "as of" with the time, and is hidden once it is older than 30 minutes.

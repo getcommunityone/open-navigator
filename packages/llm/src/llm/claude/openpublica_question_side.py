@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import time
 from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
@@ -82,7 +83,30 @@ COMMENT_PATTERNS = {
         r"|\mhospitals?\M.*\m(clos(e|ed|es|ing|ure)|levy|tax(es)?|district|authority|fund(s|ed|ing)?|subsid\w+|bonds?|sale|sell|save)\M"
         r"|\m(clos(e|ed|es|ing|ure)|levy|tax(es)?|district|authority|fund(s|ed|ing)?|subsid\w+|bonds?|sale|sell|save)\M.*\mhospitals?\M)"
     ),
+    # The comments that name a data center (#4040), as dbt's data_center_regex() matches them.
+    "data-centers": r"\m(data[ -]?cent(er|re)s?|datacent(er|re)s?|hyperscal(e|er|ers)?)\M",
 }
+
+#: Topics whose "for" means for the thing itself, so a yes on a ban, pause or limit of it is never "for" (#4040).
+RESTRICTION_GUARDED_TOPICS = frozenset({"data-centers"})
+#: Words that make an ask a restriction: a yes on these is against data centers, not for them.
+RESTRICTION_RE = re.compile(
+    r"\b(ban|bans|banned|banning|moratori(um|ums|a)|pause|paused|pausing|halt|halted|prohibit\w*|restrict\w*"
+    r"|limits?|limiting|setbacks?|freeze)\b",
+    re.IGNORECASE,
+)
+#: Words that turn a restriction around: opposing, lifting or ending a ban can be "for".
+AGAINST_RESTRICTION_RE = re.compile(
+    r"\b(oppose[sd]?|opposing|against|reject\w*|vote no|no on|lift\w*|end(ing)? (the|this|a|that)|repeal\w*|overturn\w*|drop)\b"
+    r"|\b(don'?t|do not|does not|doesn'?t) (want|support|need)\b",
+    re.IGNORECASE,
+)
+
+
+def backs_restriction(evidence: str) -> bool:
+    """Do the evidence words back a ban, pause or limit (rather than oppose one)?"""
+    return bool(RESTRICTION_RE.search(evidence)) and not AGAINST_RESTRICTION_RE.search(evidence)
+
 
 Call = Callable[[str, str, str], Any]
 
@@ -166,6 +190,10 @@ def check_answer(data: Mapping[str, Any], comment: str, questions: Sequence[Ques
             if evidence is None:
                 dropped.append(f"{q.slug} {side}: evidence isn't in the comment")
                 side = "none"
+            elif side == "for" and q.slug.split(".", 1)[0] in RESTRICTION_GUARDED_TOPICS and backs_restriction(evidence):
+                # "urged a yes vote on the measure to ban data centers" is against data centers (#4040).
+                dropped.append(f"{q.slug} for: evidence backs a ban, pause or limit")
+                evidence, side = None, "none"
         rows.append({"proposition_slug": q.slug, "speaker_kind": kind, "side": side, "evidence": evidence})
     return rows, dropped
 

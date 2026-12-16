@@ -130,6 +130,20 @@ version, answered our request with a block page, so it was not read, and a later
 report from September 2025 still quotes the same section. The map's ⓘ says this. Land outside the city limits isn't shaded,
 because the section covers only the city.
 
+**License caps and counts (#4050).** Two different things, kept apart:
+
+- **The cap** is law: `license_cap` and `license_cap_scope` in `place_law_area_rule`. Tuscaloosa allows 150 licenses for
+  homes in buildings of five or more units in the Tourist Overlay, and 100 for them outside both the overlay and the
+  historic districts. A home with a special exception can go past either cap.
+- **The count** is what the government says is active on a date: the seed `place_license_count`, one row per
+  (`jurisdiction_id`, `topic_slug`, `area_kind`, `counted_on`), with its source. `area_kind = 'everywhere'` counts the
+  whole place and is served on the place; any other kind must count exactly what that area's cap counts. The mart takes
+  the newest row of each. Never work a count out or estimate it.
+
+City staff told a council committee on 2026-11-17 that Tuscaloosa has 429 active short-term rentals. They gave no
+breakdown by building type or zone, so the map never sets it against a cap. Checked 2026-12-16, we found no published count for either cap, and the
+map says so. When the city gives one, add a `tourist_overlay` and a `rest_of_city` row and rebuild `place_law_area`.
+
 **To add a place:** read its code, add its rows to both seeds, run the loader, then build `place_law_area`. The mart
 cuts areas for the kinds in use today (`historic_district`, `tourist_overlay`, `rest_of_city`). A place that divides
 its land another way needs a new kind in the mart.

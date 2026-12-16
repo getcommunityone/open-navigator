@@ -160,6 +160,14 @@ def test_names_match_the_terraform():
     assert f'"{dev_site.REGISTRY}"' in (ROOT / "infra" / "azure" / "services" / "main.tf").read_text()
 
 
+def test_the_script_and_the_terraform_name_the_same_secrets():
+    """#4086: every Key Vault secret the script writes is one the Container App reads, under the same setting, and back."""
+    block = TF[TF.index("dev_site_secrets = {") : TF.index("}", TF.index("dev_site_secrets = {"))]
+    in_tf = dict(re.findall(r'"([a-z0-9-]+)"\s*=\s*"([A-Z0-9_]+)"', block))
+    written = {**dev_site.COPIED_SECRETS, dev_site.DATABASE_SECRET: "NEON_DATABASE_URL", dev_site.SIGNING_SECRET: "JWT_SECRET_KEY"}
+    assert in_tf == written
+
+
 def _run_noindex(tmp_path: Path, value: str) -> tuple[str, str]:
     """Run only the SITE_NOINDEX part of start.sh on a copy of the real nginx.conf."""
     script = (ROOT / ".huggingface" / "start.sh").read_text()

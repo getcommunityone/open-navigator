@@ -49,6 +49,7 @@ describe('needsAuth', () => {
         '/follows',
         '/me',
         '/people/claim',
+        '/people/comments',
         '/social',
       ].sort(),
     )
@@ -62,6 +63,8 @@ describe('needsAuth', () => {
     '/api/alerts/proximity',
     '/api/people/claim',
     '/api/people/claim/12/edits',
+    '/api/people/comments/pc-1/claim',
+    '/api/people/comments/claims/7',
     '/api/admin/website-lookup/summary',
     '/api/admin/meeting-kind-reviews',
     '/api/chat/meetings',

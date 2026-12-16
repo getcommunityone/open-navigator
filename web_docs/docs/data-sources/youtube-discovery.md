@@ -562,7 +562,8 @@ rules below keep a run moving. They live in `scrapers.youtube.youtube_channel_di
   was skipped or failed is not stamped `channel_checked_at` (the site check and the search both done), so a later run
   tries the search again. When the website check itself finished, `site_checked_at` is set on the same scraped row. A
   restart within the recheck window skips that website fetch and still queues the place for the YouTube search, then
-  continues with places whose sites are not checked yet (#3693).
+  continues with places whose sites are not checked yet (#3693). What a stopped run keeps is in
+  [Stopping and resuming](../development/batch-jobs-discover.md#stopping-and-resuming-4108).
 - **A dead town website is skipped for 20 minutes** (`DEAD_HOST_TTL_SECONDS`). This is opt-in: only channel
   discovery's fetches of a town's own site (`scrapers.discovery.dead_hosts.async_get_town_site`) use it. A host is
   marked only after a DNS failure or connect timeout on both the VPN route and the one home-line retry (#2555), and only

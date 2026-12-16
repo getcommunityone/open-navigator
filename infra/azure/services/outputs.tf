@@ -19,3 +19,11 @@ output "email_smtp_username" {
   description = "SMTP_USER for core_lib.email: [ACS resource].[Entra app client id].[tenant id]."
   value       = "${azurerm_communication_service.main.name}.${azuread_application.email_smtp.client_id}.${data.azurerm_client_config.current.tenant_id}"
 }
+output "agilenav_url" {
+  description = "The admin app's address (#3634); null until agilenav_image is set."
+  value       = local.agilenav_count == 1 ? "https://${azurerm_container_app.agilenav[0].ingress[0].fqdn}" : null
+}
+output "agilenav_auth_client_id" {
+  description = "The Entra app to make the admin app's client secret for (#3634); null until agilenav_image is set."
+  value       = local.agilenav_count == 1 ? azuread_application.agilenav_auth[0].client_id : null
+}

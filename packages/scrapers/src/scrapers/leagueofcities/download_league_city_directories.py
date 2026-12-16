@@ -1655,6 +1655,13 @@ def fetch_html(client: httpx.Client, url: str, timeout: float) -> tuple[int | No
     return None, None, b""
 
 
+def saved_league_pages(cache_usps: Path) -> dict[str, Path]:
+    """URL → HTML file for the pages a person saved for this state (#2767); empty when none were saved."""
+    from scrapers.state_directories.save_page_queue import league_saved_pages
+
+    return league_saved_pages(cache_usps)
+
+
 def crawl_state_league(
     client: httpx.Client,
     rec: dict[str, Any],
@@ -1678,8 +1685,18 @@ def crawl_state_league(
     def pause() -> None:
         time.sleep(random.uniform(delay_min, delay_max))
 
-    status, ctype, body = fetch_html(client, base, timeout)
-    pause()
+    # #2767: pages a person saved through the save-a-page queue are read from the cache, not fetched again.
+    saved = saved_league_pages(cache_usps)
+
+    def get(url: str) -> tuple[int | None, str | None, bytes]:
+        page = saved.get(url)
+        if page is not None:
+            return 200, "text/html", page.read_bytes()
+        result = fetch_html(client, url, timeout)
+        pause()
+        return result
+
+    status, ctype, body = get(base)
 
     def finalize(merged_in: list[dict[str, Any]], pages_meta_in: list[dict[str, Any]], errors_in: list[str]) -> dict[str, Any]:
         merged = merge_city_records(merged_in, usps)
@@ -1768,10 +1785,8 @@ def crawl_state_league(
         st, ct, raw = (
             (status, ctype, body)
             if url == base and pages_meta == []
-            else fetch_html(client, url, timeout)
+            else get(url)
         )
-        if url != base or pages_meta:
-            pause()
         if st != 200 or not raw:
             pages_meta.append({"url": url, "http_status": st, "bytes": 0, "error": "fetch_failed"})
             continue

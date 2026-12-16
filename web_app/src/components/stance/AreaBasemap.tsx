@@ -2,30 +2,10 @@ import { useEffect, useMemo, useState } from 'react'
 import { TileLayer, useMap, useMapEvents } from 'react-leaflet'
 import { useQuery } from '@tanstack/react-query'
 import L from 'leaflet'
-import { feature } from 'topojson-client'
 import { LOCATIONS_COUNTY_FILL } from '../home/locationsLayer'
 import { HOUSE_THEME } from '../../utils/houseTheme'
 import { isStreetMap, stateShapes } from './clusterMapMath'
-
-/** us-atlas in longitude and latitude (the Albers files the SVG maps use can't be drawn on Leaflet). */
-const STATES_TOPO = 'https://cdn.jsdelivr.net/npm/us-atlas@3/states-10m.json'
-const COUNTIES_TOPO = 'https://cdn.jsdelivr.net/npm/us-atlas@3/counties-10m.json'
-
-interface AtlasShape {
-  id?: string | number
-}
-interface Atlas {
-  objects: { states: { geometries: AtlasShape[] }; counties?: { geometries: AtlasShape[] } }
-}
-
-/** topojson-client has no types here (`types/geo-untyped.d.ts`): the chosen shapes as GeoJSON. */
-const asGeo = (topo: Atlas, geometries: AtlasShape[]) => feature(topo, { type: 'GeometryCollection', geometries }) as GeoJSON.FeatureCollection
-
-async function fetchAtlas(url: string): Promise<Atlas> {
-  const r = await fetch(url)
-  if (!r.ok) throw new Error(`map shapes ${r.status}`)
-  return (await r.json()) as Atlas
-}
+import { COUNTIES_TOPO, STATES_TOPO, asGeo, atlasKey, fetchAtlas } from './stateAtlas'
 
 /**
  * The base of a clustered locations map (#4023, owner: "show the state level shaded maps unless we are truly at street
@@ -38,7 +18,7 @@ export default function AreaBasemap({ stateCode, credit, onStreet }: { stateCode
   const [zoom, setZoom] = useState(() => map.getZoom())
   useMapEvents({ zoomend: () => setZoom(map.getZoom()) })
   const url = stateCode ? COUNTIES_TOPO : STATES_TOPO
-  const q = useQuery({ queryKey: ['us-atlas-lonlat', url], queryFn: () => fetchAtlas(url), staleTime: Infinity, retry: 1 })
+  const q = useQuery({ queryKey: atlasKey(url), queryFn: () => fetchAtlas(url), staleTime: Infinity, retry: 1 })
   const areas = useMemo(() => {
     if (!q.data) return null
     const { states, counties } = q.data.objects

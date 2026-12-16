@@ -1,3 +1,4 @@
+import { useOfferedProviders } from '../hooks/useOfferedProviders'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import { Activity, CheckCircle2, Database, Gauge, Globe, Inbox, Info, Link2, Newspaper, Search, Tags, Video, type LucideIcon } from 'lucide-react'
@@ -18,6 +19,7 @@ const ICONS: Record<string, LucideIcon> = {
   inbox: Inbox,
 }
 import { adminGuideHref } from '../utils/docsLinks'
+import PageSkeleton from './loading/PageSkeleton'
 
 function tabCls({ isActive }: { isActive: boolean }) {
   return [
@@ -28,7 +30,15 @@ function tabCls({ isActive }: { isActive: boolean }) {
   ].join(' ')
 }
 
+const ADMIN_SIGN_IN: readonly (readonly [string, string])[] = [
+  ['google', 'Google'],
+  ['facebook', 'Facebook'],
+  ['github', 'GitHub'],
+]
+
 export default function AdminLayout() {
+  // #4086: only the sign-in methods set up on this site.
+  const offeredProviders = useOfferedProviders(ADMIN_SIGN_IN, (p) => p[0])
   const { pathname } = useLocation()
   const { user, isLoading, login } = useAuth()
 
@@ -38,8 +48,8 @@ export default function AdminLayout() {
   // yet auth-protected.
   if (isLoading) {
     return (
-      <div className="flex min-h-[calc(100dvh-4.25rem)] flex-1 items-center justify-center page-bg text-sm text-slate-600">
-        Loading…
+      <div className="min-h-[calc(100dvh-4.25rem)] flex-1 page-bg">
+        <PageSkeleton what="this page" />
       </div>
     )
   }
@@ -50,11 +60,7 @@ export default function AdminLayout() {
           <h1 className="text-lg font-semibold text-slate-900">Sign in to open the admin area</h1>
           <p className="mt-1 text-sm text-slate-600">You'll come back to this page after signing in.</p>
           <div className="mt-4 flex flex-col gap-2">
-            {[
-              ['google', 'Google'],
-              ['facebook', 'Facebook'],
-              ['github', 'GitHub'],
-            ].map(([provider, label]) => (
+            {offeredProviders.map(([provider, label]) => (
               <button
                 key={provider}
                 type="button"

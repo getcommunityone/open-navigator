@@ -182,7 +182,7 @@ def test_a_failing_callback_does_not_stop_discovery(monkeypatch):
 
 
 @pytest.mark.parametrize("outcome", ["rows", "noop", "error"])
-def test_the_per_county_load_stamps_whatever_happens(monkeypatch, outcome):
+def test_the_per_county_load_stamps_unless_it_failed(monkeypatch, outcome):
     from scrapers.youtube import load_youtube_for_jurisdiction as lyj
 
     stamped: list[str] = []
@@ -198,4 +198,5 @@ def test_the_per_county_load_stamps_whatever_happens(monkeypatch, outcome):
             lyj.load_and_stamp(loader, jurisdiction)
     else:
         assert lyj.load_and_stamp(loader, jurisdiction) == (79 if outcome == "rows" else 0)
-    assert stamped == ["county_13223"]
+    # A failed load is not stamped, or Discover would skip the place for 60 days and lose its channel (#4108).
+    assert stamped == ([] if outcome == "error" else ["county_13223"])

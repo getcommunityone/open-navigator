@@ -29,14 +29,35 @@ A county or municipality is searched only when all of these hold:
   (default **60**, was 7 until #3563, which re-searched 5,470 channel-less places every week). That stamp means the
   website check and the YouTube search both finished (#770, #1593). A website check that finishes while the search is
   skipped (the daily search allowance is spent) is stamped `site_checked_at` instead. The place stays in the queue. A
-  restart within the recheck window skips that website fetch, still searches YouTube, and continues with places whose
-  sites are not checked yet (#3693).
+  restart within the recheck window skips that website fetch and the guessed channel names, still searches YouTube, and
+  continues with places whose sites are not checked yet (#3693, #4108).
 - **In the launch cohort**, when the run has `--cohort data_centers`.
 
 Jurisdictions come never-searched first, then oldest search first. If the VPN drops mid-run, Discover waits until
 `vpn_guard` passes (polling every `VPN_WAIT_POLL_SECONDS`, default 30s) and retries the same jurisdiction (#700). A run
 stopped by the Stop button picks up the jurisdictions it hadn't reached, rather than starting again at the top of the
 alphabet.
+
+### Stopping and resuming (#4108)
+
+A run can be stopped at any point without losing work:
+
+- **A found channel is loaded at once**, and only then is its place marked checked. Until #4108 a state's channels were
+  loaded after its last place, so a stop in between lost them for 60 days. A load that fails leaves the place in the
+  queue for the next run. Without `--load`, a place with a channel stays in the queue until something loads the CSV.
+- **Finished checks aren't repeated.** `site_checked_at` covers the website and the 10 guessed channel names, which run
+  before it. A place with no website gets no guesses, because a guess is only accepted when it matches a website.
+- **While every API key is out of searches**, a place that needs only the search waits: first until the end of its
+  state, then until the next run. The run goes on to places it hasn't tried.
+
+To find channels that runs before #4108 lost, read their logs. This lists the places; `--apply` puts them back in the
+queue, and changes nothing else:
+
+```bash
+python -m scrapers.youtube.reopen_lost_channels data/cache/batch_jobs/launch_discover_*.log
+```
+
+Leave out the log of a run that is still going: the channels in its current state aren't lost yet.
 
 `--order launch-first` (#3563) searches the **launch set** (every county, and every city of 10,000+ people in
 `public.jurisdictions`: 3,146 counties and 3,133 cities) in every state first, then everything else in every state.

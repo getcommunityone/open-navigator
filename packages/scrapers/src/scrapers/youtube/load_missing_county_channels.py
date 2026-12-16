@@ -18,7 +18,7 @@ import re
 import subprocess
 import sys
 import threading
-from collections.abc import Awaitable, Callable, Iterable
+from collections.abc import Awaitable, Callable, Iterable, Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, TypeVar
@@ -642,6 +642,7 @@ async def discover_channels(
     skip_homepage_scrape: bool = False,
     on_checked: Callable[[dict[str, Any]], Any] | None = None,
     on_site_checked: Callable[[dict[str, Any]], Any] | None = None,
+    on_found: Callable[[dict[str, Any], dict[str, Any]], bool] | None = None,
     recheck_after_days: int = DEFAULT_RECHECK_AFTER_DAYS,
     issues: DiscoverIssueStats | None = None,
 ) -> list[dict[str, Any]]:
@@ -649,8 +650,14 @@ async def discover_channels(
 
     ``on_checked(row)`` runs when the site check and the YouTube search are both done (#770).
     ``on_site_checked(row)`` runs when the website check finishes, including when the search
-    is skipped (#3693). A fresh ``site_checked_at`` skips the website fetch and still queues
-    the search.
+    is skipped (#3693). A fresh ``site_checked_at`` skips the website fetch and the guessed
+    handles, which the same run tried before it, and still queues the search.
+    ``on_found(row, result)`` runs as soon as a place's channel is known and returns True when the
+    channel is stored. Until it is, neither check is reported, so a run that stops or a load that
+    fails leaves the place in the queue instead of losing its channel (#4108).
+
+    While every API key is out of searches, a place that needs nothing but the search is left for the
+    end of ``rows``, and for the next run if the keys are still out then (#4108).
     """
     out: list[dict[str, Any]] = []
 
@@ -667,6 +674,22 @@ async def discover_channels(
 
     def report_site_checked(row: dict[str, Any]) -> None:
         _report(on_site_checked, row)
+
+    def channel_is_stored(row: dict[str, Any], result: dict[str, Any]) -> bool:
+        """Hand a found channel over at once. True when there is none, or when it is stored (#4108)."""
+        if on_found is None or not result.get("channel_id"):
+            return True
+        try:
+            return bool(on_found(row, result))
+        except Exception as exc:  # noqa: BLE001 - the place stays in the queue and the run continues
+            logger.warning("Channel found for {} was not stored: {}", row.get("county_name"), exc)
+            return False
+
+    def needs_only_the_search(row: dict[str, Any]) -> bool:
+        if row.get("scraped_youtube_channels"):
+            return False
+        has_website = bool(str(row.get("website_url") or "").strip()) and not skip_homepage_scrape
+        return not has_website or site_check_is_fresh(row.get("site_checked_at"), recheck_after_days)
 
     def title_fallback(channel: dict[str, Any]) -> str:
         title = str(channel.get("channel_title") or "").strip()
@@ -733,8 +756,29 @@ async def discover_channels(
                 merged["confidence"] = resolved.get("confidence")
             return merged
 
+        left_for_search: list[dict[str, Any]] = []
+
+        def searches_spent() -> bool:
+            check = getattr(discovery, "searches_spent", None)
+            return bool(check()) if callable(check) else False
+
+        def places() -> Iterator[dict[str, Any]]:
+            """``rows`` in order; a place that needs only the search waits while no key can search (#4108)."""
+            for row in rows:
+                if needs_only_the_search(row) and searches_spent():
+                    left_for_search.append(row)
+                else:
+                    yield row
+            waiting = list(left_for_search)
+            left_for_search.clear()
+            for row in waiting:
+                if searches_spent():
+                    left_for_search.append(row)
+                else:
+                    yield row
+
         total = len(rows)
-        for idx, row in enumerate(rows, 1):
+        for idx, row in enumerate(places(), 1):
             county_name = str(row["county_name"]).strip()
             raw_type = str(row.get("jurisdiction_type") or row.get("entity") or "county").strip().lower()
             if raw_type in ("municipality", "municipalities", "city", "cities"):
@@ -819,7 +863,8 @@ async def discover_channels(
                         "scraped_discovered_at": row.get("scraped_discovered_at", "") or "",
                     }
                 )
-                report_checked(row)
+                if channel_is_stored(row, out[-1]):
+                    report_checked(row)
                 note_reject(row.get("jurisdiction_id"), "channel_gate:refused", len(rejected_scraped))
                 if idx % 10 == 0 or idx == total:
                     logger.info("Progress: {}/{}", idx, total)
@@ -830,7 +875,7 @@ async def discover_channels(
             )
             if reuse_site:
                 logger.info(
-                    "Website already checked for {}; skipping the fetch and searching YouTube",
+                    "Website and guessed handles already checked for {}; searching YouTube only",
                     county_name,
                 )
             skipped_before = int(getattr(discovery, "api_calls_skipped", 0) or 0)
@@ -845,6 +890,8 @@ async def discover_channels(
                             state_code=state_code,
                             homepage_url=ws,
                             skip_website_scrape=skip_site,
+                            # A guessed handle is only ever accepted with a website to check it against.
+                            skip_handle_patterns=skip_site or not ws,
                         )
                     ),
                 )
@@ -906,7 +953,8 @@ async def discover_channels(
                     "scraped_discovered_at": row.get("scraped_discovered_at", "") or "",
                 }
             )
-            if site_finished:
+            stored = channel_is_stored(row, out[-1])
+            if site_finished and stored:
                 report_site_checked(row)
             quota_skipped = int(getattr(discovery, "api_calls_skipped", 0) or 0) > skipped_before
             if quota_skipped:
@@ -919,10 +967,19 @@ async def discover_channels(
                     "Not marking {} as channel-checked: its YouTube API search was skipped (quota)",
                     county_name,
                 )
-            else:
+            elif stored:
                 report_checked(row)
             if idx % 10 == 0 or idx == total:
                 logger.info("Progress: {}/{}", idx, total)
+
+        if left_for_search:
+            for row in left_for_search:
+                note_reject(row.get("jurisdiction_id"), "quotaExceeded")
+            logger.info(
+                "Left {} place(s) in {} for the next run: they need only the YouTube search, and no key can search now",
+                len(left_for_search),
+                state_code,
+            )
     return out
 
 
@@ -1024,8 +1081,9 @@ def discover_one_state(
 ) -> int:
     """Discover candidate channels for one state across ``entities``; returns # rows with a channel.
 
-    When ``load`` is true, immediately catalogs each candidate with a channel_id
-    so scraped bronze ``discovered_at`` advances during the run (#740, #1593).
+    When ``load`` is true, each channel is cataloged as soon as it is found, before its place is marked
+    checked, so a run that stops keeps every channel it found (#740, #4108). Without ``load``, a place
+    with a channel stays in the queue until something loads the CSV; the loader marks it checked.
     ``launch`` limits the run to the launch set (``"only"``) or the rest (``"exclude"``) (#3563).
     ``issues``, when set, collects operator blocks and noise for the run summary (#710).
     """
@@ -1075,36 +1133,16 @@ def discover_one_state(
                 entity=str(row.get("entity") or "counties"),
             )
 
-    try:
-        results = asyncio.run(
-            discover_channels(
-                missing,
-                state_code,
-                skip_homepage_scrape=skip_homepage_scrape,
-                on_checked=on_checked,
-                on_site_checked=on_site_checked,
-                recheck_after_days=recheck_after_days,
-                issues=issues,
-            )
-        )
-    finally:
-        if progress_conn is not None:
-            progress_conn.close()
     out_path = _state_output_path(output, state_code, multi)
-    write_csv(out_path, results)
+    default_jtype = _ENTITY_SPEC[entity_list[0]][0] if len(entity_list) == 1 else "county"
 
-    with_channel = sum(1 for r in results if r.get("channel_id"))
-    logger.success(
-        "Wrote {} rows to {} ({} with candidate channel_id)",
-        len(results),
-        out_path,
-        with_channel,
-    )
-
-    if load and with_channel > 0:
-        default_jtype = _ENTITY_SPEC[entity_list[0]][0] if len(entity_list) == 1 else "county"
+    def on_found(row: dict[str, Any], result: dict[str, Any]) -> bool:
+        if not load:
+            return False
+        one_path = out_path.with_name(f"{out_path.stem}_found{out_path.suffix}")
+        write_csv(one_path, [result])
         ec = load_candidates_for_state(
-            out_path,
+            one_path,
             state_code,
             python=python or sys.executable,
             max_videos=max_videos,
@@ -1114,10 +1152,35 @@ def discover_one_state(
         )
         if ec != 0:
             logger.warning(
-                "Load for {} exited {} — Discover last activity may lag for failed rows",
-                state_code,
-                ec,
+                "Load for {} exited {}; the place stays in the queue for the next run", row.get("county_name"), ec
             )
+        return ec == 0
+
+    try:
+        results = asyncio.run(
+            discover_channels(
+                missing,
+                state_code,
+                skip_homepage_scrape=skip_homepage_scrape,
+                on_checked=on_checked,
+                on_site_checked=on_site_checked,
+                on_found=on_found,
+                recheck_after_days=recheck_after_days,
+                issues=issues,
+            )
+        )
+    finally:
+        if progress_conn is not None:
+            progress_conn.close()
+    write_csv(out_path, results)
+
+    with_channel = sum(1 for r in results if r.get("channel_id"))
+    logger.success(
+        "Wrote {} rows to {} ({} with candidate channel_id)",
+        len(results),
+        out_path,
+        with_channel,
+    )
     return with_channel
 
 
@@ -1136,7 +1199,7 @@ def main() -> int:
     p.add_argument(
         "--skip-homepage-scrape",
         action="store_true",
-        help="Skip website scraping and use handle patterns + YouTube API only",
+        help="Skip website scraping and guessed handles (each is checked against the website); YouTube API only",
     )
     p.add_argument(
         "--output",
@@ -1159,8 +1222,8 @@ def main() -> int:
         "--load",
         action="store_true",
         help=(
-            "After each state CSV, load candidates with a channel_id into bronze "
-            "(updates Discover last activity as loads land; #740)"
+            "Load each channel into bronze as soon as it is found "
+            "(updates Discover last activity as loads land; #740, #4108)"
         ),
     )
     p.add_argument(

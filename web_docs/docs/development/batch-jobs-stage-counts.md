@@ -116,12 +116,31 @@ Putting it on this machine's scheduler is the owner's step; nothing starts it ye
 - Order: unread 2026 data-center meetings first, those with public-comment wording ahead of the rest, then other
   meetings by side-or-vote score.
 - A key answering HTTP 402 is set aside and named in the report, and its meeting goes to another free key. A worker
-  stops on its daily quota or after three failures in a row; the next day's run carries on.
+  stops only on its daily quota or a 402; the next day's run carries on.
+- Three failures in a row don't end a worker: it pauses 15 minutes and goes on (owner, 2026-12-15). Google answers
+  "unavailable" for long spells at night, and stopping then would end every worker.
+- Each meeting runs in its own process and is ended after 45 minutes, or the meeting's length if longer, so a hung
+  network lookup can't hold a worker for hours. A time-out or a crash counts as "unavailable".
+- An "unavailable" meeting goes to the back of the queue and is tried again later in the run, three tries in all.
+  A refused meeting isn't tried again; the report lists both.
 
 ```bash
 python -m llm.gemini.free_daily --dry-run --meetings meetings.json   # lists key names and the meeting order
 python -m llm.gemini.free_daily --meetings meetings.json             # the run
 ```
 
-Code: `packages/llm/src/llm/gemini/free_daily.py`, tests `packages/llm/tests/test_free_daily_3973.py`. Loading the
-unread Pass 1 turns without a Pass 2 report is a later slice.
+Code: `packages/llm/src/llm/gemini/free_daily.py`, tests `packages/llm/tests/test_free_daily_3973.py`.
+
+**Free transcripts reach the count without a paid read.** After the run, load the new transcripts' turns:
+
+```bash
+python -m llm.claude.load_pass2 --pass1-unread --dry-run   # counts the turns of unread Pass 1 transcripts
+python -m llm.claude.load_pass2 --pass1-unread             # loads them with any new Pass 2 reads
+```
+
+For a meeting with no Pass 2 report loaded, it takes the transcript Pass 2 would read (the newest
+`transcribe-*-snapped.txt`) and numbers its turns the same way (T1, T2 ...), into `bronze.bronze_meeting_pass2_turn`.
+A meeting whose compare step hasn't written a snapped copy is left out until it does. A later read of the same
+transcript upserts onto the same rows. Row 4, "Speaker-labelled transcripts (Gemini)", counts these meetings, but
+nothing unread is served: `meeting_reading_turn` and the other marts join turns only to a meeting's latest passed
+read. It calls no model. Tests: `packages/llm/tests/test_load_pass1_unread_3973.py`.

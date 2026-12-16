@@ -2024,6 +2024,7 @@ async def unified_search(
     body_type: Optional[BodyType] = Query(None, description="Governing body type that held the meeting (council, county_commission, school_board, planning_zoning, committee, board_of_health, parks_recreation, housing_authority, other_board). Narrows ONLY the meetings results and the meetings count in type_totals; other types ignore it (#2822)."),
     jurisdiction_levels: Optional[str] = Query(None, description="Comma-separated jurisdiction levels: city,county,town,village,school_district,special_district,state"),
     district_function: Optional[str] = Query(None, description="Comma-separated Census special-district function codes (e.g. '24' fire, '91' water, '52' libraries). Narrows the jurisdictions results to special districts with those functions (#2873); see /search/special-district-functions."),
+    district_county: Optional[str] = Query(None, description="A county's jurisdiction_id. Narrows the jurisdictions results to special districts listed in that county (by the county of the district's mailing address, #2927). filters.district_county_name echoes the county's name from the matched districts."),
     ntee_code: Optional[str] = Query(None, description="Filter organizations by NTEE code"),
     org_type: Optional[str] = Query(None, description="Comma-separated organization sub-types (OR'd), applied to the organizations type: nonprofit, foundation (private foundations, IRS foundation_code 02/03/04), church (places of worship), government, company (businesses + companies), healthcare, education, political. Omit for every searchable org type."),
     facets: Optional[str] = Query(None, description="Comma-separated facet counts to compute. 'org_type' adds org_type_totals (real per-sub-type org counts for this query/place scope) when organizations is requested."),
@@ -2263,7 +2264,7 @@ async def unified_search(
             search_tasks.append(('causes', search_postgres.search_causes_pg(q, limit=search_limit, offset=search_offset)))
 
         if 'jurisdictions' in requested_types:
-            search_tasks.append(('jurisdictions', search_postgres.search_jurisdictions_pg(q, state, city, jurisdiction_levels_list, geoid=geoid, limit=search_limit, offset=search_offset, district_functions=[f.strip() for f in district_function.split(',')] if district_function else None)))
+            search_tasks.append(('jurisdictions', search_postgres.search_jurisdictions_pg(q, state, city, jurisdiction_levels_list, geoid=geoid, limit=search_limit, offset=search_offset, district_functions=[f.strip() for f in district_function.split(',')] if district_function else None, district_county_id=district_county)))
 
         is_filtered = bool(q) or bool(state) or bool(city) or bool(jurisdiction_id) or bool(county_fips and county_fips.strip())
 
@@ -2548,6 +2549,16 @@ async def unified_search(
                 "county_fips": county_fips,
                 "county_name": county_name,
                 "jurisdiction_id": jurisdiction_id,
+                # #2927: the county a district list is narrowed to, named from the matched districts (null if none).
+                "district_county": district_county,
+                "district_county_name": next(
+                    (
+                        (j.get("metadata") or {}).get("county")
+                        for j in grouped_results["jurisdictions"]
+                        if (j.get("metadata") or {}).get("county")
+                    ),
+                    None,
+                ) if district_county else None,
                 "ntee_code": ntee_code,
                 "org_type": org_types,
                 "topic_id": topic_id,
