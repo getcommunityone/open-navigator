@@ -477,6 +477,7 @@ from api.routes import jurisdiction_documents as jurisdiction_documents_routes
 from api.routes import jurisdiction_meeting_documents as jurisdiction_meeting_documents_routes
 from api.routes import governing_bodies as governing_bodies_routes
 from api.routes import community_sites as community_sites_routes
+from api.routes import community_site_claims as community_site_claims_routes
 from api.routes import event_bills as event_bills_routes
 from api.routes import meetings as meetings_routes
 from api.routes import meeting_comparison as meeting_comparison_routes
@@ -570,6 +571,7 @@ app.include_router(jurisdiction_documents_routes.router, prefix="/api")
 app.include_router(jurisdiction_meeting_documents_routes.router, prefix="/api")
 app.include_router(governing_bodies_routes.router, prefix="/api")
 app.include_router(community_sites_routes.router, prefix="/api")  # #2754
+app.include_router(community_site_claims_routes.router, prefix="/api")  # #3912
 app.include_router(documents_routes.router, prefix="/api")
 app.include_router(event_bills_routes.router, prefix="/api")
 app.include_router(meetings_routes.router, prefix="/api")

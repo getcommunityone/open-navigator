@@ -128,6 +128,8 @@ RUNTIME_OWNED = frozenset(
         # obituary partners (hashed API keys) and notices, private submitted text included (#3239: written by the app)
         "obituary_partner",
         "obituary",
+        # a government's claim on its hosted community page, tied to a user (#3912: written by the running app)
+        "community_site_claim",
         # views over those personal tables (no identities in them, but they can't be restored without their tables)
         "follow_daily_count",
         "email_subscription_daily_count",
