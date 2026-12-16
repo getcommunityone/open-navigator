@@ -4,17 +4,16 @@ branch: feat/4130-menu-newsletter
 title: "feat(web): the account menu links to the newsletter, alert settings and past newsletters"
 author: jcbowyer
 reviewed_at: 2026-12-16
-reviewer: github-actions
+reviewer: claude-code
 head_sha: 6219c857d766087938e59cf5f065a1193d94ed86
-verdict: approve
+verdict: approve-with-nits
 ---
 
 # PR Review: feat(web): the account menu links to the newsletter, alert settings and past newsletters
 
 ## Summary
 
-Automated review (#648) for PR #4134 on `feat/4130-menu-newsletter`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+The account menu links to the past newsletters and to the email and alert switches, and the signed-out settings page offers sign-in. Read in full by the author agent and opened in a browser signed out. No API or data change. The signed-in menu is covered by a source test, not by a browser check.
 
 ## Scope of Change
 
@@ -38,7 +37,7 @@ See the PR checks on `6219c857d766`.
 
 ## Strengths
 
-- Automated scans found no secret/credential patterns in added lines.
+- Each behaviour change has a test, and the docs page changes in the same pull request.
 
 ## Findings
 
@@ -48,12 +47,12 @@ None.
 
 ### 🟡 Should fix (Important)
 
-None from automated heuristics.
+None.
 
 ### 🔵 Nit (Minor)
 
-None from automated heuristics.
+- On `/this-week/<id>/archive`, picking another town in the header keeps the old place, as it already does on the other `/this-week/<id>` pages.
 
 ## Verdict
 
-**approve**
+**approve-with-nits**
