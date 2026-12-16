@@ -32,6 +32,11 @@ _REPO_ROOT = repo_root(__file__)
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
+from scrapers.youtube.discover_action_log import (
+    DiscoverIssueStats,
+    is_homepage_timeout,
+    write_discover_action_required,
+)
 from scrapers.youtube.discover_progress import (
     ensure_channel_checked_column,
     ensure_scraped_tables,
@@ -638,6 +643,7 @@ async def discover_channels(
     on_checked: Callable[[dict[str, Any]], Any] | None = None,
     on_site_checked: Callable[[dict[str, Any]], Any] | None = None,
     recheck_after_days: int = DEFAULT_RECHECK_AFTER_DAYS,
+    issues: DiscoverIssueStats | None = None,
 ) -> list[dict[str, Any]]:
     """Search each jurisdiction for its channel.
 
@@ -689,7 +695,14 @@ async def discover_channels(
             parts.append(" | ".join(bits))
         return " || ".join(parts)
 
+    def note_reject(jurisdiction_id: object, reason: str, count: int = 1) -> None:
+        if issues is not None:
+            issues.record_reject(jurisdiction_id, reason, count=count)
+
     async with YouTubeChannelDiscovery() as discovery:
+        if issues is not None and not discovery.key_pool.has_keys:
+            issues.note_missing_api_key()
+
         async def resolve_channel_identity(channel: dict[str, Any], *, fallback_method: str) -> dict[str, Any]:
             """Resolve missing channel_id from channel_url for resilient downstream loading."""
             channel_id = str(channel.get("channel_id") or "").strip()
@@ -739,6 +752,7 @@ async def discover_channels(
                 website = None
 
             rejected_scraped: list[dict[str, Any]] = []
+            post_reject: tuple[str, str] | None = None
             scraped_top = choose_scraped_channel(
                 row.get("scraped_youtube_channels"),
                 jurisdiction_name=county_name,
@@ -806,6 +820,7 @@ async def discover_channels(
                     }
                 )
                 report_checked(row)
+                note_reject(row.get("jurisdiction_id"), "channel_gate:refused", len(rejected_scraped))
                 if idx % 10 == 0 or idx == total:
                     logger.info("Progress: {}/{}", idx, total)
                 continue
@@ -834,7 +849,12 @@ async def discover_channels(
                     ),
                 )
                 site_finished = bool(website) and not reuse_site
-            except Exception as exc:
+            except VpnRequiredError:
+                note_reject(row.get("jurisdiction_id"), "vpn_wait_exhausted")
+                raise
+            except Exception as exc:  # noqa: BLE001 - a failed place is counted and the run continues
+                reason = "homepage_timeout" if is_homepage_timeout(exc) else f"discovery_error:{type(exc).__name__}"
+                note_reject(row.get("jurisdiction_id"), reason)
                 logger.warning("Discovery failed for {}: {}", county_name, exc)
                 channels = []
 
@@ -851,6 +871,8 @@ async def discover_channels(
                 logger.info(
                     "No channel kept for {}: {} candidate(s) not shown to be its own", county_name, len(rejected_search)
                 )
+            gate_refused = len(rejected_scraped) + len(rejected_search) + (1 if post_reject is not None else 0)
+            note_reject(row.get("jurisdiction_id"), "channel_gate:refused", gate_refused)
             if top:
                 top = await _run_with_vpn_wait(
                     f"discover {county_name}, {state_code}",
@@ -887,6 +909,8 @@ async def discover_channels(
             if site_finished:
                 report_site_checked(row)
             quota_skipped = int(getattr(discovery, "api_calls_skipped", 0) or 0) > skipped_before
+            if quota_skipped:
+                note_reject(row.get("jurisdiction_id"), "quotaExceeded")
             if quota_skipped and not top:
                 # Every API key was out of quota: the search did not run, so leave channel_checked_at unset
                 # and the next run (after the reset) tries the search again (#3563). The website check, when
@@ -976,7 +1000,7 @@ def load_candidates_for_state(
         python,
     ]
     logger.info("Loading candidates for {} from {}", state_code, csv_path)
-    return subprocess.run(argv, cwd=str(_REPO_ROOT)).returncode
+    return subprocess.run(argv, check=False, cwd=str(_REPO_ROOT)).returncode
 
 
 def discover_one_state(
@@ -996,13 +1020,17 @@ def discover_one_state(
     days: int = DEFAULT_DAYS,
     launch: str | None = None,
     launch_min_population: int = DEFAULT_LAUNCH_MIN_POPULATION,
+    issues: DiscoverIssueStats | None = None,
 ) -> int:
     """Discover candidate channels for one state across ``entities``; returns # rows with a channel.
 
     When ``load`` is true, immediately catalogs each candidate with a channel_id
     so scraped bronze ``discovered_at`` advances during the run (#740, #1593).
     ``launch`` limits the run to the launch set (``"only"``) or the rest (``"exclude"``) (#3563).
+    ``issues``, when set, collects operator blocks and noise for the run summary (#710).
     """
+    if issues is not None:
+        issues.note_state(state_code)
     entity_list = parse_entities(entities)
     missing: list[dict[str, Any]] = []
     for entity in entity_list:
@@ -1056,6 +1084,7 @@ def discover_one_state(
                 on_checked=on_checked,
                 on_site_checked=on_site_checked,
                 recheck_after_days=recheck_after_days,
+                issues=issues,
             )
         )
     finally:
@@ -1226,25 +1255,33 @@ def main() -> int:
         states = [args.state.strip().upper()]
 
     multi = len(states) > 1
-    for launch, state_code in run_plan(states, order=args.order, launch_only=bool(args.launch_only)):
-        wait_until_vpn_up(f"discover {state_code}")
-        discover_one_state(
-            state_code,
-            db_url,
-            output=args.output,
-            multi=multi,
-            skip_homepage_scrape=args.skip_homepage_scrape,
-            data_center_jids=data_center_jids,
-            load=bool(args.load),
-            python=sys.executable,
-            max_videos=int(args.max_videos),
-            min_duration_seconds=int(args.min_duration_seconds),
-            recheck_after_days=int(args.recheck_after_days),
-            entities=entities,
-            days=int(args.days),
-            launch=launch,
-            launch_min_population=int(args.launch_min_population),
-        )
+    issues = DiscoverIssueStats()
+    action_dir = _REPO_ROOT / "data" / "cache" / "batch_jobs"
+    action_stamp = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
+    issues.enable_autosave(action_dir, action_stamp)
+    try:
+        for launch, state_code in run_plan(states, order=args.order, launch_only=bool(args.launch_only)):
+            wait_until_vpn_up(f"discover {state_code}")
+            discover_one_state(
+                state_code,
+                db_url,
+                output=args.output,
+                multi=multi,
+                skip_homepage_scrape=args.skip_homepage_scrape,
+                data_center_jids=data_center_jids,
+                load=bool(args.load),
+                python=sys.executable,
+                max_videos=int(args.max_videos),
+                min_duration_seconds=int(args.min_duration_seconds),
+                recheck_after_days=int(args.recheck_after_days),
+                entities=entities,
+                days=int(args.days),
+                launch=launch,
+                launch_min_population=int(args.launch_min_population),
+                issues=issues,
+            )
+    finally:
+        write_discover_action_required(issues, out_dir=action_dir, stamp=action_stamp)
     return 0
 
 

@@ -1,0 +1,52 @@
+state_code,state,county_fips,source_url,license_url,republish_allowed,arcgis_item_id,published_at,blocked_reason
+AK,Alaska,,https://gis.data.alaska.gov/datasets/458be3d8aafa47cd882af05cee983f6b_0/explore,,unknown,,,no statewide layer; county by county
+AL,Alabama,,,,unknown,,,no statewide layer; county by county
+AR,Arkansas,,https://geodata.gis.arkansas.gov/,,unknown,,,licence not checked yet
+AZ,Arizona,,,,unknown,,,no statewide layer; county by county
+CA,California,,,,unknown,,,no statewide layer; county by county
+CO,Colorado,,https://geodata.colorado.gov/datasets/COOIT::colorado-public-parcels/about,,unknown,,,licence not checked yet
+CT,Connecticut,,https://geodata.ct.gov/datasets/ctmaps::connecticut-cama-and-parcel-layer/about,,unknown,,,licence not checked yet
+DC,District of Columbia,,https://opendata.dc.gov/pages/lots-in-dc,,unknown,,,licence not checked yet
+DE,Delaware,,https://de-firstmap-delaware.hub.arcgis.com/maps/35154346e73748ef915d863651839ccc/about,,unknown,,,licence not checked yet
+FL,Florida,,https://geodata.floridagio.gov/datasets/FGIO::florida-statewide-parcels/about,,unknown,,,licence not checked yet
+GA,Georgia,,,,unknown,,,no statewide layer; county by county
+HI,Hawaii,,https://planning.hawaii.gov/gis/download-gis-data-expanded/,,unknown,,,licence not checked yet
+IA,Iowa,,,,unknown,,,no statewide layer; county by county
+ID,Idaho,,https://the-idaho-map-open-data-idaho.hub.arcgis.com/datasets/parcels-public,,unknown,,,licence not checked yet
+IL,Illinois,,,,unknown,,,no statewide layer; county by county
+IN,Indiana,,https://www.indianamap.org/datasets/INMap::parcel-boundaries-of-indiana-current/about,,unknown,,,licence not checked yet
+KS,Kansas,,,,unknown,,,no statewide layer; county by county
+KY,Kentucky,,,,unknown,,,no statewide layer; county by county
+LA,Louisiana,,,,unknown,,,no statewide layer; county by county
+MA,Massachusetts,,https://www.mass.gov/info-details/massgis-data-property-tax-parcels,,unknown,,,licence not checked yet
+MD,Maryland,,https://planning.maryland.gov/Pages/OurProducts/downloadFiles.aspx,,unknown,,,licence not checked yet
+ME,Maine,,https://www.maine.gov/geolib/catalog.html#planning,,unknown,,,no statewide layer; county by county
+MI,Michigan,,https://www.michigan.gov/dtmb/services/maps/mgf-data-hub/boundaries-and-mgf/tax-parcels,,unknown,,,licence not checked yet
+MN,Minnesota,,https://gisdata.mn.gov/dataset/plan-parcels-open,,unknown,,,licence not checked yet
+MO,Missouri,,,,unknown,,,no statewide layer; county by county
+MS,Mississippi,,https://maris.mississippi.edu/HTML/DATA/data_Cadastral/CadastralFramework.html,,unknown,,,licence not checked yet
+MT,Montana,,https://msl.mt.gov/geoinfo/msdi/cadastral/,,unknown,,,licence not checked yet
+NC,North Carolina,,https://www.nconemap.gov/pages/parcels,,unknown,,,licence not checked yet
+ND,North Dakota,,https://gishubdata-ndgov.hub.arcgis.com/maps/ac6da1176038457db16e8debe3f1abaf/about,,unknown,,,licence not checked yet
+NE,Nebraska,,,,unknown,,,no statewide layer; county by county
+NH,New Hampshire,,https://www.nhgeodata.unh.edu/datasets/NHGRANIT::nh-parcel-mosaic-polygons/explore,,unknown,,,no statewide layer; county by county
+NJ,New Jersey,,https://nj.gov/njgin/edata/parcels/,,unknown,,,licence not checked yet
+NM,New Mexico,,,,unknown,,,no statewide layer; county by county
+NV,Nevada,,,,unknown,,,no statewide layer; county by county
+NY,New York,,https://gis.ny.gov/parcels,,unknown,,,licence not checked yet
+OH,Ohio,,https://www.arcgis.com/home/item.html?id=26ab5fad8d5d4258a7492a14de83bc0e,,unknown,,,licence not checked yet
+OK,Oklahoma,,,,unknown,,,no statewide layer; county by county
+OR,Oregon,,,,unknown,,,no statewide layer; county by county
+PA,Pennsylvania,,https://www.pasda.psu.edu/uci/DataSummary.aspx?dataset=1696,,unknown,,,licence not checked yet
+RI,Rhode Island,,,,unknown,,,no statewide layer; county by county
+SC,South Carolina,,,,unknown,,,no statewide layer; county by county
+SD,South Dakota,,,,unknown,,,no statewide layer; county by county
+TN,Tennessee,,https://comptroller.tn.gov/office-functions/pa/gisredistricting/redistricting-and-land-use-maps/parcel-data.html,,unknown,,,licence not checked yet
+TX,Texas,,https://geographic.texas.gov/stratmap/land-parcels.html,,unknown,,,licence not checked yet
+UT,Utah,,https://gis.utah.gov/products/sgid/cadastre/parcels/,,unknown,,,licence not checked yet
+VA,Virginia,,https://vgin.vdem.virginia.gov/datasets/virginia-parcels-local-schema-tables/about,,unknown,,,no statewide layer; county by county
+VT,Vermont,,https://geodata.vermont.gov/pages/parcels,,unknown,,,licence not checked yet
+WA,Washington,,https://geo.wa.gov/datasets/wa-geoservices::current-parcels/about,,unknown,,,licence not checked yet
+WI,Wisconsin,,https://www.sco.wisc.edu/parcels/data/,,unknown,,,licence not checked yet
+WV,West Virginia,,https://data.wvgis.wvu.edu/pub/Clearinghouse/planningLanduseCadastres/Parcels/,,unknown,,,licence not checked yet
+WY,Wyoming,,https://ptd.wyo.gov/parcels/Wyoming_Parcels.zip,,unknown,,,licence not checked yet

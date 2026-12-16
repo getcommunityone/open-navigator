@@ -225,6 +225,7 @@
     'special_districts':                   "_s.state_code in {{states}}",
     'homeless_resource':                   "_s.state_code in {{states}}",
     'care_location':                       "_s.state_code in {{states}}",
+    'place_law_area':                      "_s.state_code in {{states}}",
     'job_resource':                        "_s.state_code in {{states}}",
     'public_service_link':                 "_s.state_code in {{states}}",
     'proposition_meeting_reading':         "_s.state_code in {{states}}",
@@ -246,6 +247,7 @@
     'student_event_video':
         "_s.video_id in (select video_id from gold.topic_transcript_link where state_code in {{states}})",
     'recorded_meeting_year':               "_s.state_code in {{states}}",
+    'recorded_meeting_quarter':            "_s.state_code in {{states}}",
     'recorded_meeting_county':             "_s.state_code in {{states}}",
     'legislative_item':                    "_s.state_code in {{states}}",
     'local_legislation':                   "_s.state_code in {{states}}",
@@ -343,8 +345,10 @@
     'homeless_resource',
     'care_location',
     'hospital_ed_time',
+    'place_law_area',
     'job_resource',
     'public_service_link',
+    'zip_centroid',
     'job_claim', 'data_center_site', 'data_center_site_structure', 'data_center_site_timeline', 'data_center_agenda_item', 'area_concern',
     'data_center_meeting_mention',
     'data_center_meeting_position', 'data_center_public_comment', 'data_center_decision',
@@ -381,6 +385,7 @@
     'meeting_video_kind',
     'student_event_video',
     'recorded_meeting_year',
+    'recorded_meeting_quarter',
     'recorded_meeting_county',
     'legislative_item',
     'local_legislation',
@@ -478,7 +483,7 @@
         'select jurisdiction_finance_id, category, amount, share_pct '
         'from gold.jurisdiction_finance_category',
     'event_meeting_document':
-        'select event_meeting_document_id, event_meeting_id, jurisdiction_id, census_geoid, '
+        'select event_meeting_document_id, event_meeting_id, jurisdiction_id, jurisdiction_type, census_geoid, '
         'state_code, state, document_type, document_url, doc_date, body_name, meeting_title, '
         'case when content ~* \'data cent(er|re)|hyperscale|server farm\' '
         'or event_meeting_document_id in (select event_meeting_document_id from gold.data_center_agenda_item) '

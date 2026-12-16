@@ -17,7 +17,8 @@ What is coming up on a curated topic (#1302): scheduled meetings, public hearing
     page can say "Nothing upcoming on record for <place>" and offer the wider view.
 
 ``{topic}`` is the topic's slug (``water-fluoridation``) or numeric id. Dates go on the wire as ISO strings. A relation
-that is not published yet answers 200 with an empty, ``available: false`` result.
+that is not published yet answers 200 with an empty, ``available: false`` result. A curated topic with nothing
+upcoming answers ``available: true`` with ``total: 0`` once the table is built (#2672).
 """
 
 from __future__ import annotations
@@ -166,10 +167,22 @@ _COUNTS_SQL = """
 """
 
 # Whether the topic has any row at all (even past ones): says the mart covers it.
+# The build covers every curated topic (#2672): a curated topic with nothing upcoming has no rows but is still built,
+# so it answers available with total 0. built_at is the build's (one per table build), not the topic's rows'.
 _TOPIC_SQL = """
-    SELECT max(u.topic_id) AS topic_id, max(u.built_at) AS built_at
-    FROM topic_upcoming u
-    WHERE u.topic_slug = $1::text OR u.topic_id::text = $1::text
+    WITH topic AS (
+        SELECT max(u.topic_id) AS topic_id
+        FROM topic_upcoming u
+        WHERE u.topic_slug = $1::text OR u.topic_id::text = $1::text
+        UNION ALL
+        SELECT max(t.topic_id)
+        FROM civicsearch_topic t
+        WHERE t.source = 'curated' AND (t.query_id = $1::text OR t.topic_id::text = $1::text)
+    )
+    SELECT max(topic_id) AS topic_id,
+           -- every row of one build carries the same built_at (now()), so any row gives it without a scan
+           CASE WHEN max(topic_id) IS NOT NULL THEN (SELECT built_at FROM topic_upcoming LIMIT 1) END AS built_at
+    FROM topic
 """
 
 # $1 topic, $2 state (or null), $3 limit.

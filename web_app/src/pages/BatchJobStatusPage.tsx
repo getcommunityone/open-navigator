@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { fmtEta, stagePaceLabel } from '../lib/batchStagePace'
+import { launchLogNotice } from '../lib/batchLaunchLogNotice'
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
@@ -2371,6 +2372,10 @@ export default function BatchJobStatusPage() {
                     sinceLastSecs != null &&
                     sinceLastSecs > avgSecs * 3
                   const vanished = vanishedByStep.get(stageStep[st.stage] ?? '')
+                  const logNotice =
+                    expanded && !(fullRunLogStep && !expandedOwnsFullRunLog)
+                      ? launchLogNotice(displayLog, { lastFileAt: tm?.last_at, now: new Date(agoClockMs) })
+                      : null
                   return (
                     <Fragment key={st.stage}>
                     <div className={`${cols} border-t border-slate-100 px-4 py-3`}>
@@ -2726,6 +2731,19 @@ export default function BatchJobStatusPage() {
                             <span className="font-semibold">Blocker</span>
                             <span className="mx-1 text-rose-300">·</span>
                             {displayLog.blocker}
+                          </p>
+                        ) : null}
+                        {logNotice ? (
+                          <p
+                            role="status"
+                            data-testid="launch-log-notice"
+                            className={`mb-1 rounded border px-2 py-1.5 text-[11px] ${
+                              logNotice.kind === 'elsewhere'
+                                ? 'border-sky-200 bg-sky-50 text-sky-900'
+                                : 'border-slate-200 bg-white text-slate-700'
+                            }`}
+                          >
+                            {logNotice.text}
                           </p>
                         ) : null}
                         <pre className="mt-2 max-h-56 overflow-auto rounded bg-slate-900 p-2 text-[10px] leading-snug text-slate-100">

@@ -329,6 +329,19 @@ describe('the left column sides row (#3179)', () => {
     expect(nationalSidesKpi({ ...national, area_level: 'county' }, null, null, false)).toBeNull()
   })
 
+  it('never says hardly anyone disagreed where a counted comment can sum up many speakers (#4029)', () => {
+    const c = (includes_openpublica: boolean) =>
+      counts({ meetings_read: 39, public_for: 1, public_against: 8, public_both: 1, public_speakers_for: 2, public_speakers_against: 9, includes_openpublica })
+    const head = (op: boolean) => readsHeadline({ place: 'Testland', subject: 'health care', counts: c(op), comparable: true, questionLabel: 'fluoridate community drinking water' })
+    expect(head(false)).toMatch(/^Hardly anyone disagreed/)
+    expect(head(true)).toBe(
+      "On whether to fluoridate community drinking water, we counted 9 against and 2 for in the meetings we read in Testland. Some of these sum up many speakers, so they don't show how many people were on each side.",
+    )
+    const basis = readsBasis({ place: 'Testland', subject: 'health care', counts: c(true), comparable: true, questionLabel: 'fluoridate community drinking water' })
+    expect(basis).toContain('We counted 2 for and 9 against.')
+    expect(basis).not.toContain('hardly anyone disagreed')
+  })
+
   it('credits Open Publica behind the ⓘ only where its summaries are part of the counts (#3933)', () => {
     const basis = (includes_openpublica: boolean) =>
       sidesKpi({ place: 'Testland', counts: counts({ meetings_read: 3, public_for: 1, includes_openpublica }), comparable: true, restrict: false })!.basis

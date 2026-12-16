@@ -1529,6 +1529,29 @@ def _run_part1_chunks(
     return json.dumps(merged, ensure_ascii=False), _sum_usage(usages), {"chunked": {"chunks": len(roots)}}
 
 
+# Usage rows for Part 1 carry stage "part1", so LLM_BUDGET_USD_PART1 is this step's own daily limit (#3031).
+BUDGET_STAGE = "part1"
+
+
+def budget_stop_reason(args: argparse.Namespace, *, check: Any = None) -> str | None:
+    """Why the next meeting's Part 1 call must not go out, or None when it fits the spending budget (#3031).
+
+    Asked before every meeting, so a run that reaches the day's or month's limit stops at the next meeting rather than
+    at the next jurisdiction. Spend is read from the usage logs, which each call appends as it finishes, so this run's
+    own calls count. No check when nothing is sent (``--transcript-only``). Gemini is left to its key pool, which picks
+    a free or paid key per call (``genai_text_client``); the analyze launcher's per-jurisdiction check still holds it.
+    """
+    if getattr(args, "transcript_only", False):
+        return None
+    model = (getattr(args, "model", None) or default_flash_lite_model()).strip()
+    if model.lower().startswith("gemini"):
+        return None
+    if check is None:
+        from llm.usage.budget import check_budget as check
+    decision = check(model=model, stage=BUDGET_STAGE)
+    return None if decision.allowed else decision.reason
+
+
 def process_one_video(
     video: VideoRow,
     args: argparse.Namespace,
@@ -2004,6 +2027,11 @@ def run_pipeline(args: argparse.Namespace) -> None:
             return
 
         for video in iter_videos_to_analyze(videos, args, jurisdiction_id, state_code):
+            stop = budget_stop_reason(args)
+            if stop:
+                # The launcher reads this line; the run ends cleanly (exit 0) with the meetings done so far.
+                logger.warning("STOP: budget: {} (before {})", stop, video.video_id)
+                return
             try:
                 process_one_video(
                     video, args, speaker_hints=speaker_hints, known=known, api_key=api_key
@@ -2074,6 +2102,10 @@ def run_pipeline(args: argparse.Namespace) -> None:
         print(f"  analysis file: {planned}")
         return
 
+    stop = budget_stop_reason(args)
+    if stop:
+        logger.warning("STOP: budget: {} (before {})", stop, video.video_id)
+        return
     process_one_video(
         video, args, speaker_hints=speaker_hints, known=known, api_key=api_key
     )

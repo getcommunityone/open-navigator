@@ -14,7 +14,7 @@ when a required one is missing; it never guesses a column.
 Output: ``bronze.bronze_nces_school_district_county``, one row per (district geoid, county geoid), PK both:
     district_geoid          7-digit NCES LEAID (= the Census school district geoid)
     county_geoid            5-digit county FIPS
-    land_area_m2            land area of the district inside that county (square metres), as the file gives it
+    land_area_m2            land area of the district inside that county, in square metres (LANDAREA is published in square miles)
     district_land_area_m2   the district's land area over all its counties (sum of its parts)
     vintage_year            text, raw (bronze keeps the source's form; staging casts to integer)
     source_url              where the file came from
@@ -52,6 +52,7 @@ COUNTY_ALIASES = (
     "GEOID_COUNTY",
     "COUNTY_FIPS",
     "STCOFIPS",
+    "STCOUNTY",
 )
 STATE_ALIASES = ("STATEFP", "STFIP", "FIPST", "STATE_FIPS")
 LAND_ALIASES = (
@@ -62,6 +63,9 @@ LAND_ALIASES = (
     "AREALAND_PART",
     "LANDAREA_PART",
 )
+#: NCES publishes LANDAREA in square miles (GRF23: Tuscaloosa County, AL adds up to 1,321). The Census-style names are m2.
+SQUARE_MILE_PREFIX = "LANDAREA"
+M2_PER_SQUARE_MILE = 2_589_988.110336
 
 DDL = (
     "CREATE SCHEMA IF NOT EXISTS bronze",
@@ -155,7 +159,7 @@ def _digits(value: object) -> str:
     return s if s.isdigit() else ""
 
 
-def _area(value: object) -> int | None:
+def _area(value: object, scale: float = 1.0) -> int | None:
     s = (
         ""
         if value is None or (isinstance(value, float) and pd.isna(value))
@@ -167,7 +171,7 @@ def _area(value: object) -> int | None:
         n = float(s)
     except ValueError:
         return None
-    return round(n) if n >= 0 else None
+    return round(n * scale) if n >= 0 else None
 
 
 def parse(
@@ -198,6 +202,8 @@ def parse(
             "no land area column found; land_area_m2 and district_land_area_m2 will be null"
         )
 
+    in_square_miles = land_col is not None and str(land_col).strip().upper().startswith(SQUARE_MILE_PREFIX)
+    scale = M2_PER_SQUARE_MILE if in_square_miles else 1.0
     parts: dict[tuple[str, str], int | None] = {}
     dropped = 0
     for rec in df.to_dict("records"):
@@ -213,7 +219,7 @@ def parse(
         if len(lea) != 7 or len(county) != 5:
             dropped += 1
             continue
-        area = _area(rec.get(land_col)) if land_col is not None else None
+        area = _area(rec.get(land_col), scale) if land_col is not None else None
         key = (lea, county)
         if key in parts:
             prev = parts[key]

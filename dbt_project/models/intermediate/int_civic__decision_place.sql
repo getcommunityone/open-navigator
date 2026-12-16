@@ -49,7 +49,7 @@ rolled up to a county (owner, 2026-12-13):
     when the body that met names a county ("Kootenai, Idaho" on the Kootenai County
     Board of Commissioners stays on the county).
   * Any resolved census place that a town or consolidated city governs is replaced by
-    that government (governing_basis town_or_township / consolidated_city). A place
+    that government (governing_basis town_or_township / consolidated_city / same_area_city). A place
     the county governs is kept as it is: never the county.
   * A name match never lands on a county unless the label itself says county, and a
     label that matches more than one government is left unmatched (ambiguous_name).
@@ -106,7 +106,7 @@ juris as (
         (j.is_government or j.jurisdiction_type = 'school_district') as is_government,
         case
             when not j.is_government
-                 and j.governing_basis in ('town_or_township', 'consolidated_city')
+                 and j.governing_basis in ('town_or_township', 'consolidated_city', 'same_area_city')
             then j.governing_jurisdiction_id
         end                                                   as governing_jurisdiction_id,
         {{ meeting_jurisdiction_label_key('j.name') }}        as name_key,

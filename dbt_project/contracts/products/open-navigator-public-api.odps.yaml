@@ -395,6 +395,11 @@ outputPorts:
   contractId: open-navigator-public-hospital_ed_time
   type: table
   description: 'One row per hospital x measure x period (PK ccn, measure_id, period_end): the median minutes patients spent in the emergency department before going home (OP_18b; OP_18c for psychiatric/mental health patients), over the 12-month period from period_start to period_end, from CMS Care Compare''s Timely and Effective Care - Hospital file (ingestion.cms.timely_care).'
+- name: place_law_area
+  version: 1.0.0
+  contractId: open-navigator-public-place_law_area
+  type: table
+  description: One row per area inside a place where the place's own law sets a rule for a topic.
 - name: job_resource
   version: 1.0.0
   contractId: open-navigator-public-job_resource
@@ -405,6 +410,11 @@ outputPorts:
   contractId: open-navigator-public-public_service_link
   type: table
   description: 'How to use a common public service where a person lives (#2357), one row per (jurisdiction, service): the official portal, the steps and documents in the page''s own words, the fee wording and phone, the official page read and the date it was checked.'
+- name: zip_centroid
+  version: 1.0.0
+  contractId: open-navigator-public-zip_centroid
+  type: table
+  description: '#2375: the point to search around for a ZIP code, one row per Census ZIP Code Tabulation Area (ZCTA), from the ZCTA gazetteer''s internal point (public domain).'
 - name: job_claim
   version: 1.0.0
   contractId: open-navigator-public-job_claim
@@ -790,6 +800,11 @@ outputPorts:
   contractId: open-navigator-public-recorded_meeting_year
   type: table
   description: 'One row per (state_code, jurisdiction_id, jurisdiction_name, meeting_year): distinct recorded meetings (every dated transcript in event_documents plus the YouTube catalog''s transcribed videos), one per meeting_key in meeting_source_map (#3218), so a meeting held as both a YouTube video and an Open Publica copy counts once.'
+- name: recorded_meeting_quarter
+  version: 1.0.0
+  contractId: open-navigator-public-recorded_meeting_quarter
+  type: table
+  description: 'One row per (state_code, jurisdiction_id, jurisdiction_name, meeting_quarter): distinct recorded meetings (every dated transcript in event_documents plus the YouTube catalog''s transcribed videos), one per meeting_key in meeting_source_map (#3218), grouped by calendar quarter (e.g. ''2026-Q1'').'
 - name: recorded_meeting_county
   version: 1.0.0
   contractId: open-navigator-public-recorded_meeting_county

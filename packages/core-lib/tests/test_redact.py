@@ -82,6 +82,14 @@ def test_installed_redaction_covers_every_loguru_message():
     assert FAKE_GOOGLE_KEY not in joined and joined.count(MASK) >= 2
 
 
+def test_a_looked_up_address_is_never_logged():
+    # #244: GET /api/governing-body?address=... must not write the reader's address into an access log or a span.
+    line = '127.0.0.1 - "GET /api/governing-body?address=12+Oak+St%2C+Testville%2C+AL+35000 HTTP/1.1" 200'
+    out = redact_secrets(line, known_values=[])
+    assert "Oak" not in out and "address=***" in out
+    assert redact_secrets("/x?state=AL&address=1%20Main&limit=5", known_values=[]) == "/x?state=AL&address=***&limit=5"
+    # Only the parameter: a field merely ending in "address" is left alone.
+    assert redact_secrets("/x?email_address_count=3", known_values=[]) == "/x?email_address_count=3"
 def test_the_access_log_masks_a_readers_zip_and_point():
     """#2375: the nearby-health-centers ZIP and a lat/lon never reach the uvicorn access log."""
     import logging

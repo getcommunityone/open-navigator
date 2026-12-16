@@ -1,0 +1,86 @@
+version: 2
+
+models:
+  - name: openpublica_youtube_mirror
+    description: >
+      #3120: Open Publica meetings whose archive.org video is a copy of a YouTube video, with that YouTube id, so
+      Pass 1 reads them by YouTube URL (diarization_route = 'youtube_url') instead of downloading the archive.org copy.
+      One row per meeting_id. The id comes from the loader's parse of source_url, else from the archive.org file name
+      when it is an 11-character YouTube id (see the model's header for the guard). A private or deleted video falls
+      back to the archive.org audio route at read time.
+    config:
+      materialized: table
+      contract:
+        enforced: true
+      tags: ['marts', 'openpublica']
+      indexes:
+        - columns: [video_id]
+    constraints:
+      - type: primary_key
+        columns: [meeting_id]
+      - type: foreign_key
+        columns: [meeting_id]
+        to: ref('meeting_openpublica')
+        to_columns: [meeting_id]
+    columns:
+      - name: meeting_id
+        description: "Open Publica meeting id. Primary key; FK to meeting_openpublica."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - unique
+          - not_null
+          - relationships:
+              to: ref('meeting_openpublica')
+              field: meeting_id
+      - name: video_id
+        description: "The 11-character YouTube video id the archive.org copy mirrors."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - not_null
+      - name: match_basis
+        description: "source_url (the loader parsed a YouTube source_url) or archive_file_name (the archive.org file name is the id)."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['source_url', 'archive_file_name']
+      - name: archive_identifier
+        description: "The archive.org item of the copy (archive.org/download/<item>/...), for the audio fallback."
+        data_type: text
+      - name: video_url
+        description: "Open Publica's archive.org video URL."
+        data_type: text
+      - name: in_our_archive
+        description: "True when the YouTube video is already one of our meetings (event_meeting.video_id)."
+        data_type: boolean
+
+unit_tests:
+  - name: openpublica_youtube_mirror_matches_ids_and_skips_plain_names
+    description: >
+      A YouTube source_url wins; an 11-character id file name matches; a plain name, a wrong length, a non-archive.org
+      URL and an archive.org file with no id have no row.
+    model: openpublica_youtube_mirror
+    given:
+      - input: ref('meeting_openpublica')
+        rows:
+          - {meeting_id: m-src, video_id: dQw4w9WgXcQ, video_url: 'https://archive.org/download/op-item-1/Zx9_aB-3kLm.mp4'}
+          - {meeting_id: m-file, video_id: null, video_url: 'https://archive.org/download/op-item-2/aB3-dE6fG9h.mp4'}
+          - {meeting_id: m-file-mp3, video_id: null, video_url: 'https://www.archive.org/download/op-item-3/Qw3rTy7uIoP.mp3'}
+          - {meeting_id: m-plain, video_id: null, video_url: 'https://archive.org/download/op-item-4/council2024.mp4'}
+          - {meeting_id: m-long, video_id: null, video_url: 'https://archive.org/download/op-item-5/aB3dE6fG9hXY.mp4'}
+          - {meeting_id: m-granicus, video_id: null, video_url: 'https://city.granicus.com/MediaPlayer.php?clip_id=12'}
+          - {meeting_id: m-noid, video_id: null, video_url: 'https://archive.org/download/op-item-6/meeting_2026_11_04.mp4'}
+      - input: ref('event_meeting')
+        rows:
+          - {video_id: aB3-dE6fG9h}
+    expect:
+      rows:
+        - {meeting_id: m-src, video_id: dQw4w9WgXcQ, match_basis: source_url, archive_identifier: op-item-1, in_our_archive: false}
+        - {meeting_id: m-file, video_id: aB3-dE6fG9h, match_basis: archive_file_name, archive_identifier: op-item-2, in_our_archive: true}
+        - {meeting_id: m-file-mp3, video_id: Qw3rTy7uIoP, match_basis: archive_file_name, archive_identifier: op-item-3, in_our_archive: false}

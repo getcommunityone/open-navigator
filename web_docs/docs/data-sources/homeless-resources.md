@@ -174,8 +174,15 @@ Census ZCTA, PK `zip`, from the Census gazetteer, public domain). A ZIP is an ar
 used for that query only: it is not stored, logged or put on a trace span.
 
 - A ZIP the gazetteer doesn't list: no results and a note. We never search around a guessed point.
-- Until `zip_centroid` is published the route answers `available: false`. The `load_` loader for the gazetteer and the
-  dbt model come next on #2375, then the "Book a health appointment" action at the end of health stories.
+- Until `zip_centroid` is published the route answers `available: false`.
+- **`zip_centroid`** (dbt mart, published to `public` and Neon; #2375, 2026-12-16): one row per ZCTA. `zip` (PK, 5
+  characters, leading zeros restored), `latitude` and `longitude` (the gazetteer's internal point), and `state_code` /
+  `state` from the HUD USPS ZIP-county crosswalk (the state with the ZIP's largest residential share; null when HUD
+  has no row, since the gazetteer has none). It reads `bronze.bronze_jurisdictions_zcta`, which the existing loader
+  `python -m ingestion.census.gazetteer --types zcta` fills from the cached Census file, and
+  `bronze.bronze_jurisdictions_zip_county`. Until either bronze table exists the model reads an empty stand-in, so a
+  build never fails.
+- To publish it: run that load if the ZCTA table is empty, then the dbt rebuild (the owner's step).
 
 ## API
 

@@ -3,7 +3,7 @@ version: 2
 models:
   - name: openpublica_comment_question_side
     description: >
-      #3933: which side an Open Publica resident comment takes on a topic's own questions, read by Claude Haiku. One row
+      #3933: which side an Open Publica resident comment takes on a topic's own questions, read by Claude. One row
       per comment and question (the newest prompt version), side 'none' included. A meeting we read in full is left out,
       so it is counted once. No speaker, no text and no evidence: counts only. Counts are comments, not people. Local
       only (no 'serving' tag), like openpublica_meeting_comment.

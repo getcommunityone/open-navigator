@@ -57,6 +57,7 @@ import MeetingChat from './pages/MeetingChat'
 import JurisdictionsSearch from './pages/JurisdictionsSearch'
 import PolicyMap from './pages/PolicyMap'
 import DecisionsMapPage from './pages/DecisionsMapPage'
+import WhoGovernsPage from './pages/WhoGovernsPage'
 import DecisionStancePage from './pages/DecisionStancePage'
 import CensusDrilldownMapPage from './pages/CensusDrilldownMapPage'
 import DataExplorerLayout from './components/DataExplorerLayout'
@@ -65,6 +66,7 @@ import DataExplorerScorecardPage from './pages/DataExplorerScorecardPage'
 import LazyRouteBoundary from './components/LazyRouteBoundary'
 import { loadDataStory, loadTopicStory, loadedStoryPage } from './utils/storyRoutePreload'
 import BillDetail from './pages/BillDetail'
+import OrdinanceDetail from './pages/OrdinanceDetail'
 import GrantDetail from './pages/GrantDetail'
 import DecisionDetail from './pages/DecisionDetail'
 import MeetingDetail from './pages/MeetingDetail'
@@ -261,6 +263,8 @@ function App() {
         <Route path="heatmap" element={<Heatmap />} />
         <Route path="policy-map" element={<PolicyMap />} />
         <Route path="decisions-map" element={<DecisionsMapPage />} />
+        {/* Does the city, the town or the county govern an address (#244)? */}
+        <Route path="who-governs" element={<WhoGovernsPage />} />
         {/* Public comment by decision as diverging bars, net support first (#854). */}
         <Route path="decision-stance" element={<DecisionStancePage />} />
         <Route path="policy-questions" element={<PolicyQuestionsPage />} />
@@ -362,6 +366,7 @@ function App() {
           <Route path="news-refresh" element={<NewsRefreshAdminPage />} />
         </Route>
         <Route path="bill/:billId" element={<BillDetail />} />
+        <Route path="ordinances/:ordinanceUid" element={<OrdinanceDetail />} />
         <Route path="grants/:id" element={<GrantDetail />} />
         <Route path="efile990" element={<Efile990Viewer />} />
         <Route path="efile990/:objectId" element={<Efile990Viewer />} />
