@@ -194,7 +194,7 @@ numbers:** for each ER, urgent care and clinic we list, it shows where to check.
 - the help agent's `get_service` returning the same links and notice.
 
 **Phase 2 (a separate issue):** a live wait number, shown only where the facility publishes it publicly and its terms
-allow reuse. It shows "as of <time>" and is hidden once it is older than 30 minutes.
+allow reuse. It shows "as of" with the time, and is hidden once it is older than 30 minutes.
 
 ## Privacy
 
