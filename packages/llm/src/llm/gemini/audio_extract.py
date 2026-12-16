@@ -47,6 +47,7 @@ import httpx
 from loguru import logger
 
 from llm.gemini import failures as fail
+from llm.gemini.speaker_stitch import write_speaker_map
 
 MODEL = "gemini-3.1-flash-lite"
 #: A per-minute 429 waits this long and retries the same key, up to this many times (#3127).
@@ -1793,6 +1794,7 @@ def _transcribe(ns: argparse.Namespace, media: dict[str, Any]) -> int:
         d for d in dropouts_found if not any(d[0] < b and a < d[1] for a, b in dropouts_left)
     ]
     (out_dir / f"transcribe-{stamp}.txt").write_text("\n".join(lines))
+    _safe_speaker_map(out_dir / f"transcribe-{stamp}.txt", lines)  # #3396: text cues only, never voice
     try:
         from llm.usage.calls import LLMCallUsage, record_llm_call
 
@@ -1876,6 +1878,15 @@ def _record_failure(video_id: str, key_name: str | None, failure_class: str) -> 
         logger.warning("Usage row not written: {}", err)
 
 
+def _safe_speaker_map(turn_file: Path, lines: Sequence[str]) -> None:
+    """Write the meeting-wide speaker map (#3396). It runs after paid slices, so a failure here only warns: it must
+    never stop the run before its usage and result are recorded. ``restitch`` makes the map again at no cost."""
+    try:
+        write_speaker_map(turn_file, lines)
+    except Exception as exc:  # noqa: BLE001 - the paid reply's record matters more than the map
+        logger.warning("speaker map not written for {}: {}", turn_file.name, exc)
+
+
 def run_restitch(ns: argparse.Namespace) -> int:
     """Rebuild a transcript file from the saved slice replies of one ``transcribe`` run, at no cost."""
     out_dir = _cache_dir(ns.video_id)
@@ -1921,6 +1932,7 @@ def run_restitch(ns: argparse.Namespace) -> int:
     lines = sort_lines(lines)
     path = out_dir / f"transcribe-{ns.stamp}.txt"
     path.write_text("\n".join(lines))
+    _safe_speaker_map(path, lines)  # meeting-wide labels from text cues, never voice (#3396)
     print(
         json.dumps(
             {"video_id": ns.video_id, "turns": len(lines), "file": str(path)}, indent=1
