@@ -40,7 +40,9 @@ DECLARE
         'text_send',
         -- #3239: obituary partners (hashed API keys) and notices (private submitted text and emails).
         'obituary_partner',
-        'obituary'
+        'obituary',
+        -- #3243: removal requests (the requester's email and reason).
+        'obituary_removal_request'
     ];
     t text;
 BEGIN

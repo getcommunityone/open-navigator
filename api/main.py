@@ -227,6 +227,8 @@ rate_limit_config = RateLimitConfig.from_env(
         "/api/contact/submit": "10/minute burst 3",
         # #3243: family obituary form; a person sends one notice.
         "/api/obituaries/submit": "5/minute burst 2",
+        # #3243: a family's removal request (POST /api/obituaries/{id}/removal-request); the longer submit rule wins there.
+        "/api/obituaries/": "5/minute burst 2",
         # #2297: identity-free action counts; a page sends a handful per visit.
         "/api/conversion-events": "30/minute burst 10",
         # #3242: the free public obituary API and its RSS feed, open to any site.
