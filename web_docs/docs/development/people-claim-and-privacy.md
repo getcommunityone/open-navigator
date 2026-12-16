@@ -99,6 +99,25 @@ button.
 **Decision (cloud worker 2, 2026-12-16):** the button shows on every quote with a comment id, not only Tuscaloosa's.
 Every request is reviewed by hand during the pilot, so a wider door changes nothing on the site by itself.
 
+### Built so far: an approved hide or remove is served (#1064, fourth slice)
+
+`GET /api/data-centers/positions`, which serves the quotes that carry **Is this you?**, looks up the approved `hide`
+and `remove` requests on the quotes it is about to return (`speaker_claims.approved_hide_remove`) and applies them
+(`speaker_claims.apply_speaker_claims`):
+
+- **hide:** the quote stays and its name reads "A resident";
+- **remove:** the quote is left out; the meeting, its recording and the counts stay;
+- a comment with both approved: remove wins. Pending and rejected requests change nothing.
+
+It runs at request time against the runtime `speaker_claim` table, not in a dbt mart, so a change shows on the next
+page load after a moderator approves it, not after the nightly rebuild. A database without the table has no approved
+request. If the lookup fails for any other reason, the quotes are served with no names at all, so a hidden name is never
+shown because of an outage. Tests: `tests/test_speaker_claim_serving_1064.py`, `tests/test_api_data_center_positions.py`.
+
+**Decision (cloud worker 3, 2026-12-16):** applied in the API at serve time rather than in the serving marts (the
+issue's contract said marts). The table is app-owned and runtime-owned in the Neon sync, so dbt doesn't build from it,
+and serving it live meets "within a day" with no rebuild.
+
 ### Built so far: the public Corrections and removals page (#1064, third slice)
 
 `/corrections` (`web_app/src/pages/Corrections.tsx`, linked from every page's footer and listed in the sitemap) tells

@@ -11,23 +11,26 @@ web_docs/docs/development/people-claim-and-privacy.md).
 Verification is manual during the pilot. A claim or a correction needs ``confirms_meeting: true`` and the gist of what
 they said, so a moderator can check it against the recording. Hide and remove need neither: a removal is honoured even
 without full verification when the risk to the person is plausible, and a moderator decides. Every request is stored
-``pending``; nothing changes on the site until it is approved, and serving the approved hide and remove is a later
-slice. ``display_name``, ``gist`` and ``note`` are never logged.
+``pending``; nothing changes on the site until it is approved. An approved hide or remove is applied where a quote is
+served (:func:`approved_hide_remove`, :func:`apply_speaker_claims`), at request time, so it shows as soon as a moderator
+approves it. ``display_name``, ``gist`` and ``note`` are never logged.
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable, Iterable, Sequence
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Literal, TypeVar
 
 from fastapi import APIRouter, Depends, HTTPException, Path
 from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel, Field, field_validator, model_validator
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from api.auth import require_auth
-from api.database import get_db
+from api.database import SessionLocal, get_db
 from api.models import SpeakerClaim, User
 from api.routes.search_postgres import get_db_pool
 
@@ -185,3 +188,75 @@ def delete_comment_claim(speaker_claim_id: int, user: CurrentUser, db: DbSession
         db.delete(claim)
         db.commit()
         logger.info("Speaker claim {} deleted by its user {}", speaker_claim_id, user.user_id)
+
+
+# --- serving an approved hide or remove (#1064) ---------------------------------------------------------------------
+
+#: What a quote shows in place of the speaker's name after an approved hide.
+HIDDEN_NAME = "A resident"
+#: Lookups that fail for a reason other than a missing table: every name is dropped (see apply_speaker_claims).
+LOOKUP_FAILED = None
+
+Q = TypeVar("Q")
+
+
+def _missing_table(err: Exception) -> bool:
+    text = str(err).lower()
+    return "speaker_claim" in text and ("does not exist" in text or "no such table" in text)
+
+
+def approved_hide_remove(
+    comment_ids: Iterable[str | None], session_factory: Callable[[], Session] = SessionLocal
+) -> dict[str, str] | None:
+    """``{public_comment_id: "hide" | "remove"}`` for the approved hide and remove requests on these ids.
+
+    When one comment has both, remove wins. A database without the ``speaker_claim`` table has no approved request, so
+    it answers ``{}``. Any other failure answers ``None``: the caller then shows no names at all, so a hidden name is
+    never shown because the lookup failed."""
+    ids = sorted({i.strip() for i in comment_ids if i and i.strip()})
+    if not ids:
+        return {}
+    with tracer.start_as_current_span("speaker_claims.approved_hide_remove") as span:
+        span.set_attribute("speaker_claims.ids", len(ids))
+        try:
+            with session_factory() as db:
+                rows = (
+                    db.query(SpeakerClaim.public_comment_id, SpeakerClaim.requested_action)
+                    .filter(
+                        SpeakerClaim.public_comment_id.in_(ids),
+                        SpeakerClaim.status == "approved",
+                        SpeakerClaim.requested_action.in_(("hide", "remove")),
+                    )
+                    .all()
+                )
+        except SQLAlchemyError as err:
+            if _missing_table(err):
+                return {}
+            span.record_exception(err)
+            logger.error("speaker_claim lookup failed; serving quotes without names: {}", type(err).__name__)
+            return LOOKUP_FAILED
+        actions: dict[str, str] = {}
+        for cid, action in rows:
+            if actions.get(cid) != "remove":
+                actions[cid] = action
+        span.set_attribute("speaker_claims.applied", len(actions))
+        return actions
+
+
+def apply_speaker_claims(quotes: Sequence[Q], actions: dict[str, str] | None) -> list[Q]:
+    """Drop removed quotes and show :data:`HIDDEN_NAME` on hidden ones (pydantic models with ``public_comment_id`` and
+    ``speaker_display_name``). ``actions=None`` (the lookup failed) keeps the quotes and drops every name."""
+    out: list[Q] = []
+    for q in quotes:
+        cid = str(getattr(q, "public_comment_id", "") or "").strip()
+        if actions is None:
+            out.append(q.model_copy(update={"speaker_display_name": None}))  # type: ignore[attr-defined]
+            continue
+        action = actions.get(cid)
+        if action == "remove":
+            continue
+        if action == "hide":
+            q = q.model_copy(update={"speaker_display_name": HIDDEN_NAME})  # type: ignore[attr-defined]
+        out.append(q)
+    return out
+
