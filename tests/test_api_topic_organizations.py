@@ -230,6 +230,7 @@ def test_live_counts_match_mart(monkeypatch, topic: str, state: str) -> None:
 
 
 def test_items_carry_a_valid_ein_and_no_slug(monkeypatch) -> None:
+    monkeypatch.setattr(mod, "_NO_EIN_COLUMN", False)
     conn = _Conn(
         counts=[_count("named_in_meeting", 3)],
         items=[_item(ein="630123456"), _item(master_org_id="o2", ein="12-345"), _item(master_org_id="o3", ein=None)],
@@ -254,9 +255,14 @@ class _ConnNoEin(_Conn):
 
 
 def test_older_serving_copy_without_ein_still_serves(monkeypatch) -> None:
+    monkeypatch.setattr(mod, "_NO_EIN_COLUMN", False)
     conn = _ConnNoEin(counts=[_count("named_in_meeting", 1)], items=[_item()])
     r = _get(monkeypatch, conn, "/api/topics/guns/organizations", {"state": "AL"})
     assert r.status_code == 200
     (item,) = r.json()["items"]
     assert item["org_name"] == "Alabama Gun Owners Association" and item["ein"] is None
     assert any(s is mod._ITEMS_SQL_NO_EIN for s, _ in conn.calls)
+    # the next request goes straight to the query without ein
+    again = _ConnNoEin(counts=[_count("named_in_meeting", 1)], items=[_item()])
+    _get(monkeypatch, again, "/api/topics/guns/organizations", {"state": "AL"})
+    assert not any(s is mod._ITEMS_SQL for s, _ in again.calls)

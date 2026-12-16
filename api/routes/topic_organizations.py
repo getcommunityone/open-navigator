@@ -204,13 +204,21 @@ def _ein(row: Any) -> str | None:
     return text if _EIN_RE.match(text) else None
 
 
+#: Set after the first miss on a copy without ``ein``, so later requests skip the failing query (reset on restart, which
+#: is when a re-synced copy is picked up anyway).
+_NO_EIN_COLUMN = False
+
+
 async def fetch_items(conn: Any, key: str, state_code: str | None, city_name: str | None, limit: int) -> list[Any]:
     """The served rows, with ``ein`` when the serving table has it (#2364)."""
-    try:
-        return list(await conn.fetch(_ITEMS_SQL, key, state_code, city_name, limit))
-    except asyncpg.exceptions.UndefinedColumnError:
-        logger.info("topic_organization_serving has no ein column yet; serving organizations without it")
-        return list(await conn.fetch(_ITEMS_SQL_NO_EIN, key, state_code, city_name, limit))
+    global _NO_EIN_COLUMN
+    if not _NO_EIN_COLUMN:
+        try:
+            return list(await conn.fetch(_ITEMS_SQL, key, state_code, city_name, limit))
+        except asyncpg.exceptions.UndefinedColumnError:
+            _NO_EIN_COLUMN = True
+            logger.info("topic_organization_serving has no ein column yet; serving organizations without it")
+    return list(await conn.fetch(_ITEMS_SQL_NO_EIN, key, state_code, city_name, limit))
 
 
 @router.get("/{topic}/organizations", response_model=TopicOrganizations)
