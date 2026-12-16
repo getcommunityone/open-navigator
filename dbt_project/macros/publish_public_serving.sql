@@ -244,6 +244,7 @@
     'student_event_video':
         "_s.video_id in (select video_id from gold.topic_transcript_link where state_code in {{states}})",
     'recorded_meeting_year':               "_s.state_code in {{states}}",
+    'jurisdiction_contact':                "_s.state_code in {{states}}",
     'legislative_item':                    "_s.state_code in {{states}}",
     'local_legislation':                   "_s.state_code in {{states}}",
     'meeting_body_type':                   "_s.state_code in {{states}}",
@@ -307,7 +308,7 @@
     'event_uncontested_item',
     'event_place_geocoded', 'event_financial_item', 'event_bill', 'event_topic',
     'contact_official', 'person_government', 'jurisdictions', 'civic_jurisdiction',
-    'jurisdiction_county_crosswalk',
+    'jurisdiction_county_crosswalk', 'jurisdiction_contact',
     'jurisdiction_document', 'jurisdiction_finance', 'jurisdiction_finance_category',
     'jurisdiction_meeting_source', 'jurisdiction_meeting_source_history',
     'federal_award', 'jurisdiction_federal_funding', 'cdbg_allocation', 'cdbg_activity_summary',

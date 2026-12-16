@@ -1,0 +1,64 @@
+version: 2
+
+# #2481: a place's general office (city hall) phone and email. Built into gold, published to public
+# (publish_public_serving's served list), read by GET /api/officials/contacts as `office_contact`.
+
+models:
+  - name: jurisdiction_contact
+    description: >
+      public.jurisdiction_contact - one row per jurisdiction (PK jurisdiction_id): the place's general office
+      (city hall) phone and email, copied from the state municipal leagues' city directories
+      (bronze_jurisdictions_municipalities_league). A place with neither a phone nor an email has no row. A league
+      row is matched to a municipality or township by census_geoid, else by exact normalized name within the state;
+      a name that matches two places in a state, or a place that two league rows resolve to, gets no row. The
+      general office is a public body's published contact, not a person's.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+      tags: ['marts', 'jurisdictions', 'contact', 'serving', 'api']
+    constraints:
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "phone is not null or email is not null"
+    columns:
+      - name: jurisdiction_id
+        description: "Primary key and foreign key to jurisdictions.jurisdiction_id."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: primary_key
+        tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: state_code
+        description: "2-letter state code."
+        data_type: text
+      - name: state
+        description: "Full state name."
+        data_type: text
+      - name: phone
+        description: "General office phone as the league lists it, trimmed. Null when only an email is listed."
+        data_type: text
+      - name: email
+        description: "General office email as the league lists it, lower-cased. Null when only a phone is listed."
+        data_type: text
+      - name: source_url
+        description: "The league page the phone and email were copied from (record page, else league profile, else league site)."
+        data_type: text
+      - name: source_name
+        description: "Name of the state municipal league that published the contact."
+        data_type: text
+      - name: as_of
+        description: "Date the league page was read (league_state_extracted_at, else the bronze load date)."
+        data_type: date
