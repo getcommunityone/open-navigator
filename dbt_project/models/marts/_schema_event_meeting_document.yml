@@ -22,8 +22,8 @@ models:
       canonical body key. event_meeting_id is NULL for orphan documents and for
       meetings whose agenda/minutes is not yet published. Sources: the SuiteOne
       municipal-calendar crawl (source='suiteone') and the nationwide
-      jurisdiction homepage crawl's day-dated agenda/minutes PDFs for counties and municipalities in every state
-      (source='scraped_meetings', #392), and Granicus / Legistar meetings
+      jurisdiction homepage crawl's day-dated agenda/minutes PDFs for counties, municipalities,
+      and school districts in every state (source='scraped_meetings', #392, #400), and Granicus / Legistar meetings
       (source='legistar' | 'granicus', #536) whose content is the agenda / minutes
       text the platform serves.
     config:
@@ -209,10 +209,13 @@ unit_tests:
           - {event_meeting_document_id: sd-colliding-city-geoid, jurisdiction_id: colliding_isd_0177256, jurisdiction_type: school_district, census_geoid: '0177256', url_sha256: sd1, state_code: AL, document_type: agenda, document_url: 'https://example.invalid/sd1.pdf', doc_date: '2026-04-01', meeting_title: Finance Committee Agenda, body_key: finance, source: scraped_meetings}
           - {event_meeting_document_id: city-same-geoid, jurisdiction_id: tuscaloosa_0177256, jurisdiction_type: municipality, census_geoid: '0177256', url_sha256: c1, state_code: AL, document_type: agenda, document_url: 'https://example.invalid/c1.pdf', doc_date: '2026-04-01', meeting_title: Finance Committee Agenda, body_key: finance, source: scraped_meetings}
           - {event_meeting_document_id: sd-own-meeting, jurisdiction_id: colliding_isd_0177256, jurisdiction_type: school_district, census_geoid: '0177256', url_sha256: sd2, state_code: AL, document_type: agenda, document_url: 'https://example.invalid/sd2.pdf', doc_date: '2026-04-02', meeting_title: Finance Committee Agenda, body_key: finance, source: scraped_meetings}
+          - {event_meeting_document_id: sd-untyped-isd-meeting, jurisdiction_id: colliding_isd_0177256, jurisdiction_type: school_district, census_geoid: '0177256', url_sha256: sd3, state_code: AL, document_type: agenda, document_url: 'https://example.invalid/sd3.pdf', doc_date: '2026-04-03', meeting_title: Finance Committee Agenda, body_key: finance, source: scraped_meetings}
+          - {event_meeting_document_id: city-vs-untyped-isd-meeting, jurisdiction_id: tuscaloosa_0177256, jurisdiction_type: municipality, census_geoid: '0177256', url_sha256: c2, state_code: AL, document_type: agenda, document_url: 'https://example.invalid/c2.pdf', doc_date: '2026-04-03', meeting_title: Finance Committee Agenda, body_key: finance, source: scraped_meetings}
       - input: ref('event_meeting')
         rows:
           - {event_meeting_id: 10, jurisdiction: tuscaloosa_0177256, jurisdiction_name: Tuscaloosa, jurisdiction_type: municipality, state_code: AL, meeting_date: '2026-04-01', body_name: Finance Committee}
           - {event_meeting_id: 11, jurisdiction: colliding_isd_0177256, jurisdiction_name: Colliding ISD, jurisdiction_type: school_district, state_code: AL, meeting_date: '2026-04-02', body_name: Finance Committee}
+          - {event_meeting_id: 12, jurisdiction: colliding_isd_0177256, jurisdiction_name: Colliding ISD, jurisdiction_type: null, state_code: AL, meeting_date: '2026-04-03', body_name: Finance Committee}
       - input: source('bronze', 'bronze_meeting_document_text')
         rows: []
       - input: source('bronze', 'bronze_suiteone_document_snapshot_20261206')
@@ -222,3 +225,5 @@ unit_tests:
         - {event_meeting_document_id: sd-colliding-city-geoid, jurisdiction_type: school_district, event_meeting_id: null}
         - {event_meeting_document_id: city-same-geoid, jurisdiction_type: municipality, event_meeting_id: 10}
         - {event_meeting_document_id: sd-own-meeting, jurisdiction_type: school_district, event_meeting_id: 11}
+        - {event_meeting_document_id: sd-untyped-isd-meeting, jurisdiction_type: school_district, event_meeting_id: 12}
+        - {event_meeting_document_id: city-vs-untyped-isd-meeting, jurisdiction_type: municipality, event_meeting_id: null}

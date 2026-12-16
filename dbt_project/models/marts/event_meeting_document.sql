@@ -40,8 +40,8 @@ SOURCES (UNION ALL, disjoint by construction):
   - staging.stg_suiteone_meeting_documents — the SuiteOne municipal-calendar
     crawl (source = 'suiteone'; dates from the portal listing).
   - staging.stg_scraped_meeting_documents — agenda/minutes PDFs from the
-    nationwide jurisdiction homepage crawl, counties and municipalities in every state,
-    day-dated only (source = 'scraped_meetings'; #392).
+    nationwide jurisdiction homepage crawl, counties, municipalities, and
+    school districts in every state, day-dated only (source = 'scraped_meetings'; #392, #400).
   - staging.stg_platform_meeting_documents — agenda/minutes of meetings read from
     Granicus portals and the Legistar Web API (source = 'legistar' | 'granicus';
     #536). Their content is the agenda/minutes text the platform serves through its
@@ -110,8 +110,6 @@ with docs as (
             lower(regexp_replace(jurisdiction_id, '_[^_]*$', '')),
             '[^a-z0-9]+', ' ', 'g'
         )                                                   as juris_name_norm,
-        -- County documents link by geoid only; see the name-fallback guard in `joined`.
-        (jurisdiction_type = 'county')                      as is_county_doc,
         source,
         created_at,
         platform_content
@@ -184,9 +182,9 @@ meetings as (
             case
                 when lower(coalesce(jurisdiction_type, '')) = 'school_district' then 'school_district'
                 when lower(coalesce(jurisdiction_type, '')) = 'county' then 'county'
-                when lower(coalesce(jurisdiction_type, '')) in ('city', 'municipality', 'town', 'township') then 'municipality'
+                when lower(coalesce(jurisdiction_type, '')) in ('city', 'municipality', 'town', 'township', 'village', 'borough') then 'municipality'
                 when lower(coalesce(jurisdiction_name, '') || ' ' || coalesce(body_name, ''))
-                     ~ '(school\s+(board|district)|board\s+of\s+education|\bisd\b|\busd\b)' then 'school_district'
+                     ~ '(school\s+(board|district)|board\s+of\s+education|\yisd\y|\yusd\y)' then 'school_district'
                 when substring(jurisdiction from '(\d{5,7})') ~ '^\d{5}$' then 'county'
                 else null
             end                                             as meeting_jtype,
@@ -227,11 +225,9 @@ meetings as (
 -- The name fallback is guarded two ways (#392 review):
 --   * m.geoid is null — a meeting that carries a geoid is matched on it alone;
 --     the name must not override a geoid that says a different government.
---   * not d.is_county_doc — canonical county ids drop "County"
+--   * d.jurisdiction_type = 'municipality' — canonical county ids drop "County"
 --     ('tuscaloosa_01125'), so a county doc's name slug equals the same-named
---     city's normalized name ('tuscaloosa'). A geoid-less county meeting
---     normalizes to 'tuscaloosa county' and never matched that slug anyway, so
---     a county doc's name match could only ever be a city: county documents
+--     city's normalized name ('tuscaloosa'). County and school-district documents
 --     link by geoid only. Test: assert_county_meeting_document_not_linked_to_city.
 joined as (
 
