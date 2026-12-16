@@ -2046,6 +2046,19 @@ more than 8,000 community reports by later in the year.
   shown as "Near ...".
 - **License / use:** ODbL. Credit as: "© OpenStreetMap contributors".
 
+### OpenStreetMap data center building outlines
+
+**Organization:** OpenStreetMap Foundation and contributors
+**What they do:** Volunteers map building outlines, including buildings tagged `building=data_center` or
+`telecom=data_center`.
+
+- **Service:** the Overpass API, https://overpass-api.de/ (usage policy: https://dev.overpass-api.de/overpass-doc/en/preface/commons.html)
+- **How we use it:** one query per run for the United States (`python -m ingestion.osm.data_center_footprints`,
+  [#2642](https://github.com/getcommunityone/open-navigator/issues/2642)), identified as open-navigator, never retried
+  in a loop. Outlines land in `bronze.bronze_osm_data_center_footprint`. A multipolygon whose rings need joining
+  from open pieces is skipped, never guessed. Matching outlines to data center sites is a later step.
+- **License / use:** ODbL. Credit as: "© OpenStreetMap contributors" wherever an outline shows.
+
 ### USA Structures (FEMA and Oak Ridge National Laboratory)
 
 **Organization:** Oak Ridge National Laboratory (ORNL) and FEMA's Geospatial Response Office, published by Esri's
