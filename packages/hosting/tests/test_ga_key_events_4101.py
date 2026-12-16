@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -71,7 +72,9 @@ def test_reads_the_sites_own_list() -> None:
 
 
 def test_the_sites_list_fits_googles_limit() -> None:
-    assert len(ke.site_key_events(SOURCE)) <= ke.MAX_KEY_EVENTS
+    """GA's own `purchase` takes one of the 30 places."""
+    held = {*ke.site_key_events(SOURCE), *ke.GOOGLE_EVENTS}
+    assert len(held) <= ke.MAX_KEY_EVENTS
 
 
 def test_every_key_event_is_in_the_docs() -> None:
@@ -130,3 +133,16 @@ def test_deploy_runs_it_after_the_push_and_never_fails_on_it() -> None:
     assert sh.index('git push "$PUSH_URL"') < sh.index("hosting.analytics.key_events")
     step = sh.split("hosting.analytics.key_events")[1].split("fi\n")[0]
     assert "||" in step
+
+
+def test_gcloud_skips_its_google_server_check(monkeypatch: pytest.MonkeyPatch) -> None:
+    """#4119: that check waits on a name that doesn't exist off a Google server."""
+    seen: dict[str, Any] = {}
+
+    def run(cmd: list[str], **kw: Any) -> Any:
+        seen.update(kw)
+        return subprocess.CompletedProcess(cmd, 0, stdout="token\n", stderr="")
+
+    monkeypatch.setattr(ke.subprocess, "run", run)
+    assert ke._token("sa@example.iam.gserviceaccount.com") == "token"
+    assert seen["env"]["CLOUDSDK_CORE_CHECK_GCE_METADATA"] == "false"

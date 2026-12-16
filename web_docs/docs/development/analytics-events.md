@@ -66,8 +66,8 @@ The meeting actions fire now: Add to calendar and Send to someone on every upcom
 Contact your officials fires `call_representative`, `email_representative` and `share_representative` (#2360). Shelters come with the rest of #2305, health centers with #2306, and conferences with their list.
 Funnel step 3 is `select_content` with `content_type=action_open` and `item_id` = the action family (`meeting`, `representative`).
 
-The kind is picked by `meetingConversion(kind, isShelter)` in `analytics.ts`. In all, 28 key events (the 27 actions, `subscribe` among them, and `donation_completed`), under GA4's limit
-of 30 per property; a new kind of meeting adds two.
+The kind is picked by `meetingConversion(kind, isShelter)` in `analytics.ts`. In all, 29 key events (the 28 actions, `subscribe` among them, and `donation_completed`). With GA's own `purchase`,
+that is GA4's limit of 30 per property, so there is no room for a new kind of meeting, which would add two.
 
 ### Engagement (not conversions)
 
@@ -109,9 +109,14 @@ gcloud iam service-accounts add-iam-policy-binding $SA --project $P \
 Then in GA, go to **Admin → Property access management**, add the service account's email with the **Editor** role, and set
 `GA_ADMIN_SERVICE_ACCOUNT` to that email in `.env`.
 
-**Google allows 30 key events per property, and the site's list has 28.** The sync adds nothing when the result would pass
-30, and a test fails when the site's list does. So a new action should reuse a name and say what it was in `content_type`,
-as `subscribe` and `send_text` do. Reports can still split it by `content_type`.
+If GA answers "This email doesn't match a Google Account", it is refusing a new service account. On December 16, 2026 it refused
+`ga-key-events` and accepted one created in April, `communityone-api`, which the sync uses now. For an older account, skip the
+`create` line and run the last command with its email.
+
+**Google allows 30 key events per property, and the list is full** (December 16, 2026): the site has 29, and GA's own
+`purchase` takes one. The sync adds nothing when the result would pass 30, and a test fails when the site's list would. So a
+new action must reuse a name and say what it was in `content_type`, as `subscribe` and `send_text` do, or an existing name has
+to go first. Reports can still split a shared name by `content_type`.
 
 ## Adding an event
 

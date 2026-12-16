@@ -29,6 +29,8 @@ SCOPE = "https://www.googleapis.com/auth/analytics.edit"
 MEASUREMENT_ID = "G-5EQV815915"
 #: GA4's limit for a standard property.
 MAX_KEY_EVENTS = 30
+#: Key events GA adds itself. They count toward the limit.
+GOOGLE_EVENTS = ("purchase",)
 EVENTS_FILE = (
     Path(__file__).resolve().parents[5] / "web_app" / "src" / "lib" / "analytics.ts"
 )
@@ -88,9 +90,11 @@ def _token(service_account: str) -> str:
         f"--impersonate-service-account={service_account}",
         f"--scopes={SCOPE}",
     ]
+    # Off a Google server, gcloud's check for one can wait minutes on a name that doesn't exist (#4119).
+    env = {**os.environ, "CLOUDSDK_CORE_CHECK_GCE_METADATA": "false"}
     try:
         done = subprocess.run(
-            cmd, capture_output=True, text=True, timeout=60, check=False
+            cmd, capture_output=True, text=True, timeout=60, check=False, env=env
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise SyncError(f"gcloud could not be run ({type(exc).__name__})") from exc
