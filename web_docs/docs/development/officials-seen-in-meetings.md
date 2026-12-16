@@ -47,6 +47,6 @@ So nothing here can make a private resident an official. Staff lists are skipped
 
 - The loader that runs the extractor over minutes files and transcripts and writes the bronze table. This needs the
   warehouse.
-- The `body_member_seen` mart in dbt, and `last_seen` on `contact_official` or `body_membership` ("seen at the <date>
+- The `body_member_seen` mart in dbt, and `last_seen` on `contact_official` or `body_membership` ("seen at the [date]
   meeting").
 - A hand check on a sample of real minutes before the mart serves anything.
