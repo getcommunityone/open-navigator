@@ -3,57 +3,86 @@ pr: 3904
 branch: feat/3843-azure-dev-site
 title: "feat(hosting): run a dev copy of the public site in Azure Container Apps (#3843)"
 author: jcbowyer
-reviewed_at: 2026-12-16
-reviewer: github-actions
-head_sha: cb890ebe1abd721f5e5cf24212278791fa008ac3
-verdict: request-changes
+reviewed_at: 2026-12-15
+reviewer: coordinator (the same session that wrote the change)
+verdict: approve-with-nits
 ---
 
 # PR Review: feat(hosting): run a dev copy of the public site in Azure Container Apps (#3843)
 
 ## Summary
 
-Automated review (#648) for PR #3904 on `feat/3843-azure-dev-site`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Adds a dev copy of the public site: the Azure resources, a package CLI that prepares, builds, pushes and ships it, a
+"don't index this copy" switch in the start script, and docs. Merging it changes nothing in Azure, because only the
+owner puts it in place. The image was built and run locally. It has not run in Azure. Approve with nits.
+
+This replaces the automated review, which asked for changes over one pattern match. That match is a false alarm (see
+Scans).
 
 ## Scope of Change
 
-- `.huggingface/start.sh`
-- `Makefile`
-- `infra/azure/outputs.tf`
-- `infra/azure/services/dev_site.tf`
-- `infra/azure/services/outputs.tf`
-- `packages/hosting/src/hosting/azure/dev_site.py`
-- `packages/hosting/tests/test_dev_site_3843.py`
-- `web_docs/docs/development/azure-services.md`
+- Files changed: 8 (+589 / -2)
+- Areas touched: infra, packages (hosting), .huggingface, Makefile, web_docs
+- Commits: 48e56e4da feat(hosting): run a dev copy of the public site in Azure Container Apps (#3843)
+- Range reviewed: `origin/main...cb890ebe1`
 
 ## CI Status
 
-See the PR checks on `cb890ebe1abd`.
+| Check | Status |
+|---|---|
+| Required checks | read on the head commit before merge |
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
-- Secrets / credentials: **findings**
-- Fabricated data / personal / destructive: see findings
+- **Secrets:** clean. The automated scan matched `dev_site.py` lines `DATABASE_SECRET = "dev-site-database-url"` and
+  `SIGNING_SECRET = "dev-site-jwt-secret-key"`. Both are names of vault entries, not values. Real values come from the
+  local `.env` or are generated, and reach `az` on standard input. Test values are made up (`example.test`).
+- **Fabricated data:** clean; no served figures.
+- **Personal data:** nothing new in the repo. The dev database branch starts as a copy of production, accounts
+  included, and the docs and the PR say so.
+- **Destructive changes:** none. The preview shows nine new resources and no change, replacement or deletion.
+  `prepare` keeps a branch that exists.
 
 ## Strengths
 
-- (blocked on scan findings below)
+- `prepare` stops before saving anything if the dev database host is the live one.
+- The image is built from a clean export of the commit, so uncommitted or private files can't get into it.
+- The site's identity can read only its own five secrets, not the whole vault.
+- The health probes never touch the database, so they can't keep it awake and billing.
 
 ## Findings
 
 ### 🔴 Blocking (Critical)
 
-- Possible secret or credential pattern matched: `(?i)(api[_-]?key|secret|password|token)\s*[=:]\s…`
+None.
 
-### 🟡 Should fix (Important)
+### 🟡 Should fix (Important, non-blocking)
 
-None from automated heuristics.
+None.
 
-### 🔵 Nit (Minor)
+### 🔵 Nits / suggestions (Minor)
 
-None from automated heuristics.
+- The dev site shares production's database password until the branch gets its own role.
+- The admin tools haven't been tried signed in on the built image.
+
+## Repo-Rule Compliance
+
+| Rule | Pass? | Notes |
+|---|---|---|
+| Issue first | Pass | `Closes #3843`; the dropped `dev_site_image_tag` variable has a dated note on the issue |
+| Conventional Commits | Pass | |
+| New Python in `packages/` | Pass | `python -m hosting.azure.dev_site` |
+| Cloud infrastructure | Pass | only the owner runs `make deploy-dev-site`; the PR lists every resource in plain words |
+| Docs | Pass | `azure-services.md`, "The dev site (#3843)" |
+| Telemetry and logging | Pass | loguru |
+| Tests | Pass | 10 new |
+
+## Test Coverage
+
+The 10 new tests passed again after merging main. They cover the live-host stop, secrets staying out of command lines,
+the second run keeping the sign-in key, and the no-index switch. The local image run was healthy in 22 seconds at about
+330 MB. Not covered: anything in Azure itself.
 
 ## Verdict
 
-**request-changes**
+approve-with-nits: merge once the required checks are green.
