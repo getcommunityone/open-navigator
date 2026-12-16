@@ -238,7 +238,7 @@ def test_discover_one_state_stamps_entity_and_catalog_load_uses_per_row_type(
                 {
                     "channel_id": f"UC_{name[:4]}",
                     "channel_url": f"https://www.youtube.com/channel/UC_{name[:4]}",
-                    "channel_title": name,
+                    "channel_title": f"City of {name}, AL" if kw["city_name"] else f"{name}, AL",
                     "discovery_method": "youtube_api",
                 }
             ]
@@ -328,7 +328,7 @@ def test_discover_one_state_municipalities_only_forwards_default_jurisdiction_ty
             return None
 
         async def discover_channels(self, **_kw: Any) -> list[dict[str, Any]]:
-            return [{"channel_id": "UCmuni000000000000000002", "channel_url": "https://www.youtube.com/channel/UCmuni000000000000000002", "channel_title": "City of Tuscaloosa", "discovery_method": "homepage_link"}]
+            return [{"channel_id": "UCmuni000000000000000002", "channel_url": "https://www.youtube.com/channel/UCmuni000000000000000002", "channel_title": "City of Tuscaloosa, AL", "discovery_method": "homepage_link"}]
 
     class FakeProgressConn:
         def close(self) -> None:
