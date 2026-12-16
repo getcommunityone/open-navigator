@@ -81,6 +81,47 @@ def test_a_description_with_the_towns_website_or_state_is_enough_with_the_name()
     assert _pick("City of Shiloh", "Shiloh", site="https://shiloh.gov", channel_description="see notshiloh.gov") == {}
 
 
+@pytest.mark.parametrize(
+    ("state", "about"),
+    [
+        ("OR", "Join us or watch"),
+        ("IN", "Meetings in the city"),
+        ("ME", "let me know"),
+        ("OK", "ok great"),
+        ("HI", "hi everyone"),
+        ("KS", "Shiloh, Arkansas"),
+        ("VA", "Shiloh, West Virginia"),
+    ],
+)
+def test_an_ordinary_word_is_not_a_state(state: str, about: str) -> None:
+    channel = {"channel_title": "City of Shiloh", "channel_url": "u", "channel_description": about}
+    kwargs = {"jurisdiction_name": "Shiloh", "jurisdiction_type": "municipality", "website_url": ""}
+    assert mod.choose_searched_channel([channel], state_code=state, **kwargs) == {}
+
+
+@pytest.mark.parametrize(
+    "title", ["Pike County Sheriff's Office GA", "Pike County Schools, GA", "Pike County Library, Georgia"]
+)
+def test_another_body_with_the_countys_name_is_refused(title: str) -> None:
+    assert _pick(title, "Pike County", jtype="county") == {}
+
+
+@pytest.mark.parametrize(
+    ("title", "place", "jtype"),
+    [
+        ("Rome GA City Government", "Rome", "municipality"),
+        ("Sky Valley Georgia City", "Sky Valley", "municipality"),
+        ("Athens-Clarke County Unified Government, GA", "Athens-Clarke County", "county"),
+    ],
+)
+def test_the_place_its_state_and_government_words_are_enough(title: str, place: str, jtype: str) -> None:
+    assert _pick(title, place, jtype=jtype)["channel_id"] == "UC1"
+
+
+def test_the_place_and_state_alone_are_not_enough() -> None:
+    assert _pick("Rome Georgia", "Rome") == {}
+
+
 def test_a_name_written_without_spaces_is_read() -> None:
     assert _pick("CityOfStatham", "Statham", channel_description="Statham, GA")
     assert _pick("EffinghamCountyGA", "Effingham County", jtype="county", channel_description="Georgia")

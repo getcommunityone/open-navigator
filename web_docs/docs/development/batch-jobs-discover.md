@@ -64,6 +64,10 @@ order and keeps the first that passes:
 3. Its title or handle must name this place as a government ("City of Sky Valley", "CityOfStatham"), and the title, handle
    or description must name the state or give the place's website. The whole name must match, so "City of Richmond" is not
    Richmond Hill. The full pattern-match gate is enough too.
+4. A school district, sheriff, library, church or newsroom with the place's name is refused: it isn't the governing body.
+
+A two-letter state code counts only after a comma, in brackets, or in capitals in the title, so "in", "or" and "me" are
+not read as Indiana, Oregon and Maine.
 
 Refused hits are written with their reason to the `rejected_candidates` column of the state's CSV and are never loaded. A
 real channel with a vague title can be refused, so that column is where to look for missed ones. It is a check on new

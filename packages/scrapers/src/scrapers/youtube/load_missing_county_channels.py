@@ -403,10 +403,7 @@ def _searched_channel_rejection(
         title_names_jurisdiction,
         title_names_other_government,
     )
-    from scrapers.youtube.pattern_match_gate import (
-        passes_pattern_match_gate,
-        references_state,
-    )
+    from scrapers.youtube.pattern_match_gate import passes_pattern_match_gate
 
     method = str(channel.get("discovery_method") or "")
     if any(own in method for own in _OWN_SITE_METHODS):
@@ -424,6 +421,9 @@ def _searched_channel_rejection(
     )
     if other_gov:
         return ("rejected_other_government", other_gov)
+
+    if _OTHER_BODY_RE.search(title):
+        return ("rejected_search_gate", "names_another_body")
 
     links_back = channel.get("back_links_to_jurisdiction_website")
     if passes_pattern_match_gate(
@@ -450,12 +450,14 @@ def _searched_channel_rejection(
         and title_names_jurisdiction(
             named_text, jurisdiction_name=jurisdiction_name, jurisdiction_type=jurisdiction_type
         )
-    ) or _run_together_name(title, handle_text(url), jurisdiction_name, jurisdiction_type)
+    ) or _run_together_name(title, handle_text(url), jurisdiction_name, jurisdiction_type) or _only_names_government(
+        title, jurisdiction_name, state_code
+    )
     if own_website and (names_government or whole_name):
         return None
     if not names_government:
         return ("rejected_search_gate", "title_does_not_name_this_government")
-    if references_state(f"{named_text} {description}", state_code):
+    if _names_state(title, description, state_code):
         return None
     return ("rejected_search_gate", "nothing_ties_it_to_the_state_or_website")
 
@@ -463,6 +465,55 @@ def _searched_channel_rejection(
 def _plain_words(text: str) -> str:
     """Lower-case words with single spaces, for whole-name matches: ``"St. Mary's"`` -> ``" st mary s "``."""
     return f" {' '.join(re.findall(r'[a-z0-9]+', (text or '').lower()))} "
+
+
+# A school district, sheriff, church or newsroom carries the place's name but isn't its governing body.
+_OTHER_BODY_RE = re.compile(
+    r"\b(?:schools?|isd|sheriff\w*|police|fire|library|libraries|church|ministries|chamber|museum|tourism|visitors?|"
+    r"humane|animal|extension|4-h|democrats?|democratic|republicans?|party|realty|real estate|news|radio|hospital|"
+    r"university|college)\b",
+    re.IGNORECASE,
+)
+_GOVERNMENT_WORDS = frozenset(
+    ["city", "town", "village", "borough", "county", "parish", "government", "govt", "gov", "council", "commission", "commissioners", "board", "meeting", "meetings", "unified", "consolidated", "metro"]
+)
+_FILLER_WORDS = frozenset(["of", "the", "official", "channel", "tv", "live", "video", "videos", "and"])
+
+
+def _state_name(state_code: str) -> str:
+    from scrapers.discovery.channel_government_mismatch import STATE_NAMES
+
+    return STATE_NAMES.get((state_code or "").strip().upper(), "")
+
+
+def _names_state(title: str, description: str, state_code: str) -> bool:
+    """True when the text names the state, without taking "in", "or", "me" or "ok" for a state code.
+
+    The full name counts anywhere. The two-letter code counts after a comma, in brackets, or in capitals in a title
+    that isn't all capitals.
+    """
+    code, full = (state_code or "").strip().upper(), _state_name(state_code)
+    text = f"{title} . {description}"
+    if full and re.search(rf"(?<![a-z])(?<!west ){re.escape(full)}(?![a-z])", text.lower()):
+        return True
+    if not re.fullmatch(r"[A-Z]{2}", code):
+        return False
+    if re.search(rf"(?:,\s*|\(){code}\b", text):
+        return True
+    return not title.isupper() and re.search(rf"(?:\b|(?<=[a-z])){code}\b", title) is not None
+
+
+def _only_names_government(title: str, jurisdiction_name: str, state_code: str) -> bool:
+    """True for a title that is the place, its state and government words only: ``Rome GA City Government``."""
+    words, name = _plain_words(title), _plain_words(jurisdiction_name)
+    if name not in words:
+        return False
+    left = words.replace(name, " ", 1)
+    full = _state_name(state_code)
+    if full:
+        left = left.replace(f" {full} ", " ")
+    rest = set(left.split()) - {(state_code or "").lower()}
+    return bool((rest | set(name.split())) & _GOVERNMENT_WORDS) and rest <= _GOVERNMENT_WORDS | _FILLER_WORDS
 
 
 def _run_together_name(title: str, handle: str, jurisdiction_name: str, jurisdiction_type: str) -> bool:
