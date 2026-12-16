@@ -22,7 +22,7 @@ MEETING_LANGUAGE = "en"             # US local meetings; a guess from a silent o
 FETCH_TIMEOUT_SECONDS = 3600        # one long meeting; a hung stream stops here
 # whisperx 3.8 needs numpy>=2.1 and ctranslate2>=4.5. A numpy<2 pin made pip fall back to ctranslate2 4.4.0, which
 # Debian trixie (Modal's base) refuses to load ("cannot enable executable stack"); whisperx pins torch itself.
-WHISPERX_PACKAGES = ["whisperx>=3.8,<4", "ctranslate2>=4.6,<5", "requests", "loguru"]
+WHISPERX_PACKAGES = ["whisperx>=3.8,<4", "ctranslate2>=4.6,<5", "requests", "loguru>=0.7"]
 # Identify both requests and ffmpeg with the shared project header.
 FETCH_HEADERS = {"User-Agent": USER_AGENT}
 

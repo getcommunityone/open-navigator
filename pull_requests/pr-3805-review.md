@@ -23,6 +23,8 @@ Seven fetchers replace browser strings with the shared project identity. The cha
 
 Backend Tests caught a stale assertion on 6664483. The proxy test expected no HTTP client even though the fetcher now supplies a session to set its identity. The updated test verifies the session type, shared User-Agent and unchanged proxy object together. The expanded offline run passed all 125 tests. The transcript module passed again after import sorting. The four scans remain clean. Fresh CI must pass before merge.
 
+The GPU requirements check caught an unversioned loguru dependency. Both runtime definitions now match the existing loguru>=0.7 requirement. The 129 offline tests, including all four requirements checks, pass. No GPU job was started.
+
 ## CI Status at initial review
 | Check | Status |
 |---|---|
