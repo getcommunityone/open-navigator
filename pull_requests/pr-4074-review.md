@@ -5,7 +5,7 @@ title: "feat(mcp): review queue for the replies cities send readers, and publish
 author: jcbowyer
 reviewed_at: 2026-12-16
 reviewer: github-actions
-head_sha: 41661d4d82c0c1e2cb25889fb9010a0ab00dfdbe
+head_sha: 434fb5f0311d63e5c138c50b4804813df627776c
 verdict: approve-with-nits
 ---
 
@@ -42,6 +42,7 @@ Automated review (#648) for PR #4074 on `feat/4060-city-reply-queue`. Heuristic 
 - `dbt_project/seeds/place_license_count.csv`
 - `dbt_project/seeds/topic_office_contact.csv`
 - `packages/hosting/scripts/neon/migrations/119_revoke_public_reader_runtime_tables.sql`
+- `packages/hosting/scripts/neon/migrations/125_city_questions.sql`
 - `packages/hosting/src/hosting/neon/sync_public_to_neon.py`
 - `packages/ingestion/src/ingestion/city_questions/__init__.py`
 - `packages/ingestion/src/ingestion/city_questions/review.py`
@@ -49,20 +50,19 @@ Automated review (#648) for PR #4074 on `feat/4060-city-reply-queue`. Heuristic 
 - `packages/mcp-server/src/navigator_mcp/city_reply_admin.py`
 - `packages/mcp-server/tests/test_city_reply_admin.py`
 - `pull_requests/pr-4051-review.md`
+- `pull_requests/pr-4073-review.md`
+- `pull_requests/pr-4074-review.md`
 - `tests/test_api_city_questions_4059.py`
 - `tests/test_api_rental_rule_areas.py`
 - `web_app/src/api/cityQuestions.ts`
 - `web_app/src/components/actions/AskCity.test.tsx`
 - `web_app/src/components/actions/AskCity.tsx`
 - `web_app/src/components/stance/NextStepsPanel.tsx`
-- `web_app/src/components/stance/RulesLayerFrame.tsx`
-- `web_app/src/components/stance/rulesLayer.test.tsx`
-- `web_app/src/lib/analytics.ts`
-- …and 6 more
+- …and 9 more
 
 ## CI Status
 
-See the PR checks on `41661d4d82c0`.
+See the PR checks on `434fb5f0311d`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
