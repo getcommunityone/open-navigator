@@ -168,6 +168,10 @@ class BatchJobsDashboardResponse(BaseModel):
     stage_report: StageReport = Field(default_factory=StageReport)
     source: str = "database"
     detail: str = "full"
+    # True when this is the copy saved before the API restarted and new counts are running (#3903).
+    from_saved: bool = False
+    # True with from_saved when the last try at new counts failed.
+    update_failed: bool = False
 
 
 def _sanitize_dashboard_payload(payload: Dict[str, Any]) -> Dict[str, Any]:
@@ -313,11 +317,15 @@ async def stream_batch_jobs(
             )
 
             if last_rev is None or rev != last_rev or due_for_launch:
-                summary = await _load_dashboard_async(
-                    refresh_files=False,
-                    enrich_bronze=False,
-                    detail="summary",
-                    cohort=cohort_norm,
+                # Shared with GET /: opening the page used to run the slow counts twice at once (#3903).
+                summary = await asyncio.shield(
+                    _start_dashboard_load(
+                        refresh_files=False,
+                        enrich_bronze=False,
+                        detail="summary",
+                        batch_limit=25,
+                        cohort=cohort_norm,
+                    )
                 )
                 yield (
                     "event: summary\n"
@@ -365,32 +373,111 @@ def _dash_ttl() -> float:
         return 20.0
 
 
-async def _load_dashboard_cached(**kwargs: Any) -> Dict[str, Any]:
-    ttl = _dash_ttl()
-    if ttl <= 0:
-        return await _load_dashboard_async(**kwargs)
+# The counts behind the summary take 10 to 20 seconds on a cold API, so the last summary per cohort is also kept on
+# disk and answers the first request after a restart while new counts run (#3903).
+_SAVED_VERSION = 1
+_SAVED_MAX_AGE_SECONDS = 7 * 24 * 3600
+_SAVE_EVERY_SECONDS = 60.0
+_saved_at: Dict[str, float] = {}
+_DASH_FAILED: set[Any] = set()  # requests whose last count failed
 
-    key = tuple(sorted(kwargs.items()))
+
+def _saved_summary_path(kwargs: Dict[str, Any]) -> Optional[Path]:
+    """The saved copy for the request the page makes, or None for any other request."""
+    if os.environ.get("BATCH_JOBS_SAVE_SUMMARY", "1").strip().lower() in ("0", "false", "no", "off"):
+        return None
+    if kwargs.get("detail") != "summary" or kwargs.get("refresh_files") or kwargs.get("enrich_bronze"):
+        return None
+    if kwargs.get("batch_limit") != 25:
+        return None
+    cohort = str(kwargs.get("cohort") or "default")
+    if not re.fullmatch(r"[a-z_]+", cohort):
+        return None
+    return _repo_root() / "data" / "cache" / "batch_jobs" / f"dashboard_summary_{cohort}.json"
+
+
+def _save_summary(kwargs: Dict[str, Any], payload: Dict[str, Any]) -> None:
+    """Keep the summary for the next API start, at most once a minute. Never raises."""
+    path = _saved_summary_path(kwargs)
+    if path is None or not (payload.get("stage_report") or {}).get("rows"):
+        return  # a failed count returns no rows: don't keep it over a good copy
+    now = time.monotonic()
+    if now - _saved_at.get(str(path), -_SAVE_EVERY_SECONDS) < _SAVE_EVERY_SECONDS:
+        return
+    tmp = path.with_suffix(f".{os.getpid()}.tmp")
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp.write_text(json.dumps({"version": _SAVED_VERSION, "payload": payload}), encoding="utf-8")
+        tmp.replace(path)
+        _saved_at[str(path)] = now
+    except (OSError, TypeError, ValueError) as exc:
+        logger.warning("batch-jobs summary not saved: {!r}", exc)
+
+
+def _read_saved_summary(kwargs: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """The saved summary marked ``from_saved``, or None when it is missing, damaged, outdated or over a week old."""
+    path = _saved_summary_path(kwargs)
+    if path is None:
+        return None
+    try:
+        saved = json.loads(path.read_text(encoding="utf-8"))
+        if saved["version"] != _SAVED_VERSION:
+            return None
+        payload = {**saved["payload"], "from_saved": True}
+        counted = datetime.fromisoformat(payload["generated_at"])
+        age = (datetime.now(timezone.utc) - counted).total_seconds()
+        BatchJobsDashboardResponse(**payload)
+    except (OSError, KeyError, TypeError, ValueError):
+        return None
+    return payload if 0 <= age <= _SAVED_MAX_AGE_SECONDS else None
+
+
+def _start_dashboard_load(**kwargs: Any) -> "asyncio.Task[Dict[str, Any]]":
+    """The running load for these arguments, or a new one. Its result is cached and saved."""
+    key = tuple(sorted(kwargs.items(), key=lambda kv: kv[0]))
     loop = asyncio.get_running_loop()
-    hit = _DASH_CACHE.get(key)
-    if hit is not None and loop.time() - hit[0] < ttl:
-        return hit[1]  # fresh
+    task = _DASH_INFLIGHT.get(key)
+    if task is not None and not task.done():
+        return task
 
     async def _compute() -> Dict[str, Any]:
         try:
             payload = await _load_dashboard_async(**kwargs)
             _DASH_CACHE[key] = (loop.time(), payload)
+            _DASH_FAILED.discard(key)
+            await asyncio.to_thread(_save_summary, kwargs, payload)
             return payload
         finally:
             _DASH_INFLIGHT.pop(key, None)
 
-    task = _DASH_INFLIGHT.get(key)
-    if task is None or task.done():
-        task = loop.create_task(_compute())
-        _DASH_INFLIGHT[key] = task
+    def _log_failure(done: "asyncio.Task[Dict[str, Any]]") -> None:
+        if not done.cancelled() and done.exception() is not None:
+            _DASH_FAILED.add(key)
+            logger.warning("batch-jobs summary load failed: {!r}", done.exception())
 
+    task = loop.create_task(_compute())
+    task.add_done_callback(_log_failure)
+    _DASH_INFLIGHT[key] = task
+    return task
+
+
+async def _load_dashboard_cached(**kwargs: Any) -> Dict[str, Any]:
+    ttl = _dash_ttl()
+    if ttl <= 0:
+        return await _load_dashboard_async(**kwargs)
+
+    key = tuple(sorted(kwargs.items(), key=lambda kv: kv[0]))
+    loop = asyncio.get_running_loop()
+    hit = _DASH_CACHE.get(key)
+    if hit is not None and loop.time() - hit[0] < ttl:
+        return hit[1]  # fresh
+
+    task = _start_dashboard_load(**kwargs)
     if hit is not None:
         return hit[1]  # stale-while-revalidate: serve stale, refresh in background
+    saved = await asyncio.to_thread(_read_saved_summary, kwargs)
+    if saved is not None:
+        return {**saved, "update_failed": key in _DASH_FAILED}
     # Cold cache: must wait for the first computation. Shield it so a client
     # timeout/disconnect doesn't cancel the work — it still caches for the retry.
     return await asyncio.shield(task)

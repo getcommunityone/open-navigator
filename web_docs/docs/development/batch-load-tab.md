@@ -234,3 +234,14 @@ The page polls `GET /api/batch-jobs/launch` every 4 seconds and gives up on a ca
 - **No live launch, no wait.** When no launch process is alive, the call answers from the last totals (up to 5 minutes old) and refreshes them in the background. A failed totals query is never kept. The totals' activity time only matters to judge a live launch stalled. The very first call after the API starts still waits once, so `running` and `busy` are never guessed.
 - **Stop clears the cache**, so the next poll shows the cancelled rows straight away.
 - **The page says what it is doing.** Until the status has answered once, the Run column reads "Checking…", and a line above the stages says "Checking whether jobs can run…". If the first try fails it says "Couldn't check whether jobs can run." with a **Try again** button. A failed poll after a good one keeps the last known buttons.
+
+## The first load after an API restart (#3903)
+
+The summary's counts read every video and reading we hold, which takes 10 to 20 seconds when the database hasn't read them recently. The API keeps the result in memory, so a restart used to make the next person wait for all of it (21.8 seconds on 2026-12-15).
+
+- **Saved copy.** The last good summary for each cohort is written to `data/cache/batch_jobs/dashboard_summary_<cohort>.json`, at most once a minute. After a restart the first `GET /api/batch-jobs/` answers from it with `from_saved: true` while new counts run. If the last try failed, `update_failed` is true and the page says it couldn't update.
+- **The page says so.** It shows "Numbers from 5:20 PM. Updating…" until the stream brings the new counts.
+- **Never made up.** With no saved copy, or one that is damaged, in an old format or over a week old, the call waits for the real counts. A count that failed and came back empty is never saved.
+- **One count at a time.** The page's first request and its stream used to run the same counts at once. They now share one.
+
+`BATCH_JOBS_SAVE_SUMMARY=0` turns the saved copy off.
