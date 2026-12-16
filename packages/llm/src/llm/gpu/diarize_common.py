@@ -13,6 +13,8 @@ import subprocess
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit
 
+from core_lib.http import USER_AGENT
+
 STEP_NAME = "whisperx_diarization"
 DEFAULT_LIMIT = 3
 DEFAULT_MODEL_SIZE = "small"        # fits a T4's 16 GB
@@ -20,9 +22,9 @@ MEETING_LANGUAGE = "en"             # US local meetings; a guess from a silent o
 FETCH_TIMEOUT_SECONDS = 3600        # one long meeting; a hung stream stops here
 # whisperx 3.8 needs numpy>=2.1 and ctranslate2>=4.5. A numpy<2 pin made pip fall back to ctranslate2 4.4.0, which
 # Debian trixie (Modal's base) refuses to load ("cannot enable executable stack"); whisperx pins torch itself.
-WHISPERX_PACKAGES = ["whisperx>=3.8,<4", "ctranslate2>=4.6,<5", "requests"]
-# Some city archives answer python-requests with an error page; a plain browser identity gets the real one.
-FETCH_HEADERS = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36"}
+WHISPERX_PACKAGES = ["whisperx>=3.8,<4", "ctranslate2>=4.6,<5", "requests", "loguru>=0.7"]
+# Identify both requests and ffmpeg with the shared project header.
+FETCH_HEADERS = {"User-Agent": USER_AGENT}
 
 
 def plan_batch(items: list[str], limit: int = DEFAULT_LIMIT) -> list[str]:

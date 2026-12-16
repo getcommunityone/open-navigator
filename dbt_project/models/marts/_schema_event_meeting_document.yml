@@ -22,8 +22,8 @@ models:
       canonical body key. event_meeting_id is NULL for orphan documents and for
       meetings whose agenda/minutes is not yet published. Sources: the SuiteOne
       municipal-calendar crawl (source='suiteone') and the nationwide
-      jurisdiction homepage crawl's day-dated agenda/minutes PDFs for counties and municipalities in every state
-      (source='scraped_meetings', #392), and Granicus / Legistar meetings
+      jurisdiction homepage crawl's day-dated agenda/minutes PDFs for counties, municipalities,
+      and school districts in every state (source='scraped_meetings', #392, #400), and Granicus / Legistar meetings
       (source='legistar' | 'granicus', #536) whose content is the agenda / minutes
       text the platform serves.
     config:
@@ -65,6 +65,16 @@ models:
         data_type: text
         constraints:
           - type: not_null
+      - name: jurisdiction_type
+        description: "Government type — 'county', 'municipality', or 'school_district' (#400)."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['county', 'municipality', 'school_district']
       - name: census_geoid
         description: "Census GEOID of the jurisdiction (e.g. '0177256')."
         data_type: text
@@ -87,7 +97,7 @@ models:
         constraints:
           - type: not_null
       - name: doc_date
-        description: "Meeting date the document is for (real DATE)."
+        description: "Meeting date the document is for (real DATE). Null when unknown, or when the source's date is more than a year ahead or is on minutes dated after today (#4041)."
         data_type: date
       - name: body_name
         description: "Canonical body category (key) the document/meeting belongs to (e.g. 'finance', 'council', 'projects')."
@@ -112,14 +122,15 @@ models:
           index (see the model's indexes config).
         data_type: tsvector
       - name: source
-        description: "Scrape source — 'suiteone' (SuiteOne portal listing), 'scraped_meetings' (nationwide homepage crawl), or 'legistar' / 'granicus' (meeting platforms, #536)."
+        description: "Scrape source — 'suiteone' (SuiteOne portal listing), 'scraped_meetings' (nationwide homepage crawl), or the meeting platform's name ('legistar', 'granicus', ..., #536, the same list as stg_platform_meetings)."
         data_type: text
         constraints:
           - type: not_null
         data_tests:
           - accepted_values:
               arguments:
-                values: ['suiteone', 'scraped_meetings', 'legistar', 'granicus', 'civicclerk', 'civicplus_agenda_center', 'swagit']
+                values: ['suiteone', 'scraped_meetings', 'legistar', 'granicus', 'civicclerk', 'civicplus_agenda_center', 'escribe',
+                         'swagit', 'civicweb', 'iqm2', 'primegov', 'novusagenda', 'municode_meetings', 'cablecast', 'vimeo']
       - name: created_at
         description: "When the document row was landed in bronze."
         data_type: timestamp
@@ -139,18 +150,18 @@ unit_tests:
       - input: ref('stg_scraped_meeting_documents')
         rows:
           # County planning agenda, same day + body as a geoid-less city meeting.
-          - {event_meeting_document_id: county-same-day-as-freetext-city, jurisdiction_id: tuscaloosa_01125, census_geoid: '01125', url_sha256: a1, state_code: AL, document_type: agenda, document_url: 'https://example.invalid/a1.pdf', doc_date: '2026-03-03', meeting_title: Planning Commission Agenda, body_key: planning, source: scraped_meetings}
+          - {event_meeting_document_id: county-same-day-as-freetext-city, jurisdiction_id: tuscaloosa_01125, jurisdiction_type: county, census_geoid: '01125', url_sha256: a1, state_code: AL, document_type: agenda, document_url: 'https://example.invalid/a1.pdf', doc_date: '2026-03-03', meeting_title: Planning Commission Agenda, body_key: planning, source: scraped_meetings}
           # City planning agenda, same day + body: links to the city meeting by name.
-          - {event_meeting_document_id: city-same-day-as-freetext-city, jurisdiction_id: tuscaloosa_0177256, census_geoid: '0177256', url_sha256: a2, state_code: AL, document_type: agenda, document_url: 'https://example.invalid/a2.pdf', doc_date: '2026-03-03', meeting_title: Planning Commission Agenda, body_key: planning, source: scraped_meetings}
+          - {event_meeting_document_id: city-same-day-as-freetext-city, jurisdiction_id: tuscaloosa_0177256, jurisdiction_type: municipality, census_geoid: '0177256', url_sha256: a2, state_code: AL, document_type: agenda, document_url: 'https://example.invalid/a2.pdf', doc_date: '2026-03-03', meeting_title: Planning Commission Agenda, body_key: planning, source: scraped_meetings}
           # County planning agenda, same day + body as a city meeting that carries its geoid.
-          - {event_meeting_document_id: county-same-day-as-geoid-city, jurisdiction_id: tuscaloosa_01125, census_geoid: '01125', url_sha256: a3, state_code: AL, document_type: agenda, document_url: 'https://example.invalid/a3.pdf', doc_date: '2026-03-04', meeting_title: Planning Commission Agenda, body_key: planning, source: scraped_meetings}
+          - {event_meeting_document_id: county-same-day-as-geoid-city, jurisdiction_id: tuscaloosa_01125, jurisdiction_type: county, census_geoid: '01125', url_sha256: a3, state_code: AL, document_type: agenda, document_url: 'https://example.invalid/a3.pdf', doc_date: '2026-03-04', meeting_title: Planning Commission Agenda, body_key: planning, source: scraped_meetings}
           # County planning agenda for the county's own meeting: links by geoid.
-          - {event_meeting_document_id: county-own-meeting, jurisdiction_id: tuscaloosa_01125, census_geoid: '01125', url_sha256: a4, state_code: AL, document_type: agenda, document_url: 'https://example.invalid/a4.pdf', doc_date: '2026-03-05', meeting_title: Planning Commission Agenda, body_key: planning, source: scraped_meetings}
+          - {event_meeting_document_id: county-own-meeting, jurisdiction_id: tuscaloosa_01125, jurisdiction_type: county, census_geoid: '01125', url_sha256: a4, state_code: AL, document_type: agenda, document_url: 'https://example.invalid/a4.pdf', doc_date: '2026-03-05', meeting_title: Planning Commission Agenda, body_key: planning, source: scraped_meetings}
       - input: ref('event_meeting')
         rows:
-          - {event_meeting_id: 1, jurisdiction: 'City of Tuscaloosa, Alabama', jurisdiction_name: 'City of Tuscaloosa', state_code: AL, meeting_date: '2026-03-03', body_name: Planning Commission}
-          - {event_meeting_id: 2, jurisdiction: tuscaloosa_0177256, jurisdiction_name: Tuscaloosa, state_code: AL, meeting_date: '2026-03-04', body_name: Planning Commission}
-          - {event_meeting_id: 3, jurisdiction: tuscaloosa_01125, jurisdiction_name: Tuscaloosa County, state_code: AL, meeting_date: '2026-03-05', body_name: Planning Commission}
+          - {event_meeting_id: 1, jurisdiction: 'City of Tuscaloosa, Alabama', jurisdiction_name: 'City of Tuscaloosa', jurisdiction_type: null, state_code: AL, meeting_date: '2026-03-03', body_name: Planning Commission}
+          - {event_meeting_id: 2, jurisdiction: tuscaloosa_0177256, jurisdiction_name: Tuscaloosa, jurisdiction_type: municipality, state_code: AL, meeting_date: '2026-03-04', body_name: Planning Commission}
+          - {event_meeting_id: 3, jurisdiction: tuscaloosa_01125, jurisdiction_name: Tuscaloosa County, jurisdiction_type: county, state_code: AL, meeting_date: '2026-03-05', body_name: Planning Commission}
       - input: source('bronze', 'bronze_meeting_document_text')
         rows: []
       - input: source('bronze', 'bronze_suiteone_document_snapshot_20261206')
@@ -183,3 +194,84 @@ unit_tests:
     expect:
       rows:
         - {event_meeting_document_id: legistar-minutes, source: legistar, content: 'The meeting was called to order at 9:00 a.m.', word_count: 9, event_meeting_id: null}
+
+  # #400: a 7-digit NCES school-district id can equal a 7-digit Census place geoid.
+  # School district documents must NEVER attach to a city meeting with the same geoid,
+  # and MUST attach to a school district meeting with the same geoid.
+  - name: school_district_document_never_links_to_colliding_city_meeting
+    model: event_meeting_document
+    given:
+      - input: ref('stg_suiteone_meeting_documents')
+        rows: []
+      - input: ref('stg_platform_meeting_documents')
+        rows: []
+      - input: ref('stg_scraped_meeting_documents')
+        rows:
+          - {event_meeting_document_id: sd-colliding-city-geoid, jurisdiction_id: colliding_isd_0177256, jurisdiction_type: school_district, census_geoid: '0177256', url_sha256: sd1, state_code: AL, document_type: agenda, document_url: 'https://example.invalid/sd1.pdf', doc_date: '2026-04-01', meeting_title: Finance Committee Agenda, body_key: finance, source: scraped_meetings}
+          - {event_meeting_document_id: city-same-geoid, jurisdiction_id: tuscaloosa_0177256, jurisdiction_type: municipality, census_geoid: '0177256', url_sha256: c1, state_code: AL, document_type: agenda, document_url: 'https://example.invalid/c1.pdf', doc_date: '2026-04-01', meeting_title: Finance Committee Agenda, body_key: finance, source: scraped_meetings}
+          - {event_meeting_document_id: sd-own-meeting, jurisdiction_id: colliding_isd_0177256, jurisdiction_type: school_district, census_geoid: '0177256', url_sha256: sd2, state_code: AL, document_type: agenda, document_url: 'https://example.invalid/sd2.pdf', doc_date: '2026-04-02', meeting_title: Finance Committee Agenda, body_key: finance, source: scraped_meetings}
+          - {event_meeting_document_id: sd-untyped-isd-meeting, jurisdiction_id: colliding_isd_0177256, jurisdiction_type: school_district, census_geoid: '0177256', url_sha256: sd3, state_code: AL, document_type: agenda, document_url: 'https://example.invalid/sd3.pdf', doc_date: '2026-04-03', meeting_title: Finance Committee Agenda, body_key: finance, source: scraped_meetings}
+          - {event_meeting_document_id: city-vs-untyped-isd-meeting, jurisdiction_id: tuscaloosa_0177256, jurisdiction_type: municipality, census_geoid: '0177256', url_sha256: c2, state_code: AL, document_type: agenda, document_url: 'https://example.invalid/c2.pdf', doc_date: '2026-04-03', meeting_title: Finance Committee Agenda, body_key: finance, source: scraped_meetings}
+      - input: ref('event_meeting')
+        rows:
+          - {event_meeting_id: 10, jurisdiction: tuscaloosa_0177256, jurisdiction_name: Tuscaloosa, jurisdiction_type: municipality, state_code: AL, meeting_date: '2026-04-01', body_name: Finance Committee}
+          - {event_meeting_id: 11, jurisdiction: colliding_isd_0177256, jurisdiction_name: Colliding ISD, jurisdiction_type: school_district, state_code: AL, meeting_date: '2026-04-02', body_name: Finance Committee}
+          - {event_meeting_id: 12, jurisdiction: colliding_isd_0177256, jurisdiction_name: Colliding ISD, jurisdiction_type: null, state_code: AL, meeting_date: '2026-04-03', body_name: Finance Committee}
+      - input: source('bronze', 'bronze_meeting_document_text')
+        rows: []
+      - input: source('bronze', 'bronze_suiteone_document_snapshot_20261206')
+        rows: []
+    expect:
+      rows:
+        - {event_meeting_document_id: sd-colliding-city-geoid, jurisdiction_type: school_district, event_meeting_id: null}
+        - {event_meeting_document_id: city-same-geoid, jurisdiction_type: municipality, event_meeting_id: 10}
+        - {event_meeting_document_id: sd-own-meeting, jurisdiction_type: school_district, event_meeting_id: 11}
+        - {event_meeting_document_id: sd-untyped-isd-meeting, jurisdiction_type: school_district, event_meeting_id: 12}
+        - {event_meeting_document_id: city-vs-untyped-isd-meeting, jurisdiction_type: municipality, event_meeting_id: null}
+
+  # #4041: a typo in the source link ("_10032323") must not put a document at the top of a town's list. An unlikely
+  # date becomes null (#472); the document and its link stay.
+  - name: document_with_an_impossible_date_keeps_the_row_without_the_date
+    model: event_meeting_document
+    given:
+      - input: ref('stg_suiteone_meeting_documents')
+        rows: []
+      - input: ref('stg_scraped_meeting_documents')
+        rows: []
+      - input: ref('stg_platform_meeting_documents')
+        format: sql
+        rows: |
+          select
+              d.id as event_meeting_document_id, 'testville_0177256'::text as jurisdiction_id,
+              '0177256'::text as census_geoid, d.id as url_sha256, 'AL'::text as state_code,
+              'Alabama'::text as state, d.kind as document_type, 'https://example.invalid/' || d.id as document_url,
+              d.doc_date, null::text as meeting_title, null::text as body_key, 'legistar'::text as source,
+              null::timestamp as created_at, null::text as content
+          from (values
+              ('agenda-year-2323', 'agenda', '2323-10-03'::date),
+              ('minutes-tomorrow', 'minutes', current_date + 1),
+              ('agenda-next-month', 'agenda', current_date + 30),
+              ('minutes-today', 'minutes', current_date)
+          ) as d(id, kind, doc_date)
+      - input: ref('event_meeting')
+        rows: []
+      - input: source('bronze', 'bronze_meeting_document_text')
+        rows: []
+      - input: source('bronze', 'bronze_suiteone_document_snapshot_20261206')
+        rows: []
+    expect:
+      format: sql
+      rows: |
+        select
+            d.id as event_meeting_document_id, null::integer as event_meeting_id,
+            'testville_0177256'::text as jurisdiction_id, 'municipality'::text as jurisdiction_type,
+            '0177256'::text as census_geoid, 'AL'::text as state_code, 'Alabama'::text as state,
+            d.kind as document_type, 'https://example.invalid/' || d.id as document_url, d.doc_date,
+            null::text as body_name, null::text as meeting_title, null::text as content, null::integer as word_count,
+            ''::tsvector as content_tsv, 'legistar'::text as source, null::timestamp as created_at
+        from (values
+            ('agenda-year-2323', 'agenda', null::date),
+            ('minutes-tomorrow', 'minutes', null),
+            ('agenda-next-month', 'agenda', current_date + 30),
+            ('minutes-today', 'minutes', current_date)
+        ) as d(id, kind, doc_date)

@@ -45,7 +45,8 @@ A place gets a hosted site when **all three** hold, read from `public.jurisdicti
 The same rule in SQL:
 
 ```sql
-WHERE website_url IS NULL
+WHERE nullif(btrim(website_url), '') IS NULL          -- a blank website is no website
+  AND governing_basis IS DISTINCT FROM 'consolidated_city'
   AND (
         jurisdiction_category IN ('municipality', 'county')
      OR (jurisdiction_category = 'township' AND is_government)
@@ -60,19 +61,65 @@ WHERE website_url IS NULL
   others, so a special district added to the table later is still left out.
 - **School districts** (`jurisdiction_category = 'school_district'`), independent or dependent: single-purpose bodies.
 - **States** (`jurisdiction_category = 'state'`): not a local place, and every state has a website.
+- **The county row of a merged city-county** (Davidson County, Jefferson County KY): its `governing_basis` is
+  `consolidated_city` and it points at the city record, which is the government people search for and holds its
+  website (#2777). Added 2026-12-16 after review of the first slice.
 
 **Community or government.** An eligible place with `is_government = false` (a census-designated place) is a
 **community**: its banner links its `governing_jurisdiction_id` (the town, township or county that governs it,
 [#2753](community-governing-body.md)). When that is null, the banner says we don't know the governing body yet and
 links nothing. An eligible place with `is_government = true` is a **government**: the banner names the place itself.
 
-**Known limit.** `public.jurisdictions` doesn't carry the Census FUNCSTAT or LSAD, so the rule can't tell an inactive
-or fictitious Census place (FUNCSTAT I or F, a handful nationally) from a census-designated place: both read as
-`municipality` with `is_government = false`. A follow-up issue exposes those columns in the mart; until then such a
-place gets a community page, with the not-official banner like any other.
+**Inactive and fictitious places (#3911).** `public.jurisdictions` carries the Census `funcstat` and `lsad` (passed
+through from `int_jurisdictions`). A Census place with FUNCSTAT I (inactive) or F (fictitious) gets no hosted page: the
+API answers `eligible: false` with the reason `inactive_census_place`, and the place is left out of the list. A place
+with no FUNCSTAT recorded is judged by the rest of the rule. Until the warehouse is rebuilt with the new columns, the
+rule can't run (the PR waits on the owner's dbt rebuild,
+[#3911](https://github.com/getcommunityone/open-navigator/issues/3911)).
 
 The API applies this rule in one place (`api/routes/community_sites.py`); the page and any candidate list read it from
 there.
+
+## First slice (built 2026-12-16)
+
+No dbt change; it reads existing `public` tables.
+
+- **`GET /api/community-sites/{id}`** (`id` is the `jurisdiction_id` or the Census geoid). Answers `place`, `kind`
+  (`community` or `government`), `eligible` and `ineligible_reason` (`not_a_census_place`, `statistical_subdivision`,
+  `consolidated_city`, `has_website`), `governing` (the body the banner links), `bodies` (the governing body's bodies
+  and current members, from `governing_body` and `body_membership`), `recent_meetings` (its last five, from
+  `meeting_body`, each with the body's name) and `sources` (tables, and when `jurisdictions` was published). An unknown
+  place is a 404. An ineligible place answers with the reason and no sections.
+- **`GET /api/community-sites?state_code=&limit=&offset=`**: eligible places by name, with `total`.
+- **Page `/community/:jurisdictionId`** (`web_app/src/pages/CommunitySite.tsx`): the not-official banner first,
+  naming and linking the governing body (its official website when we hold one, else its page on our site); then
+  "Who represents you", "Recent meetings" and the sources, each with an empty state ("No official on record. Contact
+  [body].", "No meetings on record yet."). The title reads "[place] — a CommunityOne page", never "official".
+
+Coming up, decisions, the weekly edition link, and state bills and ballot measures are not on the page yet: they join
+it as their own issues under this design.
+
+## Address, sitemap and social preview (built 2026-12-16, #3913)
+
+**Decision (cloud worker 3, 2026-12-16): the address stays a path on our own site, `/community/<jurisdiction_id>`,
+not a subdomain per place.** A path can't be mistaken for a government's own site the way
+`abbeville.communityone.com` could, it needs no DNS, certificate or Terraform change (agents never apply those, AGENTS.md
+"Cloud infrastructure"), and it keeps one canonical page per place. The owner can still choose subdomains later; if
+so, a subdomain must never look like a `.gov` site (no `gov`, `city-of` or seal-like words in it), and that change is
+the owner's to apply.
+
+- **Sitemap.** `api/seo_detail.py` has a sitemap kind `community`: `/sitemap-community-<n>.xml` lists
+  `/community/<jurisdiction_id>` for every place `GET /api/community-sites/{id}` answers as eligible (the same
+  `ELIGIBLE_WHERE` rule over `public.jurisdictions`). It has no `lastmod`, because the page is assembled from several
+  tables.
+- **Server-side title and social preview.** The first HTML response for `/community/<id>` carries its own title,
+  description, canonical and Open Graph tags (`community_meta`): "A CommunityOne page about [place], [state]", and the
+  description ends "Not a government website." It never says "official website". A place that isn't eligible (it has
+  a website, or isn't a Census place or a real town or township) gets `noindex`.
+- Tests: `tests/test_seo.py` (`test_community_*`).
+
+The "thin pages" threshold below (a page goes live only where at least one section has real records) is not applied
+to the sitemap yet; it waits on the re-measure in #3914.
 
 ## The question
 
@@ -147,6 +194,25 @@ We can explain the steps and prepare the facts the form asks for, from public re
 its type and its Census code. We can't register a domain for a government or act as its authorizing official.
 Communities can't get `.gov`, because they aren't governments.
 
+### Help text for a government (draft for the help page)
+
+> **Getting a free .gov address for your town**
+>
+> Only your government can ask for a `.gov` domain, and only an official of your government can approve it. We can't
+> request one for you. It is free for US towns, townships, cities and counties.
+>
+> 1. Someone who works for your government, or for it, signs in at get.gov with a login.gov account.
+> 2. They fill in the request: your government's legal name, its type (city, town, township, county), a contact, and
+>    the name you want (for example `abbevilleal.gov`).
+> 3. An authorizing official of your government (for a town, usually the mayor or the clerk) approves it.
+> 4. CISA checks that you are a US government and registers the domain to you.
+>
+> From public records we can give you your legal name, type and Census code as we hold them, to check against your
+> own records. When your site is live, tell us its address and we link to it at the top of the CommunityOne page.
+
+The facts we prepare come from `public.jurisdictions` (`name`, `jurisdiction_type`, the Census geoid). Nothing is
+prepared or sent for a community, which can't get `.gov`.
+
 ## Outreach
 
 - **Only the owner contacts a government**, at its official address, by hand. No agent and no automation sends
@@ -155,6 +221,31 @@ Communities can't get `.gov`, because they aren't governments.
   the right to correct or remove the page.
 - Residents are never contacted. A resident who asks for their place's page is answered; nobody is emailed unasked.
 - Any later bulk message follows CAN-SPAM: who it is from, why, and how to opt out.
+
+### Outreach draft (for the owner to send by hand)
+
+Nothing below is sent by an agent or a job. The owner fills in the brackets from the place's page and sends it from
+their own address to the government's official address only.
+
+```text
+Subject: A free page about [place] on CommunityOne, and help with a .gov address
+
+Hello,
+
+I run CommunityOne (https://www.communityone.com), a free, nonprofit civic website. We found that [place] has no
+website, so we made a plain page that lists your public meetings and officials from public records:
+[page link]
+
+It is clearly marked as a CommunityOne page, not your official site. Three things, none of them conditional:
+
+1. The page is free. Nothing is sold and no one pays for it.
+2. If you would like a free .gov address of your own, we can explain the get.gov steps and share the public facts
+   the form asks for. Only your government can request it.
+3. If anything is wrong, or you would rather we take the page down, reply and we will correct it or remove it.
+
+Thank you,
+John Bowyer, CommunityOne
+```
 
 ## Who can claim or edit it
 
@@ -206,9 +297,37 @@ Filed after the owner's go and linked on #2754:
 
 1. The first page: API route and web page from existing `public` tables, the not-official banner and empty states
    (the first slice, no dbt change).
-2. Expose the Census FUNCSTAT and LSAD in `public.jurisdictions`, so the rule can drop inactive and fictitious places.
-3. Government claim, the "From [government]" links, and edits through the correction flow.
+2. Expose the Census FUNCSTAT and LSAD in `public.jurisdictions`, so the rule can drop inactive and fictitious places
+   ([#3911](https://github.com/getcommunityone/open-navigator/issues/3911)).
+3. Government claim, the "From [government]" links, and edits through the correction flow
+   ([#3912](https://github.com/getcommunityone/open-navigator/issues/3912)).
 4. Hosting and addresses: a subdomain per place or not, sitemap and social preview, and the `.gov` help page with the
-   owner's outreach draft.
-5. Re-measure the candidates after #2577, by kind and state, and pick a pilot state; the donation link from the existing
-   channel, with the rule that it changes nothing shown.
+   owner's outreach draft ([#3913](https://github.com/getcommunityone/open-navigator/issues/3913)).
+5. Re-measure the candidates after #2577, by kind and state, and pick a pilot state
+   ([#3914](https://github.com/getcommunityone/open-navigator/issues/3914)). The donation link from the existing channel
+   waits for that pilot.
+
+## Built: takedown (2026-12-16, #3912)
+
+A takedown request hides a place's page at once. Claim and "From [government]" links are not built yet.
+
+- **Table:** `public.community_site_takedown`, app-owned and created on first use (the `public.donation_action`
+  pattern). One row per request. Columns: `takedown_id` bigserial **primary key**; `jurisdiction_id` text not null,
+  checked against `public.jurisdictions` by the route before any row is written (no database foreign key:
+  `public.jurisdictions` is a view over `gold` in the default serving mode, and a view can't be a foreign-key target); `reason` text not null (1 to 500 characters);
+  `status` text (`hidden` or `restored`, default `hidden`); `requested_at` timestamptz; `restored_at` timestamptz null.
+  A unique partial index allows only one `hidden` row per jurisdiction, which makes a repeat request a no-op.
+- **Route:** `POST /api/community-sites/{jurisdiction_id}/takedown`, body `{"reason": "..."}`. The id may be the
+  `jurisdiction_id` or the Census geoid. Answers 200 `{jurisdiction_id, hidden: true, already_hidden, requested_at}`,
+  404 for an unknown place, 422 for a missing, blank or over-long reason.
+- **Effect:** `GET /api/community-sites/{id}` answers **410** with `{"detail": {"hidden": true, "message": ...}}` and
+  no page content, and the page drops out of `GET /api/community-sites`. Other pages are untouched. The UI on
+  `/community/:jurisdictionId` can show a plain "taken down" state on that 410.
+- **Data minimisation:** only the reason and the time are stored. No name, email or contact is collected, and the
+  reason is never logged. Anyone can ask; the review needs nothing more.
+- **Restore:** an admin sets `status = 'restored'` and `restored_at`. The admin screen belongs in agile-navigator and is
+  not built here.
+- **Limits:** no sign-in is needed, so one address can send 3 requests at once and 5 an hour, and all addresses
+  together 20 an hour (per API process). Over that the answer is a 429 that points to the contact page, so nobody can
+  hide every page with a script.
+- Tests: `tests/test_api_community_site_takedown_3912.py`.

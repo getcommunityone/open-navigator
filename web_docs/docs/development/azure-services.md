@@ -69,12 +69,15 @@ Anyone with the address can open it. Sign-in and the admin checks work as on the
 make deploy-dev-site
 ```
 
-It builds the image, makes the database branch and the secrets, then shows Terraform's plan and waits for `yes` twice:
-first for the registry and the app's identity, then for the app, once its image is there. It is safe to run again, and
-no step deletes anything.
+It makes the database branch and the secrets, then shows Terraform's plan and waits for `yes` twice: first for the
+registry and the app's identity, then for the app, once its image is there. It is safe to run again, and no step deletes
+anything.
 
-**Send a new version only:** `python -m hosting.azure.dev_site build`, then `push`, then `ship`. `build` uses the last
-commit, not uncommitted work, so nothing private in the checkout can end up in the image.
+**The registry builds the image (#4011).** The owner's machine sends only the source and the map files. The finished
+image is 1.9 GB to send, and a push from that machine was cut off partway.
+
+**Send a new version only:** `python -m hosting.azure.dev_site build`, then `ship`. `build` uses the last commit, not
+uncommitted work, so nothing private in the checkout can end up in the image.
 
 **Google sign-in** works once the owner adds `<dev_site_url>/api/auth/callback/google` to the authorized redirect URIs of
 the site's Google OAuth client (https://console.cloud.google.com/apis/credentials).
@@ -122,15 +125,35 @@ unless the subscription's credit covers it).
 
 | Item | Monthly |
 | --- | --- |
-| Storage: 200,000 meetings at about 7 MB each (about 1.4 TB) in Cold | about $5 |
+| Storage: 200,000 meetings at about 21 MB each (about 4.2 TB) in Cold, at 24 kbps mono ([how measured](#audio-size-measured-3898)) | about $15 (about $40 at 64 kbps) |
 | Storage: writes and reads | about $1 |
 | Key Vault: a few thousand secret reads | under $1 |
 | Email: $0.00025 an email; 50,000 a month | about $13 |
 | Log Analytics, capped at 0.5 GB a day | up to about $35, usually far less |
 | Container Apps environment with no jobs | $0 |
 | Container registry, Basic: $0.1666 a day, 10 GB included, then $0.10 per GB a month | about $5 |
+| Building the dev site's image (#4011): the first 6,000 vCPU-seconds a month are free, then $0.0001 each | about $0 |
 | Dev site app (#3843): billed only while it runs; light use should fit the monthly free allowance | about $0 |
 | Dev site database: $0.111 per CU-hour at 0.5 CU, only while awake | about 6 cents per hour awake |
+
+### Audio size, measured (#3898)
+
+A size test on 2026-12-15 stored two full meetings (7.4 hours together) as Opus in
+`meeting-audio/size-test-20261215/`:
+
+- **Size per hour:** 10.9 MB at 24 kbps mono, and 29.4 MB at 64 kbps.
+- **Size per meeting:** the downloader's average meeting is 117.8 minutes, from only the 18 videos with a known
+  length. That gives about 21 MB a meeting at 24 kbps and about 58 MB at 64 kbps.
+- **Bitrate:** the downloader (`scrapers.youtube.download_meeting_audio`) now defaults to 24 kbps mono on every scope,
+  the owner's 16-24 kbps range (#2970). `--opus-bitrate` overrides it.
+- **First month:** audio sits in the Cool tier for its first 30 days, which costs about four times the Cold figure in
+  the table.
+- **Uploads:** they go in 1 MB blocks (`hosting.azure.blob_store.UPLOAD_BLOCK_BYTES`). One 46 MB file sent in a
+  single request timed out on the owner's line; the same file went up in 72 seconds in 1 MB blocks, at about
+  0.6 MB a second.
+
+The table's earlier figure, 7 MB a meeting and about $5 a month, was too low. Re-measure when more videos have a
+known length.
 
 ### Why Azure's registry and not a free one
 

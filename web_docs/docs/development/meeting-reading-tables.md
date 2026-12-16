@@ -73,8 +73,12 @@ python -m llm.claude.meeting_pass2 sides --video-id <id> --from-stored --cap-usd
   reason. Code keeps `reason_words` only on a for, against or asked_question side whose turn holds those words whole and
   in order; anything else becomes null with `reason_words_dropped` saying why, and the side itself stays. Reports from
   `pass2-v3` and earlier have no `reason_words` and load as before. The prompt names no reason codes, so a change to the
-  side-reasons list never means reading a meeting again. Bronze keeps the field inside `report`; the dbt extraction to
-  `meeting_reading_side.reason_words` is the next step on #3581.
+  side-reasons list never means reading a meeting again. Bronze keeps the field inside `report`, and
+  `meeting_reading_side` reads it from `sides_kept` (16 December 2026): `reason_words` is gold only, like `quote`, and
+  `reason_words_served` is the copy the public view serves. It is served only when the reason words appear inside
+  `quote_served`, so they pass the same name filter as the quote and never show a word the served quote does not;
+  otherwise it is null and the side and its quote are unchanged. `assert_meeting_reading_side_held_back_has_no_quote`
+  fails on served reason words outside the served quote, or a raw `reason_words` column in `public`.
 - **Loading.** `llm.claude.load_pass2` loads it like any report. Its key is `(video_id, prompt_version, run_at)`, so
   the v1 and v2 reports sit side by side in bronze. The marts read one report per meeting: `stg_meeting_pass2.is_latest_passed` is the newest passed report for a `video_id` across prompt versions (#3260), so the v2 sides read replaces the v1 read and a meeting is never counted twice (a failed newer report does not win).
 
@@ -316,9 +320,25 @@ slice at once, so its prompts carry no list. The prompt's version is `transcribe
 each run's result JSON records it as `transcribe_prompt_version`. A slice whose reply is already saved is reused as it
 was read.
 
+**Into the tables (2026-12-16).** `python -m llm.claude.load_pass2` works out each transcript's speaker map
+from its text (the same `speaker_stitch` code, no AI call) and loads the meeting label of every turn into
+`bronze.bronze_meeting_pass2_turn.speaker_meeting_label` (the loader adds the column to an existing table). It doesn't
+read the `.speakers.json` file: Pass 2 reads the caption-timed `-snapped.txt` copy, the file sits beside the original,
+and older transcripts have none. On 2026-12-16 the two agreed on all 252 saved maps. dbt carries it through `stg_meeting_pass2_turn` to:
+
+- `meeting_reading_turn.speaker_meeting_label`, next to the slice-local `speaker_label`, which stays for audit;
+- `meeting_reading_side.speaker_meeting_label`, taken from the side's turn only when the side names the same slice
+  speaker as the turn;
+- the speaker counts in `topic_place_reading` (`speakers_public_for` and the rest) and `topic_question_contest`
+  (`public_for`, `public_against`), which count `coalesce(speaker_meeting_label, speaker_label)`: one person who spoke
+  in two slices counts once, and a turn without a label counts as before.
+
+Order on the owner's machine: run `load_pass2` once (it adds the column), then rebuild these models. No voice data is
+read or stored at any step.
+
 **Still to come on #3396:**
-- load `speaker_meeting_label` into `meeting_reading_turn` and `meeting_reading_side` (a dbt change), and count
-  meeting-wide speakers;
+- `int_topic_place_reason_speaker` and `topic_place_reason`/`topic_place_reason_person` still key a speaker on the
+  slice label (changing their grain needs its own check);
 - check j4_vXWmIF2o;
 - add the review rubric line.
 
@@ -450,6 +470,22 @@ python -m llm.gemini.audio_extract batch --meetings m.json --out progress.json -
     read by both sources. That measurement needs the batch cache and the warehouse and isn't done yet. Until it is, the
     floor is set low on purpose, so it catches only clearly broken text and never sends a full transcript to Gemini.
     When the both-source figures are measured, record them here and set the floor to 85% of the expected rate.
+- **Text that stops partway falls back too (#3413, second part, 16 Dec 2026).** Dense text can still miss items if
+  OpenPublica's captions stop partway through the meeting or start late. So the batch also compares the segments'
+  span (first start to last end, `llm.openpublica.turns.coverage`) with the meeting's listed length (`minutes` in the
+  batch's meeting list):
+  - Under the floor (`MIN_COVERAGE`), the meeting is handled like thin text, with `fallback_reason:
+    openpublica_text_short`, plus `coverage` and `min_coverage`. The status stays `skipped_openpublica_text_thin`
+    without `--allow-gemini`.
+  - A meeting with no listed length isn't checked. That includes an OpenPublica entry whose 60 minutes is only a
+    stand-in for slicing because OpenPublica gave no duration (`minutes_known: false`). Only the span's length counts,
+    not where it sits in the recording.
+  - The words-a-minute check runs first, and its reason wins when both fail.
+  - `--min-openpublica-coverage` sets the floor for one run (0 turns the check off), on both `audio_extract batch`
+    and `llm.openpublica.turns`.
+  - **The floor is provisional: 75% of the listed length.** It is set low so that a recording with a few silent
+    minutes at either end is never caught. Measure the span against the listed length on the meetings read by both
+    sources, then set the floor from those figures.
 
 ## How Pass 1 checks for dropouts (#3257)
 

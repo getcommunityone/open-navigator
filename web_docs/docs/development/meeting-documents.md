@@ -15,7 +15,7 @@ same key, and `event_meeting_document` left-joins the text on it.
 
 | Source | Reads | Command |
 | --- | --- | --- |
-| Homepage crawl | Agenda and minutes PDFs found on government websites | `python -m scrapers.meetings.doctext --state AL` |
+| Homepage crawl | Agenda and minutes PDFs found on county, municipality, and school-district websites (`jurisdiction_type` disambiguates 7-digit NCES ids from Census place geoids, #400) | `python -m scrapers.meetings.doctext --state AL` |
 | SuiteOne | SuiteOne portal PDFs | `python -m scrapers.suiteone.doctext --jurisdiction-id tuscaloosa_0177256` |
 | Meeting portals | `agenda_url` / `minutes_url` in `bronze.bronze_platform_meeting` (Legistar, Granicus, CivicPlus Agenda Center, Swagit, CivicClerk) | `python -m scrapers.platforms.doctext` |
 

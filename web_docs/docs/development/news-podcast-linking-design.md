@@ -159,6 +159,27 @@ severity instead, as `decision_company_mention` does.
 `jurisdictions` and `event_meeting`) is built in gold only. Its rows are leads for our crawls, not something pages
 show.
 
+### News links per place and topic (#3094)
+
+The owner (10 December 2026): the related news links, and how many exist, matter more than summaries. Two gold marts
+count them from what the GDELT pull already lands, at no model cost:
+
+| Mart | One row per | Primary key | Foreign keys |
+|---|---|---|---|
+| `news_place_topic_item` | place, topic and story | (`jurisdiction_id`, `topic_slug`, `news_item_id`) | `jurisdictions`, `news_item` |
+| `news_place_topic` | place and topic | (`jurisdiction_id`, `topic_slug`) | `jurisdictions` |
+
+- **Place:** `news_item_jurisdiction` (rule `gdelt_place`). **Topic:** a keyword of the topic in the story's title or
+  URL (`news_item.topic_query_ids`, from `curated_topics.csv`). The GDELT pull already matches every curated topic
+  with keywords, all eight published topics included, so no loader change was needed.
+- **Window:** stories whose `story_at` (published, else first seen) is in the last 12 months, as of the build.
+- **A size, not a trend.** `news_count` grows with every pull, so it is never compared across periods or places
+  (CLAUDE.md "Trends Are Shares").
+- **What it misses:** small local papers GDELT doesn't index. The Google News paste (#3199) fills some of that.
+- **Next on #3094:** serve both through `public` with the news gate (stories about a death are held back), the route
+  `GET /api/news/place-topic?jurisdiction_id=&topic_slug=&limit=`, "N news stories" in the topic map's place panel,
+  and the per-meeting links (meeting date to 7 days after).
+
 ### Passage gate
 
 Matching reads the landed text in the staging and intermediate layers, which are never served. The marts hold the

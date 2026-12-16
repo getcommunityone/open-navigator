@@ -31,6 +31,7 @@ import NotCheckedPattern from '../home/NotCheckedPattern'
 import { restrictsTopic } from '../../utils/propositionColor'
 import type { ColourWords } from '../../utils/allQuestionsWords'
 import { BOX_COLORS, LEGEND_LABEL, featPath, positionLine, stanceLine } from '../home/StoryStatesMap'
+import { COUNTY_NO_RECORDINGS_FILL, COUNTY_NO_RECORDINGS_LABEL, COUNTY_NO_RECORDINGS_STROKE, countyRecorded, coverageCase, coverageCaseLine, recordedAllPlaceable } from '../../utils/coverageCase'
 import type { TopicPositions } from '../../utils/topicPositions'
 import {
   hasDisagreement,
@@ -57,12 +58,14 @@ import { MEETINGS_RAMP, countyShade, keepsCountyShading, meetingsKey, meetingsNo
 import type { TopicRecordedPlace } from '../../api/topics'
 import { rollUpCounties } from './countyRollup'
 import { drawableSites, featCentre, scaledUnit, siteKey, zoomFactor, zoomHelps, zoomSplits, zoomToBox, type MapSite, type SiteBox } from './siteMarkers'
-import { SHELTER_PRIVACY_NOTE, layerNote, ownLayer, resolveLayer, type MapLayer, type PickableLayer, type UnplacedSplit } from './mapLayer'
+import { SHELTER_PRIVACY_NOTE, layerNote, locationTopicSlug, ownLayer, resolveLayer, type MapLayer, type PickableLayer, type UnplacedSplit } from './mapLayer'
 import LayerSwitch from './LayerSwitch'
 import CameraLayerFrame from './CameraLayerFrame'
 import HealthLayerFrame from './HealthLayerFrame'
+import RulesLayerFrame from './RulesLayerFrame'
+import { useRuleAreas } from '../../api/rentalRules'
 import SiteMarks from './SiteMarks'
-import SiteCard, { useSiteCard } from './SiteCard'
+import SiteCard, { useSiteCard, useTopicPlaceSites } from './SiteCard'
 import SiteCreditLine from './SiteCreditLine'
 import { MAP_MIN_LABEL_PX, TALL_ASPECT, labelUnits, mapAspect } from '../../utils/mapFit'
 
@@ -195,6 +198,8 @@ interface Props {
   cameraLayer?: boolean
   /** #2960: the Access to health care story: the switch offers Health center locations, drawn as clustered pins. */
   healthLayer?: boolean
+  /** #3102: the Short-term rentals story: the switch offers where a place's own law allows them, once one has been read. */
+  rulesLayer?: boolean
   /**
    * #2400: the state's for/against split on the national map when none of it could be placed on a town here. With it and no
    * coloured area, the map shows the towns with meetings and a note with the split, never an empty comments map.
@@ -221,8 +226,10 @@ const norm = (s?: string | null) => (s ?? '').trim().toLowerCase()
  * toward the county the API names (`county_geoid`); one with none is placed in the county its coordinates fall in. The page's national -> state zoom
  * is one eased flight (utils/heroZoom). United States broadens back to the national map.
  */
-export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel, byPlace, recordedPlaces = null, onPickState, labelledBy, passages, cardSlot = null, onDrill, onDrillStart, onTown, meetingsTopic, subject, positions, unplacedMeetings = 0, chrome = true, insightExtras, positionReading = null, compareControl = null, readingNotes = null, sites = null, sitesPending = false, layer: askedLayer = null, onLayer, cameraLayer = false, healthLayer = false, unplacedSplit = null, locationsLayer = null }: Props) {
-  const requestedLayer = ownLayer(askedLayer, cameraLayer ? 'cameras' : healthLayer ? 'health' : locationsLayer)
+export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel, byPlace, recordedPlaces = null, onPickState, labelledBy, passages, cardSlot = null, onDrill, onDrillStart, onTown, meetingsTopic, subject, positions, unplacedMeetings = 0, chrome = true, insightExtras, positionReading = null, compareControl = null, readingNotes = null, sites = null, sitesPending = false, layer: askedLayer = null, onLayer, cameraLayer = false, healthLayer = false, rulesLayer = false, unplacedSplit = null, locationsLayer = null }: Props) {
+  const rules = useRuleAreas(stateCode, rulesLayer)
+  const hasRules = rules.places.length > 0
+  const requestedLayer = ownLayer(askedLayer, cameraLayer ? 'cameras' : healthLayer ? 'health' : rulesLayer ? 'rules' : locationsLayer)
   // #2675: the homelessness story's locations are shelters, drawn with the same site marks and clusters.
   const shelterLayer = locationsLayer === 'shelters'
   // #2709: the Jobs and workforce story's locations are American Job Centers, drawn the same way.
@@ -232,6 +239,8 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const what = subject ?? 'a data center'
   const [hover, setHover] = useState<string | null>(null)
   const siteCard = useSiteCard()
+  // #3979: above the loading returns. A shelter card opened on Homelessness does not stay on another topic.
+  const placeSites = useTopicPlaceSites(locationTopicSlug({ shelterLayer, jobLayer, siteLayer: locationsLayer === 'sites' }), siteCard)
   // #2641: clicking a numbered site cluster zooms the map to its sites; each step is kept so Back steps out one level.
   const [siteZoom, setSiteZoom] = useState<SiteBox[]>([])
   useEffect(() => setSiteZoom([]), [stateCode])
@@ -503,6 +512,8 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   // the denominator isn't served.
   const shares = recordedCountyShares(recordedPlaces, new Set(grid.feats.map((f) => f.id)), albersPoint, (x, y) => featAt(x, y, grid.feats)?.id ?? null)
   const shareOn = shares != null && sharesServed(shares.values())
+  // #1918: counties with no recorded meeting at all, told apart from quiet ones, once recorded coverage is served.
+  const noRecordings = new Set(shares == null || !recordedAllPlaceable(recordedPlaces) ? [] : grid.feats.filter((f) => !(counts.get(f.id) ?? 0) && countyRecorded(shares, f.id) === 0).map((f) => f.id))
   // #2233: one layer at a time. Comments only where some area is coloured for or against.
   // #2449: Voting officials keep the shaded counties (grey where no side), never town bubbles.
   const hasSides = positionReading
@@ -515,8 +526,8 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const allScale = shareOn ? shareScale(shareList(() => true)) : null
   const noSideScale = shareOn ? shareScale(shareList((id) => !sidedIds.has(id))) : null
   // #3202: the key's plain row whenever a county is drawn plain (below the floor, or nothing recorded or found).
-  const sharePlain = (keep: (id: string) => boolean) => grid.dots.some((d, i) => keep(d.id) && colorFor(i, counts.get(d.id)) === MEETINGS_NONE)
-  const choice = resolveLayer({ requested: requestedLayer, hasSides, hasSites: siteMarks.length > 0, hasCameras: cameraLayer, hasHealth: healthLayer, sitesPending, unplacedSides: unplacedSplit != null })
+  const sharePlain = (keep: (id: string) => boolean) => grid.dots.some((d, i) => keep(d.id) && !noRecordings.has(d.id) && colorFor(i, counts.get(d.id)) === MEETINGS_NONE)
+  const choice = resolveLayer({ requested: requestedLayer, hasSides, hasSites: siteMarks.length > 0, hasCameras: cameraLayer, hasHealth: healthLayer, hasRules: rules.pending || hasRules, sitesPending, unplacedSides: unplacedSplit != null })
   const shown = choice.layer
   // Home map colours (#1106): a side's colour, else grey by real meetings, else the empty colour.
   // #2134: a question whose action is itself a restriction draws for = red, against = teal.
@@ -551,7 +562,8 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     : null
   const readout = (id: string) => {
     const n = counts.get(id) ?? 0
-    if (!n) return `${countyLabel(id)}: no meetings found`
+    // #1918: with recorded coverage served, an empty county says whether we record it (quiet) or have nothing from it.
+    if (!n) return coverageCaseLine(countyLabel(id), coverageCase(0, countyRecorded(shares, id)), countyRecorded(shares, id), subjectWords) ?? `${countyLabel(id)}: no meetings found`
     const parts = (byCounty.get(id) ?? []).map((p) => `${p.jurisdiction_name ?? p.jurisdiction_id} ${fmt(p.meetings)}`)
     const ps = byCounty.get(id) ?? []
     const st = positionReading
@@ -698,9 +710,9 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   ) : null
   // One card in the slot at a time: the pager while a county is picked; hovering another county that has a passage shows that
   // county's hover card instead, and the pager comes back when the pointer leaves (the hover returns to the pick).
-  const siteCardNode = siteCard.sites && (
+  const siteCardNode = placeSites && (
     <div className="map-hover-wrap" onMouseEnter={() => { keepCard(); setOver(true) }} onMouseLeave={leaveMap}>
-      <SiteCard sites={siteCard.sites} onClose={siteCard.close} />
+      <SiteCard sites={placeSites} onClose={siteCard.close} />
     </div>
   )
   const slotCard = siteCardNode ? siteCardNode : pager && !(cardShown && hover !== picked) ? pager : cardShown
@@ -802,6 +814,9 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
       : shown === 'sites'
         ? { key: siteKey(siteList), reading: [] as LegendItem[] }
         : { key: placeRows, reading: [] as LegendItem[] }
+  // #1918: the outlined "no recordings" row, only when a county is drawn that way.
+  const noRecRow: LegendItem[] = shown === 'comments' && noRecordings.size > 0 ? [{ key: 'no-recordings', label: COUNTY_NO_RECORDINGS_LABEL, color: COUNTY_NO_RECORDINGS_FILL, shape: 'box' }] : []
+  const legendShown: LegendItem[] = [...legend, ...noRecRow]
   // #3202: the ⓘ beside the title says how the meetings ramp is shaded (the share, or the count where no totals are served).
   const shareSupport = shown === 'comments' ? shareBasis(subjectWords, { counted: !shareOn }) : null
   const layerLine = layerNote(choice, stateName, unplacedSplit, shelterLayer ? 'shelters' : jobLayer ? 'jobs' : 'datacenters')
@@ -812,6 +827,8 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   if (choice.pending) return <MapSkeleton fit aspect={aspect} stateCode={stateCode} label={`Loading ${shelterLayer ? 'shelter' : jobLayer ? 'job center' : 'data center'} locations in ${stateName}`} />
 
   // #2229: the camera layer is its own clustered pin map in the same frame, with the switch to go back to comments.
+  if (shown === 'rules')
+    return rules.pending ? <MapSkeleton fit aspect={aspect} label={`Loading short-term rental rules in ${stateName}`} /> : <RulesLayerFrame places={rules.places} scopeLabel={stateName} controls={onLayer ? <LayerSwitch layer={shown} onLayer={onLayer} locations="rules" /> : null} />
   if (shown === 'health')
     return <HealthLayerFrame stateCode={stateCode} scopeLabel={stateName} note={note} controls={onLayer ? <LayerSwitch layer={shown} onLayer={onLayer} locations="health" /> : null} />
   if (shown === 'cameras')
@@ -856,7 +873,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
         title={title}
         titleSupport={shareSupport ? [insight.support, shareSupport].filter(Boolean).join(' ') : insight.support}
         caption={shown === 'comments' && insight.kind === 'none' && !positionReading?.question ? undefined : caption}
-        legend={legend}
+        legend={legendShown}
         source={jobLayer && shown === 'sites' && siteMarks.length > 0 ? <SiteCreditLine sites={siteList} /> : undefined}
         className="stance-map-layout"
         headClassName="stance-map-head"
@@ -864,10 +881,10 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
         legendClassName="stance-map-key"
         rootProps={{ 'data-shape': mapAspect(vbW, vbH) < TALL_ASPECT ? 'tall' : 'wide', 'data-chrome': chrome ? undefined : 'off' }}
         controls={
-          chrome || compareControl || ((siteMarks.length > 0 || cameraLayer || healthLayer || choice.missing) && onLayer) || (!chrome && note) ? (
+          chrome || compareControl || ((siteMarks.length > 0 || cameraLayer || healthLayer || hasRules || choice.missing) && onLayer) || (!chrome && note) ? (
             <>
               {/* Outside .stance-map-controls: a phone's overview hides those, and the Compare menu has to stay (#2038). */}
-              {(siteMarks.length > 0 || cameraLayer || healthLayer || choice.missing) && onLayer && <LayerSwitch layer={shown} onLayer={onLayer} locations={cameraLayer ? 'cameras' : healthLayer ? 'health' : shelterLayer ? 'shelters' : jobLayer ? 'jobs' : 'sites'} />}
+              {(siteMarks.length > 0 || cameraLayer || healthLayer || hasRules || choice.missing) && onLayer && <LayerSwitch layer={shown} onLayer={onLayer} locations={cameraLayer ? 'cameras' : healthLayer ? 'health' : hasRules ? 'rules' : shelterLayer ? 'shelters' : jobLayer ? 'jobs' : 'sites'} />}
               {shown === 'comments' && compareControl}
               {/* Off-chrome (home page) the side panel is hidden, so the layer note rides with the switch (#2393). */}
               {!chrome && note && (
@@ -925,8 +942,9 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
                   data-state={stateCode}
                   data-group={f.id}
                   data-active={hover === f.id ? '' : undefined}
-                  fill={colorFor(repDot.get(f.id) ?? 0, n)}
-                  stroke="#ffffff"
+                  fill={shown === 'comments' && noRecordings.has(f.id) ? COUNTY_NO_RECORDINGS_FILL : colorFor(repDot.get(f.id) ?? 0, n)}
+                  stroke={shown === 'comments' && noRecordings.has(f.id) ? COUNTY_NO_RECORDINGS_STROKE : '#ffffff'}
+                  data-no-recordings={shown === 'comments' && noRecordings.has(f.id) ? '' : undefined}
                   strokeWidth={1.25}
                   vectorEffect="non-scaling-stroke"
                   opacity={dims(f.id) ? 0.3 : 1}
@@ -1062,7 +1080,8 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
           </ul>
         )}
       {readingNotes}
-      <p className="stance-note" data-testid="coverage-note">{COVERAGE_NOTE}</p>
+      {/* #1918: the note stays only while recorded coverage isn't served, so an empty county may be either case. */}
+      {shares == null && <p className="stance-note" data-testid="coverage-note">{COVERAGE_NOTE}</p>}
       {max > 0 && (
         <>
           <p className="stance-note">

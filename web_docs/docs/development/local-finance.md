@@ -42,6 +42,61 @@ On the home page, once a place is set, a plain table sits under the Money game c
 
 It reads the same API as the Money game and adds no new figure.
 
+## State income tax for the money modal (#353)
+
+The money modal's bill covers local property tax, sales tax and fees. #353 adds a "State income tax" line from the
+reader's income slider. This needs a sourced bracket table that isn't loaded yet; the route that reads it is built.
+
+**Table contract (cloud worker 2, 2026-12-16):** `public.state_income_tax_bracket`, one row per state, tax year, filing
+status and bracket.
+
+| Column | Type | Notes |
+|---|---|---|
+| `state_code` | text | 2-letter; FK to the state reference |
+| `state` | text | full name |
+| `tax_year` | integer | |
+| `filing_status` | text | `single` or `married_joint` |
+| `bracket_floor` | numeric | taxable income in dollars where the rate starts; the first bracket is 0 |
+| `rate_pct` | numeric | 4.5 = 4.5% |
+| `standard_deduction` | numeric, null | the state's own, repeated on each row of the schedule |
+| `personal_exemption` | numeric, null | the same |
+| `source` | text | for example the Tax Foundation's annual state income-tax table |
+
+PK (`state_code`, `tax_year`, `filing_status`, `bracket_floor`). A state with no tax on wages is one row with
+`bracket_floor` 0 and `rate_pct` 0.
+
+**Route:** `GET /api/local-finance/state-income-tax?state=AL&income=65000[&filing_status=single][&year=2026]`
+(`api/routes/state_income_tax.py`).
+
+- It takes income minus the standard deduction and personal exemption, then applies each bracket to the part of the
+  income inside it. It answers `estimated_tax` and `effective_rate_pct`, with the brackets, `tax_year` (a string), the
+  source and a note.
+- A state with only a 0% bracket answers `estimated_tax: 0` and `no_income_tax: true`, so the modal shows "No state
+  income tax" ($0, labelled).
+- No rows for the state, or the table not loaded, is a 404. The modal hides the line and shows no placeholder.
+- The estimate covers wages only: credits, local income taxes, itemized deductions and phase-outs are left out, and the
+  note says so. The income is used for one calculation and never stored or logged.
+- Tests: `tests/test_api_state_income_tax_353.py`.
+
+**The modal line (2026-12-16).** `MoneyGameModal.tsx` ("estimate" stage) asks the route for the reader's income
+once the income slider has rested for 0.4 seconds (`fetchStateIncomeTax` in `web_app/src/api/localFinance.ts`), and
+`web_app/src/lib/stateIncomeTaxLine.ts` turns the answer into the line:
+
+- With an estimate, "State income tax" joins the bill as its own colour in the donut and the legend, counts in the
+  total, and the share sentence says "going to state and local government". The footnote names the tax year, the
+  filing status, the effective rate and the source.
+- A no-income-tax state shows "State income tax · $0 (none in this state)" in the legend and adds nothing to the total.
+- A 404 (no brackets loaded for the state, which is every state until the table is loaded) hides the line. So does an
+  empty income slider.
+- **Decision (cloud worker 6, 2026-12-16):** the modal asks with `filing_status=single`, and the footnote says
+  "filing single". A filing-status choice would add a control for a figure most readers only glance at; it can come
+  later if readers ask.
+- Tests: `web_app/src/lib/stateIncomeTaxLine.test.ts`, `web_app/src/api/stateIncomeTax.test.ts`.
+
+Still to do for #353:
+
+- Load the sourced table to bronze and model `state_income_tax_bracket` in dbt (ingestion run and dbt rebuild).
+
 ## Still to do (#3470)
 
 These need an ingestion run and a dbt rebuild on the warehouse:

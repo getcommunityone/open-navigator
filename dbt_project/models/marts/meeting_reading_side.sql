@@ -4,6 +4,10 @@
     passed read (meeting_reading). Every row passed the code checks: the quote is verbatim in that turn and the speaker
     is that turn's speaker (llm.claude.meeting_pass2). side is for, against or asked_question.
 
+    reason_words (pass2-v4, #3581) is the speaker's own words that give the reason for the side, gold only like quote;
+    null on older reads or when the speaker gave none. reason_words_served is served only when those words appear inside
+    quote_served, so they pass the same name filter as the quote.
+
     quote is verbatim from the transcript and is NOT in the public view. It stays here in gold only. quote_served is the
     quote the public view serves (#3085), by an ALLOWLIST rule (macros/meeting_reading_name_filter.sql):
       * quote_name_filter 'official': speaker_group official or staff; contact details scrubbed, the meeting's roster and
@@ -28,6 +32,10 @@
       * anyone else (and an official the roster can't confirm): "First L." when a first and a last name were heard,
         else null. A title and surname ("Mayor Marks") gives null.
     speaker_group is the role Pass 2 gave the speaker: public, official, staff or unknown. No trait is inferred.
+
+    speaker_meeting_label (#3396): the meeting-wide label of the side's turn (S1, S2 ...), from the text-cue speaker map
+    (names heard and roles, never voice); null without a map or when the side's speaker isn't the turn's. Speaker counts
+    downstream use it when present, so one person who spoke in two 30-minute slices counts once.
 
     PK : meeting_reading_side_id = md5(video_id|proposition_slug|turn_id|speaker_label). When Pass 2 lists two sides for one
          key (two quotes in one long OpenPublica turn, #3418), the first one listed is kept.
@@ -54,6 +62,9 @@ side as (
         s.value ->> 'proposition_slug'   as proposition_slug,
         s.value ->> 'side'               as side,
         s.value ->> 'quote'              as quote,
+        -- pass2-v4 (#3581): the speaker's own words that give the reason; checked verbatim in the turn by
+        -- llm.claude.meeting_pass2.checked_reason_words, absent on older reads (null)
+        nullif(trim(s.value ->> 'reason_words'), '') as reason_words,
         s.value ->> 'turn_id'            as turn_id,
         s.value ->> 'speaker_label'      as speaker_label,
         -- a role Pass 2 returns outside the allowed set (e.g. 'speaker') is unknown, never official (#3391)
@@ -69,7 +80,7 @@ kept as (
     -- for the same question: the first one listed is kept.
     select distinct on (s.video_id, s.proposition_slug, s.turn_id, s.speaker_label)
            s.video_id, s.prompt_version, s.transcript_id, s.loaded_at, s.proposition_slug, s.side, s.quote,
-           s.turn_id, s.speaker_label, s.role, s.t0_sec
+           s.reason_words, s.turn_id, s.speaker_label, s.role, s.t0_sec
     from side as s
     where s.side in ('for', 'against', 'asked_question')
       and not (s.value ? 'flagged')
@@ -125,6 +136,8 @@ named as (
         k.*,
         t.start_seconds,
         nullif(trim(t.speaker_name), '')                                      as heard_name,
+        -- #3396: the turn's meeting-wide label, only when the side names the same slice speaker as the turn
+        case when t.speaker_label = k.speaker_label then t.speaker_meeting_label end as speaker_meeting_label,
         m.jurisdiction_id, m.state_code, m.state, m.video_url, m.body_heard, m.place_heard
     from kept as k
     join {{ ref('meeting_reading') }} as m on m.video_id = k.video_id and m.prompt_version = k.prompt_version
@@ -200,8 +213,9 @@ filtered as materialized (
         {{ mr_unsafe_capitals('c.quote_cut', 'c.safe_words', 'c.safe_names', "c.body_heard || ' ' || c.place_heard") }} as unsafe_resident,
         {{ mr_unsafe_capitals('c.quote_cut', 'c.safe_words || c.official_extra_words', 'c.safe_names', "c.body_heard || ' ' || c.place_heard", 'c.official_extra_words') }} as unsafe_official
     from cut as c
-)
+),
 
+final as (
 select
     md5(s.video_id || '|' || s.proposition_slug || '|' || s.turn_id || '|' || s.speaker_label)::text as meeting_reading_side_id,
     s.video_id::text                                                       as video_id,
@@ -216,6 +230,7 @@ select
         when s.unsafe_resident then null
         else s.quote_cut
     end)::text                                                             as quote_served,
+    s.reason_words::text                                                   as reason_words,
     (case
         when s.is_official_voice and s.unsafe_official then 'held_back'
         when s.is_official_voice then 'official'
@@ -226,6 +241,7 @@ select
     s.turn_id::text                                                        as turn_id,
     coalesce(s.start_seconds, s.t0_sec)::integer                           as start_seconds,
     s.speaker_label::text                                                  as speaker_label,
+    s.speaker_meeting_label::text                                          as speaker_meeting_label,
     coalesce(nullif(s.role, ''), 'unknown')::text                          as speaker_group,
     coalesce(s.roster_name, s.first_last)::text                            as speaker_display,
     (s.roster_name is not null)::boolean                                   as speaker_roster_confirmed,
@@ -237,3 +253,19 @@ select
 from filtered as s
 left join {{ ref('civicsearch_topic') }} as t
     on t.query_id = split_part(s.proposition_slug, '.', 1) and t.source = 'curated'
+)
+
+-- reason_words_served (#3581): the reason words are served only when they are found inside the quote the name filter
+-- already served, so they pass exactly the same filter and never show a word the served quote does not. Otherwise null
+-- (gold keeps reason_words; the side and its quote are unchanged).
+select
+    f.meeting_reading_side_id, f.video_id, f.prompt_version, f.proposition_slug, f.topic_id, f.side, f.quote,
+    f.quote_served, f.reason_words,
+    (case
+        when f.reason_words is not null and f.quote_served is not null and strpos(f.quote_served, f.reason_words) > 0
+        then f.reason_words
+    end)::text                                                             as reason_words_served,
+    f.quote_name_filter, f.turn_id, f.start_seconds, f.speaker_label, f.speaker_meeting_label, f.speaker_group,
+    f.speaker_display,
+    f.speaker_roster_confirmed, f.jurisdiction_id, f.state_code, f.state, f.video_url, f.loaded_at
+from final as f

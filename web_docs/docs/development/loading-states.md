@@ -16,14 +16,14 @@ text and 43 had their own spinner or pulse.
 
 ## What a reader sees
 
-A loading page shows the shape of what is coming, in one grey, with one slow sweep of light across it. Words appear only
-when the load is slow.
+A loading page shows the shape of what is coming, in one grey, with one slow motion: a sweep of light across a box, or a soft
+teal wave along a map's lines. If the wait lasts, a circular teal spinner appears with one line that says what is loading.
 
 | Time | What shows |
 | --- | --- |
 | 0 to 200 ms | Only the space is held, so a fast load never flashes. A map's outline is the exception: it is real, so it shows as soon as it is ready |
-| 200 ms | The grey shapes fade in and the sweep starts |
-| 2.5 s | One line for the whole page: "Loading Georgia's meetings…" |
+| 200 ms | The grey shapes fade in and the motion starts |
+| 0.8 s | One spinner and one line for the whole page: "Loading Georgia's meetings…". On a map they sit in a white card in the middle |
 | The content arrives | It replaces the shapes in the same place |
 | The load fails | At once: "The batch jobs could not be loaded right now." and **Try again** |
 
@@ -70,7 +70,9 @@ Every loader is marked `data-loading` and `aria-busy`, so a script can wait unti
   sees the whole country first.
 - **The grey is stone (`#d6d3d1`), not teal.** A pale teal is almost the first step of the meetings shading, so a loading map
   would look like a map where every state has a few meetings.
-- **The line sits above the map or on a white chip**, never on the shapes.
+- **The wave colours the lines, never the shapes.** A teal band crosses the state or county borders. A filled shape would read
+  as data.
+- **The spinner and its line sit in a white card in the middle of the map**, never straight on the shapes.
 - **`reserve` holds the room the finished home map needs** for its controls and key above, and its notes below. The sizes are
   in `MapSkeleton.css`. They were measured on the finished home page for data centers on 15 December 2026, at 1440 and
   390 px wide:
@@ -80,7 +82,7 @@ Every loader is marked `data-loading` and `aria-busy`, so a script can wait unti
 | National, 1440 px | 166 px | 64 px |
 | Georgia, 1440 px | 132 px | 64 px |
 | National, 390 px | 186 px | 84 px |
-| Georgia, 390 px | 170 px | 105 px |
+| Georgia, 390 px | 145 px (measured again on 16 December) | 105 px |
 
 When a question's reading can't be loaded, the national map draws with fewer controls and ends up higher than the room held.
 Other topics may also differ a little. Stories don't reserve room yet, because their pages did not finish loading when we
@@ -88,7 +90,10 @@ measured.
 
 ## Motion and screen readers
 
-- One motion: the sweep. Under reduced motion it is gone and the fade is dropped, but the 200 ms wait stays.
+- One background motion, the sweep or the wave, and one spinner. Under reduced motion the sweep, the wave and the fade are gone
+  and the spinner stands still, but the 200 ms wait stays.
+- The spinner (`Spinner.tsx`, Tailwind's `animate-spin`) comes with the words, never alone and never twice on a page. The guard
+  test lets only that file use it.
 - One voice: `LoadingStatusProvider` (in `main.tsx`) holds the page's only spoken status. With several loaders on a page, the
   oldest one speaks and shows the slow line. When it finishes, the next takes over without being read out again.
 
@@ -113,6 +118,10 @@ A small green dot that pulses beside "connected" or "Live update" says something
 Three designs were compared. **Shape first** (chosen) shows the real shape with a motion you can see. **Quiet** had the best
 wording and screen-reader rules, which we kept, but its still box looks stuck, the fault the owner named. **Mist** had the
 white chip and the guard test, which we kept, but its teal matches a real data shade.
+
+On 16 December 2026 the owner asked for something more attractive than grey shapes and for a circular Tailwind spinner. The
+spinner card and the teal wave are that change, and the words now come at 0.8 seconds instead of 2.5. We added no library:
+the skeletons in shadcn/ui, MUI and react-loading-skeleton are plain grey boxes, and none draws a map.
 
 ## What is left
 

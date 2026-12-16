@@ -277,7 +277,7 @@ Change any of these by adding a dated line, not by rewriting.
 - How to carry `analysis_tier` into `event_meeting` (needs an issue).
 - Whether unnamed speakers ("a resident on Oak Street") should be counted with a generated slug; today they are skipped.
 
-## Public comment per decision as a diverging bar (#854, first part)
+## Public comment per decision as a diverging bar (#854)
 
 Decided 15 Dec 2026 (cloud worker 5) in [#854](https://github.com/getcommunityone/open-navigator/issues/854), whose
 contract was left to settle before the first commit.
@@ -296,4 +296,10 @@ contract was left to settle before the first commit.
 - **No row, no bar:** the mart has no row for a decision without public comment. Such a decision shows "No public
   comment recorded", never an empty bar.
 - **Net support is a plain count** for one decision, not a trend across places or years.
-- Still to do: the page that lists the bars, inside `ChartFrame` with a takeaway title and the legend.
+- **The page** (16 Dec 2026, cloud worker 1): `/decision-stance` (`web_app/src/pages/DecisionStancePage.tsx`) lists
+  the bars inside `ChartFrame`, 25 decisions a page. `?state=` sets the scope (the label reads "National" or the state's
+  name, from the same parameter the API gets) and `?order=total` sorts by most speakers; net support is the default.
+  The title is the takeaway from the decisions shown ("More speakers spoke against than for on 2 of these 3 decisions
+  · Alabama"), with the sums behind the ⓘ, and falls back to "Public comment by decision · \<scope\>" with no data.
+  `available: false` shows "isn't published yet"; an empty list shows "No public comment recorded".
+- Still to do: "No public comment recorded" on a decision's own page when it has no row.

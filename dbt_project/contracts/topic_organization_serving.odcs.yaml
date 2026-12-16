@@ -139,6 +139,11 @@ schema:
     logicalType: string
     physicalType: text
     description: Website from the 990 e-file.
+  - id: ein
+    name: ein
+    logicalType: string
+    physicalType: text
+    description: '#2364: the organization''s IRS EIN, 9 digits, from topic_organization (mdm_organization_nonprofit); null when it has none or it isn''t 9 digits. Used for the Every.org give link.'
   - id: built_at
     name: built_at
     logicalType: timestamp

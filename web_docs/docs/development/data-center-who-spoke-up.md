@@ -66,6 +66,9 @@ Comments that are about a data center and are **not** counted:
 
 - General public comment that never says the words. It has no item, so only `own_words` can catch it, and "Please do not approve this project, our wells are already low" names no data center.
 - A comment on an item whose headline and statement name the project some other way ("the Project Sail rezoning") when no speaker on that item says a data center word either.
+- Comments from a superseded analysis. When a recording has more than one analysis, `public_comment` keeps only the
+  preferred one (`int_preferred_event_analysis`), and `data_center_meeting_position` has one row per preferred
+  analysis, so a second model's run never counts the same speakers twice or adds to `meetings_reviewed` (#1992).
 - Anything said in a meeting that has no analysis. `public_comment` only holds analysed meetings, so the counts cover fewer meetings than the "meetings where a data center came up" count, which comes from transcripts.
 
 Comments that are counted and are arguably not about the data center:
@@ -84,7 +87,7 @@ Rules that were considered and left out:
 `event_decision.vote_tally` is JSONB with two keys, `yes` and `no`. Either value may be a number, a numeric string or null.
 The analysis prompt sets both to null when a decision was made by consensus or without a recorded vote.
 
-- A decision is a **data center decision** when its `headline` or `decision_statement` says a data center word (the same test as above, on the latest extraction of the recording's preferred analysis in `int_preferred_event_analysis`, matching `data_center_decision`, [#1299](https://github.com/getcommunityone/open-navigator/issues/1299)).
+- A decision is a **data center decision** when it passes the headline and outcome rule below (on the latest extraction of the recording's preferred analysis in `int_preferred_event_analysis`, matching `data_center_decision`, [#1299](https://github.com/getcommunityone/open-navigator/issues/1299)).
 - A decision has a **recorded tally** only when both `yes` and `no` are whole numbers. A tally with a yes count and no "no" count is not used, because writing 0 for the missing side would invent a number.
 - `decisions_with_tally` counts those decisions. `votes_for` and `votes_against` are the sums of `yes` and `no` over them, and are null when there are none.
 
@@ -206,15 +209,22 @@ in `public` and copied to Neon. It has one row per decision a meeting took on a 
 
 | Source | `contested` | Counts as a data center decision when |
 | --- | --- | --- |
-| `event_decision` (debated) | true | its `headline` or `decision_statement` says a data center word |
-| `event_uncontested_item` (taken up without debate: consent agenda, routine vote) | false | its `headline` says a data center word, and no debated data center decision in the same meeting reads like it (see below) |
+| `event_decision` (debated) | true | its headline names a data center action under the rule below |
+| `event_uncontested_item` (taken up without debate: consent agenda, routine vote) | false | it passes the same rule, and no debated data center decision in the same meeting reads like it (see below) |
+
+The decision list and meeting vote totals share `is_data_center_decision` (#945). The headline must name a data center
+or hyperscale facility. A statement alone can mention one in passing, so this deliberately misses decisions with a generic
+headline. The test skips public comment headings, changes to agenda order, and purchases of IT services such as backup or hosting where the headline
+ends with a provider name such as "from Cspire Data Center". It skips outcomes that only record discussion, public
+comment, a note or no action. An ordinance, moratorium or rezoning can count even when rejected or tabled.
+These filters apply to the two sources above. Public comment attribution and Open Publica votes have separate rules.
 
 - `votes_for` and `votes_against` come only from a debated decision whose tally records both sides as whole numbers (the
   vote rule above).
 - An item taken up without debate keeps its vote as said in `vote_text` ("voice vote", "5-0"). It's never turned into
   numbers.
 - Only debated decisions have a page, so `decision_url` (`/decisions/:id`) is null for the others.
-- "Without debate" is not "passed". Those items include ones that were tabled, recommended for denial or only noted, so
+- "Without debate" is not "passed". Those items include ones that were tabled or recommended for denial, so
   the screen says "taken up without debate" and titles each dot with its recorded `outcome`.
 - **One action, two lists.** The analysis sometimes lists the same action both as a debated decision and as an
   uncontested item (Wayne County: "Data Center Ordinance Approved" 5-0 and "Approve Data Center Ordinance" 5-0). An

@@ -1,0 +1,85 @@
+version: 2
+
+# #2482: officials seen at a body's meetings. Design: web_docs/docs/development/officials-seen-in-meetings.md
+
+models:
+  - name: body_member_seen
+    description: >
+      One row per jurisdiction x body x member seen at that body's meetings, read from minutes or transcripts
+      (stg_bronze_meeting_attendance, titled members only). Evidence of attendance, not of membership: it does not
+      change body_membership. A resident or a self-introduced speaker never appears.
+    config:
+      contract:
+        enforced: true
+    constraints:
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [jurisdiction_id, body_name, member_name_key]
+    columns:
+      - name: body_member_seen_id
+        description: "Primary key: md5(jurisdiction_id | body_name | member_name_key)."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: primary_key
+        data_tests: [unique, not_null]
+      - name: jurisdiction_id
+        description: "FK to jurisdictions."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: state_code
+        description: "2-letter state code."
+        data_type: text
+      - name: state
+        description: "Full state name."
+        data_type: text
+      - name: body_name
+        description: "The body's display name (governing_body.body_name)."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: member_name_key
+        description: "Lowercase letters and single spaces: the key members are matched on across meetings."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: member_name
+        description: "The member's name as printed at the latest meeting."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: title
+        description: "The title used at the latest meeting (Mayor, Councilmember...)."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: first_seen
+        description: "Date of the earliest meeting the member was seen at."
+        data_type: date
+        constraints:
+          - type: not_null
+      - name: last_seen
+        description: "Date of the latest meeting the member was seen at."
+        data_type: date
+        constraints:
+          - type: not_null
+      - name: meeting_count
+        description: "Distinct meetings the member was seen at."
+        data_type: integer
+        constraints:
+          - type: not_null
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 1

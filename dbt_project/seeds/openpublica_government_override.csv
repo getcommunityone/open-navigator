@@ -1,0 +1,12 @@
+government_id,jurisdiction_id,reason
+anchorage-alaska,anchorage_0203000,"Consolidated Municipality of Anchorage (jurisdictions name has 'municipality' suffix)"
+athens-georgia,athens_clarke_county_unified_government_balance__1303440,"Consolidated Athens-Clarke County unified government (balance)"
+bethel_park-pennsylvania,bethel_park_4206064,"Pennsylvania home-rule municipality (jurisdictions name has 'municipality' suffix)"
+butte_silver_bow-montana,butte_silver_bow_balance__3011397,"Consolidated City and County of Butte-Silver Bow (balance)"
+honolulu-hawaii,honolulu_15003,"Consolidated City and County of Honolulu (Urban Honolulu is a non-government CDP)"
+indianapolis-indiana,indianapolis_city_balance__1836003,"Consolidated City of Indianapolis (balance)"
+juneau-alaska,juneau_city_and_0236400,"Consolidated City and Borough of Juneau (jurisdictions name is 'Juneau city and')"
+macon_bibb-georgia,macon_bibb_1349008,"Consolidated Macon-Bibb County government"
+nashville-tennessee,nashville_davidson_metropolitan_government_balance__4752006,"Consolidated Metropolitan Government of Nashville and Davidson County (balance)"
+sitka-alaska,sitka_city_and_0270540,"Consolidated City and Borough of Sitka (jurisdictions name is 'Sitka city and')"
+ventura-california,san_buenaventura_ventura__0665042,"Official municipal name is San Buenaventura (Ventura)"

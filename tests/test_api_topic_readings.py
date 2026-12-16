@@ -212,6 +212,12 @@ def test_said_sql_routes_v1_and_v4():
     assert "proposition_meeting_reading" in v4_items and "topic_meeting_lean" not in v4_items
     assert "proposition_meeting_reading" in v4_counts
     assert f"r.proposition_slug = '{P1}'" in v4_items and f"r.proposition_slug = '{P1}'" in v4_counts
+    # #2625: push video_id IN (SELECT video_id FROM scoped) into v4_axis before GROUP BY across all sides.
+    for side in (TopicSide.public, TopicSide.council, TopicSide.all):
+        items_sql, _ = topics.said_sql(side, P1)
+        v4_axis_sql = items_sql.split("v4_axis AS (", 1)[1].split("GROUP BY", 1)[0]
+        assert "r.video_id IN (SELECT video_id FROM scoped)" in v4_axis_sql
+        assert "s.video_id IN (SELECT video_id FROM scoped)" not in items_sql
     assert topics._SAID_ITEMS_SQL == v1_items
 
 

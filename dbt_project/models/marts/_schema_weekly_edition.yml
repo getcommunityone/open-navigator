@@ -12,8 +12,9 @@ models:
       roll-ups. One row per (jurisdiction_id, county_jurisdiction_id); a place in two counties has two rows.
       Towns from the county code inside their 10-digit geoid; cities by overlaying the Census place and county
       boundaries in stg_census_boundary (every county with at least 1% of the place's area, and always the
-      largest); the cities with no boundary from jurisdiction_county_crosswalk; school districts from the county
-      holding the district's point. Built only from warehouse data, no Census relationship file.
+      largest); the cities with no boundary from jurisdiction_county_crosswalk; school districts from the NCES
+      school district to county relationship file (every county it gives, #3513), and the districts the file lacks
+      from the county holding the district's point. No Census relationship file.
     config:
       contract:
         enforced: true
@@ -59,21 +60,23 @@ models:
         description: >
           How the link was found: cousub_code (the county code inside a town's geoid), place_boundary_overlay
           (Census place and county polygons), county_fips_enrichment (jurisdiction_county_crosswalk, for a city
-          with no polygon) or district_point (the county holding a school district's point).
+          with no polygon), nces_relationship_file (the NCES school district to county file, #3513) or
+          district_point (the county holding a school district's point, for a district the file lacks).
         data_type: text
         constraints:
           - type: not_null
           - type: check
-            expression: "relationship_source in ('cousub_code', 'place_boundary_overlay', 'county_fips_enrichment', 'district_point')"
+            expression: "relationship_source in ('cousub_code', 'place_boundary_overlay', 'county_fips_enrichment', 'nces_relationship_file', 'district_point')"
         data_tests:
           - not_null
           - accepted_values:
               arguments:
-                values: ['cousub_code', 'place_boundary_overlay', 'county_fips_enrichment', 'district_point']
+                values: ['cousub_code', 'place_boundary_overlay', 'county_fips_enrichment', 'nces_relationship_file', 'district_point']
       - name: land_share
         description: >
           Share of the place's area in this county, 0 to 1: 1 for a town (county subdivisions sit in one county),
-          the polygon overlap for a city; null for crosswalk cities and school districts, where we have no area.
+          the polygon overlap for a city, the district's land share from the NCES file for a school district; null
+          for crosswalk cities and districts placed by their point, where we have no area.
         data_type: numeric(6,4)
         constraints:
           - type: check
@@ -86,7 +89,8 @@ models:
       edition; from the launch week to the last full week, every week does, quiet or not (#3518). A city, town or township, or school district gets a place
       edition; a county gets one county_rollup edition holding its own lines and its places' lines. Counts come
       from int_weekly_edition__source. Append-only: a published edition is never rewritten (full_refresh=false).
-      Served at GET /api/editions.
+      Served at GET /api/editions. In materialize mode (the Neon-sized public layer) only the last 52 weeks are
+      published (var weekly_edition_serving_weeks, #3515); the full archive stays in gold.
     config:
       contract:
         enforced: true
@@ -209,7 +213,8 @@ models:
       One row per line of a weekly edition. Titles and summaries are copied from the source record and every line
       links to it (source_url). In a county roll-up each line names the government it came from
       (from_jurisdiction_id). Append-only like weekly_edition; a meeting or decision that arrives after its week
-      was published goes to the next edition's analysed_since section.
+      was published goes to the next edition's analysed_since section. In materialize mode only the lines of the
+      last 52 weeks' editions are published, the same window as weekly_edition (#3515).
     config:
       contract:
         enforced: true

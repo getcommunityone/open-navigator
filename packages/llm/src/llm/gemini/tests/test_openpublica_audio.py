@@ -11,18 +11,25 @@ from unittest.mock import DEFAULT, Mock
 import httpx
 import pytest
 from llm.gemini import audio_extract as ae
+from llm.gemini import keys
 from llm.gemini import openpublica_audio as op
 
 
 @pytest.fixture(autouse=True)
-def _keys_present(monkeypatch):
-    """A batch stops before any meeting when its key is not set (#3412); these tests fake the API, not the key."""
+def _keys_present(tmp_path, monkeypatch):
+    """Give each fake Gemini session its own quota state and usage logs."""
+    monkeypatch.setenv(keys.STATE_FILE_ENV, str(tmp_path / "key_state.json"))
+    monkeypatch.setenv("LLM_USAGE_LOG_DIR", str(tmp_path / "usage"))
+    keys.reset_for_tests()
     monkeypatch.setattr(ae, "_api_keys", lambda: [("GEMINI_API_KEY_1", "k"), ("GEMINI_API_KEY_8", "k")])
     # a key tagged free bills nothing, so the cap tests below need the keys untagged whatever a loaded .env says
     for n in (1, 8):
         monkeypatch.delenv(f"GEMINI_KEY_TIER_{n}", raising=False)
     # the 20 GB free-disk guard (#3552) is tested on its own; a small CI disk must not fail these downloads
     monkeypatch.setattr(op, "free_bytes", lambda path: 10**12)
+    yield
+    keys.reset_for_tests()
+
 
 FIXTURE = Path(__file__).parent / "fixtures" / "tone-3s.mp3"
 HAS_FFMPEG = bool(shutil.which("ffmpeg") and shutil.which("ffprobe"))
@@ -752,6 +759,7 @@ def test_meeting_entry_follows_the_contract():
         "state": "AL",
         "date": "2026-02-16",
         "minutes": 50,
+        "minutes_known": True,
         "fallback_url": "https://pelhamal.api.civicclerk.com/v1/EventsMedia/3397",
     }
     assert op.meeting_entry({**row, "video_url": None, "source_url": None}) is None

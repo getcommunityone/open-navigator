@@ -14,7 +14,8 @@ site: its terms forbid competitors' use (see `ingestion.data_centers.community_e
 our own captions through `public.data_center_comment` and `GET /api/data-centers/comment-metrics?year=2026`.
 
 Measured 2026-11-27 on the local warehouse (segmenter 1.2.0): 47,578 comments in 13,682 of 18,260 topic meetings, all
-years. The 2026 data-center slice is below.
+years. The 2026 data-center slice is below. Comment length was measured again on 2026-12-15, after segmenter 1.3.0;
+that figure is under Segmentation.
 
 | Metric | Theirs (2026) | Ours (2026) | Why they differ |
 |---|---|---|---|
@@ -51,9 +52,13 @@ years. The 2026 data-center slice is below.
   comments, but at 417 governments to our 333. Our 2026-Q3 is thin: 10 meetings mention data centers, against 646 in Q2,
   because recent captions aren't loaded yet.
 - **Segmentation.** A comment is found only when the speaker introduces themselves or the chair calls them. 4,578 of
-  18,260 meetings gave no comment at all. Our average comment is 722 words, which is long for a 3-minute limit. Some
-  turns run into the next speaker's when that speaker never introduces themselves, so we under-count comments and
-  over-count concerns per comment.
+  18,260 meetings gave no comment at all. On 2026-11-27 (segmenter 1.2.0) the average 2026 data-center comment was
+  722 words (about 2,300 comments, 1.66 million words). That is long for a 3-minute limit: a speaker who never
+  introduced themselves was merged into the previous comment. Segmenter 1.3.0 (#1261) cuts that stretch at a caption
+  `>>` mark, a later introduction, or a chair hand-off, when both sides have at least 30 words. Measured 2026-12-15,
+  every 2026 row in `public.data_center_comment` was built by 1.3.0: 2,504 comments, 939,221 words, average 375.1
+  words. This December measurement covers more comments than the November one, so it is the current length, not a
+  recount of the same meetings. A speaker with no `>>` and no hand-off can still stay in the previous comment.
 - **Keywords instead of a reader.** Concerns phrased without the listed words are missed (limited community benefit,
   few jobs), and broad words (water, noise) catch more. Where both sides use simple words, the shares agree: AI 22% vs
   21%, taxpayer subsidies 11% vs 12%.
@@ -69,6 +74,9 @@ The captions carry no speaker labels, so the boundaries are text rules (`package
   caption tool's `>>` speaker-change mark, a pause of 3.5 seconds or more, or 60 seconds.
 - **End:** the next speaker's start, the chair or timer closing it ("your time is up", "wrap it up", "thank you for
   your comments", "anyone else wish to speak", "close the public hearing"), a 20-second silence, or 8 minutes.
+- **Second speaker inside the comment** (segmenter 1.3.0, #1261): a caption `>>` mark, a later self-introduction, or
+  the chair's hand-off ("thank you, sir", "please state your name") starts another comment when both sides have at
+  least 30 words.
 - **Dropped:** anything under 30 words (procedure, not a comment). Council discussion and staff reports without an
   introduction or a call never become comments.
 - **Comment period:** comments less than 3 minutes apart share a `block_index`.
@@ -170,6 +178,9 @@ per-(meeting, topic) topic-lean reads that the stories use today. It runs only o
 | All 2026 comments, every topic | 20,357 | 14.1M | 21.8M | about $0.92 |
 | All comments segmented, all years | 47,578 | 88.3M | 124.6M | about $5.23 |
 
+Those three rows are the 2026-11-27 counts (segmenter 1.2.0). On 2026-12-15 the 2026 data-center slice is 2,504
+comments and 939,221 words (segmenter 1.3.0). The dollar figures above are not restated.
+
 Phase 2 would fill: opposed / in favor / question, meetings with no supporters, role × position and, once county data
 exists, the red/blue and rural/urban splits. It runs only when the owner lifts the hold.
 
@@ -177,8 +188,9 @@ exists, the red/blue and rural/urban splits. It runs only when the owner lifts t
 
 - [#1260](https://github.com/getcommunityone/open-navigator/issues/1260): county 2024 presidential results and USDA
   rural-urban codes, for the red/blue and rural/urban splits. Neither is in the warehouse.
-- [#1261](https://github.com/getcommunityone/open-navigator/issues/1261): split speakers who never introduce themselves
-  (the 722-word average comment).
+- [#1261](https://github.com/getcommunityone/open-navigator/issues/1261): done. Segmenter 1.3.0 splits a second
+  speaker inside a comment. The 2026 data-center average is 375.1 words (2,504 comments, 939,221 words, measured
+  2026-12-15), against 722 words on 2026-11-27.
 - [#1262](https://github.com/getcommunityone/open-navigator/issues/1262): reuse the #1231 self-introduction helpers,
   and add a recorded-meetings-per-quarter denominator for a true "mentions per meeting".
 - A Neon serving copy of the new marts (`hosting.neon.sync_public_to_neon`) is out of scope: this phase writes only to

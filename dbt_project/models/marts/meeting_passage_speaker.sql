@@ -6,8 +6,11 @@
     on_schema_change='fail',
     tags=['marts', 'transcripts', 'speakers', 'serving'],
     contract={'enforced': true},
+    indexes=[{'columns': ['topic_transcript_link_id'], 'type': 'btree'}],
     pre_hook=[
         "{{ meeting_passage_speaker_scan_table() }}",
+        "set local work_mem = '128MB'",
+        "set local jit = off",
         "set local statement_timeout = '2h'"
     ],
     post_hook=["{{ meeting_passage_speaker_sync() }}"]

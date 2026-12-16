@@ -7,6 +7,9 @@ import { describe, expect, it } from 'vitest'
 /** A small green dot that pulses while something is live. It is a status, not a load, and it stays. */
 const LIVE_DOTS = ['components/DeploymentPanel.tsx', 'pages/BatchJobStatusPage.tsx']
 
+/** The kit's own circular spinner: the one place Tailwind's spin belongs. */
+const KIT_SPINNER = 'components/loading/Spinner.tsx'
+
 const STILL_TO_MOVE = [
   'components/AddressLookup.tsx',
   'components/ClaimProfile.tsx',
@@ -65,7 +68,7 @@ const ONE_OFF = /\bLoading(?:…|\\u2026|\.\.\.)|\banimate-(?:spin|pulse)\b/
 const withoutComments = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*/g, '')
 
 const found = readdirSync(SRC, { recursive: true, encoding: 'utf8' })
-  .filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f) && !f.startsWith('pages/design-lab/'))
+  .filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f) && !f.startsWith('pages/design-lab/') && f !== KIT_SPINNER)
   .filter((f) => ONE_OFF.test(withoutComments(readFileSync(new URL(f, SRC), 'utf8'))))
   .sort()
 

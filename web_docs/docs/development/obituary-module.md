@@ -1,14 +1,46 @@
 ---
 title: Obituary module
-description: How the obituary module stores and serves family photos (private storage, our own photo route) and how to switch the storage backend.
+description: How the obituary module serves published notices to anyone (the free public API and RSS feed) and stores family photos (private storage, our own photo route).
 ---
 
 # Obituary module
 
 Epic: [#3238](https://github.com/getcommunityone/open-navigator/issues/3238). Privacy rules for the notice text are on
-[Obituary privacy](obituary-privacy.md). This page covers photos
+[Obituary privacy](obituary-privacy.md). This page covers the free public API and feed
+([#3242](https://github.com/getcommunityone/open-navigator/issues/3242)) and photos
 ([#3250](https://github.com/getcommunityone/open-navigator/issues/3250)); other parts of the module add their own
 sections.
+
+## Free public API and RSS feed (#3242)
+
+Anyone may read published notices, with no key and no paywall, from any site's browser code. Built in
+`api/routes/public_obituaries.py`:
+
+- **`GET /api/v1/public/obituaries`**: `page` (from 1), `limit` (1 to 100, default 20), `q` (full-text search on the
+  name and the text: Postgres `websearch_to_tsquery`), `city`, `state_code` and `since_date` (a death date on or after
+  it). Newest `published_at` first. Answers `{items, page, limit, total}`. With `q`, each item also has
+  `match_snippet`, a verbatim passage with the matched words in `<mark>` (`ts_headline`).
+- **`GET /api/v1/public/obituaries/{id_or_slug}`**: one notice. Pending, archived or removed notices are 404.
+- **`GET /obituaries/feed.xml`**: RSS 2.0, the latest 50 notices, with `atom:link rel="self"`. FastAPI serves it
+  outside `/api`; nginx (`.huggingface/nginx.conf`) and Vite (`web_app/vite.config.ts`) pass it to the API.
+- **Each item** (`PublicObituary`): `id`, `slug`, `url`, `full_name`, `birth_date`, `death_date`, `age`, `city`,
+  `region`, `state_code`, `state`, `obituary_text`, `photo_url`, `service_details` (only `date`, `time`,
+  `location_name`, `address`, `livestream_url`), `source` (`{type: 'partner', name, website_url}` or
+  `{type: 'family'}`), `license_type`, `license_url`, `attribution` (for example "Obituary of Jane Doe, from Smith
+  Funeral Home via CommunityOne, CC BY 4.0"), `published_at`, `updated_at`.
+- **Served only when** `status = 'published'`, `published_at` is set and `removed_at` is empty. Each item is built
+  field by field, so `submitted_text`, `submitter_email`, `privacy_flags` and the review columns never appear (a test
+  checks every route).
+- **Open CORS on these paths only**: `api/public_cors.py` (`PublicCORSMiddleware`) sits outside the site's
+  `CORSMiddleware`. It answers preflights itself and sends `Access-Control-Allow-Origin: *`, never
+  `Access-Control-Allow-Credentials`, and exposes `Retry-After`. Every other route keeps the origin allowlist (tested).
+- **Rate limit**: 100 requests a minute per IP on both paths (`api/main.py` rules), 429 with `Retry-After` beyond it.
+- **Caching**: `Cache-Control: public, max-age=300`. The routes are not on the API's response cache allowlist.
+- Tests: `tests/test_public_obituaries_3242.py` (the served app, SQLite) and
+  `tests/db/test_public_obituaries_db_3242.py` (the Postgres search and highlight).
+
+Not done yet: the W3C Feed Validation Service check. It needs the feed live at a public address, so run it once the
+feed is deployed and paste the result into #3242.
 
 ## Photos
 
@@ -47,3 +79,72 @@ its Content manager. Local settings are in `.env` (`OBITUARY_PHOTO_*`); the prod
   `Cache-Control: public, max-age=86400` and a disk cache, and answers 404 unless the notice is published and its photo
   approved. `photo_url` in responses points at it.
 - Approve and reject actions in the moderation queue (#3243).
+
+## Family submissions and moderation (#3243)
+
+Families, and funeral homes without an API, send a notice through a form. It is never live on arrival: a moderator
+approves it first.
+
+### Built so far (#3243, first slice: the API)
+
+`api/routes/obituaries.py`, tests in `tests/test_api_obituary_submit.py`.
+
+- **`POST /api/obituaries/submit`** (public) takes `full_name`, `birth_date?`, `death_date`, `age?`, `city?`,
+  `state_code?`, `obituary_text`, `service_details?` (`date`, `time`, `location_name`, `address`, `livestream_url`),
+  `license_type` (`CC-BY-4.0` by default, or `CC0`), `rights_confirmed` and `submitter_email`. It answers
+  `201 {id, status: "pending_review"}`.
+  - Nothing is saved unless `rights_confirmed` is the JSON value `true`. False, missing, `"true"`, `"yes"` or `1` are
+    a 422, and the table's CHECK is the second guard.
+  - The privacy check (`redact()`, [Obituary privacy](obituary-privacy.md)) writes the served `obituary_text` and the
+    `privacy_flags`. The submitted text and the email are stored privately and never returned.
+  - **Honeypot:** the form's hidden `website` field. A filled one gets the same 201 answer and nothing is saved, so a
+    bot learns nothing.
+  - **Rate limit:** 5 a minute per IP, bursts of 2 (`/api/obituaries/submit` rule in `api/main.py`,
+    [Rate limits](rate-limits.md)).
+- **Moderation (admins only, `require_admin`):**
+  - `GET /api/admin/obituaries?status=pending_review|published|archived` (default `pending_review`, oldest first):
+    the submitted and served text side by side, with the flags. The submitter's email is not in it.
+  - `POST /api/admin/obituaries/{id}/approve`, `/reject` and `/archive`, each with an optional
+    `{obituary_text}`. On approve it replaces the served text after the same privacy check as the form (`redact()`
+    runs again and the flags are refreshed); reject and archive ignore it. Approve publishes a pending notice. Reject archives a pending
+    notice without publishing it. Archive takes any notice down and sets `removed_at`. Nothing is deleted. A second
+    approve or archive is a 409.
+
+**Decision (cloud worker 7, 2026-12-16):** the table allows only `pending_review`, `published` and `archived`, so a
+rejected notice is stored as `archived` with `reviewed_at` set and no `published_at` or `removed_at`. That tells a
+rejection (never published) from a takedown (`removed_at` set) without a new status value. The reviewer is stored as
+`user:<id>`, not an email.
+
+### Removal requests and retention (#3243, second slice)
+
+- **`POST /api/obituaries/{id}/removal-request`** (public) takes `{email, reason}` and answers
+  `202 {status: "received"}`. It saves a row in `obituary_removal_request` (one row per request; PK `request_id`, FK
+  `obituary_id` → `obituary.id`; private `requester_email` and `reason`; `email_matches_submitter`; `status`
+  `open|archived|dismissed`; `resolved_at`, `resolved_by`, `created_at`). The answer is the same whether or not the
+  email matches the submitter's, so the route can't be used to test an email. An unknown id is a 404. The email and
+  reason are never logged or returned publicly. A repeat while the same email's request on that notice is still open
+  gets the same answer and saves nothing. Rate limit: 5 a minute per IP (the `/api/obituaries/` rule; the longer
+  submit rule still wins for the form).
+- **Admins:** `GET /api/admin/obituaries/removal-requests?status=open|archived|dismissed` (default `open`, oldest
+  first) lists each request with the notice's slug, name and status, and whether the email matched.
+  `POST /api/admin/obituaries/removal-requests/{request_id}/archive` takes the notice down (`archived`, `removed_at`)
+  and closes the request in one click; `/dismiss` closes it and leaves the notice. A closed request is a 409.
+- A request is honoured even when the email doesn't match, when the risk to the family is plausible (AGENTS.md,
+  "Correction and removal"); the match only helps the admin decide.
+- **Retention:** `python -m hosting.retention.obituary [--dry-run]` (`packages/hosting/src/hosting/retention/obituary.py`)
+  sets `obituary.submitter_email` and `obituary_removal_request.requester_email` to NULL, and the request's free-text
+  `reason` to empty, 90 days after `created_at`, and keeps the rest of each row. It is not scheduled yet: running it against Neon is the owner's step (see below).
+- The new table is a runtime table in the API database: it is on migration 119's list, so the read-only
+  `public_reader` role can't read it, and on `api/data_version.py`'s runtime list, so it never changes the data
+  version.
+
+**Decision (cloud worker 1, 2026-12-16):** removal requests get their own table rather than new columns on `obituary`,
+because the API creates tables with `create_all`, which adds a new table but never alters an existing one. The admin
+can also dismiss a request (spam), which leaves the notice as it is.
+
+### Not built yet (#3243)
+
+- The form page at `/obituaries/submit`, with the rights checkbox and the plain-words privacy note.
+- The moderation screen. Admin pages now live in agile-navigator (AGENTS.md); its screen calls the routes above.
+- A schedule for `hosting.retention.obituary` (a workflow like `contact-retention.yml`), which writes to the API
+  database, so the owner turns it on.

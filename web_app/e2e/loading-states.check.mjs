@@ -51,13 +51,17 @@ if (!arrive) {
         spoken: document.querySelectorAll('[data-loading-status]').length,
         claims: /Not enough recorded/.test(document.body.innerText),
         rows: [...document.querySelectorAll('[data-home-kpis]')].filter((e) => e.offsetParent).length,
-        sweep: getComputedStyle(document.querySelector('.map-skeleton'), '::after').animationName,
+        wave: getComputedStyle(document.querySelector('.map-skeleton-wave')).animationName,
+        round: parseFloat(getComputedStyle(document.querySelector('[data-loading-spinner]')).borderTopLeftRadius) >= 10,
+        spinners: [...document.querySelectorAll('[data-loading-spinner]')].filter((e) => e.offsetParent).map((e) => getComputedStyle(e).animationName),
       }))
       if (size === 'phone') check(`${at} the map is at least 300px wide`, s.width >= 300, `${s.width}px`)
       check(`${at} one slow line at most`, s.lines.length <= 1, JSON.stringify(s.lines))
       check(`${at} one spoken status`, s.spoken === 1, String(s.spoken))
       check(`${at} claims nothing yet`, !s.claims)
-      check(`${at} the sweep runs`, s.sweep === 'ld-sweep', s.sweep)
+      check(`${at} the wave runs`, s.wave === 'map-skeleton-wave', s.wave)
+      check(`${at} the spinner is round`, s.round, '')
+      check(`${at} one spinner, turning`, s.spinners.length === 1 && s.spinners[0] === 'spin', JSON.stringify(s.spinners))
       if (name.startsWith('home') && size === 'desktop') check(`${at} the numbers card has its rows, once`, s.rows === 1, String(s.rows))
       await ctx.close()
     }
@@ -66,8 +70,13 @@ if (!arrive) {
   {
     const { ctx, page } = await open('desktop', '/', { reducedMotion: 'reduce', onApi: hold })
     await page.waitForSelector('.map-skeleton-shapes', { timeout: 180_000 }).catch(() => {})
-    const content = await page.evaluate(() => getComputedStyle(document.querySelector('.map-skeleton') ?? document.body, '::after').content)
-    check('reduced motion: nothing sweeps', content === 'none', content)
+    await page.waitForTimeout(2000)
+    const still = await page.evaluate(() => ({
+      sweep: getComputedStyle(document.querySelector('.map-skeleton') ?? document.body, '::after').content,
+      wave: getComputedStyle(document.querySelector('.map-skeleton-wave') ?? document.body).display,
+      spinner: getComputedStyle(document.querySelector('[data-loading-spinner]') ?? document.body).animationName,
+    }))
+    check('reduced motion: nothing sweeps, waves or turns', still.sweep === 'none' && still.wave === 'none' && still.spinner === 'none', JSON.stringify(still))
     await ctx.close()
   }
   {

@@ -32,8 +32,14 @@ _REPO_ROOT = repo_root(__file__)
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
+from scrapers.youtube.discover_action_log import (
+    DiscoverIssueStats,
+    is_homepage_timeout,
+    write_discover_action_required,
+)
 from scrapers.youtube.discover_progress import (
     ensure_channel_checked_column,
+    ensure_scraped_tables,
     ensure_site_checked_column,
     stamp_channel_checked,
     stamp_site_checked,
@@ -76,15 +82,18 @@ LAUNCH_FILTERS: tuple[str, ...] = ("only", "exclude")
 # Census status of places with no working government: S = statistical (census designated places), I = inactive,
 # N = nonfunctioning. They hold no meetings, so they have no channel to find (#3905).
 _NO_GOVERNMENT_FUNCSTATS = "'S', 'I', 'N'"
-DEFAULT_ENTITIES: tuple[str, ...] = ("counties", "municipalities")
+DEFAULT_ENTITIES: tuple[str, ...] = ("counties", "cities", "townships", "school_districts")
 _ENTITY_SPEC: dict[str, tuple[str, str]] = {
     "counties": ("county", "bronze.bronze_jurisdictions_counties_scraped"),
+    "cities": ("municipality", "bronze.bronze_jurisdictions_municipalities_scraped"),
     "municipalities": ("municipality", "bronze.bronze_jurisdictions_municipalities_scraped"),
+    "townships": ("township", "bronze.bronze_jurisdictions_townships_scraped"),
+    "school_districts": ("school_district", "bronze.bronze_jurisdictions_school_districts_scraped"),
 }
 
 
 def parse_entities(raw: str | Iterable[str] | None) -> tuple[str, ...]:
-    """Parse ``--entities`` (e.g. ``'counties,municipalities'``) into deduplicated entity names (#1593)."""
+    """Parse ``--entities`` (e.g. ``'counties,cities,townships,school_districts'``) into deduplicated names (#1593, #3072)."""
     if raw is None:
         return DEFAULT_ENTITIES
     parts = raw.split(",") if isinstance(raw, str) else list(raw)
@@ -144,8 +153,12 @@ def missing_jurisdictions_sql(
     if key not in _ENTITY_SPEC:
         raise ValueError(f"Unknown entity {entity!r}; expected one of {', '.join(DEFAULT_ENTITIES)}")
     jtype, scraped_table = _ENTITY_SPEC[key]
+    gov_scoped = key in ("cities", "municipalities", "townships", "school_districts")
+    need_public_join = bool(launch) or gov_scoped
     launch_join = (
-        "\n        LEFT JOIN public.jurisdictions p ON p.jurisdiction_id = j.jurisdiction_id" if launch else ""
+        "\n        LEFT JOIN public.jurisdictions p ON p.jurisdiction_id = j.jurisdiction_id"
+        if need_public_join
+        else ""
     )
     sql = f"""
         SELECT
@@ -185,6 +198,8 @@ def missing_jurisdictions_sql(
           AND (s.channel_checked_at IS NULL
                OR s.channel_checked_at < NOW() - make_interval(days => %(recheck_days)s))
     """
+    if gov_scoped:
+        sql += "          AND (COALESCE(p.is_government, false) OR NULLIF(p.website_url, '') IS NOT NULL)\n"
     if with_cohort:
         sql += "          AND j.jurisdiction_id = ANY(%(jids)s)\n"
     if launch == "only":
@@ -234,7 +249,9 @@ def fetch_missing_jurisdictions(
         params["jids"] = list(data_center_jids)
 
     with psycopg2.connect(database_url) as conn:
-        # Progress columns are added by the writer; make sure they exist before we filter and read them.
+        # Progress columns and townships/school_districts scraped tables are ensured before querying (#3072).
+        if key in ("townships", "school_districts"):
+            ensure_scraped_tables(conn)
         ensure_channel_checked_column(conn)
         ensure_site_checked_column(conn)
         with conn.cursor() as cur:
@@ -626,6 +643,7 @@ async def discover_channels(
     on_checked: Callable[[dict[str, Any]], Any] | None = None,
     on_site_checked: Callable[[dict[str, Any]], Any] | None = None,
     recheck_after_days: int = DEFAULT_RECHECK_AFTER_DAYS,
+    issues: DiscoverIssueStats | None = None,
 ) -> list[dict[str, Any]]:
     """Search each jurisdiction for its channel.
 
@@ -677,7 +695,14 @@ async def discover_channels(
             parts.append(" | ".join(bits))
         return " || ".join(parts)
 
+    def note_reject(jurisdiction_id: object, reason: str, count: int = 1) -> None:
+        if issues is not None:
+            issues.record_reject(jurisdiction_id, reason, count=count)
+
     async with YouTubeChannelDiscovery() as discovery:
+        if issues is not None and not discovery.key_pool.has_keys:
+            issues.note_missing_api_key()
+
         async def resolve_channel_identity(channel: dict[str, Any], *, fallback_method: str) -> dict[str, Any]:
             """Resolve missing channel_id from channel_url for resilient downstream loading."""
             channel_id = str(channel.get("channel_id") or "").strip()
@@ -712,14 +737,22 @@ async def discover_channels(
         for idx, row in enumerate(rows, 1):
             county_name = str(row["county_name"]).strip()
             raw_type = str(row.get("jurisdiction_type") or row.get("entity") or "county").strip().lower()
-            is_municipality = raw_type in ("municipality", "municipalities")
-            jtype = "municipality" if is_municipality else "county"
+            if raw_type in ("municipality", "municipalities", "city", "cities"):
+                jtype = "municipality"
+            elif raw_type in ("township", "townships", "town", "towns"):
+                jtype = "township"
+            elif raw_type in ("school_district", "school_districts"):
+                jtype = "school_district"
+            else:
+                jtype = "county"
+            is_municipality = jtype != "county"
             raw_website = str(row.get("website_url") or "").strip()
             website = raw_website or None
             if skip_homepage_scrape:
                 website = None
 
             rejected_scraped: list[dict[str, Any]] = []
+            post_reject: tuple[str, str] | None = None
             scraped_top = choose_scraped_channel(
                 row.get("scraped_youtube_channels"),
                 jurisdiction_name=county_name,
@@ -787,6 +820,7 @@ async def discover_channels(
                     }
                 )
                 report_checked(row)
+                note_reject(row.get("jurisdiction_id"), "channel_gate:refused", len(rejected_scraped))
                 if idx % 10 == 0 or idx == total:
                     logger.info("Progress: {}/{}", idx, total)
                 continue
@@ -815,7 +849,12 @@ async def discover_channels(
                     ),
                 )
                 site_finished = bool(website) and not reuse_site
-            except Exception as exc:
+            except VpnRequiredError:
+                note_reject(row.get("jurisdiction_id"), "vpn_wait_exhausted")
+                raise
+            except Exception as exc:  # noqa: BLE001 - a failed place is counted and the run continues
+                reason = "homepage_timeout" if is_homepage_timeout(exc) else f"discovery_error:{type(exc).__name__}"
+                note_reject(row.get("jurisdiction_id"), reason)
                 logger.warning("Discovery failed for {}: {}", county_name, exc)
                 channels = []
 
@@ -832,6 +871,8 @@ async def discover_channels(
                 logger.info(
                     "No channel kept for {}: {} candidate(s) not shown to be its own", county_name, len(rejected_search)
                 )
+            gate_refused = len(rejected_scraped) + len(rejected_search) + (1 if post_reject is not None else 0)
+            note_reject(row.get("jurisdiction_id"), "channel_gate:refused", gate_refused)
             if top:
                 top = await _run_with_vpn_wait(
                     f"discover {county_name}, {state_code}",
@@ -868,6 +909,8 @@ async def discover_channels(
             if site_finished:
                 report_site_checked(row)
             quota_skipped = int(getattr(discovery, "api_calls_skipped", 0) or 0) > skipped_before
+            if quota_skipped:
+                note_reject(row.get("jurisdiction_id"), "quotaExceeded")
             if quota_skipped and not top:
                 # Every API key was out of quota: the search did not run, so leave channel_checked_at unset
                 # and the next run (after the reset) tries the search again (#3563). The website check, when
@@ -957,7 +1000,7 @@ def load_candidates_for_state(
         python,
     ]
     logger.info("Loading candidates for {} from {}", state_code, csv_path)
-    return subprocess.run(argv, cwd=str(_REPO_ROOT)).returncode
+    return subprocess.run(argv, check=False, cwd=str(_REPO_ROOT)).returncode
 
 
 def discover_one_state(
@@ -977,13 +1020,17 @@ def discover_one_state(
     days: int = DEFAULT_DAYS,
     launch: str | None = None,
     launch_min_population: int = DEFAULT_LAUNCH_MIN_POPULATION,
+    issues: DiscoverIssueStats | None = None,
 ) -> int:
     """Discover candidate channels for one state across ``entities``; returns # rows with a channel.
 
     When ``load`` is true, immediately catalogs each candidate with a channel_id
     so scraped bronze ``discovered_at`` advances during the run (#740, #1593).
     ``launch`` limits the run to the launch set (``"only"``) or the rest (``"exclude"``) (#3563).
+    ``issues``, when set, collects operator blocks and noise for the run summary (#710).
     """
+    if issues is not None:
+        issues.note_state(state_code)
     entity_list = parse_entities(entities)
     missing: list[dict[str, Any]] = []
     for entity in entity_list:
@@ -1037,6 +1084,7 @@ def discover_one_state(
                 on_checked=on_checked,
                 on_site_checked=on_site_checked,
                 recheck_after_days=recheck_after_days,
+                issues=issues,
             )
         )
     finally:
@@ -1158,8 +1206,8 @@ def main() -> int:
         "--entities",
         default=",".join(DEFAULT_ENTITIES),
         help=(
-            "Comma-separated entity types to search: counties, municipalities "
-            f"(default: {','.join(DEFAULT_ENTITIES)}; #1593)"
+            "Comma-separated entity types to search: counties, cities (or municipalities), townships, school_districts "
+            f"(default: {','.join(DEFAULT_ENTITIES)}; #1593, #3072)"
         ),
     )
     p.add_argument(
@@ -1207,25 +1255,33 @@ def main() -> int:
         states = [args.state.strip().upper()]
 
     multi = len(states) > 1
-    for launch, state_code in run_plan(states, order=args.order, launch_only=bool(args.launch_only)):
-        wait_until_vpn_up(f"discover {state_code}")
-        discover_one_state(
-            state_code,
-            db_url,
-            output=args.output,
-            multi=multi,
-            skip_homepage_scrape=args.skip_homepage_scrape,
-            data_center_jids=data_center_jids,
-            load=bool(args.load),
-            python=sys.executable,
-            max_videos=int(args.max_videos),
-            min_duration_seconds=int(args.min_duration_seconds),
-            recheck_after_days=int(args.recheck_after_days),
-            entities=entities,
-            days=int(args.days),
-            launch=launch,
-            launch_min_population=int(args.launch_min_population),
-        )
+    issues = DiscoverIssueStats()
+    action_dir = _REPO_ROOT / "data" / "cache" / "batch_jobs"
+    action_stamp = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
+    issues.enable_autosave(action_dir, action_stamp)
+    try:
+        for launch, state_code in run_plan(states, order=args.order, launch_only=bool(args.launch_only)):
+            wait_until_vpn_up(f"discover {state_code}")
+            discover_one_state(
+                state_code,
+                db_url,
+                output=args.output,
+                multi=multi,
+                skip_homepage_scrape=args.skip_homepage_scrape,
+                data_center_jids=data_center_jids,
+                load=bool(args.load),
+                python=sys.executable,
+                max_videos=int(args.max_videos),
+                min_duration_seconds=int(args.min_duration_seconds),
+                recheck_after_days=int(args.recheck_after_days),
+                entities=entities,
+                days=int(args.days),
+                launch=launch,
+                launch_min_population=int(args.launch_min_population),
+                issues=issues,
+            )
+    finally:
+        write_discover_action_required(issues, out_dir=action_dir, stamp=action_stamp)
     return 0
 
 

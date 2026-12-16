@@ -5,6 +5,7 @@ import { STATE_FIPS_TO_CODE } from '../../utils/stateFips'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import Bar from '../loading/Bar'
 import { LoadingLine, OwnStatus, useLoadingLine } from '../loading/LoadingStatus'
+import { SLOW_AFTER_MS } from '../loading/words'
 import './MapSkeleton.css'
 
 /** The national maps' box (the us-atlas Albers frame, 975 × 610). */
@@ -36,7 +37,7 @@ interface Props {
   aspect: number
   /** What is loading, when it isn't the place's meetings ("Loading shelter locations in Ohio"); also the slow line. */
   label?: string
-  /** After this long, one plain "Loading …" line (#3406). */
+  /** After this long, the spinner card with one plain "Loading …" line (#3406, #3687). */
   slowAfterMs?: number
   /** The load failed: the plain message and Try again at once, over the outline. */
   error?: boolean
@@ -76,11 +77,11 @@ function useOutline(stateCode: string | null | undefined): { paths: string[]; vi
 
 /**
  * The box a story or home map holds while its readings load (#1328, #3406, #3687). Once the static shapes are in, the box
- * draws them (the states, or the drilled state's county lines) in the kit's one grey with its one sweep; the shading fills in
- * when the readings arrive. It holds no number, caption, legend or card. A slow load says one plain line ("Loading Georgia's
- * meetings…"); a failure says so with Try again, over the still outline.
+ * draws them (the states, or the drilled state's county lines) in the kit's one grey, and a soft teal wave runs along the lines; the shading fills in
+ * when the readings arrive. It holds no number, caption, legend or card. A slow load shows the kit's spinner and one plain line in a small card
+ * ("Loading Georgia's meetings…"); a failure says so with Try again, over the still outline.
  */
-export default function MapSkeleton({ aspect, label, slowAfterMs = 2500, error = false, onRetry, fit = false, stateCode = null, reserve = 'none' }: Props) {
+export default function MapSkeleton({ aspect, label, slowAfterMs = SLOW_AFTER_MS, error = false, onRetry, fit = false, stateCode = null, reserve = 'none' }: Props) {
   const qc = useQueryClient()
   const outline = useOutline(stateCode)
   const place = stateCode ? STATE_CODE_TO_NAME[stateCode] ?? stateCode : null
@@ -106,6 +107,13 @@ export default function MapSkeleton({ aspect, label, slowAfterMs = 2500, error =
           ))}
         </svg>
       ) : null}
+      {outline && !error ? (
+        <div className="map-skeleton-wave" aria-hidden="true">
+          <svg viewBox={outline.viewBox} preserveAspectRatio="xMidYMid meet">
+            <path d={outline.paths.join('')} />
+          </svg>
+        </div>
+      ) : null}
       {error ? (
         <div className="map-skeleton-msg ld-error" role="alert">
           <p>The map could not be loaded right now.</p>
@@ -116,7 +124,7 @@ export default function MapSkeleton({ aspect, label, slowAfterMs = 2500, error =
       ) : (
         <>
           <OwnStatus show={ownStatus} text={`${label ?? 'Loading the map'}\u2026`} />
-          {!held && <LoadingLine show={showLine} text={line} className="map-skeleton-line ld-chip" />}
+          <LoadingLine show={showLine} text={line} className="ld-card ld-appear" />
         </>
       )}
     </div>
@@ -135,7 +143,6 @@ export default function MapSkeleton({ aspect, label, slowAfterMs = 2500, error =
         <div className="map-skeleton-head ld-in">
           <Bar width="45%" title />
           <Bar width="70%" />
-          <LoadingLine show={showLine} text={line} className="map-skeleton-line" />
         </div>
       )}
       {sized}

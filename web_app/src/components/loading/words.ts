@@ -1,8 +1,8 @@
 // The loading kit's words (#3687). `what` is a plain noun phrase a reader would use ("the batch jobs"), never a table,
 // endpoint or component name. Rules: web_docs/docs/development/loading-states.md.
 
-/** After this long a load is slow, and the page says so in one line. */
-export const SLOW_AFTER_MS = 2500
+/** After this long the page shows the spinner and says in one line what is loading. A faster load shows neither. */
+export const SLOW_AFTER_MS = 800
 
 export const loadingText = (what: string): string => `Loading ${what}…`
 

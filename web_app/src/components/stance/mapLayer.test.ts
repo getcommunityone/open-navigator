@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SHELTER_PRIVACY_NOTE, SHELTERS_SLUG, layerNote, ownLayer, parseLayer, resolveLayer, topicSites } from './mapLayer'
+import { SHELTER_PRIVACY_NOTE, SHELTERS_SLUG, layerNote, locationTopicSlug, ownLayer, parseLayer, resolveLayer, topicPlaceCard, topicSites } from './mapLayer'
 
 describe('one map layer at a time (#2233)', () => {
   it('opens on comment colours where the public took a side', () => {
@@ -121,5 +121,31 @@ describe('the shelter locations layer (#2675)', () => {
   })
   it('says domestic violence shelters are left out', () => {
     expect(SHELTER_PRIVACY_NOTE).toBe('Domestic violence shelters are left out to keep their locations private.')
+  })
+})
+
+describe('a place card belongs to the topic on screen (#3979)', () => {
+  const shelter = { status: 'shelter' as const }
+  const job = { status: 'job_center' as const }
+  const site = { status: 'operating' as const }
+
+  it('keeps a shelter on Homelessness and shelters', () => {
+    expect(topicPlaceCard(SHELTERS_SLUG, [shelter])).toEqual([shelter])
+    expect(locationTopicSlug({ shelterLayer: true })).toBe(SHELTERS_SLUG)
+  })
+
+  it('drops a shelter when the topic is Entertainment, including a card left open from the previous topic', () => {
+    expect(topicPlaceCard('entertainment', [shelter])).toBeNull()
+    expect(topicPlaceCard('entertainment', null)).toBeNull()
+    expect(topicPlaceCard('entertainment', [])).toBeNull()
+    expect(locationTopicSlug({})).toBeNull()
+  })
+
+  it('does not show a job center or a data center site on Entertainment', () => {
+    expect(topicPlaceCard('entertainment', [job])).toBeNull()
+    expect(topicPlaceCard('entertainment', [site])).toBeNull()
+    expect(topicPlaceCard('jobs-and-workforce', [job])).toEqual([job])
+    expect(topicPlaceCard('data-centers', [site])).toEqual([site])
+    expect(topicPlaceCard('data-centers', [shelter])).toBeNull()
   })
 })

@@ -33,7 +33,8 @@ function html(ui: React.ReactNode, withShapes = true): string {
   }
   return renderToString(<QueryClientProvider client={qc}>{ui}</QueryClientProvider>)
 }
-const pathCount = (h: string) => (h.match(/<path /g) ?? []).length
+/** The grey shapes only; the wave draws the same lines again as one path. */
+const pathCount = (h: string) => (h.match(/<svg class="map-skeleton-shapes".*?<\/svg>/s)?.[0].match(/<path /g) ?? []).length
 
 describe('MapSkeleton first paint (#3406)', () => {
   it('draws every state outline before any readings, holding no number', () => {
@@ -72,14 +73,26 @@ describe('MapSkeleton first paint (#3406)', () => {
     expect(h).not.toContain('meetings')
   })
 
+  it('a slow load has the spinner in its card, and the wave runs along the outline without filling it (#3687)', () => {
+    const h = html(<MapSkeleton aspect={1.6} stateCode="GA" slowAfterMs={0} />)
+    expect(h).toContain('data-loading-spinner')
+    expect(h).toContain('map-skeleton-wave')
+    expect(html(<MapSkeleton aspect={1.6} stateCode="GA" />, false)).not.toContain('map-skeleton-wave')
+    const css = readFileSync(new URL('./MapSkeleton.css', import.meta.url), 'utf8')
+    expect(css).toMatch(/\.map-skeleton-wave path \{\s*fill: none;/)
+    expect(css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'))).toMatch(/\.map-skeleton-wave \{\s*display: none;/)
+  })
+
   it('stands still once it has failed (#3687)', () => {
     const h = html(<MapSkeleton aspect={1.6} error />)
     expect(h).toContain('is-stuck')
+    expect(h).not.toContain('map-skeleton-wave')
+    expect(h).not.toContain('data-loading-spinner')
     expect(h).toContain('role="alert"')
     expect(h).not.toContain('data-loading')
     expect(h).not.toContain('aria-busy')
     const css = readFileSync(new URL('./MapSkeleton.css', import.meta.url), 'utf8')
-    expect(css).toMatch(/\.map-skeleton\.is-stuck::after \{\s*content: none;/)
+    expect(css).toMatch(/\.map-skeleton\.is-stuck::after,\s*\.map-skeleton\.has-outline::after \{\s*content: none;/)
   })
 
   it("holds the room above and below the home map only when asked, with no words in it until the load is slow (#3687)", () => {

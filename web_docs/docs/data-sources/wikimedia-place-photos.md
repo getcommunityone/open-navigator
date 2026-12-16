@@ -37,9 +37,31 @@ It lands one row per place in `bronze.bronze_wikidata_place_image`:
 
 `--dry-run` counts the places with a file and makes no request.
 
+## Serving the photo (2026-12-16)
+
+`GET /api/jurisdiction/{jurisdiction_id}/photo` (`api/routes/place_photo.py`) answers
+`{jurisdiction_id, available, photo}`, where `photo` has the `place_photo` columns or is `null`.
+
+- Until `place_photo` is published, `available` is `false` and `photo` is `null`.
+- A place with no row has `photo: null`, and the header shows a plain background.
+- The route checks the licence again: only public domain, CC0, CC BY and CC BY-SA (any version) are served. NC, ND,
+  GFDL-only and unclear licences are left out. A file also needs a credit author and https image and Commons page
+  links, or it isn't served.
+- Tests: `tests/test_api_place_photo_2327.py`.
+
+`PlacePhotoHeader` (`web_app/src/components/PlacePhotoHeader.tsx`, client `web_app/src/api/placePhoto.ts`) draws the
+photo with the credit line "Photo: \<author\>, \<licence\>, via Wikimedia Commons", the author linked to the Commons page and
+the licence to its deed. The place card goes over the photo as `children`. With no photo it draws a plain background
+and no credit. Tests: `PlacePhotoHeader.test.tsx`. It isn't placed on a page yet.
+
+Contract choice (cloud worker 2, 2026-12-16): no single "place endpoint" exists today, so the photo has its own route
+under `/api/jurisdiction/{id}/`, next to `/documents` and `/meeting-documents`, and `available` tells "mart not built"
+from "no photo".
+
 ## Still to do
 
 - Run the loader, and fill the cache nationwide first, one SPARQL request per state.
 - The `place_photo` mart (one row per jurisdiction; PK `place_photo_id`, FK `jurisdiction_id`, joined on FIPS or GNIS),
   published to `public`.
-- The place API's `photo` field and the header with its credit line.
+- Put `PlacePhotoHeader` on the place page (the jurisdiction view) once the mart has rows, keeping the home page's
+  numbers card rules (AGENTS.md).

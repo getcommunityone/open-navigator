@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useId, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { createLoadingStore, type LoadingStore } from './loadingStore'
+import Spinner from './Spinner'
 import { SLOW_AFTER_MS } from './words'
 import './loading.css'
 
@@ -59,11 +60,12 @@ export function useLoadingLine({ text, slowAfterMs = SLOW_AFTER_MS, active = tru
   return { showLine: active && slow && holds, ownStatus: store == null }
 }
 
-/** The slow line: for the eye only, because the status region (or the loader's own status) says the same words. */
+/** The spinner and the slow line: for the eye only, because the status region (or the loader's own status) says the same words. */
 export function LoadingLine({ show, text, className = '' }: { show: boolean; text: string; className?: string }) {
   return show ? (
     <p className={`ld-line${className ? ` ${className}` : ''}`} aria-hidden="true" data-loading-line="">
-      {text}
+      <Spinner />
+      <span>{text}</span>
     </p>
   ) : null
 }

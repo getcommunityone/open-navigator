@@ -12,7 +12,7 @@ description: Where the Discover, Videos, Transcripts, Speaker-labelled transcrip
 
 | Row | Counts | Last activity |
 |---|---|---|
-| **1 · Discover** | Places with a YouTube channel out of all scraped places. The rest show as "no channel yet" in grey: that's not a failure. A line shows the Open Publica places, whose meetings need no channel. They aren't added to the headline. | A channel found, or a Discover run trying a place |
+| **1 · Discover** | Governments with a YouTube channel out of all governments of each type: **Counties**, **Cities**, **Towns and townships**, and **School districts** ([#3072](https://github.com/getcommunityone/open-navigator/issues/3072)). Each denominator counts rows in `public.jurisdictions` where `is_government` is true, or the place has a `website_url` or a known channel — leaving out Census-designated places and statistical townships with no government. The rest show as "no channel yet" in grey: that's not a failure. A line shows the Open Publica places, whose meetings need no channel. They aren't added to the headline. | A channel found, or a Discover run trying a place |
 | **2 · Videos** | Every meeting video held in the Filter, each once, with a line per platform: YouTube, Granicus, CivicClerk / CivicPlus, Cablecast, Swagit, Facebook, Vimeo, a city's own site, and Open Publica meetings whose source isn't given ([#3475](https://github.com/getcommunityone/open-navigator/issues/3475)). See [Videos by platform](#videos-by-platform). | A catalog or caption stamp |
 | **3 · Transcripts** | Every transcript held for meetings in the Filter, with a line per source: YouTube captions we fetched, LocalView, Open Publica. An Open Publica meeting that also has a YouTube transcript counts once. The total adds attempted YouTube videos that still have no transcript. | The newest transcript of any source |
 | **4 · Speaker-labelled transcripts (Gemini)** | Transcripts that the Gemini audio pass split into speaker turns (who spoke, and in what role), each meeting once, out of the Transcripts row's total ([#3493](https://github.com/getcommunityone/open-navigator/issues/3493)). See [Speaker-labelled transcripts](#speaker-labelled-transcripts). The row has no Run button: the audio pass is a paid run that starts only on the owner's yes. | The newest turn loaded |
@@ -104,3 +104,24 @@ that, they went out with no zone, and an Eastern browser read every stamp as an 
   156k.
 - Analysis light: 46,202 meetings (40,795 with a Jev reading, 8,062 with a lite stamp). The row had shown 8k.
 - Discover: 1,387 of 35,185 places with a channel, plus 742 Open Publica places.
+
+## The daily Gemini audio pass on the free keys
+
+([#3973](https://github.com/getcommunityone/open-navigator/issues/3973)) Free Gemini quota resets at midnight
+Pacific and is lost if unused. The daily run is meant to start at **00:30 America/Los_Angeles**, after the reset.
+Putting it on this machine's scheduler is the owner's step; nothing starts it yet.
+
+- One worker per working key tagged `GEMINI_KEY_TIER_n=free`. An untagged key counts as paid and is never used, and
+  the run refuses to start with a paid key. It never calls Claude, and every call is billed 0.
+- Order: unread 2026 data-center meetings first, those with public-comment wording ahead of the rest, then other
+  meetings by side-or-vote score.
+- A key answering HTTP 402 is set aside and named in the report, and its meeting goes to another free key. A worker
+  stops on its daily quota or after three failures in a row; the next day's run carries on.
+
+```bash
+python -m llm.gemini.free_daily --dry-run --meetings meetings.json   # lists key names and the meeting order
+python -m llm.gemini.free_daily --meetings meetings.json             # the run
+```
+
+Code: `packages/llm/src/llm/gemini/free_daily.py`, tests `packages/llm/tests/test_free_daily_3973.py`. Loading the
+unread Pass 1 turns without a Pass 2 report is a later slice.

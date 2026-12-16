@@ -28,6 +28,8 @@ DECLARE
         'job_application_link',
         'person_claim',
         'person_profile_edit',
+        -- #1064: a resident's claim, correction, hide or removal request (their own words).
+        'speaker_claim',
         -- Migration 120 (#3576): email preferences, sends, alert matches, unsubscribes.
         'user_email_pref',
         'email_send',
@@ -38,7 +40,9 @@ DECLARE
         'text_send',
         -- #3239: obituary partners (hashed API keys) and notices (private submitted text and emails).
         'obituary_partner',
-        'obituary'
+        'obituary',
+        -- #3243: removal requests (the requester's email and reason).
+        'obituary_removal_request'
     ];
     t text;
 BEGIN

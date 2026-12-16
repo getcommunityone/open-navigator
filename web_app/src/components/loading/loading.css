@@ -1,4 +1,4 @@
-/* The loading kit (#3687): one grey, one slow sweep, one line. Design: web_docs/docs/development/loading-states.md.
+/* The loading kit (#3687): one grey, one slow sweep, one spinner with one line. Design: web_docs/docs/development/loading-states.md.
    Fixed hexes: --paper turns lavender inside .folio, and the grey must never match a map's data shading. */
 :root {
   --ld-fill: #d6d3d1;
@@ -71,8 +71,16 @@
   }
 }
 
-/* The one line a slow load shows. */
+/* The spinner and its line fade in once the wait is worth a word. */
+.ld-appear {
+  animation: ld-in 200ms ease-out both;
+}
+
+/* The one line a slow load shows, with its spinner. */
 .ld-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   margin: 0;
   font: 400 14px/20px var(--font-body);
   color: var(--ld-text);
@@ -87,11 +95,28 @@
   box-sizing: border-box;
   width: max-content;
   max-width: calc(100% - 24px);
-  padding: 4px 12px;
+  padding: 6px 14px 6px 8px;
   border: 1px solid var(--ld-line);
   border-radius: 999px;
   background: #fff;
-  text-align: center;
+}
+/* On a map the same line is a card in the middle, where the reader is looking. */
+.ld-card {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  padding: 12px 18px 12px 14px;
+  border: 1px solid var(--ld-line);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 6px 20px rgba(28, 25, 23, 0.1);
+  color: #292524;
+  font-weight: 600;
 }
 
 .ld-table-head {
@@ -209,5 +234,8 @@
   .ld-in,
   [data-ld-inline]::before {
     animation: ld-in 1ms linear 200ms both;
+  }
+  .ld-appear {
+    animation: none;
   }
 }

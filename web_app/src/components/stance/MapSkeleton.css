@@ -1,5 +1,5 @@
-/* The map's box while it loads (#1328, #3687): its final size, the real outline in the loading kit's grey, and the kit's sweep
-   (loading.css). No number, caption or key until the data is there. */
+/* The map's box while it loads (#1328, #3687): its final size, the real outline in the loading kit's grey, and a soft teal
+   wave along its lines. No number, caption or key until the data is there. */
 .map-skeleton {
   position: relative;
   box-sizing: border-box;
@@ -10,8 +10,9 @@
   overflow: hidden;
   background: #faf9f7;
 }
-/* A failed load is still: nothing is on its way. */
-.map-skeleton.is-stuck::after {
+/* A failed load is still: nothing is on its way. A drawn outline has the wave instead of the sweep: one motion on the map. */
+.map-skeleton.is-stuck::after,
+.map-skeleton.has-outline::after {
   content: none;
 }
 /* The outline is real content, so it fades in as soon as it is ready. */
@@ -28,6 +29,40 @@
   stroke: #fff;
   stroke-width: 0.6;
   vector-effect: non-scaling-stroke;
+}
+/* The wave: the same lines in teal, seen through a soft band that crosses the box. The band moves right while the lines inside
+   it move left by the same amount, so the lines stay put. Only transforms move, so a busy page doesn't make it stutter. The
+   shapes stay grey: no region is ever filled. */
+.map-skeleton-wave {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(100deg, transparent 28%, #000 50%, transparent 72%);
+  mask-image: linear-gradient(100deg, transparent 28%, #000 50%, transparent 72%);
+  animation: map-skeleton-wave 2.6s linear infinite;
+}
+.map-skeleton-wave svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  animation: map-skeleton-wave 2.6s linear infinite reverse;
+}
+.map-skeleton-wave path {
+  fill: none;
+  stroke: var(--ld-brand);
+  stroke-width: 1;
+  stroke-opacity: 0.7;
+  vector-effect: non-scaling-stroke;
+}
+@keyframes map-skeleton-wave {
+  from {
+    transform: translateX(-80%);
+  }
+  to {
+    transform: translateX(80%);
+  }
 }
 /* A solid card over the outline, so the words never sit on the shapes. */
 .map-skeleton-msg {
@@ -59,13 +94,7 @@
   flex-direction: column;
   justify-content: flex-end;
   height: var(--ld-head, 0px);
-  /* The slow line's own room, under the bars and right above the map, so its arrival moves nothing. */
-  padding-bottom: 36px;
-}
-.map-skeleton-head .map-skeleton-line {
-  position: absolute;
-  left: 0;
-  bottom: 8px;
+  padding-bottom: 16px;
 }
 .map-skeleton-frame[data-reserve='home-national'] {
   --ld-head: 166px;
@@ -81,7 +110,7 @@
     --ld-foot: 84px;
   }
   .map-skeleton-frame[data-reserve='home-state'] {
-    --ld-head: 170px;
+    --ld-head: 145px;
     --ld-foot: 105px;
   }
 }
@@ -108,5 +137,8 @@
   .map-skeleton-shapes,
   .map-fade-in {
     animation: none;
+  }
+  .map-skeleton-wave {
+    display: none;
   }
 }

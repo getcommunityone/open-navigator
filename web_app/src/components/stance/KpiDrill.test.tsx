@@ -233,6 +233,35 @@ describe('Overview count drill-downs (#1292)', () => {
     expect(site).toContain('href="https://example.org/s1"')
   })
 
+  it('lists a meeting passage with its words marked and a link to the moment', () => {
+    const page: DrillPage = {
+      kind: 'passages',
+      total: 1,
+      available: true,
+      items: [
+        {
+          data_center_meeting_mention_id: 'm1',
+          evidence: 'We heard about the <mark>data center</mark> tonight',
+          match_strength: 'data_center',
+          passage_index: 0,
+          jurisdiction_name: 'Testville',
+          state_code: 'ZZ',
+          meeting_date: '2026-03-04',
+          meeting_title: 'Testville council',
+          video_id: 'abcdefghijk',
+          video_url: 'https://www.youtube.com/watch?v=abcdefghijk',
+          jump_url: 'https://www.youtube.com/watch?v=abcdefghijk&t=75',
+        },
+      ],
+    }
+    expect(drillSummary({ kind: 'passages' }, page, 'Testland')).toBe('1 meeting passage · Testland')
+    const html = sheet({ kind: 'passages' }, [page])
+    expect(html).toMatch(/<mark[^>]*>data center<\/mark>/)
+    expect(html).toContain('Testville council')
+    expect(html).toContain('/meetings/video/abcdefghijk?t=75')
+    expect(html).toContain('All 1 shown.')
+  })
+
   it('says a list whose table is missing is not loaded, never 0', () => {
     const html = sheet({ kind: 'projects' }, [{ kind: 'projects', total: null, items: [], available: false }])
     expect(html).toContain('aren&#x27;t loaded in this database yet')

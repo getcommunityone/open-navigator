@@ -545,7 +545,9 @@ class _Orchestrator:
                     step["result"] = str(result_path)
             if self._cancelled:
                 step["status"] = "cancelled"
+                step["finished_at"] = _now_iso()
                 self.job.flush()
+                self._remember_step(step, argv, started_epoch, root)
                 break
             if rc == 0:
                 step["status"] = "completed"
@@ -555,6 +557,7 @@ class _Orchestrator:
                 failed = True
             step["finished_at"] = _now_iso()
             self.job.flush()
+            self._remember_step(step, argv, started_epoch, root)
 
         if self._cancelled:
             self.job.status = "cancelled"
@@ -564,7 +567,59 @@ class _Orchestrator:
             self.job.status = "completed"
         self.job.finished_at = _now_iso()
         self.job.flush()
+        self._remember_job()
         return 0 if self.job.status == "completed" else 1
+
+    def _remember_step(self, step: Dict[str, Any], argv: List[str], started_epoch: float, root: Path) -> None:
+        """Write the parent row for this step, and the dbt subtype when it is a dbt step.
+
+        A failure to record is logged inside ``try_record_orchestrator_step`` and
+        does not change the step's status. Dry runs are not runs.
+        """
+        if self.job.dry_run:
+            return
+        try:
+            from core_lib.batch_job_run import load_run_results, try_record_orchestrator_step
+
+            results = None
+            if str(step.get("key") or "").startswith("dbt-"):
+                results = load_run_results(
+                    root / "dbt_project" / "target" / "run_results.json",
+                    started_epoch,
+                )
+            try_record_orchestrator_step(
+                job_id=self.job.job_id,
+                group=job_group([s["key"] for s in self.job.steps]),
+                step_key=str(step.get("key") or ""),
+                command=step.get("cmd"),
+                status=str(step.get("status") or "unknown"),
+                started_at=step.get("started_at"),
+                finished_at=step.get("finished_at"),
+                exit_code=step.get("exit_code"),
+                argv=argv,
+                run_results=results,
+            )
+        except Exception:
+            return
+
+    def _remember_job(self) -> None:
+        """One parent row for the Load or Deploy job. Dry runs are not runs."""
+        if self.job.dry_run:
+            return
+        try:
+            from core_lib.batch_job_run import try_record_orchestrator_job
+
+            try_record_orchestrator_job(
+                job_id=self.job.job_id,
+                group=job_group([s["key"] for s in self.job.steps]),
+                command=" ".join(sys.argv),
+                status=self.job.status,
+                started_at=self.job.started_at,
+                finished_at=self.job.finished_at,
+                exit_code=0 if self.job.status == "completed" else 1,
+            )
+        except Exception:
+            return
 
 
 def main(argv: Optional[List[str]] = None) -> int:

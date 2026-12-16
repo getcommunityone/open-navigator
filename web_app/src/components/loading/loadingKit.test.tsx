@@ -4,9 +4,10 @@ import { describe, expect, it } from 'vitest'
 import CardsSkeleton from './CardsSkeleton'
 import InlineSkeleton from './InlineSkeleton'
 import LoadError from './LoadError'
-import { LoadingStatusProvider } from './LoadingStatus'
+import { LoadingLine, LoadingStatusProvider } from './LoadingStatus'
 import PageSkeleton from './PageSkeleton'
 import PanelSkeleton from './PanelSkeleton'
+import Spinner from './Spinner'
 import TableSkeleton from './TableSkeleton'
 import { createLoadingStore } from './loadingStore'
 import { busyProps, loadErrorText, loadingText } from './words'
@@ -60,6 +61,23 @@ describe('the loading kit (#3687)', () => {
     expect(text(h)).toBe('The batch jobs could not be loaded right now.Try again')
     expect(h).not.toContain('data-loading')
     expect(renderToString(<LoadError what="the batch jobs" />)).not.toContain('Try again')
+  })
+})
+
+describe('the spinner', () => {
+  it('turns only for readers who allow motion, and is hidden from screen readers', () => {
+    const h = renderToString(<Spinner />)
+    expect(h).toContain('motion-safe:animate-spin')
+    expect(h).not.toMatch(/(?<!motion-safe:)animate-spin/)
+    expect(h).toContain('aria-hidden="true"')
+    expect(text(h)).toBe('')
+    // .folio * sets border-radius: 0 !important, which made it a turning square on the story pages.
+    expect(h).toContain('!rounded-full')
+  })
+  it('comes with the words, never before them', () => {
+    expect(renderToString(<LoadingLine show text="Loading the votes…" />)).toContain('data-loading-spinner')
+    expect(renderToString(<LoadingLine show={false} text="Loading the votes…" />)).toBe('')
+    for (const [, ui] of KIT) expect(renderToString(ui)).not.toContain('data-loading-spinner')
   })
 })
 

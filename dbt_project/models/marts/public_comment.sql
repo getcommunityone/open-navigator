@@ -30,7 +30,14 @@ KEYS   : single-column PK (public_comment_id). FK event_meeting_id -> event_meet
 Design : web_docs/docs/development/meeting-sentiment-design.md
 */
 
-with latest as (
+with preferred as (
+    -- #1992: only the recording's preferred analysis (int_preferred_event_analysis), as
+    -- event_decision and event_uncontested_item do. bronze keeps every analysis, so a
+    -- superseded one would otherwise add a second set of comments to the same meeting.
+    select analysis_id from {{ ref('int_preferred_event_analysis') }}
+),
+
+latest as (
     {{ latest_per_natural_key(ref('bronze_public_participation_from_ai'), 'source_event_id_speaker_id', 'extracted_at') }}
 ),
 
@@ -77,6 +84,7 @@ select
 from latest l
 -- source_event_id is the bronze analysis id. The meeting is the one whose video
 -- that analysis belongs to (#2695), never the bronze id copied as a meeting id.
+join preferred p on p.analysis_id = l.source_event_id
 join {{ ref('int_event_meeting_key') }} k
     on k.analysis_source_id = l.source_event_id
 join meetings m on m.event_meeting_id = k.event_meeting_id

@@ -62,6 +62,8 @@ import {
   STORIES,
 } from '../utils/dataStory'
 import { dataCenterStoryPlan, type LoadState } from '../utils/storyScreenOmit'
+import { failedParts, showFailureNotice } from '../utils/storyLoadFailures'
+import StoryFailureNotice from '../components/stance/StoryFailureNotice'
 import { fetchDataCenterPositions, type DataCenterPositionsResponse } from '../api/dataCenters'
 import { splitHeroPoints, storyHeroPoints, type HeroRead } from '../utils/heroPoints'
 import { placeLoadingText } from '../utils/placePhase'
@@ -168,7 +170,10 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
   const screenParam = sp.get('screen') ?? ''
 
   const allScreens = useMemo(() => story?.screens ?? [], [story])
-  const { data, status, refetch } = useStoryData(stateCode, city)
+  const { data, status, refetch, retryFailed } = useStoryData(stateCode, city)
+  // #1694: two or more failed datasets get one notice at the top with one "Try again"; the screens' own buttons step back.
+  const failedCharts = failedParts(status)
+  const quietFailure = showFailureNotice(failedCharts)
   // The live stories (#1133), so the end of the story leads on to the next one, topic stories included.
   const { live: liveList } = useTopicStories()
   // What the maps compare (#2042): the same Compare menu, ?compare= / ?neutral= and v4 readings as the topic stories.
@@ -663,6 +668,7 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
         onPlaceOpenChange={setPlaceOpen}
         onApply={applyPlace}
       />
+      <StoryFailureNotice failed={failedCharts} onRetry={retryFailed} />
       <p className="folio-sr-only" aria-live="polite">
         {screens[active] ? `${screens[active]!.eyebrow}. ${texts[active]!.headline}` : ''}
       </p>
@@ -850,6 +856,7 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
                 status={status}
                 onBroaden={applyPlaceStable}
                 onRetry={() => s.chart && refetchStable(s.chart)}
+                quietFailure={quietFailure}
                 // #1708: while a new place is pending, nothing worded for the last place stands on the Overview: not
                 // what was said there, not its statement. The question is not asked here (#1709): its answer buttons live
                 // on the vote screen, so the Overview does not show a question it cannot answer.

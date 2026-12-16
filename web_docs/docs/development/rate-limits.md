@@ -19,6 +19,7 @@ Each limit is per client IP address.
 | `/api/document/proxy` | 30 a minute, bursts of 15 | 5 a second, bursts of 20 |
 | `/api/chat/meetings` | 20 a minute, bursts of 5 | 5 a second, bursts of 20 |
 | `/api/contact/submit` | 10 a minute, bursts of 3 | as `/api/*` |
+| `/api/obituaries/submit` | 5 a minute, bursts of 2 | as `/api/*` |
 | `/mcp` (when deployed) | set by the MCP server (`MCP_RATE_LIMIT_*`) | 5 a second |
 
 These are never limited: `/health`, `/api/health`, `/api/ready`, page loads, static files, and callers inside the container
