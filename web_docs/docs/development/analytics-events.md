@@ -83,14 +83,39 @@ of 30 per property; a new kind of meeting adds two.
 Page views come from GA's enhanced measurement ("Page changes based on browser history events"). It must stay on in
 **Admin → Data streams → Web → Enhanced measurement**, because the app changes pages without reloading.
 
-## Marking key events in GA (owner)
+## Marking key events in GA (automatic)
 
-In GA, go to **Admin → Events** and mark every event in the conversions table above as a key event. They appear in that list
-after their first hit from the live site. To report on them by action, register `content_type`, `topic`,
-`state_code`, `level` and `method` under **Admin → Custom definitions → Custom dimensions** (scope: Event).
+[#4101](https://github.com/getcommunityone/open-navigator/issues/4101). `hosting.analytics.key_events` reads `ConversionEvent` in `analytics.ts`, compares it with Google Analytics, and adds the key
+events that are missing. It also adds the custom dimensions reports use (`content_type`, `topic`, `state_code`, `level`,
+`method`). It never deletes or edits anything in GA. An event can be added before its first hit.
+
+```bash
+python -m hosting.analytics.key_events           # list what is missing
+python -m hosting.analytics.key_events --apply   # add it
+```
+
+The deploy script runs it with `--apply` after each push. A failure there is a warning and never fails the deploy.
+
+**Set up once (owner).** It acts as a Google service account through your own `gcloud` sign-in, so there is no key file:
+
+```bash
+P=<google-cloud-project>; SA=ga-key-events@$P.iam.gserviceaccount.com
+gcloud services enable analyticsadmin.googleapis.com iamcredentials.googleapis.com --project $P
+gcloud iam service-accounts create ga-key-events --project $P --display-name "GA key events sync"
+gcloud iam service-accounts add-iam-policy-binding $SA --project $P \
+  --member "user:<your-google-account>" --role roles/iam.serviceAccountTokenCreator
+```
+
+Then in GA, go to **Admin → Property access management**, add the service account's email with the **Editor** role, and set
+`GA_ADMIN_SERVICE_ACCOUNT` to that email in `.env`.
+
+**Google allows 30 key events per property, and the site's list has 28.** The sync adds nothing when the result would pass
+30, and a test fails when the site's list does. So a new action should reuse a name and say what it was in `content_type`,
+as `subscribe` and `send_text` do. Reports can still split it by `content_type`.
 
 ## Adding an event
 
 1. Add the name to `AnalyticsEvent`, and any new parameter key to `AnalyticsParams` and `KEYS`, in `analytics.ts`.
 2. Call `track()` where the reader acts, after the action succeeds (for example after the share sheet resolves).
-3. Add a row to the table above, and say whether it is a key event.
+3. Add a row to the table above, and say whether it is a key event. A key event goes in `ConversionEvent`; the next deploy
+   marks it in GA. Reuse an existing name with a new `content_type` where you can (the limit is 30).

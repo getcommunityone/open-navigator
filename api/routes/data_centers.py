@@ -26,6 +26,7 @@ from typing import Any, Literal
 
 import asyncpg
 from fastapi import APIRouter, HTTPException, Query
+from fastapi.concurrency import run_in_threadpool
 from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel, Field, model_validator
@@ -34,6 +35,7 @@ from api.attribution_tier import TIER_FILTER, fetch_tier_aware
 from api.privacy_redaction import SNIPPET_FIELDS, TEXT_FIELDS, redact_response
 from core_lib.text import normalize_place_name, place_name_sql
 
+from api.routes import speaker_claims
 from api.routes.decision_people import DecisionPeople, DecisionPerson
 from api.routes.jurisdiction_match import fetch_matched_places, jurisdiction_match_ctes
 from api.routes.search_postgres import (
@@ -2921,6 +2923,11 @@ async def data_center_positions(
                     )
                     sides[side].append(PositionQuote(**row))
                 scope_source = "caption_shape"
+        # #1064: an approved hide shows "A resident", an approved remove drops the quote (the recording stays).
+        claim_actions = await run_in_threadpool(
+            speaker_claims.approved_hide_remove, [q.public_comment_id for v in sides.values() for q in v]
+        )
+        sides = {k: speaker_claims.apply_speaker_claims(v, claim_actions) for k, v in sides.items()}
         by_state, national_source = merge_caption_speakers_by_state(
             merge_lean_by_state(state_rows, state_lean), cap_state_rows
         )

@@ -249,6 +249,23 @@ Privacy, in this order (helpers in `dbt_project/macros/meeting_reading_turn_filt
    it (all capitals, a lower-case "i", "my name is" before a lower-case word, lookalike letters), when the re-check
    fails, or when the turn has no text. Official and staff turns may also hold the roster and heard official names.
    `GET /api/meeting/{id}/turns` keeps its shape: `text` carries the mask, and the meeting page shows it as written.
+   **Places and businesses are shown (#3357; owner, 2026-12-12; decided 2026-12-15).** A place, business or project name
+   the free mention extractor (`llm.mentions.extract`, #3264) found in a turn is set aside whole before the name scan
+   reads that turn, and put back after it. So "the hotel at Northport Shore" is served, not "the hotel at [name]".
+   `int_meeting_reading_turn_phrase` (one row per turn) decides which phrases count:
+   - whole phrases, in the turn that says them, never their single words: beside "Johnson Park", "my neighbor Johnson"
+     is still masked. A phrase next to another capitalised word ("Bob Johnson Park"), or after "my name is" or "my
+     neighbor", is not set aside either;
+   - rule and gazetteer finds only. An NER guess never counts, because NER can take a person for a place;
+   - a road counts only when an official or staff member said it, so a resident's own street stays masked. A resident's
+     church, school, college, hospital or clinic stays masked too, and so does any name right after a number, which is
+     how a home address is said ("9999 Fox Run Trail");
+   - a phrase that can be a person is left out: one with a given name before its last word ("Susan Park"; given names
+     come from `person_government`), one that overlaps a person the meeting mentions, or one with a word of any
+     speaker's heard name.
+
+   Tests: the unit test `turn_phrase_frees_places_never_people`, `assert_meeting_reading_turn_phrase_fixtures`, and
+   `assert_meeting_reading_turn_keeps_place_names` on the owner's test meeting, mLiEsTJmmFQ.
 
 Counts on the local warehouse, 2026-12-11 (271 meetings read): 154,829 turns in bronze; 5,462 left out (flagged, student,
 or a flagged speaker's); 149,367 served rows, of which 112,468 serve text and 36,899 are held back. Held back is

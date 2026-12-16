@@ -1,3 +1,4 @@
+import { useOfferedProviders } from '../hooks/useOfferedProviders'
 import { ChevronDown, ChevronLeft, ChevronRight, Search, SlidersHorizontal, UserRound } from 'lucide-react'
 import HeaderPlaceScope from './HeaderPlaceScope'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
@@ -167,6 +168,8 @@ interface HomeTopicScope {
   city?: string
   live: LiveStory[]
 }
+
+const SIGN_IN_ORDER = ['google', 'facebook', 'github', 'huggingface'] as const
 
 export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope }) {
   const navigate = useNavigate()
@@ -477,8 +480,9 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
       Story sound: {soundOn ? 'On' : 'Off'}
     </button>
   ) : null
-  const providers = ['google', 'facebook', 'github', 'huggingface'] as const
-  const providerName = (p: (typeof providers)[number]) => (p === 'huggingface' ? 'HuggingFace' : p)
+  // #4086: only the sign-in methods set up on this site.
+  const providers = useOfferedProviders(SIGN_IN_ORDER, (p) => p)
+  const providerName = (p: (typeof SIGN_IN_ORDER)[number]) => (p === 'huggingface' ? 'HuggingFace' : p)
 
   return (
     <header ref={headerRef} className="site-header" style={{ position: 'sticky', top: 0, zIndex: 50 }}>

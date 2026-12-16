@@ -5,7 +5,15 @@ import { STATE_CODES } from '../lib/usStates'
 import { resolveZipToChoices } from '../utils/resolvePlace'
 import { useLocation as useLocationContext, type LocationData, type LocationGranularity } from '../contexts/LocationContext'
 import { tracedFetch } from '../lib/api'
-import { fetchZipLookup, locationFromAnswer, planZipLookup, type ZipLookup } from '../utils/zipLookup'
+import {
+  fetchZipLookup,
+  locationFromAnswer,
+  planZipLookup,
+  specialDistrictsHref,
+  specialDistrictsLabel,
+  type SpecialDistrictCount,
+  type ZipLookup,
+} from '../utils/zipLookup'
 import ZipSplitQuestions from './ZipSplitQuestions'
 
 interface AddressLookupProps {
@@ -93,6 +101,8 @@ export default function AddressLookup({ onLocationFound, initialAddress = '', co
   // state/county/coordinates; the answered place goes on top of it.
   const [zipSplit, setZipSplit] = useState<{ lookup: ZipLookup; base: LocationData } | null>(null)
   const [zipAnswers, setZipAnswers] = useState<Record<string, string>>({})
+  // #2927: districts listed in the ZIP's counties, shown as links once the place is found.
+  const [districtCounts, setDistrictCounts] = useState<SpecialDistrictCount[]>([])
   const [address, setAddress] = useState(initialAddress)
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -133,6 +143,7 @@ export default function AddressLookup({ onLocationFound, initialAddress = '', co
     setChoices(null)
     setZipSplit(null)
     setZipAnswers({})
+    setDistrictCounts([])
     try {
       const opts = await resolveZipToChoices(zip)
       // Boundary overlap (#2927). Unavailable or failing falls back to the geocoder choices unchanged.
@@ -140,9 +151,11 @@ export default function AddressLookup({ onLocationFound, initialAddress = '', co
       const plan = opts.length > 0 && lookup ? planZipLookup(lookup) : 'fallback'
       if (lookup && plan === 'ask') {
         setZipSplit({ lookup, base: opts[0].loc })
+        setDistrictCounts(lookup.special_districts)
         return
       }
       if (lookup && plan === 'resolve') {
+        setDistrictCounts(lookup.special_districts)
         const place = lookup.resolved.find((r) => r.layer === 'place')
         const sd = lookup.resolved.find((r) => r.layer === 'school_district')
         commitLocation(locationFromAnswer(opts[0].loc, place?.name ?? null, sd?.name ?? null))
@@ -189,6 +202,7 @@ export default function AddressLookup({ onLocationFound, initialAddress = '', co
     setChoices(null)
     setZipSplit(null)
     setZipAnswers({})
+    setDistrictCounts([])
     setSuggestions([])
     setShowSuggestions(false)
   }
@@ -952,6 +966,24 @@ export default function AddressLookup({ onLocationFound, initialAddress = '', co
               )}
             </div>
 
+            {districtCounts.length > 0 && (
+              // #2927: no district boundaries here, so these are the districts listed in the county, not "yours".
+              <div className="pt-4 border-t border-primary-200" data-testid="zip-special-districts">
+                <ul className="space-y-1">
+                  {districtCounts.map((c) => (
+                    <li key={c.county_jurisdiction_id}>
+                      <a
+                        href={specialDistrictsHref(c)}
+                        className="text-sm text-primary-700 hover:text-primary-800 underline font-medium"
+                      >
+                        {specialDistrictsLabel(c)}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
             {/* Action Buttons */}
             <div className="pt-4 border-t border-primary-200">
               <p className="text-sm text-gray-600 mb-3">Quick access to all local resources:</p>
@@ -989,6 +1021,7 @@ export default function AddressLookup({ onLocationFound, initialAddress = '', co
                   setAddress('')
                   setZip('')
                   setChoices(null)
+                  setDistrictCounts([])
                   setMode('zip')
                   setError(null)
                   clearLocation() // Clear the global location context

@@ -1079,6 +1079,26 @@ export interface paths {
         patch: operations["update_user_profile_api_auth_profile_patch"];
         trace?: never;
     };
+    "/api/auth/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sign In Providers
+         * @description #4086: which sign-in buttons to offer. A provider not set up on this site would only answer 503, so it is left out.
+         */
+        get: operations["sign_in_providers_api_auth_providers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/batch-jobs/": {
         parameters: {
             query?: never;
@@ -17873,6 +17893,14 @@ export interface components {
              */
             for: number;
         };
+        /**
+         * SignInProviders
+         * @description The sign-in methods this site can start (#4086): those whose client id and secret are both set here.
+         */
+        SignInProviders: {
+            /** Providers */
+            providers: string[];
+        };
         /** SiteList */
         SiteList: {
             /** Limit */
@@ -18154,6 +18182,15 @@ export interface components {
             last_refresh_at?: string | null;
             /** Last State */
             last_state?: string | null;
+            /** Loaded */
+            loaded?: {
+                [key: string]: string | null;
+            };
+            /**
+             * Refreshable
+             * @default true
+             */
+            refreshable: boolean;
             /** Rows */
             rows: {
                 [key: string]: number | null;
@@ -18180,6 +18217,11 @@ export interface components {
              * @default false
              */
             launch_enabled: boolean;
+            /**
+             * Pending
+             * @default false
+             */
+            pending: boolean;
             /** Sources */
             sources?: components["schemas"]["SourceRow"][];
         };
@@ -24016,6 +24058,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sign_in_providers_api_auth_providers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInProviders"];
                 };
             };
         };
@@ -30551,6 +30613,8 @@ export interface operations {
                 jurisdiction_levels?: string | null;
                 /** @description Comma-separated Census special-district function codes (e.g. '24' fire, '91' water, '52' libraries). Narrows the jurisdictions results to special districts with those functions (#2873); see /search/special-district-functions. */
                 district_function?: string | null;
+                /** @description A county's jurisdiction_id. Narrows the jurisdictions results to special districts listed in that county (by the county of the district's mailing address, #2927). filters.district_county_name echoes the county's name from the matched districts. */
+                district_county?: string | null;
                 /** @description Filter organizations by NTEE code */
                 ntee_code?: string | null;
                 /** @description Comma-separated organization sub-types (OR'd), applied to the organizations type: nonprofit, foundation (private foundations, IRS foundation_code 02/03/04), church (places of worship), government, company (businesses + companies), healthcare, education, political. Omit for every searchable org type. */

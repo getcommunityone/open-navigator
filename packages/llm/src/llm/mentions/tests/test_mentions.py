@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from llm.mentions import extract, load
+from llm.mentions import extract, load, patterns
 from llm.mentions.gazetteer import Entry, Gazetteer, norm
 
 
@@ -200,3 +200,13 @@ def test_surname_only_official_needs_the_roster() -> None:
         for s in extract.extract_turn_text("Mayor Woodfin spoke.", _gz(), None)
         if s.kind == "official"
     ]
+
+
+def test_shore_and_retreat_are_places_but_a_council_retreat_is_not() -> None:
+    """#3357: the owner's test meeting names "Northport Shore" and "River Run Retreat"."""
+    text = (
+        "We have the hotel at Northport Shore that is coming. River Run Retreat is a development. "
+        "The Council Retreat is in March."
+    )
+    places = [s.text for s in patterns.pattern_spans(text) if s.kind == "place"]
+    assert places == ["Northport Shore", "River Run Retreat"]

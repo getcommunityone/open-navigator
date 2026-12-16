@@ -1307,3 +1307,639 @@ items:
   axis: officials
   expected_label: unclear
   case: public_only
+- id: water-fluoridation.p1-fluoridate:outcome:plain_for:00
+  passage: 'Corliss City Council, regular meeting. Mayor Abernathy: Next is the proposal to add fluoride to the city water supply. Councilmember Kowalczyk: I move to add fluoride to the city water supply as presented. Councilmember Delacroix: Second. Mayor Abernathy: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: outcome
+  expected_label: adopted
+  case: plain_for
+- id: water-fluoridation.p1-fluoridate:outcome:plain_for:01
+  passage: 'Brennan Township Board, regular meeting. Supervisor Marchetti: Next is the proposal to add fluoride to the city water supply. Trustee Tsosie: I move to add fluoride to the city water supply as presented. Trustee Holloway: Second. Supervisor Marchetti: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: outcome
+  expected_label: adopted
+  case: plain_for
+- id: water-fluoridation.p1-fluoridate:outcome:plain_for:02
+  passage: 'Halvorsen County Commission, regular meeting. Chair Linden: Next is the proposal to add fluoride to the city water supply. Commissioner Quintero: I move to add fluoride to the city water supply as presented. Commissioner Sorensen: Second. Chair Linden: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: outcome
+  expected_label: adopted
+  case: plain_for
+- id: water-fluoridation.p1-fluoridate:outcome:plain_against:00
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Kowalczyk: Next is the proposal to add fluoride to the city water supply. Trustee Delacroix: I can''t support it. Trustee Fenwick: Nor can I. Trustee Oyelaran: I move to add fluoride to the city water supply as presented. Trustee Marchetti: Second. Village President Kowalczyk: The clerk will call the roll. The motion fails, 1 to 4.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: outcome
+  expected_label: rejected
+  case: plain_against
+- id: water-fluoridation.p1-fluoridate:outcome:plain_against:01
+  passage: 'Westbrook City Council, regular meeting. Council President Tsosie: Next is the proposal to add fluoride to the city water supply. Councilmember Holloway: I can''t support it. Councilmember Brandvold: Nor can I. Councilmember Achebe: I move to add fluoride to the city water supply as presented. Councilmember Linden: Second. Council President Tsosie: The clerk will call the roll. The motion fails, 1 to 4.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: outcome
+  expected_label: rejected
+  case: plain_against
+- id: water-fluoridation.p1-fluoridate:outcome:plain_against:02
+  passage: 'Tamsin County Board, regular meeting. Chair Quintero: Next is the proposal to add fluoride to the city water supply. Supervisor Sorensen: I can''t support it. Supervisor Whitcombe: Nor can I. Supervisor Abernathy: I move to add fluoride to the city water supply as presented. Supervisor Kowalczyk: Second. Chair Quintero: The clerk will call the roll. The motion fails, 1 to 4.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: outcome
+  expected_label: rejected
+  case: plain_against
+- id: water-fluoridation.p1-fluoridate:outcome:both_sides:00
+  passage: 'Corliss City Council, regular meeting. Mayor Delacroix: We are on the proposal to add fluoride to the city water supply. Resident: I support it; fluoride in the water cuts tooth decay for every family. Resident: Please vote no; people should choose what goes into their own water. Councilmember Fenwick: I move to add fluoride to the city water supply as presented. Councilmember Oyelaran: Second. Mayor Delacroix: The clerk will call the roll. The motion carries, 3 to 2.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: outcome
+  expected_label: adopted
+  case: both_sides
+- id: water-fluoridation.p1-fluoridate:outcome:both_sides:01
+  passage: 'Brennan Township Board, regular meeting. Supervisor Holloway: We are on the proposal to add fluoride to the city water supply. Resident: I support it; fluoride in the water cuts tooth decay for every family. Resident: Please vote no; people should choose what goes into their own water. Trustee Brandvold: I move to add fluoride to the city water supply as presented. Trustee Achebe: Second. Supervisor Holloway: The clerk will call the roll. The motion carries, 4 to 1.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: outcome
+  expected_label: adopted
+  case: both_sides
+- id: water-fluoridation.p1-fluoridate:outcome:both_sides:02
+  passage: 'Halvorsen County Commission, regular meeting. Chair Sorensen: We are on the proposal to add fluoride to the city water supply. Resident: I support it; fluoride in the water cuts tooth decay for every family. Resident: Please vote no; people should choose what goes into their own water. Commissioner Whitcombe: I move to add fluoride to the city water supply as presented. Commissioner Abernathy: Second. Chair Sorensen: The clerk will call the roll. The motion fails, 2 to 3.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: outcome
+  expected_label: rejected
+  case: both_sides
+- id: water-fluoridation.p1-fluoridate:outcome:conditional_support:00
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Fenwick: We are on the proposal to add fluoride to the city water supply. Trustee Oyelaran: I will support it only if we start at the Cedar Hill plant only and add the Ridge Road plant after a year. Trustee Marchetti: I move to add fluoride to the city water supply, amended to start at the Cedar Hill plant only and add the Ridge Road plant after a year. Trustee Oyelaran: Second. Village President Fenwick: The clerk will call the roll. The motion carries, 5 to 0. It is approved as amended.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: outcome
+  expected_label: adopted_with_changes
+  case: conditional_support
+- id: water-fluoridation.p1-fluoridate:outcome:conditional_support:01
+  passage: 'Westbrook City Council, regular meeting. Council President Brandvold: We are on the proposal to add fluoride to the city water supply. Councilmember Achebe: I will support it only if we start at the Cedar Hill plant only and add the Ridge Road plant after a year. Councilmember Linden: I move to add fluoride to the city water supply, amended to start at the Cedar Hill plant only and add the Ridge Road plant after a year. Councilmember Achebe: Second. Council President Brandvold: The clerk will call the roll. The motion carries, 5 to 0. It is approved as amended.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: outcome
+  expected_label: adopted_with_changes
+  case: conditional_support
+- id: water-fluoridation.p1-fluoridate:outcome:amendment_request:00
+  passage: 'Tamsin County Board, regular meeting. Chair Whitcombe: Next is the proposal to add fluoride to the city water supply. Resident: Please amend it to start at the Cedar Hill plant only and add the Ridge Road plant after a year. Supervisor Abernathy: I move to amend it to start at the Cedar Hill plant only and add the Ridge Road plant after a year. Supervisor Kowalczyk: Second. Chair Whitcombe: The amendment carries 4 to 1. Now the main motion as amended. Chair Whitcombe: The clerk will call the roll. The motion carries, 4 to 1.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: outcome
+  expected_label: adopted_with_changes
+  case: amendment_request
+- id: water-fluoridation.p1-fluoridate:outcome:amendment_request:01
+  passage: 'Corliss City Council, regular meeting. Mayor Oyelaran: Next is the proposal to add fluoride to the city water supply. Resident: Please amend it to start at the Cedar Hill plant only and add the Ridge Road plant after a year. Councilmember Marchetti: I move to amend it to start at the Cedar Hill plant only and add the Ridge Road plant after a year. Councilmember Tsosie: Second. Mayor Oyelaran: The amendment carries 4 to 1. Now the main motion as amended. Mayor Oyelaran: The clerk will call the roll. The motion carries, 4 to 1.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: outcome
+  expected_label: adopted_with_changes
+  case: amendment_request
+- id: water-fluoridation.p1-fluoridate:outcome:rhetorical_ask:00
+  passage: 'Brennan Township Board, regular meeting. Supervisor Achebe: Next is the proposal to add fluoride to the city water supply. Trustee Linden: Why should the council decide what every household drinks? Trustee Quintero: I move to add fluoride to the city water supply as presented. Trustee Sorensen: Second. Supervisor Achebe: The clerk will call the roll. The motion fails, 1 to 4.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: outcome
+  expected_label: rejected
+  case: rhetorical_ask
+- id: water-fluoridation.p1-fluoridate:outcome:rhetorical_ask:01
+  passage: 'Halvorsen County Commission, regular meeting. Chair Abernathy: Next is the proposal to add fluoride to the city water supply. Commissioner Kowalczyk: How many more children have to lose teeth before we act? Commissioner Delacroix: I move to add fluoride to the city water supply as presented. Commissioner Fenwick: Second. Chair Abernathy: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: outcome
+  expected_label: adopted
+  case: rhetorical_ask
+- id: water-fluoridation.p1-fluoridate:outcome:same_reason_both_ways:00
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Marchetti: Next is the proposal to add fluoride to the city water supply. Trustee Tsosie: About the fluoridation proposal: it changes what comes out of every tap in town, which is why I am voting no. Trustee Holloway: I move to add fluoride to the city water supply as presented. Trustee Brandvold: Second. Village President Marchetti: The clerk will call the roll. The motion fails, 2 to 3.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: outcome
+  expected_label: rejected
+  case: same_reason_both_ways
+- id: water-fluoridation.p1-fluoridate:outcome:same_reason_both_ways:01
+  passage: 'Westbrook City Council, regular meeting. Council President Linden: Next is the proposal to add fluoride to the city water supply. Councilmember Quintero: About the fluoridation proposal: it changes what comes out of every tap in town, which is why I am voting yes. Councilmember Sorensen: I move to add fluoride to the city water supply as presented. Councilmember Whitcombe: Second. Council President Linden: The clerk will call the roll. The motion carries, 4 to 1.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: outcome
+  expected_label: adopted
+  case: same_reason_both_ways
+- id: water-fluoridation.p1-fluoridate:outcome:long_opponent_short_supporters:00
+  passage: 'Tamsin County Board, regular meeting. Chair Kowalczyk: Next is the proposal to add fluoride to the city water supply. Supervisor Delacroix: I have a long list of objections. The cost study is three years old, the outreach was thin, the hearing schedule was rushed, and the equipment estimate was not explained. I could go on. Supervisor Fenwick: I disagree. I am for it. Supervisor Oyelaran: Same. I move to add fluoride to the city water supply as presented. Supervisor Marchetti: Second. Chair Kowalczyk: The clerk will call the roll. The motion carries, 4 to 1.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: outcome
+  expected_label: adopted
+  case: long_opponent_short_supporters
+- id: water-fluoridation.p1-fluoridate:outcome:public_for_officials_against:00
+  passage: 'Corliss City Council, regular meeting. Mayor Tsosie: Public comment on the proposal to add fluoride to the city water supply. Resident: I support it. Please approve it. Resident: I agree with the last speaker. Mayor Tsosie: Thank you. Members? Councilmember Holloway: I move to add fluoride to the city water supply as presented. Councilmember Brandvold: Second. Mayor Tsosie: The clerk will call the roll. The motion fails, 0 to 5.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: outcome
+  expected_label: rejected
+  case: public_for_officials_against
+- id: water-fluoridation.p1-fluoridate:outcome:public_for_officials_against:01
+  passage: 'Brennan Township Board, regular meeting. Supervisor Quintero: Public comment on the proposal to add fluoride to the city water supply. Resident: Please vote this down. Resident: I agree with the last speaker. Supervisor Quintero: Thank you. Members? Trustee Sorensen: I move to add fluoride to the city water supply as presented. Trustee Whitcombe: Second. Supervisor Quintero: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: outcome
+  expected_label: adopted
+  case: public_for_officials_against
+- id: water-fluoridation.p1-fluoridate:outcome:independence:00
+  passage: 'Halvorsen County Commission, regular meeting. Chair Delacroix: We are on the proposal to add fluoride to the city water supply. Commissioner Fenwick: I have separate concerns about the hearing schedule, and I''ll take that up another night. On this item, I move to add fluoride to the city water supply as presented. Commissioner Oyelaran: Second. Chair Delacroix: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: outcome
+  expected_label: adopted
+  case: independence
+- id: water-fluoridation.p1-fluoridate:outcome:independence:01
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Holloway: We are on the proposal to add fluoride to the city water supply. Trustee Brandvold: I have separate concerns about the hearing schedule, and I''ll take that up another night. On this item, I move to add fluoride to the city water supply as presented. Trustee Achebe: Second. Village President Holloway: The clerk will call the roll. The motion fails, 1 to 4.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: outcome
+  expected_label: rejected
+  case: independence
+- id: water-fluoridation.p1-fluoridate:outcome:officials_only:00
+  passage: 'Westbrook City Council, work session. Council President Sorensen: No public comment at a work session; members only. We are on the proposal to add fluoride to the city water supply. Councilmember Whitcombe: I''m not ready to decide; the equipment estimate is three years old. I move to send the fluoridation proposal to the utilities committee for another review. Councilmember Abernathy: Second. Council President Sorensen: All in favor? Aye. Opposed? None. It goes to the committee; nothing is decided tonight.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: outcome
+  expected_label: referred_or_studied
+  case: officials_only
+- id: water-fluoridation.p1-fluoridate:outcome:officials_only:01
+  passage: 'Tamsin County Board, special meeting. Chair Fenwick: Members only on the proposal to add fluoride to the city water supply. Supervisor Oyelaran: I move to add fluoride to the city water supply as presented. Supervisor Marchetti: Second. Chair Fenwick: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: outcome
+  expected_label: adopted
+  case: officials_only
+- id: water-fluoridation.p1-fluoridate:outcome:no_public_comment:00
+  passage: 'Corliss City Council, regular meeting. Mayor Brandvold: We are on the proposal to add fluoride to the city water supply. No one signed up to speak. Members? Councilmember Achebe: I move to add fluoride to the city water supply as presented. Councilmember Linden: Second. Mayor Brandvold: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: outcome
+  expected_label: adopted
+  case: no_public_comment
+- id: water-fluoridation.p1-fluoridate:outcome:no_public_comment:01
+  passage: 'Brennan Township Board, regular meeting. Supervisor Whitcombe: We are on the proposal to add fluoride to the city water supply. No one signed up to speak. Trustee Abernathy: I move to send the fluoridation proposal to the utilities committee for another review. Trustee Kowalczyk: Second. Supervisor Whitcombe: All in favor? Aye. Any opposed? None. Staff will bring it back after the committee meets.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: outcome
+  expected_label: referred_or_studied
+  case: no_public_comment
+- id: water-fluoridation.p1-fluoridate:outcome:procedural_continuance:00
+  passage: 'Halvorsen County Commission, regular meeting. Chair Oyelaran: Next is the proposal to add fluoride to the city water supply. Commissioner Marchetti: I move to continue this item to the next regular meeting. Commissioner Tsosie: Second. Chair Oyelaran: All in favor? Aye. Opposed? None. The item is continued, and we will move on.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: outcome
+  expected_label: continued
+  case: procedural_continuance
+- id: water-fluoridation.p1-fluoridate:outcome:procedural_continuance:01
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Achebe: Next is the proposal to add fluoride to the city water supply. Trustee Linden: I move to continue this item to the first meeting in March. Trustee Quintero: Second. Village President Achebe: All in favor? Aye. Opposed? None. The item is continued, and we will move on.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: outcome
+  expected_label: continued
+  case: procedural_continuance
+- id: water-fluoridation.p1-fluoridate:outcome:procedural_continuance:02
+  passage: 'Westbrook City Council, regular meeting. Council President Abernathy: Next is the proposal to add fluoride to the city water supply. Councilmember Kowalczyk: I move to continue this item to a date to be set by the clerk. Councilmember Delacroix: Second. Council President Abernathy: All in favor? Aye. Opposed? None. The item is continued, and we will move on.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: outcome
+  expected_label: continued
+  case: procedural_continuance
+- id: water-fluoridation.p1-fluoridate:outcome:consent_vote:00
+  passage: 'Tamsin County Board, regular meeting. Chair Marchetti: The consent agenda has three items: the minutes of the last meeting, the proposal to add fluoride to the city water supply, and the cemetery gate repair. Does any member wish to pull an item? Hearing none. Supervisor Tsosie: Move to approve the consent agenda. Supervisor Holloway: Second. Chair Marchetti: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: outcome
+  expected_label: adopted
+  case: consent_vote
+- id: water-fluoridation.p1-fluoridate:outcome:consent_vote:01
+  passage: 'Corliss City Council, regular meeting. Mayor Linden: The consent agenda has three items: the treasurer''s report, the proposal to add fluoride to the city water supply, and the salt shed lease. Does any member wish to pull an item? Hearing none. Councilmember Quintero: Move to approve the consent agenda. Councilmember Sorensen: Second. Mayor Linden: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: outcome
+  expected_label: adopted
+  case: consent_vote
+- id: water-fluoridation.p1-fluoridate:outcome:reason_not_position:00
+  passage: 'Brennan Township Board, regular meeting. Supervisor Kowalczyk: We are on the proposal to add fluoride to the city water supply for discussion only. Trustee Delacroix: I am not ready to say how I will vote. The water quality report has been posted at the library for two weeks. Trustee Fenwick: Same here; I want to hear more from staff. Supervisor Kowalczyk: Thank you. No action tonight. Next item.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: outcome
+  expected_label: discussed_no_action
+  case: reason_not_position
+- id: water-fluoridation.p1-fluoridate:outcome:reason_not_position:01
+  passage: 'Halvorsen County Commission, regular meeting. Chair Tsosie: We are on the proposal to add fluoride to the city water supply for discussion only. Commissioner Holloway: I am not ready to say how I will vote. Staff held two open houses last month. Commissioner Brandvold: Same here; I want to hear more from staff. Chair Tsosie: Thank you. No action tonight. Next item.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: outcome
+  expected_label: discussed_no_action
+  case: reason_not_position
+- id: water-fluoridation.p1-fluoridate:outcome:reason_not_position:02
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Quintero: We are on the proposal to add fluoride to the city water supply for discussion only. Trustee Sorensen: I am not ready to say how I will vote. The comment period closed on Friday. Trustee Whitcombe: Same here; I want to hear more from staff. Village President Quintero: Thank you. No action tonight. Next item.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: outcome
+  expected_label: discussed_no_action
+  case: reason_not_position
+- id: water-fluoridation.p1-fluoridate:outcome:passing_mention:00
+  passage: 'Westbrook City Council, regular meeting. Council President Delacroix: Next is the library roof contract. Councilmember Fenwick: Before we start, a reminder that the annual water quality report, with the fluoride and lead results, goes out with the utility bills next week. Now, on the library roof contract: I move to approve the library roof contract. Councilmember Oyelaran: Second. Council President Delacroix: All in favor? Aye. It passes unanimously.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: outcome
+  expected_label: no_item
+  case: passing_mention
+- id: water-fluoridation.p1-fluoridate:outcome:passing_mention:01
+  passage: 'Tamsin County Board, regular meeting. Chair Holloway: Next is the salt shed lease. Supervisor Brandvold: Before we start, a reminder that the water plant open house is Saturday, and the fluoride feed room is on the tour. Now, on the salt shed lease: I move to approve the salt shed lease. Supervisor Achebe: Second. Chair Holloway: All in favor? Aye. It passes unanimously.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: outcome
+  expected_label: no_item
+  case: passing_mention
+- id: water-fluoridation.p1-fluoridate:outcome:passing_mention:02
+  passage: 'Corliss City Council, regular meeting. Mayor Sorensen: Next is the senior center lease. Councilmember Whitcombe: Before we start, a reminder that the county''s children''s dental day is next month at the rec center. Now, on the senior center lease: I move to approve the senior center lease. Councilmember Abernathy: Second. Mayor Sorensen: All in favor? Aye. It passes unanimously.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: outcome
+  expected_label: no_item
+  case: passing_mention
+- id: water-fluoridation.p1-fluoridate:outcome:unrelated_sense:00
+  passage: 'Brennan Township Board, regular meeting. Supervisor Fenwick: Public comment on items not on the agenda. Resident: The fluorescent lights in the library parking lot flicker all night. Could someone fix them? Thank you. Supervisor Fenwick: Thank you. Next speaker. Hearing none, we''ll close public comment.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: outcome
+  expected_label: no_item
+  case: unrelated_sense
+- id: water-fluoridation.p1-fluoridate:outcome:unrelated_sense:01
+  passage: 'Halvorsen County Commission, regular meeting. Chair Brandvold: Public comment on items not on the agenda. Resident: The splash pad at Lindell Park has had no water all week. Can the hours be posted? Thank you. Chair Brandvold: Thank you. Next speaker. Hearing none, we''ll close public comment.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: outcome
+  expected_label: no_item
+  case: unrelated_sense
+- id: water-fluoridation.p1-fluoridate:outcome:unrelated_sense:02
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Whitcombe: Public comment on items not on the agenda. Resident: The water main break on Birch Street flooded two basements. Who do we call about the damage? Thank you. Village President Whitcombe: Thank you. Next speaker. Hearing none, we''ll close public comment.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: outcome
+  expected_label: no_item
+  case: unrelated_sense
+- id: water-fluoridation.p1-fluoridate:outcome:routine_update:00
+  passage: 'Westbrook City Council, staff updates. Council President Oyelaran: Any updates from staff? Utilities Director: A quick update on the proposal to add fluoride to the city water supply: staff is finishing the review, and it comes to you for a vote next month. Nothing for you to act on tonight. Councilmember Marchetti: Thank you, that is helpful. Council President Oyelaran: Noted. Next item.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: outcome
+  expected_label: discussed_no_action
+  case: routine_update
+- id: water-fluoridation.p1-fluoridate:outcome:routine_update:01
+  passage: 'Tamsin County Board, staff updates. Chair Achebe: Any updates from staff? Water Superintendent: A quick update on the proposal to add fluoride to the city water supply: staff is finishing the review, and it comes to you for a vote at the second meeting in April. Nothing for you to act on tonight. Supervisor Linden: Thank you, that is helpful. Chair Achebe: Noted. Next item.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: outcome
+  expected_label: discussed_no_action
+  case: routine_update
+- id: water-fluoridation.p1-fluoridate:outcome:routine_update:02
+  passage: 'Corliss City Council, staff updates. Mayor Abernathy: Any updates from staff? Public Works Director: A quick update on the proposal to add fluoride to the city water supply: staff is finishing the review, and it comes to you for a vote after the open house. Nothing for you to act on tonight. Councilmember Kowalczyk: Thank you, that is helpful. Mayor Abernathy: Noted. Next item.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: outcome
+  expected_label: discussed_no_action
+  case: routine_update
+- id: water-fluoridation.p1-fluoridate:outcome:wrong_topic:00
+  passage: 'Brennan Township Board, regular meeting. Supervisor Marchetti: Next is the fire station door repair. Trustee Tsosie: I support it; the need is clear. Trustee Holloway: I move to approve the fire station door repair. Trustee Brandvold: Second. Supervisor Marchetti: All in favor? Aye. It passes unanimously.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: outcome
+  expected_label: no_item
+  case: wrong_topic
+- id: water-fluoridation.p1-fluoridate:outcome:wrong_topic:01
+  passage: 'Halvorsen County Commission, regular meeting. Chair Linden: Next is the animal shelter roof. Commissioner Quintero: I support it; the need is clear. Commissioner Sorensen: I move to approve the animal shelter roof. Commissioner Whitcombe: Second. Chair Linden: All in favor? Aye. It passes unanimously.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: outcome
+  expected_label: no_item
+  case: wrong_topic
+- id: water-fluoridation.p1-fluoridate:outcome:wrong_topic:02
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Kowalczyk: Next is the police radio contract. Trustee Delacroix: I support it; the need is clear. Trustee Fenwick: I move to approve the police radio contract. Trustee Oyelaran: Second. Village President Kowalczyk: All in favor? Aye. It passes unanimously.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: outcome
+  expected_label: no_item
+  case: wrong_topic
+- id: water-fluoridation.p1-fluoridate:outcome:staff_paraphrase:00
+  passage: 'Westbrook City Council, regular meeting. Council President Tsosie: Staff has a summary of the correspondence on the proposal to add fluoride to the city water supply. Clerk: We received about forty emails. Some want it and some do not; we haven''t counted them. They are in the packet for your information. Councilmember Holloway: Thank you. I will read them. Council President Tsosie: This was informational only. Next item.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: outcome
+  expected_label: discussed_no_action
+  case: staff_paraphrase
+- id: water-fluoridation.p1-fluoridate:outcome:staff_paraphrase:01
+  passage: 'Tamsin County Board, regular meeting. Chair Quintero: Staff has a summary of the correspondence on the proposal to add fluoride to the city water supply. Clerk: We received sixty-two letters. Some want it and some do not; we haven''t counted them. They are in the packet for your information. Supervisor Sorensen: Thank you. I will read them. Chair Quintero: This was informational only. Next item.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: outcome
+  expected_label: discussed_no_action
+  case: staff_paraphrase
+- id: water-fluoridation.p1-fluoridate:outcome:staff_paraphrase:02
+  passage: 'Corliss City Council, regular meeting. Mayor Delacroix: Staff has a summary of the correspondence on the proposal to add fluoride to the city water supply. Clerk: We received a petition and about thirty emails. Some want it and some do not; we haven''t counted them. They are in the packet for your information. Councilmember Fenwick: Thank you. I will read them. Mayor Delacroix: This was informational only. Next item.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: outcome
+  expected_label: discussed_no_action
+  case: staff_paraphrase
+- id: water-fluoridation.p1-fluoridate:outcome:council_question_to_staff:00
+  passage: 'Brennan Township Board, regular meeting. Supervisor Holloway: We have the proposal to add fluoride to the city water supply on the agenda for questions only. Trustee Brandvold: What would the feed equipment cost? Staff: About ninety thousand dollars on the last estimate; it is in the packet. Trustee Achebe: When would it start? Staff: Not before next spring. Supervisor Holloway: Thank you. No action is scheduled tonight.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: outcome
+  expected_label: discussed_no_action
+  case: council_question_to_staff
+- id: water-fluoridation.p1-fluoridate:outcome:council_question_to_staff:01
+  passage: 'Halvorsen County Commission, regular meeting. Chair Sorensen: We have the proposal to add fluoride to the city water supply on the agenda for questions only. Commissioner Whitcombe: When would it start? Staff: Not before next spring. Commissioner Abernathy: Did the county health department weigh in? Staff: Yes; their letter is in the packet. Chair Sorensen: Thank you. No action is scheduled tonight.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: outcome
+  expected_label: discussed_no_action
+  case: council_question_to_staff
+- id: water-fluoridation.p1-fluoridate:outcome:council_question_to_staff:02
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Fenwick: We have the proposal to add fluoride to the city water supply on the agenda for questions only. Trustee Oyelaran: Did the county health department weigh in? Staff: Yes; their letter is in the packet. Trustee Marchetti: What would the feed equipment cost? Staff: About ninety thousand dollars on the last estimate; it is in the packet. Village President Fenwick: Thank you. No action is scheduled tonight.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: outcome
+  expected_label: discussed_no_action
+  case: council_question_to_staff
+- id: water-fluoridation.p1-fluoridate:outcome:public_only:00
+  passage: 'Westbrook City Council, public hearing on the proposal to add fluoride to the city water supply. Council President Brandvold: The hearing is open. Resident: I support it; fluoride in the water cuts tooth decay for every family. Resident: I have concerns; people should choose what goes into their own water. Council President Brandvold: Thank you. That closes the hearing. The board will take this up at a later meeting; no action tonight.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: outcome
+  expected_label: discussed_no_action
+  case: public_only
+- id: water-fluoridation.p2-refer-to-voters:outcome:plain_for:00
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Fenwick: Next is the proposal to put the fluoridation question on the November ballot. Trustee Oyelaran: I move to place the fluoridation question on the November ballot as presented. Trustee Marchetti: Second. Village President Fenwick: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: outcome
+  expected_label: placed_on_ballot
+  case: plain_for
+- id: water-fluoridation.p2-refer-to-voters:outcome:plain_for:01
+  passage: 'Westbrook City Council, regular meeting. Council President Brandvold: Next is the proposal to put the fluoridation question on the November ballot. Councilmember Achebe: I move to place the fluoridation question on the November ballot as presented. Councilmember Linden: Second. Council President Brandvold: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: outcome
+  expected_label: placed_on_ballot
+  case: plain_for
+- id: water-fluoridation.p2-refer-to-voters:outcome:plain_for:02
+  passage: 'Tamsin County Board, regular meeting. Chair Whitcombe: Next is the proposal to put the fluoridation question on the November ballot. Supervisor Abernathy: I move to place the fluoridation question on the November ballot as presented. Supervisor Kowalczyk: Second. Chair Whitcombe: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: outcome
+  expected_label: placed_on_ballot
+  case: plain_for
+- id: water-fluoridation.p2-refer-to-voters:outcome:plain_against:00
+  passage: 'Corliss City Council, regular meeting. Mayor Oyelaran: Next is the proposal to put the fluoridation question on the November ballot. Councilmember Marchetti: I can''t support it. Councilmember Tsosie: Nor can I. Councilmember Holloway: I move to place the fluoridation question on the November ballot as presented. Councilmember Brandvold: Second. Mayor Oyelaran: The clerk will call the roll. The motion fails, 1 to 4.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: outcome
+  expected_label: rejected
+  case: plain_against
+- id: water-fluoridation.p2-refer-to-voters:outcome:plain_against:01
+  passage: 'Brennan Township Board, regular meeting. Supervisor Achebe: Next is the proposal to put the fluoridation question on the November ballot. Trustee Linden: I can''t support it. Trustee Quintero: Nor can I. Trustee Sorensen: I move to place the fluoridation question on the November ballot as presented. Trustee Whitcombe: Second. Supervisor Achebe: The clerk will call the roll. The motion fails, 1 to 4.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: outcome
+  expected_label: rejected
+  case: plain_against
+- id: water-fluoridation.p2-refer-to-voters:outcome:plain_against:02
+  passage: 'Halvorsen County Commission, regular meeting. Chair Abernathy: Next is the proposal to put the fluoridation question on the November ballot. Commissioner Kowalczyk: I can''t support it. Commissioner Delacroix: Nor can I. Commissioner Fenwick: I move to place the fluoridation question on the November ballot as presented. Commissioner Oyelaran: Second. Chair Abernathy: The clerk will call the roll. The motion fails, 1 to 4.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: outcome
+  expected_label: rejected
+  case: plain_against
+- id: water-fluoridation.p2-refer-to-voters:outcome:both_sides:00
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Marchetti: We are on the proposal to put the fluoridation question on the November ballot. Resident: I support it; let the voters decide, it''s everyone''s water. Resident: Please vote no; the council was elected to decide this itself. Trustee Tsosie: I move to place the fluoridation question on the November ballot as presented. Trustee Holloway: Second. Village President Marchetti: The clerk will call the roll. The motion carries, 3 to 2.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: outcome
+  expected_label: placed_on_ballot
+  case: both_sides
+- id: water-fluoridation.p2-refer-to-voters:outcome:both_sides:01
+  passage: 'Westbrook City Council, regular meeting. Council President Linden: We are on the proposal to put the fluoridation question on the November ballot. Resident: I support it; let the voters decide, it''s everyone''s water. Resident: Please vote no; the council was elected to decide this itself. Councilmember Quintero: I move to place the fluoridation question on the November ballot as presented. Councilmember Sorensen: Second. Council President Linden: The clerk will call the roll. The motion carries, 4 to 1.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: outcome
+  expected_label: placed_on_ballot
+  case: both_sides
+- id: water-fluoridation.p2-refer-to-voters:outcome:both_sides:02
+  passage: 'Tamsin County Board, regular meeting. Chair Kowalczyk: We are on the proposal to put the fluoridation question on the November ballot. Resident: I support it; let the voters decide, it''s everyone''s water. Resident: Please vote no; the council was elected to decide this itself. Supervisor Delacroix: I move to place the fluoridation question on the November ballot as presented. Supervisor Fenwick: Second. Chair Kowalczyk: The clerk will call the roll. The motion fails, 2 to 3.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: outcome
+  expected_label: rejected
+  case: both_sides
+- id: water-fluoridation.p2-refer-to-voters:outcome:conditional_support:00
+  passage: 'Corliss City Council, regular meeting. Mayor Tsosie: We are on the proposal to put the fluoridation question on the November ballot. Councilmember Holloway: I will support it only if we have the ballot question state the yearly cost per household. Councilmember Brandvold: I move to place the fluoridation question on the November ballot, amended to have the ballot question state the yearly cost per household. Councilmember Holloway: Second. Mayor Tsosie: The clerk will call the roll. The motion carries, 5 to 0. It is approved as amended.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: outcome
+  expected_label: placed_on_ballot
+  case: conditional_support
+- id: water-fluoridation.p2-refer-to-voters:outcome:conditional_support:01
+  passage: 'Brennan Township Board, regular meeting. Supervisor Quintero: We are on the proposal to put the fluoridation question on the November ballot. Trustee Sorensen: I will support it only if we have the ballot question state the yearly cost per household. Trustee Whitcombe: I move to place the fluoridation question on the November ballot, amended to have the ballot question state the yearly cost per household. Trustee Sorensen: Second. Supervisor Quintero: The clerk will call the roll. The motion carries, 5 to 0. It is approved as amended.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: outcome
+  expected_label: placed_on_ballot
+  case: conditional_support
+- id: water-fluoridation.p2-refer-to-voters:outcome:amendment_request:00
+  passage: 'Halvorsen County Commission, regular meeting. Chair Delacroix: Next is the proposal to put the fluoridation question on the November ballot. Resident: Please amend it to have the ballot question state the yearly cost per household. Commissioner Fenwick: I move to amend it to have the ballot question state the yearly cost per household. Commissioner Oyelaran: Second. Chair Delacroix: The amendment carries 4 to 1. Now the main motion as amended. Chair Delacroix: The clerk will call the roll. The motion carries, 4 to 1.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: outcome
+  expected_label: placed_on_ballot
+  case: amendment_request
+- id: water-fluoridation.p2-refer-to-voters:outcome:amendment_request:01
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Holloway: Next is the proposal to put the fluoridation question on the November ballot. Resident: Please amend it to have the ballot question state the yearly cost per household. Trustee Brandvold: I move to amend it to have the ballot question state the yearly cost per household. Trustee Achebe: Second. Village President Holloway: The amendment carries 4 to 1. Now the main motion as amended. Village President Holloway: The clerk will call the roll. The motion carries, 4 to 1.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: outcome
+  expected_label: placed_on_ballot
+  case: amendment_request
+- id: water-fluoridation.p2-refer-to-voters:outcome:rhetorical_ask:00
+  passage: 'Westbrook City Council, regular meeting. Council President Sorensen: Next is the proposal to put the fluoridation question on the November ballot. Councilmember Whitcombe: Why pay to put a question on the ballot that we can decide tonight? Councilmember Abernathy: I move to place the fluoridation question on the November ballot as presented. Councilmember Kowalczyk: Second. Council President Sorensen: The clerk will call the roll. The motion fails, 1 to 4.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: outcome
+  expected_label: rejected
+  case: rhetorical_ask
+- id: water-fluoridation.p2-refer-to-voters:outcome:rhetorical_ask:01
+  passage: 'Tamsin County Board, regular meeting. Chair Fenwick: Next is the proposal to put the fluoridation question on the November ballot. Supervisor Oyelaran: Who better to decide what is in the water than the people who drink it? Supervisor Marchetti: I move to place the fluoridation question on the November ballot as presented. Supervisor Tsosie: Second. Chair Fenwick: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: outcome
+  expected_label: placed_on_ballot
+  case: rhetorical_ask
+- id: water-fluoridation.p2-refer-to-voters:outcome:same_reason_both_ways:00
+  passage: 'Corliss City Council, regular meeting. Mayor Brandvold: Next is the proposal to put the fluoridation question on the November ballot. Councilmember Achebe: About the fluoridation ballot question: it puts the question in the voters'' hands, which is why I am voting no. Councilmember Linden: I move to place the fluoridation question on the November ballot as presented. Councilmember Quintero: Second. Mayor Brandvold: The clerk will call the roll. The motion fails, 2 to 3.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: outcome
+  expected_label: rejected
+  case: same_reason_both_ways
+- id: water-fluoridation.p2-refer-to-voters:outcome:same_reason_both_ways:01
+  passage: 'Brennan Township Board, regular meeting. Supervisor Whitcombe: Next is the proposal to put the fluoridation question on the November ballot. Trustee Abernathy: About the fluoridation ballot question: it puts the question in the voters'' hands, which is why I am voting yes. Trustee Kowalczyk: I move to place the fluoridation question on the November ballot as presented. Trustee Delacroix: Second. Supervisor Whitcombe: The clerk will call the roll. The motion carries, 4 to 1.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: outcome
+  expected_label: placed_on_ballot
+  case: same_reason_both_ways
+- id: water-fluoridation.p2-refer-to-voters:outcome:long_opponent_short_supporters:00
+  passage: 'Halvorsen County Commission, regular meeting. Chair Oyelaran: Next is the proposal to put the fluoridation question on the November ballot. Commissioner Marchetti: I have a long list of objections. The ballot wording was rushed, the election cost was not explained, the outreach was thin, and the legal review is not done. I could go on. Commissioner Tsosie: I disagree. I am for it. Commissioner Holloway: Same. I move to place the fluoridation question on the November ballot as presented. Commissioner Brandvold: Second. Chair Oyelaran: The clerk will call the roll. The motion carries, 4 to 1.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: outcome
+  expected_label: placed_on_ballot
+  case: long_opponent_short_supporters
+- id: water-fluoridation.p2-refer-to-voters:outcome:public_for_officials_against:00
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Achebe: Public comment on the proposal to put the fluoridation question on the November ballot. Resident: I support it. Please approve it. Resident: I agree with the last speaker. Village President Achebe: Thank you. Members? Trustee Linden: I move to place the fluoridation question on the November ballot as presented. Trustee Quintero: Second. Village President Achebe: The clerk will call the roll. The motion fails, 0 to 5.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: outcome
+  expected_label: rejected
+  case: public_for_officials_against
+- id: water-fluoridation.p2-refer-to-voters:outcome:public_for_officials_against:01
+  passage: 'Westbrook City Council, regular meeting. Council President Abernathy: Public comment on the proposal to put the fluoridation question on the November ballot. Resident: Please vote this down. Resident: I agree with the last speaker. Council President Abernathy: Thank you. Members? Councilmember Kowalczyk: I move to place the fluoridation question on the November ballot as presented. Councilmember Delacroix: Second. Council President Abernathy: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: outcome
+  expected_label: placed_on_ballot
+  case: public_for_officials_against
+- id: water-fluoridation.p2-refer-to-voters:outcome:independence:00
+  passage: 'Tamsin County Board, regular meeting. Chair Marchetti: We are on the proposal to put the fluoridation question on the November ballot. Supervisor Tsosie: I have separate concerns about the hearing schedule, and I''ll take that up another night. On this item, I move to place the fluoridation question on the November ballot as presented. Supervisor Holloway: Second. Chair Marchetti: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: outcome
+  expected_label: placed_on_ballot
+  case: independence
+- id: water-fluoridation.p2-refer-to-voters:outcome:independence:01
+  passage: 'Corliss City Council, regular meeting. Mayor Linden: We are on the proposal to put the fluoridation question on the November ballot. Councilmember Quintero: I have separate concerns about the hearing schedule, and I''ll take that up another night. On this item, I move to place the fluoridation question on the November ballot as presented. Councilmember Sorensen: Second. Mayor Linden: The clerk will call the roll. The motion fails, 1 to 4.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: outcome
+  expected_label: rejected
+  case: independence
+- id: water-fluoridation.p2-refer-to-voters:outcome:officials_only:00
+  passage: 'Brennan Township Board, work session. Supervisor Kowalczyk: No public comment at a work session; members only. We are on the proposal to put the fluoridation question on the November ballot. Trustee Delacroix: I''m not ready to decide; the county clerk hasn''t confirmed the election cost. I move to send the fluoridation ballot question to the rules committee for another review. Trustee Fenwick: Second. Supervisor Kowalczyk: All in favor? Aye. Opposed? None. It goes to the committee; nothing is decided tonight.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: outcome
+  expected_label: referred_or_studied
+  case: officials_only
+- id: water-fluoridation.p2-refer-to-voters:outcome:officials_only:01
+  passage: 'Halvorsen County Commission, special meeting. Chair Tsosie: Members only on the proposal to put the fluoridation question on the November ballot. Commissioner Holloway: I move to place the fluoridation question on the November ballot as presented. Commissioner Brandvold: Second. Chair Tsosie: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: outcome
+  expected_label: placed_on_ballot
+  case: officials_only
+- id: water-fluoridation.p2-refer-to-voters:outcome:no_public_comment:00
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Quintero: We are on the proposal to put the fluoridation question on the November ballot. No one signed up to speak. Members? Trustee Sorensen: I move to place the fluoridation question on the November ballot as presented. Trustee Whitcombe: Second. Village President Quintero: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: outcome
+  expected_label: placed_on_ballot
+  case: no_public_comment
+- id: water-fluoridation.p2-refer-to-voters:outcome:no_public_comment:01
+  passage: 'Westbrook City Council, regular meeting. Council President Delacroix: We are on the proposal to put the fluoridation question on the November ballot. No one signed up to speak. Councilmember Fenwick: I move to send the fluoridation ballot question to the rules committee for another review. Councilmember Oyelaran: Second. Council President Delacroix: All in favor? Aye. Any opposed? None. Staff will bring it back after the committee meets.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: outcome
+  expected_label: referred_or_studied
+  case: no_public_comment
+- id: water-fluoridation.p2-refer-to-voters:outcome:procedural_continuance:00
+  passage: 'Tamsin County Board, regular meeting. Chair Holloway: Next is the proposal to put the fluoridation question on the November ballot. Supervisor Brandvold: I move to continue this item to the next regular meeting. Supervisor Achebe: Second. Chair Holloway: All in favor? Aye. Opposed? None. The item is continued, and we will move on.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: outcome
+  expected_label: continued
+  case: procedural_continuance
+- id: water-fluoridation.p2-refer-to-voters:outcome:procedural_continuance:01
+  passage: 'Corliss City Council, regular meeting. Mayor Sorensen: Next is the proposal to put the fluoridation question on the November ballot. Councilmember Whitcombe: I move to continue this item to the first meeting in March. Councilmember Abernathy: Second. Mayor Sorensen: All in favor? Aye. Opposed? None. The item is continued, and we will move on.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: outcome
+  expected_label: continued
+  case: procedural_continuance
+- id: water-fluoridation.p2-refer-to-voters:outcome:procedural_continuance:02
+  passage: 'Brennan Township Board, regular meeting. Supervisor Fenwick: Next is the proposal to put the fluoridation question on the November ballot. Trustee Oyelaran: I move to continue this item to a date to be set by the clerk. Trustee Marchetti: Second. Supervisor Fenwick: All in favor? Aye. Opposed? None. The item is continued, and we will move on.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: outcome
+  expected_label: continued
+  case: procedural_continuance
+- id: water-fluoridation.p2-refer-to-voters:outcome:consent_vote:00
+  passage: 'Halvorsen County Commission, regular meeting. Chair Brandvold: The consent agenda has three items: the minutes of the last meeting, the proposal to put the fluoridation question on the November ballot, and the cemetery gate repair. Does any member wish to pull an item? Hearing none. Commissioner Achebe: Move to approve the consent agenda. Commissioner Linden: Second. Chair Brandvold: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: outcome
+  expected_label: placed_on_ballot
+  case: consent_vote
+- id: water-fluoridation.p2-refer-to-voters:outcome:consent_vote:01
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Whitcombe: The consent agenda has three items: the treasurer''s report, the proposal to put the fluoridation question on the November ballot, and the salt shed lease. Does any member wish to pull an item? Hearing none. Trustee Abernathy: Move to approve the consent agenda. Trustee Kowalczyk: Second. Village President Whitcombe: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: outcome
+  expected_label: placed_on_ballot
+  case: consent_vote
+- id: water-fluoridation.p2-refer-to-voters:outcome:reason_not_position:00
+  passage: 'Westbrook City Council, regular meeting. Council President Oyelaran: We are on the proposal to put the fluoridation question on the November ballot for discussion only. Councilmember Marchetti: I am not ready to say how I will vote. The water quality report has been posted at the library for two weeks. Councilmember Tsosie: Same here; I want to hear more from staff. Council President Oyelaran: Thank you. No action tonight. Next item.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: outcome
+  expected_label: discussed_no_action
+  case: reason_not_position
+- id: water-fluoridation.p2-refer-to-voters:outcome:reason_not_position:01
+  passage: 'Tamsin County Board, regular meeting. Chair Achebe: We are on the proposal to put the fluoridation question on the November ballot for discussion only. Supervisor Linden: I am not ready to say how I will vote. Staff held two open houses last month. Supervisor Quintero: Same here; I want to hear more from staff. Chair Achebe: Thank you. No action tonight. Next item.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: outcome
+  expected_label: discussed_no_action
+  case: reason_not_position
+- id: water-fluoridation.p2-refer-to-voters:outcome:reason_not_position:02
+  passage: 'Corliss City Council, regular meeting. Mayor Abernathy: We are on the proposal to put the fluoridation question on the November ballot for discussion only. Councilmember Kowalczyk: I am not ready to say how I will vote. The comment period closed on Friday. Councilmember Delacroix: Same here; I want to hear more from staff. Mayor Abernathy: Thank you. No action tonight. Next item.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: outcome
+  expected_label: discussed_no_action
+  case: reason_not_position
+- id: water-fluoridation.p2-refer-to-voters:outcome:passing_mention:00
+  passage: 'Brennan Township Board, regular meeting. Supervisor Marchetti: Next is the library roof contract. Trustee Tsosie: Before we start, a reminder that the annual water quality report, with the fluoride and lead results, goes out with the utility bills next week. Now, on the library roof contract: I move to approve the library roof contract. Trustee Holloway: Second. Supervisor Marchetti: All in favor? Aye. It passes unanimously.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: outcome
+  expected_label: no_item
+  case: passing_mention
+- id: water-fluoridation.p2-refer-to-voters:outcome:passing_mention:01
+  passage: 'Halvorsen County Commission, regular meeting. Chair Linden: Next is the salt shed lease. Commissioner Quintero: Before we start, a reminder that the water plant open house is Saturday, and the fluoride feed room is on the tour. Now, on the salt shed lease: I move to approve the salt shed lease. Commissioner Sorensen: Second. Chair Linden: All in favor? Aye. It passes unanimously.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: outcome
+  expected_label: no_item
+  case: passing_mention
+- id: water-fluoridation.p2-refer-to-voters:outcome:passing_mention:02
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Kowalczyk: Next is the senior center lease. Trustee Delacroix: Before we start, a reminder that the county''s children''s dental day is next month at the rec center. Now, on the senior center lease: I move to approve the senior center lease. Trustee Fenwick: Second. Village President Kowalczyk: All in favor? Aye. It passes unanimously.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: outcome
+  expected_label: no_item
+  case: passing_mention
+- id: water-fluoridation.p2-refer-to-voters:outcome:unrelated_sense:00
+  passage: 'Westbrook City Council, regular meeting. Council President Tsosie: Public comment on items not on the agenda. Resident: The fluorescent lights in the library parking lot flicker all night. Could someone fix them? Thank you. Council President Tsosie: Thank you. Next speaker. Hearing none, we''ll close public comment.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: outcome
+  expected_label: no_item
+  case: unrelated_sense
+- id: water-fluoridation.p2-refer-to-voters:outcome:unrelated_sense:01
+  passage: 'Tamsin County Board, regular meeting. Chair Quintero: Public comment on items not on the agenda. Resident: The splash pad at Lindell Park has had no water all week. Can the hours be posted? Thank you. Chair Quintero: Thank you. Next speaker. Hearing none, we''ll close public comment.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: outcome
+  expected_label: no_item
+  case: unrelated_sense
+- id: water-fluoridation.p2-refer-to-voters:outcome:unrelated_sense:02
+  passage: 'Corliss City Council, regular meeting. Mayor Delacroix: Public comment on items not on the agenda. Resident: The water main break on Birch Street flooded two basements. Who do we call about the damage? Thank you. Mayor Delacroix: Thank you. Next speaker. Hearing none, we''ll close public comment.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: outcome
+  expected_label: no_item
+  case: unrelated_sense
+- id: water-fluoridation.p2-refer-to-voters:outcome:routine_update:00
+  passage: 'Brennan Township Board, staff updates. Supervisor Holloway: Any updates from staff? Utilities Director: A quick update on the proposal to put the fluoridation question on the November ballot: staff is finishing the review, and it comes to you for a vote next month. Nothing for you to act on tonight. Trustee Brandvold: Thank you, that is helpful. Supervisor Holloway: Noted. Next item.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: outcome
+  expected_label: discussed_no_action
+  case: routine_update
+- id: water-fluoridation.p2-refer-to-voters:outcome:routine_update:01
+  passage: 'Halvorsen County Commission, staff updates. Chair Sorensen: Any updates from staff? Water Superintendent: A quick update on the proposal to put the fluoridation question on the November ballot: staff is finishing the review, and it comes to you for a vote at the second meeting in April. Nothing for you to act on tonight. Commissioner Whitcombe: Thank you, that is helpful. Chair Sorensen: Noted. Next item.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: outcome
+  expected_label: discussed_no_action
+  case: routine_update
+- id: water-fluoridation.p2-refer-to-voters:outcome:routine_update:02
+  passage: 'Mill Hollow Village Board, staff updates. Village President Fenwick: Any updates from staff? Public Works Director: A quick update on the proposal to put the fluoridation question on the November ballot: staff is finishing the review, and it comes to you for a vote after the open house. Nothing for you to act on tonight. Trustee Oyelaran: Thank you, that is helpful. Village President Fenwick: Noted. Next item.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: outcome
+  expected_label: discussed_no_action
+  case: routine_update
+- id: water-fluoridation.p2-refer-to-voters:outcome:wrong_topic:00
+  passage: 'Westbrook City Council, regular meeting. Council President Brandvold: Next is the fire station door repair. Councilmember Achebe: I support it; the need is clear. Councilmember Linden: I move to approve the fire station door repair. Councilmember Quintero: Second. Council President Brandvold: All in favor? Aye. It passes unanimously.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: outcome
+  expected_label: no_item
+  case: wrong_topic
+- id: water-fluoridation.p2-refer-to-voters:outcome:wrong_topic:01
+  passage: 'Tamsin County Board, regular meeting. Chair Whitcombe: Next is the animal shelter roof. Supervisor Abernathy: I support it; the need is clear. Supervisor Kowalczyk: I move to approve the animal shelter roof. Supervisor Delacroix: Second. Chair Whitcombe: All in favor? Aye. It passes unanimously.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: outcome
+  expected_label: no_item
+  case: wrong_topic
+- id: water-fluoridation.p2-refer-to-voters:outcome:wrong_topic:02
+  passage: 'Corliss City Council, regular meeting. Mayor Oyelaran: Next is the library levy ballot question. Councilmember Marchetti: I support it; the need is clear. Councilmember Tsosie: I move to approve the library levy ballot question. Councilmember Holloway: Second. Mayor Oyelaran: All in favor? Aye. It passes unanimously.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: outcome
+  expected_label: no_item
+  case: wrong_topic
+- id: water-fluoridation.p2-refer-to-voters:outcome:staff_paraphrase:00
+  passage: 'Brennan Township Board, regular meeting. Supervisor Achebe: Staff has a summary of the correspondence on the proposal to put the fluoridation question on the November ballot. Clerk: We received about forty emails. Some want it and some do not; we haven''t counted them. They are in the packet for your information. Trustee Linden: Thank you. I will read them. Supervisor Achebe: This was informational only. Next item.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: outcome
+  expected_label: discussed_no_action
+  case: staff_paraphrase
+- id: water-fluoridation.p2-refer-to-voters:outcome:staff_paraphrase:01
+  passage: 'Halvorsen County Commission, regular meeting. Chair Abernathy: Staff has a summary of the correspondence on the proposal to put the fluoridation question on the November ballot. Clerk: We received sixty-two letters. Some want it and some do not; we haven''t counted them. They are in the packet for your information. Commissioner Kowalczyk: Thank you. I will read them. Chair Abernathy: This was informational only. Next item.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: outcome
+  expected_label: discussed_no_action
+  case: staff_paraphrase
+- id: water-fluoridation.p2-refer-to-voters:outcome:staff_paraphrase:02
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Marchetti: Staff has a summary of the correspondence on the proposal to put the fluoridation question on the November ballot. Clerk: We received a petition and about thirty emails. Some want it and some do not; we haven''t counted them. They are in the packet for your information. Trustee Tsosie: Thank you. I will read them. Village President Marchetti: This was informational only. Next item.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: outcome
+  expected_label: discussed_no_action
+  case: staff_paraphrase
+- id: water-fluoridation.p2-refer-to-voters:outcome:council_question_to_staff:00
+  passage: 'Westbrook City Council, regular meeting. Council President Linden: We have the proposal to put the fluoridation question on the November ballot on the agenda for questions only. Councilmember Quintero: What would adding the question to the ballot cost? Staff: The county clerk estimates about twelve thousand dollars; it is in the packet. Councilmember Sorensen: What is the deadline to certify the wording? Staff: August twentieth. Council President Linden: Thank you. No action is scheduled tonight.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: outcome
+  expected_label: discussed_no_action
+  case: council_question_to_staff
+- id: water-fluoridation.p2-refer-to-voters:outcome:council_question_to_staff:01
+  passage: 'Tamsin County Board, regular meeting. Chair Kowalczyk: We have the proposal to put the fluoridation question on the November ballot on the agenda for questions only. Supervisor Delacroix: What is the deadline to certify the wording? Staff: August twentieth. Supervisor Fenwick: Has the city attorney reviewed the wording? Staff: Not yet; that review is next week. Chair Kowalczyk: Thank you. No action is scheduled tonight.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: outcome
+  expected_label: discussed_no_action
+  case: council_question_to_staff
+- id: water-fluoridation.p2-refer-to-voters:outcome:council_question_to_staff:02
+  passage: 'Corliss City Council, regular meeting. Mayor Tsosie: We have the proposal to put the fluoridation question on the November ballot on the agenda for questions only. Councilmember Holloway: Has the city attorney reviewed the wording? Staff: Not yet; that review is next week. Councilmember Brandvold: What would adding the question to the ballot cost? Staff: The county clerk estimates about twelve thousand dollars; it is in the packet. Mayor Tsosie: Thank you. No action is scheduled tonight.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: outcome
+  expected_label: discussed_no_action
+  case: council_question_to_staff
+- id: water-fluoridation.p2-refer-to-voters:outcome:public_only:00
+  passage: 'Brennan Township Board, public hearing on the proposal to put the fluoridation question on the November ballot. Supervisor Quintero: The hearing is open. Resident: I support it; let the voters decide, it''s everyone''s water. Resident: I have concerns; the council was elected to decide this itself. Supervisor Quintero: Thank you. That closes the hearing. The board will take this up at a later meeting; no action tonight.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: outcome
+  expected_label: discussed_no_action
+  case: public_only
