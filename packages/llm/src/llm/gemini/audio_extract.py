@@ -2066,11 +2066,16 @@ def _openpublica_item(m: dict[str, Any], ns: argparse.Namespace, ids: Sequence[s
     min_wpm = getattr(ns, "min_openpublica_wpm", None)
     if min_wpm is None:
         min_wpm = op.MIN_WORDS_PER_MINUTE
-    rows = op.run([m], _audio_root(), budget_usd=max(left, 0.0), min_wpm=min_wpm)
+    min_coverage = getattr(ns, "min_openpublica_coverage", None)
+    if min_coverage is None:
+        min_coverage = op.MIN_COVERAGE
+    rows = op.run([m], _audio_root(), budget_usd=max(left, 0.0), min_wpm=min_wpm, min_coverage=min_coverage)
     got = rows[0]
     if got["status"] == "text_thin":
-        # #3413: the caller hands it to Gemini (--allow-gemini) or leaves it out, and records why
-        return {"status": "text_thin", **{k: got[k] for k in ("fallback_reason", "words_per_minute", "min_words_per_minute")}}
+        # #3413: the caller hands it to Gemini (--allow-gemini) or leaves it out, and records why (thin text, or text
+        # that spans too little of the listed length: then also its coverage)
+        keys = ("fallback_reason", "words_per_minute", "min_words_per_minute", "coverage", "min_coverage")
+        return {"status": "text_thin", **{k: got[k] for k in keys if k in got}}
     if got["status"] != "written":
         return None
     row: dict[str, Any] = {
@@ -2243,8 +2248,11 @@ def run_batch(ns: argparse.Namespace) -> int:
                 fallback = {k: v for k, v in row.items() if k != "status"}
                 if not getattr(ns, "allow_gemini", False):
                     logger.info(
-                        "{}: OpenPublica text is thin ({} words a minute); left out (pass --allow-gemini to transcribe it)",
-                        m["video_id"], fallback["words_per_minute"],
+                        "{}: OpenPublica text is {} ({} words a minute{}); left out (pass --allow-gemini to transcribe it)",
+                        m["video_id"],
+                        "short" if fallback["fallback_reason"] == "openpublica_text_short" else "thin",
+                        fallback["words_per_minute"],
+                        f", {fallback['coverage']:.0%} of the listed length" if "coverage" in fallback else "",
                     )
                     done.append({**m, "status": "skipped_openpublica_text_thin", "transcript_source": None, "cost_usd": 0.0, **fallback})
                     out_path.write_text(json.dumps(done, indent=1))
@@ -3551,6 +3559,13 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="#3413: an OpenPublica transcript below this many words a minute is thin and not read from "
         "(default: llm.openpublica.turns.MIN_WORDS_PER_MINUTE; 0 = no check)",
+    )
+    b.add_argument(
+        "--min-openpublica-coverage",
+        type=float,
+        default=None,
+        help="#3413: an OpenPublica transcript spanning less than this share of the meeting's listed minutes is short "
+        "and not read from (default: llm.openpublica.turns.MIN_COVERAGE; 0 = no check)",
     )
     b.add_argument(
         "--gate",
