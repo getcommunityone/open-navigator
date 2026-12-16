@@ -4128,6 +4128,27 @@ html.stance-snap .stance-intro {
   .stance-panel--glance .stance-right p:not(.stance-nodata) {
     display: none;
   }
+  /* The rules map (#4050) has no fuller version to wait for, so its count, key and notes show here. The map takes the room
+     they leave, and the column scrolls when they need more. */
+  .stance-story .stance-panel--glance .stance-right:has(.stance-map--rules) {
+    overflow-y: auto;
+  }
+  .stance-panel--glance .stance-right .stance-map--rules p:not([hidden]) {
+    display: block;
+  }
+  .stance-panel--glance .stance-map--rules > .chart-frame {
+    display: flex;
+    flex-direction: column;
+    min-height: 100cqh;
+  }
+  .stance-panel--glance .stance-map--rules [data-rules-map] {
+    flex: 1 0 300px;
+    height: auto !important;
+  }
+  .stance-panel--glance .stance-map--rules [data-rule-everywhere],
+  .stance-panel--glance .stance-map--rules .chart-frame-source {
+    order: 1;
+  }
   .stance-panel--glance .stance-right svg {
     max-width: 100%;
     max-height: 100cqh;

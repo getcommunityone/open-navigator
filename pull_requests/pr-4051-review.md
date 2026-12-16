@@ -33,8 +33,16 @@ None.
 3. "In use now: we haven't found…" labelled a number we don't have: the label now shows only with a count.
 4. The count line invited a comparison with the caps: it now says it isn't a count against a cap.
 
+5. On a phone the Overview hid the count and pushed the colour key out of sight, because its notes "wait on the full map"
+   and this layer has no fuller map. The count, key and notes now show there, and the column scrolls.
+
 ### 🔵 Nits (left)
 - The legend says "150-license cap" without saying which homes it covers; the popup does.
+
+## Checked on real data (2026-12-16)
+- dbt build of the six models and seeds this change and its two follow-ups touch: 47 steps passed, 0 failed.
+- Tuscaloosa's rules map in a browser at 1400 px and 390 px, on the follow-up branch #4073 with this branch's styles:
+  429 with its date, both caps in the key, and each area's cap in its popup. No sideways overflow, no console errors.
 
 ## Verdict
 Approve with nits.
