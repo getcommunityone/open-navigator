@@ -285,3 +285,24 @@ county governs an address, so a resident doesn't lobby a body with no say over i
   body with a null `jurisdiction_id` gets no link. No match says to check the street number, city and ZIP; a 503 says
   the lookup is unavailable. The address is sent only to the lookup: it is not put in the page's URL.
 - Still to do under #244: a check on a set of known addresses near city limits (needs the network).
+
+## The officials of the body that governs an address (#245, first part)
+
+`GET /api/governing-body/officials?address=<one line>&limit=10` (`api/routes/governing_body.py`) answers who sits on
+the body that governs an address, and how to reach them, so a resident can contact the people whose vote counts.
+
+- **Which body:** the same resolution as `GET /api/governing-body` (above). A city or town gets its government's
+  officials (`contact_official.office` `government` or `executive`), and unincorporated county land gets the county's
+  officers (`office = 'county'`). The SQL is `api/routes/official_contacts.py`'s, so the two routes can't drift.
+- **Matching the name:** Census's name loses its kind of place ("Testville city" → "Testville", `place_key`), and
+  the county loses "County" or "Parish". The state is ours when we hold the body, else it is read from the GEOID's first
+  two digits (`core_lib.jurisdictions.state_fips`).
+- **What is served:** current officials who have an official phone or email on record, mayor or chair first, with
+  their office, district, phone, email, the government's website and where an email was copied from. Officials are
+  public in their role, and the site never contacts anyone itself (`AGENTS.md`, "Privacy and data ethics").
+- **Empty and unavailable:** no officials on record gives an empty list and a note that says so. An unpublished
+  `contact_official` or an unknown state gives `available: false`. Nothing is filled in.
+- **Not yet:** which council district the address is in. That needs council district boundaries, so every seat is
+  listed with its district as recorded, and the note says so. State legislators are not returned either.
+- Tests: `tests/test_api_governing_body_officials_245.py`. The address is never stored or logged, and both routes are
+  on the response cache's never list.

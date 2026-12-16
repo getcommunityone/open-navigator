@@ -1301,3 +1301,640 @@ items:
   axis: officials
   expected_label: no_stance
   case: wrong_topic
+# Outcome axis (#1792, cloud worker 2, 2026-12-16): what happened to the item, one section 3.1 case per passage.
+- id: budget.p1-adopt-budget:outcome:plain_for:00
+  passage: 'Marrow Creek City Council, regular meeting. Mayor Okafor: Next is the proposed annual budget for next fiscal year. Councilmember Lindqvist: I move to adopt the annual budget for next fiscal year as presented. Councilmember Brandt: Second. Mayor Okafor: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: budget.p1-adopt-budget
+  axis: outcome
+  expected_label: adopted
+  case: plain_for
+- id: budget.p1-adopt-budget:outcome:plain_for:01
+  passage: 'Stillwater Village Board, regular meeting. Village President Estrada: Next is the proposed annual budget for next fiscal year. Trustee Haskell: I move to adopt the annual budget for next fiscal year as presented. Trustee Moreau: Second. Village President Estrada: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: budget.p1-adopt-budget
+  axis: outcome
+  expected_label: adopted
+  case: plain_for
+- id: budget.p1-adopt-budget:outcome:plain_for:02
+  passage: 'Eastmere County Commission, regular meeting. Chair Nwosu: Next is the proposed annual budget for next fiscal year. Commissioner Quarles: I move to adopt the annual budget for next fiscal year as presented. Commissioner Vasquez: Second. Chair Nwosu: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: budget.p1-adopt-budget
+  axis: outcome
+  expected_label: adopted
+  case: plain_for
+- id: budget.p1-adopt-budget:outcome:plain_against:00
+  passage: 'Pellam Town Board, regular meeting. Supervisor Zeller: Next is the proposed annual budget for next fiscal year. Board Member Corrigan: I can''t support it. Board Member Ibarra: Nor can I. Board Member Pruitt: I move to adopt the annual budget for next fiscal year as presented. Board Member Galvin: Second. Supervisor Zeller: The clerk will call the roll. The motion fails, 1 to 4.'
+  proposition: budget.p1-adopt-budget
+  axis: outcome
+  expected_label: rejected
+  case: plain_against
+- id: budget.p1-adopt-budget:outcome:plain_against:01
+  passage: 'Juniper Falls City Council, regular meeting. Council President Umber: Next is the proposed annual budget for next fiscal year. Councilmember Sandoval: I can''t support it. Councilmember Okafor: Nor can I. Councilmember Lindqvist: I move to adopt the annual budget for next fiscal year as presented. Councilmember Brandt: Second. Council President Umber: The clerk will call the roll. The motion fails, 0 to 5.'
+  proposition: budget.p1-adopt-budget
+  axis: outcome
+  expected_label: rejected
+  case: plain_against
+- id: budget.p1-adopt-budget:outcome:plain_against:02
+  passage: 'Ashby County Board, regular meeting. Chair Estrada: Next is the proposed annual budget for next fiscal year. Supervisor Haskell: I can''t support it. Supervisor Moreau: Nor can I. Supervisor Nwosu: I move to adopt the annual budget for next fiscal year as presented. Supervisor Quarles: Second. Chair Estrada: The clerk will call the roll. The motion fails, 2 to 3.'
+  proposition: budget.p1-adopt-budget
+  axis: outcome
+  expected_label: rejected
+  case: plain_against
+- id: budget.p1-adopt-budget:outcome:both_sides:00
+  passage: 'Marrow Creek City Council, regular meeting. Mayor Vasquez: We are on the proposed annual budget for next fiscal year. Resident: I support it; it is responsible. Resident: Please vote no; it is the wrong priority. Councilmember Zeller: I move to adopt the annual budget for next fiscal year as presented. Councilmember Corrigan: Second. Mayor Vasquez: The clerk will call the roll. The motion carries, 3 to 2.'
+  proposition: budget.p1-adopt-budget
+  axis: outcome
+  expected_label: adopted
+  case: both_sides
+- id: budget.p1-adopt-budget:outcome:both_sides:01
+  passage: 'Stillwater Village Board, regular meeting. Village President Ibarra: We are on the proposed annual budget for next fiscal year. Resident: I support it; it is responsible. Resident: Please vote no; it is the wrong priority. Trustee Pruitt: I move to adopt the annual budget for next fiscal year as presented. Trustee Galvin: Second. Village President Ibarra: The clerk will call the roll. The motion fails, 2 to 3.'
+  proposition: budget.p1-adopt-budget
+  axis: outcome
+  expected_label: rejected
+  case: both_sides
+- id: budget.p1-adopt-budget:outcome:both_sides:02
+  passage: 'Eastmere County Commission, regular meeting. Chair Umber: We are on the proposed annual budget for next fiscal year. Resident: I support it; it is responsible. Resident: Please vote no; it is the wrong priority. Commissioner Sandoval: I move to adopt the annual budget for next fiscal year as presented. Commissioner Okafor: Second. Chair Umber: The clerk will call the roll. The motion carries, 4 to 1.'
+  proposition: budget.p1-adopt-budget
+  axis: outcome
+  expected_label: adopted
+  case: both_sides
+- id: budget.p1-adopt-budget:outcome:conditional_support:00
+  passage: 'Pellam Town Board, regular meeting. Supervisor Lindqvist: We are on the proposed annual budget for next fiscal year. Board Member Brandt: I will support it only if we restore the road resurfacing line. Board Member Estrada: I move to adopt the annual budget for next fiscal year, amended to restore the road resurfacing line. Board Member Brandt: Second. Supervisor Lindqvist: The clerk will call the roll. The motion carries, 5 to 0. It is approved as amended.'
+  proposition: budget.p1-adopt-budget
+  axis: outcome
+  expected_label: adopted_with_changes
+  case: conditional_support
+- id: budget.p1-adopt-budget:outcome:conditional_support:01
+  passage: 'Juniper Falls City Council, regular meeting. Council President Haskell: We are on the proposed annual budget for next fiscal year. Councilmember Moreau: I will support it only if we restore the road resurfacing line. Councilmember Nwosu: I move to adopt the annual budget for next fiscal year, amended to restore the road resurfacing line. Councilmember Moreau: Second. Council President Haskell: The clerk will call the roll. The motion carries, 5 to 0. It is approved as amended.'
+  proposition: budget.p1-adopt-budget
+  axis: outcome
+  expected_label: adopted_with_changes
+  case: conditional_support
+- id: budget.p1-adopt-budget:outcome:amendment_request:00
+  passage: 'Ashby County Board, regular meeting. Chair Quarles: Next is the proposed annual budget for next fiscal year. Resident: Please amend it to restore the road resurfacing line. Supervisor Vasquez: I move to amend it to restore the road resurfacing line. Supervisor Zeller: Second. Chair Quarles: The amendment carries 4 to 1. Now the main motion as amended. Chair Quarles: The clerk will call the roll. The motion carries, 4 to 1.'
+  proposition: budget.p1-adopt-budget
+  axis: outcome
+  expected_label: adopted_with_changes
+  case: amendment_request
+- id: budget.p1-adopt-budget:outcome:amendment_request:01
+  passage: 'Marrow Creek City Council, regular meeting. Mayor Corrigan: Next is the proposed annual budget for next fiscal year. Resident: Please amend it to restore the road resurfacing line. Councilmember Ibarra: I move to amend it to restore the road resurfacing line. Councilmember Pruitt: Second. Mayor Corrigan: The amendment carries 4 to 1. Now the main motion as amended. Mayor Corrigan: The clerk will call the roll. The motion carries, 4 to 1.'
+  proposition: budget.p1-adopt-budget
+  axis: outcome
+  expected_label: adopted_with_changes
+  case: amendment_request
+- id: budget.p1-adopt-budget:outcome:rhetorical_ask:00
+  passage: 'Stillwater Village Board, regular meeting. Village President Galvin: Next is the proposed annual budget for next fiscal year. Trustee Umber: How can we approve something that spends more than we take in? Trustee Sandoval: I move to adopt the annual budget for next fiscal year as presented. Trustee Okafor: Second. Village President Galvin: The clerk will call the roll. The motion fails, 1 to 4.'
+  proposition: budget.p1-adopt-budget
+  axis: outcome
+  expected_label: rejected
+  case: rhetorical_ask
+- id: budget.p1-adopt-budget:outcome:rhetorical_ask:01
+  passage: 'Eastmere County Commission, regular meeting. Chair Lindqvist: Next is the proposed annual budget for next fiscal year. Commissioner Brandt: What is the alternative, running the town on stopgaps? Commissioner Estrada: I move to adopt the annual budget for next fiscal year as presented. Commissioner Haskell: Second. Chair Lindqvist: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: budget.p1-adopt-budget
+  axis: outcome
+  expected_label: adopted
+  case: rhetorical_ask
+- id: budget.p1-adopt-budget:outcome:same_reason_both_ways:00
+  passage: 'Pellam Town Board, regular meeting. Supervisor Moreau: Next is the proposed annual budget for next fiscal year. Board Member Nwosu: About the annual budget: it is so large that it is hard to review, which is why I am voting no. Board Member Quarles: I move to adopt the annual budget for next fiscal year as presented. Board Member Vasquez: Second. Supervisor Moreau: The clerk will call the roll. The motion fails, 2 to 3.'
+  proposition: budget.p1-adopt-budget
+  axis: outcome
+  expected_label: rejected
+  case: same_reason_both_ways
+- id: budget.p1-adopt-budget:outcome:same_reason_both_ways:01
+  passage: 'Juniper Falls City Council, regular meeting. Council President Zeller: Next is the proposed annual budget for next fiscal year. Councilmember Corrigan: About the annual budget: it is so detailed that it shows where every dollar goes, which is why I am voting yes. Councilmember Ibarra: I move to adopt the annual budget for next fiscal year as presented. Councilmember Pruitt: Second. Council President Zeller: The clerk will call the roll. The motion carries, 4 to 1.'
+  proposition: budget.p1-adopt-budget
+  axis: outcome
+  expected_label: adopted
+  case: same_reason_both_ways
+- id: budget.p1-adopt-budget:outcome:long_opponent_short_supporters:00
+  passage: 'Ashby County Board, regular meeting. Chair Galvin: Next is the proposed annual budget for next fiscal year. Supervisor Umber: I have a long list of objections. The revenue estimate is optimistic, the reserve is thin, the hearing schedule was rushed, and the department requests were not explained. I could go on. Supervisor Sandoval: I disagree. I am for it. Supervisor Okafor: Same. I move to adopt the annual budget for next fiscal year as presented. Supervisor Lindqvist: Second. Chair Galvin: The clerk will call the roll. The motion carries, 4 to 1.'
+  proposition: budget.p1-adopt-budget
+  axis: outcome
+  expected_label: adopted
+  case: long_opponent_short_supporters
+- id: budget.p1-adopt-budget:outcome:public_for_officials_against:00
+  passage: 'Marrow Creek City Council, regular meeting. Mayor Brandt: Public comment on the proposed annual budget for next fiscal year. Resident: I support it. Please approve it. Resident: I agree with the last speaker. Mayor Brandt: Thank you. Members? Councilmember Estrada: I move to adopt the annual budget for next fiscal year as presented. Councilmember Haskell: Second. Mayor Brandt: The clerk will call the roll. The motion fails, 0 to 5.'
+  proposition: budget.p1-adopt-budget
+  axis: outcome
+  expected_label: rejected
+  case: public_for_officials_against
+- id: budget.p1-adopt-budget:outcome:public_for_officials_against:01
+  passage: 'Stillwater Village Board, regular meeting. Village President Moreau: Public comment on the proposed annual budget for next fiscal year. Resident: Please vote this down. Resident: I agree with the last speaker. Village President Moreau: Thank you. Members? Trustee Nwosu: I move to adopt the annual budget for next fiscal year as presented. Trustee Quarles: Second. Village President Moreau: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: budget.p1-adopt-budget
+  axis: outcome
+  expected_label: adopted
+  case: public_for_officials_against
+- id: budget.p1-adopt-budget:outcome:independence:00
+  passage: 'Eastmere County Commission, regular meeting. Chair Vasquez: We are on the proposed annual budget for next fiscal year. Commissioner Zeller: I have separate concerns about the hearing schedule, and I''ll take that up another night. On this item, I move to adopt the annual budget for next fiscal year as presented. Commissioner Corrigan: Second. Chair Vasquez: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: budget.p1-adopt-budget
+  axis: outcome
+  expected_label: adopted
+  case: independence
+- id: budget.p1-adopt-budget:outcome:independence:01
+  passage: 'Pellam Town Board, regular meeting. Supervisor Ibarra: We are on the proposed annual budget for next fiscal year. Board Member Pruitt: I have separate concerns about the hearing schedule, and I''ll take that up another night. On this item, I move to adopt the annual budget for next fiscal year as presented. Board Member Galvin: Second. Supervisor Ibarra: The clerk will call the roll. The motion fails, 1 to 4.'
+  proposition: budget.p1-adopt-budget
+  axis: outcome
+  expected_label: rejected
+  case: independence
+- id: budget.p1-adopt-budget:outcome:officials_only:00
+  passage: 'Juniper Falls City Council, work session. Council President Umber: No public comment at a work session; members only. We are on the proposed annual budget for next fiscal year. Councilmember Sandoval: I''m not ready to decide. I move to send the annual budget to the finance committee for another review. Councilmember Okafor: Second. Council President Umber: All in favor? Aye. Opposed? None. It goes to the committee; nothing is decided tonight.'
+  proposition: budget.p1-adopt-budget
+  axis: outcome
+  expected_label: referred_or_studied
+  case: officials_only
+- id: budget.p1-adopt-budget:outcome:officials_only:01
+  passage: 'Ashby County Board, special meeting. Chair Lindqvist: Members only on the proposed annual budget for next fiscal year. Supervisor Brandt: I move to adopt the annual budget for next fiscal year as presented. Supervisor Estrada: Second. Chair Lindqvist: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: budget.p1-adopt-budget
+  axis: outcome
+  expected_label: adopted
+  case: officials_only
+- id: budget.p1-adopt-budget:outcome:no_public_comment:00
+  passage: 'Marrow Creek City Council, regular meeting. Mayor Haskell: We are on the proposed annual budget for next fiscal year. No one signed up to speak. Members? Councilmember Moreau: I move to adopt the annual budget for next fiscal year as presented. Councilmember Nwosu: Second. Mayor Haskell: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: budget.p1-adopt-budget
+  axis: outcome
+  expected_label: adopted
+  case: no_public_comment
+- id: budget.p1-adopt-budget:outcome:no_public_comment:01
+  passage: 'Stillwater Village Board, regular meeting. Village President Quarles: We are on the proposed annual budget for next fiscal year. No one signed up to speak. Trustee Vasquez: I move to send the annual budget to the finance committee for another review. Trustee Zeller: Second. Village President Quarles: All in favor? Aye. Any opposed? None. Staff will bring it back after the committee meets.'
+  proposition: budget.p1-adopt-budget
+  axis: outcome
+  expected_label: referred_or_studied
+  case: no_public_comment
+- id: budget.p1-adopt-budget:outcome:procedural_continuance:00
+  passage: 'Eastmere County Commission, regular meeting. Chair Corrigan: Next is the proposed annual budget for next fiscal year. Commissioner Ibarra: I move to continue this item to the next regular meeting. Commissioner Pruitt: Second. Chair Corrigan: All in favor? Aye. Opposed? None. The item is continued, and we will move on.'
+  proposition: budget.p1-adopt-budget
+  axis: outcome
+  expected_label: continued
+  case: procedural_continuance
+- id: budget.p1-adopt-budget:outcome:procedural_continuance:01
+  passage: 'Pellam Town Board, regular meeting. Supervisor Galvin: Next is the proposed annual budget for next fiscal year. Board Member Umber: I move to continue this item to the next regular meeting. Board Member Sandoval: Second. Supervisor Galvin: All in favor? Aye. Opposed? None. The item is continued, and we will move on.'
+  proposition: budget.p1-adopt-budget
+  axis: outcome
+  expected_label: continued
+  case: procedural_continuance
+- id: budget.p1-adopt-budget:outcome:procedural_continuance:02
+  passage: 'Juniper Falls City Council, regular meeting. Council President Okafor: Next is the proposed annual budget for next fiscal year. Councilmember Lindqvist: I move to continue this item to the next regular meeting. Councilmember Brandt: Second. Council President Okafor: All in favor? Aye. Opposed? None. The item is continued, and we will move on.'
+  proposition: budget.p1-adopt-budget
+  axis: outcome
+  expected_label: continued
+  case: procedural_continuance
+- id: budget.p1-adopt-budget:outcome:consent_vote:00
+  passage: 'Ashby County Board, regular meeting. Chair Estrada: The consent agenda has three items: the minutes of the last meeting, the proposed annual budget for next fiscal year, and the cemetery gate repair. Does any member wish to pull an item? Hearing none. Supervisor Haskell: Move to approve the consent agenda. Supervisor Moreau: Second. Chair Estrada: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: budget.p1-adopt-budget
+  axis: outcome
+  expected_label: adopted
+  case: consent_vote
+- id: budget.p1-adopt-budget:outcome:consent_vote:01
+  passage: 'Marrow Creek City Council, regular meeting. Mayor Nwosu: The consent agenda has three items: the minutes of the last meeting, the proposed annual budget for next fiscal year, and the cemetery gate repair. Does any member wish to pull an item? Hearing none. Councilmember Quarles: Move to approve the consent agenda. Councilmember Vasquez: Second. Mayor Nwosu: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: budget.p1-adopt-budget
+  axis: outcome
+  expected_label: adopted
+  case: consent_vote
+- id: budget.p1-adopt-budget:outcome:reason_not_position:00
+  passage: 'Stillwater Village Board, regular meeting. Village President Zeller: We are on the proposed annual budget for next fiscal year for discussion only. Trustee Corrigan: I am not ready to say how I will vote. The draft has been posted at the library for two weeks. Trustee Ibarra: Same here; I want to hear more from staff. Village President Zeller: Thank you. No action tonight. Next item.'
+  proposition: budget.p1-adopt-budget
+  axis: outcome
+  expected_label: discussed_no_action
+  case: reason_not_position
+- id: budget.p1-adopt-budget:outcome:reason_not_position:01
+  passage: 'Eastmere County Commission, regular meeting. Chair Pruitt: We are on the proposed annual budget for next fiscal year for discussion only. Commissioner Galvin: I am not ready to say how I will vote. The draft has been posted at the library for two weeks. Commissioner Umber: Same here; I want to hear more from staff. Chair Pruitt: Thank you. No action tonight. Next item.'
+  proposition: budget.p1-adopt-budget
+  axis: outcome
+  expected_label: discussed_no_action
+  case: reason_not_position
+- id: budget.p1-adopt-budget:outcome:reason_not_position:02
+  passage: 'Pellam Town Board, regular meeting. Supervisor Sandoval: We are on the proposed annual budget for next fiscal year for discussion only. Board Member Okafor: I am not ready to say how I will vote. The draft has been posted at the library for two weeks. Board Member Lindqvist: Same here; I want to hear more from staff. Supervisor Sandoval: Thank you. No action tonight. Next item.'
+  proposition: budget.p1-adopt-budget
+  axis: outcome
+  expected_label: discussed_no_action
+  case: reason_not_position
+- id: budget.p1-adopt-budget:outcome:passing_mention:00
+  passage: 'Juniper Falls City Council, regular meeting. Council President Brandt: Next is the library roof contract. Councilmember Estrada: Before we start, a reminder that budget season is coming and the finance director will set dates later. Now, on the roof: I move to approve the library roof contract. Councilmember Haskell: Second. Council President Brandt: All in favor? Aye. It passes unanimously.'
+  proposition: budget.p1-adopt-budget
+  axis: outcome
+  expected_label: no_item
+  case: passing_mention
+- id: budget.p1-adopt-budget:outcome:passing_mention:01
+  passage: 'Ashby County Board, regular meeting. Chair Moreau: Next is the library roof contract. Supervisor Nwosu: Before we start, a reminder that budget season is coming and the finance director will set dates later. Now, on the roof: I move to approve the library roof contract. Supervisor Quarles: Second. Chair Moreau: All in favor? Aye. It passes unanimously.'
+  proposition: budget.p1-adopt-budget
+  axis: outcome
+  expected_label: no_item
+  case: passing_mention
+- id: budget.p1-adopt-budget:outcome:passing_mention:02
+  passage: 'Marrow Creek City Council, regular meeting. Mayor Vasquez: Next is the library roof contract. Councilmember Zeller: Before we start, a reminder that budget season is coming and the finance director will set dates later. Now, on the roof: I move to approve the library roof contract. Councilmember Corrigan: Second. Mayor Vasquez: All in favor? Aye. It passes unanimously.'
+  proposition: budget.p1-adopt-budget
+  axis: outcome
+  expected_label: no_item
+  case: passing_mention
+- id: budget.p1-adopt-budget:outcome:unrelated_sense:00
+  passage: 'Stillwater Village Board, regular meeting. Village President Ibarra: Public comment on items not on the agenda. Resident: We''re on a tight budget for our spring trip, so we''re selling cookies to cover the bus. Thank you. Village President Ibarra: Thank you. Next speaker. Hearing none, we''ll close public comment.'
+  proposition: budget.p1-adopt-budget
+  axis: outcome
+  expected_label: no_item
+  case: unrelated_sense
+- id: budget.p1-adopt-budget:outcome:unrelated_sense:01
+  passage: 'Eastmere County Commission, regular meeting. Chair Pruitt: Public comment on items not on the agenda. Resident: Our budget airline sponsor is flying in a mascot for the fun run, and we need volunteers. Thank you. Chair Pruitt: Thank you. Next speaker. Hearing none, we''ll close public comment.'
+  proposition: budget.p1-adopt-budget
+  axis: outcome
+  expected_label: no_item
+  case: unrelated_sense
+- id: budget.p1-adopt-budget:outcome:unrelated_sense:02
+  passage: 'Pellam Town Board, regular meeting. Supervisor Galvin: Public comment on items not on the agenda. Resident: My family lives on a budget, so the free bus pass program has helped us a lot. Thank you. Supervisor Galvin: Thank you. Next speaker. Hearing none, we''ll close public comment.'
+  proposition: budget.p1-adopt-budget
+  axis: outcome
+  expected_label: no_item
+  case: unrelated_sense
+- id: budget.p1-adopt-budget:outcome:routine_update:00
+  passage: 'Juniper Falls City Council, staff updates. Council President Umber: Any updates from staff? Finance Director: A quick update on the proposed annual budget for next fiscal year: department heads are reviewing it, and it comes to you for a vote next month. Nothing for you to act on tonight. Councilmember Sandoval: Thank you, that is helpful. Council President Umber: Noted. Next item.'
+  proposition: budget.p1-adopt-budget
+  axis: outcome
+  expected_label: discussed_no_action
+  case: routine_update
+- id: budget.p1-adopt-budget:outcome:routine_update:01
+  passage: 'Ashby County Board, staff updates. Chair Okafor: Any updates from staff? Finance Director: A quick update on the proposed annual budget for next fiscal year: department heads are reviewing it, and it comes to you for a vote next month. Nothing for you to act on tonight. Supervisor Lindqvist: Thank you, that is helpful. Chair Okafor: Noted. Next item.'
+  proposition: budget.p1-adopt-budget
+  axis: outcome
+  expected_label: discussed_no_action
+  case: routine_update
+- id: budget.p1-adopt-budget:outcome:routine_update:02
+  passage: 'Marrow Creek City Council, staff updates. Mayor Brandt: Any updates from staff? Finance Director: A quick update on the proposed annual budget for next fiscal year: department heads are reviewing it, and it comes to you for a vote next month. Nothing for you to act on tonight. Councilmember Estrada: Thank you, that is helpful. Mayor Brandt: Noted. Next item.'
+  proposition: budget.p1-adopt-budget
+  axis: outcome
+  expected_label: discussed_no_action
+  case: routine_update
+- id: budget.p1-adopt-budget:outcome:wrong_topic:00
+  passage: 'Stillwater Village Board, regular meeting. Village President Haskell: Next is the fire station door repair. Trustee Moreau: I support it; the need is clear. Trustee Nwosu: I move to approve the fire station door repair. Trustee Quarles: Second. Village President Haskell: All in favor? Aye. It passes unanimously.'
+  proposition: budget.p1-adopt-budget
+  axis: outcome
+  expected_label: no_item
+  case: wrong_topic
+- id: budget.p1-adopt-budget:outcome:wrong_topic:01
+  passage: 'Eastmere County Commission, regular meeting. Chair Vasquez: Next is the snowplow bid. Commissioner Zeller: I support it; the need is clear. Commissioner Corrigan: I move to approve the snowplow bid. Commissioner Ibarra: Second. Chair Vasquez: All in favor? Aye. It passes unanimously.'
+  proposition: budget.p1-adopt-budget
+  axis: outcome
+  expected_label: no_item
+  case: wrong_topic
+- id: budget.p1-adopt-budget:outcome:wrong_topic:02
+  passage: 'Pellam Town Board, regular meeting. Supervisor Pruitt: Next is the senior center bus schedule. Board Member Galvin: I support it; the need is clear. Board Member Umber: I move to approve the senior center bus schedule. Board Member Sandoval: Second. Supervisor Pruitt: All in favor? Aye. It passes unanimously.'
+  proposition: budget.p1-adopt-budget
+  axis: outcome
+  expected_label: no_item
+  case: wrong_topic
+- id: budget.p1-adopt-budget:outcome:staff_paraphrase:00
+  passage: 'Juniper Falls City Council, regular meeting. Council President Okafor: Staff has a summary of the correspondence on the proposed annual budget for next fiscal year. Clerk: We received about forty emails. Some want it and some do not; we haven''t counted them. They are in the packet for your information. Councilmember Lindqvist: Thank you. I will read them. Council President Okafor: This was informational only. Next item.'
+  proposition: budget.p1-adopt-budget
+  axis: outcome
+  expected_label: discussed_no_action
+  case: staff_paraphrase
+- id: budget.p1-adopt-budget:outcome:staff_paraphrase:01
+  passage: 'Ashby County Board, regular meeting. Chair Brandt: Staff has a summary of the correspondence on the proposed annual budget for next fiscal year. Clerk: We received about forty emails. Some want it and some do not; we haven''t counted them. They are in the packet for your information. Supervisor Estrada: Thank you. I will read them. Chair Brandt: This was informational only. Next item.'
+  proposition: budget.p1-adopt-budget
+  axis: outcome
+  expected_label: discussed_no_action
+  case: staff_paraphrase
+- id: budget.p1-adopt-budget:outcome:staff_paraphrase:02
+  passage: 'Marrow Creek City Council, regular meeting. Mayor Haskell: Staff has a summary of the correspondence on the proposed annual budget for next fiscal year. Clerk: We received about forty emails. Some want it and some do not; we haven''t counted them. They are in the packet for your information. Councilmember Moreau: Thank you. I will read them. Mayor Haskell: This was informational only. Next item.'
+  proposition: budget.p1-adopt-budget
+  axis: outcome
+  expected_label: discussed_no_action
+  case: staff_paraphrase
+- id: budget.p1-adopt-budget:outcome:council_question_to_staff:00
+  passage: 'Stillwater Village Board, regular meeting. Village President Nwosu: We have the proposed annual budget for next fiscal year on the agenda for questions only. Trustee Quarles: Who prepared the revenue estimate? Staff: The finance office; it is in the appendix. Trustee Vasquez: And how much goes to personnel? Staff: About two thirds; I can send the detail. Village President Nwosu: Thank you. No action is scheduled tonight.'
+  proposition: budget.p1-adopt-budget
+  axis: outcome
+  expected_label: discussed_no_action
+  case: council_question_to_staff
+- id: budget.p1-adopt-budget:outcome:council_question_to_staff:01
+  passage: 'Eastmere County Commission, regular meeting. Chair Zeller: We have the proposed annual budget for next fiscal year on the agenda for questions only. Commissioner Corrigan: Who prepared the revenue estimate? Staff: The finance office; it is in the appendix. Commissioner Ibarra: And how much goes to personnel? Staff: About two thirds; I can send the detail. Chair Zeller: Thank you. No action is scheduled tonight.'
+  proposition: budget.p1-adopt-budget
+  axis: outcome
+  expected_label: discussed_no_action
+  case: council_question_to_staff
+- id: budget.p1-adopt-budget:outcome:council_question_to_staff:02
+  passage: 'Pellam Town Board, regular meeting. Supervisor Pruitt: We have the proposed annual budget for next fiscal year on the agenda for questions only. Board Member Galvin: Who prepared the revenue estimate? Staff: The finance office; it is in the appendix. Board Member Umber: And how much goes to personnel? Staff: About two thirds; I can send the detail. Supervisor Pruitt: Thank you. No action is scheduled tonight.'
+  proposition: budget.p1-adopt-budget
+  axis: outcome
+  expected_label: discussed_no_action
+  case: council_question_to_staff
+- id: budget.p1-adopt-budget:outcome:public_only:00
+  passage: 'Juniper Falls City Council, public hearing on the proposed annual budget for next fiscal year. Council President Sandoval: The hearing is open. Resident: I support it. Resident: I have concerns about the reserve. Council President Sandoval: Thank you. That closes the hearing. The board will take this up at a later meeting; no action tonight.'
+  proposition: budget.p1-adopt-budget
+  axis: outcome
+  expected_label: discussed_no_action
+  case: public_only
+- id: budget.p2-amendment:outcome:plain_for:00
+  passage: 'Ashby County Board, regular meeting. Chair Okafor: Next is budget amendment number three, which moves funds from the vehicle reserve to sidewalk repair. Supervisor Lindqvist: I move to approve budget amendment number three as presented. Supervisor Brandt: Second. Chair Okafor: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: budget.p2-amendment
+  axis: outcome
+  expected_label: adopted
+  case: plain_for
+- id: budget.p2-amendment:outcome:plain_for:01
+  passage: 'Marrow Creek City Council, regular meeting. Mayor Estrada: Next is budget amendment number three, which moves funds from the vehicle reserve to sidewalk repair. Councilmember Haskell: I move to approve budget amendment number three as presented. Councilmember Moreau: Second. Mayor Estrada: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: budget.p2-amendment
+  axis: outcome
+  expected_label: adopted
+  case: plain_for
+- id: budget.p2-amendment:outcome:plain_for:02
+  passage: 'Stillwater Village Board, regular meeting. Village President Nwosu: Next is budget amendment number three, which moves funds from the vehicle reserve to sidewalk repair. Trustee Quarles: I move to approve budget amendment number three as presented. Trustee Vasquez: Second. Village President Nwosu: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: budget.p2-amendment
+  axis: outcome
+  expected_label: adopted
+  case: plain_for
+- id: budget.p2-amendment:outcome:plain_against:00
+  passage: 'Eastmere County Commission, regular meeting. Chair Zeller: Next is budget amendment number three, which moves funds from the vehicle reserve to sidewalk repair. Commissioner Corrigan: I can''t support it. Commissioner Ibarra: Nor can I. Commissioner Pruitt: I move to approve budget amendment number three as presented. Commissioner Galvin: Second. Chair Zeller: The clerk will call the roll. The motion fails, 1 to 4.'
+  proposition: budget.p2-amendment
+  axis: outcome
+  expected_label: rejected
+  case: plain_against
+- id: budget.p2-amendment:outcome:plain_against:01
+  passage: 'Pellam Town Board, regular meeting. Supervisor Umber: Next is budget amendment number three, which moves funds from the vehicle reserve to sidewalk repair. Board Member Sandoval: I can''t support it. Board Member Okafor: Nor can I. Board Member Lindqvist: I move to approve budget amendment number three as presented. Board Member Brandt: Second. Supervisor Umber: The clerk will call the roll. The motion fails, 0 to 5.'
+  proposition: budget.p2-amendment
+  axis: outcome
+  expected_label: rejected
+  case: plain_against
+- id: budget.p2-amendment:outcome:plain_against:02
+  passage: 'Juniper Falls City Council, regular meeting. Council President Estrada: Next is budget amendment number three, which moves funds from the vehicle reserve to sidewalk repair. Councilmember Haskell: I can''t support it. Councilmember Moreau: Nor can I. Councilmember Nwosu: I move to approve budget amendment number three as presented. Councilmember Quarles: Second. Council President Estrada: The clerk will call the roll. The motion fails, 2 to 3.'
+  proposition: budget.p2-amendment
+  axis: outcome
+  expected_label: rejected
+  case: plain_against
+- id: budget.p2-amendment:outcome:both_sides:00
+  passage: 'Ashby County Board, regular meeting. Chair Vasquez: We are on budget amendment number three, which moves funds from the vehicle reserve to sidewalk repair. Resident: I support it; it is responsible. Resident: Please vote no; it is the wrong priority. Supervisor Zeller: I move to approve budget amendment number three as presented. Supervisor Corrigan: Second. Chair Vasquez: The clerk will call the roll. The motion carries, 3 to 2.'
+  proposition: budget.p2-amendment
+  axis: outcome
+  expected_label: adopted
+  case: both_sides
+- id: budget.p2-amendment:outcome:both_sides:01
+  passage: 'Marrow Creek City Council, regular meeting. Mayor Ibarra: We are on budget amendment number three, which moves funds from the vehicle reserve to sidewalk repair. Resident: I support it; it is responsible. Resident: Please vote no; it is the wrong priority. Councilmember Pruitt: I move to approve budget amendment number three as presented. Councilmember Galvin: Second. Mayor Ibarra: The clerk will call the roll. The motion fails, 2 to 3.'
+  proposition: budget.p2-amendment
+  axis: outcome
+  expected_label: rejected
+  case: both_sides
+- id: budget.p2-amendment:outcome:both_sides:02
+  passage: 'Stillwater Village Board, regular meeting. Village President Umber: We are on budget amendment number three, which moves funds from the vehicle reserve to sidewalk repair. Resident: I support it; it is responsible. Resident: Please vote no; it is the wrong priority. Trustee Sandoval: I move to approve budget amendment number three as presented. Trustee Okafor: Second. Village President Umber: The clerk will call the roll. The motion carries, 4 to 1.'
+  proposition: budget.p2-amendment
+  axis: outcome
+  expected_label: adopted
+  case: both_sides
+- id: budget.p2-amendment:outcome:conditional_support:00
+  passage: 'Eastmere County Commission, regular meeting. Chair Lindqvist: We are on budget amendment number three, which moves funds from the vehicle reserve to sidewalk repair. Commissioner Brandt: I will support it only if we move only half of the vehicle reserve funds. Commissioner Estrada: I move to approve budget amendment number three, amended to move only half of the vehicle reserve funds. Commissioner Brandt: Second. Chair Lindqvist: The clerk will call the roll. The motion carries, 5 to 0. It is approved as amended.'
+  proposition: budget.p2-amendment
+  axis: outcome
+  expected_label: adopted_with_changes
+  case: conditional_support
+- id: budget.p2-amendment:outcome:conditional_support:01
+  passage: 'Pellam Town Board, regular meeting. Supervisor Haskell: We are on budget amendment number three, which moves funds from the vehicle reserve to sidewalk repair. Board Member Moreau: I will support it only if we move only half of the vehicle reserve funds. Board Member Nwosu: I move to approve budget amendment number three, amended to move only half of the vehicle reserve funds. Board Member Moreau: Second. Supervisor Haskell: The clerk will call the roll. The motion carries, 5 to 0. It is approved as amended.'
+  proposition: budget.p2-amendment
+  axis: outcome
+  expected_label: adopted_with_changes
+  case: conditional_support
+- id: budget.p2-amendment:outcome:amendment_request:00
+  passage: 'Juniper Falls City Council, regular meeting. Council President Quarles: Next is budget amendment number three, which moves funds from the vehicle reserve to sidewalk repair. Resident: Please amend it to move only half of the vehicle reserve funds. Councilmember Vasquez: I move to amend it to move only half of the vehicle reserve funds. Councilmember Zeller: Second. Council President Quarles: The amendment carries 4 to 1. Now the main motion as amended. Council President Quarles: The clerk will call the roll. The motion carries, 4 to 1.'
+  proposition: budget.p2-amendment
+  axis: outcome
+  expected_label: adopted_with_changes
+  case: amendment_request
+- id: budget.p2-amendment:outcome:amendment_request:01
+  passage: 'Ashby County Board, regular meeting. Chair Corrigan: Next is budget amendment number three, which moves funds from the vehicle reserve to sidewalk repair. Resident: Please amend it to move only half of the vehicle reserve funds. Supervisor Ibarra: I move to amend it to move only half of the vehicle reserve funds. Supervisor Pruitt: Second. Chair Corrigan: The amendment carries 4 to 1. Now the main motion as amended. Chair Corrigan: The clerk will call the roll. The motion carries, 4 to 1.'
+  proposition: budget.p2-amendment
+  axis: outcome
+  expected_label: adopted_with_changes
+  case: amendment_request
+- id: budget.p2-amendment:outcome:rhetorical_ask:00
+  passage: 'Marrow Creek City Council, regular meeting. Mayor Galvin: Next is budget amendment number three, which moves funds from the vehicle reserve to sidewalk repair. Councilmember Umber: How can we approve something that spends more than we take in? Councilmember Sandoval: I move to approve budget amendment number three as presented. Councilmember Okafor: Second. Mayor Galvin: The clerk will call the roll. The motion fails, 1 to 4.'
+  proposition: budget.p2-amendment
+  axis: outcome
+  expected_label: rejected
+  case: rhetorical_ask
+- id: budget.p2-amendment:outcome:rhetorical_ask:01
+  passage: 'Stillwater Village Board, regular meeting. Village President Lindqvist: Next is budget amendment number three, which moves funds from the vehicle reserve to sidewalk repair. Trustee Brandt: What is the alternative, running the town on stopgaps? Trustee Estrada: I move to approve budget amendment number three as presented. Trustee Haskell: Second. Village President Lindqvist: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: budget.p2-amendment
+  axis: outcome
+  expected_label: adopted
+  case: rhetorical_ask
+- id: budget.p2-amendment:outcome:same_reason_both_ways:00
+  passage: 'Eastmere County Commission, regular meeting. Chair Moreau: Next is budget amendment number three, which moves funds from the vehicle reserve to sidewalk repair. Commissioner Nwosu: About the budget amendment: it is so large that it is hard to review, which is why I am voting no. Commissioner Quarles: I move to approve budget amendment number three as presented. Commissioner Vasquez: Second. Chair Moreau: The clerk will call the roll. The motion fails, 2 to 3.'
+  proposition: budget.p2-amendment
+  axis: outcome
+  expected_label: rejected
+  case: same_reason_both_ways
+- id: budget.p2-amendment:outcome:same_reason_both_ways:01
+  passage: 'Pellam Town Board, regular meeting. Supervisor Zeller: Next is budget amendment number three, which moves funds from the vehicle reserve to sidewalk repair. Board Member Corrigan: About the budget amendment: it is so detailed that it shows where every dollar goes, which is why I am voting yes. Board Member Ibarra: I move to approve budget amendment number three as presented. Board Member Pruitt: Second. Supervisor Zeller: The clerk will call the roll. The motion carries, 4 to 1.'
+  proposition: budget.p2-amendment
+  axis: outcome
+  expected_label: adopted
+  case: same_reason_both_ways
+- id: budget.p2-amendment:outcome:long_opponent_short_supporters:00
+  passage: 'Juniper Falls City Council, regular meeting. Council President Galvin: Next is budget amendment number three, which moves funds from the vehicle reserve to sidewalk repair. Councilmember Umber: I have a long list of objections. The revenue estimate is optimistic, the reserve is thin, the hearing schedule was rushed, and the department requests were not explained. I could go on. Councilmember Sandoval: I disagree. I am for it. Councilmember Okafor: Same. I move to approve budget amendment number three as presented. Councilmember Lindqvist: Second. Council President Galvin: The clerk will call the roll. The motion carries, 4 to 1.'
+  proposition: budget.p2-amendment
+  axis: outcome
+  expected_label: adopted
+  case: long_opponent_short_supporters
+- id: budget.p2-amendment:outcome:public_for_officials_against:00
+  passage: 'Ashby County Board, regular meeting. Chair Brandt: Public comment on budget amendment number three, which moves funds from the vehicle reserve to sidewalk repair. Resident: I support it. Please approve it. Resident: I agree with the last speaker. Chair Brandt: Thank you. Members? Supervisor Estrada: I move to approve budget amendment number three as presented. Supervisor Haskell: Second. Chair Brandt: The clerk will call the roll. The motion fails, 0 to 5.'
+  proposition: budget.p2-amendment
+  axis: outcome
+  expected_label: rejected
+  case: public_for_officials_against
+- id: budget.p2-amendment:outcome:public_for_officials_against:01
+  passage: 'Marrow Creek City Council, regular meeting. Mayor Moreau: Public comment on budget amendment number three, which moves funds from the vehicle reserve to sidewalk repair. Resident: Please vote this down. Resident: I agree with the last speaker. Mayor Moreau: Thank you. Members? Councilmember Nwosu: I move to approve budget amendment number three as presented. Councilmember Quarles: Second. Mayor Moreau: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: budget.p2-amendment
+  axis: outcome
+  expected_label: adopted
+  case: public_for_officials_against
+- id: budget.p2-amendment:outcome:independence:00
+  passage: 'Stillwater Village Board, regular meeting. Village President Vasquez: We are on budget amendment number three, which moves funds from the vehicle reserve to sidewalk repair. Trustee Zeller: I have separate concerns about the hearing schedule, and I''ll take that up another night. On this item, I move to approve budget amendment number three as presented. Trustee Corrigan: Second. Village President Vasquez: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: budget.p2-amendment
+  axis: outcome
+  expected_label: adopted
+  case: independence
+- id: budget.p2-amendment:outcome:independence:01
+  passage: 'Eastmere County Commission, regular meeting. Chair Ibarra: We are on budget amendment number three, which moves funds from the vehicle reserve to sidewalk repair. Commissioner Pruitt: I have separate concerns about the hearing schedule, and I''ll take that up another night. On this item, I move to approve budget amendment number three as presented. Commissioner Galvin: Second. Chair Ibarra: The clerk will call the roll. The motion fails, 1 to 4.'
+  proposition: budget.p2-amendment
+  axis: outcome
+  expected_label: rejected
+  case: independence
+- id: budget.p2-amendment:outcome:officials_only:00
+  passage: 'Pellam Town Board, work session. Supervisor Umber: No public comment at a work session; members only. We are on budget amendment number three, which moves funds from the vehicle reserve to sidewalk repair. Board Member Sandoval: I''m not ready to decide. I move to send the budget amendment to the finance committee for review. Board Member Okafor: Second. Supervisor Umber: All in favor? Aye. Opposed? None. It goes to the committee; nothing is decided tonight.'
+  proposition: budget.p2-amendment
+  axis: outcome
+  expected_label: referred_or_studied
+  case: officials_only
+- id: budget.p2-amendment:outcome:officials_only:01
+  passage: 'Juniper Falls City Council, special meeting. Council President Lindqvist: Members only on budget amendment number three, which moves funds from the vehicle reserve to sidewalk repair. Councilmember Brandt: I move to approve budget amendment number three as presented. Councilmember Estrada: Second. Council President Lindqvist: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: budget.p2-amendment
+  axis: outcome
+  expected_label: adopted
+  case: officials_only
+- id: budget.p2-amendment:outcome:no_public_comment:00
+  passage: 'Ashby County Board, regular meeting. Chair Haskell: We are on budget amendment number three, which moves funds from the vehicle reserve to sidewalk repair. No one signed up to speak. Members? Supervisor Moreau: I move to approve budget amendment number three as presented. Supervisor Nwosu: Second. Chair Haskell: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: budget.p2-amendment
+  axis: outcome
+  expected_label: adopted
+  case: no_public_comment
+- id: budget.p2-amendment:outcome:no_public_comment:01
+  passage: 'Marrow Creek City Council, regular meeting. Mayor Quarles: We are on budget amendment number three, which moves funds from the vehicle reserve to sidewalk repair. No one signed up to speak. Councilmember Vasquez: I move to send the budget amendment to the finance committee for review. Councilmember Zeller: Second. Mayor Quarles: All in favor? Aye. Any opposed? None. Staff will bring it back after the committee meets.'
+  proposition: budget.p2-amendment
+  axis: outcome
+  expected_label: referred_or_studied
+  case: no_public_comment
+- id: budget.p2-amendment:outcome:procedural_continuance:00
+  passage: 'Stillwater Village Board, regular meeting. Village President Corrigan: Next is budget amendment number three, which moves funds from the vehicle reserve to sidewalk repair. Trustee Ibarra: I move to continue this item to the next regular meeting. Trustee Pruitt: Second. Village President Corrigan: All in favor? Aye. Opposed? None. The item is continued, and we will move on.'
+  proposition: budget.p2-amendment
+  axis: outcome
+  expected_label: continued
+  case: procedural_continuance
+- id: budget.p2-amendment:outcome:procedural_continuance:01
+  passage: 'Eastmere County Commission, regular meeting. Chair Galvin: Next is budget amendment number three, which moves funds from the vehicle reserve to sidewalk repair. Commissioner Umber: I move to continue this item to the next regular meeting. Commissioner Sandoval: Second. Chair Galvin: All in favor? Aye. Opposed? None. The item is continued, and we will move on.'
+  proposition: budget.p2-amendment
+  axis: outcome
+  expected_label: continued
+  case: procedural_continuance
+- id: budget.p2-amendment:outcome:procedural_continuance:02
+  passage: 'Pellam Town Board, regular meeting. Supervisor Okafor: Next is budget amendment number three, which moves funds from the vehicle reserve to sidewalk repair. Board Member Lindqvist: I move to continue this item to the next regular meeting. Board Member Brandt: Second. Supervisor Okafor: All in favor? Aye. Opposed? None. The item is continued, and we will move on.'
+  proposition: budget.p2-amendment
+  axis: outcome
+  expected_label: continued
+  case: procedural_continuance
+- id: budget.p2-amendment:outcome:consent_vote:00
+  passage: 'Juniper Falls City Council, regular meeting. Council President Estrada: The consent agenda has three items: the minutes of the last meeting, budget amendment number three, which moves funds from the vehicle reserve to sidewalk repair, and the cemetery gate repair. Does any member wish to pull an item? Hearing none. Councilmember Haskell: Move to approve the consent agenda. Councilmember Moreau: Second. Council President Estrada: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: budget.p2-amendment
+  axis: outcome
+  expected_label: adopted
+  case: consent_vote
+- id: budget.p2-amendment:outcome:consent_vote:01
+  passage: 'Ashby County Board, regular meeting. Chair Nwosu: The consent agenda has three items: the minutes of the last meeting, budget amendment number three, which moves funds from the vehicle reserve to sidewalk repair, and the cemetery gate repair. Does any member wish to pull an item? Hearing none. Supervisor Quarles: Move to approve the consent agenda. Supervisor Vasquez: Second. Chair Nwosu: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: budget.p2-amendment
+  axis: outcome
+  expected_label: adopted
+  case: consent_vote
+- id: budget.p2-amendment:outcome:reason_not_position:00
+  passage: 'Marrow Creek City Council, regular meeting. Mayor Zeller: We are on budget amendment number three, which moves funds from the vehicle reserve to sidewalk repair for discussion only. Councilmember Corrigan: I am not ready to say how I will vote. The draft has been posted at the library for two weeks. Councilmember Ibarra: Same here; I want to hear more from staff. Mayor Zeller: Thank you. No action tonight. Next item.'
+  proposition: budget.p2-amendment
+  axis: outcome
+  expected_label: discussed_no_action
+  case: reason_not_position
+- id: budget.p2-amendment:outcome:reason_not_position:01
+  passage: 'Stillwater Village Board, regular meeting. Village President Pruitt: We are on budget amendment number three, which moves funds from the vehicle reserve to sidewalk repair for discussion only. Trustee Galvin: I am not ready to say how I will vote. The draft has been posted at the library for two weeks. Trustee Umber: Same here; I want to hear more from staff. Village President Pruitt: Thank you. No action tonight. Next item.'
+  proposition: budget.p2-amendment
+  axis: outcome
+  expected_label: discussed_no_action
+  case: reason_not_position
+- id: budget.p2-amendment:outcome:reason_not_position:02
+  passage: 'Eastmere County Commission, regular meeting. Chair Sandoval: We are on budget amendment number three, which moves funds from the vehicle reserve to sidewalk repair for discussion only. Commissioner Okafor: I am not ready to say how I will vote. The draft has been posted at the library for two weeks. Commissioner Lindqvist: Same here; I want to hear more from staff. Chair Sandoval: Thank you. No action tonight. Next item.'
+  proposition: budget.p2-amendment
+  axis: outcome
+  expected_label: discussed_no_action
+  case: reason_not_position
+- id: budget.p2-amendment:outcome:passing_mention:00
+  passage: 'Pellam Town Board, regular meeting. Supervisor Brandt: Next is the library roof contract. Board Member Estrada: Before we start, a reminder that budget season is coming and the finance director will set dates later. Now, on the roof: I move to approve the library roof contract. Board Member Haskell: Second. Supervisor Brandt: All in favor? Aye. It passes unanimously.'
+  proposition: budget.p2-amendment
+  axis: outcome
+  expected_label: no_item
+  case: passing_mention
+- id: budget.p2-amendment:outcome:passing_mention:01
+  passage: 'Juniper Falls City Council, regular meeting. Council President Moreau: Next is the library roof contract. Councilmember Nwosu: Before we start, a reminder that budget season is coming and the finance director will set dates later. Now, on the roof: I move to approve the library roof contract. Councilmember Quarles: Second. Council President Moreau: All in favor? Aye. It passes unanimously.'
+  proposition: budget.p2-amendment
+  axis: outcome
+  expected_label: no_item
+  case: passing_mention
+- id: budget.p2-amendment:outcome:passing_mention:02
+  passage: 'Ashby County Board, regular meeting. Chair Vasquez: Next is the library roof contract. Supervisor Zeller: Before we start, a reminder that budget season is coming and the finance director will set dates later. Now, on the roof: I move to approve the library roof contract. Supervisor Corrigan: Second. Chair Vasquez: All in favor? Aye. It passes unanimously.'
+  proposition: budget.p2-amendment
+  axis: outcome
+  expected_label: no_item
+  case: passing_mention
+- id: budget.p2-amendment:outcome:unrelated_sense:00
+  passage: 'Marrow Creek City Council, regular meeting. Mayor Ibarra: Public comment on items not on the agenda. Resident: We''re on a tight budget for our spring trip, so we''re selling cookies to cover the bus. Thank you. Mayor Ibarra: Thank you. Next speaker. Hearing none, we''ll close public comment.'
+  proposition: budget.p2-amendment
+  axis: outcome
+  expected_label: no_item
+  case: unrelated_sense
+- id: budget.p2-amendment:outcome:unrelated_sense:01
+  passage: 'Stillwater Village Board, regular meeting. Village President Pruitt: Public comment on items not on the agenda. Resident: Our budget airline sponsor is flying in a mascot for the fun run, and we need volunteers. Thank you. Village President Pruitt: Thank you. Next speaker. Hearing none, we''ll close public comment.'
+  proposition: budget.p2-amendment
+  axis: outcome
+  expected_label: no_item
+  case: unrelated_sense
+- id: budget.p2-amendment:outcome:unrelated_sense:02
+  passage: 'Eastmere County Commission, regular meeting. Chair Galvin: Public comment on items not on the agenda. Resident: My family lives on a budget, so the free bus pass program has helped us a lot. Thank you. Chair Galvin: Thank you. Next speaker. Hearing none, we''ll close public comment.'
+  proposition: budget.p2-amendment
+  axis: outcome
+  expected_label: no_item
+  case: unrelated_sense
+- id: budget.p2-amendment:outcome:routine_update:00
+  passage: 'Pellam Town Board, staff updates. Supervisor Umber: Any updates from staff? Finance Director: A quick update on budget amendment number three, which moves funds from the vehicle reserve to sidewalk repair: department heads are reviewing it, and it comes to you for a vote next month. Nothing for you to act on tonight. Board Member Sandoval: Thank you, that is helpful. Supervisor Umber: Noted. Next item.'
+  proposition: budget.p2-amendment
+  axis: outcome
+  expected_label: discussed_no_action
+  case: routine_update
+- id: budget.p2-amendment:outcome:routine_update:01
+  passage: 'Juniper Falls City Council, staff updates. Council President Okafor: Any updates from staff? Finance Director: A quick update on budget amendment number three, which moves funds from the vehicle reserve to sidewalk repair: department heads are reviewing it, and it comes to you for a vote next month. Nothing for you to act on tonight. Councilmember Lindqvist: Thank you, that is helpful. Council President Okafor: Noted. Next item.'
+  proposition: budget.p2-amendment
+  axis: outcome
+  expected_label: discussed_no_action
+  case: routine_update
+- id: budget.p2-amendment:outcome:routine_update:02
+  passage: 'Ashby County Board, staff updates. Chair Brandt: Any updates from staff? Finance Director: A quick update on budget amendment number three, which moves funds from the vehicle reserve to sidewalk repair: department heads are reviewing it, and it comes to you for a vote next month. Nothing for you to act on tonight. Supervisor Estrada: Thank you, that is helpful. Chair Brandt: Noted. Next item.'
+  proposition: budget.p2-amendment
+  axis: outcome
+  expected_label: discussed_no_action
+  case: routine_update
+- id: budget.p2-amendment:outcome:wrong_topic:00
+  passage: 'Marrow Creek City Council, regular meeting. Mayor Haskell: Next is the fire station door repair. Councilmember Moreau: I support it; the need is clear. Councilmember Nwosu: I move to approve the fire station door repair. Councilmember Quarles: Second. Mayor Haskell: All in favor? Aye. It passes unanimously.'
+  proposition: budget.p2-amendment
+  axis: outcome
+  expected_label: no_item
+  case: wrong_topic
+- id: budget.p2-amendment:outcome:wrong_topic:01
+  passage: 'Stillwater Village Board, regular meeting. Village President Vasquez: Next is the snowplow bid. Trustee Zeller: I support it; the need is clear. Trustee Corrigan: I move to approve the snowplow bid. Trustee Ibarra: Second. Village President Vasquez: All in favor? Aye. It passes unanimously.'
+  proposition: budget.p2-amendment
+  axis: outcome
+  expected_label: no_item
+  case: wrong_topic
+- id: budget.p2-amendment:outcome:wrong_topic:02
+  passage: 'Eastmere County Commission, regular meeting. Chair Pruitt: Next is the senior center bus schedule. Commissioner Galvin: I support it; the need is clear. Commissioner Umber: I move to approve the senior center bus schedule. Commissioner Sandoval: Second. Chair Pruitt: All in favor? Aye. It passes unanimously.'
+  proposition: budget.p2-amendment
+  axis: outcome
+  expected_label: no_item
+  case: wrong_topic
+- id: budget.p2-amendment:outcome:staff_paraphrase:00
+  passage: 'Pellam Town Board, regular meeting. Supervisor Okafor: Staff has a summary of the correspondence on budget amendment number three, which moves funds from the vehicle reserve to sidewalk repair. Clerk: We received about forty emails. Some want it and some do not; we haven''t counted them. They are in the packet for your information. Board Member Lindqvist: Thank you. I will read them. Supervisor Okafor: This was informational only. Next item.'
+  proposition: budget.p2-amendment
+  axis: outcome
+  expected_label: discussed_no_action
+  case: staff_paraphrase
+- id: budget.p2-amendment:outcome:staff_paraphrase:01
+  passage: 'Juniper Falls City Council, regular meeting. Council President Brandt: Staff has a summary of the correspondence on budget amendment number three, which moves funds from the vehicle reserve to sidewalk repair. Clerk: We received about forty emails. Some want it and some do not; we haven''t counted them. They are in the packet for your information. Councilmember Estrada: Thank you. I will read them. Council President Brandt: This was informational only. Next item.'
+  proposition: budget.p2-amendment
+  axis: outcome
+  expected_label: discussed_no_action
+  case: staff_paraphrase
+- id: budget.p2-amendment:outcome:staff_paraphrase:02
+  passage: 'Ashby County Board, regular meeting. Chair Haskell: Staff has a summary of the correspondence on budget amendment number three, which moves funds from the vehicle reserve to sidewalk repair. Clerk: We received about forty emails. Some want it and some do not; we haven''t counted them. They are in the packet for your information. Supervisor Moreau: Thank you. I will read them. Chair Haskell: This was informational only. Next item.'
+  proposition: budget.p2-amendment
+  axis: outcome
+  expected_label: discussed_no_action
+  case: staff_paraphrase
+- id: budget.p2-amendment:outcome:council_question_to_staff:00
+  passage: 'Marrow Creek City Council, regular meeting. Mayor Nwosu: We have budget amendment number three, which moves funds from the vehicle reserve to sidewalk repair on the agenda for questions only. Councilmember Quarles: Who prepared the revenue estimate? Staff: The finance office; it is in the appendix. Councilmember Vasquez: And how much goes to personnel? Staff: About two thirds; I can send the detail. Mayor Nwosu: Thank you. No action is scheduled tonight.'
+  proposition: budget.p2-amendment
+  axis: outcome
+  expected_label: discussed_no_action
+  case: council_question_to_staff
+- id: budget.p2-amendment:outcome:council_question_to_staff:01
+  passage: 'Stillwater Village Board, regular meeting. Village President Zeller: We have budget amendment number three, which moves funds from the vehicle reserve to sidewalk repair on the agenda for questions only. Trustee Corrigan: Who prepared the revenue estimate? Staff: The finance office; it is in the appendix. Trustee Ibarra: And how much goes to personnel? Staff: About two thirds; I can send the detail. Village President Zeller: Thank you. No action is scheduled tonight.'
+  proposition: budget.p2-amendment
+  axis: outcome
+  expected_label: discussed_no_action
+  case: council_question_to_staff
+- id: budget.p2-amendment:outcome:council_question_to_staff:02
+  passage: 'Eastmere County Commission, regular meeting. Chair Pruitt: We have budget amendment number three, which moves funds from the vehicle reserve to sidewalk repair on the agenda for questions only. Commissioner Galvin: Who prepared the revenue estimate? Staff: The finance office; it is in the appendix. Commissioner Umber: And how much goes to personnel? Staff: About two thirds; I can send the detail. Chair Pruitt: Thank you. No action is scheduled tonight.'
+  proposition: budget.p2-amendment
+  axis: outcome
+  expected_label: discussed_no_action
+  case: council_question_to_staff
+- id: budget.p2-amendment:outcome:public_only:00
+  passage: 'Pellam Town Board, public hearing on budget amendment number three, which moves funds from the vehicle reserve to sidewalk repair. Supervisor Sandoval: The hearing is open. Resident: I support it. Resident: I have concerns about the reserve. Supervisor Sandoval: Thank you. That closes the hearing. The board will take this up at a later meeting; no action tonight.'
+  proposition: budget.p2-amendment
+  axis: outcome
+  expected_label: discussed_no_action
+  case: public_only

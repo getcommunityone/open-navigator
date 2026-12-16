@@ -542,6 +542,9 @@ app.include_router(unsubscribe_routes.router, prefix="/api")
 # #3578: the signed-in reader's email settings (alert frequency, stop all); never cached (no-store, not on the allowlist).
 app.include_router(email_prefs_routes.router, prefix="/api")
 app.include_router(phone_routes.router, prefix="/api")
+from api.routes import twilio_incoming as twilio_incoming_routes
+
+app.include_router(twilio_incoming_routes.router, prefix="/api")
 app.include_router(favorite_places_routes.router, prefix="/api")  # #2895
 app.include_router(search_routes.router, prefix="/api")
 app.include_router(people_routes.router, prefix="/api")
@@ -629,6 +632,10 @@ app.include_router(money_and_talk_routes.router)
 app.include_router(grandkid_outlook_routes.router)
 # Prefix ("/api/local-finance") baked into the router — include with NO extra prefix.
 app.include_router(local_finance_routes.router)
+# State income-tax estimate for the money modal's bill (#353); prefix "/api/local-finance" baked in.
+from api.routes import state_income_tax as state_income_tax_routes
+
+app.include_router(state_income_tax_routes.router)
 app.include_router(benchmark_routes.router)
 # Prefix ("/api/browse") baked into the router — include with NO extra prefix.
 app.include_router(browse_routes.router)

@@ -336,8 +336,20 @@ minutes, allows 5 wrong tries and can be re-sent once a minute, 5 a day per acco
 required to ask, so this tells a stranger nothing they can use at scale); `GET /api/me/phone` is added so Settings can
 show the state without sending the number back.
 
-Not built yet: the incoming STOP/HELP webhook, the daily job with its 9:00 to 20:00 window and monthly limit, and the
-Settings → Following switch.
+- **Incoming replies** (`api/routes/twilio_incoming.py`): `POST /api/webhooks/twilio/incoming`, called by Twilio.
+  - A request without a valid `X-Twilio-Signature` is refused (403) before its fields are used. With no
+    `TWILIO_AUTH_TOKEN` every request is refused. The signed URL is `TWILIO_WEBHOOK_URL` (the address entered in
+    Twilio) or, when unset, the request URL with the proxy's `X-Forwarded-Proto` and `Host`.
+  - STOP and Twilio's other opt-out words (STOPALL, UNSUBSCRIBE, CANCEL, END, QUIT, OPTOUT, REVOKE), or
+    `OptOutType=STOP`, delete the sender's `user_phone` row at once. Twilio sends the confirmation and blocks further
+    texts itself, so the answer is an empty TwiML `<Response/>`. A database error answers 500, so Twilio retries.
+  - HELP or INFO answers who we are, how to stop and where to manage texts. START (UNSTOP, YES) turns nothing back on:
+    the reply says to add the number again in Settings, which sends a new code.
+  - Anything else gets no reply, and the body is not stored. Logs carry the kind of reply only.
+  - Tests: `tests/test_twilio_incoming_3783.py` (signed in the test with Twilio's algorithm, no number or body in the
+    logs).
+
+Not built yet: the daily job with its 9:00 to 20:00 window and monthly limit, and the Settings → Following switch.
 
 ## Tests
 

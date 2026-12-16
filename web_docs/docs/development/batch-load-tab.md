@@ -221,6 +221,15 @@ already taken there gets the file's modified time added.
 
 When auto-resume removes a row from `launch.json` it logs why: `process gone`, `resume limit`, or `stopped by the owner`. If the child died without writing `.exit`, the API writes one whose first line is `vanished` and whose second line is the reason. The launch wrapper also records an exit code if the shell itself is signalled. Two status polls take a lock on `launch.json` so one cannot overwrite a launch the other just resumed.
 
+## A bad line in `.env` (#3966)
+
+Videos, Transcripts, Analyze and Reports read their settings from `.env`. A line with no `NAME=` in front of it, such as a
+key pasted on its own, is skipped and the job carries on. The log says which line to fix and never shows what is on it:
+
+`WARNING: .env line 206 has no NAME= in front of it; skipped.`
+
+Each value must fit on one line. Before this, one bad line ended every one of these steps with exit code 127.
+
 ## Still open on #796
 
 - Storing the tier on each analysis in the database for display (a new column). It is tracked with the provenance
@@ -234,3 +243,14 @@ The page polls `GET /api/batch-jobs/launch` every 4 seconds and gives up on a ca
 - **No live launch, no wait.** When no launch process is alive, the call answers from the last totals (up to 5 minutes old) and refreshes them in the background. A failed totals query is never kept. The totals' activity time only matters to judge a live launch stalled. The very first call after the API starts still waits once, so `running` and `busy` are never guessed.
 - **Stop clears the cache**, so the next poll shows the cancelled rows straight away.
 - **The page says what it is doing.** Until the status has answered once, the Run column reads "Checking…", and a line above the stages says "Checking whether jobs can run…". If the first try fails it says "Couldn't check whether jobs can run." with a **Try again** button. A failed poll after a good one keeps the last known buttons.
+
+## The first load after an API restart (#3903)
+
+The summary's counts read every video and reading we hold, which takes 10 to 20 seconds when the database hasn't read them recently. The API keeps the result in memory, so a restart used to make the next person wait for all of it (21.8 seconds on 2026-12-15).
+
+- **Saved copy.** The last good summary for each cohort is written to `data/cache/batch_jobs/dashboard_summary_<cohort>.json`, at most once a minute. After a restart the first `GET /api/batch-jobs/` answers from it with `from_saved: true` while new counts run. If the last try failed, `update_failed` is true and the page says it couldn't update.
+- **The page says so.** It shows "Numbers from 5:20 PM. Updating…" until the stream brings the new counts.
+- **Never made up.** With no saved copy, or one that is damaged, in an old format or over a week old, the call waits for the real counts. A count that failed and came back empty is never saved.
+- **One count at a time.** The page's first request and its stream used to run the same counts at once. They now share one.
+
+`BATCH_JOBS_SAVE_SUMMARY=0` turns the saved copy off.
