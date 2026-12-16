@@ -90,11 +90,17 @@ resolved AS (
     LEFT JOIN by_name nm ON nm.row_key = l.row_key
 ),
 
-unambiguous AS (
-    SELECT r.*
+counted AS (
+    -- A window function can't sit in WHERE, so count league rows per place here first.
+    SELECT r.*, COUNT(*) OVER (PARTITION BY r.jurisdiction_id) AS rows_for_place
     FROM resolved r
     WHERE r.jurisdiction_id IS NOT NULL
-      AND 1 = COUNT(*) OVER (PARTITION BY r.jurisdiction_id)
+),
+
+unambiguous AS (
+    SELECT c.*
+    FROM counted c
+    WHERE c.rows_for_place = 1
 )
 
 SELECT
