@@ -86,6 +86,14 @@ in `web_app/src/utils/officialScripts.ts`, and the events are in `web_app/src/ut
   carry a phone or email, and the list leaves out anyone without one. Many records are machine-extracted, and Texas
   county officers are the 2024 election winners, not a checked 2026 incumbent. See
   [CivicPatch Civic-Data](../data-sources/civicpatch.md).
+- **Call city hall** (#2481): `/api/officials/contacts` also returns `office_contact` (`phone`, `email`, `source_url`):
+  the place's general office, read from `public.jurisdiction_contact` (one row per `jurisdiction_id`). It matches the
+  city or town whose name is the city as given or `<city> city|town|village`, and answers `null` when the place has no
+  row, when two places share the name in the state, or while the relation isn't published. When no official has a
+  direct line, the list shows "Call <city> city hall" and "Email <city> city hall" with the source link
+  (`OfficeContactLine` in `OfficialActions.tsx`). With no `office_contact` it shows nothing more. Still to come: the
+  `jurisdiction_contact` mart from the state municipal leagues' city hall phones and emails, and league mayors in
+  `contact_official`.
 - The reader contacts the official from their own phone or mail app. The site never contacts anyone (AGENTS.md "Contact").
 
 ## Help listings: Call and Send to someone (#2367)
