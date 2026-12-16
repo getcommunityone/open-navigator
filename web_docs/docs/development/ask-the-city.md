@@ -46,6 +46,43 @@ asks readers to leave them out, and the reply itself is never served. At most fi
 
 **A reply is never shown until it is checked.** It starts as `pending`. The page says only that a reply is being checked.
 
+## Checking replies
+
+[#4060](https://github.com/getcommunityone/open-navigator/issues/4060). A local admin MCP server, so Claude does the
+reading and the owner sees only the doubtful ones:
+
+```bash
+claude mcp add --scope user city-replies -- "$PWD/.venv/bin/python" -m navigator_mcp.city_reply_admin
+.venv/bin/python -m navigator_mcp.city_reply_admin --check
+```
+
+Then ask Claude to "check the city replies". `city_reply_queue` lists them, `city_reply_record` records a verdict, and
+`city_reply_report` counts asks, replies and confirmed figures by place.
+
+**What may be confirmed without the owner is decided in code** (`ingestion.city_questions.review`), not by the prompt:
+
+- The reply's link must be on a government site we hold for the place: its website when that is a `.gov` or `.us` address
+  (`jurisdictions.website_url`), or the site of an office page we read ourselves (`place_topic_contact.source_url`). A
+  website on a shared host, such as a Facebook page, never counts. Any other link is never opened.
+- The tool reads that page, once, as `open-navigator`. Every figure must stand on it as its own number, close to words
+  about short-term rentals and words saying it counts ones in use ("active", "issued").
+- A figure equal to a cap goes to the owner, because the page may be showing the limit. So does a figure that differs
+  from one we already hold for that area and date.
+- If any check fails, the reply goes to the owner with the reason. So does a page that refuses us, a PDF, or a reply with
+  no link.
+
+**The owner's answer** is recorded with `city_reply_owner_decision`, which keeps the owner's own words and works only on a
+reply already sent to them. The code can't prove who is typing in the chat. That rests on the assistant following its
+instructions, so keep the permission prompt on for that tool. A wrong entry also can't reach the live site until the
+table is built and published.
+
+A confirmed figure lands in `bronze.bronze_place_license_count`. `stg_place_license_count` reads it together with the seed
+`place_license_count`, so building `place_law_area` puts it on the map. A reply about a place whose law we haven't read
+has no map area to show in yet. Its figure is kept, and reading that city's law is #3102.
+
+The replies are in the site's database. To check the live site's replies from this machine, set `CITY_REPLY_DATABASE_URL`
+to that database; without it the tool reads the local one.
+
 ## Conversions
 
 | Event | Fires | Parameters |
