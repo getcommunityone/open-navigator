@@ -64,6 +64,7 @@ Each SQL fix is its own pull request. It must produce identical output, checked 
 | Precomputed name join, materialized base CTEs | `int_jurisdiction_websites` | 4–9 min to 1–2 |
 | Split names into words only for names that already match (#4056) | `int_jurisdiction_websites` | query alone: 4.6 min to about 35 s; it took 20 min in the 2026-12-16 rebuild, beside other work |
 | Materialized filter CTEs | `meeting_reading_side`, `meeting_reading_turn` | 2–9 min to under 1 |
+| Cut transcripts into words on parallel workers; join one phrase table, not two (#4055) | `int_transcript_keyword_topic_mentions` | 180 s to 90 s for 5,000 meetings, measured |
 | Reuse `grant_id`; drop duplicate PK indexes | `grant`, `int_grants__line`, `weekly_edition*` | small |
 
 Gains are estimates from samples and plan costs; each PR records its measured before and after.

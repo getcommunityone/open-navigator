@@ -9,6 +9,12 @@
           {'columns': ["video_id"], 'type': 'btree'}
         ],
         pre_hook=[
+          "set local max_parallel_workers_per_gather = 4",
+          "set local parallel_setup_cost = 0",
+          "set local parallel_tuple_cost = 0",
+          "set local min_parallel_table_scan_size = 0",
+          "set local enable_indexscan = off",
+          "set local enable_bitmapscan = off",
           "set local jit = off",
           "set local work_mem = '128MB'",
           "set local statement_timeout = '2h'"
@@ -53,6 +59,12 @@ a link with no row here is not counted yet; it never means zero mentions. A chan
 int_transcript_keyword_topic re-scans the meeting. A link it drops leaves its row here (the consumer joins to the live
 links, so it is never served).
 
+PERFORMANCE (#4055): the transcript step (piece_lex) runs on parallel workers, and the match joins one phrase table instead
+of two. On the same 5,000 meetings (2026-12-16, read-only) the query took 90 s instead of 180. Postgres thinks the step
+is cheap (it can't see the cost of to_tsvector), so the SET LOCALs make it choose one parallel scan of event_documents; they last only
+for this model's transaction. Tried and slower: hash joins only (398 s), and matching inside the workers, which needs a
+LATERAL subquery (Postgres 16 won't run one on a worker) or a jsonb lookup per word (53 s for 400 meetings, against 6 s).
+
 PK : (video_id, topic_id) (tested unique); every row's (video_id, topic_id) is a link in int_transcript_keyword_topic.
 */
 
@@ -94,7 +106,7 @@ doc as (
 
 -- each curated phrase as its lexemes in order, with each lexeme's offset from the first
 phrase as (
-    select topic_id, keyword, array_agg(lexeme order by pos) as lexemes, array_agg(pos - p0 order by pos) as offs
+    select topic_id, row_number() over () as phrase_no, array_agg(lexeme order by pos) as lexemes, array_agg(pos - p0 order by pos) as offs
     from (
         select distinct
             p.topic_id::text                                                   as topic_id,
@@ -114,41 +126,31 @@ topic_lexeme as (
     select distinct topic_id, unnest(lexemes) as lexeme from phrase
 ),
 
--- a short transcript is one piece (its stored tsvector); a long one is cut up, so no position passes the tsvector cap
-piece as (
-    select d.video_id, 0 as piece_no, unnest(array[e.content_tsv]) as tsv
-    from doc d
-    join {{ ref('event_documents') }} e on e.event_document_id = d.event_document_id
-    where coalesce(d.content_length, 0) <= {{ piece_chars }}
-    union all
-    select d.video_id, n as piece_no, to_tsvector('english', substr(e.content, n * {{ piece_chars }} + 1, {{ piece_chars }})) as tsv
-    from doc d
-    join {{ ref('event_documents') }} e on e.event_document_id = d.event_document_id
-    cross join lateral generate_series(0, (d.content_length - 1) / {{ piece_chars }}) as n
-    where d.content_length > {{ piece_chars }}
-),
-
--- the transcript's positions for each lexeme any curated phrase uses (one read per piece)
+-- the transcript's positions for each lexeme any curated phrase uses. A short transcript is one piece (its stored
+-- tsvector); a long one is cut up, so no position passes the tsvector cap. #4055: one scan with no CTE in its joins (the
+-- two lists are arrays, each computed once), so the costly part, cutting long transcripts into words, runs on parallel
+-- workers. array[e.content] reads a long transcript from TOAST once, not once per piece.
 piece_lex as materialized (
-    select p.video_id, p.piece_no, x.lexeme, x.positions
-    from piece p
-    cross join lateral unnest(p.tsv) as x(lexeme, positions, weights)
-    where x.lexeme in (select lexeme from topic_lexeme)
-),
-
-pair_lex as (
-    select l.video_id, l.topic_id, x.piece_no, x.lexeme, x.positions
-    from link l
-    join piece_lex x on x.video_id = l.video_id
-    join topic_lexeme tl on tl.topic_id = l.topic_id and tl.lexeme = x.lexeme
+    select e.video_id, n as piece_no, x.lexeme, x.positions
+    from {{ ref('event_documents') }} e
+    cross join lateral unnest(array[case when e.content_length > {{ piece_chars }} then e.content end]) as c(content)
+    cross join lateral generate_series(
+        0, case when e.content_length > {{ piece_chars }} then (e.content_length - 1) / {{ piece_chars }} else 0 end
+    ) as n
+    cross join lateral unnest(
+        case when e.content_length > {{ piece_chars }}
+             then to_tsvector('english', substr(c.content, n * {{ piece_chars }} + 1, {{ piece_chars }}))
+             else e.content_tsv end
+    ) as x(lexeme, positions, weights)
+    where e.event_document_id = any (array(select event_document_id from doc))
+      and (select jsonb_object_agg(lexeme, 1) from topic_lexeme) ? x.lexeme
 ),
 
 -- each phrase lexeme with its index and offset (one row per lexeme of each phrase)
 phrase_lex as (
     select
         ph.topic_id,
-        ph.keyword,
-        i                                       as idx,
+        ph.phrase_no,
         ph.lexemes[i]                           as lexeme,
         ph.offs[i]                              as off,
         array_length(ph.lexemes, 1)             as n_lex,
@@ -159,18 +161,20 @@ phrase_lex as (
 
 -- every occurrence of a phrase lexeme, as the phrase start position it implies (pieces are kept 20,000 positions apart)
 hit as (
-    select f.video_id, f.topic_id, pl.keyword, (f.piece_no * 20000 + pos - pl.off)::integer as start_pos, pl.idx, pl.n_lex, pl.span
-    from pair_lex f
-    join phrase_lex pl on pl.topic_id = f.topic_id and pl.lexeme = f.lexeme
-    cross join lateral unnest(f.positions) as pos
+    select l.video_id, l.topic_id, pl.phrase_no, (x.piece_no * 20000 + pos - pl.off)::integer as start_pos, pl.n_lex, pl.span
+    from piece_lex x
+    join phrase_lex pl on pl.lexeme = x.lexeme
+    join link l on l.video_id = x.video_id and l.topic_id = pl.topic_id
+    cross join lateral unnest(x.positions) as pos
 ),
 
--- a match: a start position where every lexeme of the phrase sits at its offset (no correlated probe: one group-by)
+-- a match: a start position where every lexeme of the phrase sits at its offset (no correlated probe: one group-by).
+-- A phrase lexeme implies a start position at most once, so counting rows counts lexemes.
 match as (
     select distinct video_id, topic_id, start_pos, (start_pos + max(span))::integer as end_pos
     from hit
-    group by video_id, topic_id, keyword, start_pos
-    having count(distinct idx) = max(n_lex)
+    group by video_id, topic_id, phrase_no, start_pos
+    having count(*) = max(n_lex)
 ),
 
 -- a mention nested inside a longer one of the same topic is the same mention: in start order (longest first on a tie),
