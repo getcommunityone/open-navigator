@@ -105,10 +105,12 @@ and living trusts from property records, so they name private persons (see AGENT
 
 `facets=org_type` returns `org_type_totals` (one real count per sub-type for the same
 query and place scope, ignoring the `org_type` narrowing itself) and `organizations_total`
-(the exact total for the selected sub-types). `type_totals.organizations`, which drives
-the pager, is that exact total in browse mode (no `q`). With a text query it is clamped to
-`ORG_CANDIDATE_CAP` (2,000), the most rows the capped candidate scan can return, so every
-page the pager offers is reachable.
+(the exact total for the selected sub-types). The count reads `org_type` from
+`mdm_organization` and looks up `foundation_code` and `ntee_code` by `master_org_id`,
+so a state facet does not join every nonprofit row (#2148). `type_totals.organizations`,
+which drives the pager, is that exact total in browse mode (no `q`). With a text query
+it is clamped to `ORG_CANDIDATE_CAP` (2,000), the most rows the capped candidate scan can
+return, so every page the pager offers is reachable.
 
 The facet runs only when `organizations` survives the topic, cause and question narrowing,
 and never for an `ein` lookup. It is cached for an hour and time-boxed
