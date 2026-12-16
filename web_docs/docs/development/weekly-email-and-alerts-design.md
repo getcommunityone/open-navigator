@@ -12,6 +12,9 @@ Issues: [#3576](https://github.com/getcommunityone/open-navigator/issues/3576) (
 project 2 of the [Weekly edition](weekly-edition-design.md) design; it builds on [Follows](follows-and-subscriptions.md)
 (#3569) and the Azure email service in [Azure services for launch](azure-services.md) (#3570).
 
+The sender moves from Azure to Resend in early 2027, and text alerts follow: [Text and email
+providers](text-and-email-providers-decision.md).
+
 Status: approved (owner delegated review, 2026-12-14). Built: #3576 (sending and unsubscribe), #3577 (the weekly
 place paper email; see "As built (#3577)") and #3578 (topic alerts; see "As built (#3578)"). No real email has gone
 out: the owner steps below come first.
@@ -286,6 +289,31 @@ Both run on GitHub Actions (free), never on paid compute.
 - **`POST /api/alerts/proximity`** is left as it is (Decision 7); its module now says why.
 - **Owner steps added by this build:** none beyond the ones above for the weekly email. Approve the daily schedule
   for `topic-alerts.yml` when the Monday one is approved.
+
+## Texts (#3783, in progress)
+
+Readers will be able to get a text when something they follow is coming up. The owner chose Twilio, starting after the
+January 1, 2027 launch ([Text and email providers](text-and-email-providers-decision.md)). The full contract (tables
+`user_phone` and `text_send`, the `/api/me/phone` routes, the incoming webhook and the
+`python -m core_lib.notify.text_alerts` job) is in #3783. Built so far:
+
+- **Sending module** `packages/core-lib/src/core_lib/sms/` (the contract named `core_lib/text/`, but `core_lib.text`
+  is already the text-helpers module, so the package is `core_lib.sms`; decision 2026-12-15): `send(OutgoingText(to, body)) -> SendResult`, with
+  transports `console` (the default: logs the segment count and length only, sends nothing), `fake` (in memory, for
+  tests) and `twilio` (the Messages API with an API key, through the Messaging Service). `OutgoingText` refuses a
+  number that isn't E.164, an empty body, a body without the word STOP, or a body longer than 3 SMS segments.
+  `SendResult` carries the segment count, so `text_send.segments` can be stored. A failed delivery is a result with
+  the exception's class name only.
+- **Incoming signature check** `core_lib.sms.is_valid_signature(auth_token, url, params, signature)`: Twilio's
+  HMAC-SHA1 over the URL and the sorted POST parameters. It is False when the token or the header is missing, so the
+  incoming route can refuse an unsigned request.
+- **Settings** (in `.env.example`): `TEXT_TRANSPORT`, `TWILIO_ACCOUNT_SID`, `TWILIO_API_KEY_SID`,
+  `TWILIO_API_KEY_SECRET`, `TWILIO_AUTH_TOKEN` (checks incoming signatures only), `TWILIO_MESSAGING_SERVICE_SID`,
+  `TEXT_MONTHLY_LIMIT` (unset means the job sends nothing).
+- **Tests:** `packages/core-lib/tests/test_sms.py`. No test reaches Twilio; logs hold no number or body.
+
+Not built yet: the two tables, the phone routes and confirm code, the incoming STOP/HELP webhook, the daily job with
+its 9:00 to 20:00 window and monthly limit, and the Settings → Following switch.
 
 ## Tests
 

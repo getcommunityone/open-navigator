@@ -1,3 +1,4 @@
+import ChartFrame from '../chart/ChartFrame'
 import { useMemo, useRef, useState } from 'react'
 import { CENSUS_REGION_LABEL, type CensusRegionId } from '../../utils/censusRegions'
 import { niceScale } from '../../utils/matrixMapMath'
@@ -186,119 +187,123 @@ function ColumnChart({
   const hot = sv.hot
   return (
     <div ref={host}>
-      <LegendChips
-        label="Regions"
-        items={REGIONS.map((id, i) => ({ key: id, label: CENSUS_REGION_LABEL[id], color: ctx.theme.series[i]! }))}
-        off={sv.off}
-        onToggle={sv.toggle}
-        onHot={sv.setHot}
-      />
-      <p className="folio-chart-title">
-        {ctx.metricLabel} by Census region, {mode === 'abs' ? 'absolute' : 'share of total'}
-      </p>
-      <svg viewBox={`0 0 ${w} ${h}`} width={w} height={h} role="group" aria-label={`${ctx.metricLabel} stacked by Census region`} style={{ display: 'block', overflow: 'visible' }} onPointerLeave={() => { tt.hide(); setCross(null) }}>
-        {sc.ticks.map((t) => (
-          <g key={t}>
-            <line x1={padL} x2={w - padR} y1={yOf(t)} y2={yOf(t)} stroke={t === 0 ? 'var(--ink)' : 'var(--rule)'} strokeWidth={t === 0 ? 1.5 : 1} />
-            <text x={padL - 8} y={yOf(t) + 4} textAnchor="end" className="folio-svg-micro">
-              {mode === 'share' ? `${t}%` : ctx.fmt(slug, t)}
-            </text>
-          </g>
-        ))}
-        {cols.map((c, idx) => {
-          const cx = padL + slot * idx + slot / 2
-          const x0 = cx - barW / 2
-          let acc = 0
-          const delay = ctx.reduced ? 0 : idx * 45
-          const total = c.sum
-          return (
-            <g key={c.d.vintage}>
-              <g
-                style={{
-                  transformOrigin: `${cx}px ${padT + plotH}px`,
-                  transform: `scaleY(${revealed ? 1 : 0})`,
-                  transition: 'transform var(--d-3) var(--ease-out)',
-                  transitionDelay: `${delay}ms`,
-                }}
-              >
-                {REGIONS.map((id, ri) => {
-                  const on = shown.includes(id)
-                  const val = on ? c.draw[id] ?? null : null
-                  const y1 = yOf(acc + (val ?? 0))
-                  const y0 = yOf(acc)
-                  if (val != null) acc += val
-                  const hh = val != null ? Math.max(0, y0 - y1) : 0
-                  return (
-                    <rect
-                      key={id}
-                      x={x0}
-                      width={barW}
-                      fill={ctx.theme.series[ri]}
-                      stroke="var(--paper)"
-                      strokeWidth={val != null ? 1 : 0}
-                      style={{
-                        y: val != null ? y1 : y0,
-                        height: hh,
-                        opacity: hot && hot !== id ? 0.25 : 1,
-                        transition: 'y var(--d-3) var(--ease-out), height var(--d-3) var(--ease-out), opacity var(--d-2) var(--ease-std)',
-                      }}
-                    />
-                  )
-                })}
-              </g>
-              <text
-                x={cx}
-                y={(total != null ? yOf(mode === 'share' ? 100 : total) : padT + plotH) - 7}
-                textAnchor="middle"
-                className="folio-svg-label"
-                style={{ fontSize: compact ? 10 : 12, opacity: revealed ? 1 : 0, transition: 'opacity var(--d-2) var(--ease-out), y var(--d-3) var(--ease-out)', transitionDelay: `${delay + 300}ms` }}
-              >
-                {total == null ? '—' : mode === 'share' ? '100%' : ctx.fmt(slug, total)}
+      <ChartFrame
+        title={`${ctx.metricLabel} by Census region (${mode === 'abs' ? 'absolute' : 'share of total'})`}
+        legendFirst
+        legend={<>
+          <LegendChips
+            label="Regions"
+            items={REGIONS.map((id, i) => ({ key: id, label: CENSUS_REGION_LABEL[id], color: ctx.theme.series[i]! }))}
+            off={sv.off}
+            onToggle={sv.toggle}
+            onHot={sv.setHot}
+          />
+        </>}
+      >
+        <svg viewBox={`0 0 ${w} ${h}`} width={w} height={h} role="group" aria-label={`${ctx.metricLabel} stacked by Census region`} style={{ display: 'block', overflow: 'visible' }} onPointerLeave={() => { tt.hide(); setCross(null) }}>
+          {sc.ticks.map((t) => (
+            <g key={t}>
+              <line x1={padL} x2={w - padR} y1={yOf(t)} y2={yOf(t)} stroke={t === 0 ? 'var(--ink)' : 'var(--rule)'} strokeWidth={t === 0 ? 1.5 : 1} />
+              <text x={padL - 8} y={yOf(t) + 4} textAnchor="end" className="folio-svg-micro">
+                {mode === 'share' ? `${t}%` : ctx.fmt(slug, t)}
               </text>
-              <text x={cx} y={padT + plotH + 18} textAnchor="middle" className="folio-svg-micro" style={compact ? { fontSize: 10 } : undefined}>
-                {compact ? `’${c.d.vintage.slice(2)}` : c.d.vintage}
-              </text>
-              {!have.has(c.d.vintage) && (
-                <text x={cx} y={padT + plotH + 32} textAnchor="middle" className="folio-svg-micro">
-                  no file
-                </text>
-              )}
             </g>
-          )
-        })}
-        {cross != null && <line x1={cross} x2={cross} y1={padT} y2={padT + plotH} stroke="var(--ink)" strokeDasharray="3 3" style={{ pointerEvents: 'none' }} />}
-        {cols.map((c, idx) => {
-          const cx = padL + slot * idx + slot / 2
-          const lines = shown.map((id) => `${CENSUS_REGION_LABEL[id]}: ${mode === 'abs' ? ctx.fmt(slug, c.d.byRegion[id] ?? null) : fmtShare(c.draw[id] ?? null)}${c.d.byRegion[id] != null ? ` (${c.d.counts[id]} states)` : ''}`)
-          const info = { cat: `${ctx.metricLabel} · ${c.d.vintage}`, val: c.sum == null ? '—' : ctx.fmt(slug, c.sum), sub: lines.join(' | ') }
-          return (
-            <rect
-              key={c.d.vintage}
-              ref={(n) => {
-                refs.current[idx] = n
-              }}
-              x={padL + slot * idx}
-              y={padT}
-              width={slot}
-              height={plotH}
-              fill="transparent"
-              tabIndex={0}
-              role="img"
-              aria-label={`${c.d.vintage}: total ${c.sum == null ? 'no data' : ctx.fmt(slug, c.sum)}. ${lines.join('; ')}`}
-              onPointerEnter={(e) => { setCross(cx); tt.show(info, e) }}
-              onPointerMove={(e) => tt.show(info, e)}
-              onPointerLeave={() => { setCross(null); tt.hide() }}
-              onFocus={(e) => { setCross(cx); tt.show(info, e.currentTarget) }}
-              onBlur={() => { setCross(null); tt.hide() }}
-              onKeyDown={(e) => {
-                const n = refs.current.length
-                if (e.key === 'ArrowRight') { e.preventDefault(); refs.current[(idx + 1) % n]?.focus() }
-                else if (e.key === 'ArrowLeft') { e.preventDefault(); refs.current[(idx - 1 + n) % n]?.focus() }
-              }}
-            />
-          )
-        })}
-      </svg>
+          ))}
+          {cols.map((c, idx) => {
+            const cx = padL + slot * idx + slot / 2
+            const x0 = cx - barW / 2
+            let acc = 0
+            const delay = ctx.reduced ? 0 : idx * 45
+            const total = c.sum
+            return (
+              <g key={c.d.vintage}>
+                <g
+                  style={{
+                    transformOrigin: `${cx}px ${padT + plotH}px`,
+                    transform: `scaleY(${revealed ? 1 : 0})`,
+                    transition: 'transform var(--d-3) var(--ease-out)',
+                    transitionDelay: `${delay}ms`,
+                  }}
+                >
+                  {REGIONS.map((id, ri) => {
+                    const on = shown.includes(id)
+                    const val = on ? c.draw[id] ?? null : null
+                    const y1 = yOf(acc + (val ?? 0))
+                    const y0 = yOf(acc)
+                    if (val != null) acc += val
+                    const hh = val != null ? Math.max(0, y0 - y1) : 0
+                    return (
+                      <rect
+                        key={id}
+                        x={x0}
+                        width={barW}
+                        fill={ctx.theme.series[ri]}
+                        stroke="var(--paper)"
+                        strokeWidth={val != null ? 1 : 0}
+                        style={{
+                          y: val != null ? y1 : y0,
+                          height: hh,
+                          opacity: hot && hot !== id ? 0.25 : 1,
+                          transition: 'y var(--d-3) var(--ease-out), height var(--d-3) var(--ease-out), opacity var(--d-2) var(--ease-std)',
+                        }}
+                      />
+                    )
+                  })}
+                </g>
+                <text
+                  x={cx}
+                  y={(total != null ? yOf(mode === 'share' ? 100 : total) : padT + plotH) - 7}
+                  textAnchor="middle"
+                  className="folio-svg-label"
+                  style={{ fontSize: compact ? 10 : 12, opacity: revealed ? 1 : 0, transition: 'opacity var(--d-2) var(--ease-out), y var(--d-3) var(--ease-out)', transitionDelay: `${delay + 300}ms` }}
+                >
+                  {total == null ? '—' : mode === 'share' ? '100%' : ctx.fmt(slug, total)}
+                </text>
+                <text x={cx} y={padT + plotH + 18} textAnchor="middle" className="folio-svg-micro" style={compact ? { fontSize: 10 } : undefined}>
+                  {compact ? `’${c.d.vintage.slice(2)}` : c.d.vintage}
+                </text>
+                {!have.has(c.d.vintage) && (
+                  <text x={cx} y={padT + plotH + 32} textAnchor="middle" className="folio-svg-micro">
+                    no file
+                  </text>
+                )}
+              </g>
+            )
+          })}
+          {cross != null && <line x1={cross} x2={cross} y1={padT} y2={padT + plotH} stroke="var(--ink)" strokeDasharray="3 3" style={{ pointerEvents: 'none' }} />}
+          {cols.map((c, idx) => {
+            const cx = padL + slot * idx + slot / 2
+            const lines = shown.map((id) => `${CENSUS_REGION_LABEL[id]}: ${mode === 'abs' ? ctx.fmt(slug, c.d.byRegion[id] ?? null) : fmtShare(c.draw[id] ?? null)}${c.d.byRegion[id] != null ? ` (${c.d.counts[id]} states)` : ''}`)
+            const info = { cat: `${ctx.metricLabel} · ${c.d.vintage}`, val: c.sum == null ? '—' : ctx.fmt(slug, c.sum), sub: lines.join(' | ') }
+            return (
+              <rect
+                key={c.d.vintage}
+                ref={(n) => {
+                  refs.current[idx] = n
+                }}
+                x={padL + slot * idx}
+                y={padT}
+                width={slot}
+                height={plotH}
+                fill="transparent"
+                tabIndex={0}
+                role="img"
+                aria-label={`${c.d.vintage}: total ${c.sum == null ? 'no data' : ctx.fmt(slug, c.sum)}. ${lines.join('; ')}`}
+                onPointerEnter={(e) => { setCross(cx); tt.show(info, e) }}
+                onPointerMove={(e) => tt.show(info, e)}
+                onPointerLeave={() => { setCross(null); tt.hide() }}
+                onFocus={(e) => { setCross(cx); tt.show(info, e.currentTarget) }}
+                onBlur={() => { setCross(null); tt.hide() }}
+                onKeyDown={(e) => {
+                  const n = refs.current.length
+                  if (e.key === 'ArrowRight') { e.preventDefault(); refs.current[(idx + 1) % n]?.focus() }
+                  else if (e.key === 'ArrowLeft') { e.preventDefault(); refs.current[(idx - 1 + n) % n]?.focus() }
+                }}
+              />
+            )
+          })}
+        </svg>
+      </ChartFrame>
       <Tooltip tip={tt.tip} />
     </div>
   )

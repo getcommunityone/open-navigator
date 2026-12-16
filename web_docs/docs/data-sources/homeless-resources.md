@@ -120,6 +120,63 @@ or to ask at the main entrance or information desk when there is none.
 
 Hospitals aren't in this table yet. A building's own floor maps are a follow-up (#2581).
 
+## Faith-based providers (#2319, #3712)
+
+Churches and other faith-based organizations run many shelters, food pantries, clinics and recovery programs. They are
+listed like any other provider, and the site and the `find_help` MCP tool show a neutral label next to the name:
+"Faith-based (Catholic Charities)", or just "Faith-based" when no network is named. Nothing is ranked, coloured or
+filtered by it, and we make no claim about who a provider serves unless its source says so.
+
+Three columns on `homeless_resource` carry it:
+
+| Column | Meaning |
+|---|---|
+| `is_faith_based` | `true` when any of the three bases below matches the organization; `null` when unknown. Never `false`: an unmatched listing tells us nothing. |
+| `faith_affiliation` | The named network the name matched (Catholic Charities, The Salvation Army, Society of St. Vincent de Paul, Jewish Family Services ...); `null` when none is named. Preserved even when a stronger basis sets `faith_basis`. |
+| `faith_basis` | How we know, in precedence order: `source_category`, `irs_church_or_religious`, or `name_match` (`owner_reviewed` is reserved for a reviewed list). Null when `is_faith_based` is null. |
+
+### Precedence order
+
+When more than one signal matches an organization, macro `faith_based_flag` records the strongest basis in this order:
+
+1. **`source_category`** — the source directory's own category or taxonomy (`listing_type` for HomelessShelterDirectory,
+   `location_setting` for HRSA, `taxonomy_term_ids` for HSDS/Feed America) names a faith-based or religious category
+   (faith-based, church, religious, ministry, synagogue, mosque/masjid). None of the five currently loaded directories
+   populate a faith-specific category yet (0 rows on 15 Dec 2026), so this activates automatically as soon as an HSDS or
+   211 feed includes one.
+2. **`irs_church_or_religious`** — the organization matches a record in the IRS Exempt Organizations Business Master
+   File (`bronze_organizations_nonprofits_irs`) with foundation code `10` (church) or NTEE major group `X`
+   (religion-related). To avoid cross-city collisions on generic names, a match requires the same `state_code`, the same
+   trimmed case-insensitive organization name, and either the same city or the same 5-digit ZIP code. On 15 Dec 2026,
+   this matched 3,211 listings (722 of which had no name-rule match).
+3. **`name_match`** — a rule from the seed `faith_based_org_rule` matches the organization's cleaned name (26,800
+   additional listings on 15 Dec 2026):
+   - **network**: a named network, which sets `faith_affiliation` (`\mcatholic charities\M`).
+   - **word**: an unambiguous word (church, parish, ministries, synagogue, mosque or masjid, Catholic, diocese,
+     gospel), with no affiliation.
+   - **exclude**: cut out of the name before matching, to drop false positives: a street ("Church St", "Church Road"),
+     a place ("Falls Church", "Churchill County"), and "parish" in Louisiana, where a parish is a county.
+
+Ambiguous words such as "mission", "temple", "grace" or "faith" are not name rules: "Mission St" and "Mission Viejo"
+are places, so a name like that stays `null` unless backed by a source category or an IRS church/religious record. The
+dbt test `tests/assert_faith_based_org_rule_cases.sql` checks all three bases, precedence order, known positives and
+known false positives; add a case there with every new rule.
+
+This flags organizations, which are public. It never infers or tags any person's religion (AGENTS.md, "Privacy and
+data ethics").
+
+## Health centers near a ZIP code (#2375)
+
+`GET /api/health-centers/nearby?zip=&limit=&radius_miles=` (`api/routes/health_centers_nearby.py`) returns the nearest
+listings tagged `health_care`, nearest first, in the same shape as `/api/homeless-resources` with `distance_miles`
+(defaults: 10 results within 25 miles). The search point is the ZIP's centroid from `public.zip_centroid` (one row per
+Census ZCTA, PK `zip`, from the Census gazetteer, public domain). A ZIP is an area, not the reader's location, and it is
+used for that query only: it is not stored, logged or put on a trace span.
+
+- A ZIP the gazetteer doesn't list: no results and a note. We never search around a guessed point.
+- Until `zip_centroid` is published the route answers `available: false`. The `load_` loader for the gazetteer and the
+  dbt model come next on #2375, then the "Book a health appointment" action at the end of health stories.
+
 ## API
 
 `GET /api/homeless-resources` serves `public.homeless_resource` (#2289). It's the lookup the help agent (#2294)
@@ -133,7 +190,8 @@ uses. Give exactly one place:
 | `tag` | Narrows to a service: `shelter`, `food_pantry`, `women`, `pets_allowed`, `health_care`, `benefits_help` and the other `service_tags`. Repeat it to require several. |
 | `limit` | At most 200 (default 50) |
 
-Each item has `where_inside` (above). A served copy built before #2581 lacks the column; the API then returns it as null.
+Each item has `where_inside` (above), and `is_faith_based` and `faith_affiliation` (#2319, above). A served copy
+built before a column (#2581, #2319) lacks it; the API then returns it as null.
 
 Each item gives its `source`, `source_url` and the `attribution` to show with it.
 

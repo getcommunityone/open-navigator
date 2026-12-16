@@ -12,7 +12,7 @@ import { countyFillWithLocations } from './locationsLayer'
 import { fetchDataCenterSites } from '../../api/dataCenters'
 import { activeSiteCount } from '../../utils/homeSignals'
 import { HOME_CARD_QUERY } from '../../utils/homeWindow'
-import { dataCenterSitePointsQuery } from '../stance/sitePointsQuery'
+import { dataCenterSitePointsQuery, stateSitePointsQuery } from '../stance/sitePointsQuery'
 import { fetchTopicPlaces, type TopicCompare, type TopicDivergence, type TopicSurveyMap, type TopicNeutral, type TopicSide } from '../../api/topics'
 import { STATE_FIPS_TO_CODE } from '../../utils/stateFips'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
@@ -105,7 +105,7 @@ import type { PlaceCount } from '../stance/StoryCountyMap'
 import type { ShapeReads } from '../../hooks/useQuestionReads'
 import ReadsSummary from './ReadsSummary'
 import HowCalculated from '../stance/HowCalculated'
-import { readsAreaLine, readsBasis, readsCountyReadings, readsMeasure, readsDrawnKey, readsHeadline, readsPassages, sidesKpi, spokePassages, spokeWithin, spokeQuotes, withQuestion, withSpokeControl } from './questionReads'
+import { readsAreaLine, readsAreaReading, readsBasis, readsCountyReadings, readsMeasure, readsDrawnKey, readsHeadline, readsPassages, sidesKpi, spokePassages, spokeWithin, spokeQuotes, withQuestion, withSpokeControl } from './questionReads'
 import { LAYER_BASE, layerPaint, spokePaint, voteEvidence, type VoteEvidence } from './compareLayers'
 import VoteCard from './VoteCard'
 import { meetingPopupLinks } from './meetingPopupLinks'
@@ -298,8 +298,9 @@ export default function HomeShapeMap(p: Props) {
     retry: 1,
   })
   // #2784: the same query, and cached shape, as the national squares map, so a drill from the squares finds its sites.
+  // #3408: a drilled state asks for its own sites only; the national cache, when present, fills it with no fetch.
   const sitePoints = useQuery({
-    ...dataCenterSitePointsQuery(),
+    ...(mapState ? stateSitePointsQuery(qc, mapState) : dataCenterSitePointsQuery()),
     enabled: Boolean(p.siteLayer),
     select: (d) => drawableSites(d.items),
   })
@@ -723,7 +724,7 @@ export default function HomeShapeMap(p: Props) {
   // #3566: a Divided county's popup (the public took both sides) says why people were against and for.
   const popupArea = popupMeeting && p.reads && readsLayer === 'public' && readsComparable && !spoke && cardCounty ? readsArea.get(cardCounty) : undefined
   const popupReasons =
-    popupArea && readingDivided({ for: popupArea.public_for ?? 0, against: popupArea.public_against ?? 0, split: popupArea.public_both ?? 0 })
+    popupArea && readingDivided(readsAreaReading(popupArea))
       ? sideReasonsView({ data: popupArea, comparable: true, forColor: readingColor('for', false, restrict), againstColor: readingColor('against', false, restrict), sideWords: p.reads?.sideWords, speakersFor: popupArea.public_speakers_for, speakersAgainst: popupArea.public_speakers_against, problem: readsData?.problem_statement, question: readsData?.question_label })
       : null
   const quotePill = (pillFeat || sheetOn) && cardCounty ? (

@@ -244,6 +244,24 @@ runs = fetch_batch_plan_jurisdictions(
 if not runs:
     sys.exit(f"No jurisdictions with YouTube bronze for states: {', '.join(states)}")
 
+# #2749: leave out places with no channel from any catalog source (scraped row, verified, registry or stored
+# videos), and say how many, so the run doesn't spend a catalog call on them.
+from contextlib import closing
+
+import psycopg2
+from psycopg2.extras import RealDictCursor
+from scrapers.youtube.catalog_channels import places_with_any_channel
+
+with closing(psycopg2.connect(url)) as conn, conn.cursor(cursor_factory=RealDictCursor) as cur:
+    with_channel = places_with_any_channel(cur, [j.jurisdiction_id for j in runs])
+no_channel = [j for j in runs if j.jurisdiction_id not in with_channel]
+print(
+    f"catalog: {len(runs) - len(no_channel)} place(s) with a channel; {len(no_channel)} with no channel from any "
+    "source, left out" + (f" (e.g. {', '.join(j.jurisdiction_id for j in no_channel[:5])})" if no_channel else ""),
+    file=sys.stderr,
+)
+runs = [j for j in runs if j.jurisdiction_id in with_channel]
+
 for j in runs:
     jtype = (j.jurisdiction_type or "").strip() or "unknown"
     print(f"{j.state_code}\t{j.jurisdiction_id}\t{j.jurisdiction_name}\t{jtype}")
@@ -477,6 +495,32 @@ analyze_one() {
   # The worker checks the stop too (#2369): a start that raced the stop must not make another paid call.
   if [[ -e "$ANALYZE_BILLING_STOP_FILE" ]]; then
     return 0
+  fi
+  # Spending budget (#3031): no paid call unless it fits the daily and monthly limits. LLM_DAILY_BUDGET_USD
+  # defaults to 0, so a launch with no budget set calls no paid model. A dry run makes no paid call and skips it.
+  if [[ -z "${DRY_RUN:-}" ]]; then
+    # Same fallback as the worker's default_flash_lite_model() (genai_text_client.py).
+    local budget_model="${GEMINI_FLASH_LITE_MODEL:-${GOVERNANCE_GENAI_MODEL:-gemini-2.5-flash-lite}}"
+    if [[ "$tier" == "light" && -n "${LIGHT_MODEL-claude-haiku-5-5}" ]]; then
+      budget_model="${LIGHT_MODEL-claude-haiku-5-5}"
+    fi
+    local budget_out="" budget_ec=0 budget_err=""
+    budget_err="$(mktemp)"
+    budget_out="$("$PYTHON" -m llm.usage.budget --model "$budget_model" 2>"$budget_err")" || budget_ec=$?
+    if (( budget_ec != 0 )); then
+      # Exit 3 = over budget; anything else (the check itself broke) also stops: no proof, no paid call.
+      local budget_reason="${budget_out%%$'\n'*}"
+      if (( budget_ec != 3 )); then
+        budget_reason="check failed: $(tail -n 1 "$budget_err" 2>/dev/null)"
+      fi
+      if ( set -o noclobber; : > "$ANALYZE_BILLING_STOP_FILE" ) 2>/dev/null; then
+        echo "STOP: budget: ${budget_reason} ($budget_model, exit $budget_ec); skipping the remaining jurisdictions" >&2
+        [[ -n "$budget_out" ]] && printf '%s\n' "$budget_out" | sed -n '2,$p' >&2
+      fi
+      rm -f "$budget_err"
+      return 0
+    fi
+    rm -f "$budget_err"
   fi
   local ec=0
   "$PYTHON" -m llm.gemini.meeting_transcript_policy "${ana_args[@]}" || ec=$?

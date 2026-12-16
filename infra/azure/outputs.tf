@@ -39,5 +39,9 @@ output "services" {
     email_azure_managed_from_domain          = module.services.email_azure_managed_from_domain
     email_custom_domain_verification_records = module.services.email_custom_domain_verification_records
     container_app_environment_id             = module.services.container_app_environment_id
+    email_sender_address                     = module.services.email_sender_address
+    email_smtp_client_id                     = module.services.email_smtp_client_id
+    email_smtp_username                      = module.services.email_smtp_username
+    dev_site_url                             = module.services.dev_site_url
   }
 }

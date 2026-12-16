@@ -13,6 +13,8 @@ import './UpcomingPanel.css'
 import { track } from '../../lib/analytics'
 import AddToPhone from '../actions/AddToPhone'
 import AddToAssistant from '../actions/AddToAssistant'
+import FreeMedicinePanel from './FreeMedicinePanel'
+import { HEALTH_SLUG } from './mapLayer'
 
 interface Props {
   topic: string
@@ -151,6 +153,9 @@ export default function NextStepsPanel({ topic, stateCode, city, scopeLabel, sub
           <Link to={`${screenHref('nonprofits')}`}>All {(nonprofitsQ.data?.total ?? 0).toLocaleString('en-US')} nonprofits →</Link>
         </p>
       )}
+
+      {/* #2945: the Access to health care story adds the drug-company programs that give medicine free. */}
+      {topic === HEALTH_SLUG && <FreeMedicinePanel stateCode={stateCode} />}
 
       <p className="la-sub">Your town</p>
       <button type="button" className="lm-chip" onClick={() => window.dispatchEvent(new Event(OPEN_FIND_TOWN_EVENT))}>

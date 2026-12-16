@@ -19,7 +19,7 @@ and pastes it back. Our server only reads the pasted text (the same rule as the
 
 1. Open `/admin/news-refresh` (Admin, "News refresh" tab; admins only, like the website lookup). `?topic=&state=` picks
    the topic and state on load, for example `/admin/news-refresh?topic=data-centers&state=AL`.
-2. Pick one of the 7 active topics (`topic_activation.csv`) and a state. The search words default to the topic's name
+2. Pick one of the 8 active topics (`topic_activation.csv`) and a state. The search words default to the topic's name
    and the state's name ("data centers alabama"); edit them if you like. Click **Open Google News**.
 3. On the Google News results page, select all, copy, and paste into the box. Click **Preview**.
 4. The preview lists one row per story: publisher, headline and snippet, published date, and the place matched, with

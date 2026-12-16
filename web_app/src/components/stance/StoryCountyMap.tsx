@@ -47,7 +47,7 @@ import { MAP_CARD_EXCERPT_CHARS, resolveVideoId, startFromUrl } from './quoteCar
 import type { MapPassage } from './StoryDotMap'
 import { isTouchOnly, prefersStillMedia } from '../../utils/touchOnly'
 import { useFingerPress } from '../../hooks/useFingerPress'
-import { useMapKeyboard, westToEast } from '../../hooks/useMapKeyboard'
+import { pointerLeaveKeepsPlace, useMapKeyboard, westToEast } from '../../hooks/useMapKeyboard'
 import { useChartWidth } from './useChartWidth'
 import { pickInsight, type InsightInput } from '../../utils/chartInsight'
 import { drillThen, frameOfBounds } from '../../utils/heroZoom'
@@ -248,6 +248,8 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   }
   // With the card outside the map (#1307), leaving the map hides it after a moment, so the mouse can reach its link.
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // Latest `keyed` for the leave timer (#1177). The timer fires after this render, so it reads the ref, not a closure.
+  const keyboardKeyed = useRef(false)
   const keepCard = () => {
     if (hideTimer.current) clearTimeout(hideTimer.current)
     hideTimer.current = null
@@ -282,8 +284,12 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const leaveMap = () => {
     setOver(false)
     keepCard()
-    if (!slot) setHover(pinned.current)
-    else hideTimer.current = setTimeout(() => setHover(pinned.current), CARD_HOLD_MS)
+    const apply = () => {
+      if (pointerLeaveKeepsPlace(keyboardKeyed.current)) return
+      setHover(pinned.current)
+    }
+    if (!slot) apply()
+    else hideTimer.current = setTimeout(apply, CARD_HOLD_MS)
   }
   // Close a card kept open (its Close button, or Escape with focus inside it, #1768): not kept, not shown, and focus back on the
   // map. The map takes focus first, while a county is still shown, so its focus handler does not start on another county.
@@ -461,6 +467,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
       return `${/county|parish|borough|city/i.test(name) ? name : `${name} County`}: ${n ? plural(n) : 'no meetings found'}.`
     },
   })
+  keyboardKeyed.current = keyNav.keyed
 
   // Loading (#1328): the map's box and a quiet shimmer; a failure says so with Try again.
   if (isError) return <MapSkeleton fit aspect={aspect} stateCode={stateCode} error onRetry={() => void refetch()} />
@@ -613,6 +620,8 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
           url={passage.jump_url ?? passage.video_url}
           speakerName={passage.speaker_display_name ?? null}
           role={passage.speaker_role ?? null}
+          side={passage.speaker_stance ?? null}
+          stanceEvidence={passage.stance_evidence ?? null}
         >
           {passageEvidence && <p className="stance-note">{passageEvidence}</p>}
           {onDrill && hover && (

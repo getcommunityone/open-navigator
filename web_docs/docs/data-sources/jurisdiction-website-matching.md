@@ -50,9 +50,32 @@ A `.gov` registry row's city is where the registrant receives mail, not the gove
 
 A GSA row is attached to a place when the organization or the agency **is** that government (the names match, or the place name is the longer one). A governing-body role after the place name still counts: "Jefferson County Commission" is Jefferson County, so `jeffcowv.gov` stays even though the domain is an abbreviation. A mailing-city match, and a longer name that is a different body ("Des Moines Water Works"), is kept only when the domain itself contains a word of the place's name (at least four letters).
 
+## A neighbour's site on one place's row (#3656)
+
+Some sources store a neighbour's website on a place's own row. The New York Conference of Mayors directory row for the
+Village of Delevan, NY (`delevan_3620115`) gives `https://www.yorkshireny.org`, and Wikipedia's infobox for Delevan
+gives `https://www.yorkshireny.gov/`. Both are the Town of Yorkshire's site, so they are right for Yorkshire and wrong
+for Delevan.
+
+The domain denylist (`jurisdiction_website_domain_denylist`) can't fix this: it drops a hostname for every place. The
+pair denylist seed `jurisdiction_website_pair_denylist` lists one row per (jurisdiction, hostname) that is wrong for that
+place only, with the reason. `int_jurisdiction_websites` drops those rows from every source (league, Wikipedia, GSA,
+GEOID and the rest), matched on the domain or the host of the URL, so they can't come back on a rebuild. List the bare
+and `www.` hosts as separate rows.
+
+Delevan has no other website candidate, so it is served no website until a reviewed source gives the village's own
+site (add it to `jurisdiction_website_url_overrides`). After editing the seed, run
+`dbt seed --select jurisdiction_website_pair_denylist` and rebuild `int_jurisdiction_websites+`.
+
 ## Counting coverage
 
 `jurisdictions.is_government` is true when the Census `funcstat` is A (active), B or C (consolidated). Census-designated places and statistical county subdivisions have no government and no website. They are not counted as missing a website.
+
+For **school districts** (#3073), `int_jurisdictions` combines the Census unified school-district gazetteer (10,893 rows) with the remaining regular public school districts (elementary-only, secondary-only and regional districts, 2,735 rows) from `bronze_jurisdictions_school_districts_nces_directory`, giving 13,628 school districts with 7-digit NCES GEOIDs. `jurisdictions.is_government` classifies them against the Census of Governments 2022 (`stg_census__government_unit`):
+
+- **Independent school districts** (`sheet = 'school_district'`, elected board and taxing power): `is_government = true` (12,206 districts, up from 0; all 30 all-independent states plus name-matched and state-majority independent districts in the 16 mixed states).
+- **Dependent school systems** (`sheet = 'dependent_school_district'`, run by a county, city, township or state — all districts in AK, DC, HI, MD and NC plus dependent systems in mixed states) and fictitious TIGER areas (`funcstat = 'F'`): `is_government = false` (1,422 rows).
+- Post-secondary community college districts (371), special/vocational districts (161) and non-operating districts (64) in the Census independent list are not K-12 regular school districts in NCES and stay out of `jurisdictions` (tracked separately as special/post-secondary districts).
 
 Measured on 8 December 2026, in a dry run against the local warehouse:
 

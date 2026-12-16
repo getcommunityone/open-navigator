@@ -125,3 +125,30 @@ describe('the Compare layers in reads mode (#3195)', () => {
     expect(squares.layerPaint).toBeNull()
   })
 })
+
+describe('the drilled map never waits on the national read (#3408)', () => {
+  it("the shape takes the drilled state's own rows and loading; the squares keep the national ones", () => {
+    const national = [{ state_code: 'GA' }]
+    const drilled = [{ state_code: 'AL' }]
+    const reads = {
+      stance: national,
+      loading: true,
+      shapeStance: drilled,
+      shapeLoading: false,
+      positionReading: { notChecked: false, divergence: null, neutral: 'exclude', question: null, proposition: null, colourWords: null },
+      control: null,
+      shape: { data: null, subject: 'data centers', menu: null, layer: 'public' },
+      question: 'data-centers.p2-siting',
+      sides: () => null,
+      layer: 'public',
+      paint: null,
+      survey: null,
+      surveyControl: null,
+    } as unknown as NonNullable<TopicMapInput['reads']>
+    const { squares, shape } = buildTopicMapProps(base({ slug: 'data-centers', mapState: 'AL', reads }))
+    expect(shape.stance).toBe(drilled)
+    expect(shape.stanceLoading).toBe(false)
+    expect(squares.stance).toBe(national)
+    expect(squares.stanceLoading).toBe(true)
+  })
+})

@@ -51,7 +51,7 @@ Bodies follow Open Publica where there is no competing standard: a meeting's bod
 | `search_documents` | Agenda and minutes text, with excerpt and `document_url` | `/api/search?types=meeting_documents` |
 | `read_document_pages` | A page range of an agenda/minutes PDF as markdown, `## Page N` per page | `/api/document/proxy` |
 | `find_help` | Places that help with one need (shelter, food, health care, women, pets, benefits), with 211/988 | `/api/homeless-resources` |
-| `local_issue` | What a place said, decided and scheduled on one active topic; local groups; officials | `/api/topics/...`, `/api/officials/contacts` |
+| `local_issue` | What a place said, decided and scheduled on one active topic; local groups; officials; for data centers, the sites in or near it | `/api/topics/...`, `/api/officials/contacts`, `/api/data-centers/site-points` |
 | `get_service` | Official portal, steps, documents and fees for 311 or boat registration | `/api/public-services` |
 | `get_directions` | Google Maps directions link to a place (name and address, or coordinates) | none (built locally) |
 | `contact_script` | Standard call, text or email script to an official on a topic, with follow-up links | `local_issue`'s sources |
@@ -66,12 +66,20 @@ The help tools follow the [help agent design](help-agent-design.md). They never 
   source, source link and date. Every answer adds 211; `mental_health` and `addiction` put 988 first and, like
   `dental` and `jobs`, have no local listings yet (`available: false`). A point sorts by distance within 25 miles
   and is used for that call only. Domestic violence shelters come back with phone and city only.
-- **`local_issue(place, topic, limit?)`:** `topic` is one of the active topics in
+- **`local_issue(place, topic, limit?, latitude?, longitude?)`:** `topic` is one of the active topics in
   `dbt_project/seeds/topic_activation.csv`. Sections `said` (meetings, with the matched passage and a timed video
   link), `decided` (on-topic decisions only), `next` (upcoming meetings and hearings, with the agenda link),
   `groups` and `who_decides` (officials at official contact only). Each has `available`, `total` and `items`; a
   failing section says so and the others still answer. Speakers' names are left out. To comment, the answer points
   to the next agenda.
+  - For `data-centers` it adds `sites` (#2523), from `/api/data-centers/site-points` for the place's state. Each item
+    has `name`, `operator`, `status`, city, county, address, `directions_url` (to the site's coordinates), `source`,
+    `license`, `source_url` and `credit` (for example "Epoch AI, CC BY 4.0"; the sources are in
+    [citations](../data-sources/citations.md), "Facility inventories").
+  - Without coordinates it lists the sites whose city (or county, for a county) is the place, by name. With
+    `latitude` and `longitude` it lists the sites within 50 miles nearest-first, with `distance_miles`. The point is
+    used for that call only: it isn't sent to the API, stored or returned.
+  - With no site in the place, the section says how many the state has and asks for a point.
 - **`get_service(place, service)`:** `service` is `311` or `boat_registration`. It returns the official portal, the
   steps and documents in the official page's words, the page's fee wording, the phone, `source_url` and
   `checked_date`, from `public_service_link` ([Public service links](../data-sources/public-services.md), #2357). A

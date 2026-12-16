@@ -48,6 +48,21 @@ it's billed, Epoch publishes about weekly, and channels are rediscovered occasio
 
 </details>
 
+## Where the YouTube catalog finds channels (#2749)
+
+The catalog keeps `bronze_event_youtube` fresh only for places it can find a channel for. Source code:
+`scrapers.youtube.catalog_channels`, read by `load_youtube_events_to_postgres --channel-source`.
+
+| Source | Channels |
+|---|---|
+| `counties-scraped`, `municipalities-scraped` (per place, the default of `youtube_run_priority_states_last_n.sh`) | The channel on the place's scraped row. When a single place has none there, the `auto` union below instead, so it finds what the run's pre-filter counted. A state-wide run of these sources has no fallback. |
+| `stored` | The channels on the place's own stored videos (`bronze_event_youtube.channel_id`, also under the legacy `municipality_<geoid>` and `c-<ST>-<geoid>` ids). Left out: channels the classifier gated (`bronze_youtube_channel_classification`, `is_junk` or not a government, the served feed's rule) and channels stored under more than one place. |
+| `auto` (`ROUND_ROBIN=0`) | The union of `intermediate.int_events_channels` (verified), `intermediate.int_events_channels_registry` (not flagged as junk) and the stored channels. Before #2749 it stopped at the first source that returned rows. |
+
+Before the per-place catalog starts, it drops places with no channel from any of these sources and prints how many.
+On 2026-12-09, 204 of the first 381 places were skipped because only the scraped table was read, and 189 of them had
+a channel on their stored videos.
+
 <details>
 <summary>Decisions and why</summary>
 

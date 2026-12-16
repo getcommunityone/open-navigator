@@ -12,7 +12,7 @@ Requires YouTube Data API v3 key (optional - falls back to scraping)
 import asyncio
 import re
 from typing import List, Dict, Optional, Any
-from datetime import datetime, timezone
+from datetime import UTC, datetime, timedelta, timezone
 from urllib.parse import quote_plus, urljoin, urlparse
 import httpx
 from bs4 import BeautifulSoup
@@ -27,7 +27,13 @@ from scrapers.discovery.browser_block import (
 import os
 
 from scrapers.discovery.channel_government_mismatch import title_names_other_government
-from scrapers.discovery.scrape_http import async_get_with_vpn_bypass, make_scrape_async_client
+from scrapers.discovery.dead_hosts import async_get_town_site, host_is_dead
+from scrapers.discovery.scrape_http import (
+    async_get_with_vpn_bypass,
+    is_search_engine_url,
+    retry_after_seconds,
+    make_scrape_async_client,
+)
 from scrapers.youtube.vpn_guard import VpnRequiredError, exit_if_vpn_off, require_vpn_for_url
 from core_lib.http import USER_AGENT as SHARED_USER_AGENT
 from scrapers.youtube.youtube_api_keys import (
@@ -38,6 +44,21 @@ from scrapers.youtube.youtube_api_keys import (
 )
 
 YOUTUBE_API_BASE = "https://www.googleapis.com/youtube/v3"
+YOUTUBE_OEMBED_URL = "https://www.youtube.com/oembed"
+# #772: a video id in an embed, watch or short link (anchors and iframes alike); ids are 11 characters.
+_VIDEO_ID_RE = re.compile(
+    r"(?:youtube(?:-nocookie)?\.com/(?:embed/|watch\?(?:[^\"'\s<>#]*?(?:&|&amp;|;))?v=)|youtu\.be/)"
+    r"([A-Za-z0-9_-]{11})(?![A-Za-z0-9_-])",
+    re.IGNORECASE,
+)
+_API_429_MAX_WAIT_SECONDS = 30.0
+
+
+def _is_search_per_day_limit(data: Any) -> bool:
+    """True for the answer that means today's ``search.list`` allowance is spent ("Search Queries per day")."""
+    if not isinstance(data, dict) or not isinstance(data.get("error"), dict):
+        return False
+    return "per day" in str(data["error"].get("message") or "").lower()
 
 
 def _response_block(response: Any) -> Optional[str]:
@@ -101,6 +122,10 @@ class YouTubeChannelDiscovery:
         self.key_pool = YouTubeKeyPool.from_env(preferred=youtube_api_key)
         self.api_key = youtube_api_key or (KEY_ENV if self.key_pool.has_keys else None)
         self.api_calls_skipped = 0
+        # Set once the API answers 429 or every key is out of quota: later searches are skipped for the run (#3689).
+        self.api_search_stopped = False
+        # #772: video ids embedded on the pages the last website scrape read (page order, no repeats)
+        self.last_embedded_video_ids: list[str] = []
         # Each dict: channel_url, checked_at (UTC ISO), discovery_method,
         # outcome in found | not_found | error | skipped_invalid_url,
         # http_status?, reason?, channel_title? when found.
@@ -183,7 +208,9 @@ class YouTubeChannelDiscovery:
         city_name: Optional[str],
         state_code: str,
         county_name: Optional[str] = None,
-        homepage_url: Optional[str] = None
+        homepage_url: Optional[str] = None,
+        *,
+        skip_website_scrape: bool = False,
     ) -> List[Dict]:
         """
         Discover ALL YouTube channels for a jurisdiction.
@@ -193,6 +220,8 @@ class YouTubeChannelDiscovery:
             state_code: State code (e.g., "AL")
             county_name: County name (e.g., "Tuscaloosa County")
             homepage_url: Government website to scrape
+            skip_website_scrape: Skip the town-site fetch when that check is already recorded (#3693).
+                The YouTube search still runs, and ``homepage_url`` is still used for it.
             
         Returns:
             List of channel dictionaries with statistics:
@@ -345,8 +374,8 @@ class YouTubeChannelDiscovery:
             # Rate limiting
             await asyncio.sleep(0.3)
         
-        # Strategy 2: Scrape homepage if provided
-        if homepage_url:
+        # Strategy 2: Scrape homepage if provided. A restart skips a site already checked (#3693).
+        if homepage_url and not skip_website_scrape:
             logger.info(f"Scraping {homepage_url} for YouTube links...")
             scraped_channels = await self._scrape_website_for_channels(homepage_url)
             
@@ -357,6 +386,17 @@ class YouTubeChannelDiscovery:
                     if channel_info:
                         discovered.append(channel_info)
                         logger.success(f"✓ Found: {url}")
+
+            if not scraped_channels:
+                # #772: the site links no channel, but it may embed the government's own videos
+                for channel_info in await self._channels_from_embeds(
+                    jurisdiction_name=j_display_name,
+                    jurisdiction_type=j_type_for_guard,
+                    state_code=state_code,
+                    tested_urls=tested_urls,
+                ):
+                    discovered.append(channel_info)
+                    logger.success("✓ Found via an embedded video: {}", channel_info.get("channel_url"))
         
         # Strategy 3: YouTube API search (if a key is configured; all-out is logged as skipped, #3563)
         if self.api_key and self.key_pool.has_keys:
@@ -607,6 +647,8 @@ class YouTubeChannelDiscovery:
                 "confidence": (
                     0.9
                     if discovery_method == "website_scrape"
+                    else 0.8  # a video the government's own site embeds (#772)
+                    if discovery_method == "website_embed"
                     else 0.1
                     if discovery_method == "pattern_match"
                     else 0.5
@@ -836,7 +878,7 @@ class YouTubeChannelDiscovery:
         **not** retried through the browser (issue #443): the caller moves on.
         """
         try:
-            response = await async_get_with_vpn_bypass(self.client, url)
+            response = await async_get_town_site(self.client, url)
             blk = _response_block(response)
             if blk:
                 logger.info(f"YouTube scrape: {url} is blocked ({blk}); skipping")
@@ -847,6 +889,8 @@ class YouTubeChannelDiscovery:
             raise  # never fall back to a browser on the home IP (#488)
         except Exception as exc:
             logger.debug(f"httpx fetch failed for {url}: {exc}")
+            if host_is_dead(url):
+                return None, "fetch_failed"  # DNS / connect failed: no browser probe either (#3689)
 
         html = await self._fetch_search_html_via_playwright(url)
         if html:
@@ -875,6 +919,13 @@ class YouTubeChannelDiscovery:
         """
         channels: list[str] = []
         seen: set[str] = set()
+        # #772: video ids embedded on the pages read, for when no page links a channel
+        self.last_embedded_video_ids = []
+
+        def add_embeds(html: str) -> None:
+            for vid in self._extract_youtube_video_ids_from_html(html):
+                if vid not in self.last_embedded_video_ids:
+                    self.last_embedded_video_ids.append(vid)
 
         def add_channels(items: list[str]) -> None:
             for item in items:
@@ -890,6 +941,7 @@ class YouTubeChannelDiscovery:
         home_status = "" if homepage_html else (home_err or "fetch_failed")
         if homepage_html:
             add_channels(self._extract_youtube_links_from_html(homepage_html, base_url=url))
+            add_embeds(homepage_html)
         elif is_blocked_reason(home_err):
             # The host refuses automated access: record it and move on (issue #443).
             return channels, home_status
@@ -914,6 +966,7 @@ class YouTubeChannelDiscovery:
                 if not page_html:
                     continue
                 add_channels(self._extract_youtube_links_from_html(page_html, base_url=follow_url))
+                add_embeds(page_html)
                 if channels:
                     logger.info(
                         "YouTube channel(s) from follow-up page {follow} (seed {seed})",
@@ -926,14 +979,19 @@ class YouTubeChannelDiscovery:
         blocked_search_urls: set[str] = set()
         http_attempts = 0
 
+        if not homepage_html:
+            # Never guess search URLs on a host whose homepage did not load (#3689).
+            return channels, home_status
+
+        guessed_tried = False
         for query in self._SITE_SEARCH_QUERIES:
-            discovered_urls = (
-                self._discover_site_search_urls(homepage_html, base_url=url, query=query)
-                if homepage_html
-                else []
-            )
-            guessed_urls = self._build_site_search_urls(url, query=query)
+            discovered_urls = self._discover_site_search_urls(homepage_html, base_url=url, query=query)
+            # Guessed URLs are tried at most once per site, for the first query only (#3689).
+            guessed_urls = [] if guessed_tried else self._build_site_search_urls(url, query=query)
+            guessed_tried = True
             for search_url in (*discovered_urls, *guessed_urls):
+                if self._is_search_engine_url(search_url):
+                    continue
                 if search_url in attempted_search_urls:
                     continue
                 if http_attempts >= search_http_max:
@@ -941,10 +999,11 @@ class YouTubeChannelDiscovery:
                 attempted_search_urls.append(search_url)
                 http_attempts += 1
                 try:
-                    search_resp = await async_get_with_vpn_bypass(self.client, search_url)
+                    search_resp = await async_get_town_site(self.client, search_url)
                     if _response_block(search_resp):
-                        # Never retried through the browser below (issue #443).
-                        blocked_search_urls.add(search_url)
+                        # A 403 or 429 means stop for this host: no more search URLs, no browser (#443, #3689).
+                        logger.info("YouTube scrape: {} is blocked; stopping site search on this host", search_url)
+                        return channels, home_status
                     elif search_resp.status_code == 200:
                         add_channels(
                             self._extract_youtube_links_from_html(
@@ -958,7 +1017,10 @@ class YouTubeChannelDiscovery:
             if http_attempts >= search_http_max:
                 break
 
-        renderable = [u for u in attempted_search_urls if u not in blocked_search_urls]
+        renderable = [
+            u for u in attempted_search_urls
+            if u not in blocked_search_urls and not self._is_search_engine_url(u)
+        ]
         for search_url in renderable[:search_pw_max]:
             html = await self._fetch_search_html_via_playwright(search_url)
             if not html:
@@ -968,6 +1030,11 @@ class YouTubeChannelDiscovery:
                 break
 
         return channels, home_status
+
+    @staticmethod
+    def _is_search_engine_url(url: str) -> bool:
+        """A search engine page (Google, Bing, ...) is never fetched (#3689)."""
+        return is_search_engine_url(url)
 
     def _build_site_search_urls(self, homepage_url: str, query: str) -> list[str]:
         parsed = urlparse(homepage_url)
@@ -1084,6 +1151,9 @@ class YouTubeChannelDiscovery:
         municipal sites (CivicPlus, Granicus) render search results via
         JavaScript so the link list is invisible without a browser.
         """
+        if self._is_search_engine_url(url):
+            logger.warning("Refusing to fetch a search engine page: {}", url)
+            return None
         require_vpn_for_url(url)  # a YouTube page only through the VPN (#488)
         try:
             from scrapers.discovery.meetings_playwright_fetch import (
@@ -1152,6 +1222,84 @@ class YouTubeChannelDiscovery:
 
         return channels
 
+    def _extract_youtube_video_ids_from_html(self, html: str) -> list[str]:
+        """Video ids in ``/embed/<id>``, ``watch?v=<id>``, ``youtu.be/<id>`` and ``youtube-nocookie.com/embed/<id>``
+        links, anchors and iframes alike, without repeats, in page order (#772)."""
+        out: list[str] = []
+        for m in _VIDEO_ID_RE.finditer(html or ""):
+            if m.group(1) not in out:
+                out.append(m.group(1))
+        return out
+
+    async def _channel_from_video_id(self, video_id: str) -> str | None:
+        """The channel that uploaded ``video_id``: YouTube oEmbed's ``author_url``, normalized; ``None`` when oEmbed
+        has no answer (a private, removed or non-embeddable video, or any refusal). Through the VPN guard (#488)."""
+        watch = f"https://www.youtube.com/watch?v={video_id}"
+        url = f"{YOUTUBE_OEMBED_URL}?url={quote_plus(watch)}&format=json"
+        require_vpn_for_url(url)
+        try:
+            response = await async_get_with_vpn_bypass(self.client, url)
+        except VpnRequiredError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - one video's lookup must not stop discovery
+            logger.debug("oEmbed failed for {}: {}", video_id, exc)
+            return None
+        if response.status_code != 200:
+            logger.debug("oEmbed HTTP {} for {}", response.status_code, video_id)
+            return None
+        try:
+            author_url = str((response.json() or {}).get("author_url") or "")
+        except ValueError:
+            return None
+        return self._normalize_youtube_channel_url(author_url)
+
+    async def _channels_from_embeds(
+        self,
+        *,
+        jurisdiction_name: str,
+        jurisdiction_type: str,
+        state_code: str,
+        tested_urls: set[str],
+    ) -> list[dict]:
+        """Channels of up to ``YOUTUBE_EMBED_RESOLVE_MAX`` (default 3, ``0`` off) videos the last scraped site embeds,
+        each with ``discovery_method`` ``website_embed`` (#772). A channel whose title names another government (a news
+        station's video on a county page) is left out (#514, #515)."""
+        limit = self._youtube_int_env("YOUTUBE_EMBED_RESOLVE_MAX", 3)
+        found: list[dict] = []
+        for vid in self.last_embedded_video_ids[:limit]:
+            url = await self._channel_from_video_id(vid)
+            if not url or url in tested_urls:
+                continue
+            tested_urls.add(url)
+            info = await self._check_channel_exists(url, "website_embed")
+            if not info:
+                continue
+            other_gov = title_names_other_government(
+                str(info.get("channel_title") or ""),
+                jurisdiction_name=jurisdiction_name,
+                jurisdiction_type=jurisdiction_type,
+                state_code=state_code,
+                channel_url=url,
+            )
+            if other_gov:
+                self._record_channel_probe(
+                    {
+                        "channel_url": url,
+                        "checked_at": datetime.now(timezone.utc).isoformat(),
+                        "discovery_method": "website_embed",
+                        "outcome": "rejected_other_government",
+                        "http_status": None,
+                        "reason": other_gov,
+                        "channel_id": info.get("channel_id"),
+                        "channel_title": str(info.get("channel_title") or "")[:500],
+                    }
+                )
+                logger.info("✗ Embedded video's channel names another government ({}): {}", other_gov, url)
+                continue
+            info["embedded_video_id"] = vid
+            found.append(info)
+        return found
+
     def _normalize_youtube_channel_url(self, url: str) -> Optional[str]:
         candidate = (url or "").strip()
         if not candidate:
@@ -1178,33 +1326,79 @@ class YouTubeChannelDiscovery:
         is out, the call is logged as SKIPPED and ``None`` is returned, never an empty result.
         """
         url = f"{YOUTUBE_API_BASE}/{endpoint}"
+        is_search = endpoint == "search"
+
+        def pick() -> str | None:
+            return self.key_pool.current_for_search() if is_search else self.key_pool.current()
+
+        if is_search and self.api_search_stopped:
+            if pick() is None:
+                self.api_calls_skipped += 1  # quiet skip: the one loud line was already logged
+                return None
+            self.api_search_stopped = False  # a key is back (midnight Pacific reset)
+            logger.info("YouTube API search resumes: a key can search again")
+        waited_on: set[str] = set()
         while True:
-            key = self.key_pool.current()
+            key = pick()
             if not key:
                 self.api_calls_skipped += 1
-                self.key_pool.note_skipped(what)
+                if is_search:
+                    if self.key_pool.current() is None:  # every key is out of quota altogether: the loud line
+                        self.key_pool.note_skipped(what)
+                    self._stop_api_search(f"every key is out of searches or quota ({what})")
+                else:
+                    self.key_pool.note_skipped(what)
                 return None
             response = await async_get_with_vpn_bypass(self.client, url, params={**params, "key": key})
             try:
                 data = response.json()
             except Exception:  # noqa: BLE001 - an HTML error page: report it, don't parse it
                 data = None
+            if is_search and getattr(response, "status_code", None) == 429 and not is_quota_error(data):
+                # search.list has its own allowance: it never sets the whole key aside (#3689).
+                if _is_search_per_day_limit(data):
+                    self.key_pool.mark_search_exhausted(key, reason="Search Queries per day")
+                    continue
+                name = self.key_pool.label(key)
+                wait = retry_after_seconds(response, 0)
+                if wait > _API_429_MAX_WAIT_SECONDS or name in waited_on:
+                    # Asked to wait longer than we will, or limited again after one wait: next key.
+                    until = datetime.now(UTC) + timedelta(seconds=max(wait, 60.0))
+                    self.key_pool.mark_search_exhausted(key, until=until, reason="rate limited")
+                    continue
+                waited_on.add(name)
+                await asyncio.sleep(wait)
+                continue
             if is_quota_error(data) or (data is None and is_quota_error(response)):
                 self.key_pool.mark_exhausted(key, f"{endpoint} for {what}")
                 continue
             if not isinstance(data, dict):
+                self.api_calls_skipped += 1  # a failed call is never "searched, found nothing"
                 logger.error(
                     "YouTube API {} for {} answered HTTP {} with no JSON",
                     endpoint, what, getattr(response, "status_code", "?"),
                 )
                 return None
             if data.get("error"):
+                self.api_calls_skipped += 1
                 logger.error(
                     "YouTube API {} failed on {} for {}: {}",
                     endpoint, self.key_pool.label(key), what, api_error_summary(data),
                 )
                 return None
             return data
+
+    def _stop_api_search(self, reason: str) -> None:
+        """Skip YouTube API searches until a key comes back; the warning is logged once per stop (#3689)."""
+        if self.api_search_stopped:
+            return
+        self.api_search_stopped = True
+        reset = self.key_pool.search_reset_time() or self.key_pool.reset_time()
+        logger.warning(
+            "YouTube API search stopped until {}: {}",
+            reset.isoformat(timespec="minutes") if reset else "a key is back",
+            reason,
+        )
 
     async def _channel_stats(self, channel_ids: List[str], what: str) -> Dict[str, Dict[str, Any]]:
         """``channels.list`` for up to 50 ids in one call (1 unit), keyed by channel id."""
@@ -1266,12 +1460,14 @@ class YouTubeChannelDiscovery:
                     "subscriber_count": int(stats.get("subscriberCount", 0) or 0),
                     "view_count": int(stats.get("viewCount", 0) or 0),
                     "discovery_method": "youtube_api",
-                    "confidence": 0.95
+                    "confidence": 0.95,
+                    "channel_description": (item.get("snippet") or {}).get("description") or "",
                 })
 
         except VpnRequiredError:
             raise
         except Exception as e:
+            self.api_calls_skipped += 1  # a failed search is not "searched, found nothing"
             logger.warning(f"YouTube API search failed: {e}")
 
         return channels
@@ -1332,10 +1528,12 @@ class YouTubeChannelDiscovery:
                     "confidence": 0.98 if domain_in_description else 0.85,
                     "domain_search_host": host,
                     "domain_in_description": domain_in_description,
+                    "channel_description": snippet.get("description") or "",
                 })
         except VpnRequiredError:
             raise
         except Exception as e:
+            self.api_calls_skipped += 1
             logger.warning(f"YouTube domain search failed for {host}: {e}")
 
         return channels

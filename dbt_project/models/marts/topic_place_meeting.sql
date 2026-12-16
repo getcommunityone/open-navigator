@@ -1,10 +1,11 @@
 /*
-    public.topic_place_meeting — a topic story's meetings per government (#1349), for the state county map
+    public.topic_place_meeting — a topic story's meetings per government (#1349, #3178), for the state county map
     (StoryCountyMap, the same map the Data Center Story draws from data_center_meeting_mention's by_place).
 
-    GRAIN: one row per (topic_id, jurisdiction_id): the distinct meetings in topic_transcript_link whose recording is
-    attached to that government (event_youtube_with_jurisdiction, one government per video), plus the AI reading of
-    those meetings (topic_meeting_lean, the same counts and thresholds as the state map's /state-map).
+    GRAIN: one row per (topic_id, jurisdiction_id): the distinct meetings from the same sources, dating,
+    excluded_no_item filter, meeting_source_map deduplication (#3218), and student_event_video exclusion (#2030)
+    as topic_meeting_year, attached to a government via event_youtube_with_jurisdiction (one government per meeting
+    key), plus the AI reading of those meetings (topic_meeting_lean, the same counts and thresholds as /state-map).
 
     PLACED: a meeting counts here only when its government
       * is in jurisdictions,
@@ -14,6 +15,8 @@
         county its point falls in, by point-in-polygon on the county shapes it already loads; jurisdictions has no
         city -> county link).
     Every other meeting is "unplaced": the API reports state total minus sum(meetings) and the map footnotes it.
+    Because every placed meeting is a subset of topic_meeting_year, sum(meetings) per (topic_id, state_code) is
+    always <= sum(topic_meeting_year.meetings) (enforced by assert_topic_place_meeting_within_topic_meeting_year).
 
     The lean counts are an AI reading (Jev) per meeting, never counted speakers, never tied to a person.
 
@@ -21,19 +24,83 @@
     FK : topic_id -> civicsearch_topic, jurisdiction_id -> jurisdictions
 */
 
-with link as (
-    select l.topic_id, l.video_id, l.state_code
-    from {{ ref('topic_transcript_link') }} as l
-    where l.state_code is not null
-      -- #2030: exclude student-event recordings on incremental/guarded rebuilds (never rebuild protected table from scratch).
+with dc_topic as (
+    select topic_id
+    from {{ ref('civicsearch_topic') }}
+    where query_id = 'data-centers'
+    limit 1
+),
+
+dc_meetings as (
+    select distinct on (m.video_id)
+        dc.topic_id::integer           as topic_id,
+        m.video_id,
+        nullif(trim(m.state_code), '') as state_code
+    from {{ ref('data_center_meeting_mention') }} as m
+    cross join dc_topic as dc
+    where m.meeting_date is not null
+      and m.meeting_date <= current_date
+      -- #2997: a meeting Jev read in full and found no data center item leaves the counts, as in topic_meeting_year.
       and not exists (
-          select 1 from {{ ref('student_event_video') }} as sv where sv.video_id = l.video_id
+          select 1 from {{ ref('data_center_meeting_lean') }} as l
+          where l.video_id = m.video_id and l.excluded_no_item
       )
-    {% if is_incremental() %}
-    -- Only topics with no rows yet (#1776): Traffic safety and 14 other topics were added after the table was last
-    -- built, so their maps had no counties or towns. Topics already placed keep their rows.
-      and l.topic_id not in (select distinct topic_id from {{ this }})
-    {% endif %}
+    order by m.video_id, m.meeting_date desc
+),
+
+doc as (
+    select distinct on (d.video_id)
+        d.video_id
+    from {{ ref('event_documents') }} as d
+    where d.document_type = 'transcript'
+      and d.video_id is not null
+      and d.content_tsv is not null
+      and d.event_date is not null
+      and d.event_date <= current_date
+    order by d.video_id, d.content_length desc nulls last
+),
+
+other_meetings as (
+    select
+        c.topic_id::integer            as topic_id,
+        k.video_id,
+        nullif(trim(k.state_code), '') as state_code
+    from {{ ref('int_transcript_keyword_topic') }} as k
+    join doc as d on d.video_id = k.video_id
+    join {{ ref('civicsearch_topic') }} as c on c.topic_id = k.topic_id::integer
+    where c.topic_id is distinct from (select topic_id from dc_topic)
+),
+
+all_meetings as (
+    select * from dc_meetings
+    union all
+    select * from other_meetings
+),
+
+-- One meeting, one count (#3218): deduplicate copies via meeting_source_map and exclude student events (#2030),
+-- matching topic_meeting_year exactly.
+link as (
+    select distinct on (m.topic_id, coalesce(k.meeting_key, m.video_id))
+        m.topic_id,
+        coalesce(k.meeting_key, m.video_id) as video_id,
+        case when km.source_id is not null then km.state_code else m.state_code end as state_code
+    from all_meetings as m
+    left join {{ ref('meeting_source_map') }} as k on k.source_id = m.video_id
+    left join {{ ref('meeting_source_map') }} as km on km.source_id = k.meeting_key and k.meeting_key <> m.video_id
+    -- #3697: two plain NOT EXISTS, not one with IN (a, b): the planner can hash these. With IN it guessed 1 row and the
+    -- build ran for over 9 hours.
+    where not exists (
+        select 1 from {{ ref('student_event_video') }} as sv where sv.video_id = m.video_id
+    )
+      and not exists (
+        select 1 from {{ ref('student_event_video') }} as sv
+        where sv.video_id = coalesce(k.meeting_key, m.video_id)
+    )
+    order by
+        m.topic_id,
+        coalesce(k.meeting_key, m.video_id),
+        (m.video_id = coalesce(k.meeting_key, m.video_id)) desc,
+        m.video_id
 ),
 
 video as (
@@ -57,7 +124,8 @@ placed as (
     from link as l
     join video as v on v.video_id = l.video_id
     join {{ ref('jurisdictions') }} as j on j.jurisdiction_id = v.jurisdiction_id
-    where j.state_code = l.state_code
+    where l.state_code is not null
+      and j.state_code = l.state_code
       and (
           (j.jurisdiction_type = 'county' and j.geoid is not null)
           or (j.latitude is not null and j.longitude is not null)

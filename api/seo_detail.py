@@ -170,6 +170,46 @@ def not_found_meta(path: str) -> RouteMeta:
     )
 
 
+def meeting_event_jsonld(row: Mapping[str, Any], url: str) -> dict[str, Any] | None:
+    """schema.org ``Event`` for a meeting page (#2217), built only from the warehouse row. A value the row lacks is left
+    out; with no meeting date there is no ``startDate``, which an Event needs, so no block at all. A student event
+    (``is_public_meeting`` false) gets none either. ``eventAttendanceMode`` is left out: no warehouse column says
+    whether a meeting was held in person, online or both, and a recording doesn't tell."""
+    start = as_date(row.get("meeting_date"))
+    if start is None or not row.get("is_public_meeting", True):
+        return None
+    body = clean(row.get("body_name"))
+    event: dict[str, Any] = {
+        "@context": "https://schema.org",
+        "@type": "Event",
+        "name": f"{body} meeting" if body else "Public meeting",
+        "startDate": start.isoformat(),
+        "url": url,
+    }
+    place = clean(row.get("jurisdiction_name")) or clean(row.get("city"))
+    code = (row.get("state_code") or "").strip().upper()
+    state = clean(row.get("state")) or STATE_NAMES.get(code, "")
+    if place or code or state:
+        address: dict[str, Any] = {"@type": "PostalAddress"}
+        if place:
+            address["addressLocality"] = place
+        if code or state:
+            address["addressRegion"] = code or state
+        address["addressCountry"] = "US"
+        event["location"] = {
+            "@type": "Place",
+            "name": place_label(row, full_state=True),
+            "address": address,
+        }
+    if body:
+        organizer: dict[str, Any] = {"@type": "GovernmentOrganization", "name": body}
+        body_id = row.get("governing_body_id")
+        if body_id:
+            organizer["url"] = f"{site_url()}{_id_path('bodies', body_id)}"
+        event["organizer"] = organizer
+    return event
+
+
 def meeting_meta(row: Mapping[str, Any]) -> RouteMeta:
     base = site_url()
     path = _id_path("meetings", row["event_meeting_id"])
@@ -225,6 +265,7 @@ def meeting_meta(row: Mapping[str, Any]) -> RouteMeta:
     robots = (
         "index, follow" if row.get("is_public_meeting", True) else "noindex, follow"
     )
+    event = meeting_event_jsonld(row, f"{base}{path}")
     return RouteMeta(
         title,
         description,
@@ -232,6 +273,7 @@ def meeting_meta(row: Mapping[str, Any]) -> RouteMeta:
         robots=robots,
         breadcrumbs=crumbs,
         body_html_extra=extra,
+        jsonld=[event] if event else [],
     )
 
 

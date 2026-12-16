@@ -115,9 +115,13 @@ keyed as (
     left join {{ ref('meeting_source_map') }} as km on km.source_id = k.meeting_key and k.meeting_key <> m.video_id
     -- #2030: keep student-event ceremonies out of precomputed topic counts (AGENTS.md, Minors and students), every
     -- copy of one included (#3218).
+    -- #3697: two plain NOT EXISTS, not one with IN (a, b): the planner can hash these, and IN left it guessing 1 row.
     where not exists (
+        select 1 from {{ ref('student_event_video') }} as sv where sv.video_id = m.video_id
+    )
+      and not exists (
         select 1 from {{ ref('student_event_video') }} as sv
-        where sv.video_id in (m.video_id, coalesce(k.meeting_key, m.video_id))
+        where sv.video_id = coalesce(k.meeting_key, m.video_id)
     )
 ),
 

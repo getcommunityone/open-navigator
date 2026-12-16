@@ -41,6 +41,13 @@ ROLE_CHARS_PER_LINE = 280
 SOURCE_NAME = "openpublica"
 MAX_TURN_SECONDS = 90
 MAX_TURN_CHARS = 1200
+#: #3413: a meeting whose OpenPublica text runs below this many words a minute (over the span of its segments) is read
+#: thin: the batch falls back to Gemini audio for it, or leaves it out without ``--allow-gemini``. PROVISIONAL: the
+#: issue sets the floor at about 85% of the rate measured on meetings read by both sources; until that measurement is
+#: in ``meeting-reading-tables.md`` this is a deliberately low floor that only catches clearly broken text.
+#: ``--min-openpublica-wpm`` overrides it; 0 turns the check off.
+MIN_WORDS_PER_MINUTE = 60.0
+THIN_TEXT_REASON = "openpublica_text_thin"
 
 
 @dataclass(frozen=True)
@@ -111,6 +118,50 @@ def merge_segments(segments: list[dict[str, Any]]) -> list[RawTurn]:
         else:
             turns.append(RawTurn(start, speaker, text))
     return turns
+
+
+def words_per_minute(segments: Any) -> float | None:
+    """#3413: words in a meeting's segments over the minutes they span (``words / (last end - first start) * 60``).
+
+    Every segment with text counts, labelled or not: the question is how much of the meeting the text holds. A
+    segment with no ``end`` ends at its ``start``. ``None`` when there is no text or no span to measure."""
+    if not isinstance(segments, list):
+        return None
+    words = 0
+    first: float | None = None
+    last: float | None = None
+    for s in segments:
+        if not isinstance(s, dict):
+            continue
+        text = _clean(s.get("text"))
+        if not text:
+            continue
+        try:
+            start = float(s.get("start") or 0)
+            end = float(s.get("end") if s.get("end") is not None else start)
+        except (TypeError, ValueError):
+            continue
+        words += len(text.split())
+        first = start if first is None else min(first, start)
+        last = max(end, start) if last is None else max(last, end, start)
+    if not words or first is None or last is None or last <= first:
+        return None
+    return words / (last - first) * 60
+
+
+def thin_text(segments: Any, min_wpm: float | None = MIN_WORDS_PER_MINUTE) -> dict[str, Any] | None:
+    """#3413: why this meeting's OpenPublica text is too thin to read, or ``None`` when it is full enough (or the check
+    is off: ``min_wpm`` of ``None`` or 0). Text whose rate can't be measured is thin: there is nothing to read."""
+    if not min_wpm:
+        return None
+    wpm = words_per_minute(segments)
+    if wpm is not None and wpm >= min_wpm:
+        return None
+    return {
+        "fallback_reason": THIN_TEXT_REASON,
+        "words_per_minute": None if wpm is None else round(wpm, 1),
+        "min_words_per_minute": min_wpm,
+    }
 
 
 def has_speakers(segments: Any) -> bool:
@@ -579,8 +630,12 @@ def run(
     database_url: str | None = None,
     budget_usd: float | None = None,
     use_model: bool = True,
+    min_wpm: float | None = MIN_WORDS_PER_MINUTE,
 ) -> list[dict[str, Any]]:
-    """Write a turn file for each meeting with speaker segments; the rows say which was written and what it cost."""
+    """Write a turn file for each meeting with speaker segments; the rows say which was written and what it cost.
+
+    A meeting whose text is thin (``thin_text``, #3413) gets no turn file and no role call: its row is
+    ``status: text_thin`` with the words per minute, so the batch can hand it to Gemini."""
     ids = [openpublica_id(m["video_id"]) for m in meetings]
     inputs = fetch_meeting_inputs(ids, database_url)
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
@@ -594,6 +649,14 @@ def run(
             rows.append(
                 {"video_id": vid, "status": "no_speaker_segments", "cost_usd": 0.0}
             )
+            continue
+        thin = thin_text(data["segments"], min_wpm)
+        if thin:
+            logger.warning(
+                "{}: OpenPublica text is thin ({} words a minute, floor {}); not read from it",
+                vid, thin["words_per_minute"], thin["min_words_per_minute"],
+            )
+            rows.append({"video_id": vid, "status": "text_thin", "cost_usd": 0.0, **thin})
             continue
         meeting = build_meeting(
             vid,
@@ -653,6 +716,12 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="rules only: no Haiku call, labels left unknown stay unknown",
     )
+    ap.add_argument(
+        "--min-openpublica-wpm",
+        type=float,
+        default=MIN_WORDS_PER_MINUTE,
+        help="#3413: skip a meeting whose text runs below this many words a minute (0 = no check)",
+    )
     ap.add_argument("--database-url", default=None)
     ns = ap.parse_args(argv)
     meetings = json.loads(Path(ns.meetings).read_text())
@@ -662,6 +731,7 @@ def main(argv: list[str] | None = None) -> int:
         database_url=ns.database_url,
         budget_usd=ns.cap_usd,
         use_model=not ns.no_model,
+        min_wpm=ns.min_openpublica_wpm,
     )
     print(json.dumps(rows, indent=1))
     return 0

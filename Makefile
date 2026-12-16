@@ -1,4 +1,4 @@
-.PHONY: help install install-web_app install-docs build-web_app build-docs clean test run dev dev-web_app dev-docs start-all stop-all dev-full docker-up docker-down deploy-databricks grants-refresh setup-backup-drive backup-preflight backup backup-public backup-neon restore restore-public restore-neon azure-init azure-plan azure-apply azure-fmt deploy-infra-plan deploy-infra deploy-bundles deploy-all
+.PHONY: help install install-web_app install-docs build-web_app build-docs clean test run dev dev-web_app dev-docs start-all stop-all dev-full docker-up docker-down deploy-databricks grants-refresh setup-backup-drive backup-preflight backup backup-public backup-neon restore restore-public restore-neon azure-init azure-plan azure-apply azure-fmt deploy-infra-plan deploy-infra deploy-bundles deploy-all deploy-dev-site
 
 # Azure subscriptions Terraform (infra/azure). Creds load from infra/azure/.env (ARM_*),
 # never committed. Override dir with AZURE_TF_DIR if needed.
@@ -105,6 +105,19 @@ deploy-bundles:
 	done
 
 deploy-all: deploy-infra deploy-bundles
+
+# --- The dev copy of the public site (#3843) -------------------------------------------
+# The owner runs this from a clean, current main, signed in with `az login` and `databricks auth login -p opennav-prod`.
+# Terraform shows its plan and waits for "yes" twice: first the registry and the site's identity, then the site itself,
+# once its image is in the registry. Safe to run again. Docs: web_docs/docs/development/azure-services.md.
+DEV_SITE = .venv/bin/python -m hosting.azure.dev_site
+deploy-dev-site:
+	@$(DEV_SITE) build
+	@$(DEV_SITE) prepare
+	$(call _azure_cli_tf,apply -target=module.services.azurerm_role_assignment.dev_site_pull -target=module.services.azurerm_role_assignment.dev_site_secret)
+	@$(DEV_SITE) push
+	$(call _azure_cli_tf,apply)
+	@$(DEV_SITE) ship
 
 install:
 	@echo "📦 Creating virtual environment and installing dependencies..."
@@ -248,7 +261,7 @@ grants-refresh:
 	@: $${DATABASE_URL:=postgresql://postgres:password@localhost:5433/open_navigator}; \
 		export DATABASE_URL NEON_DATABASE_URL_DEV=$${NEON_DATABASE_URL_DEV:-$$DATABASE_URL}; \
 		. .venv/bin/activate && python -m ingestion.grants_gov.bronze
-	@cd dbt_project && .venv_dbt/bin/dbt run --select stg_grants_gov__opportunity grant_opportunity
+	@. .venv/bin/activate && cd dbt_project && python -m hosting.dbt_guard -- run --select stg_grants_gov__opportunity grant_opportunity
 	@echo "✅ grant_opportunity refreshed"
 
 # --- Releases & Data Versioning -------------------------------------------------
@@ -280,7 +293,7 @@ NEON_RESTORE_DB ?= open_navigator_serving
 # Mirrors RUNTIME_OWNED in packages/hosting/src/hosting/neon/sync_public_to_neon.py — the
 # same set the Neon serving DB already excludes (user accounts, OAuth state, social graph,
 # feed prefs). backup-public strips these so no personal user data leaves the machine.
-PII_EXCLUDE_TABLES ?= user contact_oauth_state social_follows user_lens_prefs user_locations user_signal_prefs meeting_document_gap_cache job_application_link contact_submission stance_response stance_choice_response person_claim person_profile_edit proximity_alerts user_email_pref email_send alert_match email_unsubscribe_event follow_daily_count email_subscription_daily_count
+PII_EXCLUDE_TABLES ?= user contact_oauth_state social_follows user_lens_prefs user_locations user_signal_prefs meeting_document_gap_cache job_application_link contact_submission stance_response stance_choice_response person_claim person_profile_edit proximity_alerts user_email_pref email_send alert_match email_unsubscribe_event follow_daily_count email_subscription_daily_count obituary_partner obituary
 # Postgres client tools. `pg_dump` must be >= the server it dumps (Neon is PG 17), and
 # `pg_restore` >= the dump's archive format — a mismatched major aborts the dump. We
 # AUTO-SELECT the newest client installed under /usr/lib/postgresql/*/bin, so PG 17 is used

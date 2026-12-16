@@ -1,3 +1,4 @@
+import ChartFrame from '../chart/ChartFrame'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { medianOf, niceScale } from '../../utils/matrixMapMath'
 import { trendStory } from '../../utils/matrixStory'
@@ -228,91 +229,95 @@ function TrendChart({ ctx, series, sv }: { ctx: MatrixCtx; series: Series[]; sv:
   const clipId = `trend-clip-${slug}`
   return (
     <div ref={host}>
-      <LegendChips
-        label="Lines"
-        items={series.map((s) => ({ key: s.key, label: s.label, color: s.color }))}
-        off={sv.off}
-        onToggle={sv.toggle}
-        onHot={sv.setHot}
-      />
-      <p className="folio-chart-title">
-        {ctx.metricLabel} by vintage, {vs[0]} to {vs[vs.length - 1]}
-      </p>
-      <svg viewBox={`0 0 ${w} ${h}`} width={w} height={h} role="group" aria-label={`${ctx.metricLabel} trend, ${vs[0]} to ${vs[vs.length - 1]}`} style={{ display: 'block', overflow: 'visible' }} onPointerLeave={tt.hide}>
-        <defs>
-          <clipPath id={clipId}>
-            <rect x={0} y={0} width={Math.max(0, padL + (w - padL) * p)} height={h} />
-          </clipPath>
-        </defs>
-        {sc.ticks.map((t) => (
-          <g key={t}>
-            <line x1={padL} x2={w - padR} y1={y(t)} y2={y(t)} stroke={t === sc.min ? 'var(--ink)' : 'var(--rule)'} strokeWidth={t === sc.min ? 1.5 : 1} />
-            <text x={padL - 8} y={y(t) + 4} textAnchor="end" className="folio-svg-micro">
-              {ctx.fmt(slug, t)}
-            </text>
-          </g>
-        ))}
-        {vs.map((v, i) => (
-          <text key={v} x={x(i)} y={h - 8} textAnchor="middle" className="folio-svg-micro">
-            {v}
-          </text>
-        ))}
-        {series.map((s) => {
-          const on = sv.on(s.key)
-          return (
-            <g key={s.key} style={{ opacity: on ? (hot && hot !== s.key ? 0.2 : 1) : 0, transition: 'opacity var(--d-3) var(--ease-std)', pointerEvents: 'none' }}>
-              <path d={path(s.values)} fill="none" stroke={s.color} strokeWidth={s.width} strokeDasharray={s.dash} clipPath={`url(#${clipId})`} />
-              {s.values.map((v, i) =>
-                v == null ? null : (
-                  <rect
-                    key={i}
-                    x={x(i) - 3}
-                    y={y(v) - 3}
-                    width={6}
-                    height={6}
-                    fill={s.color}
-                    style={{ opacity: p >= (vs.length === 1 ? 0 : i / (vs.length - 1)) - 0.03 ? 1 : 0, transition: 'opacity 180ms var(--ease-out)' }}
-                  />
-                ),
-              )}
+      <ChartFrame
+        title={`${ctx.metricLabel} by vintage, ${vs[0]} to ${vs[vs.length - 1]}`}
+        legendFirst
+        legend={<>
+          <LegendChips
+            label="Lines"
+            items={series.map((s) => ({ key: s.key, label: s.label, color: s.color }))}
+            off={sv.off}
+            onToggle={sv.toggle}
+            onHot={sv.setHot}
+          />
+        </>}
+      >
+        <svg viewBox={`0 0 ${w} ${h}`} width={w} height={h} role="group" aria-label={`${ctx.metricLabel} trend, ${vs[0]} to ${vs[vs.length - 1]}`} style={{ display: 'block', overflow: 'visible' }} onPointerLeave={tt.hide}>
+          <defs>
+            <clipPath id={clipId}>
+              <rect x={0} y={0} width={Math.max(0, padL + (w - padL) * p)} height={h} />
+            </clipPath>
+          </defs>
+          {sc.ticks.map((t) => (
+            <g key={t}>
+              <line x1={padL} x2={w - padR} y1={y(t)} y2={y(t)} stroke={t === sc.min ? 'var(--ink)' : 'var(--rule)'} strokeWidth={t === sc.min ? 1.5 : 1} />
+              <text x={padL - 8} y={y(t) + 4} textAnchor="end" className="folio-svg-micro">
+                {ctx.fmt(slug, t)}
+              </text>
             </g>
-          )
-        })}
-        {ends.map((e) => (
-          <text
-            key={e.s.key}
-            x={x(e.i) + 10}
-            y={e.y + 4}
-            style={{
-              fontSize: 11,
-              fontWeight: 500,
-              fill: 'var(--ink)',
-              opacity: (hot && hot !== e.s.key ? 0.2 : 1) * (p >= e.i / Math.max(1, vs.length - 1) - 0.03 ? 1 : 0),
-              transition: 'opacity 200ms var(--ease-std)',
-            }}
-          >
-            {codeOf(e.s)}
-          </text>
-        ))}
-        {vs.map((v, i) => {
-          const slot = (w - padL - padR) / Math.max(1, vs.length - 1)
-          const lines = shown.map((s) => `${s.label}: ${ctx.fmt(slug, s.values[i] ?? null)}`)
-          return (
-            <rect
-              key={v}
-              x={x(i) - slot / 2}
-              y={padT}
-              width={slot}
-              height={h - padT - padB}
-              fill="transparent"
-              tabIndex={0}
-              role="img"
-              aria-label={`${v}: ${lines.join('; ')}`}
-              {...tt.bind({ cat: ctx.metricLabel, val: v, sub: lines.join(' | ') })}
-            />
-          )
-        })}
-      </svg>
+          ))}
+          {vs.map((v, i) => (
+            <text key={v} x={x(i)} y={h - 8} textAnchor="middle" className="folio-svg-micro">
+              {v}
+            </text>
+          ))}
+          {series.map((s) => {
+            const on = sv.on(s.key)
+            return (
+              <g key={s.key} style={{ opacity: on ? (hot && hot !== s.key ? 0.2 : 1) : 0, transition: 'opacity var(--d-3) var(--ease-std)', pointerEvents: 'none' }}>
+                <path d={path(s.values)} fill="none" stroke={s.color} strokeWidth={s.width} strokeDasharray={s.dash} clipPath={`url(#${clipId})`} />
+                {s.values.map((v, i) =>
+                  v == null ? null : (
+                    <rect
+                      key={i}
+                      x={x(i) - 3}
+                      y={y(v) - 3}
+                      width={6}
+                      height={6}
+                      fill={s.color}
+                      style={{ opacity: p >= (vs.length === 1 ? 0 : i / (vs.length - 1)) - 0.03 ? 1 : 0, transition: 'opacity 180ms var(--ease-out)' }}
+                    />
+                  ),
+                )}
+              </g>
+            )
+          })}
+          {ends.map((e) => (
+            <text
+              key={e.s.key}
+              x={x(e.i) + 10}
+              y={e.y + 4}
+              style={{
+                fontSize: 11,
+                fontWeight: 500,
+                fill: 'var(--ink)',
+                opacity: (hot && hot !== e.s.key ? 0.2 : 1) * (p >= e.i / Math.max(1, vs.length - 1) - 0.03 ? 1 : 0),
+                transition: 'opacity 200ms var(--ease-std)',
+              }}
+            >
+              {codeOf(e.s)}
+            </text>
+          ))}
+          {vs.map((v, i) => {
+            const slot = (w - padL - padR) / Math.max(1, vs.length - 1)
+            const lines = shown.map((s) => `${s.label}: ${ctx.fmt(slug, s.values[i] ?? null)}`)
+            return (
+              <rect
+                key={v}
+                x={x(i) - slot / 2}
+                y={padT}
+                width={slot}
+                height={h - padT - padB}
+                fill="transparent"
+                tabIndex={0}
+                role="img"
+                aria-label={`${v}: ${lines.join('; ')}`}
+                {...tt.bind({ cat: ctx.metricLabel, val: v, sub: lines.join(' | ') })}
+              />
+            )
+          })}
+        </svg>
+      </ChartFrame>
       <Tooltip tip={tt.tip} />
     </div>
   )

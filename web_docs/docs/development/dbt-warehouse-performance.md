@@ -38,6 +38,12 @@ records what they found and what we changed.
 3. **Default memory settings**, so sorts and hashes spilled to disk.
 4. **dbt sessions overlapped**, and nothing stops two builds from running at once.
 5. **WAL churn**: `max_wal_size` was too small, so checkpoints were forced.
+6. **Tables with no planner statistics** ([#3697](https://github.com/getcommunityone/open-navigator/issues/3697), found
+   2026-12-15). Autovacuum analyzes a table only after more than 50 changed rows, and only after it commits. So a small
+   table never gets statistics, and a table built a moment ago has none when the next model reads it. `topic_place_meeting`
+   was still running after 9 hours because the 46-row `student_event_video` had none: the planner expected 1 row from a
+   step that returns about 2 million, and chose a nested loop. With the condition rewritten, the same query took 3 min 52 s.
+7. **No time limit**, so a query with a bad plan ran until someone noticed.
 
 ## Fixes
 
@@ -63,6 +69,45 @@ The adversarial check refuted these, so we are **not** doing them: an incrementa
 autovacuum cost limit of 2000, named selectors as a speed fix, `options:` in profiles.yml (dbt-postgres ignores it),
 `shared_buffers` of 6 GB on this host, `effective_io_concurrency` as a TOAST fix, and dropping either `event_documents`
 full-text index before the API stops using it.
+
+## What every build does now (#3697)
+
+- **Statistics:** after each model or seed commits, `ensure_table_statistics` analyzes the table if it has no statistics.
+  It skips views, and `event_documents`, which has its own rule. For tables that already exist, run
+  `dbt run-operation analyze_missing_statistics`. The test `assert_built_tables_have_statistics` fails if a table with
+  rows in `gold`, `intermediate` or `seeds` has no row count.
+- **Time limit:** each model query is cancelled after 60 minutes ("canceling statement due to statement timeout").
+  `event_documents` has 4 hours; `int_transcript_keyword_topic` and `meeting_passage_speaker` have 2. A model that needs
+  longer adds `pre_hook=["set local statement_timeout = '3h'"]`. For one run, pass `--vars '{statement_timeout: 2h}'`.
+  Tests and the run-end hooks have no limit.
+- **SQL rule:** don't write `NOT EXISTS (... WHERE x.id IN (a.id, b.id))`. Write one plain `NOT EXISTS` per column, which
+  Postgres can hash.
+
+A cancelled model is a sign to read its plan, not to raise the limit.
+
+## Profile a slow build
+
+1. **Is it working or waiting?** Look at `wait_event_type`. `Lock` means another job blocks it, and `blocked_by` says
+   which. `IO` means it is reading the disk. Blank with a busy CPU usually means a bad plan.
+
+   ```sql
+   SELECT pid, now() - query_start AS running, wait_event_type, pg_blocking_pids(pid) AS blocked_by,
+          substring(query FROM 'node_id": "([^"]+)') AS model
+   FROM pg_stat_activity
+   WHERE application_name = 'dbt' AND state = 'active'
+   ORDER BY query_start;
+   ```
+
+2. **Read the plan.** Put `EXPLAIN` in front of the model's SQL from `target/compiled/`. It takes seconds and doesn't run
+   the query. Look for `rows=1` on a step that should return many rows, under a `Nested Loop`.
+3. **Test a fix without changing anything.** Run `BEGIN; ANALYZE <table>; EXPLAIN ...; ROLLBACK;`, or `EXPLAIN` the
+   rewritten SQL. Then time it with `EXPLAIN (ANALYZE, BUFFERS)` and a `statement_timeout`.
+4. **Find the slowest models.** Sort `target/run_results.json` by `execution_time`.
+5. **Log slow plans as they finish.** This needs no restart. A query that is cancelled isn't logged, so use step 2 for it.
+
+   ```bash
+   PGOPTIONS="-c session_preload_libraries=auto_explain -c auto_explain.log_min_duration=5min" dbt build --select <model>
+   ```
 
 ## Postgres settings for this machine (waiting on the owner)
 
@@ -115,9 +160,39 @@ should return no rows.
 
 Disk note: WAL can grow to about `max_wal_size` (4 GB) on the C: drive, which had 56 GB free on 2026-12-14.
 
+## One build at a time (#3751)
+
+Run every `build`, `run`, `seed` and `snapshot` on the local warehouse through the guard, from any checkout:
+
+```bash
+~/projects/open-navigator/.venv/bin/python -m hosting.dbt_guard -- build --select <model>
+```
+
+- It takes one lock for the whole machine (`~/.cache/open-navigator/dbt-build.lock`), then becomes dbt. The lock goes when
+  that dbt process ends, even if it is killed.
+- If another build holds the lock, it waits and says which one: its process ID, start time, folder and command. After 60
+  minutes it gives up with exit code 75. Change that with `--wait-minutes 180`.
+- dbt started directly stops before the first model and prints the command to use (`require_build_guard`, the first
+  `on-run-start` hook). `test`, `compile`, `ls`, `show`, `run-operation` and targets other than `dev` are not affected.
+- A checkout without this hook can still build directly, so merge `main` into old branches.
+- A killed dbt can leave its query running in Postgres after the lock is released. Check `pg_stat_activity` before you
+  start the next build.
+
+## Long-transcript phrase matching (#3049)
+
+PostgreSQL's `tsvector` caps lexeme positions at 16,383 (roughly 2 hours of speech), so `content_tsv @@ phraseto_tsquery(...)` cannot match a multi-word phrase ("data center", "short-term rental", "license plate reader") that first appears late in a long meeting.
+
+**Choice:** instead of materializing a chunked `event_document_chunk` table (which would add gigabytes of duplicated `tsvector` storage and another GIN index on a disk-constrained host), `int_topic_phrase` carries `q_plain` (`plainto_tsquery`, unordered AND — unaffected by the 16,383 position cap), `is_multi_word`, and `kw_regex` (the same word-start regex `topic_transcript_link` uses, with `[\s-]+` between words). Inside `int_transcript_keyword_topic`:
+
+- Short transcripts (`content_length < 60,000` chars) never touch `q_plain` or `content`.
+- Long transcripts (`content_length >= 60,000` chars, safely below 16,383 words) evaluate `e.tsv @@ vp.q_plain` against the already-detoasted `content_tsv` in the same parallel scan, then detoast `event_documents.content` at most once per candidate document (`unnest(array[d.content])`) to verify `d.content ~* c.kw_regex`.
+
+**Cost and measured lift (2026-12-15, local warehouse, AL 2026 transcripts, 2.9 s for 3 curated topics):**
+- **Disk:** 0 extra tables, 0 extra indexes (+3 small columns on the ~1,000-row `int_topic_phrase`).
+- **Recall on long transcripts (≥90,000 chars, n = 131):** Data centers (`100001`) rose from 17/131 (12.98%) to 29/131 (22.14%, +12 meetings including `weQsRvG1wrA`, `Z2AUbYjFEcc`, `mAeYclXKwO8`); Short-term rentals (`100003`) from 26/131 (19.85%) to 29/131 (22.14%, +3); Flock and license plate readers (`100004`) from 8/131 (6.11%) to 14/131 (10.69%, +6).
+
 ## Later (owner decisions)
 
-- **One dbt build at a time:** a lock (`python -m hosting.dbt_guard`, using flock) that every build takes.
 - **The nightly builds only what changed:** `state:modified+` with source freshness, plus a `tag:daily` for models that
   use `current_date`.
 - **Move API full-text search to the stored `content_tsv` column**, then drop the expression index on `event_documents`.

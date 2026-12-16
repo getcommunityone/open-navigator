@@ -1,0 +1,15 @@
+group_id,query_id,sort_order
+entertainment,public-libraries,1
+entertainment,events-and-celebrations,2
+entertainment,public-art,3
+entertainment,sports-facilities,4
+entertainment,swimming-pools,5
+entertainment,parks-funding,6
+entertainment,pickleball,7
+education,public-libraries,1
+education,children-youth-childcare,2
+environment,waste-management,1
+environment,climate-sustainability,2
+environment,tree-management,3
+environment,solar-farms,4
+environment,water-sewer-stormwater,5

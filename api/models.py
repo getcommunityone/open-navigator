@@ -1,8 +1,10 @@
 """
 Database models for authentication, user management, and social features
 """
+import uuid
 from datetime import datetime, timezone
-from sqlalchemy import BigInteger, CheckConstraint, Column, Date, FetchedValue, Integer, SmallInteger, String, DateTime, Boolean, Text, Float, ForeignKey, Identity, Index, UniqueConstraint, func, text
+from sqlalchemy import BigInteger, CheckConstraint, Column, Date, FetchedValue, Integer, SmallInteger, String, DateTime, Boolean, Text, Float, ForeignKey, Identity, Index, JSON, UniqueConstraint, Uuid, func, text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import deferred
 
@@ -225,6 +227,11 @@ class UserLocation(Base):
     jurisdiction_id = Column(String(100), nullable=True)
 
     created_at = Column(DateTime, default=datetime.utcnow)
+
+    # #2895: a place is saved once per user (favorites, /api/me/places). Rows with no jurisdiction_id don't collide.
+    __table_args__ = (
+        Index("uq_user_locations_user_jurisdiction", "user_id", "jurisdiction_id", unique=True),
+    )
 
     def __repr__(self):
         return f"<UserLocation user:{self.user_id} {self.name} ({self.shared_level})>"
@@ -525,3 +532,94 @@ class EmailUnsubscribeEvent(Base):
 
     def __repr__(self):
         return f"<EmailUnsubscribeEvent {self.email_unsubscribe_event_id} {self.scope} via {self.via}>"
+
+
+# ============================================================================
+# OBITUARIES (#3238, #3239)
+# ============================================================================
+# App-owned like contact_submission: created by Base.metadata.create_all, never copied by the serving sync
+# (RUNTIME_OWNED in hosting.neon.sync_public_to_neon). The privacy rule: web_docs/docs/development/obituary-privacy.md.
+# The person who died is shown by full name; every living person named in a notice keeps the normal rules (the served
+# obituary_text is the copy the automatic check edited, #3240; submitted_text is private and never served).
+
+#: JSON that is JSONB on Postgres and plain JSON elsewhere (the SQLite route tests).
+_JSONB = JSON().with_variant(JSONB(), "postgresql")
+
+
+class ObituaryPartner(Base):
+    """A funeral home or organisation that may push obituary notices by API (#3239).
+
+    Grain: one row per partner. Only a SHA-256 hash of the partner's API key is stored; the key itself is shown once,
+    when an admin creates the partner (``POST /api/admin/obituary-partners``). A partner starts unverified.
+    """
+
+    __tablename__ = "obituary_partner"
+    __table_args__ = (
+        CheckConstraint("state_code IS NULL OR length(state_code) = 2", name="ck_obituary_partner_state_code"),
+    )
+
+    partner_id = Column(Uuid, primary_key=True, default=uuid.uuid4)
+    name = Column(Text, nullable=False)
+    website_url = Column(Text, nullable=True)
+    city = Column(Text, nullable=True)
+    state_code = Column(String(2), nullable=True)
+    state = Column(Text, nullable=True)
+    verified = Column(Boolean, nullable=False, default=False, server_default=text("false"))
+    api_key_hash = Column(Text, nullable=False, unique=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=_utcnow, server_default=func.now())
+
+    def __repr__(self):
+        return f"<ObituaryPartner {self.partner_id} {self.name}>"
+
+
+class Obituary(Base):
+    """One obituary notice, released by its submitter under an open licence (#3239).
+
+    Grain: one row per notice. Nothing is stored unless ``rights_confirmed`` is true (a CHECK). ``submitted_text`` is
+    private and never served; ``obituary_text`` is the served copy, edited by the privacy check. ``source_partner_id``
+    is null for a family submission. ``submitter_email`` is used only for removal and verification, and is nullable so
+    retention can clear it.
+    """
+
+    __tablename__ = "obituary"
+    __table_args__ = (
+        CheckConstraint("rights_confirmed = true", name="ck_obituary_rights_confirmed"),
+        CheckConstraint("license_type IN ('CC0', 'CC-BY-4.0')", name="ck_obituary_license_type"),
+        CheckConstraint("status IN ('pending_review', 'published', 'archived')", name="ck_obituary_status"),
+        CheckConstraint("photo_url IS NULL OR photo_url LIKE 'https://%'", name="ck_obituary_photo_https"),
+        CheckConstraint("state_code IS NULL OR length(state_code) = 2", name="ck_obituary_state_code"),
+        CheckConstraint("age IS NULL OR age BETWEEN 0 AND 150", name="ck_obituary_age"),
+        Index("ix_obituary_place", "state_code", "city"),
+    )
+
+    id = Column(Uuid, primary_key=True, default=uuid.uuid4)
+    slug = Column(Text, nullable=False, unique=True)
+    full_name = Column(Text, nullable=False)
+    birth_date = Column(Date, nullable=True)
+    death_date = Column(Date, nullable=False)
+    age = Column(SmallInteger, nullable=True)
+    city = Column(Text, nullable=True)
+    region = Column(Text, nullable=True)
+    state_code = Column(String(2), nullable=True)
+    state = Column(Text, nullable=True)
+    submitted_text = deferred(Column(Text, nullable=False))  # private: never served
+    obituary_text = Column(Text, nullable=False)
+    photo_url = Column(Text, nullable=True)
+    service_details = Column(_JSONB, nullable=True)  # {date, time, location_name, address, livestream_url}
+    source_partner_id = Column(
+        Uuid, ForeignKey("obituary_partner.partner_id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    license_type = Column(Text, nullable=False, default="CC-BY-4.0", server_default=text("'CC-BY-4.0'"))
+    rights_confirmed = Column(Boolean, nullable=False)
+    status = Column(Text, nullable=False, default="pending_review", server_default=text("'pending_review'"))
+    privacy_flags = Column(_JSONB, nullable=True)
+    reviewed_at = Column(DateTime(timezone=True), nullable=True)
+    reviewed_by = Column(Text, nullable=True)
+    removed_at = Column(DateTime(timezone=True), nullable=True)
+    submitter_email = Column(Text, nullable=True)  # private: removal and verification only
+    published_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=_utcnow, server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), nullable=False, default=_utcnow, onupdate=_utcnow, server_default=func.now())
+
+    def __repr__(self):
+        return f"<Obituary {self.slug} {self.status}>"

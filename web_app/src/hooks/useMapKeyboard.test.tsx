@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { nextMapKey, useMapKeyboard, westToEast } from './useMapKeyboard'
+import { nextMapKey, pointerLeaveKeepsPlace, useMapKeyboard, westToEast } from './useMapKeyboard'
 
 describe('nextMapKey (#1146)', () => {
   const keys = ['WA', 'TX', 'NY']
@@ -19,6 +19,13 @@ describe('nextMapKey (#1146)', () => {
     expect(nextMapKey(keys, 'TX', 'ArrowUp')).toBeNull()
     expect(nextMapKey(keys, 'TX', 'ArrowDown')).toBeNull()
     expect(nextMapKey([], null, 'ArrowRight')).toBeNull()
+  })
+})
+
+describe('pointerLeaveKeepsPlace (#1177)', () => {
+  it('keeps the keyboard place when the pointer leaves, and hides a card the pointer opened', () => {
+    expect(pointerLeaveKeepsPlace(true)).toBe(true)
+    expect(pointerLeaveKeepsPlace(false)).toBe(false)
   })
 })
 

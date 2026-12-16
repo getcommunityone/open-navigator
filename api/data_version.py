@@ -82,6 +82,10 @@ RUNTIME_WRITTEN_TABLES: tuple[str, ...] = (
     "email_send",
     "alert_match",
     "email_unsubscribe_event",
+    # obituaries (#3239): the admin partner route writes partners; no cached route reads either table yet (the public
+    # obituary API, #3242, moves `obituary` to RUNTIME_WRITTEN_SERVED_TABLES if its route is cached)
+    "obituary_partner",
+    "obituary",
     # raw SQL writes
     "stance_response",  # api/routes/stance.py; /api/stance is not cached
     "stance_choice_response",  # api/routes/stance.py; /api/stance is not cached

@@ -25,3 +25,9 @@ models:
           - not_null
       - name: q
         description: "phraseto_tsquery('english', keyword); never empty."
+      - name: q_plain
+        description: "plainto_tsquery('english', keyword); unordered AND candidate filter for long transcripts past word 16,383 (#3049)."
+      - name: is_multi_word
+        description: "True when the keyword has at least 2 whitespace- or hyphen-separated tokens (#3049)."
+      - name: kw_regex
+        description: "Case-insensitive word-start regex matching the verbatim phrase (with [\\s-]+ between words), used to verify long-transcript q_plain candidates (#3049)."

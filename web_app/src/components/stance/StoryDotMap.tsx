@@ -17,7 +17,7 @@ import ChartFrame, { type LegendItem } from '../chart/ChartFrame'
 import QuoteCard, { type RelatedBillView } from './QuoteCard'
 import { dataCenterQuoteNote } from '../../utils/topicPositions'
 import { MAP_CARD_EXCERPT_CHARS, resolveVideoId, startFromUrl } from './quoteCardUtils'
-import { useMapKeyboard, westToEast } from '../../hooks/useMapKeyboard'
+import { pointerLeaveKeepsPlace, useMapKeyboard, westToEast } from '../../hooks/useMapKeyboard'
 import { isTouchOnly, prefersStillMedia } from '../../utils/touchOnly'
 import { pickZoneIndex } from '../../utils/mapQuote'
 import { layoutHoverBadge } from '../../utils/mapHoverBadge'
@@ -47,6 +47,9 @@ export interface MapPassage {
   /** "First L." and role, only when the record attributes the quoted words to a person (#1124). */
   speaker_display_name?: string | null
   speaker_role?: string | null
+  /** #2457: that speaker's side and their own words showing it, only when the record attributes the quote. */
+  speaker_stance?: Stance | null
+  stance_evidence?: string | null
   /** Jev's reading of the public at that meeting (data_center_meeting_lean, #1230): the card's stance line. */
   ai_public_lean?: string | null
   /** #1136: where the public didn't comment, what officials did (data_center_meeting_lean.official_action). */
@@ -102,6 +105,8 @@ export default function StoryDotMap({ byState, totalMeetings, stance, scopeState
   const [hover, setHover] = useState<string | null>(null)
   // With the card outside the figure, leaving the map hides it after a moment, so the mouse can reach its link.
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // Latest `keyed` for the leave timer (#1177). The timer fires after this render, so it reads the ref, not a closure.
+  const keyboardKeyed = useRef(false)
   const keepCard = () => {
     if (hideTimer.current) clearTimeout(hideTimer.current)
     hideTimer.current = null
@@ -207,6 +212,7 @@ export default function StoryDotMap({ byState, totalMeetings, stance, scopeState
     describe: readout,
     onActivate: pick,
   })
+  keyboardKeyed.current = keyNav.keyed
   const touch = isTouchOnly()
   // A click, or a tap on a phone (no card there, #1277), tells the state's story at once.
   const onDot = (fips: string) => pick(fips)
@@ -305,6 +311,8 @@ export default function StoryDotMap({ byState, totalMeetings, stance, scopeState
           url={passage ? passage.jump_url ?? passage.video_url : null}
           speakerName={passage?.speaker_display_name ?? null}
           role={passage?.speaker_role ?? null}
+          side={passage?.speaker_stance ?? null}
+          stanceEvidence={passage?.stance_evidence ?? null}
         >
           {/* The same action as a click on the state (#1277). */}
           <button type="button" className="map-hover-open" onClick={() => pick(hover)}>
@@ -322,6 +330,7 @@ export default function StoryDotMap({ byState, totalMeetings, stance, scopeState
       onMouseLeave={() => {
         keepCard()
         const clear = () => {
+          if (pointerLeaveKeepsPlace(keyboardKeyed.current)) return
           setHover(null)
           setHoverDot(null)
         }

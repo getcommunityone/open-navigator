@@ -63,3 +63,7 @@ databricks_workspace = {
   no_public_ip                = true
   managed_resource_group_name = "databricks-rg-dbw-opennav-prod-eastus-001-ncht62dsp66ds"
 }
+
+# communityone.com is verified for email and linked to its sender, live since 2026-12-15. Without this line the next run
+# would remove that link and the support@communityone.com sender (#3739).
+custom_email_domain_verified = true

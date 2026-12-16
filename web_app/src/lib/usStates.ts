@@ -15,3 +15,18 @@ export const STATE_CODES: string[] = [
   'SC', 'SD', 'TN', 'TX', 'UT', 'VT', 'VA', 'WA', 'WV', 'WI',
   'WY',
 ]
+
+/**
+ * The US territories (#1137), as 2-letter USPS codes, in the order the story maps list them. They are not in
+ * {@link STATE_CODES} (launch targets) and have no shape on the national story map.
+ */
+export const TERRITORY_CODES: string[] = ['PR', 'GU', 'VI', 'AS', 'MP']
+
+/** Full names of the territories, for tooltips and screen readers. */
+export const TERRITORY_NAMES: Record<string, string> = {
+  PR: 'Puerto Rico',
+  GU: 'Guam',
+  VI: 'U.S. Virgin Islands',
+  AS: 'American Samoa',
+  MP: 'Northern Mariana Islands',
+}

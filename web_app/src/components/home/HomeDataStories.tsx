@@ -13,7 +13,7 @@ import { fetchTopicCaptionFacts, fetchTopicStates } from '../../api/topics'
 import { useQuestionReads } from '../../hooks/useQuestionReads'
 import { withoutJevReadings } from './questionReads'
 import { DEFAULT_SIDE } from './readingKey'
-import { CAPTION_COPY, captionSubhead, captionText, heroCaption, heroTitleStyle, isLongTitle, pickCaption, storyStartLabel, strongVerbNote, withoutHeadlineCount } from '../../utils/storyCaption'
+import { CAPTION_COPY, captionSubhead, heroCaption, heroTitleStyle, pickCaption, storyStartLabel, strongVerbNote, withoutHeadlineCount } from '../../utils/storyCaption'
 import '../../styles/story-actions.css'
 import { askedStory as askedStoryOf, showsOtherStory, withStory } from '../../utils/homeTopic'
 import { storyTopicOptions } from '../../utils/storyNav'
@@ -43,6 +43,7 @@ import { topicPositions } from '../../utils/topicPositions'
 import CoverageLine from '../stance/CoverageLine'
 import { track } from '../../lib/analytics'
 import HomeNonprofitGrants from './HomeNonprofitGrants'
+import { storyHref } from '../../utils/storyPath'
 
 
 interface Props {
@@ -137,7 +138,6 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
     return Boolean(sub && counts && counts.length > 0 && counts.every((n) => sub.includes(`${n} meeting`)))
   }
   const dcHero = heroCaption(pending, dcCaptionShown, scope)
-  const dcTitle = captionText(dcHero, dcTopic)
   // Which story the card shows (#1025): Data centers by default; Browse topics switches it, carried as ?story= so a
   // refresh, a deep link or Back keeps it (CLAUDE.md, scope via the URL).
   // How the topic pills are ordered (#1498): URL so refresh / deep-link keep the user's sort.
@@ -231,9 +231,14 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
   const topicControl = { value: story, options: storyTopicOptions(menuPills, story, topicWord, ROW_LIMIT), onPick: selectStory }
   // National: every state's own count, and each state's passages to quote (#1230): real public meetings only, meetings
   // where the public mostly opposed first, then newest first (the API's map-quote pick).
+  // #3408: these per-state quotes feed only the national map's hover cards (a drilled map quotes its counties, #2606), so a
+  // drilled state does not download them; they load when the reader goes back to the country.
+  const mapDrill = useMapDrill()
+  const mapState = mapDrill.state ?? scope.stateCode
   const national = useQuery({
     queryKey: ['home', 'story-map', 'meeting-mentions', 'quotes-per-state', 3],
     queryFn: () => fetchDataCenterMeetingMentions({ quotesPerState: 3 }),
+    enabled: !mapState,
     staleTime: 5 * 60_000,
     retry: 1,
   })
@@ -242,14 +247,17 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
     // Up to 3 quotes per state and side, named speakers ("Rob D.") first, so most states' cards can say who spoke.
     queryKey: ['home', 'story-map', 'positions', 'per-state', 3],
     queryFn: () => fetchDataCenterPositions({ limit: 10, perState: 3 }),
+    enabled: !mapState,
     staleTime: 5 * 60_000,
     retry: 1,
   })
   // The map's meetings and colours are the topic's v4 readings (#2077), the same as the story's Overview map (#2042): one set of
   // meetings, the public's position by default, "Exclude neutral" ticked. The speakers above only supply each state's quotes.
   const topicStates = useQuery({
-    queryKey: ['topic-story', topicId, 'states', 3],
-    queryFn: () => fetchTopicStates(topicId, { quotes_per_state: 3 }),
+    // #3408: the map reads only each state's counts here (`states`), never `newest`, so it asks for no passages: the
+    // same entry the hero prefetch warms, and a much smaller payload than the 3-per-state read.
+    queryKey: ['topic-story', topicId, 'states', 0],
+    queryFn: () => fetchTopicStates(topicId, { quotes_per_state: 0 }),
     staleTime: 5 * 60_000,
     retry: 1,
   })
@@ -307,8 +315,6 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
   // story is a separate link (MapDrillBar). A click on a county shows what was said there; it never opens the story.
   const dcYears = useInsightYears('data-centers', scope.stateCode ?? undefined)
   const dcHeatConcern = useInsightHeatConcern('data-centers', scope.stateCode ?? undefined)
-  const mapDrill = useMapDrill()
-  const mapState = mapDrill.state ?? scope.stateCode
   const reads = useQuestionReads({ topic: otherStory ? '' : 'data-centers', subject: dcTopic, mapState: mapState ?? null, sp, setSp })
   // #2719: a drilled state is the page's place, so `scope` follows it; the way out of a drill is always the drill's own end,
   // which brings back the place the page had before.
@@ -355,7 +361,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
             head={<>
             <StepUpScopeLine resolved={placeScope.resolved} countOnStrip={!phone && placeScope.resolved.level === 'state'} />
             {/* #3687: while the record loads, the neutral title shows (as on the topic cards), never a blank gap. */}
-            <h1 id="home-story-dc" className={`font-display home-story-headline${isLongTitle(dcTitle) ? ' is-long' : ''}`} aria-busy={pending || undefined} style={heroTitleStyle(pending, phone ? 3 : 2)}>
+            <h1 id="home-story-dc" className="font-display home-story-headline" aria-busy={pending || undefined} style={heroTitleStyle(pending, phone ? 3 : 2)}>
               {/* The place in the title is the place control (#1206): "[America ▾] hates data centers." */}
               <HomeStoryTitle caption={dcHero} topic={dcTopic} scope={scope} onPlaceApply={applyPlace} topicControl={topicControl} />
             </h1>
@@ -395,7 +401,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
             </>}
             map={
           <div className="home-story-map">
-            {national.isError || topicStates.isError ? (
+            {(!mapState && national.isError) || topicStates.isError ? (
               <p className="text-sm text-stone-500">The map could not be loaded right now.</p>
             ) : (
               <>
@@ -404,7 +410,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
                 topicId={topicId}
                 mapState={mapState ?? null}
                 onMapState={(code) => (code ? mapDrill.open(code) : mapToCountry())}
-                bar={mapState ? <MapDrillBar stateCode={mapState} onCountry={mapToCountry} storyHref={mapOnly ? `/stories/data-centers?state=${encodeURIComponent(mapState)}&screen=overview` : null} /> : null}
+                bar={mapState ? <MapDrillBar stateCode={mapState} onCountry={mapToCountry} storyHref={mapOnly ? storyHref('data-centers', mapState, 'screen=overview') : null} /> : null}
                 {...buildTopicMapProps({
                   slug: 'data-centers',
                   subject: dcTopic,
@@ -416,7 +422,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
                   quotes,
                   cardSlot,
                   kpiSlot,
-                  href: (code) => `/stories/data-centers?state=${encodeURIComponent(code)}&screen=overview`,
+                  href: (code) => storyHref('data-centers', code, 'screen=overview'),
                   strongVerbNote: strongVerbNote('data-centers'),
                   reads,
                   positions,

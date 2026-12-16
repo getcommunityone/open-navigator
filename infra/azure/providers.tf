@@ -25,3 +25,8 @@ provider "azurerm" {
   # on the bootstrap subscription used purely for authentication.
   resource_provider_registrations = "none"
 }
+
+# Entra ID (the SMTP app for email, #3576) and Azure API actions (email domain verification).
+provider "azuread" {}
+
+provider "azapi" {}

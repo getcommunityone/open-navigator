@@ -5,7 +5,7 @@ import { fetchAlprCameraStates } from '../../api/alprCameras'
 import { fetchDataCenterSites } from '../../api/dataCenters'
 import { useNews } from '../../hooks/useNews'
 import { fetchTopicBallotMeasures } from '../../api/topicBallotMeasures'
-import { ballotCardLine, newsCardLine, locationKind, locationCardLine } from '../../utils/homeSignals'
+import { ballotCardLine, newsCardLine, newsNotTracked, locationKind, locationCardLine } from '../../utils/homeSignals'
 import { useTopicUpcoming } from '../../hooks/useTopicUpcoming'
 import { useTopicOutcomes } from '../../hooks/useTopicOutcomes'
 import { upcomingCardLine } from '../../utils/topicUpcoming'
@@ -241,7 +241,8 @@ function useHomeKpiCards({ topic, subject, stateCode: pageState, city: pageCity,
     {
       key: 'news',
       eyebrow: 'News',
-      value: news.isPending || news.isError ? null : news.data.total,
+      // #2674: a topic news isn't tagged for shows no number, not a 0 that reads as "no news exists".
+      value: news.isPending || news.isError || newsNotTracked(news.data) ? null : news.data.total,
       pending: news.isPending,
       line: news.isPending ? '' : news.isError ? 'Could not be loaded right now. Try again below.' : newsCardLine(news.data, subject, label),
       screen: 'news',

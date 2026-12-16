@@ -273,7 +273,7 @@ How the cost stays low:
 | **One read per passage.** Questions for every topic and axis ride on the same call | No meeting text is sent twice. Meetings average about 2 linked topics, so this halves cost compared with per-topic reads |
 | **Only topic item episodes are sent** (1.4), not whole meetings | Expected to cut the full-read cost by more than half |
 | **Shared rules sent once per call** as a short preamble. Each question carries only its verb phrase and labels | Keeps question text from rivalling the passage when a meeting has many propositions |
-| **Free pre-filter.** An episode with a keyword but no public-comment cue, no vote language and no listed decision gets only the cheap `items` and `no_item` questions, not the full set | Passing mentions cost little |
+| **Cheap pre-filter** (built December 15, 2026, #1982). Every episode first gets only the cheap `items` and reduced `outcome` (`no_item` / `unclear` / `item_present`) questions, and the full set only for the propositions that came up (3.2) | Passing mentions cost little: in the pilot, 3,624 of 4,403 outcome readings were `no_item` |
 | **Hard budget.** Every run has `--max-input-tokens`, and a test run that sends nothing gives the exact token count and price first | No run exceeds the approved amount |
 | **Already-paid work is reused.** C1 themes reuse curated readings. C4 themes and the six-topic re-read share calls with the new topics. Item names and outcomes come from the paid meeting analysis where it exists | No extra calls for them |
 
@@ -445,7 +445,9 @@ Dated December 5, 2026: model name, grain, keys and columns fixed as above.
 - **Skip:** a (video, episode, proposition, question version) already in `bronze.bronze_transcript_proposition_jev` is not read again. A missing table counts as nothing screened.
 - **`--dry-run`:** counts meetings, episodes, requests and estimated input tokens, prices them at Jev's listed rate (`llm/usage/prices.yaml`) and prints a table. It sends nothing and writes nothing (no DDL).
 - **Paid run:** needs `--max-usd`, refuses when the estimate is over it, reads Jev usage before and after, stops at the first 402 or 429 and keeps what is stored. It starts only on the owner's yes for that run (AGENTS.md).
-- **Estimate is a ceiling:** the cheap pre-filter of 1.9 is not built yet, so every applicable episode gets the full questions.
+- **Cheap first pass (December 15, 2026, [#1982](https://github.com/getcommunityone/open-navigator/issues/1982)):** each episode is first asked only `items` and the reduced `outcome` per proposition (`no_item` / `unclear` / `item_present`, `questions_for(full=False)`). The full questions follow only for propositions that answer `item_present` or `unclear`, or got no answer. Every prefilter answer goes into `bronze.bronze_transcript_proposition_prefilter_jev` (one row per video, episode, proposition and question version). A `no_item` there counts as screened, so a re-run doesn't ask again. `--no-prefilter` asks the full questions straight away.
+- **Estimate:** the dry run prints the prefilter tokens, the full-question tokens for the same episodes (what a run cost before #1982) and the expected total. The expected total is the prefilter plus the full questions for 17.7% of propositions, the share of the pilot sample's outcome readings that weren't `no_item` (779 of 4,403). It also prints the expected saving and the ceiling if every proposition passes. A paid run is refused when the expected total is over `--max-usd`, and still stops when the real input tokens reach it.
+- **Prefilter known answers:** the harness (3.13) also asks the prefilter question, as axis `prefilter`, on passages derived from each topic's officials-axis written passages by case. Item cases expect `item_present`; `wrong_topic` and `unrelated_sense` expect `no_item`; ambiguous cases are left out. More than one item passage read as `no_item` fails it, because a false `no_item` silently loses a reading.
 
 **Changed 5 Dec 2026 ([#1983](https://github.com/getcommunityone/open-navigator/issues/1983)):** `proposition_place_summary` counts a `public_balance` reading only where the same item's `public_presence` reading says the public spoke (`for_only`, `against_only` or `both_heard`), as `proposition_area_summary` does (#1988). In the pilot readings, balance rows went from 833 places (922 meetings) to 72 places (73 meetings): the rest said "about even" where nobody spoke.
 
@@ -568,6 +570,7 @@ wording does not validate readings made under old wording.
 | P3 | Adopt or tighten rules on public camping or encampments | Wording: "supports stricter public-camping rules". Repealing or suspending a rule is its own item, read as "repeal the camping rule" (1.1). |
 | P4 | Clear or close a specific encampment (an operational sweep or cleanup, often funded or directed without a new ordinance). The prompt says: **an operational sweep is not evidence of support for a camping ordinance, and the reverse** | "Close the camp at the school entrance after offering placements, but oppose a citywide ban" is for P4 and against P3. |
 | P5 | Approve the proposed location for a shelter, service site or housing project | "Fund it, but use the vacant clinic" is for P2 and against P5. This proposition is never rolled into P2. |
+| P6 | Fund or run a program that sends people experiencing homelessness **out of the jurisdiction** (bus tickets, relocation or reunification travel), or limit shelter or services to local residents. Short label: "homeless relocation program" (#2102, added 2026-12-15) | Wording: "supports sending homeless people elsewhere". Clearing a camp without moving people out of town is P4, not P6. A residency rule for shelter beds is for P6. "Help them get home" with no program or rule named is `no_stance`. Funding beds for anyone who shows up is P2, and says nothing about P6. |
 
 - **Outcomes:** each proposition has its own question, so "funded a shelter and adopted a camping rule" is recorded
   as both.
@@ -575,6 +578,14 @@ wording does not validate readings made under old wording.
   point-in-time counts with no proposal (these are `no_stance`); warming centers announced only as a weather
   response; "homeless" pets; and "encampment" in scouting, history or military senses.
 - **Privacy:** personal narratives of being homeless are never used to infer anything about the speaker.
+- **P6 (#2102, 2026-12-15).** Added after P5, so P1 to P5 keep their slugs and `question_version`s and their readings stay
+  current. Its 110 written passages (`homelessness-and-shelters.yaml`, the same case mix as P4) pass the fixture checks.
+  Homeless encampments still reuses only P3, P4 and P5. On the maps, "for" P6 is drawn red (it moves people experiencing
+  homelessness away), marked as proposed until the owner confirms it. Not done yet, because each step is paid and waits for
+  the owner's yes: the Jev validation (`validate_propositions --topic homelessness-and-shelters`, about $0.10 for the whole
+  topic by the free dry run), and the screen of past homelessness meetings (priced first with
+  `screen_propositions --dry-run`, which needs the warehouse). P6 is not in the Gemini + Claude Pass 2 questions
+  (`pass2_question.csv`).
 
 ## A2. Traffic safety (14,380 meetings)
 
@@ -682,7 +693,7 @@ color.
 
 | Theme | Reuses |
 |---|---|
-| Homelessness issues | A1 (all five propositions, shown separately) |
+| Homelessness issues | A1 (all six propositions, shown separately) |
 | Gun violence | Guns, only where a gun measure is the item. "Fund violence interruption" goes to Violent crime P2, not Guns. |
 | Drugs | B1 Drugs and overdoses. Cannabis licensing goes to the Cannabis theme. |
 | Fire department; Emergency Medical Services | B2 Fire and EMS. Code actions stay descriptive. |

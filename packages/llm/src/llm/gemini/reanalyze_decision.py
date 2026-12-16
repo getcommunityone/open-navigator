@@ -45,6 +45,7 @@ from __future__ import annotations
 import argparse
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 from typing import Optional
 
@@ -136,7 +137,7 @@ def _build_namespace(
 
 
 def _run_dbt(repo_root: Path, *, dry_run: bool) -> None:
-    cmd = ["dbt", "run", "--select", _DBT_SELECT]
+    cmd = [sys.executable, "-m", "hosting.dbt_guard", "--", "run", "--select", _DBT_SELECT]  # one build at a time (#3751)
     dbt_dir = repo_root / "dbt_project"
     if dry_run:
         logger.info("[dry-run] would run: (cd {}) {}", dbt_dir, " ".join(cmd))

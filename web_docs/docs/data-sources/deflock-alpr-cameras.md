@@ -83,7 +83,9 @@ Two API routes serve the map:
   A response holds a few hundred features at most, whatever the zoom, and the API caches each view for ten minutes.
   When the box holds 500 cameras or fewer (`INDIVIDUAL_MAX`), every camera comes back on its own whatever the zoom, and
   the response says `individual: true` (#3492). A cell of several cameras carries their bounds (`west`, `south`, `east`,
-  `north`).
+  `north`). Every response names its street-level zoom, `individual_zoom` (17, `INDIVIDUAL_ZOOM` in the route): from
+  there every camera comes back on its own. The camera map reads it from the response for its street-level view and as
+  the deepest a click zooms, instead of keeping its own copy (#2413).
 - `GET /api/alpr-cameras/counties?state=` (#3492) gives each county's listed cameras, their mean position and bounds,
   for a state map's county bubbles (61 rows for Alabama on 2026-12-13, Jefferson County the largest at 797).
 - `GET /api/alpr-cameras/states` gives each state's listed cameras, their mean position and their bounds (53 rows).

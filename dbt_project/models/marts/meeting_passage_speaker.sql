@@ -1,7 +1,16 @@
+-- depends_on: {{ ref('int_meeting_passage_speaker_input') }}
 {{ config(
-    materialized='table',
+    materialized='incremental',
+    unique_key='meeting_passage_speaker_id',
+    incremental_strategy='merge',
+    on_schema_change='fail',
     tags=['marts', 'transcripts', 'speakers', 'serving'],
-    contract={'enforced': true}
+    contract={'enforced': true},
+    pre_hook=[
+        "{{ meeting_passage_speaker_scan_table() }}",
+        "set local statement_timeout = '2h'"
+    ],
+    post_hook=["{{ meeting_passage_speaker_sync() }}"]
 ) }}
 
 /*
@@ -24,13 +33,32 @@
 */
 
 {%- set window_chars = 2500 %}
+{%- set full_scan = (not is_incremental()) or var('full_run', false) %}
 
-with intro as (
+with
+{% if not full_scan %}
+changed_videos as (
+    -- #3900: clock-free per-recording fingerprint comparison against meeting_passage_speaker_scan.
+    -- Catches intro suppressions/edits, new or changed topic/data-center excerpts, late upstream
+    -- builds, transcript refreshes, and attribution rule changes.
+    select inp.video_id
+    from {{ ref('int_meeting_passage_speaker_input') }} as inp
+    left join {{ this.schema }}.meeting_passage_speaker_scan as sc
+        on sc.video_id = inp.video_id
+    where sc.video_id is null
+       or sc.input_hash is distinct from inp.input_hash
+),
+{% endif %}
+
+intro as (
     select meeting_speaker_intro_id, video_id, char_offset, confidence, speaker_kind, speaker_display_name,
            speaker_role
     from {{ ref('meeting_speaker_intro') }}
     -- #3322: no speaker is attributed in a school board recording (the #3011 shared rule).
     where video_id not in (select video_id from {{ ref('int_school_board_recording') }})
+    {% if not full_scan %}
+      and video_id in (select video_id from changed_videos)
+    {% endif %}
 ),
 
 passage as (
@@ -204,6 +232,10 @@ per_passage as (
     from per_passage as p
     join {{ ref('meeting_speaker_intro') }} as i on i.meeting_speaker_intro_id = p.meeting_speaker_intro_id
     left join doc as d on d.video_id = p.video_id
+    -- #3469: filter before substr(d.content, ...) so rejected passages never read TOAST content.
+    where p.n_intros = 1
+      and p.n_unassigned = 0
+      and p.n_located = p.n_fragments
 ),
 
 ruled as (
@@ -243,9 +275,6 @@ select
         || ', ' || p.gap_chars::text || ' characters before the passage'
         || case when p.turn_marker_between then ', with a ">>" turn marker between' else '' end)::text as attribution_evidence,
     '{{ var("speaker_attribution_version") }}'::text as attribution_version,
-    now()::timestamp                        as attributed_at
+    '{{ run_started_at }}'::timestamp       as attributed_at
 from ruled as p
 join {{ ref('speaker_attribution_rules') }} as r on r.rule_key = p.rule_key
-where p.n_intros = 1
-  and p.n_unassigned = 0
-  and p.n_located = p.n_fragments

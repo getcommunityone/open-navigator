@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import BasisLine from '../components/stance/BasisLine'
 import { questionPositions, topicPositions } from '../utils/topicPositions'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useStorySearchParams } from '../hooks/useStorySearchParams'
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import '../styles/folio.css'
 import '../styles/stance.css'
@@ -101,7 +102,7 @@ const ANSWER_HOLD_MS = 700
 export default function DataStory() {
   const { storyId = 'data-centers' } = useParams()
   const story = STORIES[storyId]
-  const [sp] = useSearchParams()
+  const [sp] = useStorySearchParams()
   const rawState = (sp.get('state') ?? '').trim().toUpperCase()
   const askedState = STATE_CODES.includes(rawState) ? rawState : undefined
   const askedCity = askedState ? (sp.get('city') ?? '').trim() || null : null
@@ -144,7 +145,7 @@ function readOf(f: TopicCaptionFacts | undefined, scoped: boolean): HeroRead | n
 function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScopeState; placePending: { label: string; stateCode: string } | null }) {
   const { storyId = 'data-centers' } = useParams()
   const story = STORIES[storyId]
-  const [sp, setSp] = useSearchParams()
+  const [sp, setSp] = useStorySearchParams()
   const reduced = usePrefersReducedMotion()
   const navigate = useNavigate()
   const qc = useQueryClient()

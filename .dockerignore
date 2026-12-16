@@ -61,11 +61,20 @@ notebooks/
 *.avi
 *.mov
 
-# Environment
-.env
-.env.local
-*.key
-*.pem
+# Environment and secrets. Docker matches a pattern without **/ only at the top level, so each one needs it (#3740).
+**/.env
+**/.env.*
+!**/.env.example
+**/*.key
+**/*.pem
+**/*cookies*.txt
+**/*cookies*.json
+
+# Infrastructure code and state: the image needs none of it, and state can hold secrets
+infra/
+**/.terraform/
+**/*.tfstate
+**/*.tfstate.*
 
 # OS
 .DS_Store

@@ -32,6 +32,9 @@ export interface AreaReading {
   against: number
   split: number
   silent: number
+  /** #3747: residents who spoke for / against (the reads' `public_speakers_*`); null or absent where the response has none. */
+  peopleFor?: number | null
+  peopleAgainst?: number | null
   /** True only where the area meets the floor and the side was validated. */
   publishable: boolean
   publishReason?: PublishReason | null
@@ -95,6 +98,7 @@ export function sumReadings(parts: readonly AreaReading[]): AreaReading {
  */
 export function readingFill(a: AreaReading | null | undefined): ReadingFill | null {
   if (!a || a.read <= 0) return null
+  if (a.publishable && tooFewToCall(a)) return 'neutral' // #3747: 1 for and 1 against: no side, grey
   // #2141 (owner, 8 Dec 2026: "a lighter version of the color if sample size is small but color"): an area below the publish
   // floor still shows its side, light, when every meeting that took a side took the same one. Not validated stays hatched.
   if (!a.publishable) return a.publishReason === 'below_floor' ? smallSampleSide(a) : 'neutral'
@@ -108,11 +112,13 @@ export function readingFill(a: AreaReading | null | undefined): ReadingFill | nu
     // Few meetings (#2070): a side only when every one of them took it, so 2 for and 1 against stays "talked about it".
     if (a.for === positioned) return 'for'
     if (a.against === positioned) return 'against'
-    return 'neutral'
+    return residentsMajority(a) ?? 'neutral'
   }
   if (a.for * 2 > positioned) return 'for'
   if (a.against * 2 > positioned) return 'against'
-  return 'neutral'
+  // #3747: meetings alone give no larger side (a meeting where both sides spoke): the residents' majority does. Only an
+  // area `readingDivided` has already ruled out reaches here with a lopsided count; a tie stays plum.
+  return residentsMajority(a) ?? 'neutral'
 }
 
 /** A small sample's side (#2141): the one side every meeting that took a side took, else no side. */
@@ -189,19 +195,63 @@ export function readingSquareCounts(a: AreaReading | null | undefined, neutral: 
 /**
  * #3346 (owner: "I need the map to show disagreement"): an area where the public took both sides is drawn Divided, in the
  * plum of `BOX_COLORS.neutral` (the one third colour the palette has; the reads' maps draw no "Spoke, no side" in it).
- * Divided uses the headline's line: the smaller side, counting a meeting where both sides spoke (`split`) on both sides, is at
- * least `DISAGREEMENT_FLOOR` of the sided meetings. 14 only for and 1 only against is not divided (1 of 15); it keeps the
+ * Divided (#3747) needs the smaller side at `DIVIDED_FLOOR` or more of at least `DIVIDED_MIN_RESIDENTS` residents who took a side. 14 only for and 1 only against is not divided (1 of 15); it keeps the
  * for colour, as the headline says "hardly anyone disagreed".
  */
 export const DIVIDED_COLOR = BOX_COLORS.neutral
 export const DIVIDED_LABEL = 'Divided'
-/** #3346: under this share of the sided meetings the smaller side is "hardly anyone" (headline and map alike). */
+/** #3346: under this share of the sided meetings the smaller side is "hardly anyone" (the headline's "hardly anyone disagreed"; the map's Divided is `DIVIDED_FLOOR`). */
 export const DISAGREEMENT_FLOOR = 0.2
-export const readingDivided = (a: Pick<AreaReading, 'for' | 'against' | 'split'> | null | undefined): boolean => {
-  if (!a) return false
+/** #3747 (owner, 2026-12-15): an area is Divided only when the smaller side is at least this share (30%) of the residents who took a side. */
+export const DIVIDED_FLOOR = 0.3
+/** #3747 (owner, 2026-12-15): and at least this many residents took a side; below it a 30% smaller side is too few to call (no colour). Not applied in the meetings fallback. */
+export const DIVIDED_MIN_RESIDENTS = 5
+/** The counts the 20% line reads: meetings, and (when the response has them) the residents who took a side. */
+export interface DisagreementCounts {
+  for: number
+  against: number
+  split: number
+  peopleFor?: number | null
+  peopleAgainst?: number | null
+}
+
+/**
+ * #3747 (owner, 2026-12-15: "why is this divided if it is 15 against and 1 for for texas"): the ONE place the smaller side's
+ * share is worked out, so the map, the county map, the headline, the popup, the ⓘ and the card agree. The smaller side's share of
+ * the RESIDENTS who took a side (`peopleFor`, `peopleAgainst`); where both people counts are missing, or their sum is 0 (an
+ * old response, or no one counted), the share of the sided MEETINGS as before (a meeting where both sides spoke counts on
+ * both sides). Null where nobody took a side.
+ */
+export function disagreementShare(a: DisagreementCounts | null | undefined): { share: number; smaller: number; sided: number; basis: 'residents' | 'meetings' } | null {
+  if (!a) return null
+  const pf = a.peopleFor == null ? null : Math.max(0, a.peopleFor)
+  const pa = a.peopleAgainst == null ? null : Math.max(0, a.peopleAgainst)
+  if (pf != null && pa != null && pf + pa > 0) {
+    const smaller = Math.min(pf, pa)
+    return { share: smaller / (pf + pa), smaller, sided: pf + pa, basis: 'residents' }
+  }
   const sided = a.for + a.against + a.split
-  if (sided <= 0) return false
-  return Math.min(a.for + a.split, a.against + a.split) / sided >= DISAGREEMENT_FLOOR
+  if (sided <= 0) return null
+  const smaller = Math.min(a.for + a.split, a.against + a.split)
+  return { share: smaller / sided, smaller, sided, basis: 'meetings' }
+}
+
+export const readingDivided = (a: DisagreementCounts | null | undefined): boolean => {
+  const d = disagreementShare(a)
+  return d != null && d.share >= DIVIDED_FLOOR && (d.basis === 'meetings' || d.sided >= DIVIDED_MIN_RESIDENTS)
+}
+
+/** #3747: under DIVIDED_MIN_RESIDENTS residents with the smaller side at DIVIDED_FLOOR or more: too few to call, drawn with no side. */
+export function tooFewToCall(a: DisagreementCounts | null | undefined): boolean {
+  const d = disagreementShare(a)
+  return d != null && d.basis === 'residents' && d.sided < DIVIDED_MIN_RESIDENTS && d.share >= DIVIDED_FLOOR
+}
+
+/** #3747: the side most residents took, or null on a tie or where the people counts are missing. */
+export function residentsMajority(a: Pick<AreaReading, 'peopleFor' | 'peopleAgainst'> | null | undefined): 'for' | 'against' | null {
+  const pf = a?.peopleFor, pa = a?.peopleAgainst
+  if (pf == null || pa == null || pf === pa) return null
+  return pf > pa ? 'for' : 'against'
 }
 
 /** The one set of words every map's key uses (owner, #2016). */
@@ -209,8 +259,8 @@ export const READING_WORDS = {
   against: 'Spoke against',
   for: 'Spoke for',
   neutral: 'Spoke, no side',
-  leanAgainst: `Lighter: ${LEAN_FLOOR}–${POSITION_FLOOR - 1} meetings took a side, all against`,
-  leanFor: `Lighter: ${LEAN_FLOOR}–${POSITION_FLOOR - 1} meetings took a side, all for`,
+  leanAgainst: `Lighter: ${LEAN_FLOOR}–${POSITION_FLOOR - 1} meetings took a side, mostly against`,
+  leanFor: `Lighter: ${LEAN_FLOOR}–${POSITION_FLOOR - 1} meetings took a side, mostly for`,
   unread: 'Came up, but the meetings have not been read for positions yet (darker = more meetings)',
   /** The same grey while "Exclude neutral" is ticked (#2042): it also holds the areas that were read but took no clear side. */
   unreadOrNoSide: 'Came up, but not read for positions yet, or no clear side (darker = more meetings)',

@@ -400,10 +400,20 @@ def _stage_report_jid_filter(cohort: str | None, conn: Any) -> Optional[List[str
     return jids
 
 
-def _stage_timing(conn: Any) -> Dict[str, Any]:
+def _stage_timing(
+    conn: Any,
+    jid_filter: Optional[List[str]] = None,
+    state_filter: Optional[List[str]] = None,
+) -> Dict[str, Any]:
     """Per-stage cadence: median seconds between recent completions (~throughput
     per file) and the most recent output file path. Column names are fixed (not
     user input), so the f-string is safe. Empty on pre-083 DBs.
+
+    ``jid_filter`` / ``state_filter`` are the cohort's filters from
+    ``_stage_report_filters`` (#678): with a cohort the cadence, last file and
+    ETA are read over the cohort's videos only, the same rows the stage funnel
+    counts, so a Data centers view never shows the national pace. Transcripts
+    match through their ``bronze_event_youtube`` row. ``None`` is unfiltered.
 
     ``avg_seconds`` is the median gap between *completed* rows, so it freezes
     during a stall — no new row means no new gap, and gaps >= 1h are filtered
@@ -428,14 +438,29 @@ def _stage_timing(conn: Any) -> Dict[str, Any]:
             "stale_seconds": None,
             "effective_seconds": None,
         }
+        scope_sql = ""
+        params: tuple = ()
+        if jid_filter is not None or state_filter is not None:
+            params = (jid_filter, jid_filter, state_filter, state_filter)
+            if table == "bronze.bronze_event_youtube":
+                scope_sql = (
+                    " AND (%s::text[] IS NULL OR t.jurisdiction_id = ANY(%s))"
+                    " AND (%s::text[] IS NULL OR t.state_code = ANY(%s))"
+                )
+            else:
+                yt_where = (
+                    "(%s::text[] IS NULL OR y.jurisdiction_id = ANY(%s))"
+                    " AND (%s::text[] IS NULL OR y.state_code = ANY(%s))"
+                )
+                scope_sql = f" AND t.video_id IN (SELECT y.video_id FROM bronze.bronze_event_youtube y WHERE {yt_where})"
         try:
             with conn.cursor() as cur:
                 cur.execute(
                     f"""
                     WITH recent AS (
                         SELECT {ts_col} AS ts, {path_col} AS path
-                        FROM {table}
-                        WHERE {ts_col} IS NOT NULL
+                        FROM {table} t
+                        WHERE {ts_col} IS NOT NULL{scope_sql}
                         ORDER BY {ts_col} DESC LIMIT 150
                     ),
                     gaps AS (
@@ -451,7 +476,8 @@ def _stage_timing(conn: Any) -> Dict[str, Any]:
                         (SELECT path FROM latest) AS last_path,
                         (SELECT ts FROM latest) AS last_at,
                         EXTRACT(EPOCH FROM (now() - (SELECT ts FROM latest))) AS stale_seconds
-                    """
+                    """,
+                    params or None,
                 )
                 row = cur.fetchone()
             if row:
@@ -1406,7 +1432,10 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
     ) + rows
     out["states"] = sorted(states)
     out["rows"] = rows
-    out["timing"] = _stage_timing(conn)
+    out["timing"] = _stage_timing(conn, jid_filter, state_filter)
+    # #678: what the stage rows and their timing cover. The dashboard's headline totals (``summary.totals``) are
+    # always every batch and every place; the page labels them so when a cohort is selected.
+    out["scope"] = (cohort or "").strip().lower() or "all"
     return out
 
 

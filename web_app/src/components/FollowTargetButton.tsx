@@ -72,14 +72,17 @@ export function SignInToFollow({
   who,
   login,
   returnTo,
+  verb = 'follow',
 }: {
   who: string
   login: (provider: string, returnTo?: string) => void
   returnTo: string
+  /** What signing in lets the reader do: follow (the default) or save a favorite place (#2895). */
+  verb?: 'follow' | 'save'
 }) {
   return (
-    <div role="dialog" aria-label="Sign in to follow" className="rounded-lg border border-gray-200 bg-white p-3 shadow-sm">
-      <p className="text-sm text-gray-700 mb-2">Sign in to follow{who}. You&apos;ll come back to this page.</p>
+    <div role="dialog" aria-label={`Sign in to ${verb}`} className="rounded-lg border border-gray-200 bg-white p-3 shadow-sm">
+      <p className="text-sm text-gray-700 mb-2">Sign in to {verb}{who}. You&apos;ll come back to this page.</p>
       <div className="flex flex-wrap gap-2">
         {SIGN_IN_PROVIDERS.map((p) => (
           <button

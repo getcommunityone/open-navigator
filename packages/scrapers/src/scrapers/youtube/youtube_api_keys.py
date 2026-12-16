@@ -137,6 +137,7 @@ class YouTubeKeyPool:
         self._clock = clock
         self._lock = threading.Lock()
         self._local_aside: dict[str, datetime] = {}
+        self._search_aside: dict[str, datetime] = {}
         self.skipped_calls = 0
 
     @classmethod
@@ -215,6 +216,38 @@ class YouTubeKeyPool:
                 if name not in aside:
                     return key
             return None
+
+    # -- the search allowance (#3689) ------------------------------------------------------------------------
+    # ``search.list`` has its own daily allowance, apart from a key's other units. Running it out must never set the
+    # whole key aside: that state is shared with every other job on this machine, and channels.list and
+    # playlistItems still work. The search set-aside is per key, in this process only.
+    def current_for_search(self) -> str | None:
+        """The first key that is neither out of quota nor out of searches for today, or ``None``."""
+        with self._lock:
+            aside = self._aside()
+            now = self._clock()
+            for name, key in self._entries:
+                if name in aside or self._search_aside.get(name, now) > now:
+                    continue
+                return key
+            return None
+
+    def mark_search_exhausted(self, key: str | None, until: datetime | None = None, reason: str = "") -> None:
+        """Stop using ``key`` for ``search.list`` until ``until`` (default: the next midnight Pacific)."""
+        name = self.label(key)
+        when = until or next_quota_reset(self._clock())
+        with self._lock:
+            self._search_aside[name] = when
+        logger.warning(
+            "YouTube search allowance spent on {} ({}); no searches on it until {}. Its other calls still work.",
+            name, reason or "search limit", when.isoformat(timespec="minutes"),
+        )
+
+    def search_reset_time(self) -> datetime | None:
+        with self._lock:
+            now = self._clock()
+            later = [u for u in self._search_aside.values() if u > now]
+            return min(later) if later else None
 
     def available_count(self) -> int:
         with self._lock:

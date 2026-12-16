@@ -46,7 +46,9 @@ Real places that help, near the person.
 
 Output: `{available, items[], note, version}`. Each item carries `name`, `kind`, `url`, `phone` (official only),
 `address` (organizations only; null when the location is withheld), `source`, `source_url`, `as_of` and
-`distance_miles` (nullable).
+`distance_miles` (nullable). Since version 1.1.0 (#2319) each item also carries `faith_based` (true, or null when
+unknown; never false), `faith_affiliation` (the named network, e.g. Catholic Charities) and `faith_label`, the neutral
+text shown next to the name ("Faith-based (Catholic Charities)"). Items are never ordered or filtered by it.
 
 | Need | Source behind it | Status |
 |---|---|---|
@@ -54,7 +56,7 @@ Output: `{available, items[], note, version}`. Each item carries `name`, `kind`,
 | `health_care` | The same table, tag `health_care` (HRSA health center sites) | **Built** |
 | `dental` | HRSA sites that offer dental services. The site file doesn't say which do; it needs HRSA's service-level data. | Follow-up |
 | `mental_health`, `addiction` | SAMHSA FindTreatment.gov locator (public federal data). Always also returns the 988 Suicide & Crisis Lifeline (call or text 988). | Follow-up |
-| `jobs` | `public.job_claim` | Exists; needs an API route that filters by place |
+| `jobs` | `public.job_resource` (American Job Centers) | `GET /api/jobs?jurisdiction_id=&state=` (#2356); not `job_claim`, which is what speakers said a data center would bring |
 
 On top of any listings, `shelter` always adds the place's HUD Continuum of Care contact and 211, once those are
 loaded (follow-up). A need with no source returns `available: false` and the note "Not available here yet. Call

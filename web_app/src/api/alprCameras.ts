@@ -33,6 +33,8 @@ export interface AlprCameraClusters {
   zoom: number
   /** #3492: every camera came back on its own (street level, or few enough cameras in the view). */
   individual?: boolean
+  /** #2413: the API's street-level zoom (`INDIVIDUAL_ZOOM` in the route): from here every camera comes back on its own. */
+  individual_zoom: number
   total: number
   attribution: string
   source_url: string

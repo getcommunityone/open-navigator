@@ -16,6 +16,8 @@ profile: 'open_navigator'
 # marts on every run. Guarded: no-op until the partitioned parent is bootstrapped
 # (dbt run-operation bootstrap_event_people). See macros/event_extractions.sql.
 on-run-start:
+  # one build at a time on the local warehouse; stops before any model when the lock isn't held (#3751)
+  - "{{ require_build_guard() }}"
   # pg_trgm before any model builds: trigram indexes are declared in models' `indexes`
   # config, which dbt builds on the tmp table before the swap, ahead of any hook (#938).
   - "create extension if not exists pg_trgm"
@@ -71,6 +73,12 @@ clean-targets:         # directories to be removed by `dbt clean`
 
 models:
   open_navigator_dbt:
+    # #3697: cancel a query whose plan went wrong (60 min by default; a model raises it in its own pre_hook), and give
+    # every new table planner statistics before the next model reads it.
+    +pre-hook: "{{ build_time_limit() }}"
+    +post-hook:
+      - sql: "{{ ensure_table_statistics() }}"
+        transaction: false
     # Staging models - bronze data cleaning
     staging:
       +materialized: view
@@ -98,6 +106,10 @@ models:
 seeds:
   open_navigator_dbt:
     +schema: seeds
+    # #3697: small seeds never reach autovacuum's 50-row threshold, so analyze them here.
+    +post-hook:
+      - sql: "{{ ensure_table_statistics() }}"
+        transaction: false
     llm_model_price:
       # #2072: generated from prices.yaml by `python -m llm.usage.price_seed --write`.
       +column_types:
@@ -150,6 +162,13 @@ seeds:
         body_name: text
         body_type: text
         name_from_title: boolean
+    body_type_group:
+      # #3092: each governing_body.body_type -> the owner's kind of local body (body_group) and a default body_subtype.
+      +column_types:
+        body_type: text
+        body_group: text
+        body_subtype: text
+      +post-hook: "{{ gold_pk_post_hook('body_type') }}"
     body_role_rule:
       # #1443: title -> member role rules, tried by priority (Python twin: ingestion.governance.roles).
       +column_types:

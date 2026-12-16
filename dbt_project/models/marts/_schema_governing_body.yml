@@ -57,6 +57,34 @@ models:
                 values: ['council', 'county_commission', 'school_board', 'planning_zoning', 'planning_commission',
                          'board_of_adjustment', 'historic_preservation', 'committee', 'commission', 'board',
                          'authority', 'legislature_chamber']
+      - name: body_group
+        description: >
+          The owner's kind of local body (#3092): governing (council, county commission, select board, town meeting),
+          committee, board_commission (planning, zoning, regulatory and oversight boards), special_district (school
+          boards, authorities, water and sewer, fire, transit, parks, industrial development), state (a state
+          legislative chamber) or unknown (a body_type the seed body_type_group doesn't list).
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['governing', 'committee', 'board_commission', 'special_district', 'state', 'unknown']
+      - name: body_subtype
+        description: >
+          The finer kind (#3092): the seed's default for the body_type, or a name rule (town_meeting,
+          representative_town_meeting, select_board, county_commission, water_sewer, fire, transit, parks,
+          industrial_development, advisory, committee_of_the_whole, oversight). Null only for an unknown body_type.
+        data_type: text
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['council', 'county_commission', 'legislature_chamber', 'standing', 'planning',
+                         'planning_zoning', 'zoning_adjustment', 'historic_preservation', 'commission', 'board',
+                         'authority', 'school_board', 'town_meeting', 'representative_town_meeting',
+                         'select_board', 'water_sewer', 'fire', 'transit', 'parks', 'industrial_development',
+                         'advisory', 'committee_of_the_whole', 'oversight']
       - name: is_primary
         description: "True for the place's own legislative body (city council, county commission, a school district's board)."
         data_type: boolean

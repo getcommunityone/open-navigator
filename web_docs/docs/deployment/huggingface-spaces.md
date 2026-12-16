@@ -295,6 +295,21 @@ force-adds it from the checkout you deploy from.
 - To check after a deploy: `curl -sI https://www.communityone.com/data/census-map/manifest.json` should report
   `content-type: application/json`, not `text/html`.
 
+## Production deploys run locally (#1189)
+
+The GitHub workflow "Deploy to Hugging Face Spaces" (`.github/workflows/deploy-huggingface.yml`) cannot deploy the
+census maps. The map JSON is exported from `data/cache` parquet, and a GitHub runner has neither, so a run there stops
+with "manifest.json is missing in the deploying checkout" (run 45920806160, 27 Nov 2026).
+
+- **Deploy production from the owner's machine**, after generating the map data:
+  `python -m ingestion.census.export_census_map_static --all-years`, then
+  `./packages/hosting/scripts/huggingface/deploy-huggingface.sh`.
+- The workflow no longer runs on a push to the `deploy` branch. A manual run stops at its first job unless
+  **deploy_without_maps** is ticked, which ships every census map gray on purpose (it sets
+  `HF_DEPLOY_ALLOW_NO_MAP_DATA=1`).
+- The Space is created with `hf repos create … --repo-type space --space-sdk docker --exist-ok` (#1118); the old
+  `hf repo create` command no longer exists in huggingface_hub.
+
 ## Seeing a new deploy on a phone that visited before
 
 The web app installs a service worker, which serves the site from the device's cache and swaps in a new version when

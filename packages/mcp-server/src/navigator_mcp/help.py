@@ -10,13 +10,15 @@ or returned. Domestic violence shelters never come back with an address or a dis
 
 from __future__ import annotations
 
+import math
+import re
 from typing import Any
 
-from navigator_mcp.actions import directions_url
+from navigator_mcp.actions import directions_url, trip_plan
 from navigator_mcp.api import APIError
 from navigator_mcp.scripts import know_before_you_go
 
-FIND_HELP_VERSION = "1.0.0"
+FIND_HELP_VERSION = "1.1.0"
 
 # need -> the service tag in homeless_resource.service_tags
 NEED_TAGS: dict[str, str] = {
@@ -80,10 +82,24 @@ def _hotlines(need: str) -> list[dict[str, Any]]:
     return [LINE_988, LINE_CRISIS_TEXT, LINE_211] if need in CRISIS_NEEDS else [LINE_211]
 
 
+def faith_label(is_faith_based: Any, affiliation: Any) -> str | None:
+    """The neutral label shown next to a faith-based provider's name (#2319): "Faith-based (Catholic Charities)".
+
+    None when the flag isn't true (unknown is not "secular", and nothing is said). Describes the organization only.
+    """
+    if is_faith_based is not True:
+        return None
+    return f"Faith-based ({affiliation})" if affiliation else "Faith-based"
+
+
 def _item(row: dict[str, Any]) -> dict[str, Any]:
     withheld = bool(row.get("location_withheld"))
     return {
         "name": row.get("name"),
+        # #2319: the organization's faith-based flag (true, or null when unknown) and named network; never a ranking.
+        "faith_based": True if row.get("is_faith_based") is True else None,
+        "faith_affiliation": row.get("faith_affiliation") if row.get("is_faith_based") is True else None,
+        "faith_label": faith_label(row.get("is_faith_based"), row.get("faith_affiliation")),
         "kind": row.get("resource_type"),
         "url": row.get("website_url"),
         "phone": row.get("phone"),
@@ -95,6 +111,12 @@ def _item(row: dict[str, Any]) -> dict[str, Any]:
         "directions_url": None if withheld else directions_url(
             row.get("name"), row.get("address"), row.get("city"), row.get("state_code"),
             row.get("latitude"), row.get("longitude"),
+        ),
+        # #2565: "Plan your trip": a link per travel mode, and the place's own phone to ask about parking. Never for a
+        # withheld (domestic violence) location.
+        "trip": None if withheld else trip_plan(
+            row.get("name"), row.get("address"), row.get("city"), row.get("state_code"),
+            row.get("latitude"), row.get("longitude"), office_phone=row.get("phone"), kind="service",
         ),
         "city": row.get("city"),
         "state_code": row.get("state_code"),
@@ -175,7 +197,8 @@ def find_help(
 
 # --- local_issue (#2294, step 2) -------------------------------------------------------------------------------------
 
-LOCAL_ISSUE_VERSION = "1.0.0"
+# 1.1.0 (#2523): a ``sites`` section for data-centers; 1.2.0 (#2565): a ``trip`` on each upcoming meeting
+LOCAL_ISSUE_VERSION = "1.2.0"
 # The active curated topics (dbt_project/seeds/topic_activation.csv). A test keeps this list in step with the seed.
 ACTIVE_TOPICS: tuple[str, ...] = (
     "data-centers",
@@ -185,6 +208,7 @@ ACTIVE_TOPICS: tuple[str, ...] = (
     "traffic-safety",
     "access-to-health-care",
     "jobs-and-workforce",
+    "entertainment",
 )
 
 
@@ -275,13 +299,100 @@ def _officials(body: dict[str, Any]) -> tuple[list[dict[str, Any]], int]:
     return items, len(items)
 
 
-def local_issue(ctx, place: str, topic: str, limit: int = 5) -> dict[str, Any]:
+# --- data center sites (#2523) ---------------------------------------------------------------------------------------
+
+SITES_RADIUS_MILES = 50.0
+_EARTH_MILES = 3958.8
+
+
+def _miles(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    """Great-circle distance in miles (haversine)."""
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp, dl = p2 - p1, math.radians(lon2 - lon1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * _EARTH_MILES * math.asin(math.sqrt(a))
+
+
+def _norm(name: str | None) -> str:
+    return re.sub(r"\s+(county|parish|borough|city|town)$", "", (name or "").strip().lower())
+
+
+def _site(row: dict[str, Any], distance: float | None) -> dict[str, Any]:
+    source, licence = row.get("source_name"), row.get("license")
+    return {
+        "name": row.get("name"),
+        "operator": row.get("operator"),
+        "status": row.get("status"),
+        "city": row.get("city"),
+        "county": row.get("county"),
+        "state_code": row.get("state_code"),
+        "address": row.get("address"),
+        "directions_url": directions_url(
+            row.get("name"), row.get("address"), row.get("city"), row.get("state_code"),
+            row.get("latitude"), row.get("longitude"),
+        ),
+        "distance_miles": None if distance is None else round(distance, 1),
+        "source": source,
+        "license": licence,
+        "source_url": row.get("source_url"),
+        # The credit to show with the site (CC BY 4.0 asks for it; citations.md, "Facility inventories").
+        "credit": ", ".join(p for p in (source, licence) if p) or None,
+    }
+
+
+def _sites_section(ctx, where, limit: int, latitude: float | None, longitude: float | None) -> dict[str, Any]:
+    """Data center sites in the place (by its city or county), or nearest-first to coordinates the person gave.
+
+    The coordinates are used for this one call: not kept, logged or returned.
+    """
+    if not where.state_code:
+        return {"available": False, "total": 0, "items": [], "note": "Sites are listed by state; this place has none."}
+    try:
+        body = ctx.api.get_json("/api/data-centers/site-points", {"state": where.state_code}) or {}
+    except APIError as exc:
+        return {"available": False, "total": 0, "items": [], "note": f"Unavailable right now ({exc})."}
+    if not body.get("available"):
+        return {"available": False, "total": 0, "items": [], "note": "Data center sites aren't published yet."}
+    rows = [r for r in body.get("items") or [] if r.get("latitude") is not None and r.get("longitude") is not None]
+    if latitude is not None and longitude is not None:
+        near = sorted(
+            ((d, r) for r in rows if (d := _miles(latitude, longitude, float(r["latitude"]), float(r["longitude"])))
+             <= SITES_RADIUS_MILES),
+            key=lambda t: (t[0], t[1].get("name") or ""),
+        )
+        items = [_site(r, d) for d, r in near[:limit]]
+        out: dict[str, Any] = {"available": True, "total": len(near), "items": items, "order": "nearest_first"}
+        if not near:
+            out["note"] = f"No mapped data center sites within {SITES_RADIUS_MILES:.0f} miles."
+        return out
+    key = _norm(where.name)
+    field = "county" if where.is_county else "city"
+    hits = sorted((r for r in rows if _norm(r.get(field)) == key), key=lambda r: r.get("name") or "")
+    out = {"available": True, "total": len(hits), "items": [_site(r, None) for r in hits[:limit]], "order": "by_name"}
+    if not hits:
+        out["note"] = (
+            f"No mapped data center sites in {where.name}; {where.state or where.state_code} has {len(rows)}. "
+            "Give a latitude and longitude to list the nearest."
+        )
+    return out
+
+
+def local_issue(
+    ctx,
+    place: str,
+    topic: str,
+    limit: int = 5,
+    latitude: float | None = None,
+    longitude: float | None = None,
+) -> dict[str, Any]:
     """What a local government has said, decided and scheduled on one topic, who works on it and who decides."""
     from navigator_mcp.tools import ToolError, _place, _with_attribution
 
     slug = (topic or "").strip().lower()
     if slug not in ACTIVE_TOPICS:
         raise ToolError(f"topic must be one of: {', '.join(ACTIVE_TOPICS)}")
+    if (latitude is None) != (longitude is None):
+        raise ToolError("Give both latitude and longitude, or neither.")
     limit = max(1, min(int(limit), 10))
     where = _place(ctx, place)
     scope = {"state": where.state_code, "city": where.name}
@@ -309,11 +420,19 @@ def local_issue(ctx, place: str, topic: str, limit: int = 5) -> dict[str, Any]:
     for m in out["next"]["items"]:  # #2522: directions to the meeting place, when the source gives one
         m["directions_url"] = directions_url(m.get("body"), m.get("location"), m.get("government") or where.name,
                                              where.state_code)
+        # #2565: "Plan your trip" beside the old link. The upcoming record carries no parking sentence, office phone
+        # or online sign-up flag yet, so parking is left out and the arrival note shows.
+        m["trip"] = trip_plan(m.get("body"), m.get("location"), m.get("government") or where.name, where.state_code,
+                              kind="meeting" if (m.get("kind") or "meeting") == "meeting" else "service")
     out["groups"] = _section(lambda: get(f"/api/topics/{slug}/local-groups", scope), _groups)
     out["who_decides"] = _section(
         lambda: get("/api/officials/contacts", {**scope, "limit": limit}) if where.state_code else {}, _officials
     )
-    out["available"] = any(out[k]["available"] for k in ("said", "decided", "next", "groups", "who_decides"))
+    sections = ["said", "decided", "next", "groups", "who_decides"]
+    if slug == "data-centers":  # #2523: the sites themselves, with directions and their source's credit
+        out["sites"] = _sites_section(ctx, where, limit, latitude, longitude)
+        sections.append("sites")
+    out["available"] = any(out[k]["available"] for k in sections)
     if out["next"]["items"]:
         out["know_before_you_go"] = know_before_you_go("meeting")  # #2573
 
@@ -321,6 +440,8 @@ def local_issue(ctx, place: str, topic: str, limit: int = 5) -> dict[str, Any]:
         "To comment, open the next meeting's agenda (its source link): it gives the public comment rules.",
         "Officials are listed at their official contact only.",
     ]
+    if out.get("sites", {}).get("items"):
+        notes.append("Each data center site names its source and licence; credit it when you show the site.")
     if not any(out[k]["items"] for k in ("said", "decided", "next")):
         notes.insert(0, f"We found no meetings, decisions or upcoming items on this topic in {where.name}.")
     return _with_attribution(out, notes)

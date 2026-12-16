@@ -115,7 +115,14 @@ WHERE
     AND TRIM(t.video_id) != ''
     AND LOWER(COALESCE(TRIM(t.transcript_source), '')) NOT LIKE 'excluded:%'
     AND LOWER(COALESCE(TRIM(t.transcript_source), '')) NOT LIKE 'tombstone:%'
+    --
+    -- "Has text" means raw_text holds a character other than a space, which is what
+    -- NULLIF(TRIM(raw_text), '') IS NOT NULL tested. TRIM over the whole text pulled
+    -- all 12 GB out of TOAST just to list video_ids (#2848, #3642). The first 256
+    -- characters decide almost every row from a short slice; only a text that opens
+    -- with 256 spaces falls through to the full scan, so the result is the same.
     AND (
-        NULLIF(TRIM(t.raw_text), '') IS NOT NULL
+        substr(t.raw_text, 1, 256) ~ '[^ ]'
+        OR t.raw_text ~ '[^ ]'
         OR (jsonb_typeof(t.segments) = 'array' AND jsonb_array_length(t.segments) > 0)
     )

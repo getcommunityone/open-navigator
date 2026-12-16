@@ -232,6 +232,22 @@ _add(
                 "siting",
                 '"Fund it, but use the vacant clinic" is for P2 and against P5. Never rolled into P2.',
             ),
+            # #2102: cities that send people elsewhere. Added after P5 so P1-P5 keep their slugs and question_versions.
+            (
+                "relocate-out",
+                (
+                    "fund or run a program that sends people experiencing homelessness out of the jurisdiction (bus "
+                    "tickets, relocation or reunification travel), or limit shelter or services to local residents"
+                ),
+                "homeless relocation program",
+                "policy",
+                (
+                    'Wording: "supports sending homeless people elsewhere". Clearing a camp without moving people out '
+                    'of town is P4, not P6. A residency rule for shelter beds is for P6. "Help them get home" with no '
+                    "program or rule named is no_stance. Funding beds for anyone who shows up is P2, and says nothing "
+                    "about P6."
+                ),
+            ),
         ],
     )
 )
@@ -834,7 +850,7 @@ _add(
         ],
     )
 )
-# Homeless encampments reuses A1 P3, P4 and P5 (same verb phrases, its own topic id and slugs).
+# Homeless encampments reuses A1 P3, P4 and P5 (same verb phrases, its own topic id and slugs); not P6 (#2102).
 _add(
     tuple(
         Proposition(
@@ -848,7 +864,7 @@ _add(
             outcome_labels=src.outcome_labels,
             kind=src.kind,
         )
-        for n, src in enumerate(_ROWS["homelessness-and-shelters"][2:], start=1)
+        for n, src in enumerate(_ROWS["homelessness-and-shelters"][2:5], start=1)
     )
 )
 
@@ -1839,7 +1855,13 @@ NO_READING: frozenset[str] = frozenset({"Racial issues", "Religion, prayer, chur
 # Curated topics with no topic-level reading (B1): Domestic violence, id 100013, query_id domestic-violence. Access to
 # health care (100144, #2292) and Jobs and workforce (100145, #2312) are descriptive like the "Healthcare issues" theme until its own questions are written.
 DESCRIPTIVE_TOPICS: frozenset[str] = frozenset(
-    {"domestic-violence", "viral", "access-to-health-care", "jobs-and-workforce"}
+    {
+        "domestic-violence",
+        "viral",
+        "access-to-health-care",
+        "jobs-and-workforce",
+        "entertainment",
+    }
 )
 
 

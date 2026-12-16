@@ -13,6 +13,7 @@ import { lc } from '../utils/matrixStory'
 import { CENSUS_REGION_LABEL, type CensusRegionId } from '../utils/censusRegions'
 import { olsFit } from '../utils/matrixMapMath'
 import ScrollCue from '../components/story/ScrollCue'
+import FloatingNext from '../components/stance/FloatingNext'
 import { CHAPTERS, SCREENS, screenLabel, chapterDomId, chapterTitle, isChapterId, screenIndexOf, type ChapterInput, type RegionRead } from '../utils/matrixStory'
 import { geoNounFor, itemsOf, rowsFromPayload, signedChange, statsOf } from '../components/matrix/data'
 import Kpi from '../components/matrix/Kpi'
@@ -398,11 +399,24 @@ export default function DataExplorerMatrixPage() {
     return () => window.removeEventListener('keydown', onKey)
   }, [ready])
 
-  // Gentle snapping (proximity, never forced) once each screen fits the window; folio.css turns it off on phones and under reduced motion.
+  // Snapping: gentle (proximity) on a wide window, where each screen fits it; on a phone a swipe lands on the next screen's top
+  // and a screen taller than the window scrolls to its end first (#920, folio.css). Off under reduced motion.
   useEffect(() => {
     document.documentElement.classList.add('folio-snap')
     return () => document.documentElement.classList.remove('folio-snap')
   }, [])
+
+  // The screen in view is marked `data-state="active"` (#920), so the floating Continue (FloatingNext, from #915) repeats that
+  // screen's own Continue while it is out of view. A chapter opener shares its screen with the chapter's first section, which
+  // holds the Continue, so the section is the one marked.
+  const [floatShown, setFloatShown] = useState(false)
+  useEffect(() => {
+    const root = sectionsRef.current
+    if (!root || !ready) return
+    let el = document.getElementById(pos)
+    if (el?.hasAttribute('data-chapter')) el = el.nextElementSibling as HTMLElement | null
+    root.querySelectorAll<HTMLElement>('[data-section]').forEach((s) => s.setAttribute('data-state', s === el ? 'active' : 'idle'))
+  }, [pos, ready])
 
   // The cue to move on (#904): shown on every screen that has a next one.
   const cueAt = SCREENS.findIndex((x) => x.domId === pos)
@@ -525,8 +539,9 @@ export default function DataExplorerMatrixPage() {
           )
         })}
       </div>
+      <FloatingNext rootRef={sectionsRef} screen='[data-state="active"]' onShownChange={setFloatShown} />
       <ScrollCue
-        show={ready && !!cueNext}
+        show={ready && !!cueNext && !floatShown}
         nextLabel={cueNext ? screenLabel(cueNext.section, ctx.labelInput) : ''}
         onNext={() => cueNext && jump(cueNext.domId, true)}
       />

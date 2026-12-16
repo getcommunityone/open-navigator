@@ -42,7 +42,16 @@ Results file (read later by the publish rule, #1794)
               "misses": [{"id": str, "case": str, "expected": str, "got": str | null}]}}}}}
 
     ``validation_passed`` is the written-passage bar (section 3.5) plus the consistency checks, with the fixtures
-    current for the question wording. The recorded-outcome and recorded-tally checks come from minutes and are not in
+    current for the question wording.
+
+Prefilter items (#1982)
+    The screen first asks a cheap pre-filter (``questions_for(full=False)``: ``no_item`` / ``unclear`` /
+    ``item_present``) and skips the full questions on ``no_item``. A false ``no_item`` silently loses a reading, so the
+    harness also asks that question, as axis ``prefilter``, on passages derived from each topic's written
+    officials-axis passages by case (:data:`PREFILTER_PRESENT_CASES` expect ``item_present``,
+    :data:`PREFILTER_ABSENT_CASES` expect ``no_item``; ambiguous cases are left out). They are not in the YAML files,
+    so they follow the passages. Their bar is :func:`score_axis` with ``false_no_item``: item passages read as
+    ``no_item``, at most :data:`MAX_FALSE_NO_ITEM`. The recorded-outcome and recorded-tally checks come from minutes and are not in
     this file.
 """
 
@@ -80,6 +89,22 @@ FIXTURE_DIR = (
 DEFAULT_OUT_DIR = Path("data/cache/proposition_validation")
 
 AXES = ("public_presence", "public_balance", "officials", "outcome")
+# #1982: the screen's cheap pre-filter question, asked on passages derived from the officials-axis fixtures.
+PREFILTER_AXIS = "prefilter"
+PREFILTER_LABELS = ("no_item", "unclear", "item_present")
+# Officials-axis cases whose passage handles an item on the proposition: the prefilter must say item_present.
+PREFILTER_PRESENT_CASES = frozenset(
+    {
+        "plain_for", "plain_against", "both_sides", "conditional_support", "amendment_request", "rhetorical_ask",
+        "same_reason_both_ways", "long_opponent_short_supporters", "public_for_officials_against", "independence",
+        "council_question_to_staff", "officials_only", "consent_vote", "procedural_continuance", "no_public_comment",
+        "public_only", "alternative_site",
+    }
+)  # fmt: skip
+# Cases whose passage is about something else: the prefilter must say no_item. passing_mention, routine_update,
+# staff_paraphrase and reason_not_position are left out: whether "an item came up" there is a judgement call.
+PREFILTER_ABSENT_CASES = frozenset({"wrong_topic", "unrelated_sense"})
+MAX_FALSE_NO_ITEM = 1
 
 # Design 3.5 bars.
 MIN_DIRECTIONAL = 25
@@ -100,12 +125,14 @@ DIRECTIONAL: dict[str, frozenset[str]] = {
             "referred_or_studied", "placed_on_ballot", "continued",
         }
     ),
+    PREFILTER_AXIS: frozenset({"item_present"}),
 }  # fmt: skip
 NEGATIVE: dict[str, frozenset[str]] = {
     "public_presence": frozenset({"no_stance", "did_not_speak"}),
     "public_balance": frozenset(),
     "officials": frozenset({"no_stance", "consent_vote", "procedural_only"}),
     "outcome": frozenset({"discussed_no_action", "no_item"}),
+    PREFILTER_AXIS: frozenset({"no_item"}),
 }
 WRONG_TOPIC_OK = frozenset({"did_not_speak", "no_item"})
 # The officials axis has no did_not_speak or no_item label: an item on another subject leaves the officials with no
@@ -151,6 +178,8 @@ def axis_labels(axis: str, prop: Proposition) -> tuple[str, ...]:
         return OFFICIALS_LABELS
     if axis == "outcome":
         return prop.outcome_labels
+    if axis == PREFILTER_AXIS:
+        return PREFILTER_LABELS
     raise ValueError(f"unknown axis {axis!r}")
 
 
@@ -180,9 +209,31 @@ class FixtureFile:
 RETIRED_AXES = frozenset({"public_presence", "public_balance"})
 
 
+def prefilter_items(ff: FixtureFile) -> list[FixtureItem]:
+    """The prefilter items (#1982) derived from ``ff``'s officials-axis passages by case (module docstring)."""
+    out: list[FixtureItem] = []
+    for it in ff.items:
+        if it.axis != "officials":
+            continue
+        if it.case in PREFILTER_PRESENT_CASES:
+            expected = "item_present"
+        elif it.case in PREFILTER_ABSENT_CASES:
+            expected = "no_item"
+        else:
+            continue
+        out.append(FixtureItem(f"{it.id}:prefilter", it.passage, it.proposition, PREFILTER_AXIS, expected, it.case))
+    return out
+
+
 def asked_items(ff: FixtureFile) -> FixtureFile:
-    """``ff`` without the items on :data:`RETIRED_AXES`."""
-    return FixtureFile(ff.topic, ff.question_versions, [i for i in ff.items if i.axis not in RETIRED_AXES])
+    """``ff`` without the items on :data:`RETIRED_AXES`, plus the derived prefilter items (#1982)."""
+    kept = [i for i in ff.items if i.axis not in RETIRED_AXES]
+    return FixtureFile(ff.topic, ff.question_versions, kept + prefilter_items(ff))
+
+
+def question_key(item: FixtureItem) -> str:
+    """The answer key the request asks: the prefilter is the screen's reduced ``outcome`` question."""
+    return "1.outcome" if item.axis == PREFILTER_AXIS else f"1.{item.axis}"
 
 
 def load_fixture_file(path: Path) -> FixtureFile:
@@ -306,10 +357,13 @@ def build_request(
     """``(state, questions)`` for one fixture item and variant: the call state for the one proposition, and only
     the item's axis question."""
     prop = _registry()[item.proposition]
-    questions, _ = questions_for(
-        [prop], balance=item.axis == "public_balance", full=True
-    )
-    q = {f"1.{item.axis}": questions[f"1.{item.axis}"]}
+    if item.axis == PREFILTER_AXIS:  # #1982: exactly the screen's cheap question
+        questions, _ = questions_for([prop], balance=False, full=False, public=False)
+    else:
+        questions, _ = questions_for(
+            [prop], balance=item.axis == "public_balance", full=True
+        )
+    q = {question_key(item): questions[question_key(item)]}
     if variant == "shuffle":
         q = shuffle_questions(q)
     elif variant == "paraphrase":
@@ -368,10 +422,18 @@ def score_axis(
     negatives = [i for i in items if i.expected_label in NEGATIVE[axis]]
     false_directional = sum(answers.get(i.id) in DIRECTIONAL[axis] for i in negatives)
     accuracy = correct / n if n else 0.0
-    counts_ok = directional >= MIN_DIRECTIONAL and len(negatives) >= MIN_NEGATIVE
+    # The prefilter (#1982) has few no_item passages per proposition (wrong topic, unrelated sense); its risk is the
+    # other way round, an item read as no_item, so its count bar is the item passages and it fails on false_no_item.
+    prefilter = axis == PREFILTER_AXIS
+    counts_ok = directional >= MIN_DIRECTIONAL and (len(negatives) >= (1 if prefilter else MIN_NEGATIVE))
+    false_no_item = (
+        sum(answers.get(i.id) == "no_item" for i in items if i.expected_label == "item_present") if prefilter else 0
+    )
     failures = []
     if not counts_ok:
         failures.append("too few fixtures")
+    if false_no_item > MAX_FALSE_NO_ITEM:
+        failures.append(f"{false_no_item} item passages read as no_item (max {MAX_FALSE_NO_ITEM})")
     if accuracy < ACCURACY_BAR:
         failures.append(f"accuracy {accuracy:.2f} < {ACCURACY_BAR}")
     if false_directional > MAX_FALSE_DIRECTIONAL:
@@ -394,6 +456,7 @@ def score_axis(
         "n": n, "directional": directional, "negatives": len(negatives), "correct": correct,
         "accuracy": round(accuracy, 4), "false_directional": false_directional, "counts_ok": counts_ok,
         "written_passed": not failures, "failures": failures, "misses": misses,
+        **({"false_no_item": false_no_item} if prefilter else {}),
     }  # fmt: skip
 
 
@@ -482,7 +545,7 @@ def run_live(
                 resp = client.system_one(state=state, questions=q)
                 tokens += resp.input_tokens or 0
                 used_model = resp.model or used_model
-                label = _pick(resp, f"1.{it.axis}")
+                label = _pick(resp, question_key(it))
                 if label:
                     runs[variant][it.id] = label
     return runs, tokens, used_model

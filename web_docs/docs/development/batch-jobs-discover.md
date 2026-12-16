@@ -26,8 +26,11 @@ A county or municipality is searched only when all of these hold:
   `bronze.bronze_jurisdictions_municipalities_scraped` for municipalities; `youtube_channel_id` /
   `youtube_channel_url`) has one. The scraped row is the same "done" the Discover progress bar counts.
 - **Not searched recently.** Its `channel_checked_at` is empty or older than `--recheck-after-days`
-  (default **60**, was 7 until #3563, which re-searched 5,470 channel-less places every week). Every jurisdiction a run tries is stamped on its corresponding scraped bronze table, found or not
-  (#770, #1593).
+  (default **60**, was 7 until #3563, which re-searched 5,470 channel-less places every week). That stamp means the
+  website check and the YouTube search both finished (#770, #1593). A website check that finishes while the search is
+  skipped (the daily search allowance is spent) is stamped `site_checked_at` instead. The place stays in the queue. A
+  restart within the recheck window skips that website fetch, still searches YouTube, and continues with places whose
+  sites are not checked yet (#3693).
 - **In the launch cohort**, when the run has `--cohort data_centers`.
 
 Jurisdictions come never-searched first, then oldest search first. If the VPN drops mid-run, Discover waits until
@@ -43,6 +46,34 @@ alphabet.
 `--entities counties` or `--entities municipalities` restricts a run to a single entity type (default:
 `counties,municipalities`). `--recheck-after-days 0` turns the cooldown off and searches every jurisdiction still
 missing a channel.
+
+### Places with no government are left out (#3905)
+
+`funcstat` `S` (census designated places and other statistical areas), `I` (inactive) and `N` (nonfunctioning) are never
+queued. They have no council and no meetings. On 2026-12-15 that was 9,750 of the 25,461 cities not searched yet, and
+all 163 places queued as cities in Hawaii.
+
+## A search hit is checked before it is saved (#3905)
+
+When a place's own website gives no channel, Discover searches YouTube. Until 2026-12-15 it saved the first hit, whatever
+it was: Jake Paul for Santa Claus, Georgia, and Matt Walsh for Shiloh. Now `choose_searched_channel` takes the hits in
+order and keeps the first that passes:
+
+1. A channel the place's own website links or embeds is kept.
+2. Its title or handle must not name another government.
+3. Its title or handle must name this place as a government ("City of Sky Valley", "CityOfStatham"), and the title, handle
+   or description must name the state or give the place's website. The whole name must match, so "City of Richmond" is not
+   Richmond Hill. The full pattern-match gate is enough too.
+4. A school district, sheriff, library, church or newsroom with the place's name is refused: it isn't the governing body.
+
+A two-letter state code counts only after a comma, in brackets, or in capitals in the title, so "in", "or" and "me" are
+not read as Indiana, Oregon and Maine.
+
+Refused hits are written with their reason to the `rejected_candidates` column of the state's CSV and are never loaded. A
+real channel with a vague title can be refused, so that column is where to look for missed ones. It is a check on new
+finds, not a list of old channels to delete: many good older channels have titles that name nothing.
+
+Tests: `packages/scrapers/tests/test_searched_channel_gate_3905.py`.
 
 ## Why it used to run for hours (#1591)
 
