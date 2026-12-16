@@ -2,10 +2,11 @@
 
 Before #4108 a Discover run marked each place checked as it went and loaded a state's channels only after its last
 place. A run that stopped in between left places that look checked, have no channel, and are skipped for 60 days. The run's
-log still names them: a place with "Total channels found: N" in a state with no "Wrote N rows" line after it.
+log still names them: a place with "Total channels found: N" and no finished load after it. The load ends with a
+``{'loaded_ok': N, ...}`` line; a state with nothing to load ends at "Wrote N rows ... (0 with candidate channel_id)".
 
 Lists them by default. ``--apply`` clears their two check stamps, so the next run reads their website and searches
-again. Nothing else is changed, and a place checked again or given a channel since then is left alone.
+again. Nothing else is changed. A place whose channel was loaded, or that was checked again since, is left alone.
 
     python -m scrapers.youtube.reopen_lost_channels data/cache/batch_jobs/launch_discover_*.log
 """
@@ -27,7 +28,8 @@ from scrapers.youtube.discover_progress import COUNTIES_TABLE, MUNICIPALITIES_TA
 _LINE = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d+) \| \w+\s*\| \S+ - (.*)$")
 _PLACE = re.compile(r"^Discovering YouTube channels for (.+), ([A-Z]{2})$")
 _FOUND = re.compile(r"Total channels found: (\d+)")
-_WROTE = re.compile(r"^Wrote \d+ rows to ")
+_NOTHING_TO_LOAD = re.compile(r"^Wrote \d+ rows to .*\(0 with candidate channel_id\)")
+_LOADED = re.compile(r"^\{'loaded_ok': \d+")  # printed by the load step, with no log prefix
 
 
 @dataclass(frozen=True)
@@ -41,11 +43,14 @@ class LostPlace:
 
 
 def lost_places(lines: Iterable[str]) -> list[LostPlace]:
-    """Places with a channel found in a state the run never finished. Times are this machine's, as logged."""
+    """Places with a channel found in a state the run never finished loading. Times are this machine's, as logged."""
     place: tuple[str, str, datetime] | None = None
     waiting: list[tuple[str, str, datetime]] = []
     last: datetime | None = None
     for line in lines:
+        if _LOADED.match(line):
+            waiting.clear()
+            continue
         m = _LINE.match(line.rstrip("\n"))
         if not m:
             continue
@@ -57,8 +62,8 @@ def lost_places(lines: Iterable[str]) -> list[LostPlace]:
             if int(found.group(1)):
                 waiting.append(place)
             place = None
-        elif _WROTE.match(message):
-            waiting.clear()  # the state's CSV was written and loaded
+        elif _NOTHING_TO_LOAD.match(message):
+            waiting.clear()
     return [LostPlace(name, state, first, last) for name, state, first in waiting if last]
 
 
@@ -72,6 +77,10 @@ _MATCH = """
       AND COALESCE(NULLIF(s.youtube_channel_id, ''), NULLIF(s.youtube_channel_url, '')) IS NULL
       AND NOT EXISTS (
           SELECT 1 FROM intermediate.int_events_channels c WHERE c.jurisdiction_id = j.jurisdiction_id
+      )
+      AND NOT EXISTS (  -- loaded, but dbt hasn't rebuilt int_events_channels since
+          SELECT 1 FROM bronze.bronze_events_channels b
+          WHERE b.jurisdictions @> jsonb_build_array(jsonb_build_object('jurisdiction_id', j.jurisdiction_id))
       )
 """
 

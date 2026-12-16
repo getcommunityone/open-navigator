@@ -201,6 +201,7 @@ LOG = """\
 2026-12-13 20:00:00.100 | INFO     | scrapers.youtube.x:discover_channels:252 - Discovering YouTube channels for Autauga, AL
 2026-12-13 20:00:30.100 | SUCCESS  | scrapers.youtube.x:discover_channels:474 - ✓ Total channels found: 2
 2026-12-13 20:01:00.100 | SUCCESS  | __main__:discover_one_state:1049 - Wrote 1 rows to /tmp/c_AL.csv (1 with candidate channel_id)
+{'loaded_ok': 1, 'skipped_no_channel': 0, 'failed': 0}
 2026-12-13 20:02:00.100 | INFO     | scrapers.youtube.x:discover_channels:252 - Discovering YouTube channels for Bartow, GA
 2026-12-13 20:02:30.100 | SUCCESS  | scrapers.youtube.x:discover_channels:474 - ✓ Total channels found: 1
 2026-12-13 20:03:00.100 | INFO     | scrapers.youtube.x:discover_channels:252 - Discovering YouTube channels for Coweta, GA
@@ -213,6 +214,13 @@ def test_the_log_names_only_places_found_in_an_unfinished_state() -> None:
     assert (lost.name, lost.state) == ("Bartow", "GA")
     assert (lost.last - lost.first).total_seconds() == 90
     assert lost_places([]) == []
+
+
+def test_a_run_stopped_while_loading_a_state_is_not_finished() -> None:
+    lines = LOG.splitlines()[:3]
+    assert [p.name for p in lost_places(lines)] == ["Autauga"], "the list was written, but its load never ended"
+    none_kept = lines[2].replace("(1 with", "(0 with")
+    assert lost_places([*lines[:2], none_kept]) == [], "nothing passed the checks, so there was nothing to load"
 
 
 @pytest.mark.parametrize("apply", [False, True])
