@@ -4,7 +4,7 @@
     python -m ingestion.osm.entertainment_locations --extract PATH --state AL      # only features tagged addr:state=AL
     python -m ingestion.osm.entertainment_locations --extract PATH --write         # upsert into bronze
 
-Source: a local OpenStreetMap bulk extract (for example a Geofabrik state file filtered and exported with
+Source: a local OpenStreetMap bulk extract (the one ``ingestion.osm.layercake`` writes, or a Geofabrik state file filtered and exported with
 ``osmium export --add-unique-id=type_id``), read as GeoJSON (a FeatureCollection, or one feature per line in
 ``.geojsonseq`` / ``.jsonl`` / ``.ndjson``). This module never calls Overpass or any live query service and
 never downloads anything. The data is ODbL: credit "© OpenStreetMap contributors" wherever a place shows.
@@ -12,7 +12,7 @@ never downloads anything. The data is ODbL: credit "© OpenStreetMap contributor
 Tag rules (first match wins; a feature without a ``name`` is skipped, as is one marked ``access=private|no``):
 
 * ``music_venue``: ``amenity=music_venue``; ``amenity=concert_hall``; ``amenity=theatre`` only when it is an
-  amphitheater (``theatre:type`` of amphi/amphitheatre/amphitheater) or carries concert or music tags
+  amphitheater (``theatre:type`` of amphi/amphitheatre/amphitheater, or a name that says so) or carries concert or music tags
   (``theatre:genre`` or ``theatre:type`` mentioning concert or music). A plain playhouse is not a music venue.
 * ``arena_or_stadium``: ``leisure=stadium``, ``building=stadium``, ``amenity=arena``.
 * ``park``: ``leisure=park``.
@@ -68,6 +68,9 @@ _TYPE_PREFIX = {"n": "node", "w": "way", "r": "relation"}
 
 
 def _theatre_is_concert(tags: dict[str, str]) -> bool:
+    # The bulk file has no theatre:type, and mappers often leave it off: "Andrews Amphitheater" says it itself.
+    if "amphithea" in (tags.get("name") or "").lower():
+        return True
     ttype = (tags.get("theatre:type") or "").lower()
     if ttype in _AMPHI:
         return True

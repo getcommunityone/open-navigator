@@ -1,0 +1,39 @@
+version: 2
+
+# #3978: venues and parks from OpenStreetMap. Mart: entertainment_location.
+
+models:
+  - name: stg_osm__entertainment_location
+    description: >
+      Named music venues, arenas and stadiums, and parks from OpenStreetMap, one row per feature in the newest load.
+      Places just over the border are still here; the mart keeps only those inside a U.S. county.
+    columns:
+      - name: entertainment_location_id
+        description: "'osm:<node, way or relation>/<id>'."
+        data_type: text
+        tests: [unique, not_null]
+      - name: name
+        description: "The place's name as mapped."
+        data_type: text
+        tests: [not_null]
+      - name: location_kind
+        description: "music_venue, arena_or_stadium or park, from the place's tags."
+        data_type: text
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['music_venue', 'arena_or_stadium', 'park']
+      - name: latitude
+        description: "WGS84 latitude of the point, or of the outline's centroid."
+        data_type: double precision
+        tests: [not_null]
+      - name: longitude
+        description: "WGS84 longitude of the point, or of the outline's centroid."
+        data_type: double precision
+        tests: [not_null]
+      - name: source_url
+        description: "The place's page on openstreetmap.org."
+        data_type: text
+      - name: loaded_at
+        description: "When the newest extract was loaded."
+        data_type: timestamptz
