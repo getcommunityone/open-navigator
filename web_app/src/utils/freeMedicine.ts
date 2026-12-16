@@ -1,4 +1,4 @@
-import type { FreeMedicine } from '../api/freeMedicine'
+import type { FreeMedicine, FreeMedicineItem } from '../api/freeMedicine'
 import { STATE_CODE_TO_NAME } from './stateMapping'
 
 // Free medicine (#2945): the panel's pure helpers, kept apart from the component for fast refresh.
@@ -39,3 +39,17 @@ export function freeMedicineScopeLabel(stateCode?: string | null): string {
   return STATE_CODE_TO_NAME[stateCode.toUpperCase()] ?? stateCode.toUpperCase()
 }
 
+/**
+ * One row per program: its latest tax year, keeping the route's order (largest filed amount first) among the programs. The
+ * route returns one row per program and year, so without this one large program could fill several of the first slots.
+ */
+export function latestPerProgram(items: FreeMedicineItem[]): FreeMedicineItem[] {
+  const latest = new Map<string, FreeMedicineItem>()
+  for (const i of items) {
+    const seen = latest.get(i.grantor_ein)
+    if (!seen || Number(i.tax_year) > Number(seen.tax_year)) latest.set(i.grantor_ein, i)
+  }
+  const order: string[] = []
+  for (const i of items) if (!order.includes(i.grantor_ein)) order.push(i.grantor_ein)
+  return order.map((ein) => latest.get(ein)!)
+}

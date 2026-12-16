@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { FreeMedicine } from '../../api/freeMedicine'
 import { FreeMedicineView } from './FreeMedicinePanel'
-import { FIRST_PROGRAMS, amountLabel, freeMedicineBasis, freeMedicineScopeLabel, freeMedicineState } from '../../utils/freeMedicine'
+import { FIRST_PROGRAMS, amountLabel, freeMedicineBasis, freeMedicineScopeLabel, freeMedicineState, latestPerProgram } from '../../utils/freeMedicine'
 
 // Test fixture only: the panel's shape, never served.
 const item = (ein: string, name: string | null, amount: number | null, year = '2023') => ({
@@ -83,5 +83,17 @@ describe('FreeMedicinePanel (#2945)', () => {
     expect(basis).toContain('Amounts are as each program filed them.')
     expect(basis).toContain('A state view is partial.')
     expect(basis).toContain('Source: IRS Form 990 and 990-PF grant lines. As of 2026-12-01.')
+  })
+
+  it('lists each program once, at its latest tax year, in the route order', () => {
+    const rows = [item('A', 'A', 900, '2021'), item('A', 'A', 800, '2023'), item('B', 'B', 700, '2022'), item('A', 'A', 600, '2022')]
+    expect(latestPerProgram(rows).map((r) => `${r.grantor_ein}-${r.tax_year}`)).toEqual(['A-2023', 'B-2022'])
+    const html = renderToStaticMarkup(<FreeMedicineView scopeLabel="National" state="list" data={data({ items: rows })} />)
+    expect(html.match(/data-free-medicine-item=/g)).toHaveLength(2)
+  })
+
+  it('carries the state note into the empty state', () => {
+    const html = renderToStaticMarkup(<FreeMedicineView scopeLabel="Alabama" state="none" data={data({ items: [], state_note: 'Most lines name patients.' })} />)
+    expect(html).toContain('No free medicine programs on record for Alabama. Most lines name patients.')
   })
 })

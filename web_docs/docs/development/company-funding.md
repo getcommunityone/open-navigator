@@ -114,8 +114,8 @@ amount ranking (a single $8.1B line). Both stay in bronze and staging; only the 
    program's name). Not published yet: 200 with `available: false`.
 
    **Panel (#2945).** The Access to health care story's "What you can do" screen shows a Free medicine block
-   (`web_app/src/components/stance/FreeMedicinePanel.tsx`, helpers in `utils/freeMedicine.ts`): the first five programs
-   with the medicine each reported giving, as filed, the tax year and a link to the return. Its ⓘ holds `how_valued`,
+   (`web_app/src/components/stance/FreeMedicinePanel.tsx`, helpers in `utils/freeMedicine.ts`): the first five programs,
+   each once at its latest tax year, with the medicine it reported giving, as filed, the tax year and a link to the return. Its ⓘ holds `how_valued`,
    the `state_note` on a state and the source with its date. The scope label follows the filter the route applies: the
    state, else National (the route has no city filter, so a town scope reads its state). A program with no company link
    shows none; a missing amount reads "No amount filed"; no rows, a table not published yet, or a failed load each say

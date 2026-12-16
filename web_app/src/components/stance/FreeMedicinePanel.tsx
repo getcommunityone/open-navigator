@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { fetchFreeMedicine, type FreeMedicine, type FreeMedicineItem } from '../../api/freeMedicine'
 import { safeUrl } from '../../api/homelessResources'
 import HowCalculated from './HowCalculated'
-import { FIRST_PROGRAMS, amountLabel, freeMedicineBasis, freeMedicineScopeLabel, freeMedicineState, type FreeMedicineState } from '../../utils/freeMedicine'
+import { FIRST_PROGRAMS, amountLabel, freeMedicineBasis, freeMedicineScopeLabel, freeMedicineState, latestPerProgram, type FreeMedicineState } from '../../utils/freeMedicine'
 
 function Program({ item }: { item: FreeMedicineItem }) {
   const amount = amountLabel(item.amount)
@@ -41,7 +41,7 @@ export interface FreeMedicineViewProps {
  * yet, says so plainly.
  */
 export function FreeMedicineView({ scopeLabel, state, data }: FreeMedicineViewProps) {
-  const items = data?.items.slice(0, FIRST_PROGRAMS) ?? []
+  const items = latestPerProgram(data?.items ?? []).slice(0, FIRST_PROGRAMS)
   return (
     <div data-free-medicine="" data-free-medicine-state={state}>
       <p className="la-sub">
@@ -55,7 +55,11 @@ export function FreeMedicineView({ scopeLabel, state, data }: FreeMedicineViewPr
       )}
       {state === 'error' && <p className="sc-note">Free medicine programs could not be loaded right now.</p>}
       {state === 'unavailable' && <p className="sc-note">Free medicine programs are not available yet.</p>}
-      {state === 'none' && <p className="sc-note">No free medicine programs on record for {scopeLabel}.</p>}
+      {state === 'none' && (
+        <p className="sc-note">
+          No free medicine programs on record for {scopeLabel}.{data?.state_note ? ` ${data.state_note}` : ''}
+        </p>
+      )}
       {state === 'list' && (
         <>
           <p className="sc-note">Drug-company programs that give medicine free to patients who qualify. Ask your doctor or pharmacist about applying.</p>
