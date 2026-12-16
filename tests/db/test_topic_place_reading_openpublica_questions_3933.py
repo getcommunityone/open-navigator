@@ -35,7 +35,7 @@ def test_openpublica_sides_count_once_per_question_and_once_for_the_topic(seeded
                 INSERT INTO tmp_meeting_reading VALUES ('v1', 'p1', 'j_city', '2026-12-10', true);
                 CREATE TEMP TABLE tmp_meeting_reading_side (
                     topic_id integer, proposition_slug text, video_id text, prompt_version text,
-                    speaker_label text, speaker_group text, side text
+                    speaker_label text, speaker_group text, side text, speaker_meeting_label text
                 );
                 INSERT INTO tmp_meeting_reading_side VALUES
                     ({TOPIC}, 'e.ballpark', 'v1', 'p1', 'S1', 'public', 'for'),

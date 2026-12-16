@@ -11,6 +11,9 @@
     when the run holds exactly one such name (speaker_name_source 'own_words'). Not across a whole speaker label:
     residents often share a label, and that would add 5 of 271 Alabama speakers at the risk of a wrong name. Officials and staff are never named this
     way. The marts still serve a private person as "First L." and cut the full name from quotes.
+
+    speaker_meeting_label (#3396): the meeting-wide label (S1, S2 ...) the text-cue stitch gave this turn's slice label
+    (s1:S1, s3:S3 ...), from names heard and roles only, never voice. Null when the transcript has no speaker map.
 */
 
 with base as (
@@ -24,6 +27,7 @@ with base as (
         nullif(trim(t.speaker_name::text), '') as read_name,
         t.start_seconds::integer as start_seconds,
         t.turn_text::text        as turn_text,
+        nullif(trim(t.speaker_meeting_label::text), '') as speaker_meeting_label,
         t.loaded_at              as loaded_at
     from {{ source('bronze', 'bronze_meeting_pass2_turn') }} as t
 ),
@@ -84,5 +88,6 @@ select
     end::text                                                        as speaker_name_source,
     start_seconds,
     turn_text,
+    speaker_meeting_label,
     loaded_at
 from run_name

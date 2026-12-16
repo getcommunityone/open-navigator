@@ -36,7 +36,8 @@ with side as (
         s.state_code,
         s.state,
         s.side,
-        s.speaker_label,
+        -- #3396: one person across a meeting's 30-minute slices counts once when the speaker map joined their labels
+        coalesce(s.speaker_meeting_label, s.speaker_label) as speaker_label,
         s.speaker_group
     from {{ ref('meeting_reading_side') }} as s
     join {{ ref('topic_question') }} as q on q.proposition_slug = s.proposition_slug
