@@ -88,9 +88,25 @@ python -m llm.claude.openpublica_question_side --topic data-centers --export com
 python -m llm.claude.openpublica_question_side --topic data-centers --answers answers.jsonl --model "<who read them>"
 ```
 
-Not done yet: reading the comments and storing the answers, counting these sides in `data_center_meeting_position`,
-`data_center_meeting_lean` and `data_center_openpublica_comment` (dbt), and a hand-checked sample of at least 50 in
-[Open Publica votes and comments](./openpublica-votes-and-comments.md).
+**How the marts count it.** `int_openpublica_comment__data_center_side` turns a comment's stored answers on the three
+data-centers questions (newest prompt version per question) into one `side_on_centers`:
+
+- `for` when at least one answer is `for` and none is `against` or `mixed`;
+- `against` when at least one answer is `against` and none is `for` or `mixed`;
+- no side when the answers disagree, are `mixed` or all `none`, or the speaker isn't a resident.
+
+`data_center_openpublica_comment.side`, the speakers in `data_center_meeting_position` and the comment counts in
+`data_center_meeting_lean` use that side through the macro `openpublica_side_on_centers`. A comment read with no side
+keeps only an "asked a question" or "concerns only" reading of the item, never the item's for or against. A comment
+not read yet keeps the item's side, as before, so nothing changes until answers are stored. The rule is pinned by the
+dbt unit test `openpublica_data_center_side_agrees_across_questions`.
+
+**Decision (cloud worker 3, 2026-12-16):** all three questions count toward the side, because each one's "for" is for
+the data center (approve it, build it here, give it a tax break); a comment for the project but against the tax break
+has no side.
+
+Not done yet: reading the comments and storing the answers (needs the warehouse), and a hand-checked sample of at least
+50 in [Open Publica votes and comments](./openpublica-votes-and-comments.md).
 
 ## The table
 
