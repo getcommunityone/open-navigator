@@ -57,6 +57,7 @@ import MeetingChat from './pages/MeetingChat'
 import JurisdictionsSearch from './pages/JurisdictionsSearch'
 import PolicyMap from './pages/PolicyMap'
 import DecisionsMapPage from './pages/DecisionsMapPage'
+import WhoGovernsPage from './pages/WhoGovernsPage'
 import CensusDrilldownMapPage from './pages/CensusDrilldownMapPage'
 import DataExplorerLayout from './components/DataExplorerLayout'
 import AdminLayout from './components/AdminLayout'
@@ -259,6 +260,8 @@ function App() {
         <Route path="heatmap" element={<Heatmap />} />
         <Route path="policy-map" element={<PolicyMap />} />
         <Route path="decisions-map" element={<DecisionsMapPage />} />
+        {/* Does the city, the town or the county govern an address (#244)? */}
+        <Route path="who-governs" element={<WhoGovernsPage />} />
         <Route path="policy-questions" element={<PolicyQuestionsPage />} />
         <Route path="policy-question/:questionId" element={<PolicyQuestionPage />} />
         <Route path="browse-topics" element={<BrowseTopics />} />
