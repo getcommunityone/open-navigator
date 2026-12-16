@@ -197,7 +197,7 @@ is loaded or the API fails.
 **Place page (built, third part of #2897, 16 Dec 2026)**
 
 On the place page's "Get help here" section, the **Health care** tab (`?help=health_care`) shows "Check a wait or book a
-visit · <place>" above the listings (`web_app/src/components/place/CareLinks.tsx`). It calls
+visit", followed by the place name, above the listings (`web_app/src/components/place/CareLinks.tsx`). It calls
 `/api/help/care-links?jurisdiction_id=` with no kind, so every kind of link shows, wait pages first and phone last.
 
 - The 911 notice is the first line, whatever happens: while loading, when the request fails, when the table isn't
