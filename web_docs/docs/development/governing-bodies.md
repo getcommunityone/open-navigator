@@ -279,7 +279,7 @@ county governs an address, so a resident doesn't lobby a body with no say over i
   matched that we don't hold comes back with the Census name and `jurisdiction_id: null`, never a guessed id.
 - **Privacy:** the address is used for the lookup only. It is never stored or logged.
 - **The address box** (16 Dec 2026, cloud worker 1): `/who-governs` (`web_app/src/pages/WhoGovernsPage.tsx`, words in
-  `web_app/src/utils/governingBody.ts`). A resident types an address and reads "<body> governs this address", one line
+  `web_app/src/utils/governingBody.ts`). A resident types an address and reads "Tuscaloosa County governs this address" (the body's name first), one line
   on why (inside a city's limits, in a town or township, or unincorporated county land), and, when they differ, the
   county's line for county matters. Each body we hold links to its meetings page (`/jurisdiction/<id>/meetings`); a
   body with a null `jurisdiction_id` gets no link. No match says to check the street number, city and ZIP; a 503 says
