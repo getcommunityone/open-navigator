@@ -13,7 +13,7 @@ Date: 2026-12-16. Issue: #3978. Status: first slice (bronze loader) built. **Loa
 OpenStreetMap, read from a **local bulk extract** (for example a Geofabrik state file exported to GeoJSON with
 `osmium export --add-unique-id=type_id`). We never use Overpass or another live query service for this layer.
 The data is ODbL. Wherever a place shows, credit: **© OpenStreetMap contributors** (link to
-<https://www.openstreetmap.org/copyright>). Each place links back to its page at
+[openstreetmap.org/copyright](https://www.openstreetmap.org/copyright)). Each place links back to its page at
 `https://www.openstreetmap.org/<type>/<id>`.
 
 ## Tag rules
