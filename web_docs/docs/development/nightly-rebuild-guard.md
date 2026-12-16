@@ -58,11 +58,22 @@ disappeared. A table that was empty or missing before can't shrink, and a new ta
 | 3 | The selection builds protected models (they are printed) | Narrow the selection. Don't build |
 | 4 | A gold table shrank or disappeared (printed with before and after counts) | Don't publish. Tell the owner |
 
+## The tag and the selector (#1825, held for the owner's merge)
+
+- **Tag.** The 315 protected models carry the dbt tag `protected_after_drop`, set in `dbt_project/dbt_project.yml`
+  under each model's folder, one line per model. The list is the one in the
+  [Bronze rebuild plan](bronze-rebuild-plan-2026-11-30.md). A test
+  (`packages/hosting/tests/test_protected_after_drop_tags_1825.py`) fails if the tags and the plan's list differ. To
+  take a model off the list once its bronze inputs are complete, remove its line in both places.
+- **Selector.** `dbt build --selector nightly_safe` (`dbt_project/selectors.yml`) is step 4's selection (the ancestors of
+  `meeting_browse`, `event_decision`, `event_meeting_document`, `job_claim`, `data_center_site`,
+  `data_center_agenda_item` and `area_concern`) minus every tagged model. On 2026-12-16 it reaches 33 of the 86 models
+  the old selection built, none of them protected. All seven end models are protected themselves, so the
+  selector doesn't rebuild them; it rebuilds only their unprotected inputs.
+- With the tag in the manifest, `check-selection` needs no `--protected-file`.
+
 ## Still to do (#1825)
 
-- Tag the 315 protected models `protected_after_drop`, and add the `nightly_safe` selector in
-  `dbt_project/selectors.yml`. That is a dbt change, which the owner merges. Until then, pass the list with
-  `--protected-file`.
-- Wire both checks into `.claude/commands/nightly-crawl.md` steps 4 and 5. That is an agent rule file, which the owner
-  changes.
+- Wire both checks and `--selector nightly_safe` into `.claude/commands/nightly-crawl.md` steps 4 and 5, and gate
+  step 5 on the owner's word. That is an agent rule file, which the owner changes.
 - A fresh backup of gold and intermediate, streamed to Drive, before a rebuild that touches them.
