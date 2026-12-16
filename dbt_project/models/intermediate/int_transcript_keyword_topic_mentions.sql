@@ -17,6 +17,9 @@
     )
 }}
 {%- set max_videos = var('topic_mentions_max_videos', 20000) | int -%}
+{%- set piece_chars = var('topic_mentions_piece_chars', 60000) | int -%}
+{#- raise it when the way mentions are counted changes: rows counted an older way are counted again -#}
+{%- set count_version = 2 -%}
 
 /*
 int_transcript_keyword_topic_mentions — how many times a curated topic's phrases are said in a meeting (#2559), the
@@ -36,11 +39,14 @@ transcript in event_documents, and its content_tsv):
   * a mention inside a longer mention of the same topic is not counted again ("data center" inside "hyperscale data
     center" is one mention), and two phrases that match the same words count once. Overlapping (not nested) mentions
     each count.
-LIMIT (stated, not hidden): Postgres keeps at most 256 positions per lexeme and none past 16,383 in a tsvector, so in a
-very long transcript a very frequent phrase is under-counted. The count is a floor, never inflated.
+LONG TRANSCRIPTS: a tsvector keeps no position past 16,383 and at most 256 per lexeme, so content_tsv misses most of a
+long meeting: on 119 transcripts over 16,383 words it gave 1,475 data center mentions of about 3,305 (2026-12-16), and long
+meetings grew from 10% of transcripts in 2016 to 31% in 2026, which would bend any trend. So a transcript over
+topic_mentions_piece_chars characters (default 60,000, about 12,000 words) is read in pieces of that size, each with its own
+tsvector; a shorter one uses content_tsv. A phrase cut in two by a piece's edge is missed, so the count is still a floor.
 
-INCREMENTAL: a run counts the links not counted yet, or re-scanned since (_scanned_at newer than the row's
-link_scanned_at), for at most topic_mentions_max_videos meetings (default 20,000), so an unfinished backlog is picked up by
+INCREMENTAL: a run counts the links not counted yet, re-scanned since (_scanned_at newer than the row's
+link_scanned_at) or counted an older way (count_version), for at most topic_mentions_max_videos meetings (default 20,000), so an unfinished backlog is picked up by
 the next run. The cap is there for disk: 20,000 meetings sort about 3 GB, and all 311,000 at once pass Postgres's 5 GB
 temp_file_limit (tried 2026-12-16). So the first count takes about 16 runs: repeat the run until it adds no rows. Until then
 a link with no row here is not counted yet; it never means zero mentions. A changed keyword list is counted again when
@@ -61,6 +67,7 @@ pending as (
     where not exists (
         select 1 from {{ this }} as c
         where c.video_id = k.video_id and c.topic_id = k.topic_id and c.link_scanned_at >= k._scanned_at
+          and c.count_version = {{ count_version }}
     )
     {% endif %}
 ),
@@ -75,7 +82,8 @@ link as (
 doc as (
     select distinct on (d.video_id)
         d.video_id,
-        d.event_document_id
+        d.event_document_id,
+        d.content_length
     from {{ ref('event_documents') }} d
     where d.document_type = 'transcript'
       and d.video_id is not null
@@ -106,17 +114,32 @@ topic_lexeme as (
     select distinct topic_id, unnest(lexemes) as lexeme from phrase
 ),
 
--- the transcript's positions for each lexeme any of the topic's phrases uses (one TOAST read per transcript)
+-- a short transcript is one piece (its stored tsvector); a long one is cut up, so no position passes the tsvector cap
+piece as (
+    select d.video_id, 0 as piece_no, unnest(array[e.content_tsv]) as tsv
+    from doc d
+    join {{ ref('event_documents') }} e on e.event_document_id = d.event_document_id
+    where coalesce(d.content_length, 0) <= {{ piece_chars }}
+    union all
+    select d.video_id, n as piece_no, to_tsvector('english', substr(e.content, n * {{ piece_chars }} + 1, {{ piece_chars }})) as tsv
+    from doc d
+    join {{ ref('event_documents') }} e on e.event_document_id = d.event_document_id
+    cross join lateral generate_series(0, (d.content_length - 1) / {{ piece_chars }}) as n
+    where d.content_length > {{ piece_chars }}
+),
+
+-- the transcript's positions for each lexeme any curated phrase uses (one read per piece)
+piece_lex as materialized (
+    select p.video_id, p.piece_no, x.lexeme, x.positions
+    from piece p
+    cross join lateral unnest(p.tsv) as x(lexeme, positions, weights)
+    where x.lexeme in (select lexeme from topic_lexeme)
+),
+
 pair_lex as (
-    select l.video_id, l.topic_id, x.lexeme, x.positions
+    select l.video_id, l.topic_id, x.piece_no, x.lexeme, x.positions
     from link l
-    join doc d on d.video_id = l.video_id
-    join (
-        select e.event_document_id, unnest(array[e.content_tsv]) as tsv
-        from {{ ref('event_documents') }} e
-        where e.event_document_id in (select event_document_id from doc)
-    ) e on e.event_document_id = d.event_document_id
-    cross join lateral unnest(e.tsv) as x(lexeme, positions, weights)
+    join piece_lex x on x.video_id = l.video_id
     join topic_lexeme tl on tl.topic_id = l.topic_id and tl.lexeme = x.lexeme
 ),
 
@@ -134,9 +157,9 @@ phrase_lex as (
     cross join lateral generate_subscripts(ph.lexemes, 1) as i
 ),
 
--- every occurrence of a phrase lexeme, as the phrase start position it implies
+-- every occurrence of a phrase lexeme, as the phrase start position it implies (pieces are kept 20,000 positions apart)
 hit as (
-    select f.video_id, f.topic_id, pl.keyword, (pos - pl.off)::integer as start_pos, pl.idx, pl.n_lex, pl.span
+    select f.video_id, f.topic_id, pl.keyword, (f.piece_no * 20000 + pos - pl.off)::integer as start_pos, pl.idx, pl.n_lex, pl.span
     from pair_lex f
     join phrase_lex pl on pl.topic_id = f.topic_id and pl.lexeme = f.lexeme
     cross join lateral unnest(f.positions) as pos
@@ -173,6 +196,7 @@ select
     l.topic_id::text                    as topic_id,
     coalesce(c.n_mentions, 0)::integer  as n_mentions,
     l._scanned_at::timestamptz          as link_scanned_at,
+    {{ count_version }}::integer        as count_version,
     '{{ run_started_at }}'::timestamptz as _counted_at
 from link l
 left join counted c on c.video_id = l.video_id and c.topic_id = l.topic_id

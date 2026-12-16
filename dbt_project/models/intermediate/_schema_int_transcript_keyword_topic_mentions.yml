@@ -7,8 +7,8 @@ models:
     description: >
       How many times a curated topic's phrases are said in a meeting's transcript, one row per (video_id, topic_id) for
       every curated topic link in int_transcript_keyword_topic. A mention nested in a longer one (data center inside
-      hyperscale data center) counts once. Counted from the transcript's tsvector positions, so in a very long
-      transcript a very frequent phrase is under-counted (Postgres keeps 256 positions per lexeme): the count is a floor.
+      hyperscale data center) counts once. A long transcript is read in
+      pieces, because a tsvector keeps no position past 16,383; a phrase cut by a piece's edge is missed, so the count is a floor.
       Each run counts at most topic_mentions_max_videos meetings (default 20,000), so a link with no row isn't counted yet.
     tests:
       - dbt_utils.unique_combination_of_columns:
@@ -30,6 +30,9 @@ models:
                 min_value: 0
       - name: link_scanned_at
         description: "The link's _scanned_at when it was counted; a link scanned later is counted again."
+      - name: count_version
+        description: "Which way of counting the row was made with; rows from an older way are counted again."
+        tests: [not_null]
       - name: _counted_at
         description: "When this run counted it."
 
@@ -103,9 +106,9 @@ unit_tests:
         # SQL, not rows: rows need the table to exist already, which would block its first build
         format: sql
         rows: |
-          select 'v1' as video_id, '1' as topic_id, 9 as n_mentions, '2026-12-15 00:00:00+00'::timestamptz as link_scanned_at
+          select 'v1' as video_id, '1' as topic_id, 9 as n_mentions, '2026-12-15 00:00:00+00'::timestamptz as link_scanned_at, 2 as count_version
           union all
-          select 'v2', '1', 9, '2026-12-15 00:00:00+00'::timestamptz
+          select 'v2', '1', 9, '2026-12-15 00:00:00+00'::timestamptz, 2
       - input: ref('event_documents')
         rows:
           - {event_document_id: 1, video_id: v1, document_type: transcript, content_length: 9, content_tsv: "'center':2 'data':1"}
@@ -116,3 +119,31 @@ unit_tests:
       rows:
         - {video_id: v2, topic_id: "1", n_mentions: 1}
         - {video_id: v3, topic_id: "1", n_mentions: 2}
+
+  - name: int_transcript_keyword_topic_mentions_reads_long_ones_whole
+    description: >
+      #2559: a transcript longer than topic_mentions_piece_chars is read from its text in pieces, not from content_tsv,
+      which stops at position 16,383 (here it holds only the first mention).
+    model: int_transcript_keyword_topic_mentions
+    overrides:
+      macros:
+        is_incremental: false
+      vars:
+        topic_mentions_piece_chars: 45
+    given:
+      - input: ref('civicsearch_topic')
+        rows:
+          - {topic_id: 1, source: curated}
+      - input: ref('int_topic_phrase')
+        rows:
+          - {topic_id: 1, topic_source: curated, keyword: "data center"}
+      - input: ref('int_transcript_keyword_topic')
+        rows:
+          - {video_id: v1, topic_id: "1", _scanned_at: "2026-12-15 00:00:00+00"}
+      - input: ref('event_documents')
+        rows:
+          - {event_document_id: 1, video_id: v1, document_type: transcript, content_length: 89, content_tsv: "'center':2 'data':1",
+             content: "data center one was discussed at length. the data centers came up again. one data center."}
+    expect:
+      rows:
+        - {video_id: v1, topic_id: "1", n_mentions: 3}

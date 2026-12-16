@@ -132,14 +132,17 @@ transcript's `content_tsv`.
 - **No double counting.** A mention inside a longer mention of the same topic is one mention ("data center" inside
   "hyperscale data center"). Two phrases that match the same words count once ("data center" and "Data Centers").
   Overlapping mentions that aren't nested each count.
-- **A floor, never inflated.** Postgres keeps at most 256 positions for each lexeme in a tsvector, and none past
-  position 16,383. In a very long transcript, a very frequent phrase is under-counted.
+- **Long transcripts are read in pieces.** Postgres keeps no word position past 16,383 in a tsvector, so counting from
+  `content_tsv` missed most of a long meeting: on 119 transcripts over that length it gave 1,475 data center mentions of
+  about 3,305. Long meetings also grew from 10% of transcripts in 2016 to 31% in 2026, which would bend any trend. A
+  transcript over 60,000 characters (`topic_mentions_piece_chars`) is now read in pieces of that size, and the same 119
+  give 3,327. A phrase cut in two by a piece's edge is missed. (Checked 2026-12-16 against a plain text search.)
 - **Every counted link gets a row.** It is 0 when no phrase is found at its positions, so a re-scanned link never keeps
   an old count.
 - **Speed.** Matching is one group-by over the phrase lexemes' positions, with no per-position lookups. A synthetic test
   of 1,000 dense transcripts × 5 topics ran in 32 seconds on a local Postgres 16.
-- **20,000 meetings a run.** Each dbt run counts at most `topic_mentions_max_videos` meetings that aren't counted yet or
-  were re-scanned since. All 311,000 at once pass the 5 GB `temp_file_limit`. The first count takes about 16 runs; after
+- **20,000 meetings a run.** Each dbt run counts at most `topic_mentions_max_videos` meetings that aren't counted yet,
+  were re-scanned since, or were counted an older way (`count_version`). All 311,000 at once pass the 5 GB `temp_file_limit`. The first count takes about 16 runs; after
   that a nightly run keeps up. Until a link has a row it isn't counted yet, which is not the same as zero mentions.
 - **Tests.** A dbt unit test holds these answers: case, nesting, duplicates, a stop-word gap, the longest transcript
   only, and no rows for non-curated topics. The same SQL was checked on a local Postgres 16 with that fixture.
