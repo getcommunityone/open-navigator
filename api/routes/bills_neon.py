@@ -759,6 +759,29 @@ async def get_bill_versions(
     }
 
 
+#: #1599: the slim table of the bills the site links to, published where the full ``bills`` mart is not (Neon).
+BILL_SERVING_TABLE = "bill_serving"
+BILL_TABLES = ("bills", BILL_SERVING_TABLE)
+
+
+async def fetch_bill_row(conn: Any, sql_template: str, params: tuple) -> Any:
+    """One bill from ``bills``, or from ``bill_serving`` when ``bills`` isn't published (Neon, #1599).
+
+    Both carry the columns the bill page reads, so the same SELECT runs on either. When neither table is there the
+    ``UndefinedTableError`` is raised, and the page answers 500 as before."""
+    last: Exception | None = None
+    for table in BILL_TABLES:
+        try:
+            return await conn.fetchrow(sql_template.replace("__TABLE__", table), *params)
+        except asyncpg.exceptions.UndefinedTableError as e:
+            if f'"{table}"' not in str(e):
+                raise  # another relation is missing (jurisdictions): not a reason to try the slim table
+            logger.warning("bill page: {} not available; trying the next table", table)
+            last = e
+    assert last is not None
+    raise last
+
+
 @router.get("/{bill_id}")
 async def get_bill_details(bill_id: str):
     """
@@ -804,20 +827,18 @@ async def get_bill_details(bill_id: str):
                 b.jurisdiction_id,
                 b.state_code,
                 j.name AS jurisdiction_name
-            FROM bills b
+            FROM __TABLE__ b
             LEFT JOIN jurisdictions j ON j.jurisdiction_id = b.jurisdiction_id
             WHERE __WHERE__
             ORDER BY b.latest_action_date DESC NULLS LAST
             LIMIT 1
         """
 
+        where = "b.bill_uid = $1" if by_uid else "b.state_code = $1 AND b.identifier = $2"
+        params = (bill_id,) if by_uid else (state, bill_number)
+
         async with pool.acquire() as conn:
-            if by_uid:
-                row = await conn.fetchrow(bill_sql.replace("__WHERE__", "b.bill_uid = $1"), bill_id)
-            else:
-                row = await conn.fetchrow(
-                    bill_sql.replace("__WHERE__", "b.state_code = $1 AND b.identifier = $2"), state, bill_number
-                )
+            row = await fetch_bill_row(conn, bill_sql.replace("__WHERE__", where), params)
 
             if not row:
                 raise HTTPException(

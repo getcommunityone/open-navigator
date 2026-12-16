@@ -336,12 +336,47 @@ school_districts AS (
     LEFT JOIN jurisdiction_zip   jz ON sd.geoid = jz.geoid
 ),
 
--- Districts the unified gazetteer does not list (#3505). The bronze school-district
--- table is the Census unified layer, so a regional district that is only in the
--- NCES LEA directory never becomes a jurisdictions row. The seed carries that
--- directory row (LEA id, directory name, state, office zip). A geoid the gazetteer
--- already has is skipped, so this cannot rename an existing district. No latitude
--- or FUNCSTAT: the directory does not carry them.
+-- Regular public school districts from the NCES CCD LEA directory that the Census unified
+-- school-district gazetteer omits (#3073): elementary-only, secondary-only, and regional
+-- districts. Every row has a 7-digit NCES LEA id (geoid) and uses the same jurisdiction_id
+-- scheme as nces_school_district_gap. Any geoid already in bronze_jurisdictions_school_districts
+-- is skipped so existing unified-district ids and geometries stay untouched.
+nces_school_districts AS (
+    SELECT DISTINCT ON (n.nces_id)
+        bronze.jurisdiction_id_from_place(btrim(n.district_name), n.nces_id) AS jurisdiction_id,
+        n.nces_id                                                            AS geoid,
+        n.nces_id                                                            AS fips_code,
+        LEFT(n.nces_id, 2)                                                   AS state_fips_code,
+        UPPER(btrim(n.state_code))                                           AS state_code,
+        btrim(n.district_name)                                               AS name,
+        'school_district'                                                    AS jurisdiction_type,
+        NULL::VARCHAR(8)                                                     AS ansicode,
+        NULL::VARCHAR(5)                                                     AS lsad,
+        'E'::VARCHAR(1)                                                      AS funcstat,
+        NULL::VARCHAR(5)                                                     AS lograde,
+        NULL::VARCHAR(5)                                                     AS higrade,
+        NULL::NUMERIC                                                        AS area_sq_miles,
+        NULL::NUMERIC                                                        AS latitude,
+        NULL::NUMERIC                                                        AS longitude,
+        NULLIF(LEFT(btrim(n.zip), 5), '')::VARCHAR(5)                        AS zip,
+        n.ingestion_date::TIMESTAMP                                          AS ingestion_date
+    FROM {{ source('bronze', 'bronze_jurisdictions_school_districts_nces_directory') }} AS n
+    WHERE length(n.nces_id) = 7
+      AND n.district_type LIKE 'Regular public school district%'
+      AND n.district_name IS NOT NULL
+      AND btrim(n.district_name) <> ''
+      AND n.state_code IS NOT NULL
+      AND btrim(n.state_code) <> ''
+      AND NOT EXISTS (
+          SELECT 1
+          FROM {{ source('bronze', 'bronze_jurisdictions_school_districts') }} AS sd
+          WHERE sd.geoid = n.nces_id
+      )
+    ORDER BY n.nces_id, n.ingestion_date DESC NULLS LAST
+),
+
+-- Districts the unified gazetteer and NCES regular-district pull still do not list (#3505).
+-- A geoid already covered above is skipped, so this cannot duplicate or rename an existing district.
 nces_school_district_gap AS (
     SELECT
         bronze.jurisdiction_id_from_place(s.district_name, s.nces_id) AS jurisdiction_id,
@@ -366,6 +401,11 @@ nces_school_district_gap AS (
         SELECT 1
         FROM {{ source('bronze', 'bronze_jurisdictions_school_districts') }} AS sd
         WHERE sd.geoid = s.nces_id
+    )
+      AND NOT EXISTS (
+        SELECT 1
+        FROM nces_school_districts AS nsd
+        WHERE nsd.geoid = s.nces_id
     )
 ),
 
@@ -431,6 +471,8 @@ unioned AS (
     SELECT * FROM municipalities
     UNION ALL
     SELECT * FROM school_districts
+    UNION ALL
+    SELECT * FROM nces_school_districts
     UNION ALL
     SELECT * FROM nces_school_district_gap
     UNION ALL

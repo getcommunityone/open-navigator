@@ -292,12 +292,22 @@ function countedStats(data: StoryData, scope: StoryScope, readMeetings?: number 
     // wider mention set stays in the passages count's own words below.
     { key: 'meetings', value: readMeetings ?? mentions?.counts?.meetings ?? 0, label: 'meetings where a data center came up' },
     { key: 'passages', value: mentions?.counts?.passages ?? 0, label: readMeetings != null && mentions?.counts?.meetings != null ? `meeting passages quoted, from ${fmt(mentions.counts.meetings)} meetings whose records mention data centers` : 'meeting passages quoted' },
-    { key: 'agendas', value: agendas?.counts ? agendas.counts.upcoming + agendas.counts.past : 0, label: 'meeting agendas that name a data center' },
-    { key: 'claims', value: (claims?.totals?.construction ?? 0) + (claims?.totals?.operations ?? 0), label: 'jobs claims made in meetings' },
+    // #1292: the list's own total when served (it counts undated agendas too), so the tile and its list agree.
+    { key: 'agendas', value: agendas?.total ?? (agendas?.counts ? agendas.counts.upcoming + agendas.counts.past : 0), label: 'meeting agendas that name a data center' },
+    { key: 'claims', value: claims?.total ?? (claims?.totals?.construction ?? 0) + (claims?.totals?.operations ?? 0), label: 'jobs claims made in meetings' },
     { key: 'sites', value: sitesOnRecord, label: `data center sites on record${scope.city && scope.stateName ? ` in ${scope.stateName}` : ''}, from ${siteSourcesText(sites?.items, sitesOnRecord) ?? 'Epoch AI'}` },
     { key: 'projects', value: projects?.total ?? 0, label: 'data center projects on record, from announcements and Epoch AI' },
   ]
   return all.filter((s) => s.value > 0)
+}
+
+/** The scope a count's list is for: sites are listed by state, so under a city their list (and label) is the state's (#1292). */
+export function recordDrillScope(kind: 'agendas' | 'claims' | 'sites' | 'projects', scope: StoryScope): { drill: { stateCode?: string; city: string | null }; label: string } {
+  if (kind === 'sites') {
+    // The list is always fetched without the city, so the label never names one.
+    return { drill: { stateCode: scope.stateCode, city: null }, label: scope.stateName ?? 'National' }
+  }
+  return { drill: { stateCode: scope.stateCode, city: scope.city }, label: storyScopeLabel(scope) }
 }
 
 /** The note under a row of counts: which place they are for, and which of them are wider than that. */

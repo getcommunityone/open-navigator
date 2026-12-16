@@ -420,6 +420,14 @@ talked about data centers in 2 meetings." beside an almost all red national map 
 - **API.** `GET /api/topics/{topic}/caption-facts` adds `wider` (`CaptionWiderLean[]`: `level`, `state_code`, `state`,
   `lean_meetings`, `public_against_meetings`, `public_against_states`, `disagreement_meetings`), read with the same lean
   SQL at the broader scope; a scope with no reading loaded is left out, and national scope has `wider: null`.
+- **Keyword false hits are never read (15 Dec 2026, #1717).** A meeting the lean mart flags `excluded_no_item` (the
+  reading found no item on the topic: `outcome_group = 'no_item'` at P >= 0.7, #1136) is not a meeting read and carries
+  no public or official position. One fragment, `LEAN_COUNTED_SQL` (`api/routes/topic_caption_facts.py`), applies the
+  rule in caption-facts (`build_lean_sql`: `lean_meetings` and every position count) and in the public step of
+  `/outcomes`; the meeting list already left those meetings out (`LEAN_NOT_EXCLUDED_SQL`, `api/routes/data_centers.py`).
+  Before this, caption-facts counted them, so "meetings read" (and any of them with a public position) was a little
+  higher than the meeting list. How many rows carry the flag, and how many of those had a position, is a read-only
+  warehouse count still to be recorded on #1717.
 - **Start button.** `storyStartLabel(topic, label)` names the topic and the place: "Start the data center story for
   Tuscaloosa, Alabama", "Start the Flock and license plate readers story" nationally.
 

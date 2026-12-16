@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom'
+import { queryFormLocation } from '../utils/storyPath'
 import { useLocation as useLocationContext } from '../contexts/LocationContext'
 import { placePickRemounts, searchAfterPick } from '../utils/headerPlace'
 import { PLACE_PICK_STATE } from './usePlacePick'
@@ -74,12 +75,14 @@ export function useStickyPlace(): void {
     } catch {
       return
     }
-    const next = stickyRewrite({ pathname: loc.pathname, search: new URLSearchParams(loc.search), saved, seenAt, pickedAt })
+    // A story's path URL (/stories/guns/alabama, #2216) reads as ?state=; StoryRoute moves a new ?state= back into the path.
+    const here = queryFormLocation(loc.pathname, loc.search)
+    const next = stickyRewrite({ pathname: here.pathname, search: here.search, saved, seenAt, pickedAt })
     if (!next) return
     const qs = next.toString()
     // Off home the page reads its scope on mount, so the pick marker remounts it (Layout); home follows the URL in place.
-    const remount = placePickRemounts(loc.pathname)
-    navigate(`${loc.pathname}${qs ? `?${qs}` : ''}${loc.hash}`, {
+    const remount = placePickRemounts(here.pathname)
+    navigate(`${here.pathname}${qs ? `?${qs}` : ''}${loc.hash}`, {
       replace: true,
       state: remount ? { ...((loc.state as Record<string, unknown> | null) ?? {}), [PLACE_PICK_STATE]: Date.now() } : loc.state,
     })

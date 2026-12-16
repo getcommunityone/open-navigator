@@ -1,0 +1,105 @@
+"""#1225: `counts_only=true` on GET /api/search serves the home picker's badges without the slow row legs.
+
+Every DB leg is mocked, so this runs without a warehouse.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from typing import Any
+
+import httpx
+from fastapi import FastAPI
+
+from api.routes import search, search_postgres
+
+
+def _get(params: dict[str, Any]) -> httpx.Response:
+    app = FastAPI()
+    app.include_router(search.router, prefix="/api")
+
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
+            return await c.get("/api/search", params=params)
+
+    return asyncio.run(go())
+
+
+def test_counts_only_skips_every_row_leg_and_keeps_real_counts(monkeypatch):
+    row_calls: list[str] = []
+
+    async def row_leg(*a, **k):
+        row_calls.append("row")
+        await asyncio.sleep(5)  # the slow meetings / documents legs on a common word
+        return []
+
+    async def bills_count(*a, **k):
+        return 17
+
+    async def docs_count(*a, **k):
+        return 4
+
+    monkeypatch.setattr(search_postgres, "search_bills_pg", row_leg)
+    monkeypatch.setattr(search_postgres, "search_documents_pg", row_leg)
+    monkeypatch.setattr(search_postgres, "search_jurisdictions_pg", row_leg)
+    monkeypatch.setattr(search, "count_bills", bills_count)
+    monkeypatch.setattr(search, "count_documents", docs_count)
+    monkeypatch.setattr(search, "SUBSEARCH_TIMEOUT_S", 2.0)
+
+    res = _get({"types": "bills,documents,jurisdictions", "q": "health", "limit": 1, "counts_only": "true"})
+    assert res.status_code == 200
+    body = res.json()
+    assert row_calls == []
+    assert body["type_totals"] == {"bills": 17, "documents": 4}
+    # jurisdictions has no count query: omitted (no badge), never a total from a capped row fetch.
+    assert "jurisdictions" not in body["type_totals"]
+    assert all(v == [] for v in body["results"].values())
+
+
+def test_counts_only_omits_a_timed_out_count(monkeypatch):
+    async def bills_count(*a, **k):
+        return 17
+
+    async def hang_docs_count(*a, **k):
+        await asyncio.sleep(5)
+        return 99
+
+    monkeypatch.setattr(search, "count_bills", bills_count)
+    monkeypatch.setattr(search, "count_documents", hang_docs_count)
+    monkeypatch.setattr(search, "SUBSEARCH_TIMEOUT_S", 0.05)
+
+    res = _get({"types": "bills,documents", "q": "health", "limit": 1, "counts_only": "true"})
+    assert res.status_code == 200
+    assert res.json()["type_totals"] == {"bills": 17}
+
+
+def test_counts_only_keeps_org_type_facets(monkeypatch):
+    async def org_facets(**k):
+        return {"selected": 12, "nonprofit": 10, "church": 2}
+
+    monkeypatch.setattr(search, "count_organization_types", org_facets)
+
+    res = _get({"types": "organizations", "facets": "org_type", "state": "AL", "limit": 1, "counts_only": "true"})
+    assert res.status_code == 200
+    body = res.json()
+    assert body["type_totals"] == {"organizations": 12}
+    assert body["org_type_totals"] == {"nonprofit": 10, "church": 2}
+
+
+def test_without_counts_only_the_row_legs_still_run(monkeypatch):
+    calls: list[str] = []
+
+    async def bills_rows(*a, **k):
+        calls.append("rows")
+        return []
+
+    async def bills_count(*a, **k):
+        return 3
+
+    monkeypatch.setattr(search_postgres, "search_bills_pg", bills_rows)
+    monkeypatch.setattr(search, "count_bills", bills_count)
+
+    res = _get({"types": "bills", "state": "AL", "limit": 1})
+    assert res.status_code == 200
+    assert calls == ["rows"]
+    assert res.json()["type_totals"]["bills"] == 3

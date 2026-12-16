@@ -2200,6 +2200,47 @@ async def spend_route(
         raise HTTPException(status_code=500, detail=f"Batch jobs spend failed: {exc}") from exc
 
 
+class BudgetLine(BaseModel):
+    model: str
+    call_count: int
+    unpriced_call_count: int
+    spent_usd: float
+    limit_usd: Optional[float] = None
+
+
+class BudgetResponse(BaseModel):
+    month: str
+    day: str
+    daily_limit_usd: float
+    daily_spent_usd: float
+    paid_jobs_blocked: bool
+    blocked_by: List[str] = []
+    lines: List[BudgetLine]
+    total: BudgetLine
+
+
+@router.get(
+    "/llm-budget",
+    response_model=BudgetResponse,
+    dependencies=[Depends(require_admin)],
+)
+async def llm_budget_route() -> BudgetResponse:
+    """Today's model spend against the daily budget, and this month's per model against its limit (admin, #3031).
+
+    Read from this machine's usage logs (``llm.usage.budget``), the same numbers the batch jobs' budget guard
+    checks before a paid call. ``daily_limit_usd`` 0 (the default) means paid jobs refuse to start. A call with no
+    sourced price is counted in ``unpriced_call_count``, never priced at a guess. ``month`` and ``day`` are UTC
+    ISO strings.
+    """
+    from llm.usage.budget import budget_summary
+
+    try:
+        return BudgetResponse(**(await asyncio.to_thread(budget_summary)))
+    except Exception as exc:
+        logger.exception("batch-jobs llm budget failed")
+        raise HTTPException(status_code=500, detail=f"Batch jobs budget failed: {exc}") from exc
+
+
 @router.get("/failed-videos", response_model=FailedVideosListResponse)
 async def list_failed_videos(
     batch_id: Optional[str] = Query(

@@ -99,7 +99,7 @@ describe('Browse all topics (#1343, #1361)', () => {
   it('routes live stories to /stories/<slug> and candidate topics to /browse-topics?topic_id= keeping place', () => {
     const story = t('guns', 10, 20, true, 1000, 2000, true, 100005)
     const candidate = t('affordable-housing', 20, 40, true, 1000, 2000, false, 83)
-    expect(topicDestination(story, 'GA', 'Atlanta')).toBe('/stories/guns?state=GA&city=Atlanta')
+    expect(topicDestination(story, 'GA', 'Atlanta')).toBe('/stories/guns/georgia?city=Atlanta')
     expect(topicDestination(candidate, 'GA', 'Atlanta')).toBe('/browse-topics?topic_id=83&state=GA&city=Atlanta')
     expect(topicDestination(candidate, null, 'Atlanta')).toBe('/browse-topics?topic_id=83')
   })

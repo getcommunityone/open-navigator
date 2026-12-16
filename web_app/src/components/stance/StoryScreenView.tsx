@@ -36,6 +36,7 @@ import { cappedLead, chartSpec, type ChartData, type ChartKey } from '../../util
 import { specDisplay } from '../../utils/displayFit'
 import { groupColors } from '../../utils/groupColor'
 import { jobClaimsBoxes, positionsBoxes, statusBoxes, type BoxesSpec } from '../../utils/screenBoxes'
+import { storyHref } from '../../utils/storyPath'
 
 interface Props {
   screen: StoryScreen
@@ -210,7 +211,7 @@ export default function StoryScreenView(p: Props) {
   const mapDrill = useMapDrill()
   const mapState = mapDrill.state ?? scope.stateCode ?? null
   const mapOnly = mapDrill.state != null && mapDrill.state !== scope.stateCode
-  const storyHref = (code: string) => `/stories/${p.topicSlug ?? 'data-centers'}?${(p.carryReading ? p.carryReading(new URLSearchParams({ state: code, screen: 'overview' })) : new URLSearchParams({ state: code, screen: 'overview' })).toString()}`
+  const stateStoryHref = (code: string) => storyHref(p.topicSlug ?? 'data-centers', null, p.carryReading ? p.carryReading(new URLSearchParams({ state: code, screen: 'overview' })) : new URLSearchParams({ state: code, screen: 'overview' }))
   const statesMap = () => (
     <StoryStatesMap
       onMapState={mapDrill.open}
@@ -223,7 +224,7 @@ export default function StoryScreenView(p: Props) {
       highlight={scope.stateCode ?? null}
       zoom={scope.stateCode ? { stateCode: scope.stateCode } : null}
       officialsTotal={null}
-      href={storyHref}
+      href={stateStoryHref}
       subject={topicSubject.replace(/s$/, '').replace(/^/, 'a ')}
       stance={reading?.stance}
       positionReading={reading?.positionReading ?? null}
@@ -297,7 +298,7 @@ export default function StoryScreenView(p: Props) {
                         // At state scope, the state's counties (#1039) from the v4 place readings (#2042); the state outline when
                         // none of its meetings can be placed. #2304: also when only the map was drilled, with the story a link.
                         <>
-                        {mapOnly && <MapDrillBar stateCode={mapState} onCountry={() => mapDrill.open(null)} storyHref={storyHref(mapState)} />}
+                        {mapOnly && <MapDrillBar stateCode={mapState} onCountry={() => mapDrill.open(null)} storyHref={stateStoryHref(mapState)} />}
                         {reading.survey ? (
                           <SurveyMap data={reading.survey} stateCode={mapState} controls={reading.compareControl} labelledBy={`story-h-${screen.id}`} />
                         ) : (
@@ -357,7 +358,7 @@ export default function StoryScreenView(p: Props) {
                     ) : (
                       <DumbbellChart topic="data-centers" stateCode={scope.stateCode} scopeLabel={storyScopeLabel(scope)} subject="data centers" idBase={`story-${screen.id}`} />
                     )}
-                    <StatRow stats={stats} label={`What the records cover: ${storyScopeLabel(scope)}`} roll={p.active} screenId={screen.id} />
+                    <StatRow stats={stats} label={`What the records cover: ${storyScopeLabel(scope)}`} roll={p.active} screenId={screen.id} scope={scope} />
                     <p className="stance-note">{statsScopeNote(stats, scope, p.readMeetings)}</p>
                     </>)}
                   </div>

@@ -52,6 +52,18 @@ class NewsResponse(BaseModel):
     items: list[NewsItem]
     total: int = Field(..., description="Stories served in scope after the name gate (before the limit).")
     checked_through: datetime | None = Field(None, description="The newest story date held.")
+    topic_tracked: bool | None = Field(
+        None,
+        description=(
+            "Whether news is tagged for this topic at all (#2674): true when any story, in any place, carries the "
+            "topic; false when none ever has, so 0 means 'not tracked yet', not 'no news'. Null when no topic was "
+            "asked or the news mart is not published."
+        ),
+    )
+
+
+#: Whether the topic has any story at all, anywhere (#2674). One indexed probe, not a count.
+TOPIC_TRACKED_SQL = "SELECT EXISTS (SELECT 1 FROM news_story WHERE topic_slug = $1::text)"
 
 
 def mark_title(title: str, match_text: str | None) -> str:
@@ -176,6 +188,7 @@ async def news(
             async with pool.acquire() as conn:
                 rows = await conn.fetch(sql, *params)
                 latest = await conn.fetchval("SELECT max(story_at) FROM news_story")
+                tracked = bool(await conn.fetchval(TOPIC_TRACKED_SQL, topic_clean)) if topic_clean else None
                 await ensure_place_names(conn, [state_code, *(r["state_code"] for r in rows)])
             await ensure_officials()
         except asyncpg.exceptions.UndefinedTableError:
@@ -204,4 +217,4 @@ async def news(
             )
             for r in kept[:limit]
         ]
-        return NewsResponse(items=items, total=len(kept), checked_through=latest)
+        return NewsResponse(items=items, total=len(kept), checked_through=latest, topic_tracked=tracked)

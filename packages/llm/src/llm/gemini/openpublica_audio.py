@@ -132,6 +132,32 @@ def archive_identifier(url: str | None) -> str | None:
     return None
 
 
+#: An archive.org identifier: letters, digits, dot, dash and underscore (archive.org's own rule for item names).
+_ARCHIVE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")
+
+
+def archive_item_url(identifier: str) -> str:
+    """The ``https://archive.org/details/<item>`` URL for an archive.org identifier (``--archive-item``, #3119).
+
+    :func:`download_audio` reads that item's file list from ``archive.org/metadata/<item>`` and downloads its smallest
+    audio derivative. Raises ``ValueError`` for anything that isn't a bare identifier (a URL, a path, spaces)."""
+    ident = (identifier or "").strip()
+    if not _ARCHIVE_ID.match(ident):
+        raise ValueError(f"not an archive.org identifier: {identifier!r}")
+    return f"https://archive.org/details/{ident}"
+
+
+def diarization_route(media_url: str | None) -> str | None:
+    """The route a Pass 1 read took (web_docs/docs/development/diarization-rollout.md, #3118): ``youtube_url`` with no
+    recording given, ``archive_audio`` for an archive.org recording, and ``None`` for any other recording (a
+    government's own file or stream, or one saved by hand), which the route table doesn't name."""
+    if not media_url:
+        return "youtube_url"
+    if archive_identifier(media_url) is not None:
+        return "archive_audio"
+    return None
+
+
 def pick_audio_file(files: Sequence[dict[str, Any]]) -> dict[str, Any] | None:
     """The smallest audio-only file an archive.org item lists (its MP3 derivative, usually), or ``None``."""
     audio = [

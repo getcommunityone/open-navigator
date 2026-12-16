@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { queryFormLocation } from '../utils/storyPath'
 import { useLocation as useLocationContext } from '../contexts/LocationContext'
 import { PLACE_PICK_STATE } from '../hooks/usePlacePick'
 import { phonePlaceState, placePickRemounts, searchForScope } from '../utils/headerPlace'
@@ -14,8 +15,10 @@ export default function HeaderPlaceScope({ onPickPlace }: { onPickPlace: () => v
   // nothing saved, and returns to the place the page had, not a different saved town.
   const [back, setBack] = useState<{ state: string; city: string | null } | null>(null)
   const town = back ?? saved
-  const search = new URLSearchParams(routerLocation.search)
-  const state = phonePlaceState(routerLocation.pathname, search, town)
+  // A story's path URL (/stories/guns/alabama, #2216) reads as ?state=; StoryRoute moves a new ?state= back into the path.
+  const here = queryFormLocation(routerLocation.pathname, routerLocation.search)
+  const search = here.search
+  const state = phonePlaceState(here.pathname, search, town)
   // A pick changes the saved place; the place left for National is no longer the one to return to.
   useEffect(() => setBack(null), [saved])
 
@@ -24,13 +27,13 @@ export default function HeaderPlaceScope({ onPickPlace }: { onPickPlace: () => v
       const st = (search.get('state') ?? '').trim().toUpperCase()
       if (st) setBack({ state: st, city: (search.get('city') ?? '').trim() || null })
     }
-    const next = searchForScope(routerLocation.pathname, search, target, town)
+    const next = searchForScope(here.pathname, search, target, town)
     if (next.toString() === search.toString()) return
     const qs = next.toString()
-    const home = !placePickRemounts(routerLocation.pathname)
+    const home = !placePickRemounts(here.pathname)
     // Home stays mounted and zooms its map to the new place (#1550). Elsewhere, Layout remounts once this URL commits so
     // label and data move together.
-    navigate(`${routerLocation.pathname}${qs ? `?${qs}` : ''}${routerLocation.hash}`, {
+    navigate(`${here.pathname}${qs ? `?${qs}` : ''}${routerLocation.hash}`, {
       replace: home,
       state: home ? routerLocation.state : { [PLACE_PICK_STATE]: Date.now() },
     })
