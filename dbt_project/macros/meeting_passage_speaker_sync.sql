@@ -22,7 +22,7 @@ create table if not exists {{ this.schema }}.meeting_passage_speaker_scan (
 -#}
 {% if is_incremental() %}
 delete from {{ this }} t
-where t.attributed_at < '{{ run_started_at }}'::timestamp
+where t.attributed_at is distinct from '{{ run_started_at }}'::timestamp
   and (
       not exists (
           select 1
