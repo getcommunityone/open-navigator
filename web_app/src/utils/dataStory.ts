@@ -302,7 +302,7 @@ function countedStats(data: StoryData, scope: StoryScope, readMeetings?: number 
 }
 
 /** The scope a count's list is for: sites are listed by state, so under a city their list (and label) is the state's (#1292). */
-export function recordDrillScope(kind: 'agendas' | 'claims' | 'sites' | 'projects', scope: StoryScope): { drill: { stateCode?: string; city: string | null }; label: string } {
+export function recordDrillScope(kind: 'passages' | 'agendas' | 'claims' | 'sites' | 'projects', scope: StoryScope): { drill: { stateCode?: string; city: string | null }; label: string } {
   if (kind === 'sites') {
     // The list is always fetched without the city, so the label never names one.
     return { drill: { stateCode: scope.stateCode, city: null }, label: scope.stateName ?? 'National' }

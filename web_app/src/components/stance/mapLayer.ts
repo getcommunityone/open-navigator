@@ -114,3 +114,31 @@ export function topicSites<T>(topicSlug: string | null | undefined, sites: T[] |
   return topicSlug === 'data-centers' || topicSlug === SHELTERS_SLUG || topicSlug === JOBS_SLUG ? (sites ?? null) : null
 }
 
+/** A place the left column might show. Only `status` decides which topic it belongs to. */
+export interface PlaceCardSite {
+  status: string | null
+}
+
+/**
+ * #3979: the home map stays mounted when the reader changes topic, so a shelter card opened on
+ * Homelessness and shelters used to remain under "So far" and "What happens next" on Entertainment.
+ * The card shows only when every place belongs to this topic. A topic with no locations layer, and a
+ * fresh load that has not opened a place, show none.
+ */
+export function topicPlaceCard<T extends PlaceCardSite>(slug: string | null | undefined, sites: readonly T[] | null | undefined): readonly T[] | null {
+  if (!slug || !sites || sites.length === 0) return null
+  const kind = slug === SHELTERS_SLUG ? 'shelter' : slug === JOBS_SLUG ? 'job_center' : slug === 'data-centers' ? 'data_center' : null
+  if (!kind) return null
+  const belongs = (s: PlaceCardSite) =>
+    kind === 'shelter' ? s.status === 'shelter' : kind === 'job_center' ? s.status === 'job_center' : s.status !== 'shelter' && s.status !== 'job_center'
+  return sites.every(belongs) ? sites : null
+}
+
+/** The topic a map's location flags stand for, when that map is not given a slug. */
+export function locationTopicSlug(o: { shelterLayer?: boolean; jobLayer?: boolean; siteLayer?: boolean }): string | null {
+  if (o.shelterLayer) return SHELTERS_SLUG
+  if (o.jobLayer) return JOBS_SLUG
+  if (o.siteLayer) return 'data-centers'
+  return null
+}
+

@@ -52,7 +52,7 @@ Bodies follow Open Publica where there is no competing standard: a meeting's bod
 | `read_document_pages` | A page range of an agenda/minutes PDF as markdown, `## Page N` per page | `/api/document/proxy` |
 | `find_help` | Places that help with one need (shelter, food, health care, women, pets, benefits), with 211/988 | `/api/homeless-resources` |
 | `local_issue` | What a place said, decided and scheduled on one active topic; local groups; officials; for data centers, the sites in or near it | `/api/topics/...`, `/api/officials/contacts`, `/api/data-centers/site-points` |
-| `get_service` | Official portal, steps, documents and fees for 311 or boat registration | `/api/public-services` |
+| `get_service` | Official portal, steps, documents and fees for 311 or boat registration; for emergency room, urgent care or doctor, the 911 notice and each facility's links to check a wait or book a visit | `/api/public-services`, `/api/help/care-links` |
 | `get_directions` | Google Maps directions link to a place (name and address, or coordinates) | none (built locally) |
 | `contact_script` | Standard call, text or email script to an official on a topic, with follow-up links | `local_issue`'s sources |
 | `list_script_roles` | The roles scripts are written for, with channels and sources | none |
@@ -85,6 +85,11 @@ The help tools follow the [help agent design](help-agent-design.md). They never 
   `checked_date`, from `public_service_link` ([Public service links](../data-sources/public-services.md), #2357). A
   state service says it is the same everywhere in the state; a row checked over a year ago says to confirm on the
   official site. With no checked source it says so (`available: false`) and never guesses a link or fee.
+  - `service` may also be `emergency_room`, `urgent_care` or `doctor` (spaces and hyphens are accepted, #2897). These
+    call `GET /api/help/care-links` with `kind` `er`, `urgent` or `clinic` and return `emergency_notice` and
+    `not_medical_advice` first, then `facilities`, each with its `links` (`link_kind`, `label`, `url_or_phone`,
+    `publisher`, `checked_on`, in the API's order) and the phone `fallback`. The notice is returned even when the API
+    has no links or fails. Links only, never a live wait number; nothing about the person is sent or kept.
 - **`get_directions(name?, address?, city?, state?, latitude?, longitude?, travel_mode?)`** (#2522): returns
   `directions_url` in Google's public Maps URLs format (`https://www.google.com/maps/dir/?api=1&destination=...`,
   free, no key), plus `destination`, `travel_mode` (driving, walking, bicycling or transit) and a note. Coordinates win

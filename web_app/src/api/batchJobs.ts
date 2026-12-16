@@ -142,6 +142,14 @@ export type LaunchLog = {
   current_since: string
   /** Operator blocker from the log tail (billing / VPN) (#699). */
   blocker?: string | null
+  /** False when this log's run has ended, so the page says "Not running" above it (#3967). */
+  is_live?: boolean
+  /** When the run started (ISO), from the log's name. */
+  started_at?: string | null
+  /** Exit code from the `.exit` file beside the log; null while running or when the run left none. */
+  exit_code?: number | null
+  /** Plain reason the run ended ("finished", "exit 127"); empty while live. */
+  ended_reason?: string
 }
 
 export async function fetchLaunchLog(step: string): Promise<LaunchLog> {
@@ -815,7 +823,17 @@ export type DiscoverMissStatus =
   | 'site_error'
   | 'searched_no_match'
 
-export type DiscoverMissEntity = 'counties' | 'municipalities'
+/** The four government types Discover counts (#3072, #3947), in the order the page shows them. */
+export const DISCOVER_MISS_ENTITIES = ['counties', 'cities', 'townships', 'school_districts'] as const
+
+export type DiscoverMissEntity = (typeof DISCOVER_MISS_ENTITIES)[number]
+
+/** Older links say `municipalities`; that is the cities type (#3947). Unknown values read as no filter. */
+export function normalizeDiscoverMissEntity(value: string | null | undefined): DiscoverMissEntity | '' {
+  const v = (value || '').trim().toLowerCase()
+  const e = v === 'municipalities' ? 'cities' : v
+  return (DISCOVER_MISS_ENTITIES as readonly string[]).includes(e) ? (e as DiscoverMissEntity) : ''
+}
 
 export type DiscoverMissRow = {
   jurisdiction_id: string

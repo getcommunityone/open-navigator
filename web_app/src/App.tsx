@@ -65,6 +65,7 @@ import DataExplorerScorecardPage from './pages/DataExplorerScorecardPage'
 import LazyRouteBoundary from './components/LazyRouteBoundary'
 import { loadDataStory, loadTopicStory, loadedStoryPage } from './utils/storyRoutePreload'
 import BillDetail from './pages/BillDetail'
+import OrdinanceDetail from './pages/OrdinanceDetail'
 import GrantDetail from './pages/GrantDetail'
 import DecisionDetail from './pages/DecisionDetail'
 import MeetingDetail from './pages/MeetingDetail'
@@ -362,6 +363,7 @@ function App() {
           <Route path="news-refresh" element={<NewsRefreshAdminPage />} />
         </Route>
         <Route path="bill/:billId" element={<BillDetail />} />
+        <Route path="ordinances/:ordinanceUid" element={<OrdinanceDetail />} />
         <Route path="grants/:id" element={<GrantDetail />} />
         <Route path="efile990" element={<Efile990Viewer />} />
         <Route path="efile990/:objectId" element={<Efile990Viewer />} />

@@ -187,11 +187,17 @@ numbers:** for each ER, urgent care and clinic we list, it shows where to check.
   database failure answers the same way, with the error logged, so the notice is never missing.
 - The response adds `label`, `fallback`, `available`, `not_medical_advice` and `note` to the issue's contract.
 
+**Help agent (built, second part of #2897, 16 Dec 2026)**
+
+`get_service(place, service)` takes `emergency_room`, `urgent_care` or `doctor` as well as the public services. It calls
+`/api/help/care-links` with `kind` `er`, `urgent` or `clinic` and returns the same `emergency_notice`,
+`not_medical_advice`, `facilities` and `links`. The notice is first in its notes, and it is returned even when no link
+is loaded or the API fails.
+
 **Still to come on #2897**
 
 - the hand-checked Tuscaloosa seed and its dbt model with the tests above;
-- the place page's help section;
-- the help agent's `get_service` returning the same links and notice.
+- the place page's help section.
 
 **Phase 2 (a separate issue):** a live wait number, shown only where the facility publishes it publicly and its terms
 allow reuse. It shows "as of" with the time, and is hidden once it is older than 30 minutes.

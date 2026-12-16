@@ -737,6 +737,7 @@ app.include_router(application_links_routes.admin_router, prefix="/api")
 from api.routes import obituary_partners as obituary_partners_routes
 
 app.include_router(obituary_partners_routes.admin_router, prefix="/api")
+app.include_router(obituary_partners_routes.partner_router, prefix="/api")
 # Family obituary form and moderation queue (#3243).
 from api.routes import obituaries as obituaries_routes
 
@@ -2121,6 +2122,14 @@ async def startup_event():
         if hf_datasets_ok < len(test_datasets):
             logger.warning("  ⚠️  Some datasets are not accessible - API may have limited functionality")
     
+    # #2539: warm the topic places cache in the background (off unless TOPIC_PLACES_PREWARM lists topic ids).
+    try:
+        from api.routes.topic_places_prewarm import schedule_prewarm
+
+        schedule_prewarm()
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"Topic places warm-up not started: {e}")
+
     logger.info("")
     logger.info("="*80)
     logger.info(f"✅ API READY{_ready_note}")
