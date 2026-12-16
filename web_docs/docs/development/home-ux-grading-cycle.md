@@ -27,6 +27,42 @@ Each view is the first screen only, on the real API. Screenshots come from `web_
 
 Rounds 1 to 39 used D1, D2, P1 and P2 (then named the four views). D3 and P3 were added in round 40.
 
+## Screenshot change report (#4126)
+
+Between grading rounds, `web_app/e2e/ux-change-report.mjs` shows what changed since the last look. It runs against the
+local or dev site, never the public communityone.com. It takes six full-page screenshots, compares each with the previous
+run, and writes one page to review:
+
+- the views: the home page, the state drill-down and the town page, on desktop (1440 × 900) and phone (390 × 844);
+- changed areas boxed in red, with the share of the screen that changed;
+- the visible lines of text that are new or gone, so a number that moved shows up as words;
+- any view that failed (page didn't open, "The map could not be loaded", still loading after 60 s, or a page error),
+  flagged at the top.
+
+```bash
+cd web_app
+node e2e/ux-change-report.mjs http://localhost:5173 ../.playwright-mcp/changes              # AL and Tuscaloosa
+node e2e/ux-change-report.mjs http://localhost:5173 ../.playwright-mcp/changes --state GA --city Atlanta
+# open ../.playwright-mcp/changes/latest.html
+```
+
+- **Output:** each run goes in `<outdir>/<UTC stamp>/` (`<view>.png`, `<view>.diff.png`, `<view>.txt`, `<view>.json`,
+  `report.html`), and `<outdir>/latest.html` points at the newest run.
+- **The first run** has nothing to compare against, so it only saves the baseline.
+- **What counts as changed:** a view is "changed" when at least `--threshold` percent of its pixels moved (default
+  `0.5`).
+- **Noise:** before each screenshot, the script scrolls the page and waits for every image, so a thumbnail that hadn't
+  loaded yet doesn't count as a change. Two runs with nothing changed score 0.0% on every view.
+- **Browser version:** if the installed Chromium doesn't match the project's Playwright version, set
+  `PLAYWRIGHT_CHROMIUM_PATH` to a Chromium binary.
+
+**Every 2 hours.** Either:
+
+- run `/loop 2h` in Claude Code on the machine serving the site, with a prompt that runs the command and summarises
+  `latest.html`; or
+- add a crontab line in WSL, for example
+  `0 */2 * * * cd ~/projects/open-navigator/web_app && node e2e/ux-change-report.mjs http://localhost:5173 ../.playwright-mcp/changes >> /tmp/ux-change-report.log 2>&1`.
+
 ## Scoring
 
 Score each view **from its screenshot only**, on four axes, each 1 to 10. The view's score is their average.
