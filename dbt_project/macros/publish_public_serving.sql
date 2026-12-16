@@ -151,6 +151,7 @@
     'jurisdiction_meeting_source_history':  "_s.state_code in {{states}}",
     'event':                               "_s.state_code in {{states}}",
     'event_meeting':                       "_s.state_code in {{states}}",
+    'event_meeting_type':                  "_s.state_code in {{states}}",
     'event_decision':                      "_s.state_code in {{states}}",
     'event_documents':                     "_s.state_code in {{states}}",
     'event_meeting_document':              "_s.state_code in {{states}}",
@@ -301,7 +302,7 @@
 
 
 {%- set served = [
-    'event', 'event_meeting', 'event_documents', 'event_meeting_document',
+    'event', 'event_meeting', 'event_meeting_type', 'event_documents', 'event_meeting_document',
     'meeting_document', 'event_analysis_provenance', 'event_decision', 'event_decision_place', 'decision_speakers',
     'event_uncontested_item',
     'event_place_geocoded', 'event_financial_item', 'event_bill', 'event_topic',

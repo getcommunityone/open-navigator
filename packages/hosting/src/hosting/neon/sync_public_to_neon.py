@@ -218,6 +218,7 @@ CIVIC_SERVING = frozenset(
         "event_bill",
         "event_topic",
         "event_meeting",
+        "event_meeting_type",  # #841: narrow meeting_type projection for analysed meetings (~0.6 MB)
         "event_meeting_document",
         "event_analysis_provenance",  # #798: how each analysis was made (one small row per analysis)
         # event_documents is intentionally absent — see DEDICATED_LOADER above
