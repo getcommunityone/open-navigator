@@ -79,19 +79,20 @@ describe('rental rules layer (#3102)', () => {
 
   it('a cap shows on its area, and a missing count is said, never filled from the whole place (#4050)', () => {
     const capped = area({ area_kind: 'tourist_overlay', area_label: 'Downtown', area_name: null, palette_key: 'permit', rule_label: 'Allowed', license_cap: 150, license_cap_scope: 'homes in larger buildings' })
-    const town: RulePlace = { ...place([capped]), license_count: 429, license_count_what: 'active rentals of every kind', license_count_on: '2026-11-17', license_count_url: 'https://example.org/meeting' }
+    const town: RulePlace = { ...place([capped]), license_count: 429, license_count_what: 'active rentals', license_count_on: '2026-11-17', license_count_url: 'https://example.org/meeting' }
     expect(ruleKey([town])[0].label).toBe('Downtown: allowed, 150-license cap')
     const popup = ruleAreaPopupHtml(capped)
     expect(popup).toContain('License cap: 150')
-    expect(popup).toContain('we haven’t found a published count')
+    expect(popup).toContain('We haven’t found a published count')
+    expect(popup).not.toContain('In use now')
     const html = renderToStaticMarkup(<RulesLayerFrame places={[town]} scopeLabel="Alabama" controls={null} />)
-    expect(html).toContain('429 active rentals of every kind')
+    expect(html).toContain('429 active rentals')
     expect(html).toContain('Nov 17, 2026')
     expect(html).toContain('https://example.org/meeting')
-    expect(html).toContain('The license caps count only some of these')
+    expect(html).toContain('That isn’t a count against a license cap')
     const counted = { ...capped, license_count: 1120, license_count_on: '2026-12-01', license_count_url: 'https://example.org/count' }
     expect(ruleAreaPopupHtml(counted)).toContain('1,120 (Dec 1, 2026)')
-    expect(renderToStaticMarkup(<RulesLayerFrame places={[{ ...town, areas: [counted] }]} scopeLabel="Alabama" controls={null} />)).not.toContain('count only some')
+    expect(renderToStaticMarkup(<RulesLayerFrame places={[{ ...town, areas: [counted] }]} scopeLabel="Alabama" controls={null} />)).not.toContain('against a license cap')
   })
 
   it('no cap and no count add nothing', () => {

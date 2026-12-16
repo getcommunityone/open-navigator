@@ -12,10 +12,10 @@ function capHtml(a: RuleArea): string {
   if (a.license_cap == null) return ''
   const url = a.license_count_url ? safeUrl(a.license_count_url) : null
   const when = a.license_count_on ? ` (${escapeHtml(shortDay(a.license_count_on))})` : ''
-  const used = a.license_count == null ? 'we haven’t found a published count' : `${a.license_count.toLocaleString('en-US')}${when}`
+  const used = a.license_count == null ? '' : `${a.license_count.toLocaleString('en-US')}${when}`
   return (
     `<div style="margin-top:4px"><strong>License cap: ${a.license_cap.toLocaleString('en-US')}</strong>${a.license_cap_scope ? ` for ${escapeHtml(a.license_cap_scope)}` : ''}.</div>` +
-    `<div><strong>In use now:</strong> ${url && a.license_count != null ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${used} ↗</a>` : used}.</div>`
+    (a.license_count == null ? '<div>We haven’t found a published count of the licenses issued under this cap.</div>' : `<div><strong>In use now:</strong> ${url ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${used} ↗</a>` : used}.</div>`)
   )
 }
 

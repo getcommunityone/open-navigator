@@ -140,8 +140,8 @@ because the section covers only the city.
   whole place and is served on the place; any other kind must count exactly what that area's cap counts. The mart takes
   the newest row of each. Never work a count out or estimate it.
 
-City staff told a council committee on 2026-11-17 that Tuscaloosa has 429 active short-term rentals. That is every kind,
-citywide, so the map never sets it against a cap. Checked 2026-12-16, we found no published count for either cap, and the
+City staff told a council committee on 2026-11-17 that Tuscaloosa has 429 active short-term rentals. They gave no
+breakdown by building type or zone, so the map never sets it against a cap. Checked 2026-12-16, we found no published count for either cap, and the
 map says so. When the city gives one, add a `tourist_overlay` and a `rest_of_city` row and rebuild `place_law_area`.
 
 **To add a place:** read its code, add its rows to both seeds, run the loader, then build `place_law_area`. The mart

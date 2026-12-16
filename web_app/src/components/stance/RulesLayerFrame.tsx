@@ -64,7 +64,7 @@ function ActiveNow({ p }: { p: RulePlace }) {
   return (
     <p className="stance-note" data-license-count="">
       <strong>{p.license_count.toLocaleString('en-US')} {p.license_count_what}</strong> in {p.jurisdiction_name} ({url ? <a href={url} className="underline">{when}</a> : when}).
-      {uncounted && ' The license caps count only some of these, and we haven’t found a published count for them.'}
+      {uncounted && ' That isn’t a count against a license cap: we haven’t found one published. Click an area for what its cap covers.'}
     </p>
   )
 }
