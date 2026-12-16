@@ -73,7 +73,8 @@ approves it first.
   - `GET /api/admin/obituaries?status=pending_review|published|archived` (default `pending_review`, oldest first):
     the submitted and served text side by side, with the flags. The submitter's email is not in it.
   - `POST /api/admin/obituaries/{id}/approve`, `/reject` and `/archive`, each with an optional
-    `{obituary_text}` that replaces the served text. Approve publishes a pending notice. Reject archives a pending
+    `{obituary_text}`. On approve it replaces the served text after the same privacy check as the form (`redact()`
+    runs again and the flags are refreshed); reject and archive ignore it. Approve publishes a pending notice. Reject archives a pending
     notice without publishing it. Archive takes any notice down and sets `removed_at`. Nothing is deleted. A second
     approve or archive is a 409.
 

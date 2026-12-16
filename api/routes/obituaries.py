@@ -270,7 +270,8 @@ def _moderate(
     db: Session,
     user: User,
 ) -> ModerationResult:
-    notice = db.get(Obituary, obituary_id)
+    # Row lock, so two moderators can't both pass the status check (no-op on SQLite).
+    notice = db.get(Obituary, obituary_id, with_for_update=True)
     if notice is None:
         raise HTTPException(status_code=404, detail="notice not found")
     if action in ("approve", "reject") and notice.status != "pending_review":
@@ -280,8 +281,14 @@ def _moderate(
     if action == "archive" and notice.status == "archived":
         raise HTTPException(status_code=409, detail="notice is already archived")
     edited = (body.obituary_text or "").strip() if body else ""
-    if edited:
-        notice.obituary_text = edited
+    if edited and action == "approve":
+        # A moderator's edit goes through the same privacy check as the form, so approve never publishes text that
+        # skipped it; the flags are refreshed from the edited copy.
+        checked = redact(edited, notice.full_name)
+        notice.obituary_text = checked.text
+        notice.privacy_flags = [
+            {"kind": f.kind, "excerpt": f.excerpt} for f in checked.flags
+        ]
     now = _now()
     notice.reviewed_at = now
     notice.reviewed_by = f"user:{user.user_id}"

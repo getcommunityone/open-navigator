@@ -208,6 +208,18 @@ def test_approve_publishes_with_the_moderators_text(client, db_session) -> None:
     assert client.post(f"/api/admin/obituaries/{oid}/approve").status_code == 409
 
 
+def test_a_moderators_edit_goes_through_the_privacy_check(client, db_session) -> None:
+    oid = _submit(client)
+    client.post(
+        f"/api/admin/obituaries/{oid}/approve",
+        json={
+            "obituary_text": "Robert Test Example is survived by his sister, Jane Sample."
+        },
+    )
+    saved = db_session.get(Obituary, uuid.UUID(oid))
+    assert "Jane S." in saved.obituary_text and "Jane Sample" not in saved.obituary_text
+
+
 def test_reject_archives_without_publishing(client, db_session) -> None:
     oid = _submit(client)
     assert (
