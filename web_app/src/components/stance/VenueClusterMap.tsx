@@ -6,8 +6,9 @@ import 'leaflet/dist/leaflet.css'
 import { fetchEntertainmentLocations, type EntertainmentLocations, type LocationPoint } from '../../api/entertainmentLocations'
 import { venuePlace, venuePopupHtml } from '../../lib/venuePopup'
 import { MAP_POPUP_OPTIONS } from '../../lib/mapPopup'
-import { PARK_COLOR, VENUE_COLOR, venueGroup, type VenueGroup } from './venueColor'
+import { PARK_COLOR, PARK_INK, VENUE_COLOR, venueGroup, type VenueGroup } from './venueColor'
 import AreaBasemap from './AreaBasemap'
+import type { StreetFocus } from './pointLayers'
 import { STREET_MAP_ZOOM, countLabel, mergeClose, paddedBbox, stateShapes } from './clusterMapMath'
 import { FitAndFloor, MAP_LIMITS, US_BOUNDS, clusterIcon as roundCluster, pinIcon as roundPin } from './clusterMap'
 import { STATES_TOPO, asGeo, atlasKey, fetchAtlas } from './stateAtlas'
@@ -44,7 +45,7 @@ function squareCluster(count: number, fill: string): L.DivIcon {
   return L.divIcon({
     className: '',
     html:
-      `<div style="display:flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;color:#fff;` +
+      `<div style="display:flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;color:${PARK_INK};` +
       `font-size:12px;font-weight:700;background:${fill};border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,0.35)">${countLabel(count)}</div>`,
     iconSize: [size, size],
     iconAnchor: [size / 2, size / 2],
@@ -90,11 +91,11 @@ function ServerClusters({ stateCode, onData }: { stateCode: string | null; onDat
         const pt = p.item
         if (p.count === 1 && pt) {
           const where = venuePlace(pt)
-          const m = L.marker([pt.lat, pt.lon], { icon: pinFor(g), keyboard: false, title: `${pt.name}, ${pt.kind_label}${where ? `, ${where}` : ''}` })
+          const m = L.marker([pt.lat, pt.lon], { icon: pinFor(g), zIndexOffset: g === 'venue' ? 1000 : 0, keyboard: false, title: `${pt.name}, ${pt.kind_label}${where ? `, ${where}` : ''}` })
           m.bindPopup(() => venuePopupHtml(pt), MAP_POPUP_OPTIONS)
           layer.addLayer(m)
         } else {
-          const m = L.marker([p.lat, p.lon], { icon: clusterFor(g, p.count), title: `${p.count.toLocaleString('en-US')} ${groupWords(g, p.count)}`, keyboard: false })
+          const m = L.marker([p.lat, p.lon], { icon: clusterFor(g, p.count), zIndexOffset: g === 'venue' ? 1000 : 0, title: `${p.count.toLocaleString('en-US')} ${groupWords(g, p.count)}`, keyboard: false })
           if (d.zoom >= INDIVIDUAL_ZOOM) m.bindTooltip(`${p.count.toLocaleString('en-US')} ${groupWords(g, p.count)} at this one spot`)
           else m.on('click', () => map.setView([p.lat, p.lon], Math.min(map.getZoom() + 2, MAP_LIMITS.maxZoom)))
           layer.addLayer(m)
@@ -134,15 +135,14 @@ function useStateBounds(stateCode: string | null) {
   return { bounds: bounds ?? (stateCode && (q.isError || q.data) ? US_BOUNDS : null), pending: !!stateCode && q.isPending }
 }
 
-export default function VenueClusterMap({ stateCode = null, scopeLabel, onStreet, onData: report }: { stateCode?: string | null; scopeLabel: string; onStreet?: (street: boolean) => void; onData?: (d: EntertainmentLocations | undefined) => void }) {
+export default function VenueClusterMap({ stateCode = null, scopeLabel, onStreet, focus = null, height = BOX.height }: { stateCode?: string | null; scopeLabel: string; /** #3978: open on this spot (a mark clicked on the state's shapes) instead of the whole state. */ focus?: StreetFocus | null; height?: string; onStreet?: (street: boolean) => void }) {
   const sb = useStateBounds(stateCode)
   const [data, setData] = useState<{ d: EntertainmentLocations | undefined; failed: boolean }>({ d: undefined, failed: false })
   const onData = useMemo(
     () => (d: EntertainmentLocations | undefined, failed: boolean) => {
       setData({ d, failed })
-      report?.(d)
     },
-    [report],
+    [],
   )
 
   if (sb.pending || !sb.bounds) return <Status kind="loading">Loading venues and parks for {scopeLabel}…</Status>
@@ -151,11 +151,11 @@ export default function VenueClusterMap({ stateCode = null, scopeLabel, onStreet
   const unavailable = !!d && !d.available
   const none = !!d && d.available && d.clusters.length === 0 && d.points.length === 0
   return (
-    <div style={{ ...BOX, position: 'relative' }} className="health-map" data-venue-map={stateCode ? 'state' : 'national'} role="region" aria-label={`Map of music venues and parks, ${scopeLabel}`}>
+    <div style={{ ...BOX, height, position: 'relative' }} className="health-map" data-venue-map={stateCode ? 'state' : 'national'} role="region" aria-label={`Map of music venues and parks, ${scopeLabel}`}>
       <MapContainer bounds={sb.bounds} {...MAP_LIMITS} scrollWheelZoom={false} style={{ height: '100%', width: '100%', background: '#ffffff' }}>
         <AreaBasemap stateCode={stateCode} credit={CREDIT} onStreet={onStreet} />
         <ServerClusters stateCode={stateCode} onData={onData} />
-        <FitAndFloor bounds={sb.bounds} maxZoom={STREET_MAP_ZOOM - 1} slack={stateCode ? 1 : 0} />
+        <FitAndFloor bounds={sb.bounds} maxZoom={STREET_MAP_ZOOM - 1} slack={stateCode ? 1 : 0} focus={focus} />
       </MapContainer>
       {(!d || data.failed || unavailable || none) && (
         <div className="health-map__overlay" role={data.failed ? 'alert' : 'status'} aria-live="polite" data-venue-status={data.failed ? 'error' : unavailable || none ? 'empty' : 'loading'} style={{ position: 'absolute', top: 8, left: '50%', transform: 'translateX(-50%)', zIndex: 500, background: '#fff', padding: '4px 10px', borderRadius: 6, boxShadow: '0 1px 4px rgba(0,0,0,0.25)', fontSize: 13 }}>

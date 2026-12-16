@@ -13,6 +13,10 @@ The Traffic safety map has a **Deadly crashes** button beside Comments (`?layer=
 every state. It is a locations layer like health centers (#2960): dots show only when the reader picks it, and the
 choice carries from the national map into a state.
 
+The crashes are drawn on the same state and county shapes as the data center sites, with counted marks; clicking one
+opens the street map there. The drawing is shared by every locations layer:
+[One shape map for every locations layer](entertainment-locations-layer.md#one-shape-map-for-every-locations-layer).
+
 ## Source
 
 NHTSA's [Fatality Analysis Reporting System](https://www.nhtsa.gov/research-data/fatality-analysis-reporting-system-fars)

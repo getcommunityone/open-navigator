@@ -3121,6 +3121,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/entertainment/location-states": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Entertainment Location States
+         * @description Mapped music venues, arenas and parks per state: a count of what OpenStreetMap holds, not of what exists.
+         */
+        get: operations["entertainment_location_states_api_entertainment_location_states_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/entertainment/locations": {
         parameters: {
             query?: never;
@@ -13648,6 +13668,48 @@ export interface components {
             state?: string | null;
             /** State Code */
             state_code?: string | null;
+        };
+        /** LocationStateCount */
+        LocationStateCount: {
+            /** Arenas Or Stadiums */
+            arenas_or_stadiums: number;
+            /** Music Venues */
+            music_venues: number;
+            /** Parks */
+            parks: number;
+            /** State Code */
+            state_code: string;
+            /** Total */
+            total: number;
+        };
+        /** LocationStateCounts */
+        LocationStateCounts: {
+            /**
+             * Attribution
+             * @default © OpenStreetMap contributors
+             */
+            attribution: string;
+            /**
+             * Attribution Url
+             * @default https://www.openstreetmap.org/copyright
+             */
+            attribution_url: string;
+            /**
+             * Available
+             * @description False until public.entertainment_location is published.
+             * @default false
+             */
+            available: boolean;
+            /**
+             * Coverage Note
+             * @default OpenStreetMap is mapped by volunteers: small or new venues, and bars that host bands, are often missing, and park mapping varies by county. A count of places is a count of what is mapped, not of what exists.
+             */
+            coverage_note: string;
+            /**
+             * States
+             * @default []
+             */
+            states: components["schemas"]["LocationStateCount"][];
         };
         /** LocationsResponse */
         LocationsResponse: {
@@ -27325,6 +27387,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    entertainment_location_states_api_entertainment_location_states_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationStateCounts"];
                 };
             };
         };

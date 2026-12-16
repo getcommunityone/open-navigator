@@ -13,3 +13,5 @@ export type VenueGroup = 'venue' | 'park'
 
 /** Music venues and arenas or stadiums are one mark (the owner's "music venues"); parks the other. */
 export const venueGroup = (k: LocationKind): VenueGroup => (k === 'park' ? 'park' : 'venue')
+/** The number on an amber park square: white on amber is too faint to read. */
+export const PARK_INK = '#1c1917'

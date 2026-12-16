@@ -9,6 +9,7 @@ import { useCrashStates } from './useCrashStates'
 import { MAP_POPUP_OPTIONS } from '../../lib/mapPopup'
 import { CRASH_COLOR } from './crashColor'
 import AreaBasemap from './AreaBasemap'
+import type { StreetFocus } from './pointLayers'
 import { STREET_MAP_ZOOM, mergeClose, paddedBbox } from './clusterMapMath'
 import { FitAndFloor, MAP_LIMITS, US_BOUNDS, clusterIcon as roundCluster, pinIcon as roundPin, toBounds } from './clusterMap'
 
@@ -103,7 +104,7 @@ function useStateBounds(stateCode: string | null) {
   return { bounds, pending: !!stateCode && q.isPending, error: !!stateCode && q.isError, empty: !!stateCode && !!q.data && !bounds, refetch: q.refetch }
 }
 
-export default function CrashClusterMap({ stateCode = null, scopeLabel, onStreet }: { stateCode?: string | null; scopeLabel: string; onStreet?: (street: boolean) => void }) {
+export default function CrashClusterMap({ stateCode = null, scopeLabel, onStreet, focus = null, height = BOX.height }: { stateCode?: string | null; scopeLabel: string; /** #3978: open on this spot (a mark clicked on the state's shapes) instead of the whole state. */ focus?: StreetFocus | null; height?: string; onStreet?: (street: boolean) => void }) {
   const sb = useStateBounds(stateCode)
   const [data, setData] = useState<{ d: CrashClusters | undefined; failed: boolean }>({ d: undefined, failed: false })
   const onData = useMemo(() => (d: CrashClusters | undefined, failed: boolean) => setData({ d, failed }), [])
@@ -120,11 +121,11 @@ export default function CrashClusterMap({ stateCode = null, scopeLabel, onStreet
   const d = data.d
   const unavailable = !!d && !d.available
   return (
-    <div style={{ ...BOX, position: 'relative' }} className="health-map" data-crash-map={stateCode ? 'state' : 'national'} role="region" aria-label={`Map of deadly crashes, ${scopeLabel}`}>
+    <div style={{ ...BOX, height, position: 'relative' }} className="health-map" data-crash-map={stateCode ? 'state' : 'national'} role="region" aria-label={`Map of deadly crashes, ${scopeLabel}`}>
       <MapContainer bounds={sb.bounds} {...MAP_LIMITS} scrollWheelZoom={false} style={{ height: '100%', width: '100%', background: '#ffffff' }}>
         <AreaBasemap stateCode={stateCode} credit={CREDIT} onStreet={onStreet} />
         <ServerClusters stateCode={stateCode} onData={onData} />
-        <FitAndFloor bounds={sb.bounds} maxZoom={STREET_MAP_ZOOM - 1} slack={stateCode ? 1 : 0} />
+        <FitAndFloor bounds={sb.bounds} maxZoom={STREET_MAP_ZOOM - 1} slack={stateCode ? 1 : 0} focus={focus} />
       </MapContainer>
       {(!d || data.failed || unavailable) && (
         <div className="health-map__overlay" role={data.failed ? 'alert' : 'status'} aria-live="polite" data-crash-status={data.failed ? 'error' : unavailable ? 'empty' : 'loading'} style={{ position: 'absolute', top: 8, left: '50%', transform: 'translateX(-50%)', zIndex: 500, background: '#fff', padding: '4px 10px', borderRadius: 6, boxShadow: '0 1px 4px rgba(0,0,0,0.25)', fontSize: 13 }}>

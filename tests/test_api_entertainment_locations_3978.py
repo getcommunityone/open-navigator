@@ -167,3 +167,42 @@ def test_not_published_yet_is_unavailable_with_the_credit(monkeypatch):
 
 def test_a_database_failure_is_a_503(monkeypatch):
     assert _get(monkeypatch, _Conn(broken=True), VIEW).status_code == 503
+
+
+def _states(monkeypatch, conn: _Conn) -> httpx.Response:
+    async def pool():
+        return _Pool(conn)
+
+    monkeypatch.setattr(el, "get_db_pool", pool)
+    app = FastAPI()
+    app.include_router(el.router, prefix="/api")
+
+    async def go():
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://t") as c:
+            return await c.get("/api/entertainment/location-states")
+
+    return asyncio.run(go())
+
+
+def test_location_states_counts_each_kind_and_carries_the_credit(monkeypatch):
+    row = {
+        "state_code": "ZZ",
+        "total": 12,
+        "music_venues": 2,
+        "arenas_or_stadiums": 3,
+        "parks": 7,
+    }
+    body = _states(monkeypatch, _Conn([row])).json()
+    assert body["available"] is True
+    assert body["states"] == [row]
+    assert body["attribution"] == "© OpenStreetMap contributors"
+    assert "volunteers" in body["coverage_note"]
+
+
+def test_location_states_before_publish_and_on_failure(monkeypatch):
+    missing = _states(monkeypatch, _Conn(missing=True))
+    assert missing.status_code == 200
+    assert missing.json()["available"] is False
+    assert missing.json()["states"] == []
+    assert _states(monkeypatch, _Conn(broken=True)).status_code == 503

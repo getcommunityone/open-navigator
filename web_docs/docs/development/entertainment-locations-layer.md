@@ -1,20 +1,37 @@
 ---
 sidebar_position: 60
 title: Entertainment locations layer
-description: Venues and parks from OpenStreetMap for the Entertainment map (#3978); what is built and what is left.
+description: Venues and parks from OpenStreetMap for the Entertainment map (#3978), where they come from, how they are placed and drawn, and what is left.
 ---
 
 # Entertainment locations layer (venues and parks)
 
-Date: 2026-12-16. Issue: #3978. Status: bronze loader, API and map layer built. **Load date: not loaded yet.**
+Date: 2026-12-16. Issue: #3978. Status: loaded on the local warehouse, with the API and the map layer built.
 
 ## Source and credit
 
-OpenStreetMap, read from a **local bulk extract** (for example a Geofabrik state file exported to GeoJSON with
-`osmium export --add-unique-id=type_id`). We never use Overpass or another live query service for this layer.
+OpenStreetMap, read from **Layercake**, the bulk file OpenStreetMap US publishes
+([openstreetmap.us/our-work/layercake](https://openstreetmap.us/our-work/layercake/)): one GeoParquet file of every place
+in the world, 4.4 GB. DuckDB reads only the columns and the parts of the file that cover the United States, so the whole
+file is never downloaded. We never use Overpass or another live query service for this layer.
+
 The data is ODbL. Wherever a place shows, credit: **© OpenStreetMap contributors** (link to
 [openstreetmap.org/copyright](https://www.openstreetmap.org/copyright)). Each place links back to its page at
 `https://www.openstreetmap.org/<type>/<id>`.
+
+## What is loaded
+
+OpenStreetMap data dated 2026-12-03, loaded on 2026-12-16.
+
+| | Places |
+| --- | --- |
+| Read into bronze (the box also takes in parts of Canada, Mexico and the Caribbean) | 194,151 |
+| Inside a U.S. county, so on the map | 146,738 |
+| Parks | 140,990 |
+| Arenas and stadiums | 4,428 |
+| Music venues | 1,320 |
+
+Guam and the other Pacific territories are outside the box that is read.
 
 ## Tag rules
 
@@ -23,7 +40,7 @@ without a `name`, or with `access=private|no`, is skipped.
 
 | `location_kind` | OSM tags |
 | --- | --- |
-| `music_venue` | `amenity=music_venue`; `amenity=concert_hall`; `amenity=theatre` only with `theatre:type=amphi`/`amphitheatre`/`amphitheater`, or `theatre:genre`/`theatre:type` naming concert or music |
+| `music_venue` | `amenity=music_venue`; `amenity=concert_hall`; `amenity=theatre` only with `theatre:type=amphi`/`amphitheatre`/`amphitheater`, or `theatre:genre`/`theatre:type` naming concert or music, or a name containing "amphithea" (Layercake has no `theatre:type` tag) |
 | `arena_or_stadium` | `leisure=stadium`; `building=stadium`; `amenity=arena` |
 | `park` | `leisure=park` |
 
@@ -36,8 +53,7 @@ a separate kind rather than counted as music venues.
 OSM is volunteer-mapped. Small or new venues, bars that host bands, and venues tagged only as `amenity=bar` or
 `pub` are missing or unclassified. Park tagging varies by county. A count of places is a count of what is mapped,
 not of what exists, and must not be compared across places as a trend (see `CLAUDE.md`, trends are shares).
-`--state` filters on the `addr:state` tag, which many features lack; real state assignment comes from the dbt
-jurisdiction match.
+`--state` filters on the `addr:state` tag, which many features lack; the state comes from the dbt county match.
 
 ## Bronze table
 
@@ -46,11 +62,23 @@ jurisdiction match.
 `source_url`, `extract_name`, `extract_sha256`, `first_seen_at`, `last_seen_at`. Created idempotently on write.
 
 ```bash
-python -m ingestion.osm.entertainment_locations --extract PATH            # dry run
-python -m ingestion.osm.entertainment_locations --extract PATH --write    # upsert
+python -m ingestion.osm.layercake                                                  # cut the U.S. places out of the bulk file
+python -m ingestion.osm.entertainment_locations --extract data/cache/osm/<file>          # dry run
+python -m ingestion.osm.entertainment_locations --extract data/cache/osm/<file> --write  # upsert
+dbt build --select stg_osm__entertainment_location entertainment_location          # then publish_public_serving
 ```
 
-## API (second slice)
+## The table: `entertainment_location`
+
+`dbt_project/models/marts/entertainment_location.sql`, published to `public` by `publish_public_serving`.
+
+- **Grain:** one row per OpenStreetMap feature inside a U.S. county.
+- **Keys:** PK `entertainment_location_id` (`osm:<type>/<id>`). FK `jurisdiction_id` → `jurisdictions`: the city or town
+  whose Census boundary contains the point, else the county. FK `county_jurisdiction_id` → `jurisdictions`. 48 places
+  match no jurisdiction and keep a null.
+- **Columns:** `name`, `location_kind`, `latitude`, `longitude`, `state_code`, `state`, `source_url`, `loaded_at`.
+
+## API
 
 `GET /api/entertainment/locations?bbox=west,south,east,north&zoom=&state=&kind=` (`api/routes/entertainment_locations.py`,
 tests in `tests/test_api_entertainment_locations_3978.py`).
@@ -67,27 +95,46 @@ tests in `tests/test_api_entertainment_locations_3978.py`).
   database failure is a 503.
 - No meeting count is served yet: it needs the `public_venue` match. It is left out, not sent as 0.
 
-## Map layer (third slice)
+`GET /api/entertainment/location-states` gives the counts per state: `states[]` of `state_code`, `total`, `music_venues`,
+`arenas_or_stadiums` and `parks`, with the same `available`, credit and coverage fields.
+
+## Map layer
 
 The Entertainment map's Show switch has **Venues and parks** (`?layer=venues`, `LAYER_WORDS.venues`), on the national
-map and in every state, on the home map and the topic story. Comments stays the default: the dots show only when the
+map and in every state, on the home map and the topic story. Comments stays the default: the marks show only when the
 reader picks the layer, and the choice rides in the URL from the national map into a state. No other topic gets it
 (`ownLayer`, `ENTERTAINMENT_SLUG`).
 
-- `VenueLayerFrame` (`web_app/src/components/stance/`) draws inside `ChartFrame`. The title is a plain description
-  ("Music venues and parks · Georgia"): no count for a whole state is served yet, so the title claims none. The ⓘ shows
-  the API's `coverage_note`; the source line is "© OpenStreetMap contributors (ODbL)" linked to the copyright page.
-- `VenueClusterMap` asks `GET /api/entertainment/locations` for the visible box at the map's zoom and draws what comes
-  back. **Music venues, arenas and stadiums are round dark marks; parks are square amber marks** (`venueColor.ts`), never
-  green or red, which mean a side. Each kind merges on its own, so a bubble never mixes the two. The key names exactly
-  those marks, plus the shaded states or counties under them (`areaKey`).
-- A pin's card gives the name, kind, town and OpenStreetMap link (`lib/venuePopup.ts`). No meeting count yet: it is
-  left out, not shown as 0.
-- A state's map opens fitted to the state's shape from the atlas the base map already loads (`stateAtlas.ts`), since
-  this layer has no per-state bounds endpoint. Until the mart is published the map says "Venues and parks are not
-  loaded yet" over the empty base map: never a stand-in dot.
-- Test: `web_app/src/components/stance/venueLayer.test.tsx` (Entertainment only, Comments by default, the switch, the
-  two marks and their key, the card, the frame and its credit).
+### One shape map for every locations layer
+
+Owner, 2026-12-16, on this layer: "we should use the same shape files and map process we are using for the other tabs."
+Venues and parks, deadly crashes, health centers and license plate cameras are drawn on the same state and county shapes
+as the data center sites. Before, each of them replaced the shapes with a street map.
+
+- **National map:** the plain states, with one counted circle per state, Alaska and Hawaii included. 1,000 or more is
+  shortened ("1.3k"); pointing at it gives the exact number.
+- **In a state:** counted marks on the county shapes. The database groups the places; `pointMarks` merges groups that
+  would touch and nudges the rest apart so every number can be read. A nudged mark keeps its real position for the
+  street map.
+- **Clicking a mark** opens the street map over the shapes at that spot, with a "Back to Georgia" button (`PointStreet`).
+- **The line by the switch** gives the count in the place shown ("143 music venues, arenas and stadiums and 2,962 parks
+  mapped in Georgia."). Its ⓘ says what the coverage leaves out. The credit is under the map.
+
+Code, in `web_app/src/components/stance/`: `pointLayers.ts` has one entry per layer (colours, words, which routes it
+reads) and `PointLayer.tsx` draws them. `HomeShapeMap`, `StoryStatesMap` and `StoryCountyMap` use both. A new locations
+layer is a new entry there, not a new map. The one exception is `CameraLayerFrame`: a camera topic in a state with no
+meetings placed on the map still opens on the street map.
+
+### Venues and parks
+
+- **Music venues, arenas and stadiums are round dark marks; parks are square amber marks** (`venueColor.ts`), never
+  green or red, which mean a side. Each kind merges on its own, so a number never mixes the two.
+- On the street map, a pin's card gives the name, kind, town and OpenStreetMap link (`lib/venuePopup.ts`). No meeting
+  count yet: it is left out, not shown as 0.
+- Where `public.entertainment_location` isn't published, the map says "Venues and parks are not loaded yet" over the
+  empty shapes: never a stand-in mark.
+- Tests: `venueLayer.test.tsx` (Entertainment only, Comments by default, the switch, the marks, the key, the card, the
+  credit) and `pointLayers.test.tsx` (the shared drawing).
 
 **Decision (cloud worker 1, 2026-12-16):** the Show switch, not the Compare menu, carries the layer. The issue says
 "Compare menu", but every other locations layer (data centers, cameras, shelters, job centers, health centers, crashes)
@@ -96,9 +143,11 @@ map's controls consistent.
 
 ## Still to build
 
-1. The run: obtain a state extract, load it, record counts and the load date here.
-2. dbt mart `entertainment_location` (one row per place): `entertainment_location_id` text PK (`osm:<type>/<id>`),
-   `name`, `location_kind`, `latitude`, `longitude` double precision, `jurisdiction_id` (FK, point-in-polygon
-   match), `state_code`, `state`, `venue_id`, `source_url`, `loaded_at`; with tests and constraints.
-3. A meeting count per place, once the mart carries `venue_id` (from `public_venue`).
-4. ~~Map layer `?layer=venues`~~ (third slice, above).
+1. `venue_id` on the mart, matched to `public_venue`, and then a meeting count per place.
+2. The live site: the layer says "not loaded yet" there until the owner next publishes the warehouse.
+
+## Refresh
+
+Run the four commands under "Bronze table" again and update "What is loaded". A place
+that has left OpenStreetMap stays in bronze with its old `last_seen_at`, and
+staging leaves it off the map.
