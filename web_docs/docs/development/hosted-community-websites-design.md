@@ -364,3 +364,31 @@ A takedown request hides a place's page at once. Claim and "From [government]" l
 
 **Decision (cloud worker 1, 2026-12-16):** a claim can be made only by a current official's address. A former
 official's address on record doesn't verify, because it no longer speaks for the government.
+
+## Built: "From [government]" (2026-12-16, #3912)
+
+A government that has claimed its page through an official's address can add its own short description and links.
+The page shows them in their own section, headed "From [government]" and marked "Written by [government], not by
+CommunityOne". They sit under the page heading and never replace or edit a section built from the record.
+
+- `PUT /api/community-sites/{jurisdiction_id}/statement` (signed in) takes `{description, links}`. Only a user whose
+  claim on that place is `verified` may write (403 otherwise). A community's page answers 409 and a taken-down page 410,
+  as the claim route does.
+  - `description`: plain text, at most 400 characters.
+  - `links`: at most 5, each `{label, url}`, a label of at most 60 characters and an `https://` address.
+  - An empty description with no links removes the statement.
+- `GET /api/community-sites/{jurisdiction_id}` returns it as `from_government` (`government_name`, `description`,
+  `links`, `updated_at`), or null. It shows only while the claim it was written under is still verified, so rejecting
+  the claim hides it at once. A takedown hides the whole page, statement included.
+- Table `community_site_statement`: app-owned, one row per `jurisdiction_id` (unique). Primary key
+  `community_site_statement_id`; foreign key `community_site_claim_id` → `community_site_claim` (delete cascades). No
+  email, name or user id is stored on it. It is listed as a runtime table everywhere the claim table is (the cache hash
+  exclusions, the Neon sync, the backup exclusions and migration 119's revoke list).
+- Tests: `tests/test_api_community_site_statement_3912.py`, `web_app/src/pages/CommunitySite.test.tsx`.
+
+**Decision (cloud worker 1, 2026-12-16):** any `https://` address may be linked, because a hosted page exists only for
+a government with no website of its own, so there is no domain to hold the links to. The links carry
+`rel="nofollow"`.
+
+Not built yet: the form a verified claimant uses on the page (the API is ready), suggested links from civic groups
+("Suggested by [group]"), and the admin review of pending claims in agile-navigator.

@@ -26,8 +26,10 @@ hold nothing, never invented rows.
 
 from __future__ import annotations
 
+import json
 from datetime import date, datetime
 from typing import Any, Literal
+from urllib.parse import urlparse
 
 from core_lib.http.ratelimit import RateLimitConfig, RateLimiter, Rule, resolve_client_ip
 from fastapi import APIRouter, HTTPException, Query, Request
@@ -104,6 +106,12 @@ def eligibility(
     return True, None
 
 
+#: "From [government]" limits (#3912).
+STATEMENT_DESCRIPTION_MAX = 400
+STATEMENT_LABEL_MAX = 60
+STATEMENT_LINKS_MAX = 5
+
+
 class SitePlace(BaseModel):
     jurisdiction_id: str
     name: str
@@ -143,6 +151,40 @@ class SiteSource(BaseModel):
     updated_at: datetime | None = None
 
 
+class StatementLink(BaseModel):
+    """One of the government's own links: plain label, https address."""
+
+    label: str = Field(..., min_length=1, max_length=STATEMENT_LABEL_MAX)
+    url: str = Field(..., min_length=9, max_length=500)
+
+    @field_validator("label")
+    @classmethod
+    def _label(cls, v: str) -> str:
+        v = " ".join(v.split())
+        if not v:
+            raise ValueError("label is required")
+        return v
+
+    @field_validator("url")
+    @classmethod
+    def _url(cls, v: str) -> str:
+        v = v.strip()
+        parsed = urlparse(v)
+        if parsed.scheme != "https" or not parsed.netloc or " " in v:
+            raise ValueError("url must be an https:// address")
+        return v
+
+
+class GovernmentStatement(BaseModel):
+    """'From [government]' (#3912): the government's own short description and links, written under a verified
+    claim and shown apart from the record, never over it."""
+
+    government_name: str
+    description: str | None = None
+    links: list[StatementLink] = []
+    updated_at: datetime | None = None
+
+
 class CommunitySite(BaseModel):
     place: SitePlace
     kind: Literal["community", "government"]
@@ -153,6 +195,8 @@ class CommunitySite(BaseModel):
     bodies: list[Body]
     recent_meetings: list[SiteMeeting]
     sources: list[SiteSource]
+    # #3912: the government's own words, "From [government]"; null unless a verified claimant wrote them.
+    from_government: GovernmentStatement | None = None
 
 
 class SiteListItem(BaseModel):
@@ -275,6 +319,51 @@ def _check_takedown_limit(request: Request) -> None:
             detail="Too many takedown requests. Try again later, or write to us on the contact page.",
             headers={"Retry-After": str(int(wait) + 1)},
         )
+
+
+# The statement shows only while the claim it was written under is still verified (rejecting the claim hides it).
+# The table is app-owned (api/models.py, created at start-up); before it exists the page simply has no statement.
+_STATEMENT_SQL = """
+    SELECT s.description, s.links::text AS links, s.updated_at
+    FROM community_site_statement s
+    JOIN community_site_claim c ON c.community_site_claim_id = s.community_site_claim_id
+    WHERE s.jurisdiction_id = $1 AND c.status = 'verified'
+"""
+
+
+def statement_from_row(row: dict[str, Any] | None, government_name: str) -> GovernmentStatement | None:
+    """The GovernmentStatement for a stored row, or None when there is nothing to show."""
+    if not row:
+        return None
+    raw = row.get("links")
+    try:
+        items = json.loads(raw) if isinstance(raw, str) else (raw or [])
+    except ValueError:
+        items = []
+    links: list[StatementLink] = []
+    for item in items if isinstance(items, list) else []:
+        try:
+            links.append(StatementLink(**item))
+        except (TypeError, ValueError):
+            continue  # a link that no longer validates is left out, never shown half-formed
+    description = (row.get("description") or "").strip() or None
+    if not description and not links:
+        return None
+    return GovernmentStatement(
+        government_name=government_name,
+        description=description,
+        links=links[:STATEMENT_LINKS_MAX],
+        updated_at=row.get("updated_at"),
+    )
+
+
+async def _government_statement(conn: Any, jurisdiction_id: str, government_name: str) -> GovernmentStatement | None:
+    try:
+        row = await conn.fetchrow(_STATEMENT_SQL, jurisdiction_id)
+    except Exception as exc:  # noqa: BLE001 - table not created yet, or an older serving copy: no statement
+        logger.warning("community site statement unavailable for {}: {}", jurisdiction_id, exc)
+        return None
+    return statement_from_row(dict(row) if row else None, government_name)
 
 
 async def _ensure_takedown_table(conn: Any) -> None:
@@ -420,6 +509,13 @@ async def get_community_site(jurisdiction_id: str) -> CommunitySite:
                     row.get("funcstat"),
                 )
                 gov = governing_link(row)
+                statement = (
+                    await _government_statement(
+                        conn, row["jurisdiction_id"], row.get("display_name") or row["name"]
+                    )
+                    if eligible and row["is_government"]
+                    else None
+                )
                 if eligible and gov is not None:
                     bodies = [
                         dict(r)
@@ -467,6 +563,7 @@ async def get_community_site(jurisdiction_id: str) -> CommunitySite:
             bodies=assemble_bodies(bodies, members, speakers),
             recent_meetings=[SiteMeeting(**m) for m in meetings],
             sources=sources(row.get("published_at")),
+            from_government=statement,
         )
 
 
