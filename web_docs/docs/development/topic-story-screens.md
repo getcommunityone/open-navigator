@@ -65,7 +65,9 @@ pieces for the Data Center Story; when both are in, the two should share one Clo
 On a wide screen the progress segment shows the screen's name, and that is the only label: the word at the
 top right of the bar and the box above the headline do not repeat it. A phone has no segments, so the box
 keeps the name. A column that still scrolls shows its scrollbar, and a "More below" line while it is not at
-the end. The fixed Next sits in padding under the screen, so it does not cover the figure. A wheel or
+the end. The line sits in the column it describes, and turning it on is not measured as new content, so a
+resize from a phone width to a desktop width does not keep rechecking it
+([#4084](https://github.com/getcommunityone/open-navigator/issues/4084)). The fixed Next sits in padding under the screen, so it does not cover the figure. A wheel or
 trackpad stops on the next screen (`useActs` holds the page to the neighbouring screen); it does not skip
 one the reader has not reached.
 

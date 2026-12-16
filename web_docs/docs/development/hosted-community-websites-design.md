@@ -334,3 +334,33 @@ A takedown request hides a place's page at once. Claim and "From [government]" l
   together 20 an hour (per API process). Over that the answer is a 429 that points to the contact page, so nobody can
   hide every page with a script.
 - Tests: `tests/test_api_community_site_takedown_3912.py`.
+
+## Built: a government claims its page (2026-12-16, #3912)
+
+`POST /api/community-sites/{jurisdiction_id}/claim` (signed in) claims a government's page;
+`GET /api/community-sites/{jurisdiction_id}/claim` returns the signed-in user's own claim, or null
+(`api/routes/community_site_claims.py`, tests in `tests/test_api_community_site_claim_3912.py`).
+
+- **The check is the person-claim check** ([People in meetings, claims and privacy](people-claim-and-privacy.md)). The
+  user's sign-in email is hashed (sha256 of the trimmed, lower-cased address) and compared with `email_sha256` of the
+  government's **current** officials in `person_government`. A match makes the claim `verified`
+  (`verified_via = official_email`); anything else is `pending`, for review by hand. A `rejected` claim stays rejected.
+  The email and the hashes are never returned, stored on the claim or logged.
+- **Why an official's address and not the website's domain:** a page is hosted only for a government with no website
+  (Eligibility rule), so there is no domain to match. An official's address on record is the government's own
+  address for this purpose.
+- **Only a government's page can be claimed.** A community's page has no owner: it answers 409. An unknown place is a
+  404, and a page that was taken down a 410, as its detail route answers.
+- **Table `community_site_claim`** (app-owned ORM table, `api/models.py`, created by `create_all`): one row per
+  (`jurisdiction_id`, `user_id`); `community_site_claim_id` integer primary key; `user_id` foreign key to `user`;
+  `status` `pending` | `verified` | `rejected`; `verified_via`; `person_id` (the matching official, kept for review);
+  `created_at`, `updated_at`. `jurisdiction_id` has no database foreign key, for the same reason as the takedown table
+  (`public.jurisdictions` is a view). It is a runtime table: in `RUNTIME_WRITTEN_TABLES`, `RUNTIME_OWNED`, the
+  Makefile's `PII_EXCLUDE_TABLES` and migration 119's revoke list, so the read-only role, the cache hash and the
+  shareable dumps all leave it out.
+- **A claim changes nothing on the page yet.** The government's own links and short description, shown as "From
+  [government]", are the next slice; review of pending claims belongs in agile-navigator (AGENTS.md, "Admin pages live
+  in agile-navigator").
+
+**Decision (cloud worker 1, 2026-12-16):** a claim can be made only by a current official's address. A former
+official's address on record doesn't verify, because it no longer speaks for the government.

@@ -458,6 +458,15 @@ seeds:
         source: text
         read_date: date
         valid_until: date
+        audio_input_usd_per_1m: numeric(12,6)
+    llm_payment_source:
+      # #4088: how each provider was paid, by date, confirmed by the owner.
+      +column_types:
+        provider: text
+        from_date: date
+        to_date: date
+        paid_with: text
+        source: text
     legislative_item_status_map:
       # #2892: raw status text -> shared status list, per source; bills use ordered regexes (lowest priority first).
       +column_types:

@@ -1,12 +1,17 @@
 // #3102: where a place's own ordinance allows short-term rentals, as the map's second layer.
 import { describe, expect, it } from 'vitest'
-import { renderToStaticMarkup } from 'react-dom/server'
+import type { ReactElement } from 'react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { renderToStaticMarkup as render } from 'react-dom/server'
 import type { RuleArea, RulePlace } from '../../api/rentalRules'
 import { ruleAreaPopupHtml } from '../../lib/ruleAreaPopup'
 import LayerSwitch from './LayerSwitch'
 import RulesLayerFrame, { ruleKey, rulesBasis, rulesTitle } from './RulesLayerFrame'
 import { LAYER_WORDS, RENTALS_SLUG, ownLayer, parseLayer, resolveLayer } from './mapLayer'
 import { RULE_COLORS, ruleColor } from './ruleColors'
+
+// The frame's "Ask the city" reads the API (#4059), so it needs a query client.
+const renderToStaticMarkup = (el: ReactElement) => render(<QueryClientProvider client={new QueryClient()}>{el}</QueryClientProvider>)
 
 const square = { type: 'Polygon', coordinates: [[[0, 0], [0, 1], [1, 1], [0, 0]]] }
 const area = (o: Partial<RuleArea>): RuleArea => ({

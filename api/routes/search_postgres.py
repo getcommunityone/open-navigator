@@ -447,9 +447,13 @@ async def search_jurisdictions_pg(
     limit: int = 10,
     offset: int = 0,
     district_functions: Optional[List[str]] = None,
+    district_county_id: Optional[str] = None,
 ) -> List[SearchResult]:
     """
     Search jurisdictions using PostgreSQL full-text search
+
+    ``district_county_id`` (#2927) narrows to special districts listed in that county (``county_jurisdiction_id``,
+    the county of the district's mailing address), so it returns districts only, like a function filter.
 
     Special districts (#2873) live in public.special_districts, not jurisdictions, until #2880. They are read
     when the 'special_district' level is selected or a district function filter is given (district_functions =
@@ -485,9 +489,12 @@ async def search_jurisdictions_pg(
         
         # #2873: which tables to read. Special districts live in public.special_districts (until #2880).
         functions = [f.strip() for f in (district_functions or []) if f and f.strip()]
+        district_county = (district_county_id or '').strip()
         levels = set(jurisdiction_levels or [])
-        include_districts = bool(functions) or 'special_district' in levels
-        include_places = not functions and (not levels or bool(levels - {'special_district'}))
+        include_districts = bool(functions) or bool(district_county) or 'special_district' in levels
+        include_places = (
+            not functions and not district_county and (not levels or bool(levels - {'special_district'}))
+        )
         if geoid and geoid.strip():
             include_districts = False  # a GEOID names a Census place; districts have none
         if not include_places and not include_districts:
@@ -559,6 +566,10 @@ async def search_jurisdictions_pg(
         if functions:
             d_where.append(f"district_function_code = ANY(${param_idx}::text[])")
             params.append(functions)
+            param_idx += 1
+        if district_county:
+            d_where.append(f"county_jurisdiction_id = ${param_idx}")
+            params.append(district_county)
             param_idx += 1
         d_where_sql = " AND ".join(d_where) if d_where else "TRUE"
 

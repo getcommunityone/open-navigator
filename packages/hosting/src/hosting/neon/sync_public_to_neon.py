@@ -103,6 +103,9 @@ RUNTIME_OWNED = frozenset(
         "job_application_link",
         # contact-form senders' names/emails, kept privately for follow-up (#448)
         "contact_submission",
+        # ask the city: dates asked, and readers' unchecked replies (#4059: written by the app)
+        "city_question_ask",
+        "city_question_reply",
         # "Where Do You Stand?" answers, written by the running prod app; a deploy must never overwrite them (#851)
         "stance_response",
         # the story's before and after question (#915), written the same way; it was left unclassified until #1775
@@ -125,6 +128,8 @@ RUNTIME_OWNED = frozenset(
         # obituary partners (hashed API keys) and notices, private submitted text included (#3239: written by the app)
         "obituary_partner",
         "obituary",
+        # a government's claim on its hosted community page, tied to a user (#3912: written by the running app)
+        "community_site_claim",
         # views over those personal tables (no identities in them, but they can't be restored without their tables)
         "follow_daily_count",
         "email_subscription_daily_count",

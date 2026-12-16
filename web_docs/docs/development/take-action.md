@@ -6,7 +6,8 @@ sidebar_label: Take action
 
 # Take action
 
-The site's goal is the 24 key events in [Site goal and conversion funnel](./site-goal-conversion-funnel.md) (#2346).
+The site's goal is the key events in [Site goal and conversion funnel](./site-goal-conversion-funnel.md) (#2346). The event names
+below are action codes: Google Analytics receives them as `take_action` or `share_action`, with the code in `content_type` (#4121).
 Every action has two versions: one the reader takes for themselves, and the same action sent to someone they're helping,
 such as a parent, a partner or a neighbour. This page defines each action, its wording and the event it fires.
 

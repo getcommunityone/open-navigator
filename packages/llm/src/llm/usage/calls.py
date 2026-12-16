@@ -240,14 +240,15 @@ def append_row(prefix: str, row: dict[str, Any], *, when: datetime | None = None
 
 
 def _list_usd(
-    provider: str, model: str, api_mode: str | None, used: LLMCallUsage, when: datetime
+    provider: str, model: str, api_mode: str | None, used: LLMCallUsage, when: datetime, stage: str | None = None
 ) -> float | None:
     """The call's list price from ``prices.yaml``, or ``None`` when there is no sourced price or token count."""
     try:
         from llm.usage.prices import call_cost_usd, load_prices
 
         return call_cost_usd(
-            {"model": model, "api_mode": api_mode or "interactive", "called_at": when.isoformat(), **asdict(used)},
+            {"model": model, "api_mode": api_mode or "interactive", "called_at": when.isoformat(),
+             "stage": stage, **asdict(used)},
             load_prices(),
         )
     except Exception:  # noqa: BLE001 - a missing price file must never break usage logging
@@ -278,7 +279,7 @@ def record_llm_call(
     used = usage or LLMCallUsage()
     tier = context.get("api_key_tier")
     if list_usd is None and is_ok:
-        list_usd = _list_usd(provider, model, api_mode or context.get("api_mode"), used, when)
+        list_usd = _list_usd(provider, model, api_mode or context.get("api_mode"), used, when, context.get("stage"))
     if billed_usd is None and list_usd is not None:
         billed_usd = 0.0 if provider == "gemini" and tier == "free" else list_usd
     row: dict[str, Any] = {

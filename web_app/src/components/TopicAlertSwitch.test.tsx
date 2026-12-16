@@ -176,9 +176,9 @@ describe('GA', () => {
     reportSubscribe({ ...state, created: false })
     reportSubscribe({ ...state, target_id: 'housing', topic_alerts: false })
     expect(ga.events).toEqual([
-      { name: 'subscribe', params: { content_type: 'topic', item_id: 'data-centers' } },
-      { name: 'subscribe', params: { content_type: 'topic_alert' } },
-      { name: 'subscribe', params: { content_type: 'topic', item_id: 'housing' } },
+      { name: 'follow', params: { content_type: 'topic', item_id: 'data-centers' } },
+      { name: 'set_alert', params: { content_type: 'topic' } },
+      { name: 'follow', params: { content_type: 'topic', item_id: 'housing' } },
     ])
   })
 

@@ -127,8 +127,37 @@ ROAD_WORDS = (
 FEATURE_WORDS = (
     r"Park|Lake|River|Creek|Mountain|Plaza|Square|Trail|Field|Fields|Stadium|Cemetery|Airport|Library|Hospital|"
     r"Mall|Landing|Greenway|Beach|Forest|Preserve|Reservoir|Dam|Falls|Hills|Heights|Village|Bayou|Bay|Springs|"
-    r"Island|Marina|Bridge|Trail|Arena|Amphitheater|Amphitheatre|Fairgrounds|Campus|Community Center|Recreation Center|"
+    r"Island|Marina|Bridge|Trail|Shores?|Retreat|Arena|Amphitheater|Amphitheatre|Fairgrounds|Campus|Community Center|Recreation Center|"
     r"Civic Center|Senior Center|Farmers Market|Courthouse|City Hall|Town Hall|Industrial Park|Business Park"
+)
+# "Council Retreat" is a meeting, "River Run Retreat" a development (#3357)
+RETREAT_EVENT = frozenset(
+    [
+        "Council",
+        "Board",
+        "Commission",
+        "Committee",
+        "Staff",
+        "Planning",
+        "Strategic",
+        "Strategy",
+        "Annual",
+        "Leadership",
+    ]
+    + [
+        "City",
+        "County",
+        "Budget",
+        "Team",
+        "Department",
+        "Spring",
+        "Summer",
+        "Fall",
+        "Winter",
+        "Weekend",
+        "Goals",
+    ]
+    + ["Goal", "Training", "Executive"]
 )
 ORG_SUFFIX = (
     r"LLC|L\.L\.C\.|Inc\.?|Incorporated|Corp\.?|Corporation|Company|Co\.|LP|L\.P\.|LLP|Ltd\.?|Partners|Properties|"
@@ -290,6 +319,8 @@ def pattern_spans(text: str) -> list[Span]:
     for m in FEATURE_RE.finditer(text):
         name, start = trim_lead(m.group("name"), m.start("name"))
         if name.lower() in LEAD_STOP:
+            continue
+        if m.group("kind") == "Retreat" and name.split()[-1] in RETREAT_EVENT:
             continue
         out.append(
             Span(start, m.end(), text[start : m.end()], "place", "pattern", priority=3)

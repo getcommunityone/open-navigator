@@ -2929,7 +2929,9 @@ concept_id_1 | concept_id_2 | relationship_id
 - **Source:** https://electionlab.mit.edu/data
 - **Repository:** https://github.com/MEDSL/official-returns
 - **Coverage:** 1976-present, presidential/congressional/gubernatorial results
-- **License:** Free for research and commercial use
+- **License:** CC0 1.0 (County Presidential Election Returns 2000-2024, Harvard Dataverse), credited by citation
+- **Citation:** MIT Election Data and Science Lab, 2018, "County Presidential Election Returns 2000-2024",
+  https://doi.org/10.7910/DVN/VOQCHQ, Harvard Dataverse, V20, UNF:6:xvsJJxrfXMIvzAuDYlfvVw== [fileUNF]
 
 ### OpenElections
 

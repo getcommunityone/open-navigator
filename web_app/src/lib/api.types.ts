@@ -1079,6 +1079,26 @@ export interface paths {
         patch: operations["update_user_profile_api_auth_profile_patch"];
         trace?: never;
     };
+    "/api/auth/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sign In Providers
+         * @description #4086: which sign-in buttons to offer. A provider not set up on this site would only answer 503, so it is left out.
+         */
+        get: operations["sign_in_providers_api_auth_providers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/batch-jobs/": {
         parameters: {
             query?: never;
@@ -1401,8 +1421,8 @@ export interface paths {
          * Spend Route
          * @description Model spend from ``gold.llm_cost_daily`` (admin, #2073).
          *
-         *     Totals sum priced cost only and report the unpriced call count beside it; ``cost_usd`` is null
-         *     when unknown, never 0. ``as_of`` is the newest ``called_at`` in ``bronze.bronze_llm_call``.
+         *     ``cost_usd`` is what was billed: 0 on a free-tier key, null when unknown, never a guess. Totals report the
+         *     calls with no price and the calls that failed beside it, and split the cost by how it was paid (#4088). ``as_of`` is the newest ``called_at`` in ``bronze.bronze_llm_call``.
          */
         get: operations["spend_route_api_batch_jobs_spend_get"];
         put?: never;
@@ -1806,6 +1826,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/city-questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * City Question
+         * @description The question to send this city or town, and where. A topic or place with nothing to ask is ``available: false``.
+         */
+        get: operations["city_question_api_city_questions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/city-questions/asked": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Question Asked
+         * @description A reader opened the question in their email, phone or clipboard. We can't see whether they sent it.
+         */
+        post: operations["question_asked_api_city_questions_asked_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/city-questions/replies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Question Reply
+         * @description Keep a reader's reply for review. 201 only once it is stored, so the page can count it.
+         */
+        post: operations["question_reply_api_city_questions_replies_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/community-sites": {
         parameters: {
             query?: never;
@@ -1840,6 +1920,30 @@ export interface paths {
         get: operations["get_community_site_api_community_sites__jurisdiction_id__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/community-sites/{jurisdiction_id}/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get My Community Site Claim
+         * @description The signed-in user's claim on this page, or null. Reads only the user's own row.
+         */
+        get: operations["get_my_community_site_claim_api_community_sites__jurisdiction_id__claim_get"];
+        put?: never;
+        /**
+         * Claim Community Site
+         * @description Claim a government's page as the signed-in user: verified through an official's address, else pending.
+         */
+        post: operations["claim_community_site_api_community_sites__jurisdiction_id__claim_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4656,7 +4760,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/ordinances/{ordinance_uid}": {
+    "/api/ordinances/{local_legislation_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -4665,9 +4769,9 @@ export interface paths {
         };
         /**
          * Ordinance Detail
-         * @description One ordinance with its full text, status and amendments, each with its source document.
+         * @description One ordinance with its status and recorded actions, each traceable to its meeting.
          */
-        get: operations["ordinance_detail_api_ordinances__ordinance_uid__get"];
+        get: operations["ordinance_detail_api_ordinances__local_legislation_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7111,6 +7215,26 @@ export interface components {
             /** Summary */
             summary?: string | null;
         };
+        /** AskedIn */
+        AskedIn: {
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "email" | "call" | "copy";
+            /**
+             * Question Key
+             * @enum {string}
+             */
+            question_key: "license_count" | "license_rules";
+            /**
+             * Topic
+             * @constant
+             */
+            topic: "short-term-rentals";
+        };
         /** BallotCounts */
         BallotCounts: {
             /**
@@ -8384,6 +8508,52 @@ export interface components {
             place?: components["schemas"]["ChoiceGroup"] | null;
             state?: components["schemas"]["ChoiceGroup"] | null;
         };
+        /** CityContact */
+        CityContact: {
+            /** Email */
+            email?: string | null;
+            /** Phone */
+            phone?: string | null;
+            /** Source Url */
+            source_url?: string | null;
+            /** Website Url */
+            website_url?: string | null;
+        };
+        /** CityQuestion */
+        CityQuestion: {
+            /** Body */
+            body: string;
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "license_count" | "license_rules";
+            /** Script */
+            script: string;
+            /** Subject */
+            subject: string;
+        };
+        /** CityQuestionOut */
+        CityQuestionOut: {
+            /**
+             * Available
+             * @default false
+             */
+            available: boolean;
+            contact?: components["schemas"]["CityContact"] | null;
+            /**
+             * Has Pending Reply
+             * @default false
+             */
+            has_pending_reply: boolean;
+            /** Jurisdiction Id */
+            jurisdiction_id?: string | null;
+            /** Jurisdiction Name */
+            jurisdiction_name?: string | null;
+            /** Last Asked On */
+            last_asked_on?: string | null;
+            question?: components["schemas"]["CityQuestion"] | null;
+        };
         /** ClaimIn */
         ClaimIn: {
             /** Person Id */
@@ -8854,7 +9024,7 @@ export interface components {
              * Action
              * @enum {string}
              */
-            action: "letter" | "call" | "attend";
+            action: "letter" | "call" | "attend" | "ask_city";
             /** Calendar */
             calendar?: ("ics" | "google" | "outlook") | null;
             /** Jurisdiction Id */
@@ -14731,20 +14901,22 @@ export interface components {
         Ordinance: {
             /** Final Action Date */
             final_action_date?: string | null;
-            /** Full Text */
-            full_text?: string | null;
             /** Identifier */
             identifier: string;
             /** Introduced Date */
             introduced_date?: string | null;
+            /** Item Subtype */
+            item_subtype?: string | null;
             /** Jurisdiction Id */
-            jurisdiction_id: string;
-            /** Ordinance Uid */
-            ordinance_uid: string;
-            /** Platform Code */
-            platform_code: string;
+            jurisdiction_id?: string | null;
+            /** Jurisdiction Name */
+            jurisdiction_name?: string | null;
+            /** Local Legislation Id */
+            local_legislation_id: string;
             /** Source Url */
-            source_url: string;
+            source_url?: string | null;
+            /** State Code */
+            state_code?: string | null;
             /** Status */
             status?: string | null;
             /** Status Raw */
@@ -14752,26 +14924,39 @@ export interface components {
             /** Title */
             title?: string | null;
         };
-        /** OrdinanceAmendment */
-        OrdinanceAmendment: {
-            /** Amended Date */
-            amended_date?: string | null;
-            /** Amendment Uid */
-            amendment_uid: string;
-            /** Description */
-            description?: string | null;
-            /** Identifier */
-            identifier?: string | null;
-            /** Source Url */
-            source_url: string;
+        /** OrdinanceAction */
+        OrdinanceAction: {
+            /** Action */
+            action: string;
+            /** Action Text */
+            action_text?: string | null;
+            /** Event Meeting Id */
+            event_meeting_id?: number | null;
+            /** Local Legislation Action Id */
+            local_legislation_action_id: string;
+            /** Meeting Date */
+            meeting_date?: string | null;
+            /** Meeting Id */
+            meeting_id?: string | null;
+            /** No Count */
+            no_count?: number | null;
+            /** Source */
+            source: string;
+            /** Yes Count */
+            yes_count?: number | null;
         };
         /** OrdinanceDetail */
         OrdinanceDetail: {
             /**
-             * Amendments
+             * Actions
              * @default []
              */
-            amendments: components["schemas"]["OrdinanceAmendment"][];
+            actions: components["schemas"]["OrdinanceAction"][];
+            /**
+             * Actions Available
+             * @default true
+             */
+            actions_available: boolean;
             /**
              * Available
              * @default false
@@ -17232,6 +17417,32 @@ export interface components {
              */
             status: "received";
         };
+        /** ReplyIn */
+        ReplyIn: {
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /**
+             * Question Key
+             * @enum {string}
+             */
+            question_key: "license_count" | "license_rules";
+            /** Replied On */
+            replied_on?: string | null;
+            /** Reply Text */
+            reply_text: string;
+            /** Source Url */
+            source_url?: string | null;
+            /**
+             * Topic
+             * @constant
+             */
+            topic: "short-term-rentals";
+        };
+        /** ReplyOut */
+        ReplyOut: {
+            /** Stored */
+            stored: boolean;
+        };
         /** ResolvedPlace */
         ResolvedPlace: {
             /** Jurisdiction Id */
@@ -17721,6 +17932,38 @@ export interface components {
              */
             for: number;
         };
+        /**
+         * SignInProviders
+         * @description The sign-in methods this site can start (#4086): those whose client id and secret are both set here.
+         */
+        SignInProviders: {
+            /** Providers */
+            providers: string[];
+        };
+        /** SiteClaimOut */
+        SiteClaimOut: {
+            /** Community Site Claim Id */
+            community_site_claim_id: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "verified" | "rejected";
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Verified Via */
+            verified_via?: string | null;
+        };
         /** SiteList */
         SiteList: {
             /** Limit */
@@ -18002,6 +18245,15 @@ export interface components {
             last_refresh_at?: string | null;
             /** Last State */
             last_state?: string | null;
+            /** Loaded */
+            loaded?: {
+                [key: string]: string | null;
+            };
+            /**
+             * Refreshable
+             * @default true
+             */
+            refreshable: boolean;
             /** Rows */
             rows: {
                 [key: string]: number | null;
@@ -18028,6 +18280,11 @@ export interface components {
              * @default false
              */
             launch_enabled: boolean;
+            /**
+             * Pending
+             * @default false
+             */
+            pending: boolean;
             /** Sources */
             sources?: components["schemas"]["SourceRow"][];
         };
@@ -18173,14 +18430,42 @@ export interface components {
             call_count: number;
             /** Cost Usd */
             cost_usd?: number | null;
+            /**
+             * Failed Call Count
+             * @default 0
+             */
+            failed_call_count: number;
             /** Model */
             model: string;
+            /** Paid With */
+            paid_with?: string | null;
             /** Stage */
             stage: string;
             /** Unpriced Call Count */
             unpriced_call_count: number;
             /** Usage Date */
             usage_date: string;
+        };
+        /**
+         * SpendSplit
+         * @description A total by how it was paid (#4088). Free-tier calls cost 0, so they aren't listed.
+         */
+        SpendSplit: {
+            /**
+             * Credit Usd
+             * @default 0
+             */
+            credit_usd: number;
+            /**
+             * Paid Usd
+             * @default 0
+             */
+            paid_usd: number;
+            /**
+             * Unrecorded Usd
+             * @default 0
+             */
+            unrecorded_usd: number;
         };
         /**
          * SpendTotal
@@ -18194,6 +18479,12 @@ export interface components {
             call_count: number;
             /** Cost Usd */
             cost_usd?: number | null;
+            /**
+             * Failed Call Count
+             * @default 0
+             */
+            failed_call_count: number;
+            split?: components["schemas"]["SpendSplit"];
             /**
              * Unpriced Call Count
              * @default 0
@@ -23834,6 +24125,26 @@ export interface operations {
             };
         };
     };
+    sign_in_providers_api_auth_providers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInProviders"];
+                };
+            };
+        };
+    };
     list_batch_jobs_api_batch_jobs__get: {
         parameters: {
             query?: {
@@ -24989,6 +25300,103 @@ export interface operations {
             };
         };
     };
+    city_question_api_city_questions_get: {
+        parameters: {
+            query: {
+                topic: string;
+                state: string;
+                city: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CityQuestionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    question_asked_api_city_questions_asked_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskedIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    question_reply_api_city_questions_replies_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReplyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_community_sites_api_community_sites_get: {
         parameters: {
             query?: {
@@ -25041,6 +25449,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CommunitySite"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_my_community_site_claim_api_community_sites__jurisdiction_id__claim_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jurisdiction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteClaimOut"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    claim_community_site_api_community_sites__jurisdiction_id__claim_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jurisdiction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteClaimOut"];
                 };
             };
             /** @description Validation Error */
@@ -29614,13 +30084,13 @@ export interface operations {
             };
         };
     };
-    ordinance_detail_api_ordinances__ordinance_uid__get: {
+    ordinance_detail_api_ordinances__local_legislation_id__get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                /** @description The ordinance's uid (an md5). */
-                ordinance_uid: string;
+                /** @description The ordinance's local_legislation_id (an md5). */
+                local_legislation_id: string;
             };
             cookie?: never;
         };
@@ -30268,6 +30738,8 @@ export interface operations {
                 jurisdiction_levels?: string | null;
                 /** @description Comma-separated Census special-district function codes (e.g. '24' fire, '91' water, '52' libraries). Narrows the jurisdictions results to special districts with those functions (#2873); see /search/special-district-functions. */
                 district_function?: string | null;
+                /** @description A county's jurisdiction_id. Narrows the jurisdictions results to special districts listed in that county (by the county of the district's mailing address, #2927). filters.district_county_name echoes the county's name from the matched districts. */
+                district_county?: string | null;
                 /** @description Filter organizations by NTEE code */
                 ntee_code?: string | null;
                 /** @description Comma-separated organization sub-types (OR'd), applied to the organizations type: nonprofit, foundation (private foundations, IRS foundation_code 02/03/04), church (places of worship), government, company (businesses + companies), healthcare, education, political. Omit for every searchable org type. */

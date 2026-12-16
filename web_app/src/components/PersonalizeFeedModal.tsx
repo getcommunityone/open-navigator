@@ -1,3 +1,4 @@
+import { useOfferedProviders } from '../hooks/useOfferedProviders'
 import { useEffect, useRef, useState } from 'react'
 
 /**
@@ -62,6 +63,8 @@ export default function PersonalizeFeedModal({
   onSignIn,
   onSetUp,
 }: PersonalizeFeedModalProps) {
+  // #4086: only the sign-in methods set up on this site.
+  const offeredProviders = useOfferedProviders(PROVIDERS, (p) => p.id)
   const primaryRef = useRef<HTMLButtonElement>(null)
   // Signed-out two-step: the primary CTA reveals the OAuth provider choices.
   const [showProviders, setShowProviders] = useState(false)
@@ -133,7 +136,7 @@ export default function PersonalizeFeedModal({
 
         {showProviders ? (
           <div className="flex flex-col gap-2">
-            {PROVIDERS.map((p, i) => (
+            {offeredProviders.map((p, i) => (
               <button
                 key={p.id}
                 ref={i === 0 ? primaryRef : undefined}
