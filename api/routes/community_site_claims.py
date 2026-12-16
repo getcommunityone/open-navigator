@@ -119,6 +119,16 @@ def _find(db: Session, jid: str, user_id: int) -> CommunitySiteClaim | None:
     )
 
 
+def _apply_check(claim: CommunitySiteClaim, person_id: str | None) -> None:
+    """Verified on a match; pending otherwise unless already verified. A rejected claim is left as it is."""
+    if claim.status == "rejected":
+        return
+    if person_id:
+        claim.status, claim.verified_via, claim.person_id = "verified", "official_email", person_id
+    elif claim.status != "verified":
+        claim.status, claim.verified_via, claim.person_id = "pending", None, None
+
+
 @router.post("/{jurisdiction_id}/claim", response_model=SiteClaimOut)
 async def claim_community_site(jurisdiction_id: str, user: CurrentUser, db: DbSession) -> SiteClaimOut:
     """Claim a government's page as the signed-in user: verified through an official's address, else pending."""
@@ -130,18 +140,17 @@ async def claim_community_site(jurisdiction_id: str, user: CurrentUser, db: DbSe
         if claim is None:
             claim = CommunitySiteClaim(jurisdiction_id=jid, user_id=user.user_id, status="pending")
             db.add(claim)
-        if claim.status != "rejected":
-            if person_id:
-                claim.status, claim.verified_via, claim.person_id = "verified", "official_email", person_id
-            elif claim.status != "verified":
-                claim.status, claim.verified_via, claim.person_id = "pending", None, None
+        _apply_check(claim, person_id)
         try:
             db.commit()
         except IntegrityError:
+            # A second request made the row first: apply this request's check to that row too.
             db.rollback()
             claim = _find(db, jid, user.user_id)
             if claim is None:
                 raise HTTPException(status_code=409, detail="Claim could not be saved")
+            _apply_check(claim, person_id)
+            db.commit()
         db.refresh(claim)
         span.set_attribute("claim.status", claim.status)
         logger.info("Community page claim {} for {} by user {}: {}", claim.community_site_claim_id, jid, user.user_id, claim.status)

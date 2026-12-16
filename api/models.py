@@ -401,10 +401,14 @@ class CommunitySiteClaim(Base):
     community_site_claim_id = Column(Integer, primary_key=True)
     jurisdiction_id = Column(Text, nullable=False, index=True)
     user_id = Column(
-        Integer, ForeignKey("user.user_id", ondelete="CASCADE"), nullable=False, index=True
+        Integer,
+        ForeignKey("user.user_id", ondelete="CASCADE", name="fk_community_site_claim_user"),
+        nullable=False,
+        index=True,
     )
     status = Column(String(10), nullable=False, default="pending")
     verified_via = Column(String(32), nullable=True)
+    # The matching official (``person_government.person_id``), text with no FK: dbt rebuilds that relation.
     person_id = Column(Text, nullable=True)
     created_at = Column(DateTime(timezone=True), default=_utcnow, nullable=False)
     updated_at = Column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False)
