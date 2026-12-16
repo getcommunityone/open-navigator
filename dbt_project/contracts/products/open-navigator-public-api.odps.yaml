@@ -385,6 +385,11 @@ outputPorts:
   contractId: open-navigator-public-homeless_resource
   type: table
   description: 'One row per resource site per source: HomelessShelterDirectory.org listings (shelters, food pantries and other services) and HRSA health center sites (FQHCs and look-alikes).'
+- name: care_location
+  version: 1.0.0
+  contractId: open-navigator-public-care_location
+  type: table
+  description: 'One row per place to get care with coordinates: HRSA health center sites (kind health_center) and HIFLD hospitals (kind hospital), each placed in its county where a Census county boundary contains it.'
 - name: job_resource
   version: 1.0.0
   contractId: open-navigator-public-job_resource
@@ -780,6 +785,11 @@ outputPorts:
   contractId: open-navigator-public-recorded_meeting_year
   type: table
   description: 'One row per (state_code, jurisdiction_id, jurisdiction_name, meeting_year): distinct recorded meetings (every dated transcript in event_documents plus the YouTube catalog''s transcribed videos), one per meeting_key in meeting_source_map (#3218), so a meeting held as both a YouTube video and an Open Publica copy counts once.'
+- name: recorded_meeting_county
+  version: 1.0.0
+  contractId: open-navigator-public-recorded_meeting_county
+  type: table
+  description: 'One row per county (county_geoid) with at least one recorded meeting: the local governments in the county with a recorded meeting and their recorded meetings, all years, from recorded_meeting_year.'
 - name: legislative_item
   version: 1.0.0
   contractId: open-navigator-public-legislative_item

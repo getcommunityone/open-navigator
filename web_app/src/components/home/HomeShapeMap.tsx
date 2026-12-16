@@ -37,12 +37,12 @@ import CameraLayerFrame from '../stance/CameraLayerFrame'
 import HealthLayerFrame from '../stance/HealthLayerFrame'
 import SurveyMap from '../stance/SurveyMap'
 import SiteMarks, { StateSiteBubbles } from '../stance/SiteMarks'
-import SiteCard, { useSiteCard } from '../stance/SiteCard'
+import SiteCard, { useSiteCard, useTopicPlaceSites } from '../stance/SiteCard'
 import QuoteCard from '../stance/QuoteCard'
 import { MAP_CARD_EXCERPT_CHARS, resolveVideoId, startFromUrl } from '../stance/quoteCardUtils'
 import { useMapCardSlot } from '../stance/MapCardSlot'
 import { splitCountyKey, withNoSideMeetings } from '../stance/countyMapKey'
-import { layerNote, ownLayer, parseLayer, resolveLayer, type PickableLayer } from '../stance/mapLayer'
+import { layerNote, locationTopicSlug, ownLayer, parseLayer, resolveLayer, type PickableLayer } from '../stance/mapLayer'
 import { mergePositionPlaces, stateHasRecord } from '../stance/positionPlaces'
 import { JOB_CLUSTER_KEY, JOB_STATE_BUBBLE_KEY, SHELTER_CLUSTER_KEY, SHELTER_STATE_BUBBLE_KEY, STATE_BUBBLE_KEY, drawableSites, featCentre, noMapLocationLine, siteCredit, siteLayerKey, spreadBubbles, stateSiteBubbles, toJobSite, toShelterSite, type MapSite } from '../stance/siteMarkers'
 import { fetchShelterPoints } from '../../api/shelters'
@@ -757,9 +757,14 @@ export default function HomeShapeMap(p: Props) {
       {card}
     </div>
   )
-  const siteCardNode = siteCard.sites && (
+  // #3979: the map stays mounted across topics, so a shelter opened on Homelessness must not stay in the column.
+  const placeSites = useTopicPlaceSites(
+    p.topicSlug ?? locationTopicSlug({ shelterLayer: p.shelterLayer, jobLayer: p.jobLayer, siteLayer: p.siteLayer }),
+    siteCard,
+  )
+  const siteCardNode = placeSites && (
     <div className="map-hover-wrap" onMouseEnter={keepCard} onMouseLeave={hideSoon}>
-      <SiteCard sites={siteCard.sites} onClose={siteCard.close} aboveOpen={streetPick > 0} openSeq={streetPick} />
+      <SiteCard sites={placeSites} onClose={siteCard.close} aboveOpen={streetPick > 0} openSeq={streetPick} />
     </div>
   )
   const cardShown = siteCardNode || quoteCardShown
