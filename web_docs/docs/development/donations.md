@@ -90,6 +90,6 @@ See [Analytics events and conversions](./analytics-events.md) and
    `https://www.communityone.com/api/donations/everyorg-webhook?secret=<a long random value>`. Set that value as
    `EVERYORG_WEBHOOK_SECRET`, and the webhook's token as `EVERYORG_WEBHOOK_TOKEN`. Ask Every.org to exclude donor info
    from the webhook too.
-3. In GA, go to **Admin → Data streams → Web → Measurement Protocol API secrets**, create a secret, set it as
-   `GA_MEASUREMENT_API_SECRET`, and mark `donation_completed` as a key event once it first arrives.
+3. In GA, go to **Admin → Data streams → Web → Measurement Protocol API secrets**, create a secret, and set it as
+   `GA_MEASUREMENT_API_SECRET`. `donation_completed` is already marked as a key event (#4101).
 4. Test with `staging.every.org` links and Every.org's test card before going live.

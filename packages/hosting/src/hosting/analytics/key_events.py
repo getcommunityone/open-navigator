@@ -1,11 +1,12 @@
 """Keep Google Analytics' key events in step with the site's own list (#4101).
 
-The list is ``ConversionEvent`` in ``web_app/src/lib/analytics.ts``, plus the events our server sends. This finds the GA4
-property that holds our measurement id, compares, and creates what is missing. It never deletes or edits anything in GA.
+The list is ``KeyEvent`` in ``web_app/src/lib/analytics.ts``, plus the events our server sends. This finds the GA4 property
+that holds our measurement id, compares, creates what is missing, and unmarks the names in ``RETIRED_EVENTS`` (#4121). It
+touches no other key event, and unmarking one keeps the data GA collected for it.
 Setup and the 30-event limit: web_docs/docs/development/analytics-events.md.
 
   ``python -m hosting.analytics.key_events``           (compare only)
-  ``python -m hosting.analytics.key_events --apply``   (create what is missing)
+  ``python -m hosting.analytics.key_events --apply``   (make the changes)
 """
 
 from __future__ import annotations
@@ -36,6 +37,32 @@ EVENTS_FILE = (
 )
 #: Key events our server sends, so they aren't in the web app's list.
 SERVER_EVENTS = ("donation_completed",)
+#: Key events the site sent under their own names until #4121 grouped them. Never reuse one for something else.
+_RETIRED_KINDS = (
+    "local_gov_meeting",
+    "local_shelter_meeting",
+    "public_hearing",
+    "comment_deadline",
+    "state_bill_action",
+    "nonprofit_event",
+    "conference",
+)
+RETIRED_EVENTS = (
+    *(f"{verb}_{kind}" for kind in _RETIRED_KINDS for verb in ("add", "share")),
+    "call_representative",
+    "email_representative",
+    "share_representative",
+    "contact_shelter",
+    "share_shelter",
+    "call_health_center",
+    "share_health_center",
+    "add_to_home_screen",
+    "add_ai_assistant",
+    "ask_city",
+    "city_reply_sent",
+    "send_text",
+    "subscribe",
+)
 #: The event parameters reports break down by (parameter, name shown in GA).
 DIMENSIONS = (
     ("content_type", "Content type"),
@@ -54,7 +81,7 @@ class SyncError(RuntimeError):
 
 
 def site_key_events(source: str) -> list[str]:
-    """The names in ``ConversionEvent``, with any union it includes, then the server's own."""
+    """The names in ``KeyEvent``, with any union it includes, then the server's own."""
 
     def names(type_name: str) -> list[str]:
         m = re.search(
@@ -78,7 +105,7 @@ def site_key_events(source: str) -> list[str]:
                 )
         return out
 
-    return list(dict.fromkeys([*names("ConversionEvent"), *SERVER_EVENTS]))
+    return list(dict.fromkeys([*names("KeyEvent"), *SERVER_EVENTS]))
 
 
 def _token(service_account: str) -> str:
@@ -169,10 +196,13 @@ def find_property(call: Call, measurement_id: str) -> str:
 
 def sync(
     call: Call, wanted: list[str], measurement_id: str, *, apply: bool
-) -> tuple[list[str], list[str]]:
-    """Create the missing key events and dimensions (or only list them). Returns what was missing."""
+) -> tuple[list[str], list[str], list[str]]:
+    """Unmark retired key events, then create the missing ones and the missing dimensions (or only list them all).
+
+    Returns the missing key events, the retired ones still marked, and the missing dimensions."""
     prop = find_property(call, measurement_id)
-    held = {e["eventName"] for e in _all(call, f"{prop}/keyEvents", "keyEvents")}
+    held = {e["eventName"]: e for e in _all(call, f"{prop}/keyEvents", "keyEvents")}
+    retired = [e for e in held if e in RETIRED_EVENTS and e not in wanted]
     dims = {
         d["parameterName"]
         for d in _all(call, f"{prop}/customDimensions", "customDimensions")
@@ -180,25 +210,30 @@ def sync(
     }
     missing = [e for e in wanted if e not in held]
     missing_dims = [(p, label) for p, label in DIMENSIONS if p not in dims]
-    if extra := sorted(held - set(wanted)):
+    if extra := sorted(set(held) - set(wanted) - set(retired)):
         logger.info(
             "In Google Analytics but not in the site's list (left alone): {}",
             ", ".join(extra),
         )
-    total = len(held) + len(missing)
+    total = len(held) - len(retired) + len(missing)
     logger.info(
-        "{}: {} key events now, {} missing, {} of {} after",
+        "{}: {} key events now, {} retired, {} missing, {} of {} after",
         prop,
         len(held),
+        len(retired),
         len(missing),
         total,
         MAX_KEY_EVENTS,
     )
     if total > MAX_KEY_EVENTS:
         raise SyncError(
-            f"this would make {total} key events and Google allows {MAX_KEY_EVENTS}, so nothing was added. Missing: "
+            f"this would make {total} key events and Google allows {MAX_KEY_EVENTS}, so nothing was changed. Missing: "
             f"{', '.join(missing)}. Unmark one in Google Analytics, or reuse an event name with a new content_type."
         )
+    for name in retired:  # first, to make room
+        if apply:
+            call("DELETE", held[name]["name"], None)
+        logger.info("{} key event {}", "Unmarked" if apply else "Retired", name)
     for name in missing:
         if apply:
             call(
@@ -215,7 +250,7 @@ def sync(
                 {"parameterName": param, "displayName": label, "scope": "EVENT"},
             )
         logger.info("{} custom dimension {}", "Added" if apply else "Missing", param)
-    return missing, [p for p, _ in missing_dims]
+    return missing, retired, [p for p, _ in missing_dims]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -225,7 +260,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument(
         "--apply",
         action="store_true",
-        help="create what is missing (default: only list it)",
+        help="make the changes (default: only list them)",
     )
     p.add_argument("--events-file", type=Path, default=EVENTS_FILE)
     p.add_argument(
@@ -240,20 +275,25 @@ def main(argv: list[str] | None = None) -> int:
             raise SyncError(
                 "GA_ADMIN_SERVICE_ACCOUNT is not set (setup: web_docs/docs/development/analytics-events.md)"
             )
-        missing, dims = sync(
+        missing, retired, dims = sync(
             api(_token(account)), wanted, a.measurement_id, apply=a.apply
         )
     except (SyncError, OSError) as exc:
         logger.error("{}", exc)
         return 1
-    if not missing and not dims:
+    if not missing and not retired and not dims:
         logger.success("Google Analytics has all {} key events", len(wanted))
     elif a.apply:
         logger.success(
-            "Added {} key events and {} custom dimensions", len(missing), len(dims)
+            "Added {} key events and {} custom dimensions, unmarked {} key events",
+            len(missing),
+            len(dims),
+            len(retired),
         )
     else:
-        logger.info("Nothing was changed. Run again with --apply to add them.")
+        logger.info(
+            "Nothing was changed. Run again with --apply to make these changes."
+        )
     return 0
 
 

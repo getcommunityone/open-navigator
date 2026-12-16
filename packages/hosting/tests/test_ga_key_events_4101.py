@@ -16,13 +16,16 @@ SOURCE = ke.EVENTS_FILE.read_text(encoding="utf-8")
 
 class FakeGA:
     def __init__(self, held: list[str], dims: list[str] | None = None) -> None:
-        self.held, self.dims, self.posts = held, dims or [], []
+        self.held, self.dims, self.posts, self.deletes = held, dims or [], [], []
 
     def __call__(
         self, method: str, path: str, body: dict[str, Any] | None = None
     ) -> dict[str, Any]:
         if method == "POST":
             self.posts.append((path, body))
+            return {}
+        if method == "DELETE":
+            self.deletes.append(path)
             return {}
         assert method == "GET"
         path = path.split("?")[0]
@@ -50,7 +53,12 @@ class FakeGA:
                 ]
             }
         if path.endswith("keyEvents"):
-            return {"keyEvents": [{"eventName": e} for e in self.held]}
+            return {
+                "keyEvents": [
+                    {"eventName": e, "name": f"properties/2/keyEvents/{e}-id"}
+                    for e in self.held
+                ]
+            }
         return {
             "customDimensions": [
                 {"parameterName": d, "scope": "EVENT"} for d in self.dims
@@ -59,16 +67,38 @@ class FakeGA:
 
 
 def test_reads_the_sites_own_list() -> None:
-    names = ke.site_key_events(SOURCE)
-    assert {
-        "add_local_gov_meeting",
-        "share_conference",
-        "ask_city",
-        "city_reply_sent",
+    """The owner's list (#4121)."""
+    assert ke.site_key_events(SOURCE) == [
+        "take_action",
+        "share_action",
+        "subscribe_town_newsletter",
+        "set_alert",
+        "follow",
+        "sign_up",
         "donation_completed",
-    } <= set(names)
-    assert not {"map_drill", "select_content", "login", "donate_start"} & set(names)
-    assert len(names) == len(set(names))
+    ]
+
+
+def test_every_grouped_action_is_retired_as_a_key_event() -> None:
+    actions = set(
+        re.findall(
+            r"^  ([a-z_]+): true,$", SOURCE.split("const ACTIONS")[1], re.MULTILINE
+        )
+    )
+    assert len(actions) == 25
+    assert set(ke.RETIRED_EVENTS) == actions | {"send_text", "subscribe"}
+    assert not set(ke.RETIRED_EVENTS) & set(ke.site_key_events(SOURCE))
+
+
+def test_unmarks_only_the_retired_names_and_before_adding() -> None:
+    ga = FakeGA(["purchase", "someones_own", "ask_city", *ke.RETIRED_EVENTS[:27]])
+    ga.held = list(dict.fromkeys(ga.held))
+    _, retired, _ = ke.sync(ga, ["take_action"], "G-OURS", apply=False)
+    assert set(retired) == set(ke.RETIRED_EVENTS) and not ga.deletes
+    ke.sync(ga, ["take_action"], "G-OURS", apply=True)
+    assert len(ga.deletes) == len(ke.RETIRED_EVENTS)
+    assert not [d for d in ga.deletes if "purchase" in d or "someones_own" in d]
+    assert ga.posts[0][1]["eventName"] == "take_action"
 
 
 def test_the_sites_list_fits_googles_limit() -> None:
@@ -77,22 +107,25 @@ def test_the_sites_list_fits_googles_limit() -> None:
     assert len(held) <= ke.MAX_KEY_EVENTS
 
 
-def test_every_key_event_is_in_the_docs() -> None:
+def test_the_docs_list_every_key_event_and_action_code() -> None:
     doc = (ROOT / "web_docs/docs/development/analytics-events.md").read_text(
         encoding="utf-8"
     )
-    table = doc.split("### Conversions (key events)")[1].split("### Engagement")[0]
-    rows = "\n".join(
-        "|".join(r.split("|")[:3]) for r in table.splitlines() if r.startswith("|")
-    )
-    assert set(ke.site_key_events(SOURCE)) == set(re.findall(r"`([a-z_]+)`", rows))
+    section = doc.split("### Conversions (key events)")[1].split("### Engagement")[0]
+    events, actions = section.split("#### Action codes")
+
+    def names(text: str, columns: int) -> set[str]:
+        rows = [r.split("|") for r in text.splitlines() if r.startswith("|")][2:]
+        cells = "\n".join("|".join(r[1 : columns + 1]) for r in rows)
+        return set(re.findall(r"`([a-z_]+)`", cells))
+
+    assert names(events, 1) == set(ke.site_key_events(SOURCE))
+    assert names(actions, 2) == set(ke.RETIRED_EVENTS) - {"send_text", "subscribe"}
 
 
 def test_a_member_it_cannot_read_is_an_error_not_a_gap() -> None:
     with pytest.raises(ke.SyncError, match="could not read"):
-        ke.site_key_events(
-            "export type ConversionEvent =\n  | 'ok'\n  | `x_${Kind}`\n\n"
-        )
+        ke.site_key_events("export type KeyEvent =\n  | 'ok'\n  | `x_${Kind}`\n\n")
 
 
 def test_lists_without_changing_then_adds_only_what_is_missing() -> None:
