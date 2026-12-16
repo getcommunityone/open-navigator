@@ -2975,18 +2975,19 @@ class YouTubeEventsLoader:
             cursor.close()
     
     def get_most_recent_video_date(self, jurisdiction_id: str, channel_id: str) -> Optional[datetime]:
-        """Get the most recent video insertion timestamp for a specific channel within a jurisdiction.
-        
-        Uses last_updated timestamp instead of event_date since event_date may be NULL
-        for videos without proper date parsing.
+        """Newest ``published_at`` stored for this channel, the incremental fetch cursor (#2682).
+
+        ``last_updated`` is when the row was written. A refresh rewrites it, so using it as
+        ``published_after`` skips uploads that went up after the newest video we already
+        have and before that rewrite. ``event_date`` can be null; ``published_at`` is the
+        upload time the catalog stored.
         """
         cursor = self.conn.cursor()
         
         try:
-            # Get the most recent last_updated timestamp for this specific channel
             cursor.execute("""
-                SELECT MAX(last_updated) 
-                FROM bronze.bronze_event_youtube 
+                SELECT MAX(published_at)
+                FROM bronze.bronze_event_youtube
                 WHERE jurisdiction_id = %s
                 AND channel_id = %s
                 AND datasource = 'youtube'
@@ -2995,9 +2996,8 @@ class YouTubeEventsLoader:
             
             result = cursor.fetchone()
             if result and result[0]:
-                # last_updated is already a datetime, just make it timezone-aware
+                # published_at may be naive; YouTube's upload time is UTC.
                 if result[0].tzinfo is None:
-                    # If naive, assume UTC
                     return result[0].replace(tzinfo=timezone.utc)
                 else:
                     return result[0]
@@ -3077,12 +3077,12 @@ class YouTubeEventsLoader:
             
             logger.info(f"  Fetching videos from: {channel_title} ({channel_id})")
             
-            # Get most recent video insertion timestamp for THIS SPECIFIC CHANNEL
+            # Newest upload we already stored. Not last_updated: a refresh rewrites that (#2682).
             most_recent_date = None
             if not self.force_full_fetch:
                 most_recent_date = self.get_most_recent_video_date(jurisdiction_id, channel_id)
                 if most_recent_date:
-                    logger.info(f"    Last video added to database: {most_recent_date.strftime('%Y-%m-%d %H:%M:%S')}")
+                    logger.info(f"    Newest stored publish time: {most_recent_date.strftime('%Y-%m-%d %H:%M:%S')}")
             
             try:
                 # Determine published_after date (use most recent date for incremental fetching)
@@ -3091,9 +3091,7 @@ class YouTubeEventsLoader:
                     published_after = datetime.now(timezone.utc) - timedelta(days=self.days_lookback)
                     logger.info(f"    Filtering videos from last {self.days_lookback} days")
                 elif most_recent_date:
-                    # Incremental: only fetch videos newer than what we have for this channel
-                    # Note: This compares insertion timestamp with video publish date
-                    # Videos published before last insertion are likely already in DB
+                    # Incremental: videos published after the newest upload already stored (#2682).
                     published_after = most_recent_date
                     logger.info(f"    Incremental: fetching videos published after {most_recent_date.strftime('%Y-%m-%d')}")
                     logger.info(f"    Incremental: fetching videos newer than {most_recent_date.date()}")
