@@ -21,7 +21,7 @@
     Venue match (#4135): venue_id is the public_venue (venues named in our meetings, and the curated seed) with the same
     normalized name (lowercase, letters and digits only) in the place's own jurisdiction or its county. A pair is kept
     only when it is one to one: a venue with two candidate places, or a place with two candidate venues, stays null.
-    venue_meeting_count is that venue's meeting_count, null when there is no match (never 0 for "no match").
+    venue_meeting_count is that venue's meeting_count, null when there is no match or no meeting names it (never 0).
 
     PK : entertainment_location_id = 'osm:<type>/<id>'
     FK : jurisdiction_id -> jurisdictions
@@ -108,7 +108,7 @@ select
     p.source_url::text                                     as source_url,
     p.loaded_at::timestamptz                               as loaded_at,
     vm.venue_id::text                                      as venue_id,
-    vm.meeting_count::integer                              as venue_meeting_count
+    nullif(vm.meeting_count, 0)::integer                   as venue_meeting_count
 from place as p
 inner join in_county as c on c.entertainment_location_id = p.entertainment_location_id
 left join county_j as cj on cj.geoid = c.geoid

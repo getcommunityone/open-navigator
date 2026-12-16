@@ -91,7 +91,8 @@ name it. `public_venue` has no coordinates, so the match uses the name and the p
    stays null. An unclear match is no match.
 
 `venue_meeting_count` is the matched venue's `meeting_count` (distinct meetings that name it), copied onto the place so the
-API reads one served table (`public_venue` isn't published to `public`). It is null when the place has no match, never 0.
+API reads one served table (`public_venue` isn't published to `public`). It is null when the place has no match, or when
+the matched venue is named in no meeting (a curated seed venue): never 0.
 dbt tests: `venue_id` is unique (no venue matches two places) and points to a real `public_venue` row.
 
 How many places matched: not counted yet. The first warehouse rebuild with this model fills it in here. On 2026-12-15

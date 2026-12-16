@@ -102,5 +102,5 @@ models:
       - name: venue_meeting_count
         description: >
           Distinct meetings that name the matched venue (public_venue.meeting_count). A size, not a trend. Null when the
-          place has no venue match, never 0 for "no match".
+          place has no venue match or the venue is named in no meeting (a curated seed venue): never 0.
         data_type: integer
