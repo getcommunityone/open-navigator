@@ -1,7 +1,7 @@
 version: 2
 
 # #1918: recorded coverage per county, for the county map's "we record meetings here" vs "no recordings from here yet".
-# Built into gold and published to public (publish_public_serving's served list). Design: recorded-coverage.md.
+# Built into gold and published to public (publish_public_serving's served list). Docs: web_docs/docs/guides/data-stories.md (#1918).
 
 models:
   - name: recorded_meeting_county
@@ -49,6 +49,8 @@ models:
       - name: state_code
         description: "2-letter state code."
         data_type: text
+        constraints:
+          - type: not_null
         data_tests:
           - not_null
       - name: state
