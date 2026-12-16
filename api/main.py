@@ -689,6 +689,10 @@ from api.routes import application_links as application_links_routes
 
 app.include_router(application_links_routes.public_router, prefix="/api")
 app.include_router(application_links_routes.admin_router, prefix="/api")
+# Obituary partners (#3239): an admin creates a partner and gets its API key once.
+from api.routes import obituary_partners as obituary_partners_routes
+
+app.include_router(obituary_partners_routes.admin_router, prefix="/api")
 # Jev meeting-kind review / override (#668).
 from api.routes import meeting_kind_reviews as meeting_kind_reviews_routes
 
