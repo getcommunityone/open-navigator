@@ -20,10 +20,10 @@ export function unpricedNote(n: number): string | null {
   return `${n.toLocaleString('en-US')} ${n === 1 ? 'call has' : 'calls have'} no price on file`
 }
 
-/** Note for calls that failed, or null when there are none. No tokens came back, so there is nothing to price. */
+/** Note for calls that failed, or null when there are none. Nearly all returned no tokens, so they have no cost. */
 export function failedNote(n: number): string | null {
   if (!n) return null
-  return `${n.toLocaleString('en-US')} ${n === 1 ? 'call' : 'calls'} failed and returned nothing to price`
+  return `${n.toLocaleString('en-US')} ${n === 1 ? 'call' : 'calls'} failed`
 }
 
 const PAID_WITH: Record<PaidWith, string> = { free_tier: 'Free tier', credit: 'Credit', paid: 'Paid' }

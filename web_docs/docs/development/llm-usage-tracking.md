@@ -157,8 +157,8 @@ Cost lives in two gold tables, priced in SQL from seeds that are generated from 
   `audio_input_usd_per_1m`, when it has one (#4088). The log holds one input count, so the few prompt tokens are
   priced as audio too: the cost errs slightly high.
 - `llm_cost_daily.cost_usd` (list price) and `billed_usd` add up only the priced calls: read them together with
-  `unpriced_call_count`, the calls that worked but have no price. A call that failed returned no tokens, so there is
-  nothing to price, and it is counted in `failed_call_count` instead. A null provider or stage shows as `(none)`.
+  `unpriced_call_count`, the calls that worked but have no price. Nearly every call that failed returned no
+  tokens, so it has no cost, and it is counted in `failed_call_count` instead. A null provider or stage shows as `(none)`.
 - Both are admin data in `gold`, not published to `public`.
 - The tables only see what is in `bronze.bronze_llm_call`. The batch-jobs wrapper
   (`youtube_run_priority_states_last_n.sh`) and the nightly-crawl runbook run `python -m llm.usage.load_bronze` at the

@@ -27,9 +27,9 @@ describe('unpricedNote', () => {
 })
 
 describe('failedNote', () => {
-  it('is null for none and says there was nothing to price otherwise', () => {
+  it('is null for none and gives the count otherwise', () => {
     expect(failedNote(0)).toBeNull()
-    expect(failedNote(1)).toBe('1 call failed and returned nothing to price')
+    expect(failedNote(1)).toBe('1 call failed')
   })
 })
 
@@ -80,7 +80,7 @@ describe('SpendView', () => {
     expect(html).toContain('>Credit<')
     expect(html).toContain('(1 failed)')
     expect(html).toContain('(all failed)')
-    expect(html).toContain('3 calls failed and returned nothing to price')
+    expect(html).toContain('3 calls failed')
     expect(html).not.toContain('$0.00')
     expect(html).toContain('—')
   })
