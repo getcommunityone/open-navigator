@@ -7,8 +7,7 @@
     A meeting has a row when any of these holds:
       * its recording has a passage in data_center_meeting_mention (the meeting's own words
         say a data center word);
-      * it has a decision whose headline or decision_statement says a data center word
-        (data_center_regex);
+      * it has a data center action under the same rule as the Decisions list (#945);
       * it has a public comment that int_data_center__public_comment counts.
     Only analysed meetings can have a row, so this is a subset of the recordings in
     data_center_meeting_mention. The meeting id is event_meeting's stable id.
@@ -76,12 +75,12 @@ dc_decisions as (
              then (d.vote_tally ->> 'no')::numeric::integer end  as votes_no
     from (
         select distinct on (event_decision_id)
-            event_decision_id, analysis_id, headline, decision_statement, vote_tally
+            event_decision_id, analysis_id, headline, outcome, vote_tally
         from {{ ref('event_decision') }}
         order by event_decision_id, extracted_at desc
     ) as d
     inner join preferred as pa on pa.event_meeting_id = d.analysis_id
-    where coalesce(d.headline, '') || ' ' || coalesce(d.decision_statement, '') ~* '{{ dc_regex }}'
+    where {{ is_data_center_decision('d.headline', 'd.outcome') }}
 ),
 
 votes as (
