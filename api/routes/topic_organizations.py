@@ -21,13 +21,14 @@ year; years go on the wire as strings. A relation that is not published yet answ
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 import asyncpg
 from fastapi import APIRouter, HTTPException, Path, Query
 from loguru import logger
 from opentelemetry import trace
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from api.routes.search_postgres import get_db_pool
 from api.routes.topic_policy import _iso, _state_code, _state_name, _topic_key
@@ -66,6 +67,14 @@ class TopicOrganizationItem(BaseModel):
     revenue: int | None = None
     revenue_tax_year: str | None = None
     website_url: str | None = None
+    ein: str | None = Field(
+        None,
+        description="#2364: the IRS EIN, 9 digits, for the Every.org give link; null when the record has none or the "
+        "serving table predates it.",
+    )
+    everyorg_slug: str | None = Field(
+        None, description="#2364: the organization's Every.org slug where known; no source carries it yet, so null."
+    )
 
 
 class BroaderOrgScope(BaseModel):
@@ -97,16 +106,20 @@ _SCOPE = """
     AND ($3::text IS NULL OR lower(o.city) = lower($3::text))
 """
 
-# $1 topic, $2 state, $3 city, $4 limit.
-_ITEMS_SQL = f"""
+# $1 topic, $2 state, $3 city, $4 limit. ``{ein}`` is ", o.ein" once the serving table has it (#2364), else "".
+_ITEMS_SQL_TEMPLATE = """
     SELECT o.master_org_id, o.org_name, o.city, o.state_code, o.match_method,
            o.match_text, o.match_source_url, o.match_date, o.match_place, o.mission, o.side,
-           o.revenue, o.revenue_tax_year, o.website_url
+           o.revenue, o.revenue_tax_year, o.website_url{ein}
     FROM topic_organization_serving o
-    WHERE {_SCOPE}
+    WHERE {scope}
     ORDER BY o.evidence_rank, o.revenue DESC NULLS LAST, o.org_name, o.master_org_id
     LIMIT $4
 """
+_ITEMS_SQL = _ITEMS_SQL_TEMPLATE.format(ein=", o.ein", scope=_SCOPE)
+#: A serving copy built before #2364 (Neon until its next sync) has no ``ein`` column: read without it.
+_ITEMS_SQL_NO_EIN = _ITEMS_SQL_TEMPLATE.format(ein="", scope=_SCOPE)
+_EIN_RE = re.compile(r"^\d{9}$")
 
 # $1 topic, $2 state (or null). The true totals per method.
 _COUNTS_SQL = """
@@ -175,9 +188,29 @@ def shape_items(rows: list[Any]) -> list[TopicOrganizationItem]:
                 revenue=int(r["revenue"]) if r["revenue"] is not None else None,
                 revenue_tax_year=str(r["revenue_tax_year"]) if r["revenue_tax_year"] is not None else None,
                 website_url=r["website_url"],
+                ein=_ein(r),
             )
         )
     return out
+
+
+def _ein(row: Any) -> str | None:
+    """A 9-digit EIN from the row, or None (missing column on an older serving copy, null, or malformed)."""
+    try:
+        value = row["ein"]
+    except (KeyError, IndexError):
+        return None
+    text = str(value).strip() if value is not None else ""
+    return text if _EIN_RE.match(text) else None
+
+
+async def fetch_items(conn: Any, key: str, state_code: str | None, city_name: str | None, limit: int) -> list[Any]:
+    """The served rows, with ``ein`` when the serving table has it (#2364)."""
+    try:
+        return list(await conn.fetch(_ITEMS_SQL, key, state_code, city_name, limit))
+    except asyncpg.exceptions.UndefinedColumnError:
+        logger.info("topic_organization_serving has no ein column yet; serving organizations without it")
+        return list(await conn.fetch(_ITEMS_SQL_NO_EIN, key, state_code, city_name, limit))
 
 
 @router.get("/{topic}/organizations", response_model=TopicOrganizations)
@@ -207,7 +240,7 @@ async def topic_organizations(
                     partial = state_total > int(served["n"] if served else 0)
                 else:
                     count_rows = list(await conn.fetch(_COUNTS_SQL, key, state_code))
-                item_rows = list(await conn.fetch(_ITEMS_SQL, key, state_code, city_name, limit))
+                item_rows = await fetch_items(conn, key, state_code, city_name, limit)
                 counts = _counts(count_rows)
                 broader: BroaderOrgScope | None = None
                 if _total(counts) == 0 and state_code:

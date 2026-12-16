@@ -224,3 +224,39 @@ def test_live_counts_match_mart(monkeypatch, topic: str, state: str) -> None:
     ranks = [mod.METHODS.index(i["match_method"]) for i in body["items"]]
     assert ranks == sorted(ranks)  # strongest evidence first
     assert all(i["state_code"] == state for i in body["items"])
+
+
+# --- #2364: the EIN for the Every.org give link ------------------------------------------------------------------
+
+
+def test_items_carry_a_valid_ein_and_no_slug(monkeypatch) -> None:
+    conn = _Conn(
+        counts=[_count("named_in_meeting", 3)],
+        items=[_item(ein="630123456"), _item(master_org_id="o2", ein="12-345"), _item(master_org_id="o3", ein=None)],
+    )
+    items = _get(monkeypatch, conn, "/api/topics/guns/organizations", {"state": "AL"}).json()["items"]
+    assert [i["ein"] for i in items] == ["630123456", None, None]  # only 9 digits is an EIN
+    assert all(i["everyorg_slug"] is None for i in items)  # no source carries a slug yet
+    assert "o.ein" in mod._ITEMS_SQL and "o.ein" not in mod._ITEMS_SQL_NO_EIN
+
+
+class _ConnNoEin(_Conn):
+    """A serving copy built before #2364 (Neon until its next sync): selecting ein fails."""
+
+    async def fetch(self, sql: str, *params: Any):
+        if sql is mod._ITEMS_SQL:
+            self.calls.append((sql, params))
+            raise asyncpg.exceptions.UndefinedColumnError('column o.ein does not exist')
+        if sql is mod._ITEMS_SQL_NO_EIN:
+            self.calls.append((sql, params))
+            return self.items
+        return await super().fetch(sql, *params)
+
+
+def test_older_serving_copy_without_ein_still_serves(monkeypatch) -> None:
+    conn = _ConnNoEin(counts=[_count("named_in_meeting", 1)], items=[_item()])
+    r = _get(monkeypatch, conn, "/api/topics/guns/organizations", {"state": "AL"})
+    assert r.status_code == 200
+    (item,) = r.json()["items"]
+    assert item["org_name"] == "Alabama Gun Owners Association" and item["ein"] is None
+    assert any(s is mod._ITEMS_SQL_NO_EIN for s, _ in conn.calls)
