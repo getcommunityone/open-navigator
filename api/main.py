@@ -227,6 +227,9 @@ rate_limit_config = RateLimitConfig.from_env(
         "/api/contact/submit": "10/minute burst 3",
         # #2297: identity-free action counts; a page sends a handful per visit.
         "/api/conversion-events": "30/minute burst 10",
+        # #3242: the free public obituary API and its RSS feed, open to any site.
+        "/api/v1/public/obituaries": "100/minute burst 100",
+        "/obituaries/feed.xml": "100/minute burst 100",
     },
     exempt=("/health", "/api/health", "/api/ready", "/api/spa-shell", "/static/", "/data/"),
 )
@@ -240,6 +243,12 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+# #3242: the free public API answers any site's browser (Access-Control-Allow-Origin: *, no credentials). Added after
+# CORSMiddleware so it runs outside it; every other path keeps the allowlist above.
+from api.public_cors import PublicCORSMiddleware
+from api.routes.public_obituaries import PUBLIC_PREFIXES
+
+app.add_middleware(PublicCORSMiddleware, prefixes=PUBLIC_PREFIXES)
 
 # Compress responses (notably the large /data JSON marts — county_metrics is
 # ~2.6MB, jurisdiction_mapping_quality ~6.6MB; both compress ~5-10x).
@@ -701,6 +710,10 @@ app.include_router(application_links_routes.admin_router, prefix="/api")
 from api.routes import obituary_partners as obituary_partners_routes
 
 app.include_router(obituary_partners_routes.admin_router, prefix="/api")
+from api.routes import public_obituaries as public_obituaries_routes
+
+app.include_router(public_obituaries_routes.router, prefix="/api")
+app.include_router(public_obituaries_routes.feed_router)
 # Jev meeting-kind review / override (#668).
 from api.routes import meeting_kind_reviews as meeting_kind_reviews_routes
 
