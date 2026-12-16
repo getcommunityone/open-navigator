@@ -495,6 +495,12 @@ choices), built from the same four fragments the caption-facts counts use. ``/ou
 count the public's lean two ways (#1705)."""
 
 
+LEAN_COUNTED_SQL = "NOT coalesce(l.excluded_no_item, false)"
+"""#1717: a keyword false hit (``excluded_no_item``: the reading found no item on the topic, #1136) is never counted as a
+meeting read or as a position. ``caption-facts`` (``build_lean_sql``), the public step of ``/outcomes`` and the meeting
+list (``LEAN_NOT_EXCLUDED_SQL``, api/routes/data_centers.py) all leave those meetings out, so their counts agree."""
+
+
 def split_count(row: dict[str, Any]) -> int:
     """Meetings read as split (counted in SQL; 0 when absent)."""
     return int(row.get("public_split_meetings") or 0)
@@ -506,7 +512,8 @@ def build_lean_sql(topic_id: int, state_code: str | None, city_like: str | None)
     counts read (#1200)."""
     params: list[Any] = []
     # #1772: only meetings in a state, as on the maps, so the nation's counts are the states' sum.
-    where: list[str] = ["l.state_code IS NOT NULL"]
+    # #1717: keyword false hits are not meetings read, and carry no position.
+    where: list[str] = ["l.state_code IS NOT NULL", LEAN_COUNTED_SQL]
     if topic_id == DATA_CENTERS_TOPIC_ID:
         table = "data_center_meeting_lean"
     else:

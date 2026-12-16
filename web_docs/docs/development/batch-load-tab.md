@@ -148,6 +148,7 @@ skipped, and counted by reason, when:
 | `junk_channel` | the channel is classified junk (`bronze_youtube_channel_classification.is_junk`) |
 | `non_meeting_type` | `meeting_type` is OTHER, UNKNOWN or blank **and nothing else says it is a meeting** (see below) |
 | `low_keep_score` | the Jev keep-score `P(government_meeting) + P(town_hall)` is below `--min-meeting-p` (default 0.6); human overrides to `government_meeting` or `town_hall` win, and unscreened videos are never skipped |
+| `wrong_jurisdiction` | the jurisdiction id in the run metadata (or, when that id is absent, the cache folder) has a different place slug and a different Census geoid than `bronze.bronze_event_youtube.jurisdiction_id` for the video (#822). The same geoid under another slug, and the same slug under a city geoid and a county geoid, are still loaded. A video with no bronze row is not skipped |
 | `no_event` | the video has no promoted `civic_event` row yet (run `ingestion.youtube.promote_to_c1_event`) |
 | `no_meta` | the file has no metadata file of its own |
 | `meta_mismatch` | its metadata was written for the other tier's analysis file (see below) |
@@ -224,3 +225,12 @@ When auto-resume removes a row from `launch.json` it logs why: `process gone`, `
 
 - Storing the tier on each analysis in the database for display (a new column). It is tracked with the provenance
   footer in #798.
+
+## A slow launch status no longer hides the Run buttons (#3695)
+
+The page polls `GET /api/batch-jobs/launch` every 4 seconds and gives up on a call after 10 seconds. That call used to run the full dashboard totals query every time, which took 3 to 30 seconds on a busy machine, so the calls piled up and every Run, Backfill, Stop and Run all button vanished with no word.
+
+- **Shared, short-lived totals.** The API keeps the last totals for 15 seconds. Calls that arrive while a refresh is running wait for that one refresh instead of starting their own.
+- **No live launch, no wait.** When no launch process is alive, the call answers from the last totals (up to 5 minutes old) and refreshes them in the background. A failed totals query is never kept. The totals' activity time only matters to judge a live launch stalled. The very first call after the API starts still waits once, so `running` and `busy` are never guessed.
+- **Stop clears the cache**, so the next poll shows the cancelled rows straight away.
+- **The page says what it is doing.** Until the status has answered once, the Run column reads "Checking…", and a line above the stages says "Checking whether jobs can run…". If the first try fails it says "Couldn't check whether jobs can run." with a **Try again** button. A failed poll after a good one keeps the last known buttons.

@@ -47,6 +47,7 @@ import httpx
 from loguru import logger
 
 from llm.gemini import failures as fail
+from llm.gemini.speaker_stitch import earlier_speakers, write_speaker_map
 
 MODEL = "gemini-3.1-flash-lite"
 #: A per-minute 429 waits this long and retries the same key, up to this many times (#3127).
@@ -1135,18 +1136,41 @@ MM:SS | speaker label | role | name | text
 - text: every word, verbatim. Do not summarise or skip anything. If a stretch has no speech, skip it silently.
 If you cannot hear any speech in the clip, write exactly: NO_AUDIO"""
 
+# #3396: the speakers earlier slices heard, as text, so a person heard again gets the same name and role and the
+# stitch step (``llm.gemini.speaker_stitch``) can join their labels. Never audio or a voice profile.
+EARLIER_SPEAKERS_PROMPT = """
+Speakers already heard earlier in this meeting, from earlier clips (label | role | name | their last words):
+{speakers}
+- Keep your own labels S1, S2 ... for this clip.
+- If a voice in this clip is clearly one of these people (the chair calls them, they are named, or they go on with
+  what they were saying), give the role and name listed for them. If you are not sure, treat it as a new speaker."""
+
+# Changes whenever TRANSCRIBE_PROMPT or EARLIER_SPEAKERS_PROMPT does (AGENTS.md "Context for models and agents").
+TRANSCRIBE_PROMPT_VERSION = "transcribe-v2"
+
 
 def transcribe_prompt(
-    place: str, state: str, date: str, roster: Sequence[str] | None, slice_seconds: int
+    place: str,
+    state: str,
+    date: str,
+    roster: Sequence[str] | None,
+    slice_seconds: int,
+    earlier: Sequence[str] | None = None,
 ) -> str:
-    """The Pass 1 prompt for one slice; ``transcribe`` and the batch ``submit`` (``llm.gemini.audio_batch``) share it."""
-    return TRANSCRIBE_PROMPT.format(
+    """The Pass 1 prompt for one slice; ``transcribe`` and the batch ``submit`` (``llm.gemini.audio_batch``) share it.
+
+    ``earlier`` is the earlier slices' speaker list (``speaker_stitch.earlier_speakers``); ``transcribe`` passes it
+    from the second slice on. The batch sends every slice at once, so it has none."""
+    prompt = TRANSCRIBE_PROMPT.format(
         place=place,
         state=state,
         date=date,
         roster=", ".join(roster or []) or "none on file",
         length=f"{slice_seconds // 60}:{slice_seconds % 60:02d}",
     )
+    if earlier:
+        prompt += EARLIER_SPEAKERS_PROMPT.format(speakers="\n".join(earlier))
+    return prompt
 
 
 def youtube_url(video_id: str) -> str:
@@ -1492,7 +1516,9 @@ def _transcribe(ns: argparse.Namespace, media: dict[str, Any]) -> int:
     for start, end, retry_no in windows():
         _run_cleanups(media["cleanups"])  # the previous slice's upload and local cut, once its request has ended
         tag = slice_tag(start, end, retry_no is not None)
-        prompt = transcribe_prompt(ns.place, ns.state, ns.date, ns.roster, end - start)
+        prompt = transcribe_prompt(
+            ns.place, ns.state, ns.date, ns.roster, end - start, earlier=earlier_speakers(lines)
+        )
         body = {
             "model": MODEL,
             "background": True,
@@ -1793,6 +1819,7 @@ def _transcribe(ns: argparse.Namespace, media: dict[str, Any]) -> int:
         d for d in dropouts_found if not any(d[0] < b and a < d[1] for a, b in dropouts_left)
     ]
     (out_dir / f"transcribe-{stamp}.txt").write_text("\n".join(lines))
+    _safe_speaker_map(out_dir / f"transcribe-{stamp}.txt", lines)  # #3396: text cues only, never voice
     try:
         from llm.usage.calls import LLMCallUsage, record_llm_call
 
@@ -1841,9 +1868,14 @@ def _transcribe(ns: argparse.Namespace, media: dict[str, Any]) -> int:
         "dropouts_left": [list(d) for d in dropouts_left],
         "over_worst_case_slice_second": over_worst_at,
         "file": str(out_dir / f"transcribe-{stamp}.txt"),
+        "transcribe_prompt_version": TRANSCRIBE_PROMPT_VERSION,
     }
     if audio is not None:
         ns.result["media_url"] = ns.media_url  # the recording it was read from (#3217)
+    from llm.gemini.openpublica_audio import diarization_route
+
+    # youtube_url, archive_audio, or None for a recording the route table doesn't name (#3118, #3119)
+    ns.result["diarization_route"] = diarization_route(getattr(ns, "media_url", None))
     (out_dir / f"transcribe-{stamp}.json").write_text(json.dumps(ns.result, indent=1))
     print(json.dumps(ns.result, indent=1))
     return 0 if stopped_at is None and over_worst_at is None else 4
@@ -1870,6 +1902,15 @@ def _record_failure(video_id: str, key_name: str | None, failure_class: str) -> 
         )
     except Exception as err:  # noqa: BLE001 - usage logging never breaks a run
         logger.warning("Usage row not written: {}", err)
+
+
+def _safe_speaker_map(turn_file: Path, lines: Sequence[str]) -> None:
+    """Write the meeting-wide speaker map (#3396). It runs after paid slices, so a failure here only warns: it must
+    never stop the run before its usage and result are recorded. ``restitch`` makes the map again at no cost."""
+    try:
+        write_speaker_map(turn_file, lines)
+    except Exception as exc:  # noqa: BLE001 - the paid reply's record matters more than the map
+        logger.warning("speaker map not written for {}: {}", turn_file.name, exc)
 
 
 def run_restitch(ns: argparse.Namespace) -> int:
@@ -1917,6 +1958,7 @@ def run_restitch(ns: argparse.Namespace) -> int:
     lines = sort_lines(lines)
     path = out_dir / f"transcribe-{ns.stamp}.txt"
     path.write_text("\n".join(lines))
+    _safe_speaker_map(path, lines)  # meeting-wide labels from text cues, never voice (#3396)
     print(
         json.dumps(
             {"video_id": ns.video_id, "turns": len(lines), "file": str(path)}, indent=1
@@ -2013,15 +2055,27 @@ def _openpublica_item(m: dict[str, Any], ns: argparse.Namespace, ids: Sequence[s
 
     Writes the turn file (``llm.openpublica.turns``; its Haiku role call, when a label is still unknown, is paid out of
     what ``--cap-usd`` has left), then runs Pass 2 on it. Returns ``None`` when the meeting is not an OpenPublica one
-    or has no speaker segments, so the caller can leave it out or hand it to Gemini."""
+    or has no speaker segments, so the caller can leave it out or hand it to Gemini. A meeting whose text is thin
+    (#3413) returns only ``{"status": "text_thin", "fallback_reason", "words_per_minute", ...}``: nothing was read."""
     from llm.claude import meeting_pass2 as p2
     from llm.openpublica import turns as op
 
     if not str(m["video_id"]).startswith("openpublica:"):
         return None
     left = ns.cap_usd - spent_on_disk(ids)
-    rows = op.run([m], _audio_root(), budget_usd=max(left, 0.0))
+    min_wpm = getattr(ns, "min_openpublica_wpm", None)
+    if min_wpm is None:
+        min_wpm = op.MIN_WORDS_PER_MINUTE
+    min_coverage = getattr(ns, "min_openpublica_coverage", None)
+    if min_coverage is None:
+        min_coverage = op.MIN_COVERAGE
+    rows = op.run([m], _audio_root(), budget_usd=max(left, 0.0), min_wpm=min_wpm, min_coverage=min_coverage)
     got = rows[0]
+    if got["status"] == "text_thin":
+        # #3413: the caller hands it to Gemini (--allow-gemini) or leaves it out, and records why (thin text, or text
+        # that spans too little of the listed length: then also its coverage)
+        keys = ("fallback_reason", "words_per_minute", "min_words_per_minute", "coverage", "min_coverage")
+        return {"status": "text_thin", **{k: got[k] for k in keys if k in got}}
     if got["status"] != "written":
         return None
     row: dict[str, Any] = {
@@ -2190,6 +2244,22 @@ def run_batch(ns: argparse.Namespace) -> int:
             continue
         if source == "openpublica":
             row = _openpublica_item(m, ns, ids)
+            if row is not None and row["status"] == "text_thin":
+                fallback = {k: v for k, v in row.items() if k != "status"}
+                if not getattr(ns, "allow_gemini", False):
+                    logger.info(
+                        "{}: OpenPublica text is {} ({} words a minute{}); left out (pass --allow-gemini to transcribe it)",
+                        m["video_id"],
+                        "short" if fallback["fallback_reason"] == "openpublica_text_short" else "thin",
+                        fallback["words_per_minute"],
+                        f", {fallback['coverage']:.0%} of the listed length" if "coverage" in fallback else "",
+                    )
+                    done.append({**m, "status": "skipped_openpublica_text_thin", "transcript_source": None, "cost_usd": 0.0, **fallback})
+                    out_path.write_text(json.dumps(done, indent=1))
+                    continue
+                # read with Gemini below; the progress row keeps why (transcript_source is set to gemini there)
+                m = {**m, **fallback}
+                row = None
             if row is not None:
                 done.append(row)
                 spent = spent_on_disk(ids)
@@ -3407,9 +3477,15 @@ def main(argv: list[str] | None = None) -> int:
     t.add_argument("--roster", nargs="*")
     t.add_argument("--key", default="GEMINI_API_KEY_1")
     t.add_argument("--cap-usd", type=float, required=True)
-    t.add_argument(
+    media = t.add_mutually_exclusive_group()
+    media.add_argument(
         "--media-url",
         help="an OpenPublica recording (archive.org) to download and send as audio, for a video id with no YouTube copy (#3217)",
+    )
+    media.add_argument(
+        "--archive-item",
+        help="an archive.org identifier: its file list is read from archive.org/metadata/<id> and its smallest audio "
+        "derivative is sent, the archive_audio route (#3119)",
     )
     t.add_argument("--fallback-url", help="the government's own recording, read only when archive.org has no copy")
     t.add_argument(
@@ -3474,7 +3550,22 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument(
         "--allow-gemini",
         action="store_true",
-        help="with --transcripts-from openpublica, transcribe meetings that have no speaker segments with Gemini",
+        help="with --transcripts-from openpublica, transcribe meetings that have no speaker segments, or whose "
+        "OpenPublica text is thin (#3413), with Gemini",
+    )
+    b.add_argument(
+        "--min-openpublica-wpm",
+        type=float,
+        default=None,
+        help="#3413: an OpenPublica transcript below this many words a minute is thin and not read from "
+        "(default: llm.openpublica.turns.MIN_WORDS_PER_MINUTE; 0 = no check)",
+    )
+    b.add_argument(
+        "--min-openpublica-coverage",
+        type=float,
+        default=None,
+        help="#3413: an OpenPublica transcript spanning less than this share of the meeting's listed minutes is short "
+        "and not read from (default: llm.openpublica.turns.MIN_COVERAGE; 0 = no check)",
     )
     b.add_argument(
         "--gate",
@@ -3576,6 +3667,13 @@ def main(argv: list[str] | None = None) -> int:
     if ns.cmd == "smoke":
         return run_smoke(ns)
     if ns.cmd == "transcribe":
+        if getattr(ns, "archive_item", None):
+            from llm.gemini.openpublica_audio import archive_item_url
+
+            try:
+                ns.media_url = archive_item_url(ns.archive_item)
+            except ValueError as err:
+                ap.error(str(err))
         return run_transcribe(ns)
     return 2
 

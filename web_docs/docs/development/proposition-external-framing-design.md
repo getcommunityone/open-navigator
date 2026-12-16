@@ -53,6 +53,20 @@ For each topic:
 
 The output is a per-topic table with quoted examples. No model is called.
 
+**Built (2026-12-15): the report logic.** `llm.typesafe.external_framing.framing_report(topic_slug, props, items,
+keywords)` takes a topic's propositions, its curated keywords and the items (`title` plus `snippet` or `selftext`).
+
+- **On-topic:** an item hits one of the keywords, through the same `keyword_pattern` meetings use.
+- **Vocabulary:** the top two- and three-word phrases by the number of items they appear in. A phrase never starts or
+  ends with a stopword, contains no number, and must appear in at least 2 items. It is flagged
+  `absent_from_propositions` when none of its words (by stem) is in any proposition's verb phrase or item, or in the
+  topic's keywords. Each phrase has one quoted example.
+- **Coverage:** per proposition, the share of on-topic items that contain every key word of its verb phrase. Key words
+  are stems, without stopwords, policy verbs (approve, allow, ban …) or `{slots}`. The share is null when there are no
+  on-topic items.
+
+Still to do: the runner over `stg_news_item`, which writes the per-topic report. This needs the warehouse.
+
 ### Leg 2: stance coverage, Jev, paid and optional
 
 For a capped sample of on-topic items, Jev answers, per proposition: does this item argue **for**, **against**, or

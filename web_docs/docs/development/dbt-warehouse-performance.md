@@ -178,6 +178,19 @@ Run every `build`, `run`, `seed` and `snapshot` on the local warehouse through t
 - A killed dbt can leave its query running in Postgres after the lock is released. Check `pg_stat_activity` before you
   start the next build.
 
+## Long-transcript phrase matching (#3049)
+
+PostgreSQL's `tsvector` caps lexeme positions at 16,383 (roughly 2 hours of speech), so `content_tsv @@ phraseto_tsquery(...)` cannot match a multi-word phrase ("data center", "short-term rental", "license plate reader") that first appears late in a long meeting.
+
+**Choice:** instead of materializing a chunked `event_document_chunk` table (which would add gigabytes of duplicated `tsvector` storage and another GIN index on a disk-constrained host), `int_topic_phrase` carries `q_plain` (`plainto_tsquery`, unordered AND — unaffected by the 16,383 position cap), `is_multi_word`, and `kw_regex` (the same word-start regex `topic_transcript_link` uses, with `[\s-]+` between words). Inside `int_transcript_keyword_topic`:
+
+- Short transcripts (`content_length < 60,000` chars) never touch `q_plain` or `content`.
+- Long transcripts (`content_length >= 60,000` chars, safely below 16,383 words) evaluate `e.tsv @@ vp.q_plain` against the already-detoasted `content_tsv` in the same parallel scan, then detoast `event_documents.content` at most once per candidate document (`unnest(array[d.content])`) to verify `d.content ~* c.kw_regex`.
+
+**Cost and measured lift (2026-12-15, local warehouse, AL 2026 transcripts, 2.9 s for 3 curated topics):**
+- **Disk:** 0 extra tables, 0 extra indexes (+3 small columns on the ~1,000-row `int_topic_phrase`).
+- **Recall on long transcripts (≥90,000 chars, n = 131):** Data centers (`100001`) rose from 17/131 (12.98%) to 29/131 (22.14%, +12 meetings including `weQsRvG1wrA`, `Z2AUbYjFEcc`, `mAeYclXKwO8`); Short-term rentals (`100003`) from 26/131 (19.85%) to 29/131 (22.14%, +3); Flock and license plate readers (`100004`) from 8/131 (6.11%) to 14/131 (10.69%, +6).
+
 ## Later (owner decisions)
 
 - **The nightly builds only what changed:** `state:modified+` with source freshness, plus a `tag:daily` for models that

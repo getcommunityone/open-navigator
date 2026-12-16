@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { fmtEta, stagePaceLabel } from '../lib/batchStagePace'
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
@@ -27,6 +28,7 @@ import {
 import DeploymentPanel from '../components/DeploymentPanel'
 import DataSourcesPanel from '../components/batch/DataSourcesPanel'
 import SpendPanel from '../components/batch/SpendPanel'
+import BudgetPanel from '../components/batch/BudgetPanel'
 import LaunchWindowControls from '../components/batch/LaunchWindowControls'
 import {
   MAX_DAYS,
@@ -37,6 +39,7 @@ import {
   LAUNCH_VANISHED_STOP,
   vanishedLaunchSteps,
 } from '../lib/launchVanished'
+import { LAUNCH_GATE_TEXT, launchGate } from '../lib/launchStatusGate'
 import { LinkifiedText } from '../utils/linkifiedText'
 import {
   formatCompactHours,
@@ -164,13 +167,6 @@ function baseName(p?: string): string {
   if (!p) return '—'
   const parts = p.split('/')
   return parts[parts.length - 1] || p
-}
-
-function fmtEta(hours: number): string {
-  if (!Number.isFinite(hours) || hours <= 0) return '—'
-  if (hours < 1) return `${Math.round(hours * 60)}m`
-  if (hours < 48) return `${Math.round(hours)}h`
-  return `${(hours / 24).toFixed(1)}d`
 }
 
 function mergeDashboardFromStream(
@@ -1098,7 +1094,12 @@ export default function BatchJobStatusPage() {
     }
   }, [queryClient, refetch, allScope])
 
-  const { data: launchStatus, refetch: refetchLaunch } = useQuery({
+  const {
+    data: launchStatus,
+    refetch: refetchLaunch,
+    isError: launchStatusError,
+    isFetching: launchStatusFetching,
+  } = useQuery({
     queryKey: ['batch-launch-status'],
     queryFn: fetchLaunchStatus,
     // Snappy so Run/Stop enablement and dashboard poll wake with the launch (#761).
@@ -1914,6 +1915,20 @@ export default function BatchJobStatusPage() {
             const cols =
               'grid grid-cols-[1.4fr_0.8fr_minmax(0,1.7fr)_4.5rem_6.5rem] items-center gap-3'
             const ls = launchStatus
+            // Until the status answers once, say so instead of hiding every
+            // Run/Stop button with no word (#3695).
+            const gate = launchGate({ hasData: !!ls, isError: launchStatusError })
+            const gateRetry =
+              gate === 'failed' ? (
+                <button
+                  type="button"
+                  disabled={launchStatusFetching}
+                  onClick={() => void refetchLaunch()}
+                  className="whitespace-nowrap rounded-md border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                >
+                  {launchStatusFetching ? 'Trying…' : 'Try again'}
+                </button>
+              ) : null
             // ALL view scope → an explicit launch target (priority set or 50 + DC)
             // so the backend can't silently fall back to its priority-only default.
             const launchScopeStates = scope === 'ALL' ? cohortStates : [scope]
@@ -2260,6 +2275,17 @@ export default function BatchJobStatusPage() {
                     />
                   </div>
                 ) : null}
+                {gate !== 'ready' ? (
+                  <div
+                    role="status"
+                    className="flex flex-wrap items-center gap-2 border-b border-slate-100 bg-amber-50 px-4 py-1.5 text-xs text-amber-900"
+                  >
+                    <span>
+                      {LAUNCH_GATE_TEXT[gate]} The Run buttons show once it answers.
+                    </span>
+                    {gateRetry}
+                  </div>
+                ) : null}
                 {launchMsg ? (
                   <div className="border-b border-slate-100 bg-slate-50 px-4 py-1.5 text-xs text-slate-600">
                     {launchMsg}
@@ -2369,6 +2395,15 @@ export default function BatchJobStatusPage() {
                             {formatCompactNumber(done)}
                           </span>{' '}
                           / {formatCompactNumber(total)} {st.unit} · {fmtPct(done, total)}
+                          {running && stagePaceLabel(done, total, effectiveSecs) ? (
+                            <span
+                              className={`ml-1 text-xs font-normal ${stalled ? 'text-amber-600' : 'text-slate-500'}`}
+                              data-testid={`stage-pace-${st.stage}`}
+                              title="This run's pace and estimated finish (expand the row for the timing details)"
+                            >
+                              · {stagePaceLabel(done, total, effectiveSecs)}
+                            </span>
+                          ) : null}
                           {isFetching ? (
                             <span className="ml-1 text-[10px] font-normal text-slate-400">
                               updating…
@@ -2451,6 +2486,14 @@ export default function BatchJobStatusPage() {
                         )}
                       </div>
                       <div className="flex flex-col items-end gap-1">
+                        {gate !== 'ready' && stageStep[st.stage] ? (
+                          <span
+                            className="text-right text-[11px] text-slate-400"
+                            title={LAUNCH_GATE_TEXT[gate]}
+                          >
+                            {gate === 'checking' ? 'Checking…' : 'Unavailable'}
+                          </span>
+                        ) : null}
                         {ls?.enabled && stopStep ? (
                           <button
                             type="button"
@@ -2672,6 +2715,7 @@ export default function BatchJobStatusPage() {
               </section>
               <DataSourcesPanel />
               <SpendPanel />
+              <BudgetPanel />
 
               {stateOpts.length > 0 ? (
                 <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">

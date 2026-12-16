@@ -166,6 +166,18 @@ div.qcard-media {
   line-height: 1.3;
   overflow-wrap: anywhere;
 }
+/* #2457: the reason line under a side, in the speaker's own words. Plain text, no stance colour (the chip carries it). */
+.qcard-reason {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #44403c;
+  overflow-wrap: anywhere;
+}
+.qcard-reason-lead {
+  font-weight: 700;
+  color: #292524;
+}
 /* The role chip is neutral stone, never a stance colour; an official is a solid chip and a resident an outlined one. */
 .qcard-role {
   border: 1.5px solid #78716c;
@@ -599,6 +611,12 @@ div.qcard-media {
 }
 .qcard-mmq-speaker {
   font-weight: 700;
+}
+/* #2457: the side chip beside the speaker in the wide layout; inline so it sits on the quote's first line. */
+.qcard-mmq-side {
+  display: inline;
+  padding: 1px 8px;
+  vertical-align: baseline;
 }
 /* #2975, #3197: the quote buttons (Previous, Next, sound), now in the pill on the map (.map-quote-controls below). */
 .map-card-btn {

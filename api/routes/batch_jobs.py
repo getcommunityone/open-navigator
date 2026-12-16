@@ -15,6 +15,7 @@ import os
 import re
 import signal
 import subprocess
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -712,6 +713,10 @@ def _any_launch_pid_alive() -> bool:
         return False
 
 
+# Returned (by identity) when the totals query fails, so it is never cached (#3695).
+_RUNTIME_FAILED: tuple[int, str] = (0, "")
+
+
 def _dashboard_runtime() -> "tuple[int, str]":
     """(# running batch rows, freshest pipeline-activity ISO) in one DB hit."""
     try:
@@ -730,7 +735,61 @@ def _dashboard_runtime() -> "tuple[int, str]":
         )
         return running, freshest
     except Exception:
-        return 0, ""
+        return _RUNTIME_FAILED
+
+
+# Shared, short-lived copy of ``_dashboard_runtime`` (#3695). The totals query
+# took 3-30 s on a loaded machine, and the page polls ``GET /launch`` every 4 s,
+# so polls piled up and the page's 10 s timeout hid every Run button.
+_RUNTIME_TTL_SECONDS = 15.0
+# Older than this, even a caller that needn't wait gets fresh totals.
+_RUNTIME_MAX_STALE_SECONDS = 300.0
+_runtime_cache: dict[str, Any] = {"value": None, "at": 0.0, "gen": 0}
+_runtime_task: asyncio.Task[tuple[int, str]] | None = None
+
+
+def _reset_runtime_cache() -> None:
+    """Forget the cached totals so the next poll asks the database again."""
+    global _runtime_task
+    _runtime_cache["value"] = None
+    _runtime_cache["at"] = 0.0
+    # A refresh already running belongs to the old generation and is dropped.
+    _runtime_cache["gen"] = int(_runtime_cache.get("gen") or 0) + 1
+    _runtime_task = None
+
+
+async def _refresh_runtime() -> tuple[int, str]:
+    gen = _runtime_cache.get("gen")
+    value = await asyncio.to_thread(_dashboard_runtime)
+    if value is not _RUNTIME_FAILED and _runtime_cache.get("gen") == gen:
+        _runtime_cache["value"] = value
+        _runtime_cache["at"] = time.monotonic()
+    return value
+
+
+async def _shared_dashboard_runtime(*, wait: bool) -> tuple[int, str]:
+    """``_dashboard_runtime`` with one computation shared by overlapping calls.
+
+    A fresh cached value (under ``_RUNTIME_TTL_SECONDS``) is returned at once.
+    Otherwise one refresh runs and every caller that needs it awaits that same
+    task. With ``wait=False`` a caller gets a stale value (up to
+    ``_RUNTIME_MAX_STALE_SECONDS``) straight away while the refresh runs in the
+    background; with nothing usable cached it still waits, so ``running``/``busy``
+    are never guessed. A failed query is returned but never cached.
+    """
+    global _runtime_task
+    cached = _runtime_cache.get("value")
+    age = time.monotonic() - float(_runtime_cache["at"])
+    if cached is not None and age < _RUNTIME_TTL_SECONDS:
+        return cached
+    loop = asyncio.get_running_loop()
+    task = _runtime_task
+    if task is None or task.done() or task.get_loop() is not loop:
+        task = loop.create_task(_refresh_runtime())
+        _runtime_task = task
+    if cached is not None and not wait and age < _RUNTIME_MAX_STALE_SECONDS:
+        return cached
+    return await asyncio.shield(task)
 
 
 def _iso_age_seconds(iso: str) -> Optional[float]:
@@ -1480,7 +1539,10 @@ def _replace_steps_locked(
 @router.get("/launch", response_model=LaunchStatusResponse)
 async def launch_status() -> LaunchStatusResponse:
     """Per-step running/stalled state for the dashboard's Run buttons."""
-    running_rows, freshest = await asyncio.to_thread(_dashboard_runtime)
+    # The freshest-activity time only matters to judge a live launch stalled.
+    # With none alive, answer from the last totals and refresh behind (#3695).
+    live = await asyncio.to_thread(_any_launch_pid_alive)
+    running_rows, freshest = await _shared_dashboard_runtime(wait=live)
     resumed_steps, resume_note = await asyncio.to_thread(
         _maybe_auto_resume_launches, freshest
     )
@@ -1561,7 +1623,7 @@ async def launch_pipeline(req: LaunchRequest) -> LaunchResponse:
 
     # Per-step guard: different steps may run concurrently; the same step (or a
     # full-pipeline run) may not overlap. Reap dead/stalled launches first.
-    _, freshest = await asyncio.to_thread(_dashboard_runtime)
+    _, freshest = await _shared_dashboard_runtime(wait=True)
     kept: List[Dict[str, Any]] = []
     for m in _read_launches():
         if not _pid_alive(m.get("pid")):
@@ -1838,6 +1900,8 @@ async def stop_pipeline(req: StopRequest) -> StopResponse:
         reason="operator Stop all (#742)",
         step=step or None,
     )
+    # The next poll must see the cleared rows, not the cached totals (#3695).
+    _reset_runtime_cache()
 
     if not stopped_pids and not steps and cancelled_rows == 0:
         scope = f"step '{step}'" if step else "any step"
@@ -2134,6 +2198,47 @@ async def spend_route(
     except Exception as exc:
         logger.exception("batch-jobs spend failed")
         raise HTTPException(status_code=500, detail=f"Batch jobs spend failed: {exc}") from exc
+
+
+class BudgetLine(BaseModel):
+    model: str
+    call_count: int
+    unpriced_call_count: int
+    spent_usd: float
+    limit_usd: Optional[float] = None
+
+
+class BudgetResponse(BaseModel):
+    month: str
+    day: str
+    daily_limit_usd: float
+    daily_spent_usd: float
+    paid_jobs_blocked: bool
+    blocked_by: List[str] = []
+    lines: List[BudgetLine]
+    total: BudgetLine
+
+
+@router.get(
+    "/llm-budget",
+    response_model=BudgetResponse,
+    dependencies=[Depends(require_admin)],
+)
+async def llm_budget_route() -> BudgetResponse:
+    """Today's model spend against the daily budget, and this month's per model against its limit (admin, #3031).
+
+    Read from this machine's usage logs (``llm.usage.budget``), the same numbers the batch jobs' budget guard
+    checks before a paid call. ``daily_limit_usd`` 0 (the default) means paid jobs refuse to start. A call with no
+    sourced price is counted in ``unpriced_call_count``, never priced at a guess. ``month`` and ``day`` are UTC
+    ISO strings.
+    """
+    from llm.usage.budget import budget_summary
+
+    try:
+        return BudgetResponse(**(await asyncio.to_thread(budget_summary)))
+    except Exception as exc:
+        logger.exception("batch-jobs llm budget failed")
+        raise HTTPException(status_code=500, detail=f"Batch jobs budget failed: {exc}") from exc
 
 
 @router.get("/failed-videos", response_model=FailedVideosListResponse)

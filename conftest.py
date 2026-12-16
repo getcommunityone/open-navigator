@@ -29,3 +29,21 @@ def pytest_configure(config):
     import os
 
     os.environ.setdefault("SCRAPE_DIRECT_HOSTS_FILE", "off")
+
+
+def _reset_batch_jobs_runtime_cache():
+    mod = sys.modules.get("api.routes.batch_jobs")
+    if mod is not None and hasattr(mod, "_reset_runtime_cache"):
+        mod._reset_runtime_cache()
+
+
+import pytest as _pytest
+
+
+@_pytest.fixture(autouse=True)
+def _fresh_batch_jobs_runtime_cache():
+    """Each test sees a fresh launch-status totals cache (#3695), so one test's patched
+    ``_dashboard_runtime`` never answers for the next."""
+    _reset_batch_jobs_runtime_cache()
+    yield
+    _reset_batch_jobs_runtime_cache()

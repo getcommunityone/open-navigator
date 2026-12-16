@@ -8,14 +8,13 @@ sidebar_label: Meeting type label
 The decision card, the decision detail page and the meeting page show the meeting type (for example "City Council")
 next to the date.
 
-- **Source:** `event_youtube_with_jurisdiction.meeting_type`, read by `video_id` through `event_meeting`. No new dbt
-  model.
-- **Where it is available (#840):** the relation is built in `gold` and is not in the public serving list
-  (`publish_public_serving`, `sync_public_to_neon`). An API that reads `gold` (`API_DB_SCHEMA=gold`) shows the type. An
-  API that reads `public`, which is the default and what production uses, cannot resolve the relation, so
-  `meeting_type` is `null` and the pages omit the label. `api/meeting_type.py` `meeting_type_available()` checks once
-  whether the relation resolves and selects `NULL` when it doesn't; a missing relation is checked again after five
-  minutes. Publishing the type to `public` is #841.
+- **Source (#841):** `event_meeting_type` (one row per analysed `event_meeting_id` with a non-blank `meeting_type`,
+  projected from `event_youtube_with_jurisdiction`, PK `event_meeting_id`, FK → `event_meeting.event_meeting_id`).
+- **Where it is available (#840, #841):** `event_meeting_type` is published to `public` (`publish_public_serving`) and
+  synced to Neon (`CIVIC_SERVING` in `sync_public_to_neon.py`; 5,343 rows, ~0.6 MB on 15 Dec 2026), so both `gold` and
+  `public`/production APIs show the meeting type without copying the full YouTube catalog. `api/meeting_type.py`
+  `meeting_type_available()` still checks once whether `event_meeting_type` resolves and selects `NULL` if an older
+  schema hasn't published it yet (rechecked after five minutes).
 - **Label:** `api/meeting_type.py` `meeting_type_label()` only fixes capitalization and spacing (`CITY_COUNCIL` becomes
   `City Council`). A blank or `UNKNOWN` value gives no label, so the page omits it. A type is never guessed.
 - **API:** `meeting_type` (string or null) on each `GET /api/decisions` item, on `GET /api/decisions/{id}` and on

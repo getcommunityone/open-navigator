@@ -36,7 +36,7 @@ describe('no story map click opens or narrows a story (#2332)', () => {
 
   it("the topic story's county map follows map_state, with the story a separate link", () => {
     expect(topic).toMatch(/const mapState = mapDrill\.state \?\? stateCode/)
-    expect(topic).toMatch(/<MapDrillBar stateCode=\{mapState\}[^>]*storyHref=\{storyHref\(mapState\)\}/)
+    expect(topic).toMatch(/<MapDrillBar stateCode=\{mapState\}[^>]*storyHref=\{stateStoryHref\(mapState\)\}/)
     expect(topic).toMatch(/onPickState=\{\(code\) => \(code \? mapDrill\.open\(code\) : mapToCountry\(\)\)\}/)
     expect(topic).toMatch(/onTown=\{mapOnly \? undefined :/)
   })

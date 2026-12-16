@@ -12,7 +12,7 @@ import { countyFillWithLocations } from './locationsLayer'
 import { fetchDataCenterSites } from '../../api/dataCenters'
 import { activeSiteCount } from '../../utils/homeSignals'
 import { HOME_CARD_QUERY } from '../../utils/homeWindow'
-import { dataCenterSitePointsQuery } from '../stance/sitePointsQuery'
+import { dataCenterSitePointsQuery, stateSitePointsQuery } from '../stance/sitePointsQuery'
 import { fetchTopicPlaces, type TopicCompare, type TopicDivergence, type TopicSurveyMap, type TopicNeutral, type TopicSide } from '../../api/topics'
 import { STATE_FIPS_TO_CODE } from '../../utils/stateFips'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
@@ -298,8 +298,9 @@ export default function HomeShapeMap(p: Props) {
     retry: 1,
   })
   // #2784: the same query, and cached shape, as the national squares map, so a drill from the squares finds its sites.
+  // #3408: a drilled state asks for its own sites only; the national cache, when present, fills it with no fetch.
   const sitePoints = useQuery({
-    ...dataCenterSitePointsQuery(),
+    ...(mapState ? stateSitePointsQuery(qc, mapState) : dataCenterSitePointsQuery()),
     enabled: Boolean(p.siteLayer),
     select: (d) => drawableSites(d.items),
   })
