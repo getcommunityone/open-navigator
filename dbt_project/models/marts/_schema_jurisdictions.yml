@@ -96,6 +96,23 @@ models:
           - type: not_null
         tests:
           - not_null
+      - name: funcstat
+        description: >
+          Census TIGER functional status (#3911), from int_jurisdictions: A active government, B/C consolidated,
+          S statistical, I inactive, F fictitious, E and others as Census defines them. Null where the source has
+          none. The hosted community site rule (#2754) leaves out places with I or F.
+        data_type: varchar(1)
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['A', 'B', 'C', 'E', 'F', 'G', 'I', 'M', 'N', 'S', 'T']
+              config:
+                severity: warn
+      - name: lsad
+        description: >
+          Census Legal/Statistical Area Description code (#3911), from int_jurisdictions (places only today; null
+          elsewhere).
+        data_type: varchar(5)
       - name: governing_jurisdiction_id
         description: >
           For a place with no government (is_government false), the town, township or county that

@@ -8,7 +8,8 @@ subdivision that is a real government (town or township), or a county, with no `
 district, a school district or a state. Read from ``public.jurisdictions``:
 
 - ``jurisdiction_category`` in ('municipality', 'county'), or 'township' with ``is_government`` true;
-- ``website_url`` is null.
+- ``website_url`` is null;
+- the Census FUNCSTAT is not I (inactive) or F (fictitious) (#3911).
 
 Endpoints:
 
@@ -49,14 +50,23 @@ tracer = trace.get_tracer(__name__)
 PLACE_CATEGORIES = frozenset({"municipality", "county"})
 SUBDIVISION_CATEGORY = "township"
 
+# Census FUNCSTAT codes for a place that no longer exists or never did as a community: I inactive, F fictitious
+# (#3911). Such a place has no residents to serve, so it gets no hosted site.
+INACTIVE_FUNCSTATS = frozenset({"I", "F"})
+
 IneligibleReason = Literal[
-    "not_a_census_place", "statistical_subdivision", "consolidated_city", "has_website"
+    "not_a_census_place",
+    "statistical_subdivision",
+    "consolidated_city",
+    "inactive_census_place",
+    "has_website",
 ]
 
 # The same rule as eligibility(), for SQL over public.jurisdictions (alias j).
 ELIGIBLE_WHERE = """
     nullif(btrim(j.website_url), '') IS NULL
     AND j.governing_basis IS DISTINCT FROM 'consolidated_city'
+    AND coalesce(j.funcstat, '') NOT IN ('I', 'F')
     AND (
         j.jurisdiction_category IN ('municipality', 'county')
         OR (j.jurisdiction_category = 'township' AND j.is_government)
@@ -71,6 +81,7 @@ def eligibility(
     is_government: bool | None,
     website_url: str | None,
     governing_basis: str | None = None,
+    funcstat: str | None = None,
 ) -> tuple[bool, IneligibleReason | None]:
     """Whether a place gets a hosted site, and why not when it doesn't.
 
@@ -84,6 +95,8 @@ def eligibility(
         return False, "not_a_census_place"
     if governing_basis == "consolidated_city":
         return False, "consolidated_city"
+    if funcstat and funcstat.strip().upper() in INACTIVE_FUNCSTATS:
+        return False, "inactive_census_place"
     if website_url and website_url.strip():
         return False, "has_website"
     return True, None
@@ -162,7 +175,7 @@ class SiteList(BaseModel):
 _PLACE_SQL = """
     SELECT j.jurisdiction_id, j.name, j.display_name, j.state_code, j.state_name, j.jurisdiction_type,
            j.jurisdiction_category, j.is_government, j.website_url, j.governing_jurisdiction_id, j.governing_basis,
-           j.published_at,
+           j.funcstat, j.published_at,
            coalesce(nullif(btrim(g.display_name), ''), g.name) AS governing_name,
            g.state_code AS governing_state_code, g.state_name AS governing_state_name,
            g.website_url AS governing_website_url
@@ -301,6 +314,7 @@ async def get_community_site(jurisdiction_id: str) -> CommunitySite:
                     row["is_government"],
                     row.get("website_url"),
                     row.get("governing_basis"),
+                    row.get("funcstat"),
                 )
                 gov = governing_link(row)
                 if eligible and gov is not None:
