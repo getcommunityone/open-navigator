@@ -97,6 +97,28 @@ No dbt change; it reads existing `public` tables.
 Coming up, decisions, the weekly edition link, and state bills and ballot measures are not on the page yet: they join
 it as their own issues under this design.
 
+## Address, sitemap and social preview (built 2026-12-16, #3913)
+
+**Decision (cloud worker 3, 2026-12-16): the address stays a path on our own site, `/community/<jurisdiction_id>`,
+not a subdomain per place.** A path can't be mistaken for a government's own site the way
+`abbeville.communityone.com` could, it needs no DNS, certificate or Terraform change (agents never apply those, AGENTS.md
+"Cloud infrastructure"), and it keeps one canonical page per place. The owner can still choose subdomains later; if
+so, a subdomain must never look like a `.gov` site (no `gov`, `city-of` or seal-like words in it), and that change is
+the owner's to apply.
+
+- **Sitemap.** `api/seo_detail.py` has a sitemap kind `community`: `/sitemap-community-<n>.xml` lists
+  `/community/<jurisdiction_id>` for every place `GET /api/community-sites/{id}` answers as eligible (the same
+  `ELIGIBLE_WHERE` rule over `public.jurisdictions`). It has no `lastmod`, because the page is assembled from several
+  tables.
+- **Server-side title and social preview.** The first HTML response for `/community/<id>` carries its own title,
+  description, canonical and Open Graph tags (`community_meta`): "A CommunityOne page about [place], [state]", and the
+  description ends "Not a government website." It never says "official website". A place that isn't eligible (it has
+  a website, or isn't a Census place or a real town or township) gets `noindex`.
+- Tests: `tests/test_seo.py` (`test_community_*`).
+
+The "thin pages" threshold below (a page goes live only where at least one section has real records) is not applied
+to the sitemap yet; it waits on the re-measure in #3914.
+
 ## The question
 
 Some places have no website: residents there can't find, in one place, what their local government decided, when it
@@ -170,6 +192,25 @@ We can explain the steps and prepare the facts the form asks for, from public re
 its type and its Census code. We can't register a domain for a government or act as its authorizing official.
 Communities can't get `.gov`, because they aren't governments.
 
+### Help text for a government (draft for the help page)
+
+> **Getting a free .gov address for your town**
+>
+> Only your government can ask for a `.gov` domain, and only an official of your government can approve it. We can't
+> request one for you. It is free for US towns, townships, cities and counties.
+>
+> 1. Someone who works for your government, or for it, signs in at get.gov with a login.gov account.
+> 2. They fill in the request: your government's legal name, its type (city, town, township, county), a contact, and
+>    the name you want (for example `abbevilleal.gov`).
+> 3. An authorizing official of your government (for a town, usually the mayor or the clerk) approves it.
+> 4. CISA checks that you are a US government and registers the domain to you.
+>
+> From public records we can give you your legal name, type and Census code as we hold them, to check against your
+> own records. When your site is live, tell us its address and we link to it at the top of the CommunityOne page.
+
+The facts we prepare come from `public.jurisdictions` (`name`, `jurisdiction_type`, the Census geoid). Nothing is
+prepared or sent for a community, which can't get `.gov`.
+
 ## Outreach
 
 - **Only the owner contacts a government**, at its official address, by hand. No agent and no automation sends
@@ -178,6 +219,31 @@ Communities can't get `.gov`, because they aren't governments.
   the right to correct or remove the page.
 - Residents are never contacted. A resident who asks for their place's page is answered; nobody is emailed unasked.
 - Any later bulk message follows CAN-SPAM: who it is from, why, and how to opt out.
+
+### Outreach draft (for the owner to send by hand)
+
+Nothing below is sent by an agent or a job. The owner fills in the brackets from the place's page and sends it from
+their own address to the government's official address only.
+
+```text
+Subject: A free page about [place] on CommunityOne, and help with a .gov address
+
+Hello,
+
+I run CommunityOne (https://www.communityone.com), a free, nonprofit civic website. We found that [place] has no
+website, so we made a plain page that lists your public meetings and officials from public records:
+[page link]
+
+It is clearly marked as a CommunityOne page, not your official site. Three things, none of them conditional:
+
+1. The page is free. Nothing is sold and no one pays for it.
+2. If you would like a free .gov address of your own, we can explain the get.gov steps and share the public facts
+   the form asks for. Only your government can request it.
+3. If anything is wrong, or you would rather we take the page down, reply and we will correct it or remove it.
+
+Thank you,
+John Bowyer, CommunityOne
+```
 
 ## Who can claim or edit it
 
@@ -238,3 +304,28 @@ Filed after the owner's go and linked on #2754:
 5. Re-measure the candidates after #2577, by kind and state, and pick a pilot state
    ([#3914](https://github.com/getcommunityone/open-navigator/issues/3914)). The donation link from the existing channel
    waits for that pilot.
+
+## Built: takedown (2026-12-16, #3912)
+
+A takedown request hides a place's page at once. Claim and "From [government]" links are not built yet.
+
+- **Table:** `public.community_site_takedown`, app-owned and created on first use (the `public.donation_action`
+  pattern). One row per request. Columns: `takedown_id` bigserial **primary key**; `jurisdiction_id` text not null,
+  checked against `public.jurisdictions` by the route before any row is written (no database foreign key:
+  `public.jurisdictions` is a view over `gold` in the default serving mode, and a view can't be a foreign-key target); `reason` text not null (1 to 500 characters);
+  `status` text (`hidden` or `restored`, default `hidden`); `requested_at` timestamptz; `restored_at` timestamptz null.
+  A unique partial index allows only one `hidden` row per jurisdiction, which makes a repeat request a no-op.
+- **Route:** `POST /api/community-sites/{jurisdiction_id}/takedown`, body `{"reason": "..."}`. The id may be the
+  `jurisdiction_id` or the Census geoid. Answers 200 `{jurisdiction_id, hidden: true, already_hidden, requested_at}`,
+  404 for an unknown place, 422 for a missing, blank or over-long reason.
+- **Effect:** `GET /api/community-sites/{id}` answers **410** with `{"detail": {"hidden": true, "message": ...}}` and
+  no page content, and the page drops out of `GET /api/community-sites`. Other pages are untouched. The UI on
+  `/community/:jurisdictionId` can show a plain "taken down" state on that 410.
+- **Data minimisation:** only the reason and the time are stored. No name, email or contact is collected, and the
+  reason is never logged. Anyone can ask; the review needs nothing more.
+- **Restore:** an admin sets `status = 'restored'` and `restored_at`. The admin screen belongs in agile-navigator and is
+  not built here.
+- **Limits:** no sign-in is needed, so one address can send 3 requests at once and 5 an hour, and all addresses
+  together 20 an hour (per API process). Over that the answer is a 429 that points to the contact page, so nobody can
+  hide every page with a script.
+- Tests: `tests/test_api_community_site_takedown_3912.py`.

@@ -2107,6 +2107,53 @@ def _tail_lines(path: Path, n: int) -> List[str]:
         return []
 
 
+_LOG_STAMP_RE = re.compile(r"_(\d{8}_\d{6})\.log$")
+
+
+def _log_started_at(path: Path) -> Optional[str]:
+    """ISO start time from ``launch_<step>_YYYYMMDD_HHMMSS.log`` (local machine time, as ``_spawn_launch`` names it)."""
+    m = _LOG_STAMP_RE.search(path.name)
+    if not m:
+        return None
+    try:
+        return datetime.strptime(m.group(1), "%Y%m%d_%H%M%S").astimezone().isoformat()
+    except ValueError:
+        return None
+
+
+def _launch_log_liveness(path: Path) -> "tuple[bool, Optional[int], str]":
+    """``(is_live, exit_code, ended_reason)`` for one launch log (#3967).
+
+    Live when a page launch with a live pid owns the log, or a live process holds it open for writing (a run started
+    in a terminal, #3902). Otherwise the run has ended, and the ``.exit`` file beside it says how.
+    """
+    try:
+        resolved = path.resolve()
+    except OSError:
+        resolved = path
+    for meta in _read_launches():
+        if not _pid_alive(meta.get("pid")):
+            continue
+        raw = str(meta.get("log") or "").strip()
+        if not raw:
+            continue
+        owned = Path(raw)
+        if not owned.is_absolute():
+            owned = _repo_root() / owned
+        try:
+            if owned.resolve() == resolved:
+                return True, None, ""
+        except OSError:
+            continue
+    exit_path = path.with_suffix(".exit")
+    if not exit_path.is_file() or _exit_file_is_vanished(exit_path):
+        if path in _logs_with_live_writer([path]):
+            return True, None, ""
+    state, reason = _ended_from_exit(exit_path)
+    code = _read_exit_code({"exit_path": str(exit_path)}) if state == "exited" else None
+    return False, code, reason
+
+
 def _parse_current(lines: List[str]) -> "tuple[str, str]":
     """(current item line, ISO timestamp of latest activity) from a log tail."""
     current = ""
@@ -2131,6 +2178,15 @@ class LaunchLogResponse(BaseModel):
     current_since: str = ""
     # Operator blocker from the log tail (#699) — e.g. Gemini 402 billing.
     blocker: Optional[str] = None
+    # Whether this log belongs to a run that is still going (#3967). False for an ended run, so the page says
+    # "Not running" above an old log instead of showing it as the live one.
+    is_live: bool = False
+    # When the run started, from the log's name (``launch_<step>_YYYYMMDD_HHMMSS.log``), as an ISO time.
+    started_at: Optional[str] = None
+    # Exit code from the ``.exit`` file beside the log; None while running or when the run left none.
+    exit_code: Optional[int] = None
+    # Plain reason the run ended ("finished", "exit 127", "process ended without an exit status"); "" while live.
+    ended_reason: str = ""
 
 
 @router.get(
@@ -2161,6 +2217,7 @@ async def launch_log(
         )
     elif any(_VPN_DOWN_RE.search(ln or "") for ln in recent):
         blocker = "VPN appears down (Surfshark off). Connect Surfshark and re-run."
+    is_live, exit_code, ended_reason = await asyncio.to_thread(_launch_log_liveness, path)
     return LaunchLogResponse(
         step=step,
         path=str(path.relative_to(_repo_root())),
@@ -2168,6 +2225,10 @@ async def launch_log(
         current=current,
         current_since=since,
         blocker=blocker,
+        is_live=is_live,
+        started_at=_log_started_at(path),
+        exit_code=exit_code,
+        ended_reason=ended_reason,
     )
 
 

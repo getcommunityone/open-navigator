@@ -184,3 +184,18 @@ def test_cli_reports_a_failed_command(dumps: Path, monkeypatch) -> None:
     )
     assert code == 1
     assert not any("DROP" in a for c in runner.calls for a in c)
+
+
+def test_month_current_is_this_utc_month():
+    # The batch-jobs source passes the constant "current" (#2183), so its argv never comes from a request.
+    from datetime import date
+
+    assert r.resolve_month("current", date(2027, 1, 3)) == "2027-01"
+    assert r.resolve_month("CURRENT", date(2026, 12, 31)) == "2026-12"
+    assert r.resolve_month("2026-11") == "2026-11"
+
+
+def test_main_dry_run_with_month_current(capsys, monkeypatch):
+    monkeypatch.setattr(r, "resolve_month", lambda value, today=None: "2026-12" if value == "current" else value)
+    assert r.main(["--month", "current", "--server-url", SERVER, "--dry-run"]) == 0
+    assert "openstates_2026_12" in capsys.readouterr().out

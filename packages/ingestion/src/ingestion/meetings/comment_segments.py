@@ -54,6 +54,13 @@ from typing import Any
 
 from loguru import logger
 
+from ingestion.youtube.speaker_intros import (
+    MINOR_WINDOW_BEFORE_CHARS,
+    MINOR_WINDOW_CHARS,
+    clean_name_tokens,
+    mentions_minor,
+)
+
 SEGMENTER_VERSION = "1.3.0"  # 1.1: home addresses scrubbed; 1.2: wider scrub; 1.3: merged speakers re-split (#1383)
 TABLE = "bronze.bronze_meeting_comment_segment"
 
@@ -75,13 +82,6 @@ INTRO_PATTERNS: tuple[re.Pattern[str], ...] = (
         r"\b(?:i\s+am|i'm)\s+(?P<name>[A-Z][a-z'\-]+\s+[A-Z][a-z'\-]+)[,.]?\s+(?:and\s+)?i\s+(?:live|reside|own)\b"
     ),
 )
-# Words that end a heard name ("My name is Lilly and I'm ...").
-_NAME_STOP = {
-    "and", "i", "im", "i'm", "a", "an", "the", "from", "with", "of", "at", "in", "on", "for", "here", "my", "is",
-    "uh", "um", "not", "resident", "live", "who", "but", "so", "to", "we", "it", "this", "that", "good", "evening",
-    "hello", "hi", "thank", "you", "again", "just", "as", "also", "been", "was", "am", "lifelong", "born",
-}
-_HONORIFIC = {"dr", "mr", "mrs", "ms", "miss"}
 
 CHAIR_CALL_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"\bnext\s+(?:speaker|up|person|card|commenter|caller)\b", re.IGNORECASE),
@@ -373,23 +373,33 @@ def _token_at(tokens: Sequence[Token], char_pos: int) -> int:
 
 
 def clean_name(raw: str | None) -> str | None:
-    """The name as heard, cut at the first word that isn't part of a name; None if nothing name-like is left."""
+    """The name as heard, cleaned via ``speaker_intros.clean_name_tokens`` (#1262); None if nothing name-like is left."""
     if not raw:
         return None
-    words = re.findall(r"[A-Za-z][A-Za-z'\-]*", raw)
-    kept: list[str] = []
-    for w in words:
-        lw = w.lower().strip("'")
-        if lw in _HONORIFIC and not kept:
-            continue
-        if lw in _NAME_STOP:
-            break
-        kept.append(w)
-        if len(kept) == 3:
-            break
-    if not kept or len(kept[0]) < 2:
+    # Preserve mixed-case originals (e.g. "Wright-McCollum") and strip trailing punctuation
+    # (",", ".") so clean_name_tokens sees clean word tokens while keeping leading title dots ("Dr.").
+    raw_words = re.findall(r"[A-Za-z][A-Za-z'’\-]*\.?", raw)
+    if not raw_words:
         return None
-    return " ".join(k[:1].upper() + k[1:].lower() if k.isupper() or k.islower() else k for k in kept)
+    orig_by_lower: dict[str, str] = {}
+    sanitized: list[str] = []
+    for w in raw_words:
+        stripped = w.rstrip(".")
+        clean_w = stripped.strip("'’-")
+        if clean_w:
+            orig_by_lower.setdefault(clean_w.lower(), clean_w)
+            sanitized.append(stripped)
+    _, tokens = clean_name_tokens(" ".join(sanitized))
+    if not tokens:
+        return None
+    formatted: list[str] = []
+    for tok in tokens:
+        orig = orig_by_lower.get(tok, tok)
+        if orig.isupper() or orig.islower():
+            formatted.append(orig[:1].upper() + orig[1:].lower())
+        else:
+            formatted.append(orig)
+    return " ".join(formatted)
 
 
 @dataclass(frozen=True)
@@ -573,6 +583,10 @@ def segment_comments(video_id: str, cues: Sequence[Cue], *, split_merged_speaker
             else:
                 intro_at = a
             intro_tokens = tokens[intro_at : min(intro_at + INTRO_WORDS, b)]
+            # #1262: reuse speaker_intros' minor rule so a student/minor is never named in bronze either.
+            intro_char = tokens[intro_at].char_start
+            minor_window = text[max(0, intro_char - MINOR_WINDOW_BEFORE_CHARS) : intro_char + MINOR_WINDOW_CHARS]
+            safe_name = None if mentions_minor(minor_window) else name
             comments.append(
                 Comment(
                     video_id=video_id,
@@ -583,7 +597,7 @@ def segment_comments(video_id: str, cues: Sequence[Cue], *, split_merged_speaker
                     comment_text=scrub_personal_location(" ".join(t.text for t in span)) or "",
                     word_count=len(span),
                     intro_text=scrub_personal_location(" ".join(t.text for t in intro_tokens)) or None,
-                    intro_name=name,
+                    intro_name=safe_name,
                     boundary_basis=f"{kind}>{ends}",
                     in_public_comment_section=section[a],
                 )

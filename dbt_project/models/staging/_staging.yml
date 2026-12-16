@@ -1648,6 +1648,15 @@ sources:
         columns:
           - name: openpublica_meeting_comment_id
             description: "Primary key; FK to gold.openpublica_meeting_comment."
+      - name: bronze_openpublica_comment_question_side
+        description: |
+          Claude Haiku's reading of Open Publica resident comments against a topic's own questions (#3933): one row per
+          comment, question and prompt version, with speaker_kind, side and the comment's words that show it
+          (evidence). Written by `python -m llm.claude.openpublica_question_side` (paid; the table is created on its
+          first run). evidence is summary wording, never a quote, and stays in bronze.
+        columns:
+          - name: openpublica_meeting_comment_id
+            description: "Primary key with proposition_slug and prompt_version; FK to gold.openpublica_meeting_comment."
       - name: bronze_grants_gov_opportunity
         description: |
           Grants.gov federal grant opportunities — one row per prospective
@@ -2227,6 +2236,17 @@ sources:
           layers), one row per (layer_id, feature_id) (#2310). Landed by `python -m ingestion.shelters.open_data` from
           the layers listed in the `shelter_open_data_layer` seed. properties and geometry are the layer's GeoJSON as
           published (WGS84); the field names differ by layer and the seed names which hold the name, address and phone.
+      - name: bronze_law_area_boundary
+        config:
+          loaded_at_field: last_seen_at
+          freshness:
+            warn_after: {count: 45, period: day}
+            error_after: {count: 120, period: day}
+        description: >
+          Boundaries of the areas a place's law names (historic districts, zoning overlays, city limits), one row per
+          (layer_id, feature_id) (#3102). Landed by `python -m ingestion.law_areas.boundaries` from the government's own
+          ArcGIS layers in the `law_area_boundary_layer` seed. A feature the government removed keeps its old
+          last_seen_at; only each layer's latest read is used downstream.
       - name: bronze_womenshelters_listing
         config:
           loaded_at_field: last_seen_at
@@ -3415,12 +3435,12 @@ models:
   - name: stg_scraped_meeting_documents
     description: >
       Agenda/minutes PDFs from the nationwide jurisdiction homepage crawl
-      (bronze.bronze_events_meetings_{counties,municipalities}_scraped), every
-      state. Day-dated only (manifest_year_only dates are excluded), no
+      (bronze.bronze_events_meetings_{counties,municipalities,school_districts}_scraped),
+      every state. Day-dated only (manifest_year_only dates are excluded), no
       SuiteOne portal links, and disjoint from stg_suiteone_meeting_documents.
-      School districts are excluded until documents carry a type-aware key.
-      One row per (jurisdiction_id, url_sha256). Feeds event_meeting_document
-      (#392).
+      Carries jurisdiction_type so 7-digit NCES school-district ids never collide
+      with 7-digit Census place geoids (#400). One row per (jurisdiction_id, url_sha256).
+      Feeds event_meeting_document (#392).
     columns:
       - name: event_meeting_document_id
         description: "Stable surrogate — md5(jurisdiction_id || '|' || url_sha256), same formula as the SuiteOne model."
@@ -3432,14 +3452,14 @@ models:
         tests:
           - not_null
       - name: jurisdiction_type
-        description: "'county' or 'municipality' (the bronze table the row came from)."
+        description: "'county', 'municipality', or 'school_district' (the bronze table the row came from)."
         tests:
           - not_null
           - accepted_values:
               arguments:
-                values: ['county', 'municipality']
+                values: ['county', 'municipality', 'school_district']
       - name: census_geoid
-        description: "Census GEOID of the jurisdiction (5-digit county, 7-digit place)."
+        description: "Census/NCES GEOID of the jurisdiction (5-digit county, 7-digit place, or 7-digit NCES district)."
         tests:
           - not_null
       - name: url_sha256

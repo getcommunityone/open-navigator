@@ -33,6 +33,11 @@
     `meeting_openpublica.video_id`, or `(jurisdiction_id, meeting_date)`) is excluded so no meeting is double counted.
     `speakers_source` records `'reads'`, `'openpublica'`, or `'both'`.
 
+    OPENPUBLICA ON A TOPIC'S OWN QUESTIONS (#3933): `openpublica_comment_question_side` (an Open Publica resident comment
+    read against the topic's questions) is counted at each question's row and, once per side, at the topic's `'all'` row.
+    Each comment is one speaker (a 'mixed' comment has one on each side). A meeting whose comments were read that way is a
+    meeting read, when it is on the topic by the same rule as any other: the keyword linker ties it, or a side was found.
+
     PK : topic_place_reading_id = md5(topic_id|proposition_slug|jurisdiction_id)
     FK : topic_id -> civicsearch_topic; jurisdiction_id -> jurisdictions
 */
@@ -167,96 +172,71 @@ openpublica_side as (
       )
 ),
 
-openpublica_all_meeting as (
+-- #3933: Open Publica comments read against the topic's own questions. The mart already leaves out meetings read in full.
+openpublica_question as (
     select
-        topic_id,
-        jurisdiction_id,
-        video_id,
-        bool_or(side = 'for')     as pub_for,
-        bool_or(side = 'against') as pub_against
-    from openpublica_side
-    group by 1, 2, 3
+        topic_id, proposition_slug, jurisdiction_id, video_id,
+        openpublica_meeting_comment_id as speaker_label,
+        unnest(case when side = 'mixed' then array['for', 'against'] else array[side] end) as side
+    from {{ ref('openpublica_comment_question_side') }}
+    where jurisdiction_id is not null
 ),
 
-openpublica_all as (
-    select
-        s.topic_id,
-        'all'::text                                                   as proposition_slug,
-        s.jurisdiction_id,
-        count(distinct s.video_id)                                    as meetings_with_sides,
-        count(*) filter (where s.side = 'for')                        as speakers_public_for,
-        count(*) filter (where s.side = 'against')                    as speakers_public_against
-    from openpublica_side as s
-    group by 1, 3
+openpublica_row as (
+    select topic_id, proposition_slug, jurisdiction_id, video_id, speaker_label, side from openpublica_side
+    union
+    select topic_id, proposition_slug, jurisdiction_id, video_id, speaker_label, side
+    from openpublica_question where side in ('for', 'against')
+    union
+    select topic_id, 'all'::text, jurisdiction_id, video_id, speaker_label, side
+    from openpublica_question where side in ('for', 'against')
 ),
 
-openpublica_all_meeting_agg as (
+openpublica_meeting as (
     select
-        topic_id,
-        'all'::text as proposition_slug,
-        jurisdiction_id,
-        count(*) filter (where pub_for and not pub_against) as meetings_public_for,
-        count(*) filter (where pub_against and not pub_for) as meetings_public_against,
-        count(*) filter (where pub_for and pub_against)     as meetings_public_mixed
-    from openpublica_all_meeting
-    group by 1, 3
+        topic_id, proposition_slug, jurisdiction_id, video_id,
+        bool_or(side = 'for')                   as pub_for,
+        bool_or(side = 'against')               as pub_against,
+        count(*) filter (where side = 'for')     as speakers_for,
+        count(*) filter (where side = 'against') as speakers_against
+    from openpublica_row
+    group by 1, 2, 3, 4
 ),
 
 openpublica_sides as (
     select
-        a.topic_id,
-        a.proposition_slug,
-        a.jurisdiction_id,
-        a.meetings_with_sides,
-        a.speakers_public_for,
-        a.speakers_public_against,
-        m.meetings_public_for,
-        m.meetings_public_against,
-        m.meetings_public_mixed
-    from openpublica_all as a
-    join openpublica_all_meeting_agg as m using (topic_id, proposition_slug, jurisdiction_id)
+        topic_id, proposition_slug, jurisdiction_id,
+        count(*)                                            as meetings_with_sides,
+        sum(speakers_for)                                   as speakers_public_for,
+        sum(speakers_against)                               as speakers_public_against,
+        count(*) filter (where pub_for and not pub_against) as meetings_public_for,
+        count(*) filter (where pub_against and not pub_for) as meetings_public_against,
+        count(*) filter (where pub_for and pub_against)     as meetings_public_mixed
+    from openpublica_meeting
+    group by 1, 2, 3
+),
+
+read_sides as (
+    select * from side_slug join side_slug_meeting using (topic_id, proposition_slug, jurisdiction_id)
+    union all
+    select * from side_all join side_all_meeting_agg using (topic_id, proposition_slug, jurisdiction_id)
 ),
 
 sides as (
     select
-        a.topic_id,
-        a.proposition_slug,
-        a.jurisdiction_id,
-        a.meetings_with_sides,
-        a.speakers_public_for,
-        a.speakers_public_against,
-        a.speakers_official_for,
-        a.speakers_official_against,
-        m.meetings_public_for,
-        m.meetings_public_against,
-        m.meetings_public_mixed,
-        true as has_reads_sides,
-        false as has_openpublica_sides
-    from side_slug as a
-    join side_slug_meeting as m using (topic_id, proposition_slug, jurisdiction_id)
-
-    union all
-
-    select
-        coalesce(r.topic_id, op.topic_id)                                               as topic_id,
-        'all'::text                                                                     as proposition_slug,
-        coalesce(r.jurisdiction_id, op.jurisdiction_id)                                 as jurisdiction_id,
-        coalesce(r.meetings_with_sides, 0) + coalesce(op.meetings_with_sides, 0)        as meetings_with_sides,
-        coalesce(r.speakers_public_for, 0) + coalesce(op.speakers_public_for, 0)        as speakers_public_for,
-        coalesce(r.speakers_public_against, 0) + coalesce(op.speakers_public_against, 0) as speakers_public_against,
-        coalesce(r.speakers_official_for, 0)                                            as speakers_official_for,
-        coalesce(r.speakers_official_against, 0)                                        as speakers_official_against,
-        coalesce(rm.meetings_public_for, 0) + coalesce(op.meetings_public_for, 0)       as meetings_public_for,
-        coalesce(rm.meetings_public_against, 0) + coalesce(op.meetings_public_against, 0) as meetings_public_against,
-        coalesce(rm.meetings_public_mixed, 0) + coalesce(op.meetings_public_mixed, 0)   as meetings_public_mixed,
-        (r.topic_id is not null)                                                        as has_reads_sides,
-        (op.topic_id is not null)                                                       as has_openpublica_sides
-    from side_all as r
-    join side_all_meeting_agg as rm using (topic_id, proposition_slug, jurisdiction_id)
-    full outer join openpublica_sides as op
-        on op.topic_id = r.topic_id
-       and op.proposition_slug = r.proposition_slug
-       and op.jurisdiction_id = r.jurisdiction_id
+        topic_id, proposition_slug, jurisdiction_id,
+        coalesce(r.meetings_with_sides, 0) + coalesce(op.meetings_with_sides, 0)          as meetings_with_sides,
+        coalesce(r.speakers_public_for, 0) + coalesce(op.speakers_public_for, 0)          as speakers_public_for,
+        coalesce(r.speakers_public_against, 0) + coalesce(op.speakers_public_against, 0)  as speakers_public_against,
+        coalesce(r.speakers_official_for, 0)                                              as speakers_official_for,
+        coalesce(r.speakers_official_against, 0)                                          as speakers_official_against,
+        coalesce(r.meetings_public_for, 0) + coalesce(op.meetings_public_for, 0)          as meetings_public_for,
+        coalesce(r.meetings_public_against, 0) + coalesce(op.meetings_public_against, 0)  as meetings_public_against,
+        coalesce(r.meetings_public_mixed, 0) + coalesce(op.meetings_public_mixed, 0)      as meetings_public_mixed,
+        (r.meetings_with_sides is not null)                                               as has_reads_sides,
+        (op.meetings_with_sides is not null)                                              as has_openpublica_sides
+    from read_sides as r
+    full outer join openpublica_sides as op using (topic_id, proposition_slug, jurisdiction_id)
 ),
 
 -- #3157: the read meetings that are ON a topic: tied to it by the keyword linker, or found on it by Pass 2 (a side or a
@@ -265,6 +245,10 @@ read_linked as (
     select distinct l.topic_id, m.jurisdiction_id, m.video_id
     from read_meeting as m
     join {{ ref('topic_transcript_link') }} as l on l.video_id = m.video_id
+    union
+    select distinct o.topic_id, o.jurisdiction_id, o.video_id
+    from openpublica_question as o
+    join {{ ref('topic_transcript_link') }} as l on l.topic_id = o.topic_id and l.video_id = o.video_id
 ),
 
 read_pass2 as (
@@ -274,10 +258,16 @@ read_pass2 as (
     from {{ ref('meeting_reading_vote') }} as v
     join read_meeting as m on m.video_id = v.video_id and m.prompt_version = v.prompt_version
     where v.topic_id is not null
+    union
+    select distinct topic_id, jurisdiction_id, video_id from openpublica_question where side in ('for', 'against')
 ),
 
 read_on_topic as (
-    select topic_id, jurisdiction_id, count(*)::integer as meetings_read
+    select
+        topic_id, jurisdiction_id,
+        count(*)::integer as meetings_read,
+        -- #3933: the ones read in full, so a place with only Open Publica comments isn't said to have both sources
+        count(*) filter (where video_id in (select video_id from read_meeting))::integer as full_reads
     from (
         select topic_id, jurisdiction_id, video_id from read_linked
         union
@@ -379,9 +369,9 @@ select
         ) >= 3)::boolean                                                   as meets_floor,
     (case
         when coalesce(s.has_openpublica_sides, false)
-             and (coalesce(s.has_reads_sides, false) or coalesce(rt.meetings_read, 0) > 0)
+             and (coalesce(s.has_reads_sides, false) or coalesce(rt.full_reads, 0) > 0)
             then 'both'
-        when coalesce(s.has_openpublica_sides, false)
+        when coalesce(s.has_openpublica_sides, false) or (coalesce(rt.meetings_read, 0) > 0 and rt.full_reads = 0)
             then 'openpublica'
         else 'reads'
     end)::text                                                             as speakers_source,

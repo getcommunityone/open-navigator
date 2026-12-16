@@ -11,3 +11,8 @@ export function refreshState(s: Pick<DataSourceRow, 'blocked_reason' | 'running'
 export function formatCount(n: number | null | undefined): string {
   return n == null ? '—' : n.toLocaleString()
 }
+
+/** #2183: "Dump 2026-12" for the OpenStates monthly source; null when the month isn't known (never a guess). */
+export function dumpMonthLabel(month: string | null | undefined): string | null {
+  return month && /^\d{4}-\d{2}$/.test(month) ? `Dump ${month}` : null
+}

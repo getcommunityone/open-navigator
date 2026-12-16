@@ -1,0 +1,92 @@
+version: 2
+
+# #3128: the Access to health care map's "Care locations" layer: hospitals and health centers (treatment facilities wait
+# for #2588). Published to public by publish_public_serving. Docs: web_docs/docs/development/health-care-layer.md
+
+models:
+  - name: care_location
+    description: >
+      One row per place to get care with coordinates: HRSA health center sites (kind health_center) and HIFLD hospitals
+      (kind hospital), each placed in its county where a Census county boundary contains it. SAMHSA treatment
+      facilities are added only after #2588 records the terms check.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+      tags: ['marts', 'health', 'serving']
+    constraints:
+      - type: primary_key
+        columns: [care_location_id]
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    columns:
+      - name: care_location_id
+        description: "'<source>:<source id>': 'hrsa:<site key>' or 'hifld:<source_id>'. Primary key."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [unique, not_null]
+      - name: kind
+        description: "hospital or health_center (treatment after #2588)."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [not_null, {accepted_values: {values: ['hospital', 'health_center', 'treatment']}}]
+      - name: name
+        description: "The location's name as the source gives it."
+        data_type: text
+        tests: [not_null]
+      - name: address
+        description: "Street address as the source gives it."
+        data_type: text
+      - name: city
+        description: "City as the source gives it."
+        data_type: text
+      - name: state_code
+        description: "2-letter state code."
+        data_type: text
+      - name: state
+        description: "Full state name."
+        data_type: text
+      - name: zip
+        description: "ZIP code as the source gives it."
+        data_type: text
+      - name: latitude
+        description: "WGS84 latitude."
+        data_type: double precision
+        constraints:
+          - type: not_null
+      - name: longitude
+        description: "WGS84 longitude."
+        data_type: double precision
+        constraints:
+          - type: not_null
+      - name: phone
+        description: "Phone as the source gives it."
+        data_type: text
+      - name: website_url
+        description: "Website as the source gives it."
+        data_type: text
+      - name: source
+        description: "hrsa or hifld (samhsa after #2588)."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [{accepted_values: {values: ['hrsa', 'hifld', 'samhsa']}}]
+      - name: source_url
+        description: "The source's page or download for the row, where the source gives one."
+        data_type: text
+      - name: source_updated_at
+        description: "When the source last showed the row (HRSA) or when the HIFLD load was taken."
+        data_type: timestamptz
+      - name: jurisdiction_id
+        description: "The county the location is in (FK to jurisdictions), when a county boundary contains it."
+        data_type: text
+        tests:
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id

@@ -7,9 +7,9 @@ import { DrillValue, KpiDrillSheet, isDrillable } from './KpiDrill'
 
 /**
  * A row of large, real counts (each straight from an endpoint's own totals; a missing or zero count is never passed in).
- * With a `scope`, each count that has a list behind it (agendas, jobs claims, sites, projects; #1292) is a button that
- * opens those records, and the list adds up to the count. Meetings and passages stay plain until their per-meeting list
- * exists.
+ * With a `scope`, each count that has a list behind it (meeting passages, agendas, jobs claims, sites, projects; #1292) is
+ * a button that opens those records, and the list adds up to the count. Meetings stay plain: when readings are known
+ * (#2077) that tile counts read meetings, which no list serves yet.
  */
 export default function StatRow({
   stats,

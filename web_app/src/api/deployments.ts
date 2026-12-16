@@ -7,6 +7,14 @@
 import { authHeaders } from '../lib/authHeader'
 import { tracedFetch } from '../lib/api'
 
+export type DeploymentNode = {
+  node_name: string
+  status: string
+  started_at?: string | null
+  finished_at?: string | null
+  duration_seconds?: number | null
+}
+
 export type DeploymentStep = {
   key: string
   label: string
@@ -22,6 +30,10 @@ export type DeploymentStep = {
   /** Counts recorded by the step (#823); null when it left no result file. */
   counts?: Record<string, number> | null
   result?: string | null
+  /** Seconds from bronze.batch_job_run. Null when that run was not recorded. */
+  duration_seconds?: number | null
+  /** dbt nodes for this invocation, longest first. */
+  nodes?: DeploymentNode[] | null
 }
 
 export type StepResultReason = {
@@ -69,6 +81,8 @@ export type DeploymentJob = {
   steps: DeploymentStep[]
   /** True while the orchestrator process is still alive. */
   live: boolean
+  /** Seconds from bronze.batch_job_run. Null when that job was not recorded. */
+  duration_seconds?: number | null
 }
 
 /** ``load`` = tab "2 Load" (analysis files → bronze → dbt gold); ``deploy`` = tab "3 Deploy". */

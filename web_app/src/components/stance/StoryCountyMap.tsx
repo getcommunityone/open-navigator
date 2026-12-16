@@ -58,12 +58,14 @@ import { MEETINGS_RAMP, countyShade, keepsCountyShading, meetingsKey, meetingsNo
 import type { TopicRecordedPlace } from '../../api/topics'
 import { rollUpCounties } from './countyRollup'
 import { drawableSites, featCentre, scaledUnit, siteKey, zoomFactor, zoomHelps, zoomSplits, zoomToBox, type MapSite, type SiteBox } from './siteMarkers'
-import { SHELTER_PRIVACY_NOTE, layerNote, ownLayer, resolveLayer, type MapLayer, type PickableLayer, type UnplacedSplit } from './mapLayer'
+import { SHELTER_PRIVACY_NOTE, layerNote, locationTopicSlug, ownLayer, resolveLayer, type MapLayer, type PickableLayer, type UnplacedSplit } from './mapLayer'
 import LayerSwitch from './LayerSwitch'
 import CameraLayerFrame from './CameraLayerFrame'
 import HealthLayerFrame from './HealthLayerFrame'
+import RulesLayerFrame from './RulesLayerFrame'
+import { useRuleAreas } from '../../api/rentalRules'
 import SiteMarks from './SiteMarks'
-import SiteCard, { useSiteCard } from './SiteCard'
+import SiteCard, { useSiteCard, useTopicPlaceSites } from './SiteCard'
 import SiteCreditLine from './SiteCreditLine'
 import { MAP_MIN_LABEL_PX, TALL_ASPECT, labelUnits, mapAspect } from '../../utils/mapFit'
 
@@ -196,6 +198,8 @@ interface Props {
   cameraLayer?: boolean
   /** #2960: the Access to health care story: the switch offers Health center locations, drawn as clustered pins. */
   healthLayer?: boolean
+  /** #3102: the Short-term rentals story: the switch offers where a place's own law allows them, once one has been read. */
+  rulesLayer?: boolean
   /**
    * #2400: the state's for/against split on the national map when none of it could be placed on a town here. With it and no
    * coloured area, the map shows the towns with meetings and a note with the split, never an empty comments map.
@@ -222,8 +226,10 @@ const norm = (s?: string | null) => (s ?? '').trim().toLowerCase()
  * toward the county the API names (`county_geoid`); one with none is placed in the county its coordinates fall in. The page's national -> state zoom
  * is one eased flight (utils/heroZoom). United States broadens back to the national map.
  */
-export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel, byPlace, recordedPlaces = null, onPickState, labelledBy, passages, cardSlot = null, onDrill, onDrillStart, onTown, meetingsTopic, subject, positions, unplacedMeetings = 0, chrome = true, insightExtras, positionReading = null, compareControl = null, readingNotes = null, sites = null, sitesPending = false, layer: askedLayer = null, onLayer, cameraLayer = false, healthLayer = false, unplacedSplit = null, locationsLayer = null }: Props) {
-  const requestedLayer = ownLayer(askedLayer, cameraLayer ? 'cameras' : healthLayer ? 'health' : locationsLayer)
+export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel, byPlace, recordedPlaces = null, onPickState, labelledBy, passages, cardSlot = null, onDrill, onDrillStart, onTown, meetingsTopic, subject, positions, unplacedMeetings = 0, chrome = true, insightExtras, positionReading = null, compareControl = null, readingNotes = null, sites = null, sitesPending = false, layer: askedLayer = null, onLayer, cameraLayer = false, healthLayer = false, rulesLayer = false, unplacedSplit = null, locationsLayer = null }: Props) {
+  const rules = useRuleAreas(stateCode, rulesLayer)
+  const hasRules = rules.places.length > 0
+  const requestedLayer = ownLayer(askedLayer, cameraLayer ? 'cameras' : healthLayer ? 'health' : rulesLayer ? 'rules' : locationsLayer)
   // #2675: the homelessness story's locations are shelters, drawn with the same site marks and clusters.
   const shelterLayer = locationsLayer === 'shelters'
   // #2709: the Jobs and workforce story's locations are American Job Centers, drawn the same way.
@@ -233,6 +239,8 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const what = subject ?? 'a data center'
   const [hover, setHover] = useState<string | null>(null)
   const siteCard = useSiteCard()
+  // #3979: above the loading returns. A shelter card opened on Homelessness does not stay on another topic.
+  const placeSites = useTopicPlaceSites(locationTopicSlug({ shelterLayer, jobLayer, siteLayer: locationsLayer === 'sites' }), siteCard)
   // #2641: clicking a numbered site cluster zooms the map to its sites; each step is kept so Back steps out one level.
   const [siteZoom, setSiteZoom] = useState<SiteBox[]>([])
   useEffect(() => setSiteZoom([]), [stateCode])
@@ -519,7 +527,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const noSideScale = shareOn ? shareScale(shareList((id) => !sidedIds.has(id))) : null
   // #3202: the key's plain row whenever a county is drawn plain (below the floor, or nothing recorded or found).
   const sharePlain = (keep: (id: string) => boolean) => grid.dots.some((d, i) => keep(d.id) && !noRecordings.has(d.id) && colorFor(i, counts.get(d.id)) === MEETINGS_NONE)
-  const choice = resolveLayer({ requested: requestedLayer, hasSides, hasSites: siteMarks.length > 0, hasCameras: cameraLayer, hasHealth: healthLayer, sitesPending, unplacedSides: unplacedSplit != null })
+  const choice = resolveLayer({ requested: requestedLayer, hasSides, hasSites: siteMarks.length > 0, hasCameras: cameraLayer, hasHealth: healthLayer, hasRules: rules.pending || hasRules, sitesPending, unplacedSides: unplacedSplit != null })
   const shown = choice.layer
   // Home map colours (#1106): a side's colour, else grey by real meetings, else the empty colour.
   // #2134: a question whose action is itself a restriction draws for = red, against = teal.
@@ -702,9 +710,9 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   ) : null
   // One card in the slot at a time: the pager while a county is picked; hovering another county that has a passage shows that
   // county's hover card instead, and the pager comes back when the pointer leaves (the hover returns to the pick).
-  const siteCardNode = siteCard.sites && (
+  const siteCardNode = placeSites && (
     <div className="map-hover-wrap" onMouseEnter={() => { keepCard(); setOver(true) }} onMouseLeave={leaveMap}>
-      <SiteCard sites={siteCard.sites} onClose={siteCard.close} />
+      <SiteCard sites={placeSites} onClose={siteCard.close} />
     </div>
   )
   const slotCard = siteCardNode ? siteCardNode : pager && !(cardShown && hover !== picked) ? pager : cardShown
@@ -819,6 +827,8 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   if (choice.pending) return <MapSkeleton fit aspect={aspect} label={`Loading ${shelterLayer ? 'shelter' : jobLayer ? 'job center' : 'data center'} locations in ${stateName}`} />
 
   // #2229: the camera layer is its own clustered pin map in the same frame, with the switch to go back to comments.
+  if (shown === 'rules')
+    return rules.pending ? <MapSkeleton fit aspect={aspect} label={`Loading short-term rental rules in ${stateName}`} /> : <RulesLayerFrame places={rules.places} scopeLabel={stateName} controls={onLayer ? <LayerSwitch layer={shown} onLayer={onLayer} locations="rules" /> : null} />
   if (shown === 'health')
     return <HealthLayerFrame stateCode={stateCode} scopeLabel={stateName} note={note} controls={onLayer ? <LayerSwitch layer={shown} onLayer={onLayer} locations="health" /> : null} />
   if (shown === 'cameras')
@@ -871,10 +881,10 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
         legendClassName="stance-map-key"
         rootProps={{ 'data-shape': mapAspect(vbW, vbH) < TALL_ASPECT ? 'tall' : 'wide', 'data-chrome': chrome ? undefined : 'off' }}
         controls={
-          chrome || compareControl || ((siteMarks.length > 0 || cameraLayer || healthLayer || choice.missing) && onLayer) || (!chrome && note) ? (
+          chrome || compareControl || ((siteMarks.length > 0 || cameraLayer || healthLayer || hasRules || choice.missing) && onLayer) || (!chrome && note) ? (
             <>
               {/* Outside .stance-map-controls: a phone's overview hides those, and the Compare menu has to stay (#2038). */}
-              {(siteMarks.length > 0 || cameraLayer || healthLayer || choice.missing) && onLayer && <LayerSwitch layer={shown} onLayer={onLayer} locations={cameraLayer ? 'cameras' : healthLayer ? 'health' : shelterLayer ? 'shelters' : jobLayer ? 'jobs' : 'sites'} />}
+              {(siteMarks.length > 0 || cameraLayer || healthLayer || hasRules || choice.missing) && onLayer && <LayerSwitch layer={shown} onLayer={onLayer} locations={cameraLayer ? 'cameras' : healthLayer ? 'health' : hasRules ? 'rules' : shelterLayer ? 'shelters' : jobLayer ? 'jobs' : 'sites'} />}
               {shown === 'comments' && compareControl}
               {/* Off-chrome (home page) the side panel is hidden, so the layer note rides with the switch (#2393). */}
               {!chrome && note && (

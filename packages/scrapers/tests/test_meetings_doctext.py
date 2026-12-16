@@ -13,7 +13,7 @@ def test_select_covers_every_crawl_table_and_follows_the_staging_view() -> None:
     for table in doctext.SCRAPED_TABLES:
         assert f"FROM {table} s" in sql
     assert sql.count("UNION ALL") == len(doctext.SCRAPED_TABLES) - 1
-    assert "school_districts" not in sql  # not published yet (geoid collisions with places)
+    assert "bronze.bronze_events_meetings_school_districts_scraped" in sql  # #400: school districts published
     # #1035: one rule: extract exactly what staging publishes (dates read from link text / file names included),
     # rather than a copy of its filter that drifts.
     assert "FROM staging.stg_scraped_meeting_documents g" in sql

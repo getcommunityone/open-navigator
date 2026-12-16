@@ -1,70 +1,15 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { MapContainer, TileLayer, useMap, useMapEvents } from 'react-leaflet'
+import { MapContainer, useMap, useMapEvents } from 'react-leaflet'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import { feature } from 'topojson-client'
 import { fetchHealthCenterClusters, fetchHealthCenterStates, type HealthCenterClusters, type HealthCenterPoint } from '../../api/healthCenters'
 import { healthCenterPopupHtml } from '../../lib/healthCenterPopup'
 import { MAP_POPUP_OPTIONS } from '../../lib/mapPopup'
 import { HEALTH_COLOR } from './healthColor'
-import { mergeClose, paddedBbox } from './clusterMapMath'
+import AreaBasemap from './AreaBasemap'
+import { STREET_MAP_ZOOM, mergeClose, paddedBbox } from './clusterMapMath'
 import { FitAndFloor, MAP_LIMITS, US_BOUNDS, clusterIcon as roundCluster, pinIcon as roundPin, toBounds } from './clusterMap'
-
-/**
- * WGS-84 us-atlas topojson for US state polygons in Leaflet (the Albers variant is SVG-only).
- * Same CDN as the Albers files but the -10m (not -albers-10m) file has geographic coordinates.
- */
-const STATES_GEO_TOPO = 'https://cdn.jsdelivr.net/npm/us-atlas@3/states-10m.json'
-
-/**
- * The flat fill for US states on the national health-center map (#3765).
- * Matches `HOUSE_THEME.neutral` (#D3D9DB) — the same neutral the data-center locations map
- * uses for state fills when the sites layer is active (StoryStatesMap `colorOf` → `HOUSE_THEME.neutral`).
- */
-const STATE_SHAPES_FILL = '#D3D9DB'
-
-/**
- * Draws US state polygon fills under the cluster markers on the national map (#3765).
- * Rendered only when `stateCode === null` (national view); state-level views use the tile basemap.
- * Matches the data-center locations map: flat `STATE_SHAPES_FILL` for every state, white outlines.
- * A state with no health centers gets the fill but no marker — "plain" in the sense of the data-center map.
- */
-function StateShapes() {
-  const map = useMap()
-  const q = useQuery({
-    queryKey: ['us-states-geo-topo'],
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    queryFn: async (): Promise<any> => {
-      const r = await fetch(STATES_GEO_TOPO)
-      if (!r.ok) throw new Error(`state shapes ${r.status}`)
-      return r.json()
-    },
-    staleTime: 60 * 60_000,
-    retry: 1,
-  })
-  useEffect(() => {
-    if (!q.data) return
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const topo = q.data as any
-    // topojson → GeoJSON FeatureCollection (the states object in us-atlas@3 states-10m.json)
-    const geo = feature(topo, topo.objects.states) as unknown as GeoJSON.FeatureCollection
-    const layer = L.geoJSON(geo, {
-      style: {
-        fillColor: STATE_SHAPES_FILL,
-        fillOpacity: 1,
-        color: '#ffffff',
-        weight: 1,
-      },
-      interactive: false,
-    })
-    layer.addTo(map)
-    return () => {
-      layer.remove()
-    }
-  }, [map, q.data])
-  return null
-}
 
 /**
  * HRSA health center sites on a Leaflet map (#2960), clustered on the server like the camera layer (#2308).
@@ -75,6 +20,8 @@ function StateShapes() {
  *
  * Every number counts sites in HRSA's own file; nothing is invented. Lazy-loaded with its frame.
  */
+
+const CREDIT = 'health centers: <a href="https://data.hrsa.gov/data/download">HRSA</a>'
 
 const pinIcon = () => roundPin(HEALTH_COLOR, '#ffffff', 10)
 const clusterIcon = (count: number) => roundCluster(count, HEALTH_COLOR)
@@ -155,7 +102,7 @@ function useStateBounds(stateCode: string | null) {
   return { bounds, pending: !!stateCode && q.isPending, error: !!stateCode && q.isError, empty: !!stateCode && !!q.data && !bounds, refetch: q.refetch }
 }
 
-export default function HealthClusterMap({ stateCode = null, scopeLabel }: { stateCode?: string | null; scopeLabel: string }) {
+export default function HealthClusterMap({ stateCode = null, scopeLabel, onStreet }: { stateCode?: string | null; scopeLabel: string; onStreet?: (street: boolean) => void }) {
   const sb = useStateBounds(stateCode)
   const [data, setData] = useState<{ d: HealthCenterClusters | undefined; failed: boolean }>({ d: undefined, failed: false })
   const onData = useMemo(() => (d: HealthCenterClusters | undefined, failed: boolean) => setData({ d, failed }), [])
@@ -171,23 +118,12 @@ export default function HealthClusterMap({ stateCode = null, scopeLabel }: { sta
 
   const d = data.d
   const unavailable = !!d && !d.available
-  // The national map (#3765): state fills under cluster markers, matching the data-center locations map.
-  // State-level maps keep the street basemap for street-level context.
-  const isNational = stateCode === null
   return (
     <div style={{ ...BOX, position: 'relative' }} className="health-map" data-health-map={stateCode ? 'state' : 'national'} role="region" aria-label={`Map of health centers, ${scopeLabel}`}>
-      <MapContainer bounds={sb.bounds} {...MAP_LIMITS} scrollWheelZoom={false} style={{ height: '100%', width: '100%' }}>
-        {isNational
-          ? <StateShapes />
-          : (
-            <TileLayer
-              attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · health centers: <a href="https://data.hrsa.gov/data/download">HRSA</a>'
-              url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-            />
-          )
-        }
+      <MapContainer bounds={sb.bounds} {...MAP_LIMITS} scrollWheelZoom={false} style={{ height: '100%', width: '100%', background: '#ffffff' }}>
+        <AreaBasemap stateCode={stateCode} credit={CREDIT} onStreet={onStreet} />
         <ServerClusters stateCode={stateCode} onData={onData} />
-        <FitAndFloor bounds={sb.bounds} slack={stateCode ? 1 : 0} />
+        <FitAndFloor bounds={sb.bounds} maxZoom={STREET_MAP_ZOOM - 1} slack={stateCode ? 1 : 0} />
       </MapContainer>
       {(!d || data.failed || unavailable) && (
         <div className="health-map__overlay" role={data.failed ? 'alert' : 'status'} aria-live="polite" data-health-status={data.failed ? 'error' : unavailable ? 'empty' : 'loading'} style={{ position: 'absolute', top: 8, left: '50%', transform: 'translateX(-50%)', zIndex: 500, background: '#fff', padding: '4px 10px', borderRadius: 6, boxShadow: '0 1px 4px rgba(0,0,0,0.25)', fontSize: 13 }}>

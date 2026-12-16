@@ -1,4 +1,5 @@
 import { escapeHtml } from '../../lib/mapPopup'
+import { STATE_FIPS_TO_CODE } from '../../utils/stateFips'
 import { addressCreditLine, siteAddressLine } from './siteDetails'
 
 /** Plain logic for the story maps' Leaflet point layers (#2279), kept free of Leaflet so it is unit-tested without a DOM. */
@@ -9,6 +10,23 @@ export const US_MAX_BOX = [15, -180, 72, -60] as const
 export const US_BOX = [24.4, -125, 49.5, -66.9] as const
 /** Zoom 3 shows the whole country; never further out. */
 export const MIN_ZOOM = 3
+/**
+ * #4023: street level, where a locations map swaps its shaded state and county shapes for the road map. At zoom 12 the
+ * map covers a town and its streets can be read; any wider view shows the shapes.
+ */
+export const STREET_MAP_ZOOM = 12
+
+export function isStreetMap(zoom: number): boolean {
+  return zoom >= STREET_MAP_ZOOM
+}
+
+/** The us-atlas shapes (a state, or its counties) whose FIPS id belongs to `stateCode`. */
+export function stateShapes<T extends { id?: string | number }>(shapes: readonly T[], stateCode: string): T[] {
+  return shapes.filter((s) => {
+    const id = String(s.id ?? '')
+    return STATE_FIPS_TO_CODE[id.padStart(id.length > 2 ? 5 : 2, '0').slice(0, 2)] === stateCode
+  })
+}
 
 export function inBox(box: readonly [number, number, number, number], lat: number, lon: number): boolean {
   return lat >= box[0] && lat <= box[2] && lon >= box[1] && lon <= box[3]

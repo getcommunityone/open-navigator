@@ -735,3 +735,33 @@ class Obituary(Base):
 
     def __repr__(self):
         return f"<Obituary {self.slug} {self.status}>"
+
+
+class ObituaryRemovalRequest(Base):
+    """A family's request to take a notice down (#3243).
+
+    Grain: one row per request. ``requester_email`` and ``reason`` are private: shown to admins only, never served, and
+    the email is cleared by retention after 90 days (``hosting.retention.obituary``). ``email_matches_submitter`` says
+    whether the email equals the notice's submitter email when the request arrived; a request is honoured without it
+    when the risk is plausible (AGENTS.md, "Correction and removal"). ``status`` is ``open`` until an admin archives
+    the notice (``archived``) or dismisses the request (``dismissed``).
+    """
+
+    __tablename__ = "obituary_removal_request"
+    __table_args__ = (
+        CheckConstraint("status IN ('open', 'archived', 'dismissed')", name="ck_obituary_removal_request_status"),
+        Index("ix_obituary_removal_request_status", "status", "created_at"),
+    )
+
+    request_id = Column(Uuid, primary_key=True, default=uuid.uuid4)
+    obituary_id = Column(Uuid, ForeignKey("obituary.id", ondelete="CASCADE"), nullable=False, index=True)
+    requester_email = Column(Text, nullable=True)  # private; nullable so retention can clear it
+    reason = Column(Text, nullable=False)  # private
+    email_matches_submitter = Column(Boolean, nullable=False, default=False, server_default=text("false"))
+    status = Column(Text, nullable=False, default="open", server_default=text("'open'"))
+    resolved_at = Column(DateTime(timezone=True), nullable=True)
+    resolved_by = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=_utcnow, server_default=func.now())
+
+    def __repr__(self):
+        return f"<ObituaryRemovalRequest {self.request_id} {self.status}>"

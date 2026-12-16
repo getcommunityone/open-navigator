@@ -20,7 +20,9 @@ models:
   - name: int_event_meeting__spoken_date
     description: >
       One row per video_id of ours whose transcript states a date in a meeting context within its first 2,500
-      characters (latest bronze_event_youtube_transcript row per video).
+      characters (latest bronze_event_youtube_transcript row per video). Incremental on the transcript's
+      last_updated (#2276); a full refresh gives the same rows, except that it also drops videos whose transcript was
+      deleted from bronze.
     columns:
       - name: video_id
         description: "YouTube video id."
@@ -29,3 +31,7 @@ models:
         description: "The stated date; null when the words don't make a real date."
       - name: spoken_weekday
         description: "The weekday said right before the date (lower case), when one was said."
+      - name: transcript_last_updated
+        description: >
+          last_updated of the transcript row the date was read from (#2276). The incremental mark: a build reads only
+          transcripts from a day before the newest one here.

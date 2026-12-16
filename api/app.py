@@ -794,6 +794,7 @@ app.include_router(application_links_routes.admin_router, prefix="/api")
 from api.routes import obituary_partners as obituary_partners_routes
 
 app.include_router(obituary_partners_routes.admin_router, prefix="/api")
+app.include_router(obituary_partners_routes.partner_router, prefix="/api")
 # Family obituary form and moderation queue (#3243).
 from api.routes import obituaries as obituaries_routes
 

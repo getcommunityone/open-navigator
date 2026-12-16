@@ -17,18 +17,21 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Dialog, Transition } from '@headlessui/react'
 import { useQueries, useQuery } from '@tanstack/react-query'
+import { stateIncomeTaxLine } from '../lib/stateIncomeTaxLine'
 import { XMarkIcon } from '@heroicons/react/24/outline'
 import {
   fetchCombinedFinance,
   fetchLocalFinance,
   fetchPropertyTaxRate,
   fetchSalesTaxRate,
+  fetchStateIncomeTax,
   type CombinedFinance,
   type CombinedGovernment,
   type LocalFinance,
   type LocalFinanceCategory,
   type PropertyTaxRate,
   type SalesTaxRate,
+  type StateIncomeTax,
 } from '../api/localFinance'
 import {
   fetchGrandkidOutlook,
@@ -426,6 +429,23 @@ function YourBill({
   }, [medianIncome])
   const income = incomeValue ?? 0
   const incomeIsMedian = medianIncome != null && incomeValue === medianIncome
+  // REAL state income tax on the slider's income (#353), from a sourced bracket
+  // table. Asked after the slider rests, so a drag isn't a request per step. A 404
+  // (no brackets loaded for the state) hides the line; nothing stands in for it.
+  const [taxIncome, setTaxIncome] = useState(0)
+  useEffect(() => {
+    const t = setTimeout(() => setTaxIncome(income), 400)
+    return () => clearTimeout(t)
+  }, [income])
+  const stateTaxQ = useQuery<StateIncomeTax | null>({
+    queryKey: ['state-income-tax', stateCode, taxIncome],
+    queryFn: () => fetchStateIncomeTax({ state: stateCode, income: taxIncome }),
+    enabled: open && !!stateCode && taxIncome > 0,
+    staleTime: 10 * 60 * 1000,
+    placeholderData: (prev) => prev,
+    retry: false,
+  })
+  const stateTax = stateIncomeTaxLine(stateTaxQ.data, income)
 
   const hv = homeValue ?? median ?? 0
   const homeMax = Math.max(1_000_000, Math.ceil(((median ?? 230_000) * 2.5) / 50_000) * 50_000)
@@ -438,8 +458,10 @@ function YourBill({
   if (propTax != null && propTax > 0) parts.push({ label: 'Property tax', value: propTax, color: '#1a6b6b' })
   if (salesTax != null && salesTax > 0) parts.push({ label: 'Sales tax', value: salesTax, color: '#2a8576' })
   if (fees > 0) parts.push({ label: 'Fees & other', value: fees, color: '#7fd0c4' })
+  if (stateTax && stateTax.value > 0) parts.push({ label: stateTax.label, value: stateTax.value, color: stateTax.color })
   const total = parts.reduce((s, p) => s + p.value, 0)
   const sharePct = income > 0 && total > 0 ? (total / income) * 100 : null
+  const includesState = !!stateTax && stateTax.value > 0
   // Calendar year for the annual-bill chrome (estimate time grain), not ACS/sales vintage.
   const billYear = new Date().getFullYear()
 
@@ -530,8 +552,8 @@ function YourBill({
 
           {sharePct != null && (
             <p className="mt-3 text-[13.5px] font-semibold text-[#0f2b2b]" style={FONT}>
-              That&apos;s {sharePct.toFixed(1)}% of your yearly household income going to local
-              government.
+              That&apos;s {sharePct.toFixed(1)}% of your yearly household income going to{' '}
+              {includesState ? 'state and local' : 'local'} government.
             </p>
           )}
 
@@ -542,6 +564,12 @@ function YourBill({
                 {p.label} · {fmtDollars(p.value)}/yr
               </span>
             ))}
+            {stateTax?.noIncomeTax && (
+              <span className="flex items-center gap-1.5 text-[11.5px] text-[#56635e]" style={FONT} data-testid="state-income-tax-none">
+                <span className="inline-block h-2 w-2 rounded-full border border-[#4a5f8a]" />
+                State income tax · $0 (none in this state)
+              </span>
+            )}
           </div>
 
           {(spend === 0 || income === 0 || incomeIsMedian) && (
@@ -562,6 +590,7 @@ function YourBill({
               <>Sales: {salesPct.toFixed(2)}% combined state+local rate (Tax Foundation
                 {salesYear ? `, ${salesYear}` : ''}). </>
             )}
+            {stateTax && <>{stateTax.footnote} </>}
             {medianIncome != null && (
               <>Income: starts at {jurisdictionName}&apos;s median household income
                 {acsYear ? ` (${acsYear} Census ACS)` : ' (Census ACS)'}. </>

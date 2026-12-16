@@ -3,12 +3,17 @@
 Reads ``short_term_rental_company_mention`` (one row per company x meeting / decision, verbatim evidence) and
 ``mdm_organization_short_term_rental`` (the companies, each a master organization). Counts are distinct meetings
 and decisions; nothing is estimated.
+
+``GET /api/short-term-rentals/rule-areas`` (#3102) reads ``place_law_area``: the areas inside a place where its own
+zoning ordinance treats short-term rentals differently, each with the rule, its section and its shape.
 """
 
 from __future__ import annotations
 
-from typing import List, Optional
+import json
+from typing import Any, List, Optional
 
+import asyncpg
 from fastapi import APIRouter, HTTPException, Query
 from loguru import logger
 from opentelemetry import trace
@@ -119,3 +124,108 @@ async def platform_companies(
                 for r in rows
             ]
         ), TEXT_FIELDS)
+
+
+class RuleArea(BaseModel):
+    place_law_area_id: str
+    area_kind: str
+    # Plain words for the kind of area, and the area's own name where it has one.
+    area_label: str
+    area_name: Optional[str] = None
+    rule_type: str
+    rule_label: str
+    palette_key: str
+    rule_text: str
+    limit_text: Optional[str] = None
+    section_cite: str
+    law_url: str
+    # Bare ISO dates (YYYY-MM-DD).
+    law_effective_on: str
+    checked_on: str
+    # GeoJSON Polygon or MultiPolygon (WGS84); null for a rule that holds everywhere in the place.
+    geometry: Optional[dict[str, Any]] = None
+
+
+class RulePlace(BaseModel):
+    jurisdiction_id: str
+    jurisdiction_name: str
+    state_code: str
+    boundary_map_url: Optional[str] = None
+    boundary_read_on: Optional[str] = None
+    areas: List[RuleArea]
+
+
+class RuleAreas(BaseModel):
+    # False when the table hasn't been published here yet; places is then empty.
+    available: bool = False
+    places: List[RulePlace] = []
+
+
+_RULE_AREAS_SQL = """
+    SELECT place_law_area_id, jurisdiction_id, jurisdiction_name, state_code, area_kind, area_label, area_name,
+           rule_type, rule_label, palette_key, rule_text, limit_text, section_cite, law_url, law_effective_on,
+           checked_on, geometry, boundary_map_url, boundary_read_at
+    FROM place_law_area
+    WHERE topic_slug = 'short-term-rentals' AND state_code = $1
+    ORDER BY jurisdiction_name, jurisdiction_id, sort_order, area_name NULLS LAST, place_law_area_id
+"""
+
+
+def build_rule_places(rows) -> List[RulePlace]:
+    places: dict[str, RulePlace] = {}
+    for r in rows:
+        place = places.get(r["jurisdiction_id"])
+        if place is None:
+            read_at = r["boundary_read_at"]
+            place = places[r["jurisdiction_id"]] = RulePlace(
+                jurisdiction_id=r["jurisdiction_id"],
+                jurisdiction_name=r["jurisdiction_name"],
+                state_code=r["state_code"],
+                boundary_map_url=r["boundary_map_url"],
+                boundary_read_on=read_at.date().isoformat() if read_at else None,
+                areas=[],
+            )
+        geometry = r["geometry"]
+        place.areas.append(
+            RuleArea(
+                place_law_area_id=r["place_law_area_id"],
+                area_kind=r["area_kind"],
+                area_label=r["area_label"],
+                area_name=r["area_name"],
+                rule_type=r["rule_type"],
+                rule_label=r["rule_label"],
+                palette_key=r["palette_key"],
+                rule_text=r["rule_text"],
+                limit_text=r["limit_text"],
+                section_cite=r["section_cite"],
+                law_url=r["law_url"],
+                law_effective_on=r["law_effective_on"].isoformat(),
+                checked_on=r["checked_on"].isoformat(),
+                geometry=json.loads(geometry) if isinstance(geometry, str) else geometry,
+            )
+        )
+    return list(places.values())
+
+
+@router.get("/rule-areas", response_model=RuleAreas)
+async def rule_areas(
+    state_code: str = Query(..., min_length=2, max_length=2, description="2-letter state code."),
+) -> RuleAreas:
+    """Where each place in the state allows short-term rentals, by area, as its own ordinance says. A state where no
+    place's law has been read yet answers with no places."""
+    code = state_code.strip().upper()
+    with tracer.start_as_current_span("short-term-rentals.rule-areas") as span:
+        span.set_attribute("str.state", code)
+        try:
+            pool = await get_db_pool()
+            async with pool.acquire() as conn:
+                rows = await conn.fetch(_RULE_AREAS_SQL, code)
+        except asyncpg.exceptions.UndefinedTableError:
+            logger.warning("place_law_area is not published here yet")
+            return RuleAreas(available=False)
+        except Exception as exc:  # noqa: BLE001
+            logger.exception("short-term rental rule areas failed")
+            span.record_exception(exc)
+            raise HTTPException(status_code=503, detail="Rental rules are unavailable right now.") from exc
+        span.set_attribute("str.areas", len(rows))
+        return RuleAreas(available=True, places=build_rule_places(rows))

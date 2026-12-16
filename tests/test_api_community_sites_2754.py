@@ -119,7 +119,12 @@ class Conn:
         self.calls: list[tuple[str, tuple]] = []
         self.list_rows = list_rows or []
 
+    async def execute(self, sql, *args):
+        return "OK"
+
     async def fetchrow(self, sql, *args):
+        if "community_site_takedown" in sql:
+            return None  # #3912: the hidden-page check is not one of the content queries counted here
         self.calls.append((sql, args))
         assert "FROM public.jurisdictions j" in sql
         return PLACES.get(args[0])

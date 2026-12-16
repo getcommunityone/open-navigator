@@ -63,6 +63,9 @@ What the checked Claude meeting reads found on a topic's questions, per county o
     or null for a resident, the place, their own served quote and the second to start the video at). A serving copy
     without these columns or the person table still serves the reasons without them.
 
+    ``includes_openpublica`` (#3933) is true where some of an area's counts come from Open Publica's meeting summaries
+    (``topic_place_reading.speakers_source``), so the page can credit them. Those sides have no quote to show.
+
     Never Jev: nothing here reads the Jev readings (#3044). Built only from our own meetings. Counts belong to one load
     of the reads, not a period (CLAUDE.md, "Trends Are Shares"): they are never compared across places as a trend.
 """
@@ -318,6 +321,10 @@ class ReadCounts(BaseModel):
         0,
         description="Meetings where the officials and the public both took a side on the question.",
     )
+    includes_openpublica: bool = Field(
+        False,
+        description="True where some of these counts come from Open Publica's meeting summaries, not only our own reads (#3933).",
+    )
 
 
 class ReadArea(ReadCounts, ReadReasons):
@@ -422,7 +429,10 @@ _AREAS_SQL = (
     ),
     q AS (
         SELECT jurisdiction_id, meetings_public_for, meetings_public_against, meetings_public_mixed,
-               speakers_public_for, speakers_public_against, speakers_official_for, speakers_official_against
+               speakers_public_for, speakers_public_against, speakers_official_for, speakers_official_against,
+               -- #3933: through jsonb, so a serving copy without the column gives null instead of an error.
+               coalesce(to_jsonb(topic_place_reading) ->> 'speakers_source', 'reads') IN ('openpublica', 'both')
+                   AS from_openpublica
         FROM topic_place_reading
         WHERE topic_id = $1 AND proposition_slug = $3 AND ($2::text IS NULL OR state_code = $2::text)
     ),
@@ -436,6 +446,7 @@ _AREAS_SQL = (
                coalesce(sum(q.speakers_public_against), 0)::int AS public_speakers_against,
                coalesce(sum(q.speakers_official_for), 0)::int AS official_speakers_for,
                coalesce(sum(q.speakers_official_against), 0)::int AS official_speakers_against,
+               coalesce(bool_or(q.from_openpublica), false) AS includes_openpublica,
                sum(b.votes_passed)::int AS votes_passed,
                sum(b.votes_failed)::int AS votes_failed,
                array_agg(b.jurisdiction_name ORDER BY b.meetings_read DESC, b.jurisdiction_name) AS governments,
@@ -805,6 +816,7 @@ def shape_area(
         votes_failed=int(row.get("votes_failed") or 0),
         votes_split=int(row.get("votes_split") or 0),
         votes_unanimous=int(row.get("votes_unanimous") or 0),
+        includes_openpublica=bool(row.get("includes_openpublica")),
         **counts,
         **shape_reasons(reasons or []),
     )
@@ -899,7 +911,9 @@ def sum_counts(rows: list[dict[str, Any]]) -> ReadCounts:
     out["votes_failed"] = sum(int(r.get("votes_failed") or 0) for r in rows)
     out["votes_split"] = sum(int(r.get("votes_split") or 0) for r in rows)
     out["votes_unanimous"] = sum(int(r.get("votes_unanimous") or 0) for r in rows)
-    return ReadCounts(**out)
+    return ReadCounts(
+        **out, includes_openpublica=any(r.get("includes_openpublica") for r in rows)
+    )
 
 
 def _names(value: Any) -> list[str] | None:

@@ -339,7 +339,12 @@ def test_warehouse_yoy_states_and_places_agree_for_curated_and_theme():
 
 @pytest.mark.skipif(not _dsn(), reason="local warehouse not configured")
 def test_warehouse_place_sums_never_exceed_the_state_totals():
-    """Against the real mart: per (topic, state), placed meetings = total minus unplaced and never more than total."""
+    """#2926: placed meetings for a topic and state never exceed ``topic_meeting_year``.
+
+    ``topic_transcript_link`` is the wrong total. Data-center meetings are counted from
+    ``data_center_meeting_mention`` into the year mart, so a place sum can sit above the
+    link count and still be inside the year mart. The map's state total is the year mart.
+    """
 
     async def go():
         try:
@@ -350,12 +355,21 @@ def test_warehouse_place_sums_never_exceed_the_state_totals():
             try:
                 rows = await conn.fetch(
                     """
-                    WITH t AS (SELECT topic_id, state_code, count(DISTINCT video_id)::int AS total
-                               FROM public.topic_transcript_link WHERE state_code IS NOT NULL GROUP BY 1, 2),
-                         p AS (SELECT topic_id, state_code, sum(meetings)::int AS placed
-                               FROM public.topic_place_meeting GROUP BY 1, 2)
-                    SELECT t.topic_id, t.state_code, t.total, coalesce(p.placed, 0) AS placed
-                    FROM t LEFT JOIN p USING (topic_id, state_code)
+                    WITH y AS (
+                        SELECT topic_id, state_code, coalesce(sum(meetings), 0)::int AS total
+                        FROM public.topic_meeting_year
+                        WHERE state_code IS NOT NULL
+                        GROUP BY 1, 2
+                    ),
+                    p AS (
+                        SELECT topic_id, state_code, coalesce(sum(meetings), 0)::int AS placed
+                        FROM public.topic_place_meeting
+                        WHERE state_code IS NOT NULL
+                        GROUP BY 1, 2
+                    )
+                    SELECT p.topic_id, p.state_code, coalesce(y.total, 0) AS total, p.placed
+                    FROM p
+                    LEFT JOIN y USING (topic_id, state_code)
                     """
                 )
             except asyncpg.exceptions.UndefinedTableError:

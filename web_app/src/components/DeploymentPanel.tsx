@@ -61,6 +61,14 @@ function StepRow({ job, step }: { job: DeploymentJob; step: DeploymentStep }) {
         </span>
         <span className="flex items-center gap-3">
           <StepCounts counts={step.counts} />
+          <span className="text-xs text-slate-500" title="Duration stored for this step">
+            {formatRunDuration(step.duration_seconds)}
+          </span>
+          {!open && step.nodes && step.nodes.length > 0 && (
+            <span className="text-[11px] text-slate-500">
+              longest {nodeLabel(step.nodes[0].node_name)} {formatRunDuration(step.nodes[0].duration_seconds)}
+            </span>
+          )}
           {step.exit_code != null && step.status !== 'completed' && (
             <span className="text-xs text-slate-500">exit {step.exit_code}</span>
           )}
@@ -82,6 +90,27 @@ function StepRow({ job, step }: { job: DeploymentJob; step: DeploymentStep }) {
               <StepResultPanel jobId={job.job_id} step={step.key} live={step.status === 'running'} recorded={!!step.counts} />
             </div>
           )}
+          {step.key.startsWith('dbt-') && (
+            <div className="mb-2">
+              <p className="mb-1 text-xs font-semibold text-slate-700">Model times</p>
+              {step.nodes && step.nodes.length > 0 ? (
+                <ul className="max-h-48 space-y-1 overflow-auto text-xs text-slate-700">
+                  {step.nodes.map((node) => (
+                    <li key={node.node_name} className="flex justify-between gap-3">
+                      <span className="truncate font-mono" title={node.node_name}>
+                        {nodeLabel(node.node_name)}
+                      </span>
+                      <span className="shrink-0 text-slate-500">
+                        {formatRunDuration(node.duration_seconds)} · {node.status}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-xs text-slate-400">No model times recorded for this run.</p>
+              )}
+            </div>
+          )}
           {step.cmd && (
             <p className="mb-1 font-mono text-[11px] text-slate-500">$ {step.cmd}</p>
           )}
@@ -99,6 +128,23 @@ function StepRow({ job, step }: { job: DeploymentJob; step: DeploymentStep }) {
       )}
     </div>
   )
+}
+
+function formatRunDuration(seconds: number | null | undefined): string {
+  if (seconds == null || Number.isNaN(Number(seconds))) return '—'
+  const total = Math.max(0, Math.floor(Number(seconds)))
+  if (total < 60) return `${total}s`
+  const minutes = Math.floor(total / 60)
+  const remainder = total % 60
+  if (minutes < 60) return remainder ? `${minutes}m ${remainder}s` : `${minutes}m`
+  const hours = Math.floor(minutes / 60)
+  const remMinutes = minutes % 60
+  return remMinutes ? `${hours}h ${remMinutes}m` : `${hours}h`
+}
+
+function nodeLabel(nodeName: string): string {
+  const parts = nodeName.split('.')
+  return parts[parts.length - 1] || nodeName
 }
 
 function stepSummary(job: DeploymentJob): string {
@@ -166,7 +212,7 @@ function JobCard({
             </span>
             <span className="mt-0.5 block font-mono text-[11px] text-slate-400">
               {job.job_id} · started {when}
-              {ago ? ` (${ago})` : ''}
+              {ago ? ` (${ago})` : ''} · duration {formatRunDuration(job.duration_seconds)}
             </span>
           </span>
         </button>

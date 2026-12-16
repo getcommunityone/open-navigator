@@ -46,11 +46,28 @@ sliver of a neighbouring town doesn't clutter it, unless that would leave fewer 
 Contract addition (cloud worker 2, 2026-12-16): the response gains `available` (boolean, default `true`), the same
 pattern as the meeting-bill routes, so the client can tell "mart not built" from "ZIP not covered".
 
+## The UI (2026-12-16)
+
+`AddressLookup` (ZIP mode) calls `GET /api/lookup/zip/{zip}` through `fetchZipLookup` (`web_app/src/utils/zipLookup.ts`)
+after the geocoder lookup, which still supplies the state, county and coordinates.
+
+- `available: true` with `questions`: `ZipSplitQuestions` shows one question per split layer. A place split into a city
+  and the county's unincorporated part reads "Is your home inside Tuscaloosa city limits?" with the two choices; a
+  multi-city ZIP reads "Which city is your home in?" with one button per city. Each choice shows its real
+  `population_share` as a percent ("62% of ZIP 35401"; a share under 1% shows `<1%`, never 0%). When every question is
+  answered the place is saved: an "(unincorporated)" answer is county-only, a school district answer fills
+  `school_board`.
+- `available: true`, no questions, a resolved `place`: saved with no question.
+- `available: false`, a failed call, or no resolved place: the geocoder choices behave exactly as before. No share is
+  invented.
+- The ZIP is used for the request only; it isn't stored or logged with an identity.
+- Tests: `web_app/src/components/ZipSplitQuestions.test.tsx`.
+
 ## Not built yet
 
 - `zip_jurisdiction_overlap` (one row per `zcta` × `jurisdiction_id`; `layer`, `population_share numeric(5,4)`,
   `population integer`; PK (`zcta`, `jurisdiction_id`)) from Census 2020 block populations and the place, county and
   school district boundaries. Special districts count once their boundaries load (#2928).
-- `AddressLookup` asking the question, and the plain link "Special districts in &lt;County&gt; (N)" when no district
+- The plain link "Special districts in &lt;County&gt; (N)" when no district
   boundaries exist.
 - Privacy: the ZIP is used, never stored or logged with an identity.
