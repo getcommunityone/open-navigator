@@ -40,7 +40,7 @@ wait-time page. No figure on the site is labelled "live" or "real-time" unless a
 | Access | [data.cms.gov](https://data.cms.gov/) |
 | Verdict | **Use under published terms** — CMS data is public domain. This is the basis for #3136. No live wait time, only past medians. |
 
-**Follow-up:** [#3136](https://github.com/getcommunityone/open-navigator/issues/3136) (CMS ER visit time loader; the issue number was mistyped as #3130 here until 2026-12-16).
+**Follow-up:** [#3136](https://github.com/getcommunityone/open-navigator/issues/3136) (CMS ER visit time loader and card).
 
 #### The loader (#3136, first slice, 2026-12-16)
 
@@ -174,6 +174,6 @@ Per #3136 and the safety rule:
 
 ## Related issues
 
-- [#3136](https://github.com/getcommunityone/open-navigator/issues/3136) — CMS ER visit time per hospital loader
-- [#3136](https://github.com/getcommunityone/open-navigator/issues/3136) — typical ER visit time feature
+- [#3136](https://github.com/getcommunityone/open-navigator/issues/3136) — typical ER visit time per hospital: the CMS
+  loader, the mart and the Care Locations card (#3130, listed here before 2026-12-16, is an unrelated topics issue)
 - [#2623](https://github.com/getcommunityone/open-navigator/issues/2623) — hospitals and their departments

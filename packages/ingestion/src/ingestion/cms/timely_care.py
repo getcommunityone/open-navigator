@@ -176,6 +176,7 @@ def parse(
     fetched_at = fetched_at or datetime.now(UTC)
     rows: dict[tuple[str, str, date], TimelyCareRow] = {}
     skipped = 0
+    duplicates = 0
 
     def get(rec: dict[str, Any], col: str) -> str | None:
         if col not in cols:
@@ -196,7 +197,9 @@ def parse(
         state = (get(rec, "state_code") or "").upper() or None
         score = get(rec, "score_raw")
         row = TimelyCareRow(
-            facility_id=facility.zfill(6) if facility.isdigit() else facility,
+            facility_id=facility.zfill(
+                6
+            ),  # CCNs are 6 characters; a spreadsheet can drop leading zeros
             facility_name=get(rec, "facility_name"),
             address=get(rec, "address"),
             city=get(rec, "city"),
@@ -215,7 +218,10 @@ def parse(
             source_url=source_url,
             fetched_at=fetched_at,
         )
-        rows[(row.facility_id, row.measure_id, row.end_date)] = row
+        key = (row.facility_id, row.measure_id, row.end_date)
+        if key in rows:
+            duplicates += 1
+        rows[key] = row
     if skipped:
         logger.warning(
             "{:,} ER-time rows had no hospital id or period end and were left out",
