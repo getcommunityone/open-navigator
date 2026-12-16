@@ -145,10 +145,12 @@ Only 5 introductions matched an official, and none of them is next to a story qu
 - **Coverage.** Only topic passages and data-center passages whose recording has an introduction nearby can be named.
   Run the extractor over every transcript (no flag) to cover new story passages as they are added.
 
-## Incremental build and statement timeout (#3469)
+## Incremental build and statement timeout (#3469, #3900)
 
 `meeting_passage_speaker` is materialized as `incremental` (`unique_key: meeting_passage_speaker_id`, `incremental_strategy: merge`):
 
-- On an incremental run, only recordings whose `stg_bronze_meeting_speaker_intro.extracted_at`, `int_transcript_keyword_topic._scanned_at`, or `event_documents.created_at` is newer than `max(attributed_at) - interval '1 hour'` are recomputed. A post-hook deletes stale rows whose introduction, passage (or non-null excerpt), or school-board status changed.
-- Pass `--vars '{full_run: true}'` or `--full-refresh` to recompute every recording (104,822 rows on the local warehouse, 2026-12-15, in 44m 16s; down from >26h). Steady-state incremental runs finish in ~70 s. Use `--vars '{full_run: true}'` after roster (`person_government`) or `data_center_site` changes on already-ingested transcripts.
+- Change detection is clock-free (#3900): `int_meeting_passage_speaker_input` computes one MD5 `input_hash` per non-school-board recording (`video_id`) across all `meeting_speaker_intro` fields (including `speaker_display_name`, `speaker_kind`, `speaker_role`, `char_offset`, `confidence`, `pattern_id`), all `topic_transcript_link` and `data_center_meeting_mention` excerpts, the chosen `event_documents` transcript metadata, `speaker_attribution_rules`, and `speaker_attribution_version`.
+- On an incremental run, only recordings whose `input_hash` differs from `meeting_passage_speaker_scan` (or is absent from it) are recomputed. This catches speaker suppressions (#1281), roster updates, new or edited data-center excerpts, and late upstream builds without relying on timestamps.
+- The post-hook `meeting_passage_speaker_sync()` deletes any stale row (`attributed_at < run_started_at`) from every recomputed recording — including recordings that now produce zero qualifying passages — plus any recording that left `int_meeting_passage_speaker_input` (school-board recordings or removed intros), and updates `meeting_passage_speaker_scan`.
+- Pass `--vars '{full_run: true}'` or `--full-refresh` to recompute every recording (104,822 rows on the local warehouse, 2026-12-15, in 44m 16s; down from >26h).
 - `dbt_project/dbt_project.yml` sets a 60-minute default `statement_timeout` via `build_time_limit()` (#3697), raised to `2h` for `meeting_passage_speaker` full rebuilds via `pre_hook`. Override for one known-long run with `--vars '{build_time_limit: "3h"}'`.
