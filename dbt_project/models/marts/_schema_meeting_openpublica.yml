@@ -35,11 +35,11 @@ models:
         description: "Matched jurisdictions.jurisdiction_id; null when unmatched."
         data_type: text
       - name: match_method
-        description: "exact_name or suffix_stripped; null when unmatched."
+        description: "override, exact_name, or suffix_stripped; null when unmatched (#2198)."
         data_type: text
         tests:
           - accepted_values:
-              values: ['exact_name', 'suffix_stripped']
+              values: ['override', 'exact_name', 'suffix_stripped']
       - name: state_code
         description: "2-letter state code."
         data_type: text

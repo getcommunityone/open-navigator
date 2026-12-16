@@ -32,11 +32,13 @@ of them. Their recordings come mostly from Granicus and CivicClerk archives, whe
 **Keys.** `meeting_openpublica` has primary key `meeting_id` and a foreign key `jurisdiction_id` → `jurisdictions`,
 which is null when a government has no match. The crosswalk has primary key `government_id`.
 
-**Matching.** Within the same state, the place part of Open Publica's "Place, State" name must equal our jurisdiction
-name. Case, periods and spacing are ignored. If that fails, a trailing city/town/village/borough/township word is
-dropped from both names and they are compared again. Ties go to the type the name implies (a name ending "County" or
-"Parish" matches a county; any other name matches a city, then a town), and then to the larger population. School
-districts are never matched.
+**Matching.** Reviewed overrides in seed `openpublica_government_override` apply first (`match_method = 'override'`,
+#2198 — consolidated city-counties, municipalities with a "municipality" suffix, and San Buenaventura / Ventura,
+bringing crosswalk coverage to 757 / 757 governments). Otherwise, within the same state, the place part of Open Publica's
+"Place, State" name must equal our jurisdiction name. Case, periods and spacing are ignored. If that fails, a trailing
+city/town/village/borough/township word is dropped from both names and they are compared again. Ties go to the type the
+name implies (a name ending "County" or "Parish" matches a county; any other name matches a city, then a town), and then
+to the larger population. School districts are never matched.
 
 **Places and meetings we already record.** Open Publica meetings are shown for every matched place, including places
 we record ourselves (owner decision, 2026-12-06), because their transcript and summary add to our analysis. When the
