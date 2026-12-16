@@ -381,11 +381,6 @@ def test_scope_flag_accepts_all_meetings_and_picks_its_bitrate():
     assert 16 <= args.opus_bitrate <= 24
 
 
-def test_data_centers_keeps_64_kbps_and_an_explicit_bitrate_wins():
-    assert dma.parse_args(["--data-centers-2026"]).opus_bitrate == 64
-    assert dma.parse_args(["--scope", "all-meetings", "--opus-bitrate", "16"]).opus_bitrate == 16
-
-
 def test_transcode_is_mono_at_the_scope_bitrate(tmp_path: Path, monkeypatch):
     src = tmp_path / "a.opus"
     src.write_bytes(b"x")
@@ -401,3 +396,12 @@ def test_transcode_is_mono_at_the_scope_bitrate(tmp_path: Path, monkeypatch):
     argv = calls[0]
     assert argv[argv.index("-ac") + 1] == "1"
     assert argv[argv.index("-b:a") + 1] == "24k"
+
+
+def test_default_bitrate_is_24_kbps_mono_on_every_scope():
+    """#3898: 64 kbps made files about three times the 16-24 kbps plan (#2970)."""
+    assert dma.DEFAULT_OPUS_KBPS == 24
+    assert dma.parse_args(["--data-centers-2026"]).opus_bitrate == 24
+    for scope in dma.SCOPES:
+        assert dma.parse_args(["--scope", scope]).opus_bitrate == 24
+    assert dma.parse_args(["--data-centers-2026", "--opus-bitrate", "16"]).opus_bitrate == 16

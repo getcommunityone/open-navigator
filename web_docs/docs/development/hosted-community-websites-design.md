@@ -45,7 +45,8 @@ A place gets a hosted site when **all three** hold, read from `public.jurisdicti
 The same rule in SQL:
 
 ```sql
-WHERE website_url IS NULL
+WHERE nullif(btrim(website_url), '') IS NULL          -- a blank website is no website
+  AND governing_basis IS DISTINCT FROM 'consolidated_city'
   AND (
         jurisdiction_category IN ('municipality', 'county')
      OR (jurisdiction_category = 'township' AND is_government)
@@ -60,6 +61,9 @@ WHERE website_url IS NULL
   others, so a special district added to the table later is still left out.
 - **School districts** (`jurisdiction_category = 'school_district'`), independent or dependent: single-purpose bodies.
 - **States** (`jurisdiction_category = 'state'`): not a local place, and every state has a website.
+- **The county row of a merged city-county** (Davidson County, Jefferson County KY): its `governing_basis` is
+  `consolidated_city` and it points at the city record, which is the government people search for and holds its
+  website (#2777). Added 2026-12-16 after review of the first slice.
 
 **Community or government.** An eligible place with `is_government = false` (a census-designated place) is a
 **community**: its banner links its `governing_jurisdiction_id` (the town, township or county that governs it,
@@ -69,10 +73,29 @@ links nothing. An eligible place with `is_government = true` is a **government**
 **Known limit.** `public.jurisdictions` doesn't carry the Census FUNCSTAT or LSAD, so the rule can't tell an inactive
 or fictitious Census place (FUNCSTAT I or F, a handful nationally) from a census-designated place: both read as
 `municipality` with `is_government = false`. A follow-up issue exposes those columns in the mart; until then such a
-place gets a community page, with the not-official banner like any other.
+place gets a community page, with the not-official banner like any other ([#3911](https://github.com/getcommunityone/open-navigator/issues/3911)).
 
 The API applies this rule in one place (`api/routes/community_sites.py`); the page and any candidate list read it from
 there.
+
+## First slice (built 2026-12-16)
+
+No dbt change; it reads existing `public` tables.
+
+- **`GET /api/community-sites/{id}`** (`id` is the `jurisdiction_id` or the Census geoid). Answers `place`, `kind`
+  (`community` or `government`), `eligible` and `ineligible_reason` (`not_a_census_place`, `statistical_subdivision`,
+  `consolidated_city`, `has_website`), `governing` (the body the banner links), `bodies` (the governing body's bodies
+  and current members, from `governing_body` and `body_membership`), `recent_meetings` (its last five, from
+  `meeting_body`, each with the body's name) and `sources` (tables, and when `jurisdictions` was published). An unknown
+  place is a 404. An ineligible place answers with the reason and no sections.
+- **`GET /api/community-sites?state_code=&limit=&offset=`**: eligible places by name, with `total`.
+- **Page `/community/:jurisdictionId`** (`web_app/src/pages/CommunitySite.tsx`): the not-official banner first,
+  naming and linking the governing body (its official website when we hold one, else its page on our site); then
+  "Who represents you", "Recent meetings" and the sources, each with an empty state ("No official on record. Contact
+  [body].", "No meetings on record yet."). The title reads "[place] — a CommunityOne page", never "official".
+
+Coming up, decisions, the weekly edition link, and state bills and ballot measures are not on the page yet: they join
+it as their own issues under this design.
 
 ## The question
 
@@ -206,9 +229,12 @@ Filed after the owner's go and linked on #2754:
 
 1. The first page: API route and web page from existing `public` tables, the not-official banner and empty states
    (the first slice, no dbt change).
-2. Expose the Census FUNCSTAT and LSAD in `public.jurisdictions`, so the rule can drop inactive and fictitious places.
-3. Government claim, the "From [government]" links, and edits through the correction flow.
+2. Expose the Census FUNCSTAT and LSAD in `public.jurisdictions`, so the rule can drop inactive and fictitious places
+   ([#3911](https://github.com/getcommunityone/open-navigator/issues/3911)).
+3. Government claim, the "From [government]" links, and edits through the correction flow
+   ([#3912](https://github.com/getcommunityone/open-navigator/issues/3912)).
 4. Hosting and addresses: a subdomain per place or not, sitemap and social preview, and the `.gov` help page with the
-   owner's outreach draft.
-5. Re-measure the candidates after #2577, by kind and state, and pick a pilot state; the donation link from the existing
-   channel, with the rule that it changes nothing shown.
+   owner's outreach draft ([#3913](https://github.com/getcommunityone/open-navigator/issues/3913)).
+5. Re-measure the candidates after #2577, by kind and state, and pick a pilot state
+   ([#3914](https://github.com/getcommunityone/open-navigator/issues/3914)). The donation link from the existing channel
+   waits for that pilot.
