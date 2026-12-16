@@ -5,7 +5,7 @@ title: "feat(short-term-rentals): visitors can ask a city for a number it hasn't
 author: jcbowyer
 reviewed_at: 2026-12-16
 reviewer: github-actions
-head_sha: b27bfcfbfe9533b932f70ae8ff9305b2b1b36290
+head_sha: 88e5744ba12f848302c3bf60e8e15c5a3fb6b952
 verdict: approve
 ---
 
@@ -39,8 +39,10 @@ Automated review (#648) for PR #4073 on `feat/4059-ask-the-city`. Heuristic rubr
 - `dbt_project/seeds/place_license_count.csv`
 - `dbt_project/seeds/topic_office_contact.csv`
 - `packages/hosting/scripts/neon/migrations/119_revoke_public_reader_runtime_tables.sql`
+- `packages/hosting/scripts/neon/migrations/125_city_questions.sql`
 - `packages/hosting/src/hosting/neon/sync_public_to_neon.py`
 - `pull_requests/pr-4051-review.md`
+- `pull_requests/pr-4073-review.md`
 - `tests/test_api_city_questions_4059.py`
 - `tests/test_api_rental_rule_areas.py`
 - `web_app/src/api/cityQuestions.ts`
@@ -59,7 +61,7 @@ Automated review (#648) for PR #4073 on `feat/4059-ask-the-city`. Heuristic rubr
 
 ## CI Status
 
-See the PR checks on `b27bfcfbfe95`.
+See the PR checks on `88e5744ba12f`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
