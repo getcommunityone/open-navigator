@@ -118,10 +118,14 @@ shape.
 |---|---|---|
 | Historic districts | Every home needs a special exception | 25-101.c.4.iv(b)(1) |
 | Tourist Overlay (downtown and campus) | Any home, up to 45 days a year; more needs a special exception | 25-101.c.4.iv(b)(2) |
-| Rest of the city | Apartments and condos up to 45 days a year; other homes need a special exception | 25-101.c.4.iv(b)(3) |
-| Anywhere in the city | Accessory dwelling units can't be short-term rentals | 25-107.a |
+| Rest of the city | Homes in buildings of five or more units, student housing excluded, up to 45 days a year; every other home needs a special exception | 25-101.c.4.iv(b)(3) |
+| Anywhere in the city | An accessory dwelling unit can't be a short-term rental, nor can the main house when its owner lives in the unit | 25-107.a |
 
-**Limits.** The rule text is the adopted ordinance PDF on the city's site. Municode, which holds the current codified
+The ordinance's word is "multifamily dwelling", which it defines as five or more units and not student-oriented housing. A
+unit in one also needs the condo association's or property manager's authorization ((c)(2)).
+
+**Limits.** The ordinance leaves "historic district" to City Code Sec. 20-15.26(f), which we haven't read. The map draws
+the city's named historic districts and its Historic Overlay zoning, which agree on about 94% of their land. The rule text is the adopted ordinance PDF on the city's site. Municode, which holds the current codified
 version, answered our request with a block page, so it was not read, and a later amendment could be missing. A city staff
 report from September 2025 still quotes the same section. The map's ⓘ says this. Land outside the city limits isn't shaded,
 because the section covers only the city.

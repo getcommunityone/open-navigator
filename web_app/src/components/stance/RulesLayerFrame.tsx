@@ -22,13 +22,21 @@ export function ruleKey(places: readonly RulePlace[]): LegendItem[] {
 
 const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1)
 
-/** What the law says, as the finding: the place's strictest area (its first), when its areas have different rules. */
+/** The rule roles that can be ranked, strictest first; `unknown` can't be. */
+const STRICTEST_FIRST = ['strict', 'limited', 'partial', 'permit', 'open']
+
+/** What the law says, as the finding: the one strictest area, when a single kind of area is stricter than all the others. */
 export function rulesTitle(places: readonly RulePlace[]): string {
   const p = places.length === 1 ? places[0] : null
   if (!p) return 'Where short-term rentals are allowed'
-  const drawn = p.areas.filter((a) => a.geometry)
-  const differ = new Set(drawn.map((a) => a.rule_type)).size > 1
-  return differ ? `In ${p.jurisdiction_name}, short-term rental rules are strictest in the ${lowerFirst(drawn[0].area_label)}` : `Where short-term rentals are allowed in ${p.jurisdiction_name}`
+  const kinds = [...new Map(p.areas.filter((a) => a.geometry).map((a) => [a.area_kind, a])).values()]
+  const rank = (a: RuleArea) => STRICTEST_FIRST.indexOf(a.palette_key)
+  const known = kinds.every((a) => rank(a) >= 0)
+  const top = Math.min(...kinds.map(rank))
+  const strictest = kinds.filter((a) => rank(a) === top)
+  return known && kinds.length > 1 && strictest.length === 1
+    ? `In ${p.jurisdiction_name}, short-term rental rules are strictest in the ${lowerFirst(strictest[0].area_label)}`
+    : `Where short-term rentals are allowed in ${p.jurisdiction_name}`
 }
 
 /** The proof behind the ⓘ: the version of the law read, when, and what the map leaves out. */
@@ -47,7 +55,7 @@ export function rulesBasis(p: RulePlace): string {
  * areas where a place's own ordinance sets different rules. Offered only in a state where a place's law has been read.
  */
 export default function RulesLayerFrame({ places, scopeLabel, controls }: { places: readonly RulePlace[]; scopeLabel: string; controls: ReactNode }) {
-  const everywhere = places.flatMap((p) => p.areas.filter((a) => !a.geometry).map((a) => ({ a, place: p.jurisdiction_name })))
+  const everywhere = places.flatMap((p) => p.areas.filter((a) => a.area_kind === 'everywhere').map((a) => ({ a, place: p.jurisdiction_name })))
   return (
     <figure className="stance-map stance-map--rules" data-layer="rules">
       <ChartFrame
@@ -69,7 +77,7 @@ export default function RulesLayerFrame({ places, scopeLabel, controls }: { plac
       >
         {everywhere.map(({ a, place }) => (
           <p key={a.place_law_area_id} className="stance-note" data-rule-everywhere="">
-            <strong>{a.rule_type === 'banned' ? 'Not allowed anywhere' : 'Everywhere'} in {place}:</strong> {a.rule_text} <a href={a.law_url} className="underline">{a.section_cite}</a>
+            <strong>Everywhere in {place}:</strong> {a.rule_text} <a href={a.law_url} className="underline">{a.section_cite}</a>
           </p>
         ))}
         <Suspense fallback={<div style={{ height: 'min(70vh, 560px)' }} role="status">Loading the rules map…</div>}>

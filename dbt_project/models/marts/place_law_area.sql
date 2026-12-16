@@ -47,8 +47,8 @@ area as (
     from b where boundary_kind = 'historic_district'
     union all
     -- Land the zoning map puts in the historic overlay but no named district covers: the same rule, with no name.
-    select h.jurisdiction_id, 'historic_district', 'overlay', null, ST_Difference(h.geom, n.geom)
-    from historic as h join named_historic as n using (jurisdiction_id)
+    select h.jurisdiction_id, 'historic_district', 'overlay', null, coalesce(ST_Difference(h.geom, n.geom), h.geom)
+    from historic as h left join named_historic as n using (jurisdiction_id)
     union all
     select o.jurisdiction_id, 'tourist_overlay', 'all', null,
            ST_Intersection(
@@ -107,3 +107,5 @@ join {{ ref('law_rule_type') }} as t on t.topic_slug = r.topic_slug and t.rule_t
 left join shaped as s
     on s.jurisdiction_id = r.jurisdiction_id and s.area_kind = r.area_kind and not ST_IsEmpty(s.geom)
 left join source_map as m on m.jurisdiction_id = r.jurisdiction_id
+-- An area whose boundary is missing is left out: with no shape it would read as a rule for the whole place.
+where s.geom is not null or r.area_kind = 'everywhere'

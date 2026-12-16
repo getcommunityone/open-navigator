@@ -53,6 +53,13 @@ describe('rental rules layer (#3102)', () => {
   it('the title claims a strictest area only when the areas differ', () => {
     expect(rulesTitle([full])).toBe('In Testville, short-term rental rules are strictest in the historic districts')
     expect(rulesTitle([place([area({})])])).toBe('Where short-term rentals are allowed in Testville')
+    const tie = [area({}), area({ area_kind: 'tourist_overlay', area_label: 'Downtown', rule_type: 'capped', palette_key: 'limited' })]
+    expect(rulesTitle([place(tie)])).toBe('Where short-term rentals are allowed in Testville')
+  })
+
+  it('an area with no shape is never shown as a rule for the whole place', () => {
+    const html = renderToStaticMarkup(<RulesLayerFrame places={[place([area({}), area({ place_law_area_id: 'z', area_kind: 'rest_of_city', rule_text: 'Lost its shape.', geometry: null })])]} scopeLabel="Alabama" controls={null} />)
+    expect(html).not.toContain('Lost its shape.')
   })
 
   it('says which version was read and that later changes may be missing', () => {
@@ -64,7 +71,7 @@ describe('rental rules layer (#3102)', () => {
 
   it('the frame names what is banned everywhere and links its sources', () => {
     const html = renderToStaticMarkup(<RulesLayerFrame places={[full]} scopeLabel="Alabama" controls={null} />)
-    expect(html).toContain('Not allowed anywhere in Testville')
+    expect(html).toContain('Everywhere in Testville')
     expect(html).toContain('No garage apartments.')
     expect(html).toContain('https://example.org/code.pdf')
     expect(html).toContain('https://example.org/map')
