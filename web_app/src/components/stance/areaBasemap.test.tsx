@@ -20,6 +20,7 @@ describe('shaded shapes until street level (#4023)', () => {
     const shapes = [{ id: '01' }, { id: '13' }, { id: '01001' }, { id: 1003 }, { id: '13001' }, {}]
     expect(stateShapes(shapes, 'AL')).toEqual([{ id: '01' }, { id: '01001' }, { id: 1003 }])
     expect(stateShapes(shapes, 'GA')).toEqual([{ id: '13' }, { id: '13001' }])
+    expect(stateShapes(shapes, 'GU')).toEqual([]) // no shapes: the map falls back to the road map
   })
 
   it('the key names the fill the map draws: states nationally, counties in a state', () => {

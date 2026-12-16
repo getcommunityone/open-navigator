@@ -53,7 +53,7 @@ function ServerClusters({ stateCode, bounds, onData }: { stateCode: string | nul
   const [view, setView] = useState(() => viewOf(map))
   useMapEvents({ moveend: () => setView(viewOf(map)) })
   // #3492: the state's opening zoom; at it or wider the map shows the county bubbles.
-  const stateZoom = useMemo(() => (stateCode ? Math.floor(map.getBoundsZoom(bounds)) : null), [map, stateCode, bounds])
+  const stateZoom = useMemo(() => (stateCode ? Math.min(STREET_MAP_ZOOM - 1, Math.floor(map.getBoundsZoom(bounds))) : null), [map, stateCode, bounds])
   const counties = useQuery({
     queryKey: ['alpr-cameras', 'counties', stateCode],
     queryFn: () => fetchAlprCameraCounties(stateCode!),
