@@ -39,6 +39,13 @@ Verdict: approve-with-nits.
 None.
 ### 🟡 Should fix (Important, non-blocking)
 - Order matters on the owner's machine: a dbt rebuild of `stg_meeting_pass2_turn` before `load_pass2` has run once would fail on the missing bronze column. The PR body and the doc say to run the loader first.
+### Found and fixed before the first load (16 Dec 2026)
+- The loader looked for `<stem>.speakers.json` beside the file Pass 2 read, which is the `-snapped.txt` copy, so it found
+  none of the 252 saved maps and every label would have been null. It now works the labels out from the text (equal to
+  all 252 saved maps). 622 read transcripts: 15,588 slice labels, 162 joined to an earlier one; the 20 joined groups
+  checked by eye all had the same name in both slices.
+- All 1,311 sides name their turn's own speaker, so no count mixes the two kinds of label.
+
 ### 🔵 Nits / suggestions (Minor)
 - The reason marts still count by slice label (listed as remaining on the issue).
 
@@ -52,7 +59,7 @@ None.
 | dbt change → held for owner rebuild | ✅ |
 
 ## Test Coverage
-`packages/llm/tests/test_load_pass2_meeting_label_3396.py`: 4 passed. `dbt parse` clean; `dbt compile` of the five changed models clean on an empty local Postgres.
+`packages/llm/tests/test_load_pass2_meeting_label_3396.py`: 3 passed. `dbt parse` clean; `dbt compile` of the five changed models clean on an empty local Postgres.
 
 ## Verdict
 approve-with-nits

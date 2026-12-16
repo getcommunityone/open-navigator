@@ -320,16 +320,18 @@ slice at once, so its prompts carry no list. The prompt's version is `transcribe
 each run's result JSON records it as `transcribe_prompt_version`. A slice whose reply is already saved is reused as it
 was read.
 
-**Into the tables (2026-12-16).** `python -m llm.claude.load_pass2` reads each transcript's `.speakers.json` and
-loads the meeting label of every turn into `bronze.bronze_meeting_pass2_turn.speaker_meeting_label` (the loader adds the
-column to an existing table; null when the transcript has no map). dbt carries it through `stg_meeting_pass2_turn` to:
+**Into the tables (2026-12-16).** `python -m llm.claude.load_pass2` works out each transcript's speaker map
+from its text (the same `speaker_stitch` code, no AI call) and loads the meeting label of every turn into
+`bronze.bronze_meeting_pass2_turn.speaker_meeting_label` (the loader adds the column to an existing table). It doesn't
+read the `.speakers.json` file: Pass 2 reads the caption-timed `-snapped.txt` copy, the file sits beside the original,
+and older transcripts have none. On 2026-12-16 the two agreed on all 252 saved maps. dbt carries it through `stg_meeting_pass2_turn` to:
 
 - `meeting_reading_turn.speaker_meeting_label`, next to the slice-local `speaker_label`, which stays for audit;
 - `meeting_reading_side.speaker_meeting_label`, taken from the side's turn only when the side names the same slice
   speaker as the turn;
 - the speaker counts in `topic_place_reading` (`speakers_public_for` and the rest) and `topic_question_contest`
   (`public_for`, `public_against`), which count `coalesce(speaker_meeting_label, speaker_label)`: one person who spoke
-  in two slices counts once, and a meeting without a map counts as before.
+  in two slices counts once, and a turn without a label counts as before.
 
 Order on the owner's machine: run `load_pass2` once (it adds the column), then rebuild these models. No voice data is
 read or stored at any step.

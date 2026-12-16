@@ -131,25 +131,15 @@ def report_row(path: Path, report: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def meeting_labels(transcript_file: Path) -> dict[str, str]:
-    """Slice label → meeting-wide label from the transcript's ``<stem>.speakers.json`` (#3396), or {} without one.
+def meeting_labels(transcript_text: str) -> dict[str, str]:
+    """Slice label → meeting-wide label for one transcript (#3396), by names heard and roles, never voice.
 
-    The map is the text-cue stitch's (``llm.gemini.speaker_stitch``): names heard and roles, never voice. An
-    unreadable or unexpected file counts as no map, so the turns still load with ``speaker_meeting_label`` null.
+    Worked out from the transcript's own text, not read from ``<stem>.speakers.json``: Pass 2 reads the caption-timed
+    copy (``<stem>-snapped.txt``) while that file sits beside the original, and older transcripts have none.
     """
-    from llm.gemini.speaker_stitch import sidecar_path
+    from llm.gemini.speaker_stitch import stitch_lines
 
-    path = sidecar_path(transcript_file)
-    if not path.is_file():
-        return {}
-    try:
-        labels = json.loads(path.read_text(encoding="utf-8")).get("labels")
-    except (OSError, ValueError, AttributeError) as exc:
-        logger.warning("{}: speaker map unreadable ({}); loading without meeting labels", path.name, exc)
-        return {}
-    if not isinstance(labels, dict):
-        return {}
-    return {str(k): str(v) for k, v in labels.items() if str(k).strip() and str(v).strip()}
+    return stitch_lines(transcript_text.splitlines())
 
 
 def turn_rows(video_id: str, transcript_file: Path) -> list[dict[str, Any]]:
@@ -157,8 +147,9 @@ def turn_rows(video_id: str, transcript_file: Path) -> list[dict[str, Any]]:
     from llm.claude.meeting_pass2 import number_turns
     from llm.gemini.audio_extract import parse_turns
 
-    turns = number_turns(parse_turns(transcript_file.read_text(encoding="utf-8")))
-    labels = meeting_labels(transcript_file)
+    text = transcript_file.read_text(encoding="utf-8")
+    turns = number_turns(parse_turns(text))
+    labels = meeting_labels(text)
     return [
         {
             "video_id": video_id,

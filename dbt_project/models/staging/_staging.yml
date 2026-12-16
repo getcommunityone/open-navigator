@@ -2763,7 +2763,7 @@ sources:
           - name: speaker_meeting_label
             description: >
               Meeting-wide speaker label (S1, S2 ...) from the transcript's text-cue speaker map
-              (<stem>.speakers.json, llm.gemini.speaker_stitch, #3396); null without a map. Names and roles only, never voice.
+              (llm.gemini.speaker_stitch, #3396), worked out when the turns are loaded; null on turns loaded before that. Names and roles only, never voice.
           - name: loaded_at
       - name: bronze_meeting_side_reason
         description: >
