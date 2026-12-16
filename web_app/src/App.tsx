@@ -57,6 +57,7 @@ import MeetingChat from './pages/MeetingChat'
 import JurisdictionsSearch from './pages/JurisdictionsSearch'
 import PolicyMap from './pages/PolicyMap'
 import DecisionsMapPage from './pages/DecisionsMapPage'
+import WhoGovernsPage from './pages/WhoGovernsPage'
 import DecisionStancePage from './pages/DecisionStancePage'
 import CensusDrilldownMapPage from './pages/CensusDrilldownMapPage'
 import DataExplorerLayout from './components/DataExplorerLayout'
@@ -262,6 +263,8 @@ function App() {
         <Route path="heatmap" element={<Heatmap />} />
         <Route path="policy-map" element={<PolicyMap />} />
         <Route path="decisions-map" element={<DecisionsMapPage />} />
+        {/* Does the city, the town or the county govern an address (#244)? */}
+        <Route path="who-governs" element={<WhoGovernsPage />} />
         {/* Public comment by decision as diverging bars, net support first (#854). */}
         <Route path="decision-stance" element={<DecisionStancePage />} />
         <Route path="policy-questions" element={<PolicyQuestionsPage />} />
