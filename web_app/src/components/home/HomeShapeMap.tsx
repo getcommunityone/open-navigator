@@ -38,6 +38,7 @@ import HealthLayerFrame from '../stance/HealthLayerFrame'
 import SurveyMap from '../stance/SurveyMap'
 import SiteMarks, { StateSiteBubbles } from '../stance/SiteMarks'
 import SiteCard, { useSiteCard, useTopicPlaceSites } from '../stance/SiteCard'
+import { isHelpSite } from '../../lib/helpSitePopup'
 import QuoteCard from '../stance/QuoteCard'
 import { MAP_CARD_EXCERPT_CHARS, resolveVideoId, startFromUrl } from '../stance/quoteCardUtils'
 import { useMapCardSlot } from '../stance/MapCardSlot'
@@ -1092,7 +1093,9 @@ export default function HomeShapeMap(p: Props) {
             {nationalPlain && <StateSiteBubbles bubbles={siteBubbles} unit={12} nameOf={stateName} onEnter={touch ? undefined : (c) => enter({ kind: 'state', id: c })} onPick={(c) => pick('state', c)} />}
             {/* #2454: on a drilled state the marks are sized in screen pixels (about 7 px), as on the story map. */}
             {!nationalPlain && siteMarks.length > 0 && <SiteMarks onPick={(sites) => {
-                  siteCard.pick(sites)
+                  // A job center or shelter shows its details at its pin on the street map, not in the column's card.
+                  if (mapState && sites.length > 0 && sites.every(isHelpSite)) siteCard.close()
+                  else siteCard.pick(sites)
                   setStreetPick(0) // #2831: a state-map click drills to the street; the popup waits for a pin there
                   // #2563: on a drilled state a site opens the street drill on its building; elsewhere the camera comes in.
                   if (mapState && sites.length > 0) {
