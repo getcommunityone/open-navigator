@@ -41,6 +41,8 @@ from urllib.parse import urldefrag, urljoin, urlsplit
 
 from loguru import logger
 
+from ingestion.ballot_locations.pdf import is_pdf, pdf_text
+
 MAX_PAGES = 25
 MAX_DEPTH = 3
 MIN_DELAY_SECONDS = 2.0
@@ -65,12 +67,14 @@ KEYWORDS: dict[str, float] = {
     "election": 1,
     "voter": 0.5,
 }
-#: Links never followed: files the HTML finder can't read (PDFs included; a PDF list is a later slice) and pages
-#: that can't list measures.
+#: Links never followed: files the finder can't read and pages that can't list measures. PDFs are read (``pdf.py``),
+#: up to ``MAX_PDFS`` a run, and are leaves: their links aren't followed.
 _SKIP_EXT = re.compile(
-    r"\.(?:pdf|jpg|jpeg|png|gif|svg|zip|mp4|mp3|docx?|xlsx?|pptx?|css|js|ico)$",
+    r"\.(?:jpg|jpeg|png|gif|svg|zip|mp4|mp3|docx?|xlsx?|pptx?|css|js|ico)$",
     re.IGNORECASE,
 )
+_PDF_EXT = re.compile(r"\.pdf$", re.IGNORECASE)
+MAX_PDFS = 5
 _SKIP_PATH = re.compile(
     r"(?:login|signin|sign-in|account|cart|search\?|calendar/|/print/)", re.IGNORECASE
 )
@@ -94,6 +98,15 @@ class Page:
     url: str
     status: int
     html: str = ""
+    #: Text already extracted (a PDF); a page with ``text`` and no ``html`` has no links.
+    text: str = ""
+
+
+def page_content(page: Page, url: str = "") -> tuple[list[Link], str]:
+    """A fetched page's links and visible text: parsed from its HTML, or a PDF's extracted text with no links."""
+    if page.html:
+        return parse_page(page.url or url, page.html)
+    return [], page.text
 
 
 @dataclass(frozen=True)
@@ -228,6 +241,7 @@ def find_candidates(
     max_pages: int = MAX_PAGES,
     max_depth: int = MAX_DEPTH,
     max_candidates: int = MAX_CANDIDATES,
+    max_pdfs: int = MAX_PDFS,
 ) -> list[Candidate]:
     """Best-first crawl from the seeds, on the seed hosts only. Returns the top pages by score, ranked from 1.
 
@@ -246,6 +260,7 @@ def find_candidates(
     blocked: set[str] = set()
     scored: list[tuple[float, float, float, int, str]] = []
     fetched = 0
+    pdfs_queued = 0
     while queue and fetched < max_pages:
         _neg, _o, depth, url, lscore = heapq.heappop(queue)
         host = base_domain(urlsplit(url).hostname or "")
@@ -261,10 +276,10 @@ def find_candidates(
             blocked.add(host)
             continue
         fetched += 1
-        if page.status != 200 or not page.html or not allowed(page.url or url, bases):
+        if page.status != 200 or not (page.html or page.text) or not allowed(page.url or url, bases):
             logger.debug("{}: status {}", url, page.status)
             continue
-        links, text = parse_page(page.url or url, page.html)
+        links, text = page_content(page, url)
         pscore = page_score(text)
         scored.append(
             (pscore + lscore, pscore, lscore, depth, normalize(page.url or url))
@@ -280,6 +295,10 @@ def find_candidates(
             s = link_score(link)
             if s <= 0:
                 continue
+            if _PDF_EXT.search(path):
+                if pdfs_queued >= max_pdfs:
+                    continue
+                pdfs_queued += 1
             seen.add(link.url)
             heapq.heappush(queue, (-s, order, depth + 1, link.url, s))
             order += 1
@@ -391,6 +410,8 @@ class PoliteFetcher:
                 url = normalize(urljoin(url, r.headers["location"]))
                 continue
             ctype = r.headers.get("content-type", "")
+            if r.status_code == 200 and is_pdf(ctype, url, r.content[:5]):
+                return Page(url, r.status_code, "", pdf_text(r.content))
             html = r.text if "html" in ctype or not ctype else ""
             return Page(url, r.status_code, html)
         logger.info("too many redirects: {}", url)
