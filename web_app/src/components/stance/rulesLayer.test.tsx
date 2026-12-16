@@ -77,6 +77,29 @@ describe('rental rules layer (#3102)', () => {
     expect(html).toContain('https://example.org/map')
   })
 
+  it('a cap shows on its area, and a missing count is said, never filled from the whole place (#4050)', () => {
+    const capped = area({ area_kind: 'tourist_overlay', area_label: 'Downtown', area_name: null, palette_key: 'permit', rule_label: 'Allowed', license_cap: 150, license_cap_scope: 'homes in larger buildings' })
+    const town: RulePlace = { ...place([capped]), license_count: 429, license_count_what: 'active rentals', license_count_on: '2026-11-17', license_count_url: 'https://example.org/meeting' }
+    expect(ruleKey([town])[0].label).toBe('Downtown: allowed, 150-license cap')
+    const popup = ruleAreaPopupHtml(capped)
+    expect(popup).toContain('License cap: 150')
+    expect(popup).toContain('We haven’t found a published count')
+    expect(popup).not.toContain('In use now')
+    const html = renderToStaticMarkup(<RulesLayerFrame places={[town]} scopeLabel="Alabama" controls={null} />)
+    expect(html).toContain('429 active rentals')
+    expect(html).toContain('Nov 17, 2026')
+    expect(html).toContain('https://example.org/meeting')
+    expect(html).toContain('That isn’t a count against a license cap')
+    const counted = { ...capped, license_count: 1120, license_count_on: '2026-12-01', license_count_url: 'https://example.org/count' }
+    expect(ruleAreaPopupHtml(counted)).toContain('1,120 (Dec 1, 2026)')
+    expect(renderToStaticMarkup(<RulesLayerFrame places={[{ ...town, areas: [counted] }]} scopeLabel="Alabama" controls={null} />)).not.toContain('against a license cap')
+  })
+
+  it('no cap and no count add nothing', () => {
+    expect(ruleAreaPopupHtml(area({}))).not.toContain('cap')
+    expect(renderToStaticMarkup(<RulesLayerFrame places={[full]} scopeLabel="Alabama" controls={null} />)).not.toContain('data-license-count')
+  })
+
   it('the popup names the area and its section, escaped', () => {
     const h = ruleAreaPopupHtml(area({ area_name: 'A <b>', limit_text: 'At most 5.' }))
     expect(h).toContain('A &lt;b&gt; historic district')

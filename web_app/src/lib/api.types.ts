@@ -17486,6 +17486,16 @@ export interface components {
             law_effective_on: string;
             /** Law Url */
             law_url: string;
+            /** License Cap */
+            license_cap?: number | null;
+            /** License Cap Scope */
+            license_cap_scope?: string | null;
+            /** License Count */
+            license_count?: number | null;
+            /** License Count On */
+            license_count_on?: string | null;
+            /** License Count Url */
+            license_count_url?: string | null;
             /** Limit Text */
             limit_text?: string | null;
             /** Palette Key */
@@ -17526,6 +17536,14 @@ export interface components {
             jurisdiction_id: string;
             /** Jurisdiction Name */
             jurisdiction_name: string;
+            /** License Count */
+            license_count?: number | null;
+            /** License Count On */
+            license_count_on?: string | null;
+            /** License Count Url */
+            license_count_url?: string | null;
+            /** License Count What */
+            license_count_what?: string | null;
             /** State Code */
             state_code: string;
         };
