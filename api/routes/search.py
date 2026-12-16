@@ -988,8 +988,8 @@ async def count_events(
        exact-name city scope (jurisdiction_name OR city), and the same
        body/jurisdiction/summary/city ILIKE (+ child-decision FTS) for a query.
     2. UNANALYZED — DISTINCT video_id from public.event_documents where
-       event_id IS NULL, same state/city scope, query = event_title ILIKE OR
-       to_tsvector('english', content) @@ plainto_tsquery, EXCLUDING video_ids
+       event_id IS NULL, same state/city scope, query = a match in the
+       title or the text (search_postgres.transcript_rows_sql), EXCLUDING video_ids
        already present in event_meeting (NOT EXISTS), so the dedup matches
        search_events_pg.
 
@@ -1111,11 +1111,6 @@ async def count_events(
             # on event_id IS NULL, which dropped ~99k videos linked to an event
             # but not analyzed.)
             ed_where: List[str] = []
-            if has_query:
-                ed_where.append(
-                    f"(ed.event_title ILIKE ${q_like_idx} "
-                    f"OR to_tsvector('english', ed.content) @@ plainto_tsquery('english', ${q_fts_idx}))"
-                )
             if state_idx:
                 ed_where.append(f"ed.state_code = ${state_idx}")
             if use_county:
@@ -1174,7 +1169,7 @@ async def count_events(
                 SELECT
                     (SELECT count(*) FROM event_meeting em WHERE {em_where_sql})
                   + (SELECT count(DISTINCT {ed_key})
-                       FROM event_documents ed WHERE {ed_where_k})
+                       FROM {search_postgres.transcript_rows_sql(q_like_idx, q_fts_idx)} WHERE {ed_where_k})
                   {dm_count_sql}
             """
 
