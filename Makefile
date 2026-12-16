@@ -44,7 +44,7 @@ help:
 	@echo "🏷️  Releases & Backups (semver, see web_docs Quick Start):"
 	@echo "  make setup-backup-drive            - Mount Google Drive (I:) and link open-navigator-backups"
 	@echo "  make backup VERSION=v1.5.0         - Dump full open_navigator + openstates, push to Drive"
-	@echo "  make backup-neon VERSION=v1.5.0    - Dump the Neon serving DB (civic only, NO user PII) [recommended]"
+	@echo "  make backup-neon VERSION=v1.5.0    - Dump the Neon serving DB, personal app tables excluded [recommended]"
 	@echo "  make backup-public VERSION=v1.5.0  - Dump the local public schema, personal user tables excluded"
 	@echo "  make restore VERSION=v1.5.0        - Restore a full backup (dev only)"
 	@echo "  make restore-neon VERSION=v1.5.0   - Restore Neon snapshot into local '$(NEON_RESTORE_DB)' (dev only)"
@@ -293,7 +293,7 @@ NEON_RESTORE_DB ?= open_navigator_serving
 # Mirrors RUNTIME_OWNED in packages/hosting/src/hosting/neon/sync_public_to_neon.py — the
 # same set the Neon serving DB already excludes (user accounts, OAuth state, social graph,
 # feed prefs). backup-public strips these so no personal user data leaves the machine.
-PII_EXCLUDE_TABLES ?= user contact_oauth_state social_follows user_lens_prefs user_locations user_signal_prefs meeting_document_gap_cache job_application_link contact_submission stance_response stance_choice_response person_claim person_profile_edit proximity_alerts user_email_pref email_send alert_match email_unsubscribe_event follow_daily_count email_subscription_daily_count obituary_partner obituary
+PII_EXCLUDE_TABLES ?= user contact_oauth_state social_follows user_lens_prefs user_locations user_signal_prefs meeting_document_gap_cache job_application_link contact_submission stance_response stance_choice_response person_claim person_profile_edit proximity_alerts user_email_pref email_send alert_match email_unsubscribe_event user_phone text_send follow_daily_count email_subscription_daily_count obituary_partner obituary
 # Postgres client tools. `pg_dump` must be >= the server it dumps (Neon is PG 17), and
 # `pg_restore` >= the dump's archive format — a mismatched major aborts the dump. We
 # AUTO-SELECT the newest client installed under /usr/lib/postgresql/*/bin, so PG 17 is used
@@ -408,11 +408,13 @@ backup-public:
 		rm -rf "$$stage"; \
 		echo "✅ Public-only dump (no personal user data) in $$dir/$$f — Google Drive will sync it off-machine."
 
-# Neon serving backup (recommended for a PII-free public snapshot): dumps the PRODUCTION
-# Neon serving DB from NEON_DATABASE_URL in .env. That DB is civic-only by construction —
-# sync_public_to_neon.py NEVER mirrors the user/auth/social/feed tables — and its serving
-# objects are real materialized tables (not views over gold), so the dump is standalone
-# AND contains no personal user data. pg_dump is READ-ONLY, so it is safe against prod.
+# Neon serving backup (a PII-free public snapshot): dumps the PRODUCTION Neon serving DB
+# from NEON_DATABASE_URL in .env. sync_public_to_neon.py never mirrors the user/auth tables,
+# but the running app creates and writes them in that same database (accounts, contact
+# messages, readers' answers), so the dump leaves out PII_EXCLUDE_TABLES by name (#1775).
+# Those tables are therefore NOT in this backup. Its serving objects are real materialized
+# tables (not views over gold), so the dump is standalone. pg_dump is READ-ONLY, so it is
+# safe against prod.
 # We strip Neon's `-pooler` host suffix because pg_dump needs the direct (session) endpoint.
 # `--no-owner --no-privileges` drops Neon's role/grants so the dump restores cleanly under
 # the LOCAL `$(PG_USER)` user (restore-neon also passes --role=$(PG_USER)).
@@ -426,12 +428,13 @@ backup-neon:
 		stage="$(BACKUP_STAGING)/$(VERSION)"; case "$(VERSION)" in v[0-9]*) sub=releases;; *) sub=snapshots;; esac; dir="$(BACKUP_DIR)/$$sub/$(VERSION)"; \
 		mkdir -p "$$stage" "$$dir"; \
 		f="neon_serving_$(VERSION)_$${stamp}_$${sha}.dump"; \
-		echo "📦 Dumping Neon serving DB (civic only — no personal user data) at $(VERSION) to local staging..."; \
-		$(PG_DUMP) --no-owner --no-privileges -Fc "$$url" -f "$$stage/$$f"; \
+		excl=""; for t in $(PII_EXCLUDE_TABLES); do excl="$$excl --exclude-table=public.$$t"; done; \
+		echo "📦 Dumping Neon serving DB (civic only — personal app tables excluded) at $(VERSION) to local staging..."; \
+		$(PG_DUMP) --no-owner --no-privileges -Fc $$excl "$$url" -f "$$stage/$$f"; \
 		echo "📤 Copying dump into the Drive folder ($$dir/)..."; \
 		cp "$$stage/$$f" "$$dir/$$f"; \
 		rm -rf "$$stage"; \
-		echo "✅ Neon serving dump (no PII) in $$dir/$$f — Google Drive will sync it off-machine."
+		echo "✅ Neon serving dump (personal app tables excluded) in $$dir/$$f — Google Drive will sync it off-machine."
 
 # Restore a Neon serving snapshot into a SEPARATE LOCAL database (default
 # open_navigator_serving on localhost:5433). Never touches prod and never the main
