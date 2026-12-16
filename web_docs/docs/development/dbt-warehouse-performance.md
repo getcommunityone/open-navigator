@@ -56,8 +56,7 @@ Each SQL fix is its own pull request. It must produce identical output, checked 
 | `AND NOT EXISTS` in place of an OR-wrapped `EXISTS` | `int_event_documents__source` | 3–8 min to about 1 |
 | ANALYZE only on large runs; md5 compare only on candidates | `event_documents` | 6–17 min per run |
 | Read each transcript once | `int_transcript_keyword_topic`, `int_transcript_keyword_cause` | cause 36 min to 3–10; topic about 1 h to about 5 min |
-| Scan-log guard: empty log → full_scan (not double-scan) | `int_transcript_keyword_topic` | prevents post-failure double-scan that matched the full rebuild cost; #3925 |
-| `set local work_mem = '128MB'`; `set local jit = off` | `event_documents`, `meeting_passage_speaker` | sorts and hash joins stay in memory at default 4 MB work_mem; #3925 |
+| `set local work_mem = '128MB'`; `set local jit = off` | `event_documents`, `meeting_passage_speaker` | not timed yet: more memory for sorts and hash joins than the server's 32 MB, for these two models only; #3925 |
 | Locate all fragments against one copy of the transcript | `meeting_passage_speaker` | about 3–4 h to about 40 min |
 | Build on `int_recorded_meeting`; a cheap non-blank test | `recorded_meeting_year`, transcript staging | 8–16 min to under 1 |
 | Hash self-join in place of a correlated `min()` | `meeting_comment` | up to 8.6 min to about 1 |
