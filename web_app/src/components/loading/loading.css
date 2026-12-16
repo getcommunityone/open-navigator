@@ -122,7 +122,15 @@
   line-height: 20px;
   font-weight: 600;
   color: #292524;
-  overflow-wrap: anywhere;
+}
+/* A phone's columns are too narrow for a row's name: it takes its own line, over the row's bars. */
+@media (max-width: 639px) {
+  .ld-table-cols:has(~ .ld-table-row .ld-row-name) {
+    display: none;
+  }
+  .ld-row-name {
+    grid-column: 1 / -1;
+  }
 }
 
 .ld-page {

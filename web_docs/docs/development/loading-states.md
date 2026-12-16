@@ -95,10 +95,13 @@ measured.
 ## No jumps
 
 Give a loader the size of what replaces it: `height`, `minHeight`, `rowHeight` and `aspect` are there for that. The home map
-may move 8 px at most when it arrives. To check it, with the app and the API running:
+may move 8 px at most when it arrives. With the app running, the first command checks every rule on this page that a browser can see. The second needs the API
+too, and checks the 8 px:
 
 ```bash
-cd web_app && node e2e/loading-states.check.mjs --base http://localhost:5173 --arrive
+cd web_app
+node e2e/loading-states.check.mjs --base http://localhost:5173
+node e2e/loading-states.check.mjs --base http://localhost:5173 --arrive
 ```
 
 ## What isn't loading

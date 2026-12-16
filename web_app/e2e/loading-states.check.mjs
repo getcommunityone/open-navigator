@@ -8,7 +8,8 @@
 //   - a home page still loading makes no claim ("Not enough recorded…") and keeps its numbers card rows on a wide screen;
 //   - under reduced motion nothing sweeps;
 //   - a load that fails says so, with Try again.
-// With --arrive it also lets the real API answer and checks the home map's top edge moves 8px or less (slow: up to 3 min a view).
+// With --arrive it checks something else instead: the real API answers, and the home map's top edge moves 8px or less (slow:
+// up to 3 min a view).
 // Exits 1 on a failure. Needs the app running; --arrive needs its API too. It changes nothing.
 import { chromium } from 'playwright'
 
@@ -35,47 +36,47 @@ const open = async (size, path, { reducedMotion = 'no-preference', onApi } = {})
 }
 const hold = () => {}
 
-for (const size of Object.keys(SIZES)) {
-  for (const [name, path] of [['home', '/'], ['home Georgia', '/?map_state=GA'], ['story', '/stories/data-centers']]) {
-    const { ctx, page } = await open(size, path, { onApi: hold })
-    const at = `${name}, ${size}:`
-    const drawn = await page.waitForSelector('.map-skeleton-shapes', { timeout: 180_000 }).then(() => true, () => false)
-    check(`${at} the map outline shows`, drawn)
-    if (!drawn) { await ctx.close(); continue }
-    await page.waitForTimeout(3500)
-    const s = await page.evaluate(() => ({
-      width: document.querySelector('.map-skeleton').getBoundingClientRect().width,
-      lines: [...document.querySelectorAll('[data-loading-line]')].filter((e) => e.offsetParent).map((e) => e.textContent),
-      spoken: document.querySelectorAll('[data-loading-status]').length,
-      claims: /Not enough recorded/.test(document.body.innerText),
-      rows: [...document.querySelectorAll('[data-home-kpis]')].filter((e) => e.offsetParent).length,
-      sweep: getComputedStyle(document.querySelector('.map-skeleton'), '::after').animationName,
-    }))
-    if (size === 'phone') check(`${at} the map is at least 300px wide`, s.width >= 300, `${s.width}px`)
-    check(`${at} one slow line at most`, s.lines.length <= 1, JSON.stringify(s.lines))
-    check(`${at} one spoken status`, s.spoken === 1, String(s.spoken))
-    check(`${at} claims nothing yet`, !s.claims)
-    check(`${at} the sweep runs`, s.sweep === 'ld-sweep', s.sweep)
-    if (name.startsWith('home') && size === 'desktop') check(`${at} the numbers card has its rows, once`, s.rows === 1, String(s.rows))
+if (!arrive) {
+  for (const size of Object.keys(SIZES)) {
+    for (const [name, path] of [['home', '/'], ['home Georgia', '/?map_state=GA'], ['story', '/stories/data-centers']]) {
+      const { ctx, page } = await open(size, path, { onApi: hold })
+      const at = `${name}, ${size}:`
+      const drawn = await page.waitForSelector('.map-skeleton-shapes', { timeout: 180_000 }).then(() => true, () => false)
+      check(`${at} the map outline shows`, drawn)
+      if (!drawn) { await ctx.close(); continue }
+      await page.waitForTimeout(3500)
+      const s = await page.evaluate(() => ({
+        width: document.querySelector('.map-skeleton').getBoundingClientRect().width,
+        lines: [...document.querySelectorAll('[data-loading-line]')].filter((e) => e.offsetParent).map((e) => e.textContent),
+        spoken: document.querySelectorAll('[data-loading-status]').length,
+        claims: /Not enough recorded/.test(document.body.innerText),
+        rows: [...document.querySelectorAll('[data-home-kpis]')].filter((e) => e.offsetParent).length,
+        sweep: getComputedStyle(document.querySelector('.map-skeleton'), '::after').animationName,
+      }))
+      if (size === 'phone') check(`${at} the map is at least 300px wide`, s.width >= 300, `${s.width}px`)
+      check(`${at} one slow line at most`, s.lines.length <= 1, JSON.stringify(s.lines))
+      check(`${at} one spoken status`, s.spoken === 1, String(s.spoken))
+      check(`${at} claims nothing yet`, !s.claims)
+      check(`${at} the sweep runs`, s.sweep === 'ld-sweep', s.sweep)
+      if (name.startsWith('home') && size === 'desktop') check(`${at} the numbers card has its rows, once`, s.rows === 1, String(s.rows))
+      await ctx.close()
+    }
+  }
+
+  {
+    const { ctx, page } = await open('desktop', '/', { reducedMotion: 'reduce', onApi: hold })
+    await page.waitForSelector('.map-skeleton-shapes', { timeout: 180_000 }).catch(() => {})
+    const content = await page.evaluate(() => getComputedStyle(document.querySelector('.map-skeleton') ?? document.body, '::after').content)
+    check('reduced motion: nothing sweeps', content === 'none', content)
     await ctx.close()
   }
-}
-
-{
-  const { ctx, page } = await open('desktop', '/', { reducedMotion: 'reduce', onApi: hold })
-  await page.waitForSelector('.map-skeleton-shapes', { timeout: 180_000 }).catch(() => {})
-  const content = await page.evaluate(() => getComputedStyle(document.querySelector('.map-skeleton') ?? document.body, '::after').content)
-  check('reduced motion: nothing sweeps', content === 'none', content)
-  await ctx.close()
-}
-{
-  const { ctx, page } = await open('desktop', '/stories/data-centers', { onApi: (r) => setTimeout(() => void r.abort().catch(() => {}), 500) })
-  const said = await page.getByRole('button', { name: 'Try again' }).first().waitFor({ timeout: 180_000 }).then(() => true, () => false)
-  check('a failed load offers Try again', said)
-  await ctx.close()
-}
-
-if (arrive) {
+  {
+    const { ctx, page } = await open('desktop', '/stories/data-centers', { onApi: (r) => setTimeout(() => void r.abort().catch(() => {}), 500) })
+    const said = await page.getByRole('button', { name: 'Try again' }).first().waitFor({ timeout: 180_000 }).then(() => true, () => false)
+    check('a failed load offers Try again', said)
+    await ctx.close()
+  }
+} else {
   for (const size of Object.keys(SIZES)) {
     for (const [name, path] of [['home', '/'], ['home Georgia', '/?map_state=GA']]) {
       // Hold the API until the loading layout is measured, then let it answer.
@@ -88,7 +89,13 @@ if (arrive) {
       const before = await top('.map-skeleton')
       go()
       const map = '[data-home-map] svg[data-national-grid="ready"], [data-shape-map] svg[data-map]'
-      await page.waitForSelector(map, { timeout: 180_000 }).catch(() => {})
+      const came = await page.waitForSelector(map, { timeout: 180_000 }).then(() => true, () => false)
+      if (!came) {
+        // A slow API says nothing about the layout: say it wasn't checked, and don't pass.
+        check(`${name}, ${size}: the map arrived within 3 min`, false, '(API too slow; the layout was not checked)')
+        await ctx.close()
+        continue
+      }
       await page.waitForTimeout(8000)
       const after = await top(map)
       check(`${name}, ${size}: the map stays put when it arrives`, before != null && after != null && Math.abs(after - before) <= 8, `${before}px to ${after}px`)
