@@ -1,0 +1,68 @@
+version: 2
+
+# #4059: where a reader sends a question about a topic. Published to public by publish_public_serving.
+# Docs: web_docs/docs/development/ask-the-city.md
+
+models:
+  - name: place_topic_contact
+    description: >
+      One row per place and topic: the office phone or email the government's own page gives for that topic.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+      tags: ['marts', 'contact', 'serving']
+    constraints:
+      - type: primary_key
+        columns: [place_topic_contact_id]
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    data_tests:
+      - dbt_utils.expression_is_true:
+          name: place_topic_contact_has_a_way_to_reach_it
+          arguments:
+            expression: "(email is not null or phone is not null)"
+    columns:
+      - name: place_topic_contact_id
+        description: "'<jurisdiction_id>:<topic_slug>'. Primary key."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [unique, not_null]
+      - name: jurisdiction_id
+        description: "The place (FK to jurisdictions)."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: state_code
+        description: "2-letter state code."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: state
+        description: "Full state name."
+        data_type: text
+      - name: topic_slug
+        description: "The topic (curated_topics.query_id)."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: email
+        description: "The office email as the page gives it; null when it gives none."
+        data_type: text
+      - name: phone
+        description: "The office phone as the page gives it; null when it gives none."
+        data_type: text
+      - name: source_url
+        description: "The government's page that gives the contact."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: verified_on
+        description: "When that page was read."
+        data_type: date
+        constraints:
+          - type: not_null

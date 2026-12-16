@@ -4,6 +4,7 @@ import { fetchRecordedCoverage } from '../../api/sitesTimeline'
 import { useTopicOrganizations } from '../../hooks/useTopicOrganizations'
 import { useTopicUpcoming } from '../../hooks/useTopicUpcoming'
 import MeetingActions from '../actions/MeetingActions'
+import AskCity from '../actions/AskCity'
 import OfficialActions from '../actions/OfficialActions'
 import { allGovernmentsLabel, governmentsHref, governmentsLine, governmentsList, PHONE_GOVERNMENTS, nextStepsPlan, noMeetingsLine, OPEN_FIND_TOWN_EVENT, type NextStepsLoad } from '../../utils/nextSteps'
 import { noNonprofits, placeOf } from '../../utils/topicOrganizations'
@@ -14,7 +15,7 @@ import { track } from '../../lib/analytics'
 import AddToPhone from '../actions/AddToPhone'
 import AddToAssistant from '../actions/AddToAssistant'
 import FreeMedicinePanel from './FreeMedicinePanel'
-import { HEALTH_SLUG } from './mapLayer'
+import { HEALTH_SLUG, RENTALS_SLUG } from './mapLayer'
 
 interface Props {
   topic: string
@@ -129,6 +130,8 @@ export default function NextStepsPanel({ topic, stateCode, city, scopeLabel, sub
         <>
           <p className="la-sub">Contact your officials</p>
           <OfficialActions topic={topic} stateCode={stateCode} city={cityScope} subject={subject} />
+          {/* #4059: what only the city can answer about its rental rules. */}
+          {topic === RENTALS_SLUG && <AskCity topic={topic} stateCode={stateCode} city={cityScope} />}
         </>
       )}
 

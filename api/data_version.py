@@ -70,6 +70,8 @@ RUNTIME_WRITTEN_TABLES: tuple[str, ...] = (
     "user",  # last_login on every signed-in request (api/auth.py)
     "contact_oauth_state",
     "contact_submission",
+    "city_question_ask",  # #4059: no cached route reads either table
+    "city_question_reply",
     "social_follows",
     "user_locations",
     "user_lens_prefs",

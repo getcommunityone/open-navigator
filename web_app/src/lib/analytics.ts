@@ -28,6 +28,10 @@ export type ConversionEvent =
   | 'send_text'
   | 'sign_up'
   | 'subscribe'
+  /** #4059: the reader opened a question to a city in their email, phone or clipboard (`method`). */
+  | 'ask_city'
+  /** #4059: the API stored the city's reply a reader sent in. */
+  | 'city_reply_sent'
 
 /**
  * `subscribe` (#3569): one key event for every subscription, so the GA key-event cap holds. `content_type` says what was
