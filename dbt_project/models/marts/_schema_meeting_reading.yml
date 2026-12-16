@@ -194,11 +194,16 @@ models:
           Topic speaker counts use it when present.
         data_type: text
       - name: speaker_group
-        description: "public, official, staff or unknown (the role Pass 2 gave)."
+        description: "public, official, staff or unknown (the role Pass 2 gave; public when they gave a home address, #4085)."
         data_type: text
         constraints:
           - type: not_null
         tests: [{accepted_values: {values: ['public', 'official', 'staff', 'unknown']}}]
+      - name: speaker_gave_address
+        description: "True when the speaker gave a home address in the same stretch at the microphone (#4085). False means none was caught. The address is never kept."
+        data_type: boolean
+        constraints:
+          - type: not_null
       - name: speaker_display
         description: "Roster-confirmed official name, else First L., else null."
         data_type: text

@@ -40,9 +40,11 @@ turn as (
         t.turn_id,
         t.turn_text,
         nullif(trim(t.speaker_name), '')                               as speaker_name,
-        ({{ mr_turn_role('t.role') }} in ('official', 'staff'))        as is_official_voice
+        -- a speaker who gave a home address is a resident, whatever the read called them (#4085)
+        (coalesce(ga.role, {{ mr_turn_role('t.role') }}) in ('official', 'staff')) as is_official_voice
     from {{ ref('stg_meeting_pass2_turn') }} as t
     join latest as l on l.video_id = t.video_id and l.transcript_id = t.transcript_id
+    left join {{ ref('int_meeting_turn_gave_address') }} as ga on ga.video_id = t.video_id and ga.turn_id = t.turn_id
 ),
 
 mention as (
