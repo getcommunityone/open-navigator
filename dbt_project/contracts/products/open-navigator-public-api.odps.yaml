@@ -655,6 +655,11 @@ outputPorts:
   contractId: open-navigator-public-alpr_local_group
   type: table
   description: One row per local group listed by DeFlock as organizing against Flock cameras (PK group_id = md5('deflock|' || lower(name) || '|' || state || '|' || coalesce(link_url, ''))).
+- name: place_photo
+  version: 1.0.0
+  contractId: open-navigator-public-place_photo
+  type: table
+  description: One row per jurisdiction with a freely licensed Wikimedia Commons photo (PK place_photo_id = 'place_photo:' || jurisdiction_id; FK jurisdiction_id -> jurisdictions).
 - name: company_grant
   version: 1.0.0
   contractId: open-navigator-public-company_grant

@@ -185,6 +185,11 @@ sources:
 
       - name: bronze_organizations_nonprofits_nccs_history
         description: "NCCS Unified BMF organization-years (raw history), landed by ingestion.nccs.bulk. One row per (ein, org_year_last)."
+      - name: bronze_wikidata_place_image
+        description: >
+          Each place's Wikimedia Commons photo (#2327), landed by ingestion.wikidata.place_images: one row per Wikidata
+          item (PK wikidata_id), the banner (P948) preferred over the main image (P18), with the Commons author,
+          licence, licence URL, size and a 1600 px thumbnail URL.
       - name: bronze_cms_timely_care
         description: >
           CMS Care Compare "Timely and Effective Care - Hospital" ER visit times (#3136), landed by
