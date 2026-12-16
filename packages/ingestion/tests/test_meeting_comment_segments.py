@@ -110,6 +110,19 @@ def test_clean_name_stops_at_non_name_words() -> None:
     assert clean_name("") is None
 
 
+def test_minor_speaker_name_is_suppressed_via_speaker_intros_rule() -> None:
+    """#1262: comment_segments reuses speaker_intros' minor rule so students/minors are never named."""
+    from ingestion.meetings.comment_segments import Cue, segment_comments
+
+    filler = " ".join(["concern"] * 35)
+    cues = [
+        Cue(0.0, 5.0, f"My name is Alex Rivera and I am a 10th grade student at Central High. {filler}"),
+    ]
+    comments = segment_comments("vid_minor_1262", cues)
+    assert len(comments) == 1
+    assert comments[0].intro_name is None
+
+
 def test_cue_parsers() -> None:
     cues = cues_from_segments('[{"text": "hello there", "start": 1.5, "duration": 2}, {"text": "", "start": 3}]')
     assert cues == [Cue(1.5, 2.0, "hello there")]

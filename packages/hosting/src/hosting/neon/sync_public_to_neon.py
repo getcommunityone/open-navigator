@@ -355,6 +355,8 @@ CIVIC_SERVING = frozenset(
         # Recorded meetings per place and year (#1140, #1194): the story timelines and dumbbell need it to tell a real
         # zero year from a year with no recordings; small (~1 MB, one row per jurisdiction and year)
         "recorded_meeting_year",
+        # Recorded meetings per place and quarter (#1262): quarterly denominator for /api/data-centers/comment-metrics; small
+        "recorded_meeting_quarter",
         # Recorded coverage per county (#1918): the county map's "no recordings from here yet"; tiny, one row per county
         "recorded_meeting_county",
         # Trending terms in meeting speech (#1399): only the served top rows per scope (~2 MB) and their evidence
