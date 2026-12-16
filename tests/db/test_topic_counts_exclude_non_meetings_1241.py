@@ -69,7 +69,8 @@ def _kept(seeded_db: str, rule_min_hits: int | None = None) -> set[str]:
                     content_length integer,
                     content_tsv tsvector,
                     created_at timestamp DEFAULT '2026-01-01',
-                    event_document_id text DEFAULT md5(random()::text)
+                    event_document_id text DEFAULT md5(random()::text),
+                    content text DEFAULT ''
                 );
                 INSERT INTO tmp_event_documents VALUES
                     ('v_meeting',   'transcript', 'AL', 'Calera',     500, to_tsvector('english', 'ordinance on firearms')),
