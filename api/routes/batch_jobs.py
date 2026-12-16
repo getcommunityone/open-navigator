@@ -932,6 +932,62 @@ def _latest_launch_log(step: str) -> Optional[Path]:
     return candidates[0] if candidates else None
 
 
+_OUTSIDE_NOTE = "started outside this page"
+
+
+def _logs_with_live_writer(paths: List[Path]) -> set[Path]:
+    """Which of ``paths`` a live process holds open for writing (#3902).
+
+    ``launch.json`` only knows jobs started from the page. A job started in a terminal still writes its log, so an open
+    write handle is the evidence that it runs. Read handles (``tail -f``, this API) don't count. Without ``/proc`` the
+    answer is none.
+    """
+    wanted: Dict[str, Path] = {}
+    for path in paths:
+        try:
+            wanted[str(path.resolve())] = path
+        except OSError:
+            continue
+    found: set[Path] = set()
+    if not wanted:
+        return found
+    try:
+        pids = [p for p in os.listdir("/proc") if p.isdigit()]
+    except OSError:
+        return found
+    for pid in pids:
+        try:
+            fds = os.listdir(f"/proc/{pid}/fd")
+        except OSError:  # gone, or another user's process
+            continue
+        for fd in fds:
+            link = f"/proc/{pid}/fd/{fd}"
+            try:
+                hit = wanted.get(os.readlink(link))
+                if hit is not None and os.lstat(link).st_mode & 0o200:
+                    found.add(hit)
+            except OSError:
+                continue
+        if len(found) == len(wanted):
+            break
+    return found
+
+
+def _steps_running_outside() -> set[str]:
+    """Steps whose newest log a live process is writing though no live ``launch.json`` row covers them (#3902)."""
+    tracked = {str(m.get("step") or "") for m in _read_launches() if _pid_alive(m.get("pid"))}
+    logs: Dict[str, Path] = {}
+    for step in _LAUNCH_STEPS:
+        log = None if step in tracked else _latest_launch_log(step)
+        if log is None:
+            continue
+        exit_path = log.with_suffix(".exit")
+        if not exit_path.is_file() or _exit_file_is_vanished(exit_path):
+            logs[step] = log
+    live = _logs_with_live_writer(list(logs.values()))
+    return {step for step, log in logs.items() if log in live}
+
+
 def _launch_log_signals(step: str, *, lines: int = 80) -> Dict[str, Any]:
     """Last activity + VPN / billing hints from the newest launch log for ``step``."""
     path = _latest_launch_log(step)
@@ -1580,6 +1636,9 @@ def _launch_step_statuses() -> List[LaunchStepStatus]:
                 continue
             by_step[step] = {"state": state, "ended_reason": ended}
 
+    for step in _steps_running_outside():
+        by_step[step] = {"state": "running", "ended_reason": _OUTSIDE_NOTE}
+
     rows: List[LaunchStepStatus] = []
     for step in _LAUNCH_STEPS:
         item = by_step.get(step)
@@ -1642,19 +1701,22 @@ async def launch_status() -> LaunchStatusResponse:
         warning = resume_note
     elif resume_note and resumed_steps:
         warning = (warning + " · " if warning else "") + resume_note
+    launch_steps = await asyncio.to_thread(_launch_step_statuses)
     return LaunchStatusResponse(
         enabled=_launch_enabled(),
         running=running_rows,
         running_steps=running_steps,
         stalled_steps=stalled_steps,
-        busy=running_rows > 0 or bool(running_steps),
+        busy=running_rows > 0
+        or bool(running_steps)
+        or any(s.state == "running" for s in launch_steps),
         warning=warning,
         vpn_down=bool(signals.get("vpn_down")),
         billing_exhausted=bool(signals.get("billing_exhausted")),
         inactive_seconds=signals.get("inactive_seconds"),
         resumed_steps=resumed_steps,
         auto_resume_note=resume_note,
-        launch_steps=await asyncio.to_thread(_launch_step_statuses),
+        launch_steps=launch_steps,
     )
 
 
@@ -1720,6 +1782,8 @@ async def launch_pipeline(req: LaunchRequest) -> LaunchResponse:
             continue
         kept.append(m)
     running_steps = {str(m.get("step")) for m in kept}
+    # A copy started in a terminal isn't in launch.json; don't start a second one (#3902).
+    running_steps |= await asyncio.to_thread(_steps_running_outside)
     if (
         step in running_steps
         or (step in ("all", "each") and running_steps)

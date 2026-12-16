@@ -37,6 +37,9 @@ import {
 } from '../components/batch/launchWindowLogic'
 import {
   LAUNCH_VANISHED_STOP,
+  outsideRunningSteps,
+  pageJobsBusy,
+  plainLogLine,
   vanishedLaunchSteps,
 } from '../lib/launchVanished'
 import { LAUNCH_GATE_TEXT, launchGate } from '../lib/launchStatusGate'
@@ -1978,7 +1981,16 @@ export default function BatchJobStatusPage() {
             const stalledSteps = new Set(ls?.stalled_steps ?? [])
             const vanishedSteps = vanishedLaunchSteps(ls?.launch_steps)
             const vanishedByStep = new Map(vanishedSteps.map((s) => [s.step, s]))
+            const outsideSteps = new Set(
+              outsideRunningSteps(ls?.launch_steps, [
+                ...runningSteps,
+                ...stalledSteps,
+              ]).map((s) => s.step),
+            )
             const runningStages = new Set<PipelineStage>()
+            outsideSteps.forEach((s) =>
+              (stepStages[s] ?? []).forEach((g) => runningStages.add(g)),
+            )
             runningSteps.forEach((s) => {
               if ((s === 'all' || s === 'each') && fullRunPhase) {
                 phasesToRunningStages(fullRunPhase).forEach((g) =>
@@ -1989,12 +2001,22 @@ export default function BatchJobStatusPage() {
               ;(stepStages[s] ?? []).forEach((g) => runningStages.add(g))
             })
             // One launch at a time: Stop is the only action while busy (#761).
-            const pipelineBusy =
-              runningSteps.size > 0 || stalledSteps.size > 0 || !!ls?.busy
-            const canRunStage = (_g: PipelineStage) =>
-              !!ls?.enabled && !launching && !pipelineBusy
+            // A job started outside the page blocks only its own step (#3902).
+            const pipelineBusy = pageJobsBusy(
+              runningSteps.size + stalledSteps.size,
+              !!ls?.busy,
+              outsideSteps.size,
+            )
+            const canRunStage = (g: PipelineStage) =>
+              !!ls?.enabled &&
+              !launching &&
+              !pipelineBusy &&
+              !outsideSteps.has(stageStep[g] ?? '')
             const canRunBackfill =
-              !!ls?.enabled && !launching && !pipelineBusy
+              !!ls?.enabled &&
+              !launching &&
+              !pipelineBusy &&
+              !outsideSteps.has('backfill')
             /** Which launch step a stage's ■ Stop should target. */
             const stopStepForStage = (stage: PipelineStage): string | null => {
               const step = stageStep[stage]
@@ -2125,8 +2147,11 @@ export default function BatchJobStatusPage() {
                       <div key={s.step} className="mt-1 flex flex-wrap items-center gap-2 text-xs">
                         <span className="font-medium">{s.step}</span>
                         {s.last_line ? (
-                          <span className="min-w-0 max-w-xl truncate" title={s.last_line}>
-                            {s.last_line}
+                          <span
+                            className="min-w-0 max-w-xl truncate text-slate-600"
+                            title={s.last_line}
+                          >
+                            Last log line: {plainLogLine(s.last_line)}
                           </span>
                         ) : null}
                         {s.last_at ? (
@@ -2238,7 +2263,7 @@ export default function BatchJobStatusPage() {
                         {launching ? 'Launching…' : `▶ Run all · ${scopeLaunchLabel}`}
                       </button>
                     ) : null}
-                    {ls?.enabled && (ls?.busy || runningSteps.size > 0 || stalledSteps.size > 0) ? (
+                    {ls?.enabled && pipelineBusy ? (
                       <button
                         type="button"
                         disabled={stopping}
@@ -2375,10 +2400,22 @@ export default function BatchJobStatusPage() {
                             data-testid={`launch-vanished-${st.stage}`}
                           >
                             {LAUNCH_VANISHED_STOP}
-                            {vanished.last_line ? ` · ${vanished.last_line}` : ''}
                             {vanished.last_at
                               ? ` · ${agoFromIso(vanished.last_at) ?? ''}`
                               : ''}
+                            {vanished.last_line ? (
+                              <div
+                                className="truncate font-normal text-slate-500"
+                                title={vanished.last_line}
+                              >
+                                Last log line: {plainLogLine(vanished.last_line)}
+                              </div>
+                            ) : null}
+                          </div>
+                        ) : null}
+                        {outsideSteps.has(stageStep[st.stage] ?? '') ? (
+                          <div className="mt-0.5 text-[11px] text-slate-500">
+                            Running, started outside this page. Stop it where it was started.
                           </div>
                         ) : null}
                       </button>
