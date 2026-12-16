@@ -747,6 +747,10 @@ app.include_router(jobs_near_routes.router, prefix="/api")
 from api.routes import jobs_unemployment as jobs_unemployment_routes
 
 app.include_router(jobs_unemployment_routes.router, prefix="/api")
+# Public comment per decision by stance, for diverging bars (#854)
+from api.routes import decision_stance as decision_stance_routes
+
+app.include_router(decision_stance_routes.router, prefix="/api")
 # Open workforce grants for nonprofits on the Jobs and workforce story (#2835)
 from api.routes import funding_grants as funding_grants_routes
 
