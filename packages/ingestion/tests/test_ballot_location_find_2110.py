@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import httpx
 import pytest
 from ingestion.ballot_locations.find import (
+    Disallowed,
     HostBlocked,
     Link,
     Page,
+    PoliteFetcher,
     allowed,
     find_candidates,
     is_government_host,
@@ -139,3 +142,96 @@ def test_write_candidates(tmp_path) -> None:
     got = find_candidates("county:TS:Test", [HOME], FakeFetch(SITE))
     path = write_candidates("county:TS:Test", got, tmp_path)
     assert path.name == "county_TS_Test.json" and path.read_text().startswith("[")
+
+
+def _fetcher(
+    routes: dict[str, httpx.Response], seen: list[httpx.Request]
+) -> PoliteFetcher:
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return routes.get(str(request.url), httpx.Response(404))
+
+    return PoliteFetcher(
+        ["sos.test.gov", "example.com"],
+        min_delay=0,
+        transport=httpx.MockTransport(handler),
+    )
+
+
+def test_polite_fetcher_names_us_and_never_follows_a_redirect_off_the_official_hosts() -> (
+    None
+):
+    seen: list[httpx.Request] = []
+    f = _fetcher(
+        {
+            "https://www.sos.test.gov/elections": httpx.Response(
+                302, headers={"location": "/elections/2024"}
+            ),
+            "https://www.sos.test.gov/elections/2024": httpx.Response(
+                200,
+                headers={"content-type": "text/html"},
+                text="<p>Ballot measures</p>",
+            ),
+            "https://www.sos.test.gov/vendor": httpx.Response(
+                302, headers={"location": "https://vendor.test.com/x"}
+            ),
+        },
+        seen,
+    )
+    page = f("https://www.sos.test.gov/elections")
+    assert page.status == 200 and page.url == "https://www.sos.test.gov/elections/2024"
+    assert all("open-navigator" in r.headers["user-agent"] for r in seen)
+    off = f("https://www.sos.test.gov/vendor")
+    assert off.status == 0
+    assert not any("vendor.test.com" in str(r.url) for r in seen)
+
+
+def test_polite_fetcher_robots_and_blocks() -> None:
+    seen: list[httpx.Request] = []
+    f = _fetcher(
+        {
+            "https://example.com/robots.txt": httpx.Response(
+                200, text="User-agent: *\nDisallow: /private\n"
+            ),
+            "https://www.sos.test.gov/robots.txt": httpx.Response(
+                200, text="User-agent: *\nDisallow: /\n"
+            ),
+            "https://www.sos.test.gov/a": httpx.Response(
+                200, headers={"content-type": "text/html"}, text="<p>x</p>"
+            ),
+            "https://www.sos.test.gov/busy": httpx.Response(429),
+        },
+        seen,
+    )
+    with pytest.raises(Disallowed):
+        f(
+            "https://example.com/private/page"
+        )  # non-government host: robots obeyed, this URL only
+    assert (
+        f("https://www.sos.test.gov/a").status == 200
+    )  # government host: Disallow not applied
+    with pytest.raises(HostBlocked):
+        f("https://www.sos.test.gov/busy")
+
+
+def test_a_robots_403_blocks_the_host() -> None:
+    f = _fetcher({"https://example.com/robots.txt": httpx.Response(403)}, [])
+    with pytest.raises(HostBlocked):
+        f("https://example.com/page")
+
+
+def test_a_disallowed_url_is_skipped_but_the_host_is_kept() -> None:
+    class Fetch(FakeFetch):
+        def __call__(self, url: str) -> Page:
+            if url.endswith("/elections"):
+                self.calls.append(url)
+                raise Disallowed(url)
+            return super().__call__(url)
+
+    site = dict(SITE)
+    site[HOME] = (
+        SITE[HOME]
+        + '<a href="/elections/constitutional-amendments">Constitutional amendments</a>'
+    )
+    got = find_candidates("state:TS", [HOME], Fetch(site))
+    assert got[0].url == "https://www.sos.test.gov/elections/constitutional-amendments"

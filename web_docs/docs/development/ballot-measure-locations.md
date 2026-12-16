@@ -45,8 +45,9 @@ on the chosen page. Below the bar, or with no cases, the location is "not found"
   `depth`, `found_at`). Budget: 25 pages, depth 3. PDFs, logins and files are not followed yet.
   - **Scraping rules:** `PoliteFetcher` names `open-navigator`, makes one request at a time per host at least 2
     seconds apart (or the host's Crawl-delay, if longer). A government host (`.gov`, `.mil`, a state or local `.us`
-    such as `state.nj.us`) isn't stopped by robots.txt Disallow; any other host's robots.txt is obeyed. A 403 or 429
-    stops every request to that host for the run.
+    such as `state.nj.us`) isn't stopped by robots.txt Disallow; on any other host a disallowed path is skipped. The
+    robots.txt request is paced like any other. A 403 or 429, on a page or on robots.txt, stops every request to that
+    site for the run. Redirects are followed by hand, and a hop that leaves the official hosts is never requested.
   - The crawl runs on the owner's machine; the tests drive it with a fake fetcher
     (`packages/ingestion/tests/test_ballot_location_find_2110.py`).
 

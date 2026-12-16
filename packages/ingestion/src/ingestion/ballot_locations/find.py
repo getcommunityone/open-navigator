@@ -82,7 +82,11 @@ Fetch = Callable[[str], "Page"]
 
 
 class HostBlocked(Exception):
-    """The host answered 403 or 429, or robots.txt refuses us: stop asking it."""
+    """The host answered 403 or 429: stop asking it for the rest of the run."""
+
+
+class Disallowed(Exception):
+    """robots.txt disallows this path on a non-government host: skip this URL only."""
 
 
 @dataclass(frozen=True)
@@ -212,6 +216,10 @@ def page_score(text: str, title_hint: str = "") -> float:
     return keyword_score(text) + keyword_score(title_hint) + min(labels, 10)
 
 
+def _bases_of(seeds: Iterable[str]) -> list[str]:
+    return sorted({base_domain(urlsplit(s).hostname or "") for s in seeds} - {""})
+
+
 def find_candidates(
     scope: str,
     seeds: Sequence[str],
@@ -226,7 +234,7 @@ def find_candidates(
     A host that blocks (``HostBlocked``) is dropped for the rest of the run; a page that isn't a 200 is skipped. Seeds
     are always fetched first; after that the most promising link is fetched next.
     """
-    bases = sorted({base_domain(urlsplit(s).hostname or "") for s in seeds} - {""})
+    bases = _bases_of(seeds)
     queue: list[
         tuple[float, int, int, str, float]
     ] = []  # (-priority, order, depth, url, link score)
@@ -245,12 +253,15 @@ def find_candidates(
             continue
         try:
             page = fetch(url)
+        except Disallowed:
+            logger.debug("{}: disallowed by robots.txt, skipped", url)
+            continue
         except HostBlocked as exc:
             logger.warning("{}: {} - stopping requests to {}", url, exc, host)
             blocked.add(host)
             continue
         fetched += 1
-        if page.status != 200 or not page.html:
+        if page.status != 200 or not page.html or not allowed(page.url or url, bases):
             logger.debug("{}: status {}", url, page.status)
             continue
         links, text = parse_page(page.url or url, page.html)
@@ -295,23 +306,52 @@ def find_candidates(
 
 
 class PoliteFetcher:
-    """One request at a time per host, ``MIN_DELAY_SECONDS`` apart (or the host's Crawl-delay, if longer), honest user
-    agent. Government hosts: robots Disallow is not applied, Crawl-delay is. Other hosts: robots.txt is obeyed. A 403
-    or 429 raises ``HostBlocked``."""
+    """Fetch pages the way AGENTS.md "Scraping" asks.
+
+    * Honest user agent; one request at a time; requests to the same site (``base_domain``) at least ``min_delay``
+      seconds apart, or the host's Crawl-delay if longer. The robots.txt request is paced and counted too.
+    * Redirects are followed by hand (at most ``MAX_REDIRECTS``), and every hop must stay on the official hosts given
+      in ``bases``; a hop that leaves them ends the fetch with ``status=0`` and is never requested.
+    * Government hosts: robots Disallow isn't applied, Crawl-delay is. Other hosts: a disallowed path raises
+      ``Disallowed`` (that URL only is skipped).
+    * A 403 or 429, on a page or on robots.txt, raises ``HostBlocked``: the finder stops asking that site.
+    """
+
+    MAX_REDIRECTS = 5
 
     def __init__(
-        self, *, min_delay: float = MIN_DELAY_SECONDS, timeout: float = 20.0
+        self,
+        bases: Iterable[str],
+        *,
+        min_delay: float = MIN_DELAY_SECONDS,
+        timeout: float = 20.0,
+        transport: object | None = None,  # tests pass an httpx.MockTransport
     ) -> None:
         import httpx
         from core_lib.http.user_agent import USER_AGENT
 
         self._ua = USER_AGENT
+        self._bases = sorted(set(bases))
         self._client = httpx.Client(
-            headers={"User-Agent": USER_AGENT}, timeout=timeout, follow_redirects=True
+            headers={"User-Agent": USER_AGENT},
+            timeout=timeout,
+            follow_redirects=False,
+            transport=transport,
         )
         self._min_delay = min_delay
         self._last: dict[str, float] = {}
         self._robots: dict[str, object] = {}
+
+    def _get(self, url: str, delay: float):
+        """One paced request; pacing is per site (``base_domain``), so www.x.gov and x.gov share one clock."""
+        site = base_domain(urlsplit(url).hostname or "")
+        wait = self._last.get(site, 0.0) + delay - time.monotonic()
+        if wait > 0:
+            time.sleep(wait)
+        try:
+            return self._client.get(url)
+        finally:
+            self._last[site] = time.monotonic()
 
     def _robot(self, scheme: str, host: str):
         from urllib.robotparser import RobotFileParser
@@ -322,33 +362,39 @@ class PoliteFetcher:
         if key not in self._robots:
             rp = RobotFileParser()
             try:
-                r = self._client.get(f"{key}/robots.txt")
-                rp.parse(r.text.splitlines() if r.status_code == 200 else [])
+                r = self._get(f"{key}/robots.txt", self._min_delay)
             except httpx.HTTPError:
-                rp.parse([])
+                r = None
+            if r is not None and r.status_code in (403, 429):
+                raise HostBlocked(f"HTTP {r.status_code} on robots.txt")
+            rp.parse(
+                r.text.splitlines() if r is not None and r.status_code == 200 else []
+            )
             self._robots[key] = rp
         return self._robots[key]
 
     def __call__(self, url: str) -> Page:
-        parts = urlsplit(url)
-        host = parts.hostname or ""
-        rp = self._robot(parts.scheme, host)
-        gov = is_government_host(host)
-        if not gov and not rp.can_fetch("open-navigator", url):
-            raise HostBlocked("robots.txt disallows open-navigator")
-        delay = max(self._min_delay, float(rp.crawl_delay("open-navigator") or 0))
-        wait = self._last.get(host, 0.0) + delay - time.monotonic()
-        if wait > 0:
-            time.sleep(wait)
-        try:
-            r = self._client.get(url)
-        finally:
-            self._last[host] = time.monotonic()
-        if r.status_code in (403, 429):
-            raise HostBlocked(f"HTTP {r.status_code}")
-        ctype = r.headers.get("content-type", "")
-        html = r.text if "html" in ctype or not ctype else ""
-        return Page(str(r.url), r.status_code, html)
+        for _hop in range(self.MAX_REDIRECTS + 1):
+            if not allowed(url, self._bases):
+                logger.info("redirect leaves the official hosts, not followed: {}", url)
+                return Page(url, 0, "")
+            parts = urlsplit(url)
+            host = parts.hostname or ""
+            rp = self._robot(parts.scheme, host)
+            if not is_government_host(host) and not rp.can_fetch("open-navigator", url):
+                raise Disallowed(url)
+            delay = max(self._min_delay, float(rp.crawl_delay("open-navigator") or 0))
+            r = self._get(url, delay)
+            if r.status_code in (403, 429):
+                raise HostBlocked(f"HTTP {r.status_code}")
+            if r.is_redirect and r.headers.get("location"):
+                url = normalize(urljoin(url, r.headers["location"]))
+                continue
+            ctype = r.headers.get("content-type", "")
+            html = r.text if "html" in ctype or not ctype else ""
+            return Page(url, r.status_code, html)
+        logger.info("too many redirects: {}", url)
+        return Page(url, 0, "")
 
 
 def write_candidates(
@@ -380,7 +426,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     if not re.fullmatch(r"(?:state:[A-Z]{2}|county:[A-Z]{2}:.+)", a.scope):
         ap.error("--scope must be state:XX or county:XX:<name>")
     candidates = find_candidates(
-        a.scope, a.seed, PoliteFetcher(), max_pages=a.max_pages, max_depth=a.max_depth
+        a.scope,
+        a.seed,
+        PoliteFetcher(_bases_of(a.seed)),
+        max_pages=a.max_pages,
+        max_depth=a.max_depth,
     )
     path = write_candidates(a.scope, candidates, a.out_dir)
     logger.success("{} candidates for {} -> {}", len(candidates), a.scope, path)
