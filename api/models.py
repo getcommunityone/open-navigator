@@ -810,3 +810,7 @@ class CityQuestionReply(Base):
     replied_on = Column(Date, nullable=True)
     status = Column(Text, nullable=False, default="pending", server_default=text("'pending'"))
     created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc), server_default=func.now())
+    # Set by the review queue (#4060): who decided ("page_check", "agent" or "owner"), why, and when.
+    reviewed_by = Column(Text, nullable=True)
+    review_reason = Column(Text, nullable=True)
+    reviewed_at = Column(DateTime(timezone=True), nullable=True)
