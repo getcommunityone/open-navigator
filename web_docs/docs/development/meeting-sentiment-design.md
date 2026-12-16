@@ -300,6 +300,6 @@ contract was left to settle before the first commit.
   the bars inside `ChartFrame`, 25 decisions a page. `?state=` sets the scope (the label reads "National" or the state's
   name, from the same parameter the API gets) and `?order=total` sorts by most speakers; net support is the default.
   The title is the takeaway from the decisions shown ("More speakers spoke against than for on 2 of these 3 decisions
-  · Alabama"), with the sums behind the ⓘ, and falls back to "Public comment by decision · <scope>" with no data.
+  · Alabama"), with the sums behind the ⓘ, and falls back to "Public comment by decision · \<scope\>" with no data.
   `available: false` shows "isn't published yet"; an empty list shows "No public comment recorded".
 - Still to do: "No public comment recorded" on a decision's own page when it has no row.
