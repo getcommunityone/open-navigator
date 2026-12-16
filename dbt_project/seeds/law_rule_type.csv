@@ -1,8 +1,11 @@
 topic_slug,rule_type,label,sort_order,palette_key
 short-term-rentals,banned,Banned,1,strict
 short-term-rentals,owner_occupied_only,Only in the owner's home,2,limited
-short-term-rentals,capped,Capped in number,3,limited
-short-term-rentals,allowed_in_some_zones,Allowed in some zones,4,partial
-short-term-rentals,allowed_with_permit,Allowed with a permit,5,permit
-short-term-rentals,allowed_no_rule,Allowed with no special rule,6,open
-short-term-rentals,no_rule_found,No rule found in the code,7,unknown
+short-term-rentals,special_exception_only,Needs zoning board approval,3,limited
+short-term-rentals,capped,Capped in number,4,limited
+short-term-rentals,allowed_in_some_zones,Allowed in some zones,5,partial
+short-term-rentals,apartments_up_to_days,Apartments allowed for limited days; houses need approval,6,partial
+short-term-rentals,allowed_up_to_days,Allowed for limited days a year,7,permit
+short-term-rentals,allowed_with_permit,Allowed with a permit,8,permit
+short-term-rentals,allowed_no_rule,Allowed with no special rule,9,open
+short-term-rentals,no_rule_found,No rule found in the code,10,unknown
