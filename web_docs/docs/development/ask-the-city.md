@@ -27,7 +27,8 @@ On the short-term rentals topic, with a city or town in scope: on the rules map,
 Once someone opens the question for a place, readers see that for 14 days, so a city isn't sent the same question again
 and again. We can see that the email app was opened, not that the email was sent.
 
-A place whose name fits two governments in the state, such as a city and a town, gets no button: we can't tell which to ask.
+When a city and a township share a name, the question goes to the city. Two cities, or two towns, of one name in a state get
+no button: we can't tell which to ask.
 
 ## What we keep
 
