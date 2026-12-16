@@ -73,10 +73,10 @@ end)
 
 {#- The regex that finds a turn's own phrases (phrase_alt: int_meeting_reading_turn_phrase.phrase_alt). A phrase counts
     only where it stands alone: not next to another capitalised word ("Bob Johnson Park" is no "Johnson Park"; an opener
-    such as "The" or "At" is fine), and not where a person is being introduced ("my name is Susan Park", "my neighbor",
+    such as "The" or "At" is fine), not after a number (a home address: "9999 Fox Run Trail"), and not where a person is being introduced ("my name is Susan Park", "my neighbor",
     "Mr."). -#}
 {% macro mr_phrase_regex(phrase_alt) -%}
-{%- set before -%}(?<!\m(?!(?:The|A|An|At|In|On|And|For|From|To|Of|Our|Your|This|That|These|So|But|Or|Near|By|With|Then|Like|Um|Uh|Over|Across|Is|Was|Will|If|When|Where|As|We|It|Both|What|Because|Behind|Inside|Outside|Around|Along)\M)[[:upper:]][[:alpha:]''’.-]*\s+)(?<![[:alnum:]''’-])(?<!\m(?:[Nn]ame\s+is|[Nn]ame\s+was|[Nn]ame(?:''|’)s|I\s+am|I(?:''|’)m|[Tt]his\s+is|[Nn]eighbou?rs?|[Ff]riend|[Ss]on|[Dd]aughter|[Hh]usband|[Ww]ife|[Mm]other|[Ff]ather|[Bb]rother|[Ss]ister|[Mm]iss|[Mm]rs?\.?|[Mm]s\.?|[Dd]r\.?)\s+){%- endset -%}
+{%- set before -%}(?<!\m(?!(?:The|A|An|At|In|On|And|For|From|To|Of|Our|Your|This|That|These|So|But|Or|Near|By|With|Then|Like|Um|Uh|Over|Across|Is|Was|Will|If|When|Where|As|We|It|Both|What|Because|Behind|Inside|Outside|Around|Along)\M)[[:upper:]][[:alpha:]''’.-]*\s+)(?<![[:alnum:]''’-])(?<![0-9][.,]?\s+)(?<!\m(?:[Nn]ame\s+is|[Nn]ame\s+was|[Nn]ame(?:''|’)s|I\s+am|I(?:''|’)m|[Tt]his\s+is|[Nn]eighbou?rs?|[Ff]riend|[Ss]on|[Dd]aughter|[Hh]usband|[Ww]ife|[Mm]other|[Ff]ather|[Bb]rother|[Ss]ister|[Mm]iss|[Mm]rs?\.?|[Mm]s\.?|[Dd]r\.?)\s+){%- endset -%}
 {%- set after -%}(?![[:alnum:]-])(?!\s+(?!I\M)[[:upper:]]){%- endset -%}
 ('{{ before }}(' || {{ phrase_alt }} || '){{ after }}')
 {%- endmacro %}

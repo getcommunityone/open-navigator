@@ -258,7 +258,8 @@ Privacy, in this order (helpers in `dbt_project/macros/meeting_reading_turn_filt
      neighbor", is not set aside either;
    - rule and gazetteer finds only. An NER guess never counts, because NER can take a person for a place;
    - a road counts only when an official or staff member said it, so a resident's own street stays masked. A resident's
-     church, school, college, hospital or clinic stays masked too;
+     church, school, college, hospital or clinic stays masked too, and so does any name right after a number, which is
+     how a home address is said ("9999 Fox Run Trail");
    - a phrase that can be a person is left out: one with a given name before its last word ("Susan Park"; given names
      come from `person_government`), one that overlaps a person the meeting mentions, or one with a word of any
      speaker's heard name.

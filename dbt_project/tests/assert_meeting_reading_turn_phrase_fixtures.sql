@@ -26,6 +26,8 @@ fixture(case_name, turn_text, phrase_alt, want) as (
     ('name after it masked',    'We met at Johnson Park Pruitt about it.',               'Johnson\s+Park',     'We met at [name] about it.'),
     -- a person introduced by a name shaped like a place
     ('introduced masked',       'Hello, my neighbor Susan Park said no.',                'Susan\s+Park',       'Hello, my neighbor [name] said no.'),
+    -- a home address on a street named like a place (made up)
+    ('home address masked',     'Hello, I live at 9999 Fox Run Trail and I am against it.', 'Fox\s+Run\s+Trail',  'Hello, I live at 9999 [name] and I am against it.'),
     -- two phrases, put back in order
     ('two in order',            'From Mill Creek Plaza to River Run Park and back to Mill Creek Plaza.', 'Mill\s+Creek\s+Plaza|River\s+Run\s+Park', 'From Mill Creek Plaza to River Run Park and back to Mill Creek Plaza.')
 ),
