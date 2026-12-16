@@ -37,12 +37,14 @@
     so the projection doesn't matter.
 */
 
-with j as (
+-- Not materialized: kept as separate steps, Postgres guesses 92 places where there are thousands and compares row by row
+-- (over 20 minutes; 1 minute inlined, same rows, 2026-12-15).
+with j as not materialized (
     select jurisdiction_id, geoid, jurisdiction_type, funcstat
     from {{ ref('int_jurisdictions') }}
 ),
 
-gov as (
+gov as not materialized (
     select jurisdiction_id, geoid, jurisdiction_type
     from j
     where funcstat in ('A', 'B', 'C')
