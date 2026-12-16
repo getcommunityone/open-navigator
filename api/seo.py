@@ -292,6 +292,9 @@ class RouteMeta:
     jsonld: list[dict[str, Any]] = field(default_factory=list)
     # The path (and query) these tags were rendered for; set by render_spa_page.
     rendered_for: str = ""
+    # og:url / twitter:url when the shared link is not the canonical page (a story scoped to a city, #1939); else the
+    # canonical is used.
+    og_url: str = ""
 
     @property
     def heading(self) -> str:
@@ -313,6 +316,24 @@ def _first(query: Mapping[str, Any], key: str) -> str | None:
         v = v[0] if v else None
     v = (v or "").strip() if isinstance(v, str) else None
     return v or None
+
+
+# A ?city= worth naming in a preview: letters, spaces, periods, apostrophes and hyphens, as a place name is written.
+_CITY_RE = re.compile(r"[A-Za-z][A-Za-z .'-]{0,39}")
+
+
+def city_label(raw: str | None, state_code: str | None) -> str | None:
+    """``"Tuscaloosa, Alabama"`` for a story scoped to a city (#1939), or None.
+
+    Only with a real state, and only a value shaped like a place name (the app shows the same ``?city=`` as its scope
+    label). It is not checked against the warehouse, so a city page is never indexed: it keeps the state page as its
+    canonical and is marked noindex."""
+    if not raw or not state_code or state_code not in STATE_NAMES:
+        return None
+    city = " ".join(raw.split())
+    if not _CITY_RE.fullmatch(city):
+        return None
+    return f"{city}, {STATE_NAMES[state_code]}"
 
 
 def story_page_title(topic_title: str, state_name: str | None = None) -> str:
@@ -396,6 +417,15 @@ def route_meta(
         ]
         if state_code and not thin:
             crumbs.append(Breadcrumb(label or state_code, state_url))
+        # #1939: a story scoped to a city names it in the title and description, so a pasted link previews with its
+        # place. The page itself stays the state's (canonical, breadcrumbs); og:url is the shared, city-scoped link.
+        city_raw = _first(query, "city")
+        place = city_label(city_raw, state_code)
+        og_url = ""
+        if place:
+            label = place
+            robots = "noindex, follow"
+            og_url = f"{state_url}?{urlencode({'city': ' '.join((city_raw or '').split())})}"
         description = f"{label}: {story.lede}" if label else story.lede
         return RouteMeta(
             page_title(story_page_title(story.title, label)),
@@ -404,6 +434,7 @@ def route_meta(
             robots=robots,
             og_type="article",
             breadcrumbs=crumbs,
+            og_url=og_url,
         )
 
     route = ROUTES.get(p)
@@ -527,16 +558,17 @@ def render_index(doc: str, meta: RouteMeta) -> str:
             meta.canonical,
         )
     t, d, c = _attr(meta.title), _attr(meta.description), _attr(meta.canonical)
+    og = _attr(meta.og_url) if meta.og_url else c
     doc = _sub_or_insert(doc, r"<title>.*?</title>", f"<title>{t}</title>")
     for attr, name, value in (
         ("name", "title", t),
         ("name", "description", d),
         ("name", "robots", _attr(meta.robots)),
         ("property", "og:type", _attr(meta.og_type)),
-        ("property", "og:url", c),
+        ("property", "og:url", og),
         ("property", "og:title", t),
         ("property", "og:description", d),
-        ("name", "twitter:url", c),
+        ("name", "twitter:url", og),
         ("name", "twitter:title", t),
         ("name", "twitter:description", d),
     ):
