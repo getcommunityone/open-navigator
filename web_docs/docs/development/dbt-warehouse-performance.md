@@ -57,6 +57,7 @@ Each SQL fix is its own pull request. It must produce identical output, checked 
 | ANALYZE only on large runs; md5 compare only on candidates | `event_documents` | 6–17 min per run |
 | Read each transcript once | `int_transcript_keyword_topic`, `int_transcript_keyword_cause` | cause 36 min to 3–10; topic about 1 h to about 5 min |
 | Locate all fragments against one copy of the transcript | `meeting_passage_speaker` | about 3–4 h to about 40 min |
+| Count distinct leaders per city, state and nation from one sort, not three (#3827) | `jurisdiction_state_aggregate` | failed at the 5 GB temp cap after 30 min; now 8 to 11 min |
 | Build on `int_recorded_meeting`; a cheap non-blank test | `recorded_meeting_year`, transcript staging | 8–16 min to under 1 |
 | Hash self-join in place of a correlated `min()` | `meeting_comment` | up to 8.6 min to about 1 |
 | Precomputed name join, materialized base CTEs | `int_jurisdiction_websites` | 4–9 min to 1–2 |
