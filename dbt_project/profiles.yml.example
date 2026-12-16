@@ -15,6 +15,8 @@ open_navigator:
       schema: public
       threads: 4
       keepalives_idle: 0
+      # #3469: dev statement_timeout (3h) is set via +pre-hook in dbt_project.yml
+      # (dbt-postgres ignores `options:` here). Override with --vars '{statement_timeout: "0"}'.
       
     prod:
       type: postgres
