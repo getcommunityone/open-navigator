@@ -143,7 +143,10 @@ timed as (
                     btrim(regexp_replace(coalesce(s.cue ->> 'text', ''), '\s+', ' ', 'g'))  as cue_text
                 from jsonb_array_elements(d.segments) with ordinality as s(cue, ord)
                 where (s.cue ->> 'start') ~ '^[0-9]+(\.[0-9]+)?$'
-                  and floor((s.cue ->> 'start')::numeric / 180)::int = t.window_index
+                  and case
+                          when (s.cue ->> 'start') ~ '^[0-9]+(\.[0-9]+)?$'
+                          then floor((s.cue ->> 'start')::numeric / 180)::int
+                      end = t.window_index
             ) wc
         ) cp
         where to_tsvector('english', cp.cue_pair_text) @@ t.q
