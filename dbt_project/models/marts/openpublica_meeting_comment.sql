@@ -23,6 +23,8 @@
     to take a side on is a miss (a ceasefire call, a social media complaint read as "for"). A Jev for / against
     becomes no_position (side_method jev) when the comment names no item (no item_key) and has no word-match vote
     candidate in its meeting (int_openpublica_comment__vote_candidate). Rule for / against never change.
+    One exception: a comment that says a data center word names what it opposes, so a Jev against stays against. A Jev
+    for there still takes no side: in a sample it was right 9 times in 30 (a yes on a data center ban reads as "for").
 
     item_key is the first item / ordinance number, read as in openpublica_meeting_vote; a comment links to the vote on
     the same item_key in the same meeting (vote_link_method item_key); otherwise to the word-match candidate Jev rates
@@ -129,7 +131,8 @@ select
         when l.side <> 'unclear' then l.side
         -- #2887: general public comment that names no item and has no candidate vote takes no side
         when l.side_p >= 0.8 and l.side_choice in ('for', 'against')
-             and l.item_key is null and not l.has_vote_candidate then 'no_position'
+             and l.item_key is null and not l.has_vote_candidate
+             and not (l.side_choice = 'against' and l.comment_text ~* '{{ data_center_regex() }}') then 'no_position'
         when l.side_p >= 0.8 then l.side_choice
         else 'unclear'
     end)::text                                                            as side,
