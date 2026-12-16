@@ -8,7 +8,8 @@ CLAUDE.md's no-fabricated-data rule, missing dollar figures pass through as JSON
 null (never 0), and a missing city/county gracefully falls back to the state
 row with `matched=false` rather than inventing a place.
 
-Source: public.jurisdiction_finance (one row per government, latest fiscal year)
+Source: public.jurisdiction_finance (one row per government and fiscal year;
+the latest year is served unless the optional `year` parameter names one, #3470)
 and public.jurisdiction_finance_category (tidy/long, one row per government ×
 spending category). Both are resolved unqualified via the connection
 search_path (public in dev / gold in prod), matching the other serving routes
@@ -71,6 +72,7 @@ _CITY_SQL = f"""
       AND state_code = $1
       AND (lower(jurisdiction_name) = lower($2)
            OR jurisdiction_name ILIKE $2 || '%')
+      AND ($3::int IS NULL OR fiscal_year = $3::int)
     ORDER BY (lower(jurisdiction_name) = lower($2)) DESC,
              fiscal_year DESC
     LIMIT 1
@@ -85,6 +87,7 @@ _COUNTY_SQL = f"""
       AND (lower(jurisdiction_name) = lower($2)
            OR jurisdiction_name ILIKE $2 || '%'
            OR jurisdiction_name ILIKE $2 || ' County%')
+      AND ($3::int IS NULL OR fiscal_year = $3::int)
     ORDER BY (lower(jurisdiction_name) = lower($2)) DESC,
              fiscal_year DESC
     LIMIT 1
@@ -96,6 +99,7 @@ _STATE_SQL = f"""
     FROM jurisdiction_finance
     WHERE gov_type = 'state'
       AND state_code = $1
+      AND ($2::int IS NULL OR fiscal_year = $2::int)
     ORDER BY fiscal_year DESC
     LIMIT 1
 """
@@ -109,6 +113,7 @@ _ANY_SQL = f"""
     SELECT {_FINANCE_COLS}
     FROM jurisdiction_finance
     WHERE state_code = $1
+      AND ($2::int IS NULL OR fiscal_year = $2::int)
     ORDER BY direct_expenditure DESC NULLS LAST, fiscal_year DESC
     LIMIT 1
 """
@@ -434,6 +439,14 @@ async def get_local_finance(
             "Omit for the city→county→state cascade."
         ),
     ),
+    year: Optional[str] = Query(
+        None,
+        description=(
+            "Fiscal year to serve (4 digits, e.g. 2024). Omit for the latest "
+            "year on file. Each cascade step looks only at this year; with no "
+            "row for it anywhere the response is a 404, never another year."
+        ),
+    ),
 ) -> LocalFinanceResponse:
     """Return real finance figures for the best-matching government.
 
@@ -449,6 +462,15 @@ async def get_local_finance(
     if not state_code:
         raise HTTPException(status_code=400, detail="A valid state code is required.")
 
+    year_int: Optional[int] = None
+    if year is not None and year.strip():
+        y = year.strip()
+        if not (len(y) == 4 and y.isdigit()):
+            raise HTTPException(
+                status_code=400, detail="year must be a 4-digit fiscal year, e.g. 2024."
+            )
+        year_int = int(y)
+
     _ALLOWED_LEVELS = {"city", "county", "state", "school_district"}
     if level is not None and level not in _ALLOWED_LEVELS:
         raise HTTPException(
@@ -463,6 +485,7 @@ async def get_local_finance(
         span.set_attribute("local_finance.city", city or "")
         span.set_attribute("local_finance.county", county or "")
         span.set_attribute("local_finance.requested_level", level or "")
+        span.set_attribute("local_finance.requested_year", year_int or 0)
 
         try:
             pool = await get_db_pool()
@@ -480,7 +503,7 @@ async def get_local_finance(
                                 detail="city is required when level=city.",
                             )
                         with tracer.start_as_current_span("local-finance-city"):
-                            row = await conn.fetchrow(_CITY_SQL, state_code, city)
+                            row = await conn.fetchrow(_CITY_SQL, state_code, city, year_int)
                     elif level == "county":
                         if not county:
                             raise HTTPException(
@@ -489,22 +512,22 @@ async def get_local_finance(
                             )
                         with tracer.start_as_current_span("local-finance-county"):
                             row = await conn.fetchrow(
-                                _COUNTY_SQL, state_code, _strip_county(county)
+                                _COUNTY_SQL, state_code, _strip_county(county), year_int
                             )
                     elif level == "state":
                         with tracer.start_as_current_span("local-finance-state"):
-                            row = await conn.fetchrow(_STATE_SQL, state_code)
+                            row = await conn.fetchrow(_STATE_SQL, state_code, year_int)
                         if row is None:
                             # Mirror the cascade's state fallback (e.g. DC).
                             with tracer.start_as_current_span("local-finance-any"):
-                                row = await conn.fetchrow(_ANY_SQL, state_code)
+                                row = await conn.fetchrow(_ANY_SQL, state_code, year_int)
                     else:  # school_district
                         if city:
                             with tracer.start_as_current_span(
                                 "local-finance-school"
                             ):
                                 row = await conn.fetchrow(
-                                    _SCHOOL_SQL, state_code, f"{city} City"
+                                    _SCHOOL_SQL, state_code, f"{city} City", year_int
                                 )
                         elif county:
                             with tracer.start_as_current_span(
@@ -514,6 +537,7 @@ async def get_local_finance(
                                     _SCHOOL_SQL,
                                     state_code,
                                     f"{_strip_county(county)} County",
+                                    year_int,
                                 )
                         else:
                             raise HTTPException(
@@ -529,26 +553,27 @@ async def get_local_finance(
                         raise HTTPException(
                             status_code=404,
                             detail=(
-                                f"No finance data available for level '{level}'."
+                                f"No finance data available for level '{level}'"
+                                + (f" in fiscal year {year_int}." if year_int else ".")
                             ),
                         )
                     level_out, matched = level, True
 
                 elif city:
                     with tracer.start_as_current_span("local-finance-city"):
-                        row = await conn.fetchrow(_CITY_SQL, state_code, city)
+                        row = await conn.fetchrow(_CITY_SQL, state_code, city, year_int)
                     if row is not None:
                         level_out, matched = "city", True
 
                 if level is None and row is None and county:
                     with tracer.start_as_current_span("local-finance-county"):
-                        row = await conn.fetchrow(_COUNTY_SQL, state_code, county)
+                        row = await conn.fetchrow(_COUNTY_SQL, state_code, county, year_int)
                     if row is not None:
                         level_out, matched = "county", True
 
                 if level is None and row is None:
                     with tracer.start_as_current_span("local-finance-state"):
-                        row = await conn.fetchrow(_STATE_SQL, state_code)
+                        row = await conn.fetchrow(_STATE_SQL, state_code, year_int)
                     # matched stays False here: either no city/county was asked
                     # for, or the requested one wasn't found and we fell back.
                     level_out = "state"
@@ -557,7 +582,7 @@ async def get_local_finance(
                     # Catch state-level governments stored under a non-'state'
                     # gov_type (e.g. Washington, DC). matched stays False.
                     with tracer.start_as_current_span("local-finance-any"):
-                        row = await conn.fetchrow(_ANY_SQL, state_code)
+                        row = await conn.fetchrow(_ANY_SQL, state_code, year_int)
                     if row is not None:
                         level_out = row["gov_type"]
 
@@ -565,7 +590,10 @@ async def get_local_finance(
                     span.set_attribute("local_finance.found", False)
                     raise HTTPException(
                         status_code=404,
-                        detail=f"No finance data available for state '{state_code}'.",
+                        detail=(
+                            f"No finance data available for state '{state_code}'"
+                            + (f" in fiscal year {year_int}." if year_int else ".")
+                        ),
                     )
 
                 with tracer.start_as_current_span("local-finance-categories"):
@@ -596,10 +624,12 @@ async def get_local_finance(
         ]
 
         fiscal_year = row["fiscal_year"]
-        note = (
-            f"Latest available data: fiscal year {fiscal_year}. "
-            "Figures are the government's own reported revenue and spending."
+        lead = (
+            f"Fiscal year {fiscal_year}, as asked."
+            if year_int is not None
+            else f"Latest available data: fiscal year {fiscal_year}."
         )
+        note = f"{lead} Figures are the government's own reported revenue and spending."
 
         span.set_attribute("local_finance.level", level_out)
         span.set_attribute("local_finance.matched", matched)
@@ -644,6 +674,7 @@ _SCHOOL_SQL = f"""
     WHERE gov_type = 'school_district'
       AND state_code = $1
       AND lower(jurisdiction_name) = lower($2)
+      AND ($3::int IS NULL OR fiscal_year = $3::int)
     ORDER BY fiscal_year DESC
     LIMIT 1
 """
@@ -695,13 +726,13 @@ async def get_combined_finance(
                 stacked: list[tuple[str, object]] = []
 
                 if city:
-                    r = await conn.fetchrow(_CITY_SQL, state_code, city)
+                    r = await conn.fetchrow(_CITY_SQL, state_code, city, None)
                     if r is not None:
                         stacked.append(("city", r))
                 if county:
                     # County rows are stored under the bare stem ("Tuscaloosa"),
                     # so strip a trailing " County" before matching.
-                    r = await conn.fetchrow(_COUNTY_SQL, state_code, _strip_county(county))
+                    r = await conn.fetchrow(_COUNTY_SQL, state_code, _strip_county(county), None)
                     if r is not None:
                         stacked.append(("county", r))
 
@@ -709,10 +740,10 @@ async def get_combined_finance(
                 # picked a city, else the county school district.
                 sd = None
                 if city:
-                    sd = await conn.fetchrow(_SCHOOL_SQL, state_code, f"{city} City")
+                    sd = await conn.fetchrow(_SCHOOL_SQL, state_code, f"{city} City", None)
                 if sd is None and county:
                     stem = _strip_county(county)
-                    sd = await conn.fetchrow(_SCHOOL_SQL, state_code, f"{stem} County")
+                    sd = await conn.fetchrow(_SCHOOL_SQL, state_code, f"{stem} County", None)
                 if sd is not None:
                     stacked.append(("school_district", sd))
 

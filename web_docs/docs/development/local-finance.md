@@ -16,8 +16,13 @@ matches the place: city, then county, then state.
 
 - **Source:** U.S. Census Bureau, Annual Survey of State & Local Government Finances and Census of Governments, via the
   Tax Policy Center. The response carries it as `source`.
-- **Year:** one fiscal year per government, the latest loaded, sent as a string (`fiscal_year`, CLAUDE.md "Calendar
+- **Year:** the latest fiscal year loaded for the government, sent as a string (`fiscal_year`, CLAUDE.md "Calendar
   Years"). When #3470 was opened, Tuscaloosa was fiscal year 2023 (direct expenditure $240.2M).
+- **Asking for a year (2026-12-16):** the optional `year` parameter (4 digits, for example `year=2024`) serves that
+  fiscal year. Every step of the city, county, state cascade looks only at that year. With no row for it anywhere the
+  answer is a 404 that names the year, never another year's figures. A `year` that isn't 4 digits is a 400. The `note`
+  then reads "Fiscal year 2024, as asked." instead of "Latest available data". `/api/local-finance/combined` doesn't
+  take `year` yet. Tests: `tests/test_api_local_finance_year_3470.py`.
 - **Spending areas:** `categories`, from `public.jurisdiction_finance_category`. These are our own broad groups (for
   example Public Safety, Administration & Government), each with its amount and `share_pct` of direct expenditure.
 - **Missing values:** a missing figure is JSON `null`, never 0. A place with no figures of its own falls back to the
@@ -46,5 +51,6 @@ These need an ingestion run and a dbt rebuild on the warehouse:
 - Serve the Census's own line items in `public.jurisdiction_finance_category` beside our groups, with
   `category_source` = `census_line` or `grouped`. The line items are police, fire, streets and highways, parks, water,
   sewer and debt outstanding.
-- Add a `year` parameter to `/api/local-finance`. It means nothing until more than one year is kept.
+- ~~Add a `year` parameter to `/api/local-finance`.~~ Done 2026-12-16 (see "Asking for a year" above). It changes
+  nothing a reader sees until the mart keeps more than one year.
 - Add a test that checks Tuscaloosa's 2023 and 2024 totals and the six line items against the Census source values.
