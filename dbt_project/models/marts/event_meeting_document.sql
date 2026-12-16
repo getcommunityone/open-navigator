@@ -99,7 +99,13 @@ with docs as (
         state,
         document_type,
         document_url,
-        doc_date,
+        -- #4041: a date more than a year ahead, or minutes dated after today, is a typo in the source link
+        -- ("_10032323"). Unknown is better than wrong (#472): the date goes, the document and its link stay.
+        (case
+            when doc_date > current_date + 365 then null
+            when document_type = 'minutes' and doc_date > current_date then null
+            else doc_date
+        end)::date                                          as doc_date,
         meeting_title,
         body_key,
         -- jurisdiction_id is '<name-slug>_<geoid>' (e.g. 'tuscaloosa_0177256');
