@@ -297,18 +297,24 @@ def send_batches(
     client_factory: Any = _anthropic_client,
     check: Any = check_budget,
     prices: dict[str, Any] | None = None,
+    pending_requests: int = 0,
 ) -> dict[str, Any]:
     """Create one batch per chunk while each fits the spending budget, calling ``record(batch, chunk)`` for each.
 
     ``{"batch_ids": [...]}``, plus ``"stopped"`` (the reason) when the budget stopped the run. No client is made
-    when the first batch doesn't fit, so a machine at the default budget of 0 needs no key."""
+    when the first batch doesn't fit, so a machine at the default budget of 0 needs no key.
+
+    ``pending_requests`` is how many requests sit in batches submitted earlier and not yet collected: their usage is
+    not logged yet, so each counts at this run's average worst case per request."""
     prices = prices if prices is not None else load_prices()
     out: dict[str, Any] = {"batch_ids": []}
     client = None
-    # A batch's usage is logged only when it is collected, so this run's earlier batches are added by hand.
-    committed = 0.0
-    for i, chunk in enumerate(chunks, 1):
-        worst = chunk_worst_usd(chunk, model, prices)
+    # A batch's usage is logged only when it is collected, so uncollected batches (earlier runs' and this run's)
+    # are added by hand.
+    worsts = [chunk_worst_usd(chunk, model, prices) for chunk in chunks]
+    n_requests = sum(len(c) for c in chunks)
+    committed = max(0, pending_requests) * (sum(worsts) / n_requests if n_requests else 0.0)
+    for i, (chunk, worst) in enumerate(zip(chunks, worsts), 1):
         stop = budget_stop(model, committed + worst, check=check)
         if stop:
             logger.warning(
@@ -387,7 +393,12 @@ def submit(args: argparse.Namespace) -> dict[str, Any]:
                 )
             conn.commit()
 
-        summary.update(send_batches(chunks, model=args.model, record=record))
+        with conn.cursor() as cur:
+            cur.execute(f"SELECT coalesce(sum(request_count), 0) FROM {BATCH_TABLE} WHERE collected_at IS NULL")
+            pending = int(cur.fetchone()[0])
+        if pending:
+            logger.info("{:,} request(s) in uncollected batches count against the budget", pending)
+        summary.update(send_batches(chunks, model=args.model, record=record, pending_requests=pending))
         if summary["batch_ids"]:
             logger.success("Submitted {} of {} batch(es)", len(summary["batch_ids"]), len(chunks))
         return summary

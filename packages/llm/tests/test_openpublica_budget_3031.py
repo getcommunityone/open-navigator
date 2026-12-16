@@ -218,3 +218,13 @@ def test_jev_meeting_estimate_uses_the_input_rate() -> None:
         text, chunk_chars=js.DEFAULT_CHUNK_CHARS, max_chunks=js.DEFAULT_MAX_CHUNKS, rate=rate
     ) == pytest.approx(tokens * 2.0 / 1_000_000)
     assert js.meeting_worst_usd(text, chunk_chars=1000, max_chunks=2, rate=None) == 0.0
+
+
+def test_rewrite_counts_requests_in_uncollected_batches(monkeypatch: pytest.MonkeyPatch) -> None:
+    # One request's worst case is about $0.0061. With $0.01 a fresh run sends it; with one request still waiting in
+    # an earlier, uncollected batch, the same run sends nothing.
+    monkeypatch.setenv("LLM_DAILY_BUDGET_USD", "0.01")
+    kw: dict[str, Any] = {"model": "claude-haiku-5-5", "record": lambda b, c: None, "check": _check(), "prices": PRICES}
+    assert rw.send_batches([_chunk(1)], client_factory=FakeAnthropic, **kw)["batch_ids"] == ["batch_1"]
+    out = rw.send_batches([_chunk(1)], client_factory=FakeAnthropic, pending_requests=1, **kw)
+    assert out["batch_ids"] == [] and "daily budget $0.01 reached" in out["stopped"]

@@ -385,6 +385,8 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     logger.info("{:,} Open Publica transcript(s) to screen (questions {})", len(rows), QUESTION_VERSION)
 
     summary: dict[str, Any] = {"selected": len(rows), "screened": 0, "empty": 0, "failed": 0, "input_tokens": 0}
+    if not args.dry_run:
+        summary["cost_usd"] = 0.0
     rate = model_price("jev-", "interactive", load_prices())
     if args.dry_run:
         est = sum(
@@ -405,7 +407,8 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         meeting_worst_usd(first["transcript_text"], chunk_chars=args.chunk_chars, max_chunks=args.max_chunks, rate=rate),
     )
     if stop:
-        # No client is made, so a machine at the default budget of 0 needs no Jev key.
+        # Checked here as well as in screen_rows so that no client is made: a machine at the default budget of 0
+        # needs no Jev key.
         logger.warning("STOP: budget: {} ({}); {:,} transcript(s) not screened", stop, model, len(rows))
         summary["stopped"] = stop
         return summary

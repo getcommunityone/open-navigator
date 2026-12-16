@@ -99,8 +99,8 @@ The two Open Publica jobs ask the guard themselves, in Python, before each paid 
 
 - **Rewrite** (`python -m llm.openpublica.rewrite submit`, Claude batches): before each batch it checks the batch's
   worst case, every request's input (about 4 characters a token) plus `MAX_TOKENS` of output, at the model's batch
-  price. A batch's usage is logged only when it is collected, so the run adds its own earlier batches to the estimate.
-  Batches submitted by an earlier run and not yet collected are not counted until `collect` logs them.
+  price. A batch's usage is logged only when it is collected, so every request still in an uncollected batch (an
+  earlier run's, or this run's) is added to the estimate at the run's average worst case per request.
 - **Jev screen** (`python -m llm.openpublica.jev_screen`): before each meeting it checks the meeting's input at Jev's
   input price. Jev logs each call as it goes, so each check sees the run's spend so far.
 - Both use their usage rows' own stage, so a step limit works for them: `LLM_BUDGET_USD_OPENPUBLICA_REWRITE` and
