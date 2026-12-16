@@ -8,7 +8,7 @@ Design: ``web_docs/docs/development/weekly-email-and-alerts-design.md`` ("Texts"
   the government, the date and the item's link, all copied from the row, then how many more are waiting and "Reply STOP
   to end". It aims at one SMS segment (160 GSM characters): the time, then the title, are shortened or dropped to fit;
   an item whose link alone makes it longer than 3 segments is not texted.
-* **Which item.** The soonest match no text has carried (``alert_match.text_send_id`` null, migration 123). The send
+* **Which item.** The soonest match no text has carried (``alert_match.text_send_id`` null, migration 124). The send
   marks it in the same transaction, so a match is texted once; the others wait for the next day's text. The email jobs
   mark ``email_send_id`` on their own, so a match can go out by email and by text.
 * **Who.** Readers whose ``user_phone.confirmed_at`` is set, with a verified, active sign-in. Stopping email

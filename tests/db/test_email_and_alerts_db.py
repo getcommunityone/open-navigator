@@ -110,7 +110,7 @@ def email_db(seeded_db):
             _migration("121"),
             _migration("122"),
             # alert_match.text_send_id (#3783), which the AlertMatch model maps.
-            _migration("123"),
+            _migration("124"),
         )
     )
     try:
@@ -178,7 +178,7 @@ def test_the_foreign_keys_cascade_or_set_null(email_db):
     assert [(f["tbl"], f["ref"], f["on_delete"]) for f in fks] == [
         ("alert_match", '"user"', "c"),
         ("alert_match", "email_send", "n"),
-        ("alert_match", "text_send", "n"),  # migration 123 (#3783)
+        ("alert_match", "text_send", "n"),  # migration 124 (#3783)
         ("email_send", '"user"', "c"),
         ("email_unsubscribe_event", '"user"', "c"),
         ("user_email_pref", '"user"', "c"),

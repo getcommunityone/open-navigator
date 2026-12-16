@@ -1,7 +1,7 @@
 """#3783: the text alert job on Postgres (``core_lib.notify.text_alerts``).
 
 Two fresh databases inside the throwaway cluster (the shared seed database is not touched): an API database with the
-real migrations (follows 085, 093, 099, 118; email and alerts 120, 121; phone and texts 122, 123) and synthetic readers
+real migrations (follows 085, 093, 099, 118; email and alerts 120, 121; phone and texts 122, 124) and synthetic readers
 with the reserved 555-01xx numbers; and a serving database with synthetic ``jurisdictions``, ``topic_upcoming`` and
 ``civicsearch_topic`` rows. Every text goes to the fake transport; nothing touches the network.
 """
@@ -158,7 +158,7 @@ def dbs(seeded_db):
             API,
             *(
                 _migration(p)
-                for p in ("085", "093", "099", "118", "120", "121", "122", "123")
+                for p in ("085", "093", "099", "118", "120", "121", "122", "124")
             ),
             FOLLOWS,
         )

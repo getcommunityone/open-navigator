@@ -559,7 +559,7 @@ class AlertMatch(Base):
         ForeignKey("email_send.email_send_id", ondelete="SET NULL", name="fk_alert_match_email_send"),
         nullable=True,
     )
-    # The text that carried this match (#3783, migration 123); set with the send, so a match is texted once.
+    # The text that carried this match (#3783, migration 124); set with the send, so a match is texted once.
     text_send_id = Column(
         BigInteger().with_variant(Integer, "sqlite"),
         ForeignKey("text_send.text_send_id", ondelete="SET NULL", name="fk_alert_match_text_send"),

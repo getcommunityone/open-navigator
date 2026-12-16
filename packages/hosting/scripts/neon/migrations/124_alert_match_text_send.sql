@@ -9,7 +9,7 @@
 -- name matches api/models.py, so Base.metadata.create_all and this file build the same column.
 --
 -- Safe to run more than once. Needs 120 (alert_match) and 122 (text_send). Dev and local only:
---   psql "$NEON_DATABASE_URL_DEV" -v ON_ERROR_STOP=1 -f packages/hosting/scripts/neon/migrations/123_alert_match_text_send.sql
+--   psql "$NEON_DATABASE_URL_DEV" -v ON_ERROR_STOP=1 -f packages/hosting/scripts/neon/migrations/124_alert_match_text_send.sql
 -- Applying it to production is the owner's call.
 
 BEGIN;
