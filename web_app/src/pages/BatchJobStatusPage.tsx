@@ -1759,15 +1759,21 @@ export default function BatchJobStatusPage() {
               analyses_full: 'Analysis full',
               reports_full: 'Reports full',
             }
-            // Discover-stage per-entity split labels (counties vs municipalities).
+            // Discover-stage per-entity split labels (#3072: counties, cities, townships, school districts).
             const entityShort: Record<string, string> = {
               counties: 'Co',
-              municipalities: 'Mun',
+              cities: 'City',
+              municipalities: 'City',
+              townships: 'Twp',
+              school_districts: 'SD',
               openpublica: 'OP',
             }
             const entityLabel: Record<string, string> = {
               counties: 'Counties',
-              municipalities: 'Municipalities (cities/towns)',
+              cities: 'Cities',
+              municipalities: 'Cities',
+              townships: 'Towns and townships',
+              school_districts: 'School districts',
               openpublica: 'Open Publica places (no channel needed)',
             }
             // Count-only lines (#3005): where Transcripts come from, and which reading Analysis light counts.
@@ -1831,10 +1837,10 @@ export default function BatchJobStatusPage() {
                 n: 0,
                 stage: 'discover',
                 unit: 'jurisdictions',
-                sub: 'channel discovery + load — scrape sites / search YouTube, then catalog matches',
+                sub: 'active governments, or places with a website or known channel — non-government places left out',
                 pill: true,
                 drill: openDiscoverMisses,
-                failTitle: 'Places with no YouTube channel found yet — tap to see which',
+                failTitle: 'Governments with no YouTube channel found yet — tap to see which',
                 inRunAll: true,
                 notFailed: 'no channel yet',
               },
