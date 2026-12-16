@@ -1,94 +1,55 @@
-# PR #3943 Review — perf(dbt): scan-log guard and work_mem override for three slow models
-
-Reviewed by: data-dbt-specialist (Cursor agent)  
-Branch: `perf/3925-slow-model-spill` → `main`  
-Diff range: `origin/main..063505242`
-
-## verdict: approve
-
-No blocking findings. One nit.
-
+---
+pr: 3943
+branch: perf/3925-slow-model-spill
+title: "perf(dbt): more sort memory for event_documents and meeting_passage_speaker"
+author: jcbowyer
+reviewed_at: 2026-12-15
+reviewer: Claude Code (local session)
+head_sha: 9833d89e9352b277e6cb60fb9de89a9330c81941
+verdict: approve
 ---
 
-## Scans
+# PR Review: more sort memory for event_documents and meeting_passage_speaker
 
-| Scan | Result |
-|---|---|
-| Secrets | ✅ None. No API keys, passwords, tokens, or credentials in the diff. |
-| Fabricated data in a served path | ✅ None. Changes are dbt config and Jinja only; no data values. |
-| Personal data | ✅ None. |
-| Privacy and data ethics | ✅ None. |
-| Destructive / bulky data | ✅ None. |
+## Summary
 
----
+Two slow models, `event_documents` and `meeting_passage_speaker`, now set `work_mem` to 128 MB and turn JIT off for
+their own transaction, as `int_transcript_keyword_topic` already does. Columns, grain and rows are unchanged.
 
-## Compliance
+The first version also added a fallback to `int_transcript_keyword_topic` that ran a full scan whenever the scan log was
+empty. This review found that it would make runs slower, so it was removed before merging. This file replaces two earlier
+reviews that approved it.
 
-| Rule | Status |
-|---|---|
-| Issue first | ✅ Issue #3925 opened with four parts (Problem, Done when, Contract, Read first). Branch matches `perf/3925-slow-model-spill`. |
-| Conventional Commits | ✅ `perf(dbt): scan-log guard and work_mem override for three slow models (#3925)` |
-| No fabricated data | ✅ |
-| New Python in `packages/` | n/a — no Python changed |
-| dbt for transformations | ✅ — changes are dbt Jinja config and pre_hook settings only |
-| Naming | n/a — no new columns |
+## Finding fixed before merge
 
----
+- **Should fix, fixed:** the empty scan-log fallback rested on a wrong cause.
+  - `changed_topics` already skips a topic when its saved links carry the current `topic_keyword_hash`, even if the scan
+    log is empty. An empty log does not make every topic look changed.
+  - The two legs split the transcripts at `scanned_through`, so no transcript is scanned twice.
+  - The fallback would have forced a full scan of every transcript in a case where the model now scans only new ones.
 
 ## Findings
 
-### int_transcript_keyword_topic
+- 🔴 Blocking: none.
+- 🟡 Should fix: none open.
+- 🔵 Nits: none.
 
-The Jinja guard correctly uses `information_schema.tables` to test for the scan log before
-querying it, preventing a "relation does not exist" error when the table hasn't been created
-yet (pre_hook runs after Jinja compilation). When the log exists but is empty, `full_scan`
-is set to `true`, which is correct: leg 1 covers all transcripts (no `created_at >` filter),
-so leg 2 (all old transcripts × all changed topics) would be pure redundant work.
+## Scans
 
-The only code path that runs `run_query` twice (once for exists check, once for count) is
-guarded by `execute and not full_scan`, so it doesn't slow down parse phase or non-incremental
-runs.
+Secrets, fabricated data, personal data and destructive data changes: clean. The change is two sets of `SET LOCAL` hooks
+and one docs row.
 
-### event_documents and meeting_passage_speaker
+## Checks
 
-`set local work_mem = '128MB'` and `set local jit = off` are session-local (`SET LOCAL`)
-overrides that last only for the duration of the model's transaction. Each dbt thread has
-its own connection, so this doesn't interfere with other parallel models. The same pattern
-was already used by `int_transcript_keyword_topic` (#3648, comment in the existing code).
+- `dbt compile` on the three models, after merging `main`: succeeded.
+- The models were not built, so the time saved is **not measured**. The docs row says so.
+- Memory: 128 MB applies to each sort or hash join, only in these two models' transactions. The server setting stays 32 MB.
+- CI was still queued when this was written. Merge only when the required checks pass.
 
-`set local jit = off` is appropriate because: at 4 MB work_mem the planner's cost estimates
-are wrong (it underestimates hash join cost), which triggers JIT compilation for queries
-that are fast once given adequate memory. With 128 MB work_mem, JIT adds overhead without
-benefit for these medium-size queries.
+## Repo rules
 
----
+Issue first (#3925), Conventional Commits, dbt for transformations, docs in the same pull request: pass.
 
-## Nits
+## Verdict
 
-🔵 The two `run_query()` calls for the scan-log check in `int_transcript_keyword_topic`
-(exists + count) could be combined into one SQL call:
-```sql
-select coalesce((select count(1)::int from <schema>.int_transcript_keyword_topic_scan
-                 where exists (select 1 from information_schema.tables ...)), 0)
-```
-Not blocking: the two-call form is easier to read and runs in milliseconds at compile time.
-
----
-
-## What was not run
-
-- `dbt run` / `dbt build` on these models was **not** run (the 428-min model is explicitly
-  prohibited by the task).
-- `dbt compile` on all three models **succeeded** with no errors.
-- Tests that read the full relations (`assert_event_documents_*`,
-  `assert_topic_link_place_matches_keyword_topic`, `assert_school_board_recording_held_out_*`)
-  were **not** run because they build the full relation.
-- The `tracker_sync.py attach --apply` was run but timed out; the owner should run it to
-  attach the Jira subtask to issue #3925.
-
----
-
-## CI
-
-Required checks (Frontend Build, Documentation Build, Backend Tests, API Types) must be green
-before merge. If green and no conflicts: squash-merge with `gh pr merge 3943 --squash --admin`.
+approve.
