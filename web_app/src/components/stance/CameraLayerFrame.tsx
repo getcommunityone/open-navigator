@@ -1,6 +1,7 @@
-import { lazy, Suspense, type ReactNode } from 'react'
+import { lazy, Suspense, useState, type ReactNode } from 'react'
 import ChartFrame, { type LegendItem } from '../chart/ChartFrame'
 import { CAMERA_COLOR } from './cameraColor'
+import { areaKey } from './areaKey'
 
 const CameraClusterMap = lazy(() => import('./CameraClusterMap'))
 
@@ -16,12 +17,14 @@ export const CAMERA_KEY: readonly LegendItem[] = [
  * key, the Show switch) around clustered pins of every camera DeFlock mapped, credited to OpenStreetMap and DeFlock.
  */
 export default function CameraLayerFrame({ stateCode = null, scopeLabel, controls, note }: { stateCode?: string | null; scopeLabel: string; controls: ReactNode; note?: string | null }) {
+  // #4023: the key names the shaded shapes while they are drawn, and drops them once the road map takes over.
+  const [street, setStreet] = useState(false)
   return (
     <figure className="stance-map stance-map--cameras" data-layer="cameras">
       <ChartFrame
         title={`License plate reader cameras · ${scopeLabel}`}
         caption="Flock Safety and other automated license plate readers, as mapped by DeFlock volunteers on OpenStreetMap"
-        legend={CAMERA_KEY}
+        legend={street ? CAMERA_KEY : [areaKey(stateCode), ...CAMERA_KEY]}
         controls={controls}
         source={
           <span data-camera-credit="">
@@ -31,7 +34,7 @@ export default function CameraLayerFrame({ stateCode = null, scopeLabel, control
         }
       >
         <Suspense fallback={<div style={{ height: 'min(70vh, 560px)' }} role="status">Loading the camera map…</div>}>
-          <CameraClusterMap stateCode={stateCode} scopeLabel={scopeLabel} />
+          <CameraClusterMap stateCode={stateCode} scopeLabel={scopeLabel} onStreet={setStreet} />
         </Suspense>
       </ChartFrame>
       {note && <p className="stance-note" data-layer-note="cameras">{note}</p>}
