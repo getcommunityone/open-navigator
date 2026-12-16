@@ -25,3 +25,20 @@ export function coverageCaseLine(name: string, kind: CoverageCase, recordedMeeti
   if (kind === 'none') return `${name}: no recordings from here yet.`
   return null
 }
+
+/**
+ * A county's recorded meetings on the county map (#1918), from the per-county shares the map already builds from the places
+ * API's `recorded_places` (#3202): every government with recorded meetings, placed on counties the same way as the topic's
+ * meetings. Undefined while that list isn't served (coverage unknown, never "none"); 0 for a county none of them falls in.
+ */
+export function countyRecorded(shares: ReadonlyMap<string, { recorded: number | null }> | null | undefined, countyId: string): number | undefined {
+  if (shares == null) return undefined
+  return shares.get(countyId)?.recorded ?? 0
+}
+
+/** The county map's fill for a county we have no recordings from (#1918): near-white, drawn with a grey outline. */
+export const COUNTY_NO_RECORDINGS_FILL = '#fafaf9'
+/** Its outline, the state map's no-recordings stroke (#1693). */
+export const COUNTY_NO_RECORDINGS_STROKE = '#78716c'
+/** Its key row's words. */
+export const COUNTY_NO_RECORDINGS_LABEL = 'No recordings from here yet (outlined)'

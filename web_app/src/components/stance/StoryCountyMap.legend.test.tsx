@@ -103,4 +103,34 @@ describe('the story county map key lists only the colours its counties draw (#30
     expect(html).not.toContain(READING_WORDS.lighter)
     for (const row of legend) expect(drawn(row, fills), `legend row "${row.label}" (${row.color})`).toBe(true)
   })
+
+  it('#1918: with recorded coverage served, a county with no recordings is outlined and keyed apart from a quiet one', () => {
+    const rec = (geoid: string, meetings: number, recorded: number) => ({
+      jurisdiction_id: `county_${geoid}`,
+      jurisdiction_type: 'county',
+      geoid,
+      county_geoid: geoid,
+      latitude: null,
+      longitude: null,
+      meetings,
+      recorded_meetings: recorded,
+    })
+    const { html, fills, legend } = render({
+      byPlace: [county('01001', 12)],
+      // 01003 is recorded but the topic never came up (quiet); 01005 has no recording at all.
+      recordedPlaces: [rec('01001', 12, 40), rec('01003', 0, 30)],
+    })
+    expect(html.match(/data-no-recordings=""/g)).toHaveLength(1)
+    expect(html).toMatch(/data-group="01005"[^>]*data-no-recordings=""/)
+    expect(legend.map((r) => r.key)).toContain('no-recordings')
+    expect(html).not.toContain('data-testid="coverage-note"')
+    for (const row of legend) expect(drawn(row, fills), `legend row "${row.label}" (${row.color})`).toBe(true)
+  })
+
+  it('#1918: without recorded coverage, nothing is drawn as "no recordings" and the note stays', () => {
+    const { html, legend } = render({ byPlace: [county('01001', 12)] })
+    expect(html).not.toContain('data-no-recordings')
+    expect(legend.map((r) => r.key)).not.toContain('no-recordings')
+    expect(html).toContain('data-testid="coverage-note"')
+  })
 })
