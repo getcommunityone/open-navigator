@@ -4760,7 +4760,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/ordinances/{ordinance_uid}": {
+    "/api/ordinances/{local_legislation_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -4769,9 +4769,9 @@ export interface paths {
         };
         /**
          * Ordinance Detail
-         * @description One ordinance with its full text, status and amendments, each with its source document.
+         * @description One ordinance with its status and recorded actions, each traceable to its meeting.
          */
-        get: operations["ordinance_detail_api_ordinances__ordinance_uid__get"];
+        get: operations["ordinance_detail_api_ordinances__local_legislation_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -14901,20 +14901,22 @@ export interface components {
         Ordinance: {
             /** Final Action Date */
             final_action_date?: string | null;
-            /** Full Text */
-            full_text?: string | null;
             /** Identifier */
             identifier: string;
             /** Introduced Date */
             introduced_date?: string | null;
+            /** Item Subtype */
+            item_subtype?: string | null;
             /** Jurisdiction Id */
-            jurisdiction_id: string;
-            /** Ordinance Uid */
-            ordinance_uid: string;
-            /** Platform Code */
-            platform_code: string;
+            jurisdiction_id?: string | null;
+            /** Jurisdiction Name */
+            jurisdiction_name?: string | null;
+            /** Local Legislation Id */
+            local_legislation_id: string;
             /** Source Url */
-            source_url: string;
+            source_url?: string | null;
+            /** State Code */
+            state_code?: string | null;
             /** Status */
             status?: string | null;
             /** Status Raw */
@@ -14922,26 +14924,39 @@ export interface components {
             /** Title */
             title?: string | null;
         };
-        /** OrdinanceAmendment */
-        OrdinanceAmendment: {
-            /** Amended Date */
-            amended_date?: string | null;
-            /** Amendment Uid */
-            amendment_uid: string;
-            /** Description */
-            description?: string | null;
-            /** Identifier */
-            identifier?: string | null;
-            /** Source Url */
-            source_url: string;
+        /** OrdinanceAction */
+        OrdinanceAction: {
+            /** Action */
+            action: string;
+            /** Action Text */
+            action_text?: string | null;
+            /** Event Meeting Id */
+            event_meeting_id?: number | null;
+            /** Local Legislation Action Id */
+            local_legislation_action_id: string;
+            /** Meeting Date */
+            meeting_date?: string | null;
+            /** Meeting Id */
+            meeting_id?: string | null;
+            /** No Count */
+            no_count?: number | null;
+            /** Source */
+            source: string;
+            /** Yes Count */
+            yes_count?: number | null;
         };
         /** OrdinanceDetail */
         OrdinanceDetail: {
             /**
-             * Amendments
+             * Actions
              * @default []
              */
-            amendments: components["schemas"]["OrdinanceAmendment"][];
+            actions: components["schemas"]["OrdinanceAction"][];
+            /**
+             * Actions Available
+             * @default true
+             */
+            actions_available: boolean;
             /**
              * Available
              * @default false
@@ -30035,13 +30050,13 @@ export interface operations {
             };
         };
     };
-    ordinance_detail_api_ordinances__ordinance_uid__get: {
+    ordinance_detail_api_ordinances__local_legislation_id__get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                /** @description The ordinance's uid (an md5). */
-                ordinance_uid: string;
+                /** @description The ordinance's local_legislation_id (an md5). */
+                local_legislation_id: string;
             };
             cookie?: never;
         };
