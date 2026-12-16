@@ -112,3 +112,21 @@ variable "custom_email_domain_verified" {
   type        = bool
   default     = false
 }
+
+variable "agilenav_image" {
+  description = "Passed to the services module: the admin app's image as repository:tag. Empty (the default) creates nothing for the admin app (#3634)."
+  type        = string
+  default     = ""
+}
+
+variable "agilenav_owner_object_id" {
+  description = "Passed to the services module: the owner's Entra user object id, the one account the admin app lets in. Empty means whoever runs the apply (#3634)."
+  type        = string
+  default     = ""
+}
+
+variable "agilenav_public" {
+  description = "Passed to the services module: true puts the admin app on the internet. Keep false until its Microsoft sign-in is attached and checked (#3634)."
+  type        = bool
+  default     = false
+}

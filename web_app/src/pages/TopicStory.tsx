@@ -45,7 +45,7 @@ import { STATE_CODES } from '../lib/usStates'
 import { STATE_CODE_TO_NAME } from '../utils/stateMapping'
 import { NUDGE_ENTRANCE_MS } from '../utils/idleNudge'
 import { useStoryScope, type StoryScopeState } from '../hooks/useStoryScope'
-import MapSkeleton from '../components/stance/MapSkeleton'
+import PageSkeleton from '../components/loading/PageSkeleton'
 import ReadingScope from '../components/stance/ReadingScope'
 import { DEFAULT_SIDE } from '../components/home/readingKey'
 import { useTopicReading } from '../hooks/useTopicReading'
@@ -209,10 +209,8 @@ export default function TopicStory({ slug: slugProp }: { slug?: string }) {
     const raw = (sp.get('state') ?? '').trim().toUpperCase()
     const where = STATE_CODES.includes(raw) ? (STATE_CODE_TO_NAME[raw] ?? raw) : 'the United States'
     return (
-      <div className="folio stance-game stance-story" aria-busy="true">
-        <div className="stance-story-loading">
-          <MapSkeleton aspect={1.4} label={`Loading the story for ${where}`} />
-        </div>
+      <div className="folio stance-game stance-story" style={HOUSE_STYLE}>
+        <PageSkeleton what={`the story for ${where}`} />
       </div>
     )
   }
@@ -228,8 +226,8 @@ export default function TopicStory({ slug: slugProp }: { slug?: string }) {
   }
   if (!def && topicStories.pending) {
     return (
-      <div className="mx-auto max-w-3xl px-4 py-16" aria-busy="true">
-        <p className="text-stone-500">Loading the story…</p>
+      <div className="folio stance-game stance-story" style={HOUSE_STYLE}>
+        <PageSkeleton what="the story" />
       </div>
     )
   }
@@ -266,10 +264,8 @@ function TopicStoryScoped({ def, live }: { def: TopicStoryDef; live: ReturnType<
     const stateDisplay = askedState ? (STATE_CODE_TO_NAME[askedState] ?? askedState) : null
     const where = askedCity && stateDisplay ? `${askedCity}, ${stateDisplay}` : (stateDisplay ?? 'the United States')
     return (
-      <div className="folio stance-game stance-story" aria-busy="true">
-        <div className="stance-story-loading">
-          <MapSkeleton aspect={1.4} label={`Loading the story for ${where}`} />
-        </div>
+      <div className="folio stance-game stance-story" style={HOUSE_STYLE}>
+        <PageSkeleton what={`the story for ${where}`} />
       </div>
     )
   }

@@ -58,6 +58,31 @@ UTC. The page's own gates apply first: launches must be switched on (`SOURCES_AL
 local, and C: needs `SOURCES_MIN_FREE_GB` (30) plus 10 GB free; the restore then checks its own 40 GB. After a
 refresh, run **OpenStates bills** to reload `bronze_bills_openstates` from the new copy.
 
+## On a schedule (optional, off by default)
+
+The source names a schedule in the registry: `schedule: monthly_first`, the 1st of each month in UTC. Nothing runs on
+it until both switches are on:
+
+- `SOURCES_SCHEDULE_ENABLED=openstates_monthly` (a comma-separated list of source keys; empty, the default, turns
+  every schedule off);
+- `SOURCES_ALLOW_LAUNCH=1`, the same switch the page's **Refresh** needs.
+
+Then one line on this machine's scheduler runs whatever is due, from the repository root. Adding it is the owner's
+step; nothing in the repository installs it:
+
+```bash
+# crontab -e
+0 6 * * *  cd ~/projects/open-navigator && .venv/bin/python -m ingestion.sources.scheduled --run
+```
+
+`python -m ingestion.sources.scheduled` without `--run` lists each scheduled source and says whether it would run or
+why not (schedule off, not due today, launches off, already started today, another refresh running, or not enough
+free disk: `SOURCES_MIN_FREE_GB` plus the source's own `expected_gb`). `--today 2027-01-01` checks a given day. A
+source already started today is never started again, so the line can run daily or hourly; a failed run on the 1st
+waits for the next month or a click on the page. Each run writes the page's status file, so the page shows it as the
+last run, and the row shows **Monthly on the 1st · on** or **· off**. Unlike a click on the page, the scheduled run
+does not force the warehouse URLs to the local database; the restore only touches the OpenStates server.
+
 ## Rolling back
 
 The previous database is still there, untouched. To go back, set `OPENSTATES_DATABASE_URL` to the old database name
@@ -70,5 +95,7 @@ The previous database is still there, untouched. To go back, set `OPENSTATES_DAT
   `packages/ingestion/tests/test_openstates_restore_2183.py` that use a fake runner and fake disk (nothing is restored).
 - Built (cloud worker 5, 2026-12-16): the `openstates_monthly` source on the batch-jobs page, with last-run date,
   dump month and bill count (`api/routes/batch_job_sources.py`, `api/batch_jobs/source_refresh.py`).
-- Not built yet: the optional schedule on the 1st of the month (off by default), and the first real run on the owner's
-  machine.
+- Built (cloud worker 3, 2026-12-16): the optional schedule, off by default
+  (`packages/ingestion/src/ingestion/sources/scheduled.py`, tests in
+  `packages/ingestion/tests/test_sources_scheduled_2183.py`), and the schedule shown on the page's row.
+- Not built yet: the first real run on the owner's machine, and the scheduler line, which the owner adds.

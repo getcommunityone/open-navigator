@@ -302,4 +302,9 @@ contract was left to settle before the first commit.
   The title is the takeaway from the decisions shown ("More speakers spoke against than for on 2 of these 3 decisions
   · Alabama"), with the sums behind the ⓘ, and falls back to "Public comment by decision · \<scope\>" with no data.
   `available: false` shows "isn't published yet"; an empty list shows "No public comment recorded".
-- Still to do: "No public comment recorded" on a decision's own page when it has no row.
+- **The decision page** (16 Dec 2026, cloud worker 4): `GET /api/decision-stance/{event_decision_id}` answers
+  `{available, item}`, with `item: null` when the decision has no row. The decision page (`/decisions/:id`) shows a
+  "Public comment" block (`web_app/src/components/DecisionPublicComment.tsx`): one diverging bar inside `ChartFrame`
+  with `STANCE_BAR_LEGEND` and a takeaway title from the decision's own counts, or "No public comment recorded" when
+  there is no row (or no speaker). An unpublished mart says "isn't published yet" and a failed load says it can't be
+  loaded, so neither passes for silence.

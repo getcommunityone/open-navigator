@@ -50,6 +50,7 @@ import DataRequestsAdminPage from './pages/DataRequestsAdminPage'
 import Hackathons from './pages/Hackathons'
 import OpenSource from './pages/OpenSource'
 import About from './pages/About'
+import Corrections from './pages/Corrections'
 import AdvocacyTopics from './pages/AdvocacyTopics'
 import FactChecking from './pages/FactChecking'
 import UnifiedSearch from './pages/UnifiedSearch'
@@ -67,6 +68,7 @@ import LazyRouteBoundary from './components/LazyRouteBoundary'
 import { loadDataStory, loadTopicStory, loadedStoryPage } from './utils/storyRoutePreload'
 import BillDetail from './pages/BillDetail'
 import OrdinanceDetail from './pages/OrdinanceDetail'
+const ObituarySubmitPage = lazy(() => import('./pages/ObituarySubmitPage'))
 import GrantDetail from './pages/GrantDetail'
 import DecisionDetail from './pages/DecisionDetail'
 import MeetingDetail from './pages/MeetingDetail'
@@ -367,6 +369,15 @@ function App() {
         </Route>
         <Route path="bill/:billId" element={<BillDetail />} />
         <Route path="ordinances/:ordinanceUid" element={<OrdinanceDetail />} />
+        {/* Families submit a death notice for review (#3243). */}
+        <Route
+          path="obituaries/submit"
+          element={
+            <LazyRouteBoundary name="Submit a death notice">
+              <ObituarySubmitPage />
+            </LazyRouteBoundary>
+          }
+        />
         <Route path="grants/:id" element={<GrantDetail />} />
         <Route path="efile990" element={<Efile990Viewer />} />
         <Route path="efile990/:objectId" element={<Efile990Viewer />} />
@@ -409,6 +420,7 @@ function App() {
         <Route path="hackathons" element={<Hackathons />} />
         <Route path="opensource" element={<OpenSource />} />
         <Route path="about" element={<About />} />
+        <Route path="corrections" element={<Corrections />} />
         <Route path="advocacy-topics" element={<AdvocacyTopics />} />
         <Route path="fact-checking" element={<FactChecking />} />
       </Route>

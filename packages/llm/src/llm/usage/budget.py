@@ -4,7 +4,9 @@ A paid call goes out only if it fits every limit that applies:
 
 * **Daily**, ``LLM_DAILY_BUDGET_USD`` (default **0**: no paid model is called). A step can have its own daily
   limit, ``LLM_BUDGET_USD_<STEP>`` (for example ``LLM_BUDGET_USD_ANALYZE_LIGHT``); when set it replaces the
-  daily limit for that step and is compared with that step's spend today.
+  daily limit for that step and is compared with that step's spend today. The step is the launcher's
+  (``step``, from the usage rows' ``step`` label, which ``LLM_USAGE_STEP`` sets; #3031) or, without one, the
+  prompt ``stage``. A step's limit is looked up first, then the stage's.
 * **Monthly in total**, ``LLM_MONTHLY_BUDGET_USD`` (default 200).
 * **Monthly per model**, ``LLM_MONTHLY_BUDGET_USD_<MODEL>`` (for example ``LLM_MONTHLY_BUDGET_USD_CLAUDE_HAIKU_5_5``).
   The defaults are the owner's split of the $200 month (2026-12-10, D9 and D10 on #3031). A model with no
@@ -41,7 +43,7 @@ from typing import Any
 
 from loguru import logger
 
-from llm.usage.calls import usage_log_dir
+from llm.usage.calls import current_step, usage_log_dir
 from llm.usage.prices import call_cost_usd, load_prices
 
 DAILY_ENV = "LLM_DAILY_BUDGET_USD"
@@ -150,12 +152,13 @@ def model_monthly_limit(model: str) -> float | None:
     )
 
 
-def daily_limit(stage: str | None) -> tuple[float, str]:
-    """``(limit, scope)``: the step's own daily limit when set, else the overall one."""
-    if stage:
-        own = _env_usd(STEP_ENV_PREFIX + env_suffix(stage), None)
-        if own is not None:
-            return own, str(stage)
+def daily_limit(stage: str | None, step: str | None = None) -> tuple[float, str]:
+    """``(limit, scope)``: the launcher step's own daily limit when set, else the stage's, else the overall one."""
+    for name in (step, stage):
+        if name:
+            own = _env_usd(STEP_ENV_PREFIX + env_suffix(name), None)
+            if own is not None:
+                return own, str(name)
     return float(_env_usd(DAILY_ENV, DEFAULT_DAILY_USD) or 0.0), "all steps"
 
 
@@ -207,6 +210,7 @@ def month_rows(log_dir: Path, now: datetime) -> Iterable[dict[str, Any]]:
 class _Spend:
     today_total: float = 0.0
     today_by_stage: dict[str, float] = field(default_factory=dict)
+    today_by_step: dict[str, float] = field(default_factory=dict)
     month_total: float = 0.0
     month_by_key: dict[str, float] = field(default_factory=dict)
     calls_by_key: dict[str, int] = field(default_factory=dict)
@@ -235,6 +239,9 @@ def _tally(
             spend.today_total += cost
             stage = str(row.get("stage") or "")
             spend.today_by_stage[stage] = spend.today_by_stage.get(stage, 0.0) + cost
+            step = str(row.get("step") or "")
+            if step:
+                spend.today_by_step[step] = spend.today_by_step.get(step, 0.0) + cost
     return spend
 
 
@@ -242,13 +249,15 @@ def check_budget(
     *,
     model: str,
     stage: str | None = None,
+    step: str | None = None,
     estimate_usd: float = 0.0,
     now: datetime | None = None,
     rows: Iterable[dict[str, Any]] | None = None,
     log_dir: Path | None = None,
     prices: dict[str, Any] | None = None,
 ) -> BudgetDecision:
-    """Whether a paid call to ``model`` (for ``stage``, costing about ``estimate_usd``) fits every limit."""
+    """Whether a paid call to ``model`` (for ``stage`` in launcher ``step``, costing about ``estimate_usd``) fits every
+    limit. ``step`` defaults to ``LLM_USAGE_STEP``, so a check inside a launched worker sees its step's limit."""
     now = now or datetime.now(UTC)
     prices = prices if prices is not None else load_prices()
     if rows is None:
@@ -257,12 +266,14 @@ def check_budget(
     key = model_key(model)
     est = max(0.0, float(estimate_usd or 0.0))
 
-    d_limit, d_scope = daily_limit(stage)
-    d_spent = (
-        spend.today_total
-        if d_scope == "all steps"
-        else spend.today_by_stage.get(str(stage), 0.0)
-    )
+    step = step or current_step()
+    d_limit, d_scope = daily_limit(stage, step)
+    if d_scope == "all steps":
+        d_spent = spend.today_total
+    elif step and d_scope == str(step):
+        d_spent = spend.today_by_step.get(str(step), 0.0)
+    else:
+        d_spent = spend.today_by_stage.get(str(stage), 0.0)
     m_limit = monthly_limit()
     mm_limit = model_monthly_limit(model)
     mm_spent = spend.month_by_key.get(key, 0.0)
@@ -407,6 +418,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--model", required=True)
     parser.add_argument("--stage", default=None)
+    parser.add_argument(
+        "--step", default=None, help="The launcher step (default LLM_USAGE_STEP), for LLM_BUDGET_USD_<STEP>."
+    )
     parser.add_argument("--estimate-usd", type=float, default=0.0)
     parser.add_argument("--log-dir", default=None)
     parser.add_argument(
@@ -418,6 +432,7 @@ def main(argv: list[str] | None = None) -> int:
     decision = check_budget(
         model=args.model,
         stage=args.stage,
+        step=args.step,
         estimate_usd=args.estimate_usd,
         log_dir=Path(args.log_dir).expanduser() if args.log_dir else None,
     )

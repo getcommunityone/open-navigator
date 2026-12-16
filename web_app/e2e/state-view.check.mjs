@@ -104,7 +104,7 @@ const sample = (page) =>
     const bar = document.querySelector('.stance-story .stance-sentence')?.cloneNode(true)
     bar?.querySelectorAll('select, option').forEach((n) => n.remove())
     const title = (bar?.textContent ?? '').replace(/\s+/g, ' ').trim()
-    return { search: location.search, headline, title, items, skeleton: Boolean(root?.querySelector('.map-skeleton')), text: root?.innerText ?? '' }
+    return { search: location.search, headline, title, items, skeleton: Boolean(root?.querySelector('.map-skeleton, [data-loading]')), text: root?.innerText ?? '' }
   }, SCREEN)
 
 /**
@@ -137,7 +137,7 @@ const startRecorder = (page, prev) =>
           headline,
           title,
           items,
-          skeleton: Boolean(root?.querySelector('.map-skeleton')),
+          skeleton: Boolean(root?.querySelector('.map-skeleton, [data-loading]')),
           noRecords: /no meeting records are available/i.test(text),
           failedWords: /could not be loaded/i.test(text),
           placeControl: Boolean(sentence?.querySelector('button')),
