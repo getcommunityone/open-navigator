@@ -41,7 +41,7 @@ from urllib.parse import urldefrag, urljoin, urlsplit
 
 from loguru import logger
 
-from ingestion.ballot_locations.pdf import is_pdf, pdf_text
+from ingestion.ballot_locations.pdf import MAX_PDF_BYTES, is_pdf, pdf_text
 
 MAX_PAGES = 25
 MAX_DEPTH = 3
@@ -260,12 +260,18 @@ def find_candidates(
     blocked: set[str] = set()
     scored: list[tuple[float, float, float, int, str]] = []
     fetched = 0
-    pdfs_queued = 0
+    pdfs_fetched = 0
     while queue and fetched < max_pages:
         _neg, _o, depth, url, lscore = heapq.heappop(queue)
         host = base_domain(urlsplit(url).hostname or "")
         if host in blocked:
             continue
+        is_pdf_link = bool(_PDF_EXT.search(urlsplit(url).path))
+        if is_pdf_link:
+            # The best-scoring PDFs are fetched first (the queue is by score); past the cap the rest are skipped.
+            if pdfs_fetched >= max_pdfs:
+                continue
+            pdfs_fetched += 1
         try:
             page = fetch(url)
         except Disallowed:
@@ -295,10 +301,6 @@ def find_candidates(
             s = link_score(link)
             if s <= 0:
                 continue
-            if _PDF_EXT.search(path):
-                if pdfs_queued >= max_pdfs:
-                    continue
-                pdfs_queued += 1
             seen.add(link.url)
             heapq.heappush(queue, (-s, order, depth + 1, link.url, s))
             order += 1
@@ -368,9 +370,32 @@ class PoliteFetcher:
         if wait > 0:
             time.sleep(wait)
         try:
-            return self._client.get(url)
+            return self._read_capped(url)
         finally:
             self._last[site] = time.monotonic()
+
+    def _read_capped(self, url: str):
+        """GET ``url``, reading at most ``MAX_PDF_BYTES`` of the body, so a huge file is never held in memory. A body
+        cut at the cap comes back with ``truncated`` set on ``response.extensions``."""
+        import httpx
+
+        with self._client.stream("GET", url) as r:
+            declared = r.headers.get("content-length", "")
+            chunks: list[bytes] = []
+            total, truncated = 0, False
+            if declared.isdigit() and int(declared) > MAX_PDF_BYTES:
+                truncated = True
+            else:
+                for chunk in r.iter_bytes():
+                    total += len(chunk)
+                    if total > MAX_PDF_BYTES:
+                        truncated = True
+                        break
+                    chunks.append(chunk)
+            headers = [(k, v) for k, v in r.headers.items() if k.lower() not in ("content-length", "content-encoding")]
+            out = httpx.Response(r.status_code, headers=headers, content=b"".join(chunks), request=r.request)
+            out.extensions["truncated"] = truncated
+            return out
 
     def _robot(self, scheme: str, host: str):
         from urllib.robotparser import RobotFileParser
@@ -411,6 +436,9 @@ class PoliteFetcher:
                 continue
             ctype = r.headers.get("content-type", "")
             if r.status_code == 200 and is_pdf(ctype, url, r.content[:5]):
+                if r.extensions.get("truncated"):
+                    logger.info("{}: PDF over {:,} bytes; not read", url, MAX_PDF_BYTES)
+                    return Page(url, r.status_code, "", "")
                 return Page(url, r.status_code, "", pdf_text(r.content))
             html = r.text if "html" in ctype or not ctype else ""
             return Page(url, r.status_code, html)

@@ -52,7 +52,7 @@ on the chosen page. Below the bar, or with no cases, the location is "not found"
     (`packages/ingestion/tests/test_ballot_location_find_2110.py`).
   - **PDF measure lists** (16 Dec 2026, cloud worker 4; `ballot_locations/pdf.py`): a link to a `.pdf` whose anchor
     text or path reads like a ballot-measure page is followed, at most 5 a run (`MAX_PDFS`). `PoliteFetcher` fetches it under the same rules and, when the answer is a PDF (`application/pdf`, or an
-    octet-stream whose path or first bytes say PDF), extracts its text with `pypdf`: at most 15 MB and 60 pages. A
+    octet-stream whose path or first bytes say PDF), extracts its text with `pypdf` (a dependency of `packages/ingestion`): at most 15 MB, never read past that even while downloading, and 60 pages. The 5 PDFs fetched are the best-scoring links, since the crawl takes links in score order. A
     PDF is a leaf (its links aren't followed). It is scored like a page, and `validate` matches past measures in its
     text. A PDF too big, encrypted, broken or scanned with no text layer reads as empty: a page with no measures, never
     a guess. Tests: `packages/ingestion/tests/test_ballot_location_pdf_2110.py` (PDFs built in the test).

@@ -121,3 +121,33 @@ def test_validator_matches_a_measure_in_a_pdf() -> None:
 def test_page_content_pdf_has_no_links() -> None:
     links, text = find.page_content(Page("https://x.test.gov/a.pdf", 200, "", "Amendment 1"))
     assert links == [] and text == "Amendment 1"
+
+
+def test_polite_fetcher_never_reads_past_the_pdf_cap(monkeypatch) -> None:
+    monkeypatch.setattr(find, "MAX_PDF_BYTES", 1000)
+    big = LIST_PDF + b"%" * 5000
+    routes = {
+        "https://www.sos.test.gov/robots.txt": httpx.Response(200, text=""),
+        "https://www.sos.test.gov/big.pdf": httpx.Response(200, headers={"content-type": "application/pdf"}, content=big),
+    }
+    f = PoliteFetcher(
+        ["sos.test.gov"],
+        min_delay=0,
+        transport=httpx.MockTransport(lambda r: routes.get(str(r.url), httpx.Response(404))),
+    )
+    page = f("https://www.sos.test.gov/big.pdf")
+    assert page.status == 200 and page.text == ""
+
+
+def test_the_best_pdfs_are_the_ones_fetched() -> None:
+    class Site(PdfSite):
+        def __init__(self) -> None:
+            super().__init__(n_pdfs=0)
+            self.pages[HOME] = (
+                '<a href="/files/minutes.pdf">Election minutes</a>'
+                '<a href="/files/ballot-measures.pdf">Statewide ballot measures and constitutional amendments</a>'
+            )
+
+    site = Site()
+    find_candidates("state:TS", [HOME], site, max_pdfs=1)
+    assert [u for u in site.calls if u.endswith(".pdf")] == ["https://www.sos.test.gov/files/ballot-measures.pdf"]
