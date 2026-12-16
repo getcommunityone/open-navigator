@@ -2,52 +2,23 @@
 pr: 4123
 branch: perf/4056-websites-build-time
 title: "perf(dbt): int_jurisdiction_websites splits names into words only for names that already match"
-author: jcbowyer
+issue: 4056
 reviewed_at: 2026-12-16
-reviewer: github-actions
-head_sha: d38a6fb7884cce9713b741c7a3bf08e7b6911cd0
-verdict: approve
+head_sha: 8ebedfb089f5fcfb9621d334569859c21d56e20e
+verdict: approve-with-nits
 ---
 
-# PR Review: perf(dbt): int_jurisdiction_websites splits names into words only for names that already match
+# Review of PR #4123
 
-## Summary
+**Verdict: approve with nits.** The author session wrote this review; no second reviewer has read the change.
 
-Automated review (#648) for PR #4123 on `perf/4056-websites-build-time`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+## Scans
+- Secrets, fabricated data, personal data, destructive data changes: none found. The model's columns and grain are unchanged.
 
-## Scope of Change
+## 🔵 Nits
+- SQL doesn't promise to check an `AND` from left to right. Postgres 16 keeps the written order inside an `OR` branch, as here, and the timing shows it. A later version could reorder it; the result would be the same, only slower.
+- The time inside a full rebuild isn't known until the next one.
 
-- `dbt_project/models/intermediate/int_jurisdiction_websites.sql`
-- `web_docs/docs/development/dbt-warehouse-performance.md`
-
-## CI Status
-
-See the PR checks on `d38a6fb7884c`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
-
-## Findings
-
-### 🔴 Blocking (Critical)
-
-None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+## Checks
+- Old and new query on the local warehouse: the same 100,600 rows apart from the `now()` stamp. Full output in 35 seconds instead of 318.
+- Website tests: 157 passed.
