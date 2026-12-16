@@ -4,74 +4,37 @@ branch: feat/3978-venues-data-and-map
 title: "feat(entertainment): load venues and parks and draw every locations layer on the shape map"
 author: jcbowyer
 reviewed_at: 2026-12-16
-reviewer: github-actions
-head_sha: b7b766d999e9796183edaa881ad947005af914b9
+reviewer: read-only reviewer subagent and coordinator
+head_sha: 248177054b2b18578c961b170eb6b2b7c64d34f2
 verdict: approve-with-nits
 ---
 
-# PR Review: feat(entertainment): load venues and parks and draw every locations layer on the shape map
+# PR Review: load venues and parks and draw every locations layer on the shape map
 
 ## Summary
 
-Automated review (#648) for PR #4136 on `feat/3978-venues-data-and-map`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Loads OpenStreetMap music venues, arenas, stadiums and parks, builds `entertainment_location`, adds the per-state counts
+route, and draws venues, crashes, health centers and cameras on the same state and county shapes as the data center
+sites. One real risk was found in review (a one-state load would have emptied the map everywhere else) and fixed on the
+branch. Nothing blocking remains.
 
 ## Scope of Change
 
-- `api/routes/cache_admin.py`
-- `api/routes/entertainment_locations.py`
-- `dbt_project/contracts/entertainment_location.odcs.yaml`
-- `dbt_project/contracts/products/open-navigator-public-api.odps.yaml`
-- `dbt_project/macros/publish_public_serving.sql`
-- `dbt_project/models/marts/_schema_entertainment_location.yml`
-- `dbt_project/models/marts/entertainment_location.sql`
-- `dbt_project/models/staging/_staging.yml`
-- `dbt_project/models/staging/osm/_schema_stg_osm.yml`
-- `dbt_project/models/staging/osm/stg_osm__entertainment_location.sql`
-- `packages/ingestion/src/ingestion/osm/entertainment_locations.py`
-- `packages/ingestion/src/ingestion/osm/layercake.py`
-- `packages/ingestion/tests/test_osm_layercake_3978.py`
-- `tests/test_api_entertainment_locations_3978.py`
-- `web_app/src/api/entertainmentLocations.ts`
-- `web_app/src/components/home/HomeShapeMap.tsx`
-- `web_app/src/components/home/StoryStatesMap.tsx`
-- `web_app/src/components/stance/CameraClusterMap.tsx`
-- `web_app/src/components/stance/CrashClusterMap.tsx`
-- `web_app/src/components/stance/CrashLayerFrame.tsx`
-- `web_app/src/components/stance/HealthClusterMap.tsx`
-- `web_app/src/components/stance/HealthLayerFrame.tsx`
-- `web_app/src/components/stance/PointLayer.tsx`
-- `web_app/src/components/stance/SiteMarks.tsx`
-- `web_app/src/components/stance/StoryCountyMap.tsx`
-- `web_app/src/components/stance/VenueClusterMap.tsx`
-- `web_app/src/components/stance/VenueLayerFrame.tsx`
-- `web_app/src/components/stance/areaBasemap.test.tsx`
-- `web_app/src/components/stance/clusterMap.tsx`
-- `web_app/src/components/stance/countyMapWords.ts`
-- `web_app/src/components/stance/crashLayer.test.tsx`
-- `web_app/src/components/stance/healthLayer.test.tsx`
-- `web_app/src/components/stance/pointLayers.test.tsx`
-- `web_app/src/components/stance/pointLayers.ts`
-- `web_app/src/components/stance/siteMarkers.ts`
-- `web_app/src/components/stance/venueColor.ts`
-- `web_app/src/components/stance/venueLayer.test.tsx`
-- `web_app/src/lib/api.types.ts`
-- `web_docs/docs/data-sources/citations.md`
-- `web_docs/docs/data-sources/deflock-alpr-cameras.md`
-- …and 2 more
+- Files changed: 42 (+1462 / -407, excluding generated types and this file)
+- Areas touched: packages/ingestion, dbt_project, api, web_app, web_docs
+- Range reviewed: `26754bb48..248177054`
 
 ## CI Status
 
-See the PR checks on `b7b766d999e9`.
+Documentation Build, CodeQL and PR conventions passed on the first push. The required checks run again on the final
+commit and must be green before merge.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+- **Secrets:** clean.
+- **Fabricated data:** clean. Every count comes from the API; a missing table gives an explicit unavailable message.
+- **Personal data:** clean. Crash marks carry no name, and the "We don't show who was in a crash" wording is kept.
+- **Destructive or bulky data changes:** clean. No raw file is committed.
 
 ## Findings
 
@@ -79,14 +42,41 @@ See the PR checks on `b7b766d999e9`.
 
 None.
 
-### 🟡 Should fix (Important)
+### 🟡 Should fix (Important, non-blocking)
 
-None from automated heuristics.
+- **Fixed.** `entertainment_locations.py` with `stg_osm__entertainment_location.sql`: staging keeps only the newest load, so
+  `--state AL --write` would have dropped every other state from the map. The loader now refuses the pair, with a test.
 
-### 🔵 Nit (Minor)
+### 🔵 Nits / suggestions (Minor)
 
-None from automated heuristics.
+- `api/routes/entertainment_locations.py`: `/location-states` isn't cached on the server, unlike `/locations`. The browser
+  keeps it for 30 minutes.
+- `pointLayers.ts`, `usePointGroups`: resizing the window across a zoom step shows the loading line for a moment.
+- Two messages for a missing table: "not available yet" on the shapes, "not loaded yet" on the street map.
+
+Considered and not changed: on the home map the frame's title stays the meeting count (#2592), as it does for the data
+center sites, and the layer's own count sits beside the switch with its ⓘ.
+
+## Repo-Rule Compliance
+
+| Rule | Pass? | Notes |
+|---|---|---|
+| Issue first | yes | Closes #3978; follow-up #4135 |
+| Conventional Commits | yes | |
+| No fabricated data | yes | |
+| New Python in `packages/` | yes | `python -m ingestion.osm.layercake` |
+| dbt for transformations | yes | County and town match is in the mart |
+| Keys | yes | Primary key and two foreign keys declared |
+| Scope label matches filter | yes | The count line, marks and route use the same state |
+| Docs | yes | Layer page, crash and camera notes, citations |
+| Tests | yes | Loader, routes, shared drawing, each layer |
+
+## Test Coverage
+
+Run locally: map tests 1,118 passed; OpenStreetMap and venue API tests passed, with the new loader test; `tsc`, web build
+and docs build passed; dbt build 31 of 31. Ruff: one B008 on an existing `Query` default, the pattern used across
+`api/routes`. Maps checked by eye on real data, desktop and phone.
 
 ## Verdict
 
-**approve-with-nits**
+approve-with-nits. Merge when the required checks are green on the final commit.
