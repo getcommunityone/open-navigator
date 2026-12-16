@@ -44,7 +44,7 @@ So nothing here can make a private resident an official. Staff lists are skipped
   `stg_bronze_meeting_attendance`. PK `body_member_seen_id` = md5(`jurisdiction_id` | `body_name` | `member_name_key`);
   the composite (`jurisdiction_id`, `body_name`, `member_name_key`) is also unique. Columns: `state_code`, `state`,
   `member_name` and `title` (both from the latest meeting), `first_seen` date, `last_seen` date and `meeting_count`
-  integer. FK `jurisdiction_id` → `jurisdictions`. It is published to `public` with the other body marts.
+  integer. FK `jurisdiction_id` → `jurisdictions`. It stays in gold for now: it joins `public` (the `publish_public_serving` list and a data contract) only after the hand check on real minutes below.
   - **meeting_id mapping:** the attendance `meeting_id` is matched to `meeting_body` by any of its ids
     (`meeting_body_id`, `video_id`, `platform_meeting_id`, `event_meeting_id`). That gives the jurisdiction, the body
     (`governing_body.body_name`) and `meeting_date`. A meeting with no match is left out, so the loader's batch run must
