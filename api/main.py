@@ -708,6 +708,10 @@ app.include_router(county_of_city_routes.router, prefix="/api")
 from api.routes import health_centers_nearby as health_centers_nearby_routes
 
 app.include_router(health_centers_nearby_routes.router, prefix="/api")
+# Deadly road crashes on the Traffic safety map (#4022).
+from api.routes import deadly_crash_points as deadly_crash_points_routes
+
+app.include_router(deadly_crash_points_routes.router, prefix="/api")
 # American Job Centers on the Jobs and workforce map (#2709)
 from api.routes import job_resources as job_resources_routes
 

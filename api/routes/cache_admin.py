@@ -98,6 +98,9 @@ def clear_inner_caches() -> int:
     # 9. Health centers (api/routes/health_center_points.py)
     dropped += _clear_dict_attr("api.routes.health_center_points", "_cache")
 
+    # 9b. Deadly crashes (api/routes/deadly_crash_points.py)
+    dropped += _clear_dict_attr("api.routes.deadly_crash_points", "_cache")
+
     # 10. Bills map (api/routes/bills_neon.py)
     bills = sys.modules.get("api.routes.bills_neon")
     if bills is not None:

@@ -1,0 +1,93 @@
+version: 2
+
+# #4022: the Traffic safety map's "Deadly crashes" layer. Published to public by publish_public_serving.
+# Docs: web_docs/docs/development/deadly-crashes-layer.md
+
+models:
+  - name: fatal_crash
+    description: >
+      One row per deadly road crash with a location, from NHTSA's Fatality Analysis Reporting System (FARS): where it
+      was, the month and year, and how many people died. Nothing about who was in it is here. A crash with no
+      coordinates, or whose point falls in another state than the one that reported it, is left out.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+      tags: ['marts', 'traffic-safety', 'serving']
+    constraints:
+      - type: primary_key
+        columns: [fatal_crash_id]
+      - type: foreign_key
+        columns: [county_jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    columns:
+      - name: fatal_crash_id
+        description: "'<crash year>-<NHTSA case number>'. Primary key."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [unique, not_null]
+      - name: crash_year
+        description: "Calendar year of the crash."
+        data_type: integer
+        constraints:
+          - type: not_null
+      - name: crash_month
+        description: "Month of the crash, 1 to 12; null when the source doesn't know it."
+        data_type: integer
+      - name: deaths
+        description: "People who died in the crash within 30 days."
+        data_type: integer
+        constraints:
+          - type: not_null
+      - name: involved_nonmotorist
+        description: "True when someone in the crash wasn't in a moving vehicle (walking, biking and similar)."
+        data_type: boolean
+      - name: road_name
+        description: "Road the crash was on, as the source writes it."
+        data_type: text
+      - name: latitude
+        description: "WGS84 latitude."
+        data_type: double precision
+        constraints:
+          - type: not_null
+      - name: longitude
+        description: "WGS84 longitude."
+        data_type: double precision
+        constraints:
+          - type: not_null
+      - name: city_name
+        description: "City as the source names it; null outside a city or when not reported."
+        data_type: text
+      - name: county_name
+        description: "Name of the county the crash was in."
+        data_type: text
+      - name: county_jurisdiction_id
+        description: "The county the crash was in (FK to jurisdictions)."
+        data_type: text
+        tests:
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: state_code
+        description: "2-letter state code."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: state
+        description: "Full state name."
+        data_type: text
+      - name: is_final
+        description: "False for NHTSA's newest year, which can still change; true for every earlier year."
+        data_type: boolean
+        constraints:
+          - type: not_null
+      - name: source_url
+        description: "The year's file at NHTSA."
+        data_type: text
+      - name: loaded_at
+        description: "When this year's newest file was loaded."
+        data_type: timestamptz

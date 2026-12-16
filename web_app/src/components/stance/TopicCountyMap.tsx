@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { colourWordsFor } from '../../utils/allQuestionsWords'
 import { useSearchParams } from 'react-router-dom'
-import { HEALTH_SLUG, JOBS_SLUG, RENTALS_SLUG, SHELTERS_SLUG, layerNote, parseLayer, topicSites, type PickableLayer } from './mapLayer'
+import { HEALTH_SLUG, JOBS_SLUG, RENTALS_SLUG, SHELTERS_SLUG, TRAFFIC_SLUG, layerNote, parseLayer, topicSites, type PickableLayer } from './mapLayer'
 import CameraLayerFrame from './CameraLayerFrame'
 import type { ReactNode } from 'react'
 import { fetchTopicDivergence, fetchTopicPlaces, type TopicCompare, type TopicNeutral, type TopicSide } from '../../api/topics'
@@ -219,6 +219,7 @@ export default function TopicCountyMap({
       onLayer={onLayer}
       cameraLayer={topicSlug === CAMERAS_SLUG}
       healthLayer={topicSlug === HEALTH_SLUG}
+      crashLayer={topicSlug === TRAFFIC_SLUG}
       rulesLayer={topicSlug === RENTALS_SLUG}
       locationsLayer={topicSlug === DATA_CENTERS_SLUG ? 'sites' : topicSlug === CAMERAS_SLUG ? 'cameras' : isShelters ? 'shelters' : isJobs ? 'jobs' : null}
       positionReading={readingShown ? { side, byCounty: data.by_county ?? [], stateArea: data.state_area ?? null, compare, neutral, divergence: divergence.data ?? null, question, proposition: data.proposition ?? proposition ?? null, colourWords: colourWordsFor(data.proposition, data.propositions) } : null}
