@@ -92,6 +92,13 @@ models:
       - name: website_url
         description: "Website from the 990 e-file."
         data_type: text
+      - name: ein
+        description: "#2364: the organization's IRS EIN, 9 digits, from topic_organization (mdm_organization_nonprofit); null when it has none or it isn't 9 digits. Used for the Every.org give link."
+        data_type: text
+        data_tests:
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: "is null or ein ~ '^[0-9]{9}$'"
       - name: built_at
         description: "Build time."
         data_type: timestamp with time zone
