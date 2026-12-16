@@ -488,3 +488,66 @@ def test_the_scope_read_ends_its_transaction_before_the_run():
     conn.cursor.return_value.__enter__.return_value.fetchall.return_value = [{"video_id": "a"}]
     assert dma.fetch_scope(conn, "data-centers", 2026) == [{"video_id": "a"}]
     conn.rollback.assert_called_once_with()
+
+
+def _fake_youtube(monkeypatch, answers: list[str | None]) -> list[bool]:
+    """Stand-in for yt-dlp: each call takes the next answer (None = it worked); returns whether cookies were sent."""
+    import yt_dlp
+    from scrapers.youtube import vpn_guard
+
+    sent: list[bool] = []
+
+    class FakeYdl:
+        def __init__(self, opts):
+            self.opts = opts
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def download(self, urls):
+            sent.append("cookiefile" in self.opts)
+            answer = answers[len(sent) - 1]
+            if answer:
+                raise RuntimeError(answer)
+            Path(self.opts["outtmpl"]).with_suffix(".opus").write_bytes(b"opus")
+
+    monkeypatch.setattr(yt_dlp, "YoutubeDL", FakeYdl)
+    monkeypatch.setattr(vpn_guard, "require_vpn", lambda *a, **k: None)
+    return sent
+
+
+SIGN_IN = "ERROR: [youtube] abc403x: Sign in to confirm you're not a bot"
+REFUSED = "ERROR: unable to download video data: HTTP Error 403: Forbidden"
+
+
+@pytest.mark.parametrize(
+    ("answers", "expected", "blocked"),
+    [
+        ([None], [False], False),  # the usual case: no cookies at all
+        ([SIGN_IN, None], [False, True], False),  # asked to sign in: the cookies file, once
+        ([SIGN_IN, SIGN_IN], [False, True], True),  # still refused: stop
+        ([REFUSED], [False], True),  # a 403 is never retried signed in
+    ],
+)
+def test_cookies_are_sent_only_when_youtube_asks_for_a_sign_in(tmp_path, monkeypatch, answers, expected, blocked):
+    """#4149: sending the file every time got every sound file refused."""
+    cookies = tmp_path / "cookies.txt"
+    cookies.write_text("# Netscape HTTP Cookie File\n")
+    sent = _fake_youtube(monkeypatch, answers)
+    call = lambda: dma.download_audio("https://www.youtube.com/watch?v=x", tmp_path / "x", 24, cookies, transcode=False)
+    if blocked:
+        with pytest.raises(dma.Blocked):
+            call()
+    else:
+        assert call().name == "x.opus"
+    assert sent == expected
+
+
+def test_no_cookies_file_means_no_second_try(tmp_path, monkeypatch):
+    sent = _fake_youtube(monkeypatch, [SIGN_IN])
+    with pytest.raises(dma.Blocked):
+        dma.download_audio("https://www.youtube.com/watch?v=x", tmp_path / "x", 24, None, transcode=False)
+    assert sent == [False]
