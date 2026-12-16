@@ -95,3 +95,15 @@ export function faithLabel(r: Pick<HelpResource, 'is_faith_based' | 'faith_affil
   if (r.is_faith_based !== true) return null
   return r.faith_affiliation ? `Faith-based (${r.faith_affiliation})` : 'Faith-based'
 }
+
+/** How many nearby health centers the story's "Book a health appointment" shows (#2375). */
+export const NEARBY_HEALTH_LIMIT = 3
+
+/**
+ * The nearest health centers to a ZIP code (#2375): `GET /api/health-centers/nearby`. The ZIP is sent for this request
+ * only: the site never stores it, puts it in the page address, or sends it to analytics.
+ */
+export async function fetchNearbyHealthCenters(zip: string, limit = NEARBY_HEALTH_LIMIT): Promise<HelpResources> {
+  const res = await api.get<HelpResources>('/health-centers/nearby', { params: { zip, limit } })
+  return res.data
+}
