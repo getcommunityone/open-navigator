@@ -274,7 +274,13 @@ capture a thumbnail from each video and intelligently indicate if there is a pla
 - **No image box when there is no picture.** No thumbnail, one that fails to load, or YouTube's grey "video unavailable"
   placeholder (`isYoutubePlaceholder`) leaves no image box.
 - **Other recordings.** A frame captured once from a non-YouTube recording (Granicus, Swagit, Open Publica) goes in the
-  same slot through `thumbnailUrl`; capturing and serving those frames is its own issue (#3500).
+  same slot through `thumbnailUrl`; capturing and serving those frames is its own issue (#3500). The capture command is
+  `python -m ingestion.meetings.thumbnails` (`capture --meeting-id ID --url URL`, or `batch --input recordings.jsonl`):
+  one frame per recording, once, as `open-navigator`, one recording at a time with a pause between, stopping the run on a
+  403, 429, login wall or bot check. YouTube links and web pages (players, not media files) are skipped. Frames go to
+  `data/cache/meeting_thumbnails/<meeting_id>.jpg` and `bronze.bronze_meeting_thumbnail` (meeting_id primary key,
+  source_url, frame_path, captured_at). The dbt column `thumbnail_url` on the served meeting row and the popup's use of it
+  are the next slices of #3500.
 - **The close button stays (#3508).** The ✕ is pinned in the popup's top-right corner while the popup scrolls
   (`position: sticky`), white with a border so it reads on any background. The first row beside it (the "Click to
   drill down" bar or the reading) keeps 36 px clear on the right; a meeting card as the first row starts below it
@@ -324,9 +330,18 @@ though the state and county shapes were in the browser a second or two before.
 - **`/outcomes` runs its queries side by side.** The fifteen or so step queries are independent, so they run concurrently
   with `asyncio.gather`, each on its own pooled connection, at most `OUTCOMES_CONCURRENCY` (4) at once per request, so
   one request never takes the shared pool of 20. The response is unchanged.
-- **Still open on #3408:** `site-points` narrowed to the drilled state or clustered in SQL, `meeting-mentions` and
-  `topics/{id}/states` fetched only when their panel needs them, and the before/after table of bytes and cold time to
-  first byte for AL and GA (measured on the local site).
+- **A drilled state asks for its own sites (second slice).** The drilled shape map's data center sites come from
+  `site-points?state=XX` (`stateSitePointsQuery` in `web_app/src/components/stance/sitePointsQuery.ts`), not the whole
+  country (about 1.2 MB raw). When the national entry is already cached, as on a drill from the squares map, the state's
+  sites are cut from it and nothing is fetched (#2784 still holds). A state entry never fills the national one. No
+  clustering in SQL yet: one state's sites are at most a few hundred points.
+- **The national quote payloads wait for the national map.** On the data center story card, `meeting-mentions`
+  (3 passages per state) and the per-state speaker quotes feed only the national map's hover cards (a drilled map quotes
+  its counties, #2606), so they load only while the map shows the country. The card's `topics/{id}/states` read asks for
+  no passages (`quotes_per_state=0`): the map reads only each state's counts, and that is the entry the hero prefetch
+  already warms.
+- **Still open on #3408:** the before/after table of bytes and cold time to first byte for AL and GA (measured on the
+  local site).
 
 ## Decision (13 Dec 2026, #3497): the left column takes the best of two layouts
 

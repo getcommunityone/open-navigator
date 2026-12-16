@@ -259,3 +259,24 @@ latest 1, so a quiet body is not empty. Seven columns only (`governing_body_id`,
 `meeting_date`, `video_id`, `video_url`, `event_meeting_id`); `video_url` is NULL when it is the plain YouTube watch link
 for `video_id` and the API rebuilds it. Totals live in `governing_body.meeting_count`, so the body page reads "showing
 the latest N of `meeting_count`". `GET /api/bodies/{id}?limit=` now defaults to 25 and caps at 25.
+
+## Which body governs an address (#244, first part)
+
+`GET /api/governing-body?address=<one line>` (`api/routes/governing_body.py`) answers whether the city, the town or the
+county governs an address, so a resident doesn't lobby a body with no say over it.
+
+- **Point in polygon:** the U.S. Census Geocoder's `geographies/onelineaddress` (public, no key, current boundaries),
+  with the layers Incorporated Places, County Subdivisions and Counties. We load no boundary files for this.
+- **The rule (`pick_bodies`):**
+  1. Inside an active incorporated place (Census FUNCSTAT `A`), the place governs: `basis: incorporated_place`.
+  2. Outside every place, an active county subdivision (FUNCSTAT `A`, `B` or `C`: a town or township government)
+     governs: `basis: town_or_township`.
+  3. Otherwise the county: `basis: county`.
+
+  A census-designated place is never a government. `county` is always returned too, because the county governs
+  county matters either way.
+- **Our ids:** the GEOIDs match `jurisdictions.geoid` (place 7 digits, county subdivision 10, county 5). A body Census
+  matched that we don't hold comes back with the Census name and `jurisdiction_id: null`, never a guessed id.
+- **Privacy:** the address is used for the lookup only. It is never stored or logged.
+- Still to do under #244: the address box in the UI that shows the answer and links the body's page, and a check on a
+  set of known addresses near city limits.

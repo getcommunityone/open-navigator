@@ -111,6 +111,13 @@ Spot check by eye, Alabama, 2026 meetings:
 show the bills in production. The raw `bills` table is not mirrored (`NON_SERVING`, ~0.6 GB), so the bill page itself
 does not open on Neon yet ([#1599](https://github.com/getcommunityone/open-navigator/issues/1599)).
 
+**15 Dec 2026, first part of #1599:** `GET /api/bills/{bill_id}` now reads `bills`, and when that table isn't published
+it reads `bill_serving` (`api.routes.bills_neon.fetch_bill_row`): one row per `bill_uid`, with the columns the page
+reads (`identifier`, `title`, `classification`, `latest_action_description`, `latest_action_date`, `session_identifier`,
+`session_name`, `jurisdiction_id`, `state_code`). A bill not in it answers 404, as before. Still to do: the dbt model
+`bill_serving` (every `bill_uid` in `meeting_bill_link` and `topic_legislation_bill`; primary key `bill_uid`, foreign
+key to `bills`), adding it to the Neon allow-list, and its size on Neon.
+
 ## Known limits
 
 - When a speaker discusses an older bill **without** naming a year within a few words of the bill number (for example

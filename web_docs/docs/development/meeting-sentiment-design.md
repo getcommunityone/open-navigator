@@ -276,3 +276,24 @@ Change any of these by adding a dated line, not by rewriting.
   vote, or kept separate as now?
 - How to carry `analysis_tier` into `event_meeting` (needs an issue).
 - Whether unnamed speakers ("a resident on Oak Street") should be counted with a generated slug; today they are skipped.
+
+## Public comment per decision as a diverging bar (#854, first part)
+
+Decided 15 Dec 2026 (cloud worker 5) in [#854](https://github.com/getcommunityone/open-navigator/issues/854), whose
+contract was left to settle before the first commit.
+
+- **API:** `GET /api/decision-stance?state=&city=&order=&limit=&offset=` (`api/routes/decision_stance.py`). It reads
+  `decision_public_stance` joined to `event_decision`. Each item has `event_decision_id`, `headline`,
+  `jurisdiction_name`, `state_code`, `state`, `meeting_date`, the four `speakers_*` counts, `speakers_total` and
+  `net_support` (for minus against). The response carries `total` (every page) and `available` (false while the mart
+  isn't published, never a 0 that looks real). The default `order` is `net_support`; `total` sorts by speakers. A city
+  counts only with a state, matched on the government's whole name.
+- **The bar** (`web_app/src/utils/decisionStanceBars.ts`, drawn by `DivergingBars`): Against stacks left and For
+  right, outward from the centre. Asked a question sits on the left next to the centre, and Spoke, no side on the right
+  next to the centre, so neither passes for a side. Colours are the map's stance colours (`BOX_COLORS`, with the
+  question tint `QUESTION_COLOR` so questions read apart from no side), named in `STANCE_BAR_LEGEND`.
+- **Meeting date:** from the decision's own meeting (`event_decision.analysis_id` → `event_meeting.event_meeting_id`).
+- **No row, no bar:** the mart has no row for a decision without public comment. Such a decision shows "No public
+  comment recorded", never an empty bar.
+- **Net support is a plain count** for one decision, not a trend across places or years.
+- Still to do: the page that lists the bars, inside `ChartFrame` with a takeaway title and the legend.

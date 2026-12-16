@@ -71,6 +71,12 @@ site (add it to `jurisdiction_website_url_overrides`). After editing the seed, r
 
 `jurisdictions.is_government` is true when the Census `funcstat` is A (active), B or C (consolidated). Census-designated places and statistical county subdivisions have no government and no website. They are not counted as missing a website.
 
+For **school districts** (#3073), `int_jurisdictions` combines the Census unified school-district gazetteer (10,893 rows) with the remaining regular public school districts (elementary-only, secondary-only and regional districts, 2,735 rows) from `bronze_jurisdictions_school_districts_nces_directory`, giving 13,628 school districts with 7-digit NCES GEOIDs. `jurisdictions.is_government` classifies them against the Census of Governments 2022 (`stg_census__government_unit`):
+
+- **Independent school districts** (`sheet = 'school_district'`, elected board and taxing power): `is_government = true` (12,206 districts, up from 0; all 30 all-independent states plus name-matched and state-majority independent districts in the 16 mixed states).
+- **Dependent school systems** (`sheet = 'dependent_school_district'`, run by a county, city, township or state — all districts in AK, DC, HI, MD and NC plus dependent systems in mixed states) and fictitious TIGER areas (`funcstat = 'F'`): `is_government = false` (1,422 rows).
+- Post-secondary community college districts (371), special/vocational districts (161) and non-operating districts (64) in the Census independent list are not K-12 regular school districts in NCES and stay out of `jurisdictions` (tracked separately as special/post-secondary districts).
+
 Measured on 8 December 2026, in a dry run against the local warehouse:
 
 | State | Active towns | With a URL before | After |

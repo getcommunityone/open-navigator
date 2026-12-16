@@ -63,6 +63,7 @@ Five comment and speaker tables are on the allow-list too ([#1286](https://githu
 - `data_center_comment_place` (11,255 rows): those comments by place.
 - `segmented_meeting` (13,682 rows): meetings split into segments.
 - `meeting_passage_speaker` (1,921 rows): speaker names on passages, read by `/api/topics/{id}/states`.
+- `event_meeting_type` (5,343 rows, ~0.6 MB, #841): narrow `meeting_type` projection for analysed meetings (`event_meeting_id` PK/FK → `event_meeting`, `video_id`, `state_code`, `meeting_type`), keeping the full `event_youtube_with_jurisdiction` catalog out of Neon.
 
 ### Speaker and comment tables are slimmed for Neon ([#1389](https://github.com/getcommunityone/open-navigator/issues/1389))
 
