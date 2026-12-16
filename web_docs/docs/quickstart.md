@@ -358,7 +358,7 @@ user data**:
 | Command | Scope | Personal user data? |
 | --- | --- | --- |
 | `make backup VERSION=v1.5.0` | **Full** — entire `open_navigator` warehouse (bronze/gold/staging/intermediate/public) **+** `openstates`. Self-contained; ~170 GB. | Warning **Yes** — includes the `user`/auth/social tables. Keep private. |
-| `make backup-neon VERSION=v1.5.0` | **Neon serving** (recommended) — dumps the production Neon serving DB; civic data as standalone materialized tables. Small (~0.5 GB). | Yes **No** |
+| `make backup-neon VERSION=v1.5.0` | **Neon serving** (recommended) — dumps the production Neon serving DB; civic data as standalone materialized tables. Small (~0.5 GB). | Yes **No** (personal app tables excluded, so readers' answers are not in it) |
 | `make backup-public VERSION=v1.5.0` | **Local public** — dumps only the local `public` serving schema; civic views + `event_documents`. | Yes **No** (personal tables excluded) |
 | `make restore VERSION=v1.5.0` | Restore the full backup into the local warehouse. **Dev only.** | — |
 | `make restore-neon VERSION=v1.5.0` | Restore a Neon snapshot into a separate local db (`open_navigator_serving`). **Dev only.** | — |
@@ -382,16 +382,15 @@ To share or version the public civic data **without** shipping personal user inf
 `job_application_link`, `contact_submission`, `stance_response`, `stance_choice_response`; the list is
 `PII_EXCLUDE_TABLES` in the `Makefile`, kept equal to `RUNTIME_OWNED` by a test).
 
-**`make backup-neon` is not PII-free.** It dumps the whole production Neon database (`NEON_DATABASE_URL` from `.env`)
-with no table left out. The publish step never copies the user tables there, but the running production app creates
-and writes them in that same database (accounts, contact messages with names and emails, readers' answers), so they are
-in the dump. Its message "no PII" is wrong; until the target leaves out `PII_EXCLUDE_TABLES` (see
-[#1775](https://github.com/getcommunityone/open-navigator/issues/1775)), keep such a dump private and treat it as
-holding personal data. Its serving objects are real **materialized tables**, so the dump is standalone (no dependency
-on `gold`):
+**`make backup-neon`** dumps the production Neon database (`NEON_DATABASE_URL` from `.env`) and, since
+[#1775](https://github.com/getcommunityone/open-navigator/issues/1775), leaves out the same `PII_EXCLUDE_TABLES`
+by name. The running app creates and writes those tables in that database (accounts, contact messages, readers'
+answers), so they are **not** in this dump, and no backup command copies them yet: see
+[Backups](./deployment/backups.md). Its serving objects are real **materialized tables**, so the dump is
+standalone (no dependency on `gold`):
 
 ```bash
-make backup-neon VERSION=snapshot-20260609 # writes one neon_serving_*.dump; it holds the live app's user tables
+make backup-neon VERSION=snapshot-20260609 # writes one neon_serving_*.dump, personal app tables left out
 ```
 
 `pg_dump` is read-only, so this is safe to run against prod. Restore into a **separate

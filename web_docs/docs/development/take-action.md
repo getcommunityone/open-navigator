@@ -108,6 +108,21 @@ Each listing under "Get help here" on a place page (`homeless_resource`, #2314) 
   shelter's address is withheld by the record (`location_withheld`), so the text and voice script never include it.
 - Call appears only when the listing has a number to dial.
 
+## Book a health appointment (#2375)
+
+The Access to health care story's "What you can do" screen ends with **Book a health appointment**
+(`components/actions/BookHealthAppointment.tsx`, helpers in `utils/bookHealth.ts`):
+
+- The reader types a ZIP code (5 digits, or ZIP+4). The site asks `GET /api/health-centers/nearby?zip=&limit=3` and
+  lists the 3 nearest health centers, nearest first, with distance, address (never a withheld one), the "Inside" line
+  and the phone. Each row has the same Call and Send to someone actions as a help listing (above), under the Health care
+  tag, so the call script asks to book a visit.
+- **Privacy.** The ZIP stays in the component's state: never in the page address, browser storage or analytics, and the
+  route never logs it or puts it on a span (AGENTS.md, "Our users' data"). The form says "Used for this search only".
+- **No guessing.** An invalid ZIP asks for 5 digits. A ZIP the gazetteer doesn't list shows the route's note. Until
+  `public.zip_centroid` is published the route answers `available: false` and the section says searching by ZIP isn't
+  available yet, with 211 as the way to find care. The site never says a visit is booked.
+
 ## Add to your phone (#2367)
 
 At the end of "What you can do", next to Find your town:
