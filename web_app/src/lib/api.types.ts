@@ -30862,6 +30862,10 @@ export interface operations {
                 district_function?: string | null;
                 /** @description A county's jurisdiction_id. Narrows the jurisdictions results to special districts listed in that county (by the county of the district's mailing address, #2927). filters.district_county_name echoes the county's name from the matched districts. */
                 district_county?: string | null;
+                /** @description Keep jurisdictions with at least this many people (#4145). Places with no population on record, which include every town and special district, are left out. Jurisdictions only. */
+                min_population?: number | null;
+                /** @description Keep jurisdictions with a website on record (#4145). Jurisdictions only. */
+                has_website?: boolean;
                 /** @description Filter organizations by NTEE code */
                 ntee_code?: string | null;
                 /** @description Comma-separated organization sub-types (OR'd), applied to the organizations type: nonprofit, foundation (private foundations, IRS foundation_code 02/03/04), church (places of worship), government, company (businesses + companies), healthcare, education, political. Omit for every searchable org type. */
