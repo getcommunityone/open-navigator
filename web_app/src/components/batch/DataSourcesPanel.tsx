@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { fetchDataSources, refreshDataSource, type DataSourceRow } from '../../api/batchJobs'
-import { dumpMonthLabel, formatCount, refreshState, scheduleLabel } from './dataSourcesLogic'
+import { dumpMonthLabel, formatCount, loadDateLines, pollInterval, refreshState, scheduleLabel } from './dataSourcesLogic'
 
-// #1623: one row per refreshable source. Counts come only from the API; a missing count shows an em dash.
+// #1623, #4089: one row per source. Counts and load dates come only from the API; a missing one shows an em dash.
+// A source with no load command is only listed: no cost label, Preview or Refresh.
 
 const COST_LABEL: Record<string, string> = { free: 'Free', needs_vpn: 'Needs VPN', needs_key: 'Needs API key', billed: 'Billed' }
 
@@ -24,7 +25,9 @@ export function DataSourcesTable({ rows, onPreview, onRefresh }: {
           <tr key={s.key} className="align-top">
             <td className="px-3 py-2">
               <div className="font-medium text-slate-900">{s.label}</div>
-              <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-700">{COST_LABEL[s.cost_class] ?? s.cost_class}</span>
+              {s.refreshable !== false ? (
+                <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-700">{COST_LABEL[s.cost_class] ?? s.cost_class}</span>
+              ) : null}
               {dumpMonthLabel(s.dump_month) ? (
                 <span className="ml-1 text-[11px] text-slate-500">{dumpMonthLabel(s.dump_month)}</span>
               ) : null}
@@ -39,10 +42,20 @@ export function DataSourcesTable({ rows, onPreview, onRefresh }: {
                 <div key={t} title={t}>{formatCount(n)}</div>
               ))}
             </td>
-            <td className="px-3 py-2 text-slate-700">
-              {s.running ? 'Running…' : s.last_refresh_at ? `${new Date(s.last_refresh_at).toLocaleString()} (${s.last_state})` : '—'}
+            <td className="whitespace-nowrap px-3 py-2 tabular-nums text-slate-700">
+              {loadDateLines(s).map((l) => (
+                <div key={l.table} title={l.title}>{l.text}</div>
+              ))}
+              {s.running ? (
+                <div className="text-[11px] text-slate-500">Running…</div>
+              ) : s.last_refresh_at ? (
+                <div className="text-[11px] text-slate-500">
+                  Last run from this page: {new Date(s.last_refresh_at).toLocaleString()} ({s.last_state})
+                </div>
+              ) : null}
             </td>
             <td className="px-3 py-2 text-right">
+              {s.refreshable !== false ? (<>
               <button type="button" className="mr-2 text-xs font-medium text-teal-700 hover:underline" onClick={() => onPreview(s.key)}>
                 Preview
               </button>
@@ -52,6 +65,7 @@ export function DataSourcesTable({ rows, onPreview, onRefresh }: {
                 Refresh
               </button>
               {st.reason ? <div className="mt-1 text-[11px] text-slate-500">{st.reason}</div> : null}
+              </>) : null}
             </td>
           </tr>
           )
@@ -65,11 +79,11 @@ export default function DataSourcesPanel() {
   const qc = useQueryClient()
   const [preview, setPreview] = useState<{ key: string; commands: string[][] } | null>(null)
   const [error, setError] = useState<string | null>(null)
-  // #3542: poll only while a refresh runs, and never in a background tab. Launching one invalidates the query.
+  // #3542: poll only while a refresh runs or tables are being read again (#4089), and never in a background tab. Launching one invalidates the query.
   const { data, isLoading } = useQuery({
     queryKey: ['batch-data-sources'],
     queryFn: fetchDataSources,
-    refetchInterval: (q) => (q.state.data?.sources?.some((s) => s.running) ? 15_000 : false),
+    refetchInterval: (q) => pollInterval(q.state.data),
     refetchIntervalInBackground: false,
   })
   const run = useMutation({
@@ -87,6 +101,7 @@ export default function DataSourcesPanel() {
         <h2 className="text-sm font-semibold text-slate-900">Data sources</h2>
         <span className="text-xs text-slate-500">
           C: free {data?.disk_free_gb == null ? '—' : `${data.disk_free_gb} GB`} · launches {data?.launch_enabled ? 'on' : 'off'}
+          {data?.pending ? ' · updating counts and dates…' : ''}
         </span>
       </div>
       {isLoading ? <p className="px-4 py-3 text-sm text-slate-500">Loading…</p> : null}

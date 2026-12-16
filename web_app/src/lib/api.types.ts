@@ -1806,6 +1806,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/city-questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * City Question
+         * @description The question to send this city or town, and where. A topic or place with nothing to ask is ``available: false``.
+         */
+        get: operations["city_question_api_city_questions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/city-questions/asked": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Question Asked
+         * @description A reader opened the question in their email, phone or clipboard. We can't see whether they sent it.
+         */
+        post: operations["question_asked_api_city_questions_asked_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/city-questions/replies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Question Reply
+         * @description Keep a reader's reply for review. 201 only once it is stored, so the page can count it.
+         */
+        post: operations["question_reply_api_city_questions_replies_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/community-sites": {
         parameters: {
             query?: never;
@@ -7111,6 +7171,26 @@ export interface components {
             /** Summary */
             summary?: string | null;
         };
+        /** AskedIn */
+        AskedIn: {
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "email" | "call" | "copy";
+            /**
+             * Question Key
+             * @enum {string}
+             */
+            question_key: "license_count" | "license_rules";
+            /**
+             * Topic
+             * @constant
+             */
+            topic: "short-term-rentals";
+        };
         /** BallotCounts */
         BallotCounts: {
             /**
@@ -8384,6 +8464,52 @@ export interface components {
             place?: components["schemas"]["ChoiceGroup"] | null;
             state?: components["schemas"]["ChoiceGroup"] | null;
         };
+        /** CityContact */
+        CityContact: {
+            /** Email */
+            email?: string | null;
+            /** Phone */
+            phone?: string | null;
+            /** Source Url */
+            source_url?: string | null;
+            /** Website Url */
+            website_url?: string | null;
+        };
+        /** CityQuestion */
+        CityQuestion: {
+            /** Body */
+            body: string;
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "license_count" | "license_rules";
+            /** Script */
+            script: string;
+            /** Subject */
+            subject: string;
+        };
+        /** CityQuestionOut */
+        CityQuestionOut: {
+            /**
+             * Available
+             * @default false
+             */
+            available: boolean;
+            contact?: components["schemas"]["CityContact"] | null;
+            /**
+             * Has Pending Reply
+             * @default false
+             */
+            has_pending_reply: boolean;
+            /** Jurisdiction Id */
+            jurisdiction_id?: string | null;
+            /** Jurisdiction Name */
+            jurisdiction_name?: string | null;
+            /** Last Asked On */
+            last_asked_on?: string | null;
+            question?: components["schemas"]["CityQuestion"] | null;
+        };
         /** ClaimIn */
         ClaimIn: {
             /** Person Id */
@@ -8854,7 +8980,7 @@ export interface components {
              * Action
              * @enum {string}
              */
-            action: "letter" | "call" | "attend";
+            action: "letter" | "call" | "attend" | "ask_city";
             /** Calendar */
             calendar?: ("ics" | "google" | "outlook") | null;
             /** Jurisdiction Id */
@@ -17232,6 +17358,32 @@ export interface components {
              */
             status: "received";
         };
+        /** ReplyIn */
+        ReplyIn: {
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /**
+             * Question Key
+             * @enum {string}
+             */
+            question_key: "license_count" | "license_rules";
+            /** Replied On */
+            replied_on?: string | null;
+            /** Reply Text */
+            reply_text: string;
+            /** Source Url */
+            source_url?: string | null;
+            /**
+             * Topic
+             * @constant
+             */
+            topic: "short-term-rentals";
+        };
+        /** ReplyOut */
+        ReplyOut: {
+            /** Stored */
+            stored: boolean;
+        };
         /** ResolvedPlace */
         ResolvedPlace: {
             /** Jurisdiction Id */
@@ -17486,6 +17638,16 @@ export interface components {
             law_effective_on: string;
             /** Law Url */
             law_url: string;
+            /** License Cap */
+            license_cap?: number | null;
+            /** License Cap Scope */
+            license_cap_scope?: string | null;
+            /** License Count */
+            license_count?: number | null;
+            /** License Count On */
+            license_count_on?: string | null;
+            /** License Count Url */
+            license_count_url?: string | null;
             /** Limit Text */
             limit_text?: string | null;
             /** Palette Key */
@@ -17526,6 +17688,14 @@ export interface components {
             jurisdiction_id: string;
             /** Jurisdiction Name */
             jurisdiction_name: string;
+            /** License Count */
+            license_count?: number | null;
+            /** License Count On */
+            license_count_on?: string | null;
+            /** License Count Url */
+            license_count_url?: string | null;
+            /** License Count What */
+            license_count_what?: string | null;
             /** State Code */
             state_code: string;
         };
@@ -17984,6 +18154,15 @@ export interface components {
             last_refresh_at?: string | null;
             /** Last State */
             last_state?: string | null;
+            /** Loaded */
+            loaded?: {
+                [key: string]: string | null;
+            };
+            /**
+             * Refreshable
+             * @default true
+             */
+            refreshable: boolean;
             /** Rows */
             rows: {
                 [key: string]: number | null;
@@ -18010,6 +18189,11 @@ export interface components {
              * @default false
              */
             launch_enabled: boolean;
+            /**
+             * Pending
+             * @default false
+             */
+            pending: boolean;
             /** Sources */
             sources?: components["schemas"]["SourceRow"][];
         };
@@ -24967,6 +25151,103 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChatStatus"];
+                };
+            };
+        };
+    };
+    city_question_api_city_questions_get: {
+        parameters: {
+            query: {
+                topic: string;
+                state: string;
+                city: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CityQuestionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    question_asked_api_city_questions_asked_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskedIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    question_reply_api_city_questions_replies_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReplyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

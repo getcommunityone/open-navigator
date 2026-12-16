@@ -794,6 +794,10 @@ export type DataSourceRow = {
   docs_url: string
   bronze_tables: string[]
   rows: Record<string, number | null>
+  /** #4089: newest load date in each table (YYYY-MM-DD); null when the table is missing or doesn't record one. */
+  loaded?: Record<string, string | null>
+  /** #4089: false for a source that is only listed: no Preview or Refresh. */
+  refreshable?: boolean
   last_refresh_at: string | null
   last_state: string | null
   running: boolean
@@ -804,7 +808,7 @@ export type DataSourceRow = {
   schedule?: string | null
   schedule_enabled?: boolean
 }
-export type DataSourcesPayload = { sources: DataSourceRow[]; disk_free_gb: number | null; launch_enabled: boolean }
+export type DataSourcesPayload = { sources: DataSourceRow[]; disk_free_gb: number | null; launch_enabled: boolean; pending?: boolean }
 export type RefreshResult = { job_id: string | null; dry_run: boolean; commands: string[][]; started: boolean }
 
 export function fetchDataSources(): Promise<DataSourcesPayload> {

@@ -1,12 +1,17 @@
 // #3102: where a place's own ordinance allows short-term rentals, as the map's second layer.
 import { describe, expect, it } from 'vitest'
-import { renderToStaticMarkup } from 'react-dom/server'
+import type { ReactElement } from 'react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { renderToStaticMarkup as render } from 'react-dom/server'
 import type { RuleArea, RulePlace } from '../../api/rentalRules'
 import { ruleAreaPopupHtml } from '../../lib/ruleAreaPopup'
 import LayerSwitch from './LayerSwitch'
 import RulesLayerFrame, { ruleKey, rulesBasis, rulesTitle } from './RulesLayerFrame'
 import { LAYER_WORDS, RENTALS_SLUG, ownLayer, parseLayer, resolveLayer } from './mapLayer'
 import { RULE_COLORS, ruleColor } from './ruleColors'
+
+// The frame's "Ask the city" reads the API (#4059), so it needs a query client.
+const renderToStaticMarkup = (el: ReactElement) => render(<QueryClientProvider client={new QueryClient()}>{el}</QueryClientProvider>)
 
 const square = { type: 'Polygon', coordinates: [[[0, 0], [0, 1], [1, 1], [0, 0]]] }
 const area = (o: Partial<RuleArea>): RuleArea => ({
@@ -75,6 +80,29 @@ describe('rental rules layer (#3102)', () => {
     expect(html).toContain('No garage apartments.')
     expect(html).toContain('https://example.org/code.pdf')
     expect(html).toContain('https://example.org/map')
+  })
+
+  it('a cap shows on its area, and a missing count is said, never filled from the whole place (#4050)', () => {
+    const capped = area({ area_kind: 'tourist_overlay', area_label: 'Downtown', area_name: null, palette_key: 'permit', rule_label: 'Allowed', license_cap: 150, license_cap_scope: 'homes in larger buildings' })
+    const town: RulePlace = { ...place([capped]), license_count: 429, license_count_what: 'active rentals', license_count_on: '2026-11-17', license_count_url: 'https://example.org/meeting' }
+    expect(ruleKey([town])[0].label).toBe('Downtown: allowed, 150-license cap')
+    const popup = ruleAreaPopupHtml(capped)
+    expect(popup).toContain('License cap: 150')
+    expect(popup).toContain('We haven’t found a published count')
+    expect(popup).not.toContain('In use now')
+    const html = renderToStaticMarkup(<RulesLayerFrame places={[town]} scopeLabel="Alabama" controls={null} />)
+    expect(html).toContain('429 active rentals')
+    expect(html).toContain('Nov 17, 2026')
+    expect(html).toContain('https://example.org/meeting')
+    expect(html).toContain('That isn’t a count against a license cap')
+    const counted = { ...capped, license_count: 1120, license_count_on: '2026-12-01', license_count_url: 'https://example.org/count' }
+    expect(ruleAreaPopupHtml(counted)).toContain('1,120 (Dec 1, 2026)')
+    expect(renderToStaticMarkup(<RulesLayerFrame places={[{ ...town, areas: [counted] }]} scopeLabel="Alabama" controls={null} />)).not.toContain('against a license cap')
+  })
+
+  it('no cap and no count add nothing', () => {
+    expect(ruleAreaPopupHtml(area({}))).not.toContain('cap')
+    expect(renderToStaticMarkup(<RulesLayerFrame places={[full]} scopeLabel="Alabama" controls={null} />)).not.toContain('data-license-count')
   })
 
   it('the popup names the area and its section, escaped', () => {

@@ -1,0 +1,21 @@
+version: 2
+
+seeds:
+  - name: topic_office_contact
+    config:
+      column_types: {jurisdiction_id: text, topic_slug: text, email: text, phone: text, source_url: text, verified_on: date}
+    description: >
+      The office a government names for a topic, such as its short-term rental desk, one row per (jurisdiction_id,
+      topic_slug) (#4059). Copied as written from the government's own page, with the page and the date it was read.
+      Never built from a pattern or guessed. An office address only, never a named person's.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [jurisdiction_id, topic_slug]
+    columns:
+      - name: source_url
+        description: The government's page that gives the contact.
+        data_tests: [not_null]
+      - name: verified_on
+        description: When that page was read.
+        data_tests: [not_null]

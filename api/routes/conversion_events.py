@@ -38,6 +38,7 @@ ACTION_STEPS: dict[str, tuple[str, ...]] = {
     "letter": ("opened", "drafted", "copied", "mailto_opened"),
     "call": ("opened", "script_viewed", "number_opened"),
     "attend": ("opened", "directions_opened", "calendar_added"),
+    "ask_city": ("opened", "mailto_opened", "number_opened", "copied", "reply_sent"),  # #4059
 }
 
 #: The whole attribute list. A test asserts the model accepts no other key.
@@ -95,7 +96,7 @@ class ConversionEventIn(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    action: Literal["letter", "call", "attend"]
+    action: Literal["letter", "call", "attend", "ask_city"]
     step: str = Field(..., max_length=40)
     surface: Literal["site", "mcp"]
     topic_slug: str | None = Field(None, max_length=60)

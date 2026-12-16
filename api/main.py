@@ -234,6 +234,9 @@ rate_limit_config = RateLimitConfig.from_env(
         "/api/governing-body": "20/minute burst 5",
         # #2297: identity-free action counts; a page sends a handful per visit.
         "/api/conversion-events": "30/minute burst 10",
+        # #4059: a reader asks one city and sends one reply.
+        "/api/city-questions/asked": "10/minute burst 5",
+        "/api/city-questions/replies": "5/minute burst 2",
         # #3242: the free public obituary API and its RSS feed, open to any site.
         "/api/v1/public/obituaries": "100/minute burst 100",
         "/obituaries/feed.xml": "100/minute burst 100",
@@ -522,6 +525,7 @@ from api.routes import topic_outcomes as topic_outcomes_routes
 from api.routes import meeting_bill_links as meeting_bill_links_routes
 from api.routes import meeting_calendar as meeting_calendar_routes
 from api.routes import conversion_events as conversion_events_routes  # #2297 step 3
+from api.routes import city_questions as city_questions_routes  # #4059
 from api.routes import topic_caption_facts as topic_caption_facts_routes
 from api.routes import topic_reading_meetings as topic_reading_meetings_routes
 from api.routes import organizations as organizations_routes
@@ -630,6 +634,7 @@ app.include_router(topic_outcomes_routes.router)
 app.include_router(meeting_bill_links_routes.router)
 app.include_router(meeting_calendar_routes.router)
 app.include_router(conversion_events_routes.router)
+app.include_router(city_questions_routes.router)
 # Prefix ("/api/topics") baked into the router (#1125): the facts behind a topic caption.
 app.include_router(topic_caption_facts_routes.router)
 app.include_router(topic_reading_meetings_routes.router)

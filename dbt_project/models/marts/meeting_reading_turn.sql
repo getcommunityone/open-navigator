@@ -58,6 +58,8 @@ turn as (
         coalesce(nullif(trim(t.speaker_label), ''), '?')                        as speaker_label,
         t.speaker_meeting_label,
         coalesce(ga.role, {{ mr_turn_role('t.role') }})                         as speaker_role,
+        -- the read called them an official: their voice label may be the chair's, so only their own turns follow them
+        (ga.role is distinct from ga.role_read)                                 as role_corrected,
         nullif(trim(t.speaker_name), '')                                        as heard_name,
         t.turn_text,
         t.loaded_at,
@@ -77,7 +79,7 @@ flag as (
 ),
 
 flagged_turn as (
-    select t.video_id, t.turn_id, t.speaker_label, t.run_no, t.speaker_role
+    select t.video_id, t.turn_id, t.speaker_label, t.run_no, t.speaker_role, t.role_corrected
     from turn as t
     join flag as f on f.video_id = t.video_id and f.turn_id = t.turn_id
 ),
@@ -96,7 +98,11 @@ kept as (
         select 1 from flagged_turn as f
         where f.video_id = t.video_id
           and f.speaker_label = t.speaker_label
-          and (f.run_no = t.run_no or f.speaker_role not in ('official', 'staff'))
+          and (
+                f.run_no = t.run_no
+                -- a resident found under the chair's label (#4085) takes out their own turns, not the chair's
+                or (f.speaker_role not in ('official', 'staff') and (not f.role_corrected or t.role_corrected))
+          )
     )
 ),
 
