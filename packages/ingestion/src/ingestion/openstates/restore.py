@@ -20,7 +20,7 @@ named for its month (``openstates_2026_12``), never over the one in use. Steps:
 tests run with a fake. Connection URLs are never logged with their password.
 
     python -m ingestion.openstates.restore --month 2026-12 [--target-db openstates_2026_12] [--min-free-gb 40]
-        [--server-url postgresql://postgres:...@localhost:5433/postgres] [--repoint-env .env] [--download] [--dry-run]
+        [--server-url "$SERVER_URL"] [--repoint-env .env] [--download] [--dry-run]
 """
 
 from __future__ import annotations
