@@ -1058,6 +1058,8 @@ def meeting_entry(row: dict[str, Any]) -> dict[str, Any] | None:
         "state": row["state_code"],
         "date": row["meeting_date"],
         "minutes": minutes,
+        # #3413: 60 above is a stand-in for slicing when the length is unknown; the coverage check must not trust it
+        "minutes_known": bool(row.get("duration_seconds")),
     }
     if media and source:
         entry["fallback_url"] = source

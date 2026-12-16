@@ -752,6 +752,7 @@ def test_meeting_entry_follows_the_contract():
         "state": "AL",
         "date": "2026-02-16",
         "minutes": 50,
+        "minutes_known": True,
         "fallback_url": "https://pelhamal.api.civicclerk.com/v1/EventsMedia/3397",
     }
     assert op.meeting_entry({**row, "video_url": None, "source_url": None}) is None

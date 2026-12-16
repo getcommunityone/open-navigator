@@ -747,6 +747,10 @@ app.include_router(health_centers_nearby_routes.router, prefix="/api")
 from api.routes import job_resources as job_resources_routes
 
 app.include_router(job_resources_routes.router, prefix="/api")
+# SBA business help offices (SBDC, SCORE, Women's Business Centers) on the Jobs and workforce map (#2837)
+from api.routes import business_help as business_help_routes
+
+app.include_router(business_help_routes.router, prefix="/api")
 # Job help near a place, from the American Job Centers (#2356, for find_help need=jobs)
 from api.routes import jobs_near as jobs_near_routes
 
