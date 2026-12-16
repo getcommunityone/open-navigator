@@ -455,6 +455,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/obituaries/removal-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Removal Requests */
+        get: operations["list_removal_requests_api_admin_obituaries_removal_requests_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/obituaries/removal-requests/{request_id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Archive From Removal Request
+         * @description One click: take the notice down and close the request.
+         */
+        post: operations["archive_from_removal_request_api_admin_obituaries_removal_requests__request_id__archive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/obituaries/removal-requests/{request_id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dismiss Removal Request
+         * @description Close the request and leave the notice as it is.
+         */
+        post: operations["dismiss_removal_request_api_admin_obituaries_removal_requests__request_id__dismiss_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/obituaries/{obituary_id}/approve": {
         parameters: {
             query?: never;
@@ -1675,6 +1732,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/community-sites/{jurisdiction_id}/takedown": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request Takedown
+         * @description Hide a place's community page at once. Repeating the request changes nothing (``already_hidden`` true).
+         *
+         *     ``jurisdiction_id`` is the jurisdiction_id or the Census geoid. 404 for an unknown place. Only the reason is
+         *     stored, and it is never logged. 429 over the takedown limits.
+         */
+        post: operations["request_takedown_api_community_sites__jurisdiction_id__takedown_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/contact/submit": {
         parameters: {
             query?: never;
@@ -2403,6 +2483,26 @@ export interface paths {
          * @description Decisions with public comment, each with its counts by stance, sorted by net support.
          */
         get: operations["list_decision_stance_api_decision_stance_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/decision-stance/{event_decision_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Decision Stance
+         * @description One decision's public comment by stance; ``item`` is null when none is recorded (never an estimate).
+         */
+        get: operations["get_decision_stance_api_decision_stance__event_decision_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4258,6 +4358,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/obituaries/{obituary_id}/removal-request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request Removal
+         * @description Save a family's request to take a notice down, for an admin to act on in one click.
+         *
+         *     The answer is the same whatever the notice's status and whether the email matched, so the route can't be used to
+         *     learn a submitter's email. An unknown id is a 404 (ids are random UUIDs). The email and reason are never logged.
+         */
+        post: operations["request_removal_api_obituaries__obituary_id__removal_request_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/officials/contacts": {
         parameters: {
             query?: never;
@@ -5863,6 +5986,40 @@ export interface paths {
          * @description Scheduled meetings, hearings and still-open state bills on a topic, from today on (#1302).
          */
         get: operations["topic_upcoming_api_topics__topic__upcoming_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/traffic-safety/crash-clusters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Crash Clusters */
+        get: operations["crash_clusters_api_traffic_safety_crash_clusters_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/traffic-safety/crash-states": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Crash States */
+        get: operations["crash_states_api_traffic_safety_crash_states_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8366,7 +8523,7 @@ export interface components {
             eligible: boolean;
             governing?: components["schemas"]["GoverningLink"] | null;
             /** Ineligible Reason */
-            ineligible_reason?: ("not_a_census_place" | "statistical_subdivision" | "consolidated_city" | "has_website") | null;
+            ineligible_reason?: ("not_a_census_place" | "statistical_subdivision" | "consolidated_city" | "inactive_census_place" | "has_website") | null;
             /**
              * Kind
              * @enum {string}
@@ -8675,6 +8832,136 @@ export interface components {
             officials: components["schemas"]["OfficialContact"][];
             /** State Code */
             state_code: string;
+        };
+        /** CrashCluster */
+        CrashCluster: {
+            /** Count */
+            count: number;
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+        };
+        /** CrashClusters */
+        CrashClusters: {
+            /**
+             * Attribution
+             * @default NHTSA, Fatality Analysis Reporting System (FARS)
+             */
+            attribution: string;
+            /**
+             * Available
+             * @default false
+             */
+            available: boolean;
+            /**
+             * Clusters
+             * @default []
+             */
+            clusters: components["schemas"]["CrashCluster"][];
+            /**
+             * Points
+             * @default []
+             */
+            points: components["schemas"]["CrashPoint"][];
+            /**
+             * Source Url
+             * @default https://www.nhtsa.gov/research-data/fatality-analysis-reporting-system-fars
+             */
+            source_url: string;
+            /** State Code */
+            state_code?: string | null;
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+            /**
+             * Zoom
+             * @default 0
+             */
+            zoom: number;
+        };
+        /** CrashPoint */
+        CrashPoint: {
+            /** City Name */
+            city_name?: string | null;
+            /** County Name */
+            county_name?: string | null;
+            /** Deaths */
+            deaths: number;
+            /** Fatal Crash Id */
+            fatal_crash_id: string;
+            /** Involved Nonmotorist */
+            involved_nonmotorist?: boolean | null;
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+            /** Month */
+            month?: number | null;
+            /** Road Name */
+            road_name?: string | null;
+            /** State Code */
+            state_code: string;
+            /** Year */
+            year: string;
+        };
+        /** CrashStateCount */
+        CrashStateCount: {
+            /** Crashes */
+            crashes: number;
+            /** Deaths */
+            deaths: number;
+            /** East */
+            east: number;
+            /** North */
+            north: number;
+            /** South */
+            south: number;
+            /** State Code */
+            state_code: string;
+            /** West */
+            west: number;
+        };
+        /** CrashStateCounts */
+        CrashStateCounts: {
+            /**
+             * Attribution
+             * @default NHTSA, Fatality Analysis Reporting System (FARS)
+             */
+            attribution: string;
+            /**
+             * Available
+             * @default false
+             */
+            available: boolean;
+            /**
+             * Crashes
+             * @default 0
+             */
+            crashes: number;
+            /**
+             * Deaths
+             * @default 0
+             */
+            deaths: number;
+            /** First Year */
+            first_year?: string | null;
+            /** Last Year */
+            last_year?: string | null;
+            /** Provisional Year */
+            provisional_year?: string | null;
+            /**
+             * Source Url
+             * @default https://www.nhtsa.gov/research-data/fatality-analysis-reporting-system-fars
+             */
+            source_url: string;
+            /**
+             * States
+             * @default []
+             */
+            states: components["schemas"]["CrashStateCount"][];
         };
         /** DataCenterAgendaCounts */
         DataCenterAgendaCounts: {
@@ -9807,6 +10094,16 @@ export interface components {
             state?: string | null;
             /** State Code */
             state_code?: string | null;
+        };
+        /** DecisionStanceOneResponse */
+        DecisionStanceOneResponse: {
+            /**
+             * Available
+             * @description False while decision_public_stance isn't published; item is then null.
+             */
+            available: boolean;
+            /** @description The decision's counts, or null when it has no public-comment row (no public comment recorded). */
+            item?: components["schemas"]["DecisionStance"] | null;
         };
         /** DecisionStanceResponse */
         DecisionStanceResponse: {
@@ -16628,6 +16925,56 @@ export interface components {
             /** Scope */
             scope?: string | null;
         };
+        /**
+         * RemovalQueueItem
+         * @description What an admin sees for a removal request: the request, the notice it names, and whether the email matched.
+         */
+        RemovalQueueItem: {
+            /** Created At */
+            created_at: string | null;
+            /** Email Matches Submitter */
+            email_matches_submitter: boolean;
+            /** Notice Full Name */
+            notice_full_name?: string | null;
+            /** Notice Slug */
+            notice_slug?: string | null;
+            /** Notice Status */
+            notice_status?: string | null;
+            /**
+             * Obituary Id
+             * Format: uuid
+             */
+            obituary_id: string;
+            /** Reason */
+            reason: string;
+            /**
+             * Request Id
+             * Format: uuid
+             */
+            request_id: string;
+            /** Requester Email */
+            requester_email: string | null;
+            /** Resolved At */
+            resolved_at: string | null;
+            /** Status */
+            status: string;
+        };
+        /** RemovalRequestBody */
+        RemovalRequestBody: {
+            /** Email */
+            email: string;
+            /** Reason */
+            reason: string;
+        };
+        /** RemovalRequestReceived */
+        RemovalRequestReceived: {
+            /**
+             * Status
+             * @default received
+             * @constant
+             */
+            status: "received";
+        };
         /** ResolvedPlace */
         ResolvedPlace: {
             /** Jurisdiction Id */
@@ -17319,6 +17666,8 @@ export interface components {
              * @default
              */
             docs_url: string;
+            /** Dump Month */
+            dump_month?: string | null;
             /** Key */
             key: string;
             /** Label */
@@ -18170,6 +18519,22 @@ export interface components {
             label: string | null;
             /** Tag Id */
             tag_id: string;
+        };
+        /** TakedownIn */
+        TakedownIn: {
+            /** Reason */
+            reason: string;
+        };
+        /** TakedownOut */
+        TakedownOut: {
+            /** Already Hidden */
+            already_hidden: boolean;
+            /** Hidden */
+            hidden: boolean;
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /** Requested At */
+            requested_at?: string | null;
         };
         /** ThemeRow */
         ThemeRow: {
@@ -19249,6 +19614,16 @@ export interface components {
         TopicOrganizationItem: {
             /** City */
             city?: string | null;
+            /**
+             * Ein
+             * @description #2364: the IRS EIN, 9 digits, for the Every.org give link; null when the record has none or the serving table predates it.
+             */
+            ein?: string | null;
+            /**
+             * Everyorg Slug
+             * @description #2364: the organization's Every.org slug where known; no source carries it yet, so null.
+             */
+            everyorg_slug?: string | null;
             /** Master Org Id */
             master_org_id: string;
             /** Match Date */
@@ -22061,6 +22436,100 @@ export interface operations {
             };
         };
     };
+    list_removal_requests_api_admin_obituaries_removal_requests_get: {
+        parameters: {
+            query?: {
+                status?: "open" | "archived" | "dismissed";
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemovalQueueItem"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    archive_from_removal_request_api_admin_obituaries_removal_requests__request_id__archive_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModerationResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dismiss_removal_request_api_admin_obituaries_removal_requests__request_id__dismiss_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModerationResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     approve_obituary_api_admin_obituaries__obituary_id__approve_post: {
         parameters: {
             query?: never;
@@ -23991,6 +24460,41 @@ export interface operations {
             };
         };
     };
+    request_takedown_api_community_sites__jurisdiction_id__takedown_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jurisdiction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TakedownIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TakedownOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     submit_contact_api_contact_submit_post: {
         parameters: {
             query?: never;
@@ -25074,6 +25578,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DecisionStanceResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_decision_stance_api_decision_stance__event_decision_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_decision_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DecisionStanceOneResponse"];
                 };
             };
             /** @description Validation Error */
@@ -28173,6 +28708,41 @@ export interface operations {
             };
         };
     };
+    request_removal_api_obituaries__obituary_id__removal_request_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                obituary_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemovalRequestBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemovalRequestReceived"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     official_contacts_api_officials_contacts_get: {
         parameters: {
             query: {
@@ -30991,6 +31561,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    crash_clusters_api_traffic_safety_crash_clusters_get: {
+        parameters: {
+            query: {
+                /** @description west,south,east,north in degrees. */
+                bbox: string;
+                /** @description The map's zoom level. */
+                zoom: number;
+                /** @description Optional 2-letter state code. */
+                state?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrashClusters"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    crash_states_api_traffic_safety_crash_states_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrashStateCounts"];
                 };
             };
         };
