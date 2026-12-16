@@ -405,4 +405,3 @@ def test_default_bitrate_is_24_kbps_mono_on_every_scope():
     for scope in dma.SCOPES:
         assert dma.parse_args(["--scope", scope]).opus_bitrate == 24
     assert dma.parse_args(["--data-centers-2026", "--opus-bitrate", "16"]).opus_bitrate == 16
-
