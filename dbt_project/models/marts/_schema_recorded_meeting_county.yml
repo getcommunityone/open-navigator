@@ -1,0 +1,75 @@
+version: 2
+
+# #1918: recorded coverage per county, for the county map's "we record meetings here" vs "no recordings from here yet".
+# Built into gold and published to public (publish_public_serving's served list). Docs: web_docs/docs/guides/data-stories.md (#1918).
+
+models:
+  - name: recorded_meeting_county
+    description: >
+      One row per county (county_geoid) with at least one recorded meeting: the local governments in the county with a
+      recorded meeting and their recorded meetings, all years, from recorded_meeting_year. A county government is its
+      own county; a city, town or school district is placed by place_county, so a city in two counties counts in both.
+      A county with no row has no recorded meeting. Read by GET /api/coverage/recorded-meetings/by-county.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+      tags: ['timeline', 'serving']
+    constraints:
+      - type: primary_key
+        columns: [county_geoid]
+      - type: foreign_key
+        columns: [county_jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    columns:
+      - name: county_geoid
+        description: "Primary key: the county's 5-digit FIPS code (state + county)."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - unique
+          - not_null
+      - name: county_jurisdiction_id
+        description: "The county's own row in jurisdictions. FK -> jurisdictions."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: county
+        description: "County name, as in jurisdictions."
+        data_type: text
+      - name: state_code
+        description: "2-letter state code."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+      - name: state
+        description: "Full state name."
+        data_type: text
+      - name: governments
+        description: "Local governments in the county (the county itself included) with at least one recorded meeting."
+        data_type: integer
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+      - name: meetings
+        description: "Recorded meetings of those governments, all years. At least 1."
+        data_type: integer
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: "> 0"
