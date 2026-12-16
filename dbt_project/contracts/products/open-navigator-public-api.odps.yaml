@@ -885,6 +885,11 @@ outputPorts:
   contractId: open-navigator-public-body_recent_speaker
   type: table
   description: 'One row per governing body x member heard in that body''s meetings in the last 18 months: a roster member called on by the chair, answering a roll call or naming themself (bronze_meeting_official_mention), or an official self-introduction matched to our officials (meeting_speaker_intro).'
+- name: body_member_seen
+  version: 1.0.0
+  contractId: open-navigator-public-body_member_seen
+  type: table
+  description: One row per jurisdiction x body x member seen at that body's meetings, read from minutes or transcripts (stg_bronze_meeting_attendance, titled members only).
 - name: trending_term
   version: 1.0.0
   contractId: open-navigator-public-trending_term
