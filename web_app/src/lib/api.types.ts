@@ -30531,6 +30531,8 @@ export interface operations {
                 jurisdiction_levels?: string | null;
                 /** @description Comma-separated Census special-district function codes (e.g. '24' fire, '91' water, '52' libraries). Narrows the jurisdictions results to special districts with those functions (#2873); see /search/special-district-functions. */
                 district_function?: string | null;
+                /** @description A county's jurisdiction_id. Narrows the jurisdictions results to special districts listed in that county (by the county of the district's mailing address, #2927). filters.district_county_name echoes the county's name from the matched districts. */
+                district_county?: string | null;
                 /** @description Filter organizations by NTEE code */
                 ntee_code?: string | null;
                 /** @description Comma-separated organization sub-types (OR'd), applied to the organizations type: nonprofit, foundation (private foundations, IRS foundation_code 02/03/04), church (places of worship), government, company (businesses + companies), healthcare, education, political. Omit for every searchable org type. */

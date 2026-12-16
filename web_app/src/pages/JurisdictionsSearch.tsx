@@ -72,6 +72,9 @@ interface SearchResponse {
   filters: {
     state?: string
     jurisdiction_levels?: string[]
+    /** #2927: the county a district list is narrowed to, and its name from the matched districts. */
+    district_county?: string | null
+    district_county_name?: string | null
   }
 }
 
@@ -123,6 +126,8 @@ export default function JurisdictionsSearch() {
   const [selectedGeoid, setSelectedGeoid] = useState(() => searchParams.get('geoid') || '')
   // #2873: Census special-district function code (e.g. '24' fire), only with the Special Districts level.
   const [selectedFunction, setSelectedFunction] = useState(() => searchParams.get('function') || '')
+  // #2927: a county's jurisdiction_id; lists only the special districts in that county (the ZIP lookup links here).
+  const [selectedDistrictCounty, setSelectedDistrictCounty] = useState(() => searchParams.get('district_county') || '')
   const [currentPage, setCurrentPage] = useState(() => parseInt(searchParams.get('page') || '1'))
   const [showFilters, setShowFilters] = useState(false)
   const [hasWebsite, setHasWebsite] = useState(false)
@@ -159,6 +164,7 @@ export default function JurisdictionsSearch() {
       setSelectedGeoid(geoidParam)
     }
     setSelectedFunction(searchParams.get('function') || '')
+    setSelectedDistrictCounty(searchParams.get('district_county') || '')
     if (levelsParam) {
       const levels = levelsParam.split(',').filter(l => 
         JURISDICTION_LEVELS.some(jl => jl.id === l)
@@ -174,7 +180,7 @@ export default function JurisdictionsSearch() {
 
   // Main search results
   const { data: searchResults, isLoading: isSearching, error } = useQuery<SearchResponse>({
-    queryKey: ['jurisdictions-search', activeQuery, selectedLevels, selectedState, selectedCity, selectedCounty, selectedGeoid, selectedFunction, currentPage],
+    queryKey: ['jurisdictions-search', activeQuery, selectedLevels, selectedState, selectedCity, selectedCounty, selectedGeoid, selectedFunction, selectedDistrictCounty, currentPage],
     queryFn: async () => {
       // Allow searching with query OR with filters (browse mode)
       if (!activeQuery && !selectedState && !selectedCity && !selectedCounty && !selectedGeoid && !selectedLevels.length) {
@@ -214,6 +220,10 @@ export default function JurisdictionsSearch() {
 
       if (selectedFunction && selectedLevels.includes('special_district')) {
         params.district_function = selectedFunction
+      }
+
+      if (selectedDistrictCounty && selectedLevels.includes('special_district')) {
+        params.district_county = selectedDistrictCounty
       }
       
       const response = await api.get('/search/', { params })
@@ -292,6 +302,7 @@ export default function JurisdictionsSearch() {
         params.levels = selectedLevels.join(',')
       }
       if (selectedFunction) params.function = selectedFunction
+      if (selectedDistrictCounty) params.district_county = selectedDistrictCounty
       setSearchParams(params)
     }
   }
@@ -310,6 +321,7 @@ export default function JurisdictionsSearch() {
       params.levels = selectedLevels.join(',')
     }
     if (selectedFunction) params.function = selectedFunction
+    if (selectedDistrictCounty) params.district_county = selectedDistrictCounty
     if (newPage > 1) params.page = newPage.toString()
     setSearchParams(params)
 
@@ -326,6 +338,8 @@ export default function JurisdictionsSearch() {
     setCurrentPage(1)
     const keepFunction = newLevels.includes('special_district') ? selectedFunction : ''
     if (!keepFunction) setSelectedFunction('')
+    const keepDistrictCounty = newLevels.includes('special_district') ? selectedDistrictCounty : ''
+    if (!keepDistrictCounty) setSelectedDistrictCounty('')
 
     // Update URL with all current filters (preserve city/county too).
     const params: any = {}
@@ -338,6 +352,7 @@ export default function JurisdictionsSearch() {
       params.levels = newLevels.join(',')
     }
     if (keepFunction) params.function = keepFunction
+    if (keepDistrictCounty) params.district_county = keepDistrictCounty
     setSearchParams(params)
   }
 
@@ -352,6 +367,21 @@ export default function JurisdictionsSearch() {
     if (selectedCounty) params.county = selectedCounty
     if (selectedLevels.length > 0) params.levels = selectedLevels.join(',')
     if (code) params.function = code
+    if (selectedDistrictCounty) params.district_county = selectedDistrictCounty
+    setSearchParams(params)
+  }
+
+  // #2927: broaden a one-county district list to the whole state (or nation), keeping every other filter.
+  const clearDistrictCounty = () => {
+    setSelectedDistrictCounty('')
+    setCurrentPage(1)
+    const params: Record<string, string> = {}
+    if (activeQuery) params.q = activeQuery
+    if (selectedState) params.state = selectedState
+    if (selectedCity) params.city = selectedCity
+    if (selectedCounty) params.county = selectedCounty
+    if (selectedLevels.length > 0) params.levels = selectedLevels.join(',')
+    if (selectedFunction) params.function = selectedFunction
     setSearchParams(params)
   }
 
@@ -374,13 +404,23 @@ export default function JurisdictionsSearch() {
   const districtNoun = selectedFunction
     ? `${(selectedFunctionName || 'special').toLowerCase()} districts`
     : 'special districts'
+  // The function counts are statewide, so a one-county list shows no total.
+  const districtCountyActive = districtsSelected && !!selectedDistrictCounty
+  const districtCountyName = districtCountyActive
+    ? (searchResults?.filters?.district_county_name ?? null)
+    : null
   const districtCount =
-    !activeQuery && !selectedCity && functionData
+    !activeQuery && !selectedCity && !districtCountyActive && functionData
       ? functionData.functions
           .filter((f) => !selectedFunction || f.code === selectedFunction)
           .reduce((n, f) => n + f.districts, 0)
       : null
-  const districtPlace = selectedState ? ` in ${STATE_CODE_TO_NAME[selectedState] ?? selectedState}` : ''
+  const stateName = selectedState ? (STATE_CODE_TO_NAME[selectedState] ?? selectedState) : ''
+  const districtPlace = districtCountyActive
+    ? ` in ${districtCountyName ?? 'the chosen county'}${stateName ? `, ${stateName}` : ''}`
+    : stateName
+      ? ` in ${stateName}`
+      : ''
   const districtHeadline =
     districtCount !== null
       ? `${districtCount.toLocaleString()} ${districtNoun}${districtPlace}`
@@ -407,6 +447,7 @@ export default function JurisdictionsSearch() {
     selectedGeoid,
     selectedLevels.length > 0 ? 'levels' : null,
     selectedFunction && districtsSelected ? 'function' : null,
+    districtCountyActive ? 'district_county' : null,
     hasWebsite ? 'website' : null,
     hasYouTube ? 'youtube' : null,
     hasMeetingPlatform ? 'platform' : null,
@@ -907,7 +948,21 @@ export default function JurisdictionsSearch() {
                         </span>
                       )}
                     </h2>
-                  ) : (
+                  ) : null}
+                  {districtsOnly && districtCountyActive ? (
+                    // #2927: a one-county list (by the district's mailing address) can broaden to the whole state.
+                    <p className="text-sm text-gray-600 mt-1" data-testid="district-county-scope">
+                      Listed by the county of each district's mailing address.{' '}
+                      <button
+                        type="button"
+                        onClick={clearDistrictCounty}
+                        className="text-primary-600 hover:text-primary-700 underline font-medium"
+                      >
+                        {stateName ? `All of ${stateName}` : 'All counties'}
+                      </button>
+                    </p>
+                  ) : null}
+                  {districtsOnly ? null : (
                     <>
                   <h2 className="text-xl font-semibold text-gray-900">
                     {searchResults.query ? (
