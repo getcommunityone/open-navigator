@@ -17,7 +17,6 @@ const SIGN_IN_PROVIDERS: readonly { id: string; label: string }[] = [
   { id: 'github', label: 'GitHub' },
 ]
 
-
 /**
  * "Is this you?" under a quoted public comment (#1064). The quote is the way in: we never look a resident up or
  * contact them. A signed-in reader asks to claim, correct, hide or remove the quote, or sends feedback; the request is
@@ -50,7 +49,9 @@ export default function IsThisYou({ commentId, initialPhase = 'closed' }: { comm
   )
 
   if (!auth?.isAuthenticated) {
-    const returnTo = typeof window !== 'undefined' ? window.location.pathname + window.location.search : undefined
+    // login() only returns to a full URL on this site's origin, so the reader comes back to this quote's page.
+    const returnTo =
+      typeof window !== 'undefined' ? window.location.origin + window.location.pathname + window.location.search : undefined
     return (
       <div className="is-this-you-panel mt-2 rounded-lg border border-gray-200 bg-white p-3 text-sm" data-testid="is-this-you-signin">
         <p className="text-gray-700">
