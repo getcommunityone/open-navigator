@@ -1,0 +1,54 @@
+version: 2
+
+# #1090: the organizations bills and ballot measures name. Both build empty until the paid extraction run
+# creates their bronze tables. int_business_mention__source feeds them into business_mention as
+# source_kind_code 'bill' and 'ballot_measure'.
+
+models:
+  - name: stg_organizations__from_bills
+    description: >
+      Organizations a bill names, from bronze.bronze_organizations_from_bills, typed. Grain: one row per
+      (bill_uid, org_name_normalized). Builds empty until the extraction run creates the bronze table.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [bill_uid, org_name_normalized]
+    columns:
+      - name: bill_uid
+        description: "bills.bill_uid."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('bills')
+                field: bill_uid
+              config:
+                severity: warn
+      - name: org_name_normalized
+        data_tests: [not_null]
+      - name: span_text
+        description: "Verbatim text of the bill that names the organization."
+        data_tests: [not_null]
+
+  - name: stg_organizations__from_ballot_measures
+    description: >
+      Organizations a ballot measure names, from bronze.bronze_organizations_from_ballot_measures, typed. Grain:
+      one row per (measure_id, org_name_normalized). Builds empty until the extraction run creates the bronze table.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [measure_id, org_name_normalized]
+    columns:
+      - name: measure_id
+        description: "stg_ballotpedia__measure.measure_id."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('int_ballotpedia__measure_resolved')
+                field: measure_id
+              config:
+                severity: warn
+      - name: org_name_normalized
+        data_tests: [not_null]
+      - name: span_text
+        description: "Verbatim text of the measure that names the organization."
+        data_tests: [not_null]

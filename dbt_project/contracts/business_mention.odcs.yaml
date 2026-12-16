@@ -19,7 +19,7 @@ schema:
   name: business_mention
   physicalName: public.business_mention
   logicalType: object
-  description: 'Where a meeting or decision names a business (#1089). One row per business per record that names it, with a verbatim quote (about 300 characters around the name). source_kind_code is meeting or decision for now; bills and ballot measures follow in #1090.'
+  description: Where a meeting or decision names a business (#1089). One row per business per record that names it, with a verbatim quote (about 300 characters around the name). source_kind_code is meeting, decision, bill or ballot_measure (#1090; the last two fill once the extraction run loads their bronze tables).
   dataGranularityDescription: One row per business per record that names it, with a verbatim quote (about 300 characters around the name).
   properties:
   - id: business_mention_id
@@ -55,7 +55,7 @@ schema:
     name: source_kind_code
     logicalType: string
     physicalType: text
-    description: meeting (source_record_id is the video_id) or decision (source_record_id is event_decision_id).
+    description: meeting (source_record_id is the video_id), decision (event_decision_id), bill (bills.bill_uid) or ballot_measure (the Ballotpedia measure_id).
     required: true
     quality:
     - type: library
@@ -64,6 +64,8 @@ schema:
         validValues:
         - meeting
         - decision
+        - bill
+        - ballot_measure
       mustBe: 0
       dimension: conformity
       severity: error
@@ -76,7 +78,7 @@ schema:
     name: source_url
     logicalType: string
     physicalType: text
-    description: The recording, or the decision page.
+    description: The recording, the decision page, the bill page (/bill/<bill_uid>) or the ballot measure page.
   - id: mention_date
     name: mention_date
     logicalType: date
