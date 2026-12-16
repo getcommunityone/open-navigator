@@ -14,7 +14,7 @@ models:
       master (nullable). PK grant_id; FK grantor_master_org_id -> mdm_organization
       (NOT NULL), FK grantee_master_org_id -> mdm_organization (nullable).
     config:
-      materialized: table
+      materialized: incremental
       on_schema_change: fail
       contract:
         enforced: true

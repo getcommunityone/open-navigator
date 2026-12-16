@@ -182,6 +182,33 @@ Run every `build`, `run`, `seed` and `snapshot` on the local warehouse through t
 - A killed dbt can leave its query running in Postgres after the lock is released. Check `pg_stat_activity` before you
   start the next build.
 
+## Grant tables: only new and changed filings (#4054)
+
+`int_grants__line` and `grant` used to rebuild all 10 million grant lines every time. On 2026-12-16 that took 78 minutes,
+including one failed try, although no filing had been loaded since December 9. Both are now incremental:
+
+1. `int_grants__filing` (a small table, rebuilt each run) has one row per tax filing with a hash of its grant lines. Load
+   times can't show what is new, because the loaders reload whole files and every row gets a new one. Its query reads all
+   10.3 million lines in 5.7 minutes on five processes (664,156 filings, local warehouse, 2026-12-16). On one it took 11.5:
+   the two forms had different amount types, and Postgres doesn't split the work after such a union.
+2. `int_grants__line` deletes the lines of filings that are gone, amended or changed, then reads only the latest filings it
+   has no lines for. A change to the `patient_assistance_pattern` seed reads every line again.
+3. `grant` writes only the grants that are missing or whose organization match, state or city changed, and keeps its
+   indexes. It updates rows in place because `company_grant` has a foreign key to them. Then it deletes the grants whose
+   line is gone or left out, or whose grantor has no organization record.
+
+**Safety stop.** A run stops and undoes everything if more than 10% of filings are gone from bronze, or if it would remove
+more than 10% of grants. Check the load first. If the drop is real, pass `--vars '{grant_max_removed_share: 0.5}'` for that run.
+
+**When you change the rules.** Raise `line_rules` in `macros/incremental_grants.sql` when you change how
+`int_grants__line`, `is_same_charity` or the staging cleaning sets a value. Otherwise old lines keep the old value.
+
+**First run after #4054.** The old `int_grants__line` has no `filing_key`, so it must be built from scratch once. The run
+stops with a message until then. `grant` needs no such step.
+
+The test `packages/hosting/tests/test_incremental_grants_4054.py` runs the real models on a throwaway Postgres and
+compares each kind of change with a build from scratch.
+
 ## Long-transcript phrase matching (#3049)
 
 PostgreSQL's `tsvector` caps lexeme positions at 16,383 (roughly 2 hours of speech), so `content_tsv @@ phraseto_tsquery(...)` cannot match a multi-word phrase ("data center", "short-term rental", "license plate reader") that first appears late in a long meeting.
