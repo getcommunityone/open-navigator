@@ -670,6 +670,10 @@ app.include_router(health_centers_nearby_routes.router, prefix="/api")
 from api.routes import job_resources as job_resources_routes
 
 app.include_router(job_resources_routes.router, prefix="/api")
+# One ordinance's text, status and amendments (CORE-1.1.3, #237)
+from api.routes import ordinances as ordinances_routes
+
+app.include_router(ordinances_routes.router, prefix="/api")
 # Job help near a place, from the American Job Centers (#2356, for find_help need=jobs)
 from api.routes import jobs_near as jobs_near_routes
 
