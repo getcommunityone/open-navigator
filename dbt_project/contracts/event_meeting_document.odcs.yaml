@@ -56,6 +56,28 @@ schema:
     physicalType: text
     description: Canonical jurisdiction id (e.g. 'tuscaloosa_0177256').
     required: true
+  - id: jurisdiction_type
+    name: jurisdiction_type
+    logicalType: string
+    physicalType: text
+    description: Government type — 'county', 'municipality', or 'school_district' (#400).
+    required: true
+    quality:
+    - type: library
+      metric: nullValues
+      mustBe: 0
+      dimension: completeness
+      severity: error
+    - type: library
+      metric: invalidValues
+      arguments:
+        validValues:
+        - county
+        - municipality
+        - school_district
+      mustBe: 0
+      dimension: conformity
+      severity: error
   - id: census_geoid
     name: census_geoid
     logicalType: string
