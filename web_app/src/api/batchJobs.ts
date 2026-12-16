@@ -892,10 +892,18 @@ export function fetchDiscoverMisses(opts: {
 
 /** Spend over a window (#2073). cost_usd sums priced calls only; null when none were priced. */
 export type SpendTotal = {
+  /** What was billed: 0 on a free-tier key, null when unknown. */
   cost_usd: number | null
   call_count: number
+  /** Calls that worked but have no price on file. */
   unpriced_call_count: number
+  failed_call_count: number
+  /** The total by how it was paid (#4088). Free-tier calls cost 0, so they aren't here. */
+  split: { credit_usd: number; paid_usd: number; unrecorded_usd: number }
 }
+
+/** How calls were paid; null when nobody has recorded it. */
+export type PaidWith = 'free_tier' | 'credit' | 'paid'
 
 export type SpendRow = {
   /** ISO date string (UTC day). */
@@ -903,10 +911,12 @@ export type SpendRow = {
   stage: string
   model: string
   api_mode: string
+  paid_with: PaidWith | null
   call_count: number
-  /** null when no price applies; never 0. */
+  /** What was billed: 0 on a free-tier key, null when no price applies. */
   cost_usd: number | null
   unpriced_call_count: number
+  failed_call_count: number
 }
 
 export type SpendResponse = {

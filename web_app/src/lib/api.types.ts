@@ -1401,8 +1401,8 @@ export interface paths {
          * Spend Route
          * @description Model spend from ``gold.llm_cost_daily`` (admin, #2073).
          *
-         *     Totals sum priced cost only and report the unpriced call count beside it; ``cost_usd`` is null
-         *     when unknown, never 0. ``as_of`` is the newest ``called_at`` in ``bronze.bronze_llm_call``.
+         *     ``cost_usd`` is what was billed: 0 on a free-tier key, null when unknown, never a guess. Totals report the
+         *     calls with no price and the calls that failed beside it, and split the cost by how it was paid (#4088). ``as_of`` is the newest ``called_at`` in ``bronze.bronze_llm_call``.
          */
         get: operations["spend_route_api_batch_jobs_spend_get"];
         put?: never;
@@ -18173,14 +18173,42 @@ export interface components {
             call_count: number;
             /** Cost Usd */
             cost_usd?: number | null;
+            /**
+             * Failed Call Count
+             * @default 0
+             */
+            failed_call_count: number;
             /** Model */
             model: string;
+            /** Paid With */
+            paid_with?: string | null;
             /** Stage */
             stage: string;
             /** Unpriced Call Count */
             unpriced_call_count: number;
             /** Usage Date */
             usage_date: string;
+        };
+        /**
+         * SpendSplit
+         * @description A total by how it was paid (#4088). Free-tier calls cost 0, so they aren't listed.
+         */
+        SpendSplit: {
+            /**
+             * Credit Usd
+             * @default 0
+             */
+            credit_usd: number;
+            /**
+             * Paid Usd
+             * @default 0
+             */
+            paid_usd: number;
+            /**
+             * Unrecorded Usd
+             * @default 0
+             */
+            unrecorded_usd: number;
         };
         /**
          * SpendTotal
@@ -18194,6 +18222,12 @@ export interface components {
             call_count: number;
             /** Cost Usd */
             cost_usd?: number | null;
+            /**
+             * Failed Call Count
+             * @default 0
+             */
+            failed_call_count: number;
+            split?: components["schemas"]["SpendSplit"];
             /**
              * Unpriced Call Count
              * @default 0
