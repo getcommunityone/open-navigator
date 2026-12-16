@@ -15,6 +15,15 @@ published; the split itself is built in dbt.
   ([doi:10.7910/DVN/VOQCHQ](https://doi.org/10.7910/DVN/VOQCHQ)). One CSV with one row per county, candidate and vote
   mode: `year, state, state_po, county_name, county_fips, office, candidate, party, candidatevotes, totalvotes,
   version, mode`.
+- **License:** [CC0 1.0 Universal Public Domain Dedication](https://creativecommons.org/publicdomain/zero/1.0/).
+  Harvard Dataverse's Community Norms ask for credit by citation, so we use the citation on the dataset page (version 20,
+  checked 2026-12-16):
+
+  > MIT Election Data and Science Lab, 2018, "County Presidential Election Returns 2000-2024",
+  > https://doi.org/10.7910/DVN/VOQCHQ, Harvard Dataverse, V20, UNF:6:xvsJJxrfXMIvzAuDYlfvVw== [fileUNF]
+
+  `county_political_context.election_citation` carries it, and any page, chart or API response that shows the vote
+  columns shows it. When a newer version of the file is loaded, update the citation in the model and here.
 - **Loader:** `python -m ingestion.elections.county_president [--years 2024] [--csv <file>] [--dry-run]` reads the
   copy a person downloaded to `data/cache/elections/countypres_2000-2024.csv`.
 - **Bronze:** `bronze.bronze_mit_county_president`, one row per source row of the chosen years, with `source_url` and
@@ -48,7 +57,7 @@ Tests: `packages/ingestion/tests/test_county_context_loaders_1260.py`.
 - `county_political_context`: one row per county FIPS that matches a county in `jurisdictions`. Its primary key is
   `county_fips`, and `jurisdiction_id` is a unique foreign key to `jurisdictions`.
   - Columns: `state_code`, `state`, `total_votes_2024`, `dem_share`, `rep_share` (0 to 1, of all presidential votes
-    in the county), `margin_pts` and `rucc_2023`, `rural_urban`, with both source URLs.
+    in the county), `margin_pts` and `rucc_2023`, `rural_urban`, with both source URLs and `election_citation`.
   - `margin_pts` is (`rep_share` − `dem_share`) × 100, so a positive number is a Republican lead. "Heavily" red or blue
     is 15 points or more either way (epic #1232).
   - A county with a result but no code, or a code but no result, keeps the missing columns null.

@@ -1,3 +1,5 @@
+{#- the citation Harvard Dataverse shows for the release we load (version 20, CC0 1.0); update it with the file -#}
+{%- set election_citation = 'MIT Election Data and Science Lab, 2018, "County Presidential Election Returns 2000-2024", https://doi.org/10.7910/DVN/VOQCHQ, Harvard Dataverse, V20, UNF:6:xvsJJxrfXMIvzAuDYlfvVw== [fileUNF]' -%}
 {{ config(materialized='table', tags=['county_context'],
           indexes=[{'columns': ['jurisdiction_id'], 'unique': True}, {'columns': ['state_code']}]) }}
 
@@ -14,6 +16,9 @@
     - margin_pts: (rep_share - dem_share) x 100, so positive is a Republican lead and negative a Democratic lead.
       "Heavily" red or blue is |margin_pts| >= 15 (epic #1232); this model doesn't label it.
     - rucc_2023 and rural_urban: from stg_usda__rucc (1 to 3 urban, 4 to 9 rural).
+
+    - election_citation: the data citation the source asks for (CC0 1.0, credit by citation). Anything that shows the vote
+      columns shows it too.
 
     Data center comments reach this table through their jurisdiction's county: a county comment by its own
     jurisdiction_id, a city or town comment through jurisdiction_county_crosswalk.county_fips.
@@ -75,6 +80,7 @@ select
     c.rucc_2023::integer                                                    as rucc_2023,
     c.rural_urban::text                                                     as rural_urban,
     c.election_source_url::text                                             as election_source_url,
+    case when c.election_source_url is not null then '{{ election_citation }}' end::text as election_citation,
     c.rucc_source_url::text                                                 as rucc_source_url
 from combined as c
 join counties as j on j.fips_code = c.county_fips

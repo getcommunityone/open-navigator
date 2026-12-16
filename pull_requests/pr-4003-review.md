@@ -38,6 +38,12 @@ None.
 
 None.
 
+### License and credit (16 Dec 2026)
+
+The returns are CC0 1.0, and Harvard Dataverse asks for credit by citation. The exact citation from the dataset page
+(version 20) is now in the docs, the provider terms and a new `election_citation` column, so anything that shows the votes
+can show it.
+
 ### 🔵 Nit (Minor)
 
 - The issue's "FK from data_center_comment via jurisdiction county" isn't declared yet: `data_center_comment` has no

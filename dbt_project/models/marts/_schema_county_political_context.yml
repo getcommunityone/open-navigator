@@ -83,6 +83,13 @@ models:
       - name: election_source_url
         data_type: text
         description: "Where the 2024 returns came from (MIT Election Lab)."
+      - name: election_citation
+        data_type: text
+        description: "The data citation Harvard Dataverse gives for the 2024 returns (CC0 1.0). Show it wherever the vote columns are shown. Null when the county has no result."
+        tests:
+          - not_null:
+              config:
+                where: "total_votes_2024 is not null"
       - name: rucc_source_url
         data_type: text
         description: "Where the RUCC code came from (USDA ERS)."
