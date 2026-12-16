@@ -225,6 +225,8 @@ rate_limit_config = RateLimitConfig.from_env(
         "/api/document/proxy": "30/minute burst 15",
         "/api/chat/meetings": "20/minute burst 5",
         "/api/contact/submit": "10/minute burst 3",
+        # #3243: family obituary form; a person sends one notice.
+        "/api/obituaries/submit": "5/minute burst 2",
         # #2297: identity-free action counts; a page sends a handful per visit.
         "/api/conversion-events": "30/minute burst 10",
         # #3242: the free public obituary API and its RSS feed, open to any site.
@@ -733,6 +735,11 @@ app.include_router(application_links_routes.admin_router, prefix="/api")
 from api.routes import obituary_partners as obituary_partners_routes
 
 app.include_router(obituary_partners_routes.admin_router, prefix="/api")
+# Family obituary form and moderation queue (#3243).
+from api.routes import obituaries as obituaries_routes
+
+app.include_router(obituaries_routes.router, prefix="/api")
+app.include_router(obituaries_routes.admin_router, prefix="/api")
 from api.routes import public_obituaries as public_obituaries_routes
 
 app.include_router(public_obituaries_routes.router, prefix="/api")

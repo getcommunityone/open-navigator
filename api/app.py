@@ -794,6 +794,11 @@ app.include_router(application_links_routes.admin_router, prefix="/api")
 from api.routes import obituary_partners as obituary_partners_routes
 
 app.include_router(obituary_partners_routes.admin_router, prefix="/api")
+# Family obituary form and moderation queue (#3243).
+from api.routes import obituaries as obituaries_routes
+
+app.include_router(obituaries_routes.router, prefix="/api")
+app.include_router(obituaries_routes.admin_router, prefix="/api")
 # Meeting page routes (#3113): /api/meeting/{id}, /{video_id}/transcript, /by-video/{video_id}.
 from api.routes import meetings as meetings_routes
 
