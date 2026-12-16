@@ -85,9 +85,12 @@ python -m llm.usage.budget --model <the step's model>
 
 - The model is the one the step calls: `LIGHT_MODEL` (default `claude-haiku-5-5`) on the light tier, else
   `GEMINI_FLASH_LITE_MODEL`, then `GOVERNANCE_GENAI_MODEL`, then `gemini-2.5-flash-lite`, the worker's own fallback.
-- It checks the daily limit for all steps and the monthly limits. The per-step `LLM_BUDGET_USD_<STEP>` is not used
-  here yet: usage rows are labelled by prompt stage (`part1`, `part2`, `report`), not by launcher step, so a step's
-  own spend can't be told apart until the rows carry the step.
+- It names its step (`--step analyze-light`, `reports-light`, `analyze-full` or `reports-full`) and starts the worker
+  with `LLM_USAGE_STEP` set to it, so every usage row the worker writes carries `step` next to its prompt `stage`
+  (`part1`, `part2`, `report`). `LLM_BUDGET_USD_<STEP>` (for example `LLM_BUDGET_USD_ANALYZE_LIGHT=5`) then
+  replaces the daily limit for that step and is compared with that step's own spend today. Without one, the check
+  holds the daily limit for all steps and the monthly limits. The worker's own per-meeting check reads the same
+  `LLM_USAGE_STEP`, so it sees the step's limit too.
 - When the call doesn't fit, the step makes no paid call. It writes one line,
   `STOP: budget: skipped: daily budget 0 (claude-haiku-5-5, exit 3); skipping the remaining jurisdictions`, then
   the spend against each limit. No later jurisdiction starts, and the step exits 0. The day's budget running out in the
@@ -156,9 +159,11 @@ refused) and this month's spend per model against its limit, with the total. It 
   - the guard in the analyze launcher, and the Budget panel with `GET /api/batch-jobs/llm-budget` (second part);
   - the guard in the Open Publica rewrite and Jev screen (third part);
   - the check inside `meeting_transcript_policy` before each meeting (fourth part).
+  - a `step` label on usage rows (`LLM_USAGE_STEP`, set by the launcher; `step` in `bronze.bronze_llm_call`), and
+    `check_budget(step=…)` / `--step`: a step's limit is looked up first, then the stage's, then the daily total
+    (fifth part, 16 Dec 2026).
   - `jev-*` is priced in the dbt seed `llm_model_price` (the `jev-` prefix, from `prices.yaml`), and `llm_call_cost`
     matches a model by its longest price prefix, so Jev calls are priced once `gold.llm_call_cost` is rebuilt.
 - **Next:**
-  - a `step` label on usage rows, so `LLM_BUDGET_USD_<STEP>` works in the launcher;
   - rebuilding `gold.llm_call_cost` in the nightly run (it has had no rows since 2026-12-09);
   - the nightly crawl's per-step cost summary.
