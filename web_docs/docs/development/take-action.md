@@ -90,7 +90,7 @@ in `web_app/src/utils/officialScripts.ts`, and the events are in `web_app/src/ut
   the place's general office, read from `public.jurisdiction_contact` (one row per `jurisdiction_id`). It matches the
   city or town whose name is the city as given or `<city> city|town|village`, and answers `null` when the place has no
   row, when two places share the name in the state, or while the relation isn't published. When no official has a
-  direct line, the list shows "Call <city> city hall" and "Email <city> city hall" with the source link
+  direct line, the list shows "Call [city] city hall" and "Email [city] city hall" with the source link
   (`OfficeContactLine` in `OfficialActions.tsx`). With no `office_contact` it shows nothing more. Still to come: the
   `jurisdiction_contact` mart from the state municipal leagues' city hall phones and emails, and league mayors in
   `contact_official`.
