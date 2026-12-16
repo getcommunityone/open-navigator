@@ -19,7 +19,11 @@ Seven fetchers replace browser strings with the shared project identity. The cha
 - Commits: b9c7788 fix(scrapers): identify YouTube and archive requests as open-navigator
 - Range reviewed: `bea129f..b9c7788`
 
-## CI Status
+## Follow-up review
+
+Backend Tests caught a stale assertion on 6664483. The proxy test expected no HTTP client even though the fetcher now supplies a session to set its identity. The updated test verifies the session type, shared User-Agent and unchanged proxy object together. The expanded offline run passed all 125 tests. The transcript module passed again after import sorting. The four scans remain clean. Fresh CI must pass before merge.
+
+## CI Status at initial review
 | Check | Status |
 |---|---|
 | Frontend Build | Pending |
