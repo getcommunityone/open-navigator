@@ -405,6 +405,18 @@ def request_removal(
         notice = db.get(Obituary, obituary_id)
         if notice is None:
             raise HTTPException(status_code=404, detail="notice not found")
+        duplicate = (
+            db.query(ObituaryRemovalRequest.request_id)
+            .filter(
+                ObituaryRemovalRequest.obituary_id == notice.id,
+                ObituaryRemovalRequest.requester_email == body.email,
+                ObituaryRemovalRequest.status == "open",
+            )
+            .first()
+        )
+        if duplicate is not None:
+            # One open request per notice and email is enough for the admin; a repeat gets the same answer.
+            return RemovalRequestReceived()
         submitter = (notice.submitter_email or "").strip().lower()
         req = ObituaryRemovalRequest(
             obituary_id=notice.id,

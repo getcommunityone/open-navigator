@@ -302,6 +302,14 @@ def test_removal_request_answer_does_not_reveal_a_mismatch(client, db_session) -
     assert db_session.query(ObituaryRemovalRequest).one().email_matches_submitter is False
 
 
+def test_a_repeated_open_request_is_not_saved_twice(client, db_session) -> None:
+    oid = _submitted(client, db_session)
+    body = {"email": "family@example.com", "reason": "Remove"}
+    assert client.post(f"/api/obituaries/{oid}/removal-request", json=body).status_code == 202
+    assert client.post(f"/api/obituaries/{oid}/removal-request", json=body).status_code == 202
+    assert db_session.query(ObituaryRemovalRequest).count() == 1
+
+
 def test_removal_request_for_an_unknown_notice_is_404(client) -> None:
     res = client.post(
         f"/api/obituaries/{uuid.uuid4()}/removal-request",

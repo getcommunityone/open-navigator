@@ -122,7 +122,8 @@ rejection (never published) from a takedown (`removed_at` set) without a new sta
   `obituary_id` → `obituary.id`; private `requester_email` and `reason`; `email_matches_submitter`; `status`
   `open|archived|dismissed`; `resolved_at`, `resolved_by`, `created_at`). The answer is the same whether or not the
   email matches the submitter's, so the route can't be used to test an email. An unknown id is a 404. The email and
-  reason are never logged or returned publicly. Rate limit: 5 a minute per IP (the `/api/obituaries/` rule; the longer
+  reason are never logged or returned publicly. A repeat while the same email's request on that notice is still open
+  gets the same answer and saves nothing. Rate limit: 5 a minute per IP (the `/api/obituaries/` rule; the longer
   submit rule still wins for the form).
 - **Admins:** `GET /api/admin/obituaries/removal-requests?status=open|archived|dismissed` (default `open`, oldest
   first) lists each request with the notice's slug, name and status, and whether the email matched.
@@ -131,8 +132,8 @@ rejection (never published) from a takedown (`removed_at` set) without a new sta
 - A request is honoured even when the email doesn't match, when the risk to the family is plausible (AGENTS.md,
   "Correction and removal"); the match only helps the admin decide.
 - **Retention:** `python -m hosting.retention.obituary [--dry-run]` (`packages/hosting/src/hosting/retention/obituary.py`)
-  sets `obituary.submitter_email` and `obituary_removal_request.requester_email` to NULL 90 days after `created_at`
-  and keeps the rest of each row. It is not scheduled yet: running it against Neon is the owner's step (see below).
+  sets `obituary.submitter_email` and `obituary_removal_request.requester_email` to NULL, and the request's free-text
+  `reason` to empty, 90 days after `created_at`, and keeps the rest of each row. It is not scheduled yet: running it against Neon is the owner's step (see below).
 - The new table is a runtime table in the API database. Migration 119 revoked `public_reader`'s default privilege, so
   the read-only role can't read it.
 

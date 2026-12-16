@@ -58,7 +58,8 @@ def test_clears_only_rows_older_than_90_days_and_keeps_the_rest(conn) -> None:
     }
     # The rest of the row stays.
     assert conn.execute("SELECT slug FROM obituary WHERE id = 1").fetchone()[0] == "a"
-    assert conn.execute("SELECT reason FROM obituary_removal_request WHERE request_id = 1").fetchone()[0] == "r1"
+    # A request's free-text reason goes with its email; a recent one keeps both.
+    assert dict(conn.execute("SELECT request_id, reason FROM obituary_removal_request")) == {1: "", 2: "r2"}
 
 
 def test_default_is_90_days() -> None:

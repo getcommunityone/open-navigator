@@ -2,8 +2,8 @@
 
 ``obituary`` and ``obituary_removal_request`` live in the API's own database (``api.models.Obituary``,
 ``api.models.ObituaryRemovalRequest``). The rule in ``web_docs/docs/development/obituary-module.md``: set
-``obituary.submitter_email`` and ``obituary_removal_request.requester_email`` to NULL once ``created_at`` is more than
-90 days old, and keep the rest of each row. A removal request after that is still honoured; it just can't be matched to
+``obituary.submitter_email`` and ``obituary_removal_request.requester_email`` to NULL (and the request's free-text
+``reason`` to empty) once ``created_at`` is more than 90 days old, and keep the rest of each row. A removal request after that is still honoured; it just can't be matched to
 the submitter's email (AGENTS.md, "Correction and removal").
 
 Run it::
@@ -29,10 +29,11 @@ from hosting.retention.contact_submission import URL_ENV_NAMES, cutoff_for, desc
 
 DEFAULT_DAYS = 90
 
-# (table, email column). Fixed names only: no request text reaches this SQL.
+# (table, column checked, SET clause). Fixed names only: no request text reaches this SQL. A removal request's
+# reason is free text that may name private people, so it is cleared with the email (to '', the column is NOT NULL).
 TARGETS = (
-    ("obituary", "submitter_email"),
-    ("obituary_removal_request", "requester_email"),
+    ("obituary", "submitter_email", "submitter_email = NULL"),
+    ("obituary_removal_request", "requester_email", "requester_email = NULL, reason = ''"),
 )
 
 
@@ -47,13 +48,13 @@ def clear_expired_emails(conn: Any, *, days: int = DEFAULT_DAYS, now: datetime |
     out: dict[str, int] = {}
     cur = conn.cursor()
     try:
-        for table, col in TARGETS:
+        for table, col, set_sql in TARGETS:
             where = f"created_at < {param} AND {col} IS NOT NULL"
             if dry_run:
                 cur.execute(f"SELECT count(*) FROM {table} WHERE {where}", (cutoff,))
                 out[table] = int(cur.fetchone()[0])
             else:
-                cur.execute(f"UPDATE {table} SET {col} = NULL WHERE {where}", (cutoff,))
+                cur.execute(f"UPDATE {table} SET {set_sql} WHERE {where}", (cutoff,))
                 out[table] = int(cur.rowcount)
         if not dry_run:
             conn.commit()
