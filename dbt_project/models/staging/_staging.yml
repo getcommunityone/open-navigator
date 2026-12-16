@@ -2489,6 +2489,15 @@ sources:
           - name: video_id
           - name: member_name_key
           - name: pattern_id
+      - name: bronze_meeting_attendance
+        description: >
+          #2482: who was present at a meeting, read from its minutes or transcript by
+          `python -m ingestion.meetings.attendance`. One row per (meeting_id, member_name_key); only a name with a
+          title (Mayor, Councilmember, Commissioner...) is kept. meeting_id is our id for the meeting.
+        columns:
+          - name: meeting_id
+          - name: member_name_key
+          - name: source
       - name: bronze_events_analysis_ai
         config:
           # Freshness (context-engineering.md, principle 5): `dbt source freshness`
