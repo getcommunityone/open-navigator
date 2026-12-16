@@ -104,6 +104,16 @@ amount ranking (a single $8.1B line). Both stay in bronze and staging; only the 
    filed, purpose, `filing_form`, `source_url` and the rule that classified it (`matched_rule_id`, `matched_field`,
    `matched_pattern`). It is a public serving view. A UI for it is a separate follow-up.
 
+   **API (#2945).** `GET /api/health/free-medicine?state=&tax_year=&limit=` (`api/routes/free_medicine.py`) returns
+   `{available, as_of, state_code, tax_year, attribution, how_valued, state_note, items: [{grantor_ein, grantor_name,
+   company_name, tax_year, amount, grant_lines, source_url}]}`: one item per program (EIN) and tax year, the amount
+   summed as filed, largest first, `tax_year` as a string. `how_valued` is the ⓘ text: amounts are the value of the
+   medicine as filed, usually at drug prices, never ranked with cash grants. `state` filters on the recipient state as
+   filed; most lines name patients rather than a place, so a state view carries `state_note` saying it is partial.
+   `company_name` is null until a served table links each program to its drug company (it is never guessed from the
+   program's name). Not published yet: 200 with `available: false`. Still to build: that company link and the panel on
+   the Access to health care story.
+
 The classification is the seed `patient_assistance_pattern` (pattern, field = grantee | purpose | grantor, and an optional
 `also_grantee` pattern). A line takes the lowest `pattern_id` it matches. Two choices keep it from catching ordinary
 giving: a bare "Cares" in the grantor name is not enough (7-Eleven Cares, JCPenney Cares and many more are ordinary
