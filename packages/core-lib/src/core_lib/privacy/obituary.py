@@ -416,7 +416,9 @@ def _addresses(text: str, flags: list[PrivacyFlag]) -> str:
         a, b = m.start(), m.end()
         # Take the connecting word or comma with it ("at 412 Elm Street", ", 412 Elm St.,").
         # The comma after it stays: "at her home, 412 Elm Street, surrounded" -> "at her home, surrounded".
-        before = re.search(r"(\s*,\s*|\s+(?:at|on|of|from)\s+)$", text[last:a])
+        # Only the last 80 characters are searched: the connector is short, and an end-anchored search over the whole
+        # gap would be quadratic on long runs of spaces.
+        before = re.search(r"(\s*,\s*|\s+(?:at|on|of|from)\s+)$", text[max(last, a - 80) : a])
         if before:
             a -= len(before.group(1))
         out.append(text[last:a])
@@ -682,7 +684,7 @@ def redact(text: str, deceased_name: str) -> RedactResult:
     out = _grand_lists(text, flags)
     out = _addresses(out, flags)
     out = re.sub(r"[ \t]{2,}", " ", out)
-    out = re.sub(r"[ \t]+([,.;])", r"\1", out)
+    out = re.sub(r"(?<![ \t])[ \t]+([,.;])", r"\1", out)  # starts only at a run's first space: linear
     out, shortened = _Namer(deceased).apply(out, flags)
     _unsure_survivors(out, shortened, deceased, flags)
     _sensitive_flags(out, shortened, flags)
