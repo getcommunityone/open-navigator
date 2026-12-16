@@ -17,6 +17,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from loguru import logger
+
 ENTITIES = ("counties", "cities", "townships", "school_districts")
 
 # Older links and the legacy scraped table name municipalities; they are the cities type (#3947).
@@ -120,6 +122,7 @@ _JOIN_ALL = """LEFT JOIN LATERAL (
     ) j ON true"""
 
 
+# The legacy query below names its tables counties and municipalities; it labels municipalities rows cities.
 _CHECKED = "s.channel_checked_at"
 _NO_CHECKED = "NULL::timestamptz"
 
@@ -334,53 +337,67 @@ def discover_misses(
         "limit": int(limit),
         "offset": int(offset),
     }
-    if _has_jurisdictions_denominator(conn):
-        cte = build_jurisdictions_sql(_scraped_columns(conn))
-    else:
-        cte = build_sql(with_cohort=jids is not None, checked=_entities_with_checked_column(conn))
     filt = """
         WHERE (%(entity)s::text IS NULL OR entity = %(entity)s)
           AND (%(status)s::text IS NULL OR status = %(status)s)
           AND (%(q)s::text IS NULL OR name ILIKE %(q)s ESCAPE '\\' OR jurisdiction_id ILIKE %(q)s ESCAPE '\\'
                OR geoid ILIKE %(q)s ESCAPE '\\' OR website_url ILIKE %(q)s ESCAPE '\\')
     """
-    with conn.cursor() as cur:
-        # Facet counts ignore the entity/status/q filters so the chips always show the whole scope.
-        cur.execute(cte + "SELECT status, entity, COUNT(*)::int FROM classified GROUP BY 1, 2", params)
-        for s_val, e_val, n in cur.fetchall():
-            payload["status_counts"][str(s_val)] = payload["status_counts"].get(str(s_val), 0) + int(n)
-            payload["entity_counts"][str(e_val)] = payload["entity_counts"].get(str(e_val), 0) + int(n)
-        cur.execute(cte + "SELECT COUNT(*)::int FROM classified" + filt, params)
-        payload["total"] = int(cur.fetchone()[0])
-        cur.execute(
-            cte
-            + """
-            SELECT jurisdiction_id, geoid, state_code, name, entity, website_url, status,
-                   last_checked_at, discovered_at, candidate_count, checks_count, last_error
-              FROM classified"""
-            + filt
-            # Unknown values sort to the end either way; entity and geoid make the order total so paging is stable.
-            + f" ORDER BY {sort_col} {dir_sql} NULLS {'LAST' if dir_sql == 'DESC' else 'FIRST'},"
-            + " state_code, name, entity, geoid, jurisdiction_id"
-            + " LIMIT %(limit)s OFFSET %(offset)s",
-            params,
-        )
-        for r in cur.fetchall():
-            payload["rows"].append(
-                {
-                    "jurisdiction_id": r[0] or "",
-                    "geoid": r[1] or "",
-                    "state_code": r[2] or "",
-                    "name": r[3] or "",
-                    "entity": r[4] or "",
-                    "website_url": r[5] or "",
-                    "status": r[6] or "",
-                    "last_checked_at": _iso(r[7]),
-                    "discovered_at": _iso(r[8]),
-                    "candidate_count": int(r[9] or 0),
-                    "checks_count": int(r[10] or 0),
-                    "last_error": (r[11] or "")[:500],
-                }
-            )
-    return payload
 
+    def _fill(cte: str) -> None:
+        payload["total"] = 0
+        payload["status_counts"] = {k: 0 for k in STATUSES}
+        payload["entity_counts"] = {k: 0 for k in ENTITIES}
+        payload["rows"] = []
+        with conn.cursor() as cur:
+            # Facet counts ignore the entity/status/q filters so the chips always show the whole scope.
+            cur.execute(cte + "SELECT status, entity, COUNT(*)::int FROM classified GROUP BY 1, 2", params)
+            for s_val, e_val, n in cur.fetchall():
+                payload["status_counts"][str(s_val)] = payload["status_counts"].get(str(s_val), 0) + int(n)
+                payload["entity_counts"][str(e_val)] = payload["entity_counts"].get(str(e_val), 0) + int(n)
+            cur.execute(cte + "SELECT COUNT(*)::int FROM classified" + filt, params)
+            payload["total"] = int(cur.fetchone()[0])
+            cur.execute(
+                cte
+                + """
+                SELECT jurisdiction_id, geoid, state_code, name, entity, website_url, status,
+                       last_checked_at, discovered_at, candidate_count, checks_count, last_error
+                  FROM classified"""
+                + filt
+                # Unknown values sort to the end either way; entity and geoid make the order total so paging is stable.
+                + f" ORDER BY {sort_col} {dir_sql} NULLS {'LAST' if dir_sql == 'DESC' else 'FIRST'},"
+                + " state_code, name, entity, geoid, jurisdiction_id"
+                + " LIMIT %(limit)s OFFSET %(offset)s",
+                params,
+            )
+            for r in cur.fetchall():
+                payload["rows"].append(
+                    {
+                        "jurisdiction_id": r[0] or "",
+                        "geoid": r[1] or "",
+                        "state_code": r[2] or "",
+                        "name": r[3] or "",
+                        "entity": r[4] or "",
+                        "website_url": r[5] or "",
+                        "status": r[6] or "",
+                        "last_checked_at": _iso(r[7]),
+                        "discovered_at": _iso(r[8]),
+                        "candidate_count": int(r[9] or 0),
+                        "checks_count": int(r[10] or 0),
+                        "last_error": (r[11] or "")[:500],
+                    }
+                )
+
+    legacy = build_sql(with_cohort=jids is not None, checked=_entities_with_checked_column(conn))
+    if not _has_jurisdictions_denominator(conn):
+        _fill(legacy)
+        return payload
+    try:
+        _fill(build_jurisdictions_sql(_scraped_columns(conn)))
+    except Exception as exc:  # noqa: BLE001 - mirror pipeline_stage_report: any failure means the older schema
+        # The report falls back to the two scraped tables when its public.jurisdictions query fails (a missing
+        # column, say), so the drilldown does the same and the two counts still agree.
+        logger.debug("discover-misses public.jurisdictions query fell back to scraped tables: {}", exc)
+        conn.rollback()
+        _fill(legacy)
+    return payload
