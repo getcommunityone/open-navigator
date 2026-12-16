@@ -588,6 +588,64 @@ class EmailUnsubscribeEvent(Base):
         return f"<EmailUnsubscribeEvent {self.email_unsubscribe_event_id} {self.scope} via {self.via}>"
 
 
+class UserPhone(Base):
+    """One reader's number for text alerts (#3783, migration 122).
+
+    ``confirmed_at`` is set only after the reader typed back the code we texted; no alert goes to an unconfirmed row.
+    The code itself is never stored, only its HMAC (``confirm_code_hash``). STOP or account deletion removes the row.
+    Never log ``phone_e164`` or a code.
+    """
+
+    __tablename__ = "user_phone"
+    __table_args__ = (
+        UniqueConstraint("phone_e164", name="uq_user_phone_phone_e164"),
+        CheckConstraint("confirm_attempts >= 0", name="ck_user_phone_confirm_attempts"),
+        CheckConstraint("codes_sent_count >= 0", name="ck_user_phone_codes_sent_count"),
+    )
+
+    user_id = Column(
+        Integer, ForeignKey("user.user_id", ondelete="CASCADE", name="fk_user_phone_user"), primary_key=True
+    )
+    phone_e164 = Column(Text, nullable=False)
+    consent_at = Column(DateTime(timezone=True), nullable=False)
+    consent_version = Column(Text, nullable=False)
+    confirmed_at = Column(DateTime(timezone=True), nullable=True)
+    confirm_code_hash = Column(Text, nullable=True)
+    confirm_code_expires_at = Column(DateTime(timezone=True), nullable=True)
+    confirm_code_sent_at = Column(DateTime(timezone=True), nullable=True)
+    confirm_attempts = Column(SmallInteger, nullable=False, default=0, server_default=text("0"))
+    # Codes texted on codes_sent_on (UTC), to any number: at most 5 a day per account.
+    codes_sent_on = Column(Date, nullable=True)
+    codes_sent_count = Column(SmallInteger, nullable=False, default=0, server_default=text("0"))
+
+    def __repr__(self):
+        # Never the number.
+        return f"<UserPhone user:{self.user_id} confirmed:{self.confirmed_at is not None}>"
+
+
+class TextSend(Base):
+    """One text alert to one reader for one day (#3783, migration 122). The unique key is the claim; holds no number."""
+
+    __tablename__ = "text_send"
+    __table_args__ = (
+        CheckConstraint("status IN ('sent', 'failed')", name="ck_text_send_status"),
+        UniqueConstraint("user_id", "period_key", name="uq_text_send_user_period"),
+    )
+
+    text_send_id = Column(BigInteger().with_variant(Integer, "sqlite"), Identity(), primary_key=True)
+    user_id = Column(
+        Integer, ForeignKey("user.user_id", ondelete="CASCADE", name="fk_text_send_user"), nullable=False
+    )
+    period_key = Column(Date, nullable=False)
+    status = Column(Text, nullable=False)
+    segments = Column(SmallInteger, nullable=True)
+    provider_message_id = Column(Text, nullable=True)
+    sent_at = Column(DateTime(timezone=True), nullable=False, default=_utcnow, server_default=func.now())
+
+    def __repr__(self):
+        return f"<TextSend {self.text_send_id} {self.period_key} {self.status}>"
+
+
 # ============================================================================
 # OBITUARIES (#3238, #3239)
 # ============================================================================

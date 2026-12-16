@@ -35,6 +35,9 @@ DECLARE
         'email_send',
         'alert_match',
         'email_unsubscribe_event',
+        -- Migration 122 (#3783): readers' phone numbers for texts, and each day's text.
+        'user_phone',
+        'text_send',
         -- #3239: obituary partners (hashed API keys) and notices (private submitted text and emails).
         'obituary_partner',
         'obituary'

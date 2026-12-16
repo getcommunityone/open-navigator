@@ -48,6 +48,14 @@ MAX_TURN_CHARS = 1200
 #: ``--min-openpublica-wpm`` overrides it; 0 turns the check off.
 MIN_WORDS_PER_MINUTE = 60.0
 THIN_TEXT_REASON = "openpublica_text_thin"
+#: #3413: a meeting whose OpenPublica segments span less than this share of its listed length (``minutes``) is read
+#: short: captions that stop partway through miss items even when the text they hold is dense. Only the span's length
+#: counts, not where it sits in the recording.
+#: PROVISIONAL, like the words-a-minute floor: set low so a recording with a few minutes of silence at either end is
+#: never caught. ``--min-openpublica-coverage`` overrides it; 0 turns the check off. A meeting with no listed length
+#: is not checked, nor one whose length is a stand-in (``minutes_known: false`` in the batch entry).
+MIN_COVERAGE = 0.75
+SHORT_TEXT_REASON = "openpublica_text_short"
 
 
 @dataclass(frozen=True)
@@ -149,19 +157,75 @@ def words_per_minute(segments: Any) -> float | None:
     return words / (last - first) * 60
 
 
-def thin_text(segments: Any, min_wpm: float | None = MIN_WORDS_PER_MINUTE) -> dict[str, Any] | None:
-    """#3413: why this meeting's OpenPublica text is too thin to read, or ``None`` when it is full enough (or the check
-    is off: ``min_wpm`` of ``None`` or 0). Text whose rate can't be measured is thin: there is nothing to read."""
-    if not min_wpm:
+def segment_span_seconds(segments: Any) -> float | None:
+    """#3413: seconds from the first text segment's start to the last one's end (``None`` when there is no span)."""
+    if not isinstance(segments, list):
         return None
-    wpm = words_per_minute(segments)
-    if wpm is not None and wpm >= min_wpm:
+    first: float | None = None
+    last: float | None = None
+    for s in segments:
+        if not isinstance(s, dict) or not _clean(s.get("text")):
+            continue
+        try:
+            start = float(s.get("start") or 0)
+            end = float(s.get("end") if s.get("end") is not None else start)
+        except (TypeError, ValueError):
+            continue
+        first = start if first is None else min(first, start)
+        last = max(end, start) if last is None else max(last, end, start)
+    if first is None or last is None or last <= first:
         return None
-    return {
-        "fallback_reason": THIN_TEXT_REASON,
-        "words_per_minute": None if wpm is None else round(wpm, 1),
-        "min_words_per_minute": min_wpm,
-    }
+    return last - first
+
+
+def coverage(segments: Any, minutes: Any) -> float | None:
+    """#3413: the share of the meeting's listed length (``minutes``) that its text segments span, or ``None`` when
+    the length is missing or not positive, or the segments have no span."""
+    try:
+        seconds = float(minutes) * 60
+    except (TypeError, ValueError):
+        return None
+    span = segment_span_seconds(segments)
+    if span is None or not seconds > 0:
+        return None
+    return span / seconds
+
+
+def thin_text(
+    segments: Any,
+    min_wpm: float | None = MIN_WORDS_PER_MINUTE,
+    *,
+    minutes: Any = None,
+    min_coverage: float | None = MIN_COVERAGE,
+) -> dict[str, Any] | None:
+    """#3413: why this meeting's OpenPublica text is too thin to read, or ``None`` when it is full enough.
+
+    Two checks, each off at ``None`` or 0:
+
+    * **Words a minute** under ``min_wpm`` is ``openpublica_text_thin``. Text whose rate can't be measured is thin:
+      there is nothing to read.
+    * **Coverage** of the listed length (``minutes``) under ``min_coverage`` is ``openpublica_text_short``. Not
+      checked when the meeting has no listed length."""
+    if min_wpm:
+        wpm = words_per_minute(segments)
+        if wpm is None or wpm < min_wpm:
+            return {
+                "fallback_reason": THIN_TEXT_REASON,
+                "words_per_minute": None if wpm is None else round(wpm, 1),
+                "min_words_per_minute": min_wpm,
+            }
+    if min_coverage:
+        share = coverage(segments, minutes)
+        if share is not None and share < min_coverage:
+            wpm = words_per_minute(segments)
+            return {
+                "fallback_reason": SHORT_TEXT_REASON,
+                "words_per_minute": None if wpm is None else round(wpm, 1),
+                "min_words_per_minute": min_wpm,
+                "coverage": round(share, 3),
+                "min_coverage": min_coverage,
+            }
+    return None
 
 
 def has_speakers(segments: Any) -> bool:
@@ -631,6 +695,7 @@ def run(
     budget_usd: float | None = None,
     use_model: bool = True,
     min_wpm: float | None = MIN_WORDS_PER_MINUTE,
+    min_coverage: float | None = MIN_COVERAGE,
 ) -> list[dict[str, Any]]:
     """Write a turn file for each meeting with speaker segments; the rows say which was written and what it cost.
 
@@ -650,12 +715,20 @@ def run(
                 {"video_id": vid, "status": "no_speaker_segments", "cost_usd": 0.0}
             )
             continue
-        thin = thin_text(data["segments"], min_wpm)
-        if thin:
+        # a stand-in length (minutes_known false: OpenPublica gave no duration) is not checked
+        minutes = m.get("minutes") if m.get("minutes_known", True) else None
+        thin = thin_text(data["segments"], min_wpm, minutes=minutes, min_coverage=min_coverage)
+        if thin and thin["fallback_reason"] == SHORT_TEXT_REASON:
+            logger.warning(
+                "{}: OpenPublica text covers {:.0%} of the {} listed minutes (floor {:.0%}); not read from it",
+                vid, thin["coverage"], m.get("minutes"), thin["min_coverage"],
+            )
+        elif thin:
             logger.warning(
                 "{}: OpenPublica text is thin ({} words a minute, floor {}); not read from it",
                 vid, thin["words_per_minute"], thin["min_words_per_minute"],
             )
+        if thin:
             rows.append({"video_id": vid, "status": "text_thin", "cost_usd": 0.0, **thin})
             continue
         meeting = build_meeting(
@@ -722,6 +795,12 @@ def main(argv: list[str] | None = None) -> int:
         default=MIN_WORDS_PER_MINUTE,
         help="#3413: skip a meeting whose text runs below this many words a minute (0 = no check)",
     )
+    ap.add_argument(
+        "--min-openpublica-coverage",
+        type=float,
+        default=MIN_COVERAGE,
+        help="#3413: skip a meeting whose text spans less than this share of its listed minutes (0 = no check)",
+    )
     ap.add_argument("--database-url", default=None)
     ns = ap.parse_args(argv)
     meetings = json.loads(Path(ns.meetings).read_text())
@@ -732,6 +811,7 @@ def main(argv: list[str] | None = None) -> int:
         budget_usd=ns.cap_usd,
         use_model=not ns.no_model,
         min_wpm=ns.min_openpublica_wpm,
+        min_coverage=ns.min_openpublica_coverage,
     )
     print(json.dumps(rows, indent=1))
     return 0

@@ -1,0 +1,385 @@
+"""Which side an Open Publica resident comment takes on a topic's OWN questions (#3933).
+
+``gold.openpublica_meeting_comment.side`` is about whatever was on the agenda, so it can't be counted for a topic's
+question: a resident asking to turn pickleball courts back into tennis courts is ``for`` there, and against "spend public
+money to build pickleball courts". This asks Claude Haiku once per comment, for every question of the topic
+(:func:`llm.gemini.audio_extract.tier1_subquestions`), which side the comment takes and the words that show it.
+
+Code checks every answer before it is kept (:func:`check_answer`): a side needs ``evidence`` whose words are in the
+comment, in order, and a speaker who isn't a resident gets no side. An answer that breaks the format is not stored, so
+the next run asks again.
+
+Privacy (AGENTS.md): the speaker's name and street addresses are replaced before sending, a comment that may involve a
+student or a minor is never sent, and neither is a school board meeting (the same rules as
+``llm.typesafe.screen_openpublica_comments``).
+
+Answers land in ``bronze.bronze_openpublica_comment_question_side``, one row per comment, question and prompt version,
+as each batch of calls returns. A stopped run resumes with the same command and pays nothing twice.
+
+Cost: the run stops before a call whose worst case would pass ``--max-usd``, and sends nothing unless the whole run fits
+the spending budget (``llm.usage.budget``, #3031). Every paid run needs the owner's yes.
+
+    python -m llm.claude.openpublica_question_side --topic entertainment --dry-run
+    LLM_BUDGET_USD_OPENPUBLICA_QUESTION_SIDE=1 python -m llm.claude.openpublica_question_side --topic entertainment --max-usd 1
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import time
+from collections.abc import Callable, Mapping, Sequence
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from datetime import UTC, date, datetime
+from typing import Any
+
+from loguru import logger
+
+from llm.claude.comment_stance import find_verbatim, parse_reply
+from llm.typesafe.screen_openpublica_comments import MINOR_RE, redact
+
+TABLE = "bronze.bronze_openpublica_comment_question_side"
+STAGE = "openpublica_question_side"
+#: Changes whenever the prompt, the answer format or the checks change.
+PROMPT_VERSION = "op-question-side-v1"
+DEFAULT_MODEL = "claude-haiku-5-5"
+MAX_OUTPUT_TOKENS = 1_200
+#: About what one answer writes, for the expected cost. The worst case uses MAX_OUTPUT_TOKENS.
+TYPICAL_OUTPUT_TOKENS = 150
+CHARS_PER_TOKEN = 3.0
+COMMENT_CHARS = 4_000
+WORKERS = 4
+
+SIDES = ("for", "against", "mixed", "none")
+SPEAKER_KINDS = ("resident", "official_or_staff", "applicant", "unclear")
+
+#: The comments worth asking about, per topic: Postgres regular expressions on the comment's own words.
+COMMENT_PATTERNS = {
+    "entertainment": (
+        r"\m(ballparks?|stadiums?|arenas?|sports? (complex|facilit|venue)\w*|sportsplex|pickle ?ball"
+        r"|concerts?|festivals?|amphitheat\w+|live music)\M"
+    ),
+}
+
+Call = Callable[[str, str, str], Any]
+
+
+@dataclass(frozen=True)
+class Question:
+    slug: str
+    verb: str
+
+
+def topic_questions(topic: str) -> list[Question]:
+    from llm.gemini.audio_extract import tier1_subquestions
+
+    found = [Question(slug, " ".join(verb.split())) for t, slug, verb in tier1_subquestions() if t == topic]
+    if not found:
+        raise SystemExit(f"{topic}: no questions in the registry")
+    return found
+
+
+def build_system(questions: Sequence[Question]) -> str:
+    listed = "\n".join(f'- {q.slug}: "for" means for: {q.verb}' for q in questions)
+    return f"""You read one public comment from a local government meeting, as a meeting summary records it. It is a short
+paraphrase, and may cover one speaker or several.
+
+Questions. Each has a fixed direction: "for" always means for the phrase.
+{listed}
+
+For every question give a side:
+- "for": they want the government to do it: build, buy, fund, keep or expand it with public money, public land or staff.
+- "against": they don't want the government to do it: they oppose building, buying or funding it, want the money spent on
+  something else, or don't want other courts or fields turned into it.
+- "mixed": the comment covers several speakers on different sides of this question.
+- "none": anything else. Use it when the comment only mentions the thing, announces or invites people to an event, gives
+  thanks or facts, asks a question, complains about noise, parking or traffic without opposing the thing itself, is
+  about a private project or a private event with no public money, land or staff in it, or is about another subject.
+
+Rules:
+- The side is on the QUESTION, not on the agenda item. Someone in favour of turning pickleball courts back into tennis
+  courts is against pickleball courts.
+- Never guess. When you can't tell, the side is "none".
+- evidence is REQUIRED for "for", "against" and "mixed": copy 4 to 30 consecutive words exactly as they appear in the
+  comment. It is null for "none".
+- speaker_kind: "resident" for a member of the public, a local business or a community group; "official_or_staff" for
+  an elected or appointed official or government staff; "applicant" for a developer, a team, a vendor or their agent
+  asking for their own project; "unclear" when you can't tell.
+- Never name anyone, and never infer a health condition, religion, immigration status or other sensitive trait.
+
+Return ONLY one JSON object, no markdown fences:
+{{"speaker_kind": str, "answers": [{{"question": str, "side": str, "evidence": str|null}}]}}
+with one entry in answers for each question above, in that order."""
+
+
+def check_answer(data: Mapping[str, Any], comment: str, questions: Sequence[Question]) -> tuple[list[dict[str, Any]], list[str]]:
+    """One row per question, and what was dropped. Raises ``ValueError`` for an answer that can't be kept."""
+    kind = str(data.get("speaker_kind") or "").strip().lower()
+    if kind not in SPEAKER_KINDS:
+        raise ValueError(f"speaker_kind {kind!r} is not one of {SPEAKER_KINDS}")
+    answers = data.get("answers")
+    if not isinstance(answers, list) or not all(isinstance(a, dict) for a in answers):
+        raise ValueError("answers is not a list of objects")
+    by_slug = {str(a.get("question") or "").strip(): a for a in answers}
+    if len(by_slug) != len(answers) or set(by_slug) != {q.slug for q in questions}:
+        raise ValueError(f"answers don't cover each question once: {sorted(by_slug)}")
+    rows: list[dict[str, Any]] = []
+    dropped: list[str] = []
+    for q in questions:
+        a = by_slug[q.slug]
+        side = str(a.get("side") or "").strip().lower()
+        if side not in SIDES:
+            raise ValueError(f"side {side!r} is not one of {SIDES}")
+        evidence = None
+        if side != "none" and kind != "resident":
+            dropped.append(f"{q.slug} {side}: speaker is {kind}")
+            side = "none"
+        if side != "none":
+            evidence = find_verbatim(str(a.get("evidence") or ""), comment)
+            if evidence is None:
+                dropped.append(f"{q.slug} {side}: evidence isn't in the comment")
+                side = "none"
+        rows.append({"proposition_slug": q.slug, "speaker_kind": kind, "side": side, "evidence": evidence})
+    return rows, dropped
+
+
+CREATE_SQL = f"""
+CREATE TABLE IF NOT EXISTS {TABLE} (
+    openpublica_meeting_comment_id  text NOT NULL,
+    proposition_slug                text NOT NULL,
+    prompt_version                  text NOT NULL,
+    model                           text NOT NULL,
+    speaker_kind                    text NOT NULL,
+    side                            text NOT NULL,
+    evidence                        text,
+    classified_at                   timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (openpublica_meeting_comment_id, proposition_slug, prompt_version)
+)
+"""
+
+INSERT_SQL = f"""
+INSERT INTO {TABLE} (openpublica_meeting_comment_id, proposition_slug, prompt_version, model, speaker_kind, side,
+                     evidence, classified_at)
+VALUES (%(openpublica_meeting_comment_id)s, %(proposition_slug)s, %(prompt_version)s, %(model)s, %(speaker_kind)s,
+        %(side)s, %(evidence)s, %(classified_at)s)
+ON CONFLICT DO NOTHING
+"""
+
+
+def select_sql(topic: str, questions: Sequence[Question], since: date, limit: int, *, table_exists: bool) -> tuple[str, list[Any]]:
+    """The topic's resident comments not yet answered for every question, newest meetings first."""
+    stored = ""
+    params: list[Any] = [since, COMMENT_PATTERNS[topic]]
+    if table_exists:
+        stored = f"""AND (SELECT count(*) FROM {TABLE} b
+                          WHERE b.openpublica_meeting_comment_id = g.openpublica_meeting_comment_id
+                            AND b.prompt_version = %s AND b.proposition_slug = ANY(%s)) < %s"""
+        params += [PROMPT_VERSION, [q.slug for q in questions], len(questions)]
+    sql = f"""
+        SELECT g.openpublica_meeting_comment_id, s.comment_text, s.speaker_name
+        FROM gold.openpublica_meeting_comment g
+        JOIN intermediate.int_openpublica_comment__speaker s USING (openpublica_meeting_comment_id)
+        JOIN gold.meeting_openpublica m ON m.meeting_id = g.meeting_id
+        WHERE NOT coalesce(g.is_official, false)
+          AND m.meeting_date BETWEEN %s AND current_date
+          AND s.comment_text ~* %s
+          AND coalesce(m.body_name, '') !~* '(school|education|student)'
+          AND NOT EXISTS (SELECT 1 FROM intermediate.int_school_board_recording b
+                          WHERE b.video_id IN ('openpublica:' || m.meeting_id, m.video_id))
+          {stored}
+        ORDER BY m.meeting_date DESC, g.openpublica_meeting_comment_id
+        LIMIT %s
+    """
+    return sql, [*params, limit]
+
+
+def prepare(rows: Sequence[Mapping[str, Any]]) -> list[tuple[str, str]]:
+    """(comment id, text to send). A comment that may involve a student or a minor is dropped here."""
+    out = []
+    for r in rows:
+        text = str(r.get("comment_text") or "")
+        if text.strip() and not MINOR_RE.search(text):
+            out.append((str(r["openpublica_meeting_comment_id"]), redact(text, r.get("speaker_name"))[:COMMENT_CHARS].strip()))
+    return out
+
+
+class PgStore:
+    """The warehouse. Tests pass a fake with the same methods."""
+
+    def __init__(self, dsn: str) -> None:
+        self.dsn = dsn
+
+    def _run(self, work: Callable[[Any], Any]) -> Any:
+        import psycopg2
+        from psycopg2.extras import RealDictCursor
+
+        conn = psycopg2.connect(self.dsn)
+        try:
+            with conn, conn.cursor(cursor_factory=RealDictCursor) as cur:
+                return work(cur)
+        finally:
+            conn.close()
+
+    def table_exists(self) -> bool:
+        def work(cur: Any) -> bool:
+            cur.execute("SELECT to_regclass(%s) IS NOT NULL AS found", [TABLE])
+            return bool(cur.fetchone()["found"])
+
+        return self._run(work)
+
+    def ensure_table(self) -> None:
+        self._run(lambda cur: cur.execute(CREATE_SQL))
+
+    def fetch(self, sql: str, params: list[Any]) -> list[dict[str, Any]]:
+        def work(cur: Any) -> list[dict[str, Any]]:
+            cur.execute(sql, params)
+            return [dict(r) for r in cur.fetchall()]
+
+        return self._run(work)
+
+    def save(self, rows: Sequence[Mapping[str, Any]]) -> None:
+        self._run(lambda cur: cur.executemany(INSERT_SQL, rows))
+
+
+def usd(model: str, input_tokens: int, output_tokens: int) -> float:
+    from llm.claude.meeting_pass2 import estimate_usd
+
+    return estimate_usd(model, input_tokens, output_tokens=output_tokens)
+
+
+def input_tokens(system: str, comment: str) -> int:
+    return int((len(system) + len(comment)) / CHARS_PER_TOKEN) + 20
+
+
+def _default_call(model: str, system: str, user_text: str) -> Any:
+    from llm.claude.text_client import call_claude_text
+
+    return call_claude_text(model=model, system=system, user_text=user_text, max_tokens=MAX_OUTPUT_TOKENS, effort="low")
+
+
+def _send(call: Call, model: str, system: str, comment: str) -> Any:
+    """One call, logged in the usage log whether it worked or not."""
+    from llm.usage.calls import LLMCallUsage, record_llm_call
+
+    started = time.monotonic()
+    try:
+        res = call(model, system, comment)
+    except Exception as exc:  # noqa: BLE001 - one failed call must not lose the others; the comment is asked next run
+        record_llm_call(provider="anthropic", model=model, usage=None, is_ok=False, error_type=type(exc).__name__, stage=STAGE)
+        return exc
+    usage = LLMCallUsage(
+        input_token_count=res.input_tokens,
+        output_token_count=res.output_tokens,
+        latency_seconds=time.monotonic() - started,
+    )
+    record_llm_call(provider="anthropic", model=model, usage=usage, is_ok=True, stage=STAGE)
+    return res
+
+
+#: Stop after this many calls in a row failed: the key is out of credit, or the network is down.
+MAX_FAILURES_IN_A_ROW = 8
+
+
+def run(
+    args: argparse.Namespace,
+    *,
+    store: Any,
+    call: Call = _default_call,
+    check_budget: Callable[..., Any] | None = None,
+) -> dict[str, Any]:
+    questions = topic_questions(args.topic)
+    system = build_system(questions)
+    sql, params = select_sql(args.topic, questions, args.since, args.limit, table_exists=store.table_exists())
+    jobs = prepare(store.fetch(sql, params))
+    tokens = sum(input_tokens(system, text) for _, text in jobs)
+    summary: dict[str, Any] = {
+        "prompt_version": PROMPT_VERSION,
+        "comments": len(jobs),
+        "expected_usd": round(usd(args.model, tokens, TYPICAL_OUTPUT_TOKENS * len(jobs)), 4),
+        "worst_usd": round(usd(args.model, tokens, MAX_OUTPUT_TOKENS * len(jobs)), 4),
+        "answered": 0, "rejected": 0, "failed": 0, "dropped_sides": 0, "spent_usd": 0.0, "stopped": None,
+    }
+    logger.info("{comments:,} comments to read; expected ${expected_usd}, worst case ${worst_usd}", **summary)
+    if args.dry_run or not jobs:
+        return summary
+
+    if check_budget is None:
+        from llm.usage.budget import check_budget
+    decision = check_budget(model=args.model, stage=STAGE, estimate_usd=min(summary["worst_usd"], args.max_usd))
+    if not decision.allowed:
+        summary["stopped"] = decision.reason
+        logger.warning("STOP: budget: {}; nothing sent", decision.reason)
+        return summary
+
+    store.ensure_table()
+    spent, failures = 0.0, 0
+    with ThreadPoolExecutor(WORKERS) as pool:
+        for start in range(0, len(jobs), WORKERS):
+            batch = jobs[start : start + WORKERS]
+            worst = sum(usd(args.model, input_tokens(system, text), MAX_OUTPUT_TOKENS) for _, text in batch)
+            if spent + worst > args.max_usd:
+                summary["stopped"] = f"the next calls could pass --max-usd {args.max_usd}"
+                break
+            replies = list(pool.map(lambda job: _send(call, args.model, system, job[1]), batch))
+            rows: list[dict[str, Any]] = []
+            for (cid, text), res in zip(batch, replies, strict=True):
+                if isinstance(res, Exception):
+                    summary["failed"] += 1
+                    failures += 1
+                    logger.warning("{}: {}", cid, type(res).__name__)
+                    continue
+                failures = 0
+                spent += usd(args.model, int(res.input_tokens or 0), int(res.output_tokens or 0))
+                try:
+                    answers, dropped = check_answer(parse_reply(res.text), text, questions)
+                except ValueError as err:
+                    summary["rejected"] += 1
+                    logger.warning("{}: answer not kept ({}); asked again next run", cid, err)
+                    continue
+                summary["answered"] += 1
+                summary["dropped_sides"] += len(dropped)
+                stamp = datetime.now(UTC)
+                rows += [
+                    {"openpublica_meeting_comment_id": cid, "prompt_version": PROMPT_VERSION, "model": args.model,
+                     "classified_at": stamp, **a}
+                    for a in answers
+                ]
+            if rows:
+                store.save(rows)
+            if failures >= MAX_FAILURES_IN_A_ROW:
+                summary["stopped"] = f"{failures} calls in a row failed"
+                break
+    summary["spent_usd"] = round(spent, 4)
+    if summary["stopped"]:
+        logger.warning("Stopped: {}", summary["stopped"])
+    logger.success("{answered:,} answered, {rejected} not kept, {failed} failed, ${spent_usd}", **summary)
+    return summary
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(description="Read Open Publica resident comments against a topic's own questions (#3933)")
+    p.add_argument("--topic", required=True, choices=sorted(COMMENT_PATTERNS))
+    p.add_argument("--since", type=date.fromisoformat, default=date(2026, 1, 1), help="first meeting date (default 2026-01-01)")
+    p.add_argument("--limit", type=int, default=10_000)
+    p.add_argument("--max-usd", type=float, default=1.0, help="stop before a call that could pass this spend")
+    p.add_argument("--model", default=DEFAULT_MODEL)
+    p.add_argument("--dry-run", action="store_true", help="count and price; send and write nothing")
+    p.add_argument("--dsn", default="")
+    return p
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    from dotenv import load_dotenv
+
+    from llm.typesafe.screen_transcripts import _database_url
+
+    load_dotenv()
+    args = build_parser().parse_args(argv)
+    summary = run(args, store=PgStore(_database_url(args.dsn)))
+    print(json.dumps(summary, indent=1))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

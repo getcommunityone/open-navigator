@@ -1,14 +1,46 @@
 ---
 title: Obituary module
-description: How the obituary module stores and serves family photos (private storage, our own photo route) and how to switch the storage backend.
+description: How the obituary module serves published notices to anyone (the free public API and RSS feed) and stores family photos (private storage, our own photo route).
 ---
 
 # Obituary module
 
 Epic: [#3238](https://github.com/getcommunityone/open-navigator/issues/3238). Privacy rules for the notice text are on
-[Obituary privacy](obituary-privacy.md). This page covers photos
+[Obituary privacy](obituary-privacy.md). This page covers the free public API and feed
+([#3242](https://github.com/getcommunityone/open-navigator/issues/3242)) and photos
 ([#3250](https://github.com/getcommunityone/open-navigator/issues/3250)); other parts of the module add their own
 sections.
+
+## Free public API and RSS feed (#3242)
+
+Anyone may read published notices, with no key and no paywall, from any site's browser code. Built in
+`api/routes/public_obituaries.py`:
+
+- **`GET /api/v1/public/obituaries`**: `page` (from 1), `limit` (1 to 100, default 20), `q` (full-text search on the
+  name and the text: Postgres `websearch_to_tsquery`), `city`, `state_code` and `since_date` (a death date on or after
+  it). Newest `published_at` first. Answers `{items, page, limit, total}`. With `q`, each item also has
+  `match_snippet`, a verbatim passage with the matched words in `<mark>` (`ts_headline`).
+- **`GET /api/v1/public/obituaries/{id_or_slug}`**: one notice. Pending, archived or removed notices are 404.
+- **`GET /obituaries/feed.xml`**: RSS 2.0, the latest 50 notices, with `atom:link rel="self"`. FastAPI serves it
+  outside `/api`; nginx (`.huggingface/nginx.conf`) and Vite (`web_app/vite.config.ts`) pass it to the API.
+- **Each item** (`PublicObituary`): `id`, `slug`, `url`, `full_name`, `birth_date`, `death_date`, `age`, `city`,
+  `region`, `state_code`, `state`, `obituary_text`, `photo_url`, `service_details` (only `date`, `time`,
+  `location_name`, `address`, `livestream_url`), `source` (`{type: 'partner', name, website_url}` or
+  `{type: 'family'}`), `license_type`, `license_url`, `attribution` (for example "Obituary of Jane Doe, from Smith
+  Funeral Home via CommunityOne, CC BY 4.0"), `published_at`, `updated_at`.
+- **Served only when** `status = 'published'`, `published_at` is set and `removed_at` is empty. Each item is built
+  field by field, so `submitted_text`, `submitter_email`, `privacy_flags` and the review columns never appear (a test
+  checks every route).
+- **Open CORS on these paths only**: `api/public_cors.py` (`PublicCORSMiddleware`) sits outside the site's
+  `CORSMiddleware`. It answers preflights itself and sends `Access-Control-Allow-Origin: *`, never
+  `Access-Control-Allow-Credentials`, and exposes `Retry-After`. Every other route keeps the origin allowlist (tested).
+- **Rate limit**: 100 requests a minute per IP on both paths (`api/main.py` rules), 429 with `Retry-After` beyond it.
+- **Caching**: `Cache-Control: public, max-age=300`. The routes are not on the API's response cache allowlist.
+- Tests: `tests/test_public_obituaries_3242.py` (the served app, SQLite) and
+  `tests/db/test_public_obituaries_db_3242.py` (the Postgres search and highlight).
+
+Not done yet: the W3C Feed Validation Service check. It needs the feed live at a public address, so run it once the
+feed is deployed and paste the result into #3242.
 
 ## Photos
 
