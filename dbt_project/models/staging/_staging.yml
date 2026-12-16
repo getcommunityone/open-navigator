@@ -2231,6 +2231,17 @@ sources:
           layers), one row per (layer_id, feature_id) (#2310). Landed by `python -m ingestion.shelters.open_data` from
           the layers listed in the `shelter_open_data_layer` seed. properties and geometry are the layer's GeoJSON as
           published (WGS84); the field names differ by layer and the seed names which hold the name, address and phone.
+      - name: bronze_law_area_boundary
+        config:
+          loaded_at_field: last_seen_at
+          freshness:
+            warn_after: {count: 45, period: day}
+            error_after: {count: 120, period: day}
+        description: >
+          Boundaries of the areas a place's law names (historic districts, zoning overlays, city limits), one row per
+          (layer_id, feature_id) (#3102). Landed by `python -m ingestion.law_areas.boundaries` from the government's own
+          ArcGIS layers in the `law_area_boundary_layer` seed. A feature the government removed keeps its old
+          last_seen_at; only each layer's latest read is used downstream.
       - name: bronze_womenshelters_listing
         config:
           loaded_at_field: last_seen_at
