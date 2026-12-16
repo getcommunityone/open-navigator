@@ -1,0 +1,69 @@
+"""The protected_after_drop tag and the nightly_safe selector (#1825) stay equal to the plan's protected list."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import yaml
+
+REPO = Path(__file__).resolve().parents[3]
+PLAN = REPO / "web_docs" / "docs" / "development" / "bronze-rebuild-plan-2026-11-30.md"
+PROJECT = REPO / "dbt_project" / "dbt_project.yml"
+SELECTORS = REPO / "dbt_project" / "selectors.yml"
+TAG = "protected_after_drop"
+NIGHTLY_END_MODELS = {
+    "meeting_browse",
+    "event_decision",
+    "event_meeting_document",
+    "job_claim",
+    "data_center_site",
+    "data_center_agenda_item",
+    "area_concern",
+}
+
+
+def plan_list() -> list[str]:
+    text = PLAN.read_text()
+    block = text.split("<summary>The 315 protected models", 1)[1].split(
+        "</details>", 1
+    )[0]
+    return re.findall(r"^- `([^`]+)`", block, re.MULTILINE)
+
+
+def tagged_models() -> set[str]:
+    """Every model the dbt project config tags protected_after_drop (keys nested under folder keys)."""
+    models = yaml.safe_load(PROJECT.read_text())["models"]["open_navigator_dbt"]
+    out: set[str] = set()
+
+    def walk(node: dict) -> None:
+        for key, value in node.items():
+            if not isinstance(value, dict) or key.startswith("+"):
+                continue
+            if TAG in (value.get("+tags") or []):
+                out.add(key)
+            walk(value)
+
+    walk(models)
+    return out
+
+
+def test_every_model_on_the_plan_is_tagged_and_nothing_else():
+    names = plan_list()
+    assert len(names) == len(set(names)) == 315
+    assert tagged_models() == set(names)
+
+
+def test_nightly_safe_is_the_nightly_selection_minus_the_tag():
+    selectors = {
+        s["name"]: s for s in yaml.safe_load(SELECTORS.read_text())["selectors"]
+    }
+    union = selectors["nightly_safe"]["definition"]["union"]
+    parents = {
+        u["value"]
+        for u in union
+        if u.get("method") == "fqn" and u.get("parents") is True
+    }
+    assert parents == NIGHTLY_END_MODELS
+    excludes = [e for u in union if "exclude" in u for e in u["exclude"]]
+    assert {"method": "tag", "value": TAG} in excludes

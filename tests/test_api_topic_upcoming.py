@@ -229,6 +229,23 @@ def test_pending_bills(monkeypatch) -> None:
     }
 
 
+def test_built_topic_with_nothing_upcoming_is_available_2672(monkeypatch) -> None:
+    """A curated topic with no rows in the build answers available with total 0, not 'not tracked' (#2672)."""
+    conn = _Conn(counts=[], items=[], meta={"topic_id": 100042, "built_at": datetime(2026, 12, 5, tzinfo=timezone.utc)})
+    body = _get(monkeypatch, conn, "/api/topics/jobs-and-workforce/upcoming").json()
+    assert body["available"] is True and body["total"] == 0 and body["items"] == []
+    assert body["topic_id"] == 100042 and body["built_at"].startswith("2026-12-05")
+    sql = topic_upcoming._TOPIC_SQL
+    assert "FROM civicsearch_topic t" in sql and "t.source = 'curated'" in sql
+    assert "(SELECT built_at FROM topic_upcoming LIMIT 1)" in sql
+
+
+def test_unknown_topic_is_not_available_2672(monkeypatch) -> None:
+    conn = _Conn(counts=[], items=[], meta={"topic_id": None, "built_at": None})
+    body = _get(monkeypatch, conn, "/api/topics/not-a-topic/upcoming").json()
+    assert body["available"] is False and body["total"] == 0
+
+
 def test_missing_relation_is_empty(monkeypatch) -> None:
     r = _get(monkeypatch, _Conn(missing=True), "/api/topics/data-centers/upcoming")
     assert r.status_code == 200

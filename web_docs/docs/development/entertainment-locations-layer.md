@@ -1,0 +1,61 @@
+---
+sidebar_position: 60
+title: Entertainment locations layer
+description: Venues and parks from OpenStreetMap for the Entertainment map (#3978); what is built and what is left.
+---
+
+# Entertainment locations layer (venues and parks)
+
+Date: 2026-12-16. Issue: #3978. Status: first slice (bronze loader) built. **Load date: not loaded yet.**
+
+## Source and credit
+
+OpenStreetMap, read from a **local bulk extract** (for example a Geofabrik state file exported to GeoJSON with
+`osmium export --add-unique-id=type_id`). We never use Overpass or another live query service for this layer.
+The data is ODbL. Wherever a place shows, credit: **© OpenStreetMap contributors** (link to
+[openstreetmap.org/copyright](https://www.openstreetmap.org/copyright)). Each place links back to its page at
+`https://www.openstreetmap.org/<type>/<id>`.
+
+## Tag rules
+
+Code: `packages/ingestion/src/ingestion/osm/entertainment_locations.py` (`classify`). First match wins. A feature
+without a `name`, or with `access=private|no`, is skipped.
+
+| `location_kind` | OSM tags |
+| --- | --- |
+| `music_venue` | `amenity=music_venue`; `amenity=concert_hall`; `amenity=theatre` only with `theatre:type=amphi`/`amphitheatre`/`amphitheater`, or `theatre:genre`/`theatre:type` naming concert or music |
+| `arena_or_stadium` | `leisure=stadium`; `building=stadium`; `amenity=arena` |
+| `park` | `leisure=park` |
+
+The layer tells music venues from parks by `location_kind`. A plain playhouse (`amenity=theatre` with no concert
+tags) is not shown. Stadiums are sports grounds as often as concert grounds; OSM does not say which, so they are
+a separate kind rather than counted as music venues.
+
+## What coverage leaves out
+
+OSM is volunteer-mapped. Small or new venues, bars that host bands, and venues tagged only as `amenity=bar` or
+`pub` are missing or unclassified. Park tagging varies by county. A count of places is a count of what is mapped,
+not of what exists, and must not be compared across places as a trend (see `CLAUDE.md`, trends are shares).
+`--state` filters on the `addr:state` tag, which many features lack; real state assignment comes from the dbt
+jurisdiction match.
+
+## Bronze table
+
+`bronze.bronze_osm_entertainment_location`, one row per OSM feature, primary key `(osm_type, osm_id)`:
+`name`, `location_kind`, `latitude`, `longitude` (point, or area centroid for outlines), `tags` (jsonb subset),
+`source_url`, `extract_name`, `extract_sha256`, `first_seen_at`, `last_seen_at`. Created idempotently on write.
+
+```bash
+python -m ingestion.osm.entertainment_locations --extract PATH            # dry run
+python -m ingestion.osm.entertainment_locations --extract PATH --write    # upsert
+```
+
+## Still to build
+
+1. The run: obtain a state extract, load it, record counts and the load date here.
+2. dbt mart `entertainment_location` (one row per place): `entertainment_location_id` text PK (`osm:<type>/<id>`),
+   `name`, `location_kind`, `latitude`, `longitude` double precision, `jurisdiction_id` (FK, point-in-polygon
+   match), `state_code`, `state`, `venue_id`, `source_url`, `loaded_at`; with tests and constraints.
+3. API `GET /api/entertainment/locations?state=&kind=&bbox=&zoom=` with server-side grouping at low zoom.
+4. Map layer `?layer=venues` on the Entertainment map, inside `ChartFrame` with a legend naming each kind and the
+   OSM credit.

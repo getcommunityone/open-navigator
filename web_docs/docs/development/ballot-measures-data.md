@@ -106,5 +106,15 @@ the statewide measures that `ballot_measure_topic_link` ties to the topic, read 
 - **Empty scopes drop the screen.** Data centers, short-term rentals and Flock have no linked
   measure, so their stories have no Voters decided screen, and the story quality report says why.
   Measures are statewide, so a city story shows its state's measures.
-- **Not built yet:** the meeting-vs-ballot disagreement list (#2173). The November 2026 results
-  are loaded (#3320).
+- **Meetings vs voters, for review (#2173).** `gold.ballot_meeting_lean_compare` (not served) lists every state,
+  topic and decided measure where both signals exist: the measure's result (`passed`, `yes_share`) beside the state's
+  meeting lean from Jev's `public_presence` readings (`proposition_area_summary`, state rows, summed over the topic's
+  propositions: `public_for` and `public_against` are the meetings where only supporters or only opponents spoke).
+  - `meeting_lean` is `for`, `against` or `split`, and null below 5 meetings with enough evidence, so a thin reading is
+    never compared.
+  - `disagrees` is true when the meetings lean for and the measure failed, or lean against and it passed.
+  - Decision (cloud worker 1, 2026-12-15): a yes vote is taken to go the same way as "for" on the topic's propositions.
+    A repeal or a measure worded against the topic flips that, so each flagged row is checked by a person against
+    `propositions` and `measure_title`. Nothing is corrected from the list, and the story never shows it.
+  - Find the rows to review: `select * from gold.ballot_meeting_lean_compare where disagrees order by state_code;`
+  The November 2026 results are loaded (#3320).

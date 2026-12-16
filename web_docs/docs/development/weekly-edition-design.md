@@ -105,16 +105,41 @@ code inside each town's geoid. `place_county` is built in dbt from those:
 | Town or township | first 5 digits of its 10-digit geoid | `cousub_code` | 36,421 of 36,421 |
 | City | place polygon over county polygons; every county with at least 1% of the area, and always the largest | `place_boundary_overlay` | 32,312 (1,167 in two or more counties) |
 | City with no polygon | `jurisdiction_county_crosswalk` | `county_fips_enrichment` | 21 |
-| School district | the county holding the district's point | `district_point` | 10,856 of 10,893 |
+| School district | every county the NCES school district to county file gives it (#3513) | `nces_relationship_file` | not measured yet: waits for the file to be loaded and `place_county` rebuilt |
+| School district the NCES file lacks | the county holding the district's point | `district_point` | 10,856 of 10,893 before #3513 |
 
 `land_share` is the overlap share for cities, 1 for towns, and null where we have no area. What remains missing: a
 school district that crosses a county line shows in one county's roll-up only, because the warehouse has no school
 district boundaries. Closing that needs the NCES school district to county relationship file
 ([#3513](https://github.com/getcommunityone/open-navigator/issues/3513)).
 
+**The NCES loader (#3513, first slice, 2026-12-16).** `python -m ingestion.nces.school_district_county --file <path>`
+(`packages/ingestion/src/ingestion/nces/school_district_county.py`) loads the NCES EDGE school district to county
+relationship file, already downloaded under `data/cache/nces/relationship/`, into
+`bronze.bronze_nces_school_district_county`: one row per (`district_geoid`, `county_geoid`), PK both, with
+`land_area_m2`, `district_land_area_m2` (the sum of the district's parts), `vintage_year` (raw text) and `source_url`.
+It reads `.xlsx`, `.csv` and pipe- or tab-delimited text, matches headers by name, and stops with an error naming the
+columns found when the district id or county column is missing. `LANDAREA` is published in square miles and stored as
+square metres. The 2023 file (`GRF23.zip`, loaded 2026-12-16) has 19,311 pairs for 13,368 districts; 4,051 districts cross
+a county line. `--dry-run` reports how many districts cross a county
+line without writing. Still to do: download the file and run the loader (local machine), the staging model, the
+`nces_relationship_file` source in `place_county` (keeping `district_point` only for districts the file lacks), the
+dbt test that every school district with recorded meetings has a county, and the new coverage in the table above.
+
+**`place_county` reads the NCES file (#3513, second slice, 2026-12-16; held for the owner's dbt rebuild).**
+`stg_nces__school_district_county` shapes the bronze table: one row per (`district_geoid`, `county_geoid`),
+`land_share` = the district's land in that county / all its land, `vintage_year` as an integer. A part with no land
+(water only) is dropped unless it is the district's only part. `place_county` links each school district to every
+county the file gives it (`nces_relationship_file`, with `land_share`). `district_point` is kept only for districts
+the file lacks. The test `assert_place_county_school_district_with_meetings_has_county` lists school districts with
+recorded meetings (`recorded_meeting_year`) and no county. It warns on any and fails past 37, the gap before the
+file, so coverage can only get better. Still to do: load the file locally, rebuild `place_county` and its three
+downstream edition models, fill in the coverage row above, and lower the test's bound.
+
 
 **`place_county`**: one row per (jurisdiction_id, county_jurisdiction_id). PK on both columns; both are FKs to
-`jurisdictions`. Columns: `relationship_source` (`cousub_code` or `census_relationship_file`) and
+`jurisdictions`. Columns: `relationship_source` (`cousub_code`, `place_boundary_overlay`, `county_fips_enrichment`,
+`nces_relationship_file` or `district_point`) and
 `land_share` (the share of the place's land in that county, where the file gives it).
 
 **`weekly_edition`**: one row per place per week.
@@ -290,6 +315,30 @@ editions wins, then a city, a town, a county, a school district, the most populo
 
 The edition models are `full_refresh=false`, so the cleanup reaches stored editions only after the two tables are
 dropped by hand and rebuilt (the local database; production has none yet).
+
+## Serving on Neon (#3515)
+
+`publish_public_serving` serves both tables. In the default `view` mode that costs nothing: the views read gold. In
+`materialize` mode (the self-contained public layer sized for Neon, whose budget is under 500 MB for everything) the
+tables are copied, and the whole archive would not fit. Measured on the local build (2026-12-13):
+
+| Relation | Every week back to 2006 | Last 52 weeks |
+|---|---:|---:|
+| `weekly_edition` | 1,263,790 editions (about 141 MB) | not measured yet |
+| `weekly_edition_item` | 3,270,324 lines (about 1.4 GB) | 682,070 lines |
+
+So materialize mode keeps a window: only editions whose `week_start` is within the last 52 weeks, and only their
+lines (decision, cloud worker 1, 2026-12-15: a bounded window rather than slimming topic passages, because it keeps
+every served edition whole). The var `weekly_edition_serving_weeks` (default 52) changes it. Both tables use the same
+cut-off, so every served line keeps its edition, and the previous and next links, which the API computes from the
+served table, stay inside the window. The full archive stays in gold.
+
+The API needs no change for this: `GET /api/editions` lists only what `public.weekly_edition` holds, and an edition
+outside the window answers 404 "No edition for this place and week", as an unknown week always has; never a 500. The
+standalone tables get their own primary-key indexes and a `(jurisdiction_id, week_start, section, rank_in_section)`
+index for the edition page.
+
+Still to measure on a materialize-mode publish: the window's size in MB for both tables, recorded here and on #3515.
 
 ## Tests
 

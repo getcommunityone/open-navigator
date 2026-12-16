@@ -1,0 +1,136 @@
+version: 2
+
+# #3102: the areas inside a place where its law treats a topic differently. Published to public by
+# publish_public_serving. Docs: web_docs/docs/development/codified-law-storage.md
+
+models:
+  - name: place_law_area
+    description: >
+      One row per area inside a place where the place's own law sets a rule for a topic. Short-term rentals in
+      Tuscaloosa first: each historic district, the Tourist Overlay and the rest of the city. Rules are read from the
+      enacted code and cite their section; shapes come from the government's own map layers and never overlap.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+      tags: ['marts', 'law', 'serving']
+    constraints:
+      - type: primary_key
+        columns: [place_law_area_id]
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "(geometry is null) = (area_kind = 'everywhere')"
+    columns:
+      - name: place_law_area_id
+        description: "'<jurisdiction_id>:<topic_slug>:<area_kind>:<feature id or all>'. Primary key."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [unique, not_null]
+      - name: jurisdiction_id
+        description: "The place whose law this is (FK to jurisdictions)."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: jurisdiction_name
+        description: "The place as jurisdictions names it."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: state_code
+        description: "2-letter state code."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: state
+        description: "Full state name."
+        data_type: text
+      - name: topic_slug
+        description: "The topic the rule is about (curated_topics.query_id)."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: area_kind
+        description: "historic_district, tourist_overlay, rest_of_city, or everywhere (a rule with no shape)."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [{accepted_values: {values: ['historic_district', 'tourist_overlay', 'rest_of_city', 'everywhere']}}]
+      - name: area_label
+        description: "Plain words for the kind of area."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: area_name
+        description: "The area's own name, for a named historic district."
+        data_type: text
+      - name: rule_type
+        description: "The rule, from the law_rule_type seed."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: rule_label
+        description: "Plain words for the legend."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: palette_key
+        description: "The colour role the map uses (law_rule_type)."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [{accepted_values: {values: ['strict', 'limited', 'partial', 'permit', 'open', 'unknown']}}]
+      - name: rule_text
+        description: "What the law allows here, in plain words."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: limit_text
+        description: "The license cap or day limit that also applies; null when there is none."
+        data_type: text
+      - name: section_cite
+        description: "The section of the code the rule was read from."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: law_url
+        description: "Link to the law."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: law_effective_on
+        description: "When the version read took effect."
+        data_type: date
+        constraints:
+          - type: not_null
+      - name: checked_on
+        description: "When the law was read."
+        data_type: date
+        constraints:
+          - type: not_null
+      - name: decided_by
+        description: "Who read the rule: person, agent, code_rule or jev."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [{accepted_values: {values: ['person', 'agent', 'code_rule', 'jev']}}]
+      - name: sort_order
+        description: "Order of the kinds of area within the place, 1 first."
+        data_type: integer
+        constraints:
+          - type: not_null
+      - name: geometry
+        description: "The area as GeoJSON (WGS84). Null only for everywhere."
+        data_type: jsonb
+      - name: boundary_map_url
+        description: "The government's own map of the boundaries."
+        data_type: text
+      - name: boundary_read_at
+        description: "When the boundary layers were read."
+        data_type: timestamptz

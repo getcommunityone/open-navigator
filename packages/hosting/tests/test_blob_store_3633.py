@@ -132,3 +132,31 @@ def test_cli_put_local(monkeypatch, tmp_path: Path):
     f.write_text("{}")
     assert bs.main(["put", "--job", "nightly-crawl", "--storage", "local", "--date", "2026-12-15", str(f)]) == 0
     assert (tmp_path / "root/crawl-results/nightly-crawl/2026-12-15/out.json").read_text() == "{}"
+
+
+def test_azure_client_uploads_in_1_mb_blocks(monkeypatch):
+    """#3898: a 46 MB single-request upload timed out; the service client must send 1 MB blocks."""
+    import sys
+    import types
+
+    seen: dict = {}
+
+    class FakeService:
+        def __init__(self, url, credential=None, **kwargs):
+            seen["url"], seen["kwargs"] = url, kwargs
+
+        def get_container_client(self, container):
+            seen["container"] = container
+            return FakeContainer()
+
+    identity = types.ModuleType("azure.identity")
+    identity.DefaultAzureCredential = lambda: "credential"
+    blob = types.ModuleType("azure.storage.blob")
+    blob.BlobServiceClient = FakeService
+    monkeypatch.setitem(sys.modules, "azure.identity", identity)
+    monkeypatch.setitem(sys.modules, "azure.storage.blob", blob)
+
+    bs._default_container_client("acct", "meeting-audio")
+    assert seen["url"] == "https://acct.blob.core.windows.net" and seen["container"] == "meeting-audio"
+    assert seen["kwargs"]["max_block_size"] == 1024 * 1024 == bs.UPLOAD_BLOCK_BYTES
+    assert seen["kwargs"]["max_single_put_size"] == 1024 * 1024

@@ -38,14 +38,11 @@ from dotenv import load_dotenv
 from loguru import logger
 import psycopg2
 
+from core_lib.http import USER_AGENT
 from scrapers.youtube.vpn_guard import VpnRequiredError, exit_if_vpn_off, require_vpn
 
 load_dotenv()
 
-DEFAULT_UA = (
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-    "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-)
 ABOUT_URL = "https://www.youtube.com/channel/{channel_id}/about"
 
 
@@ -565,7 +562,7 @@ def fetch_channel_about_html(channel_id: str, *, timeout_s: float = 30.0) -> str
         raise ValueError(f"invalid channel_id: {channel_id!r}")
     url = ABOUT_URL.format(channel_id=cid)
     require_vpn()  # YouTube only through the VPN (#488)
-    headers = {"User-Agent": DEFAULT_UA, "Accept-Language": "en-US,en;q=0.9"}
+    headers = {"User-Agent": USER_AGENT, "Accept-Language": "en-US,en;q=0.9"}
     with httpx.Client(timeout=timeout_s, follow_redirects=True, headers=headers) as client:
         r = client.get(url)
         r.raise_for_status()

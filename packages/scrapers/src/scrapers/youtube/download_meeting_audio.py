@@ -58,7 +58,7 @@ from loguru import logger
 
 #: yt-dlp copies YouTube's Opus stream as-is (often ~120 kbps, itag 251), so a file above
 #: ``kbps * TRANSCODE_SLACK`` is re-encoded locally with ffmpeg (libopus, voip) before upload.
-DEFAULT_OPUS_KBPS = 64
+DEFAULT_OPUS_KBPS = 24  # mono, the owner's 16-24 kbps range (#2970); 64 made files about 3x the plan (#3898)
 TRANSCODE_SLACK = 1.25
 AUDIO_FORMAT = "ba[acodec=opus][abr<=80]/wa[acodec=opus]/ba[abr<=96]/wa"
 #: Average length used for videos with no ``duration_minutes`` when estimating.
@@ -175,12 +175,10 @@ def target_relpath(row: dict[str, Any], layout: str = "channel") -> str:
     return f"{channel_folder(row)}/{meeting}.opus"
 
 
-def scope_sql(scope: str) -> str:
-    """SQL for the videos in scope; one row per video_id. ``%(start)s``/``%(end)s`` are bound."""
-    if scope != "data-centers":
-        raise ValueError(f"unknown scope {scope!r}")
-    return """
-        WITH s AS (
+#: The videos each scope starts from, as the ``s`` CTE: one row per video_id with its meeting_date.
+_SCOPE_VIDEOS: dict[str, str] = {
+    # The 2026 data-center meetings (owner, 2026-11-27, #1255/#1270).
+    "data-centers": """
             SELECT video_id, min(meeting_date) AS meeting_date
             FROM (
                 SELECT video_id, meeting_date FROM public.data_center_meeting_mention
@@ -189,7 +187,29 @@ def scope_sql(scope: str) -> str:
                 SELECT video_id, meeting_date FROM public.data_center_meeting_lean
                 WHERE meeting_date >= %(start)s AND meeting_date < %(end)s
             ) u
-            GROUP BY video_id
+            GROUP BY video_id""",
+    # Every government meeting video we catalogued for the year (owner, 2026-12-09, #2970): a video on a channel
+    # tied to a jurisdiction, dated in the year. Non-meetings drop out below (public.meeting_video_kind).
+    "all-meetings": """
+            SELECT video_id, min(event_date)::date AS meeting_date
+            FROM bronze.bronze_event_youtube
+            WHERE video_id IS NOT NULL
+              AND jurisdiction_id IS NOT NULL
+              AND event_date >= %(start)s AND event_date < %(end)s
+            GROUP BY video_id""",
+}
+SCOPES = tuple(_SCOPE_VIDEOS)
+#: Default Opus bitrate per scope. All meetings is about 300,000 hours, so it uses the owner's low-bitrate mono range
+#: (16-24 kbps, #2970; measured 10.9 MB an hour at 24 kbps, 29.4 MB at 64, #3898). Every scope uses it now.
+SCOPE_DEFAULT_KBPS: dict[str, int] = {"data-centers": DEFAULT_OPUS_KBPS, "all-meetings": DEFAULT_OPUS_KBPS}
+
+
+def scope_sql(scope: str) -> str:
+    """SQL for the videos in scope; one row per video_id. ``%(start)s``/``%(end)s`` are bound."""
+    if scope not in _SCOPE_VIDEOS:
+        raise ValueError(f"unknown scope {scope!r}")
+    return """
+        WITH s AS (""" + _SCOPE_VIDEOS[scope] + """
         ),
         y0 AS (
             SELECT DISTINCT ON (video_id)
@@ -607,7 +627,7 @@ def audio_bitrate_kbps(path: Path) -> float | None:
 
 
 def transcode_if_needed(path: Path, kbps: int) -> Path:
-    """Re-encode to ``kbps`` Opus (mono-safe voip profile) when the copied stream is larger."""
+    """Re-encode to ``kbps`` mono Opus (voip profile) when the copied stream is larger."""
     rate = audio_bitrate_kbps(path)
     if rate is None or rate <= kbps * TRANSCODE_SLACK:
         return path
@@ -622,6 +642,8 @@ def transcode_if_needed(path: Path, kbps: int) -> Path:
             "-i",
             str(path),
             "-vn",
+            "-ac",
+            "1",  # mono: speech for diarization (#2970)
             "-c:a",
             "libopus",
             "-b:a",
@@ -913,7 +935,13 @@ def build_target(args: argparse.Namespace) -> Target:
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
-    p.add_argument("--scope", default="data-centers", choices=["data-centers"])
+    p.add_argument(
+        "--scope",
+        default="data-centers",
+        choices=list(SCOPES),
+        help="data-centers: the year's data-center meetings; all-meetings: every catalogued government meeting "
+        "video in the year (#2970)",
+    )
     p.add_argument("--year", type=int, default=2026)
     p.add_argument(
         "--data-centers-2026",
@@ -967,7 +995,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--limit", type=int, help="Download at most this many new videos")
-    p.add_argument("--opus-bitrate", type=int, default=DEFAULT_OPUS_KBPS)
+    p.add_argument(
+        "--opus-bitrate",
+        type=int,
+        default=None,
+        help=f"Opus kbps, mono (default {DEFAULT_OPUS_KBPS} for every scope)",
+    )
     p.add_argument(
         "--no-transcode",
         action="store_true",
@@ -988,6 +1021,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     args = p.parse_args(argv)
     if args.data_centers_2026:
         args.scope, args.year = "data-centers", 2026
+    if args.opus_bitrate is None:
+        args.opus_bitrate = SCOPE_DEFAULT_KBPS.get(args.scope, DEFAULT_OPUS_KBPS)
     return args
 
 

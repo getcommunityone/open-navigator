@@ -423,6 +423,30 @@ async def _org_filter_where(
     return " AND ".join(where_clauses), params
 
 
+def _satellite_scalar(column: str) -> str:
+    """One primary-key lookup of a nonprofit satellite column.
+
+    The satellite's primary key is ``master_org_id``. A count that LEFT JOINs
+    the whole satellite plans as a sequential scan of every nonprofit row
+    (#2148). A correlated lookup reads the one matching row instead.
+    """
+    return (
+        f"(SELECT sat.{column} FROM mdm_organization_nonprofit sat "
+        f"WHERE sat.master_org_id = m.master_org_id)"
+    )
+
+
+def _count_sql_without_satellite_join(sql: str) -> str:
+    """Rewrite ``s.<column>`` predicates into primary-key lookups.
+
+    Only the columns a count filters on (foundation code, NTEE) are rewritten.
+    The alias inside the lookup is ``sat``, so the replacement cannot match itself.
+    """
+    for column in ("foundation_code", "ntee_code"):
+        sql = sql.replace(f"s.{column}", _satellite_scalar(column))
+    return sql
+
+
 async def count_organizations(
     state: Optional[str] = None,
     ntee_code: Optional[str] = None,
@@ -434,10 +458,10 @@ async def count_organizations(
 ) -> int:
     """Count total organizations matching browse/search criteria.
 
-    Mirrors the table + WHERE filters of search_postgres.search_organizations_pg
-    (the same ``mdm_organization m LEFT JOIN mdm_organization_nonprofit s`` and
-    predicates, via _org_filter_where) so the browse-mode total agrees with the
-    paginated org results. Result cached for 1 hour.
+    Uses the same predicates as search_postgres.search_organizations_pg, via
+    _org_filter_where, so the browse-mode total agrees with the paginated org
+    results. Satellite filters (foundation code, NTEE) are primary-key lookups,
+    not a join of every nonprofit row (#2148). Result cached for 1 hour.
     """
     cache_key = (
         f"count_{state}_{ntee_code}_{query}_{city}_{county_fips}_{jurisdiction_id}_"
@@ -461,10 +485,10 @@ async def count_organizations(
             where_sql, params = await _org_filter_where(
                 state, ntee_code, query, city, county_fips, jurisdiction_id, org_types
             )
+            where_sql = _count_sql_without_satellite_join(where_sql)
             sql = f"""
                 SELECT count(*)
                 FROM mdm_organization m
-                LEFT JOIN mdm_organization_nonprofit s USING (master_org_id)
                 WHERE {where_sql}
             """
 
@@ -512,6 +536,10 @@ async def count_organization_types(
     double-counts foundations, which are a subset of nonprofits. Facets ignore the
     org_type narrowing itself (standard faceting) but honour every other filter.
     Returns None on timeout/error so the caller omits the facet instead of guessing.
+
+    Counts read ``mdm_organization`` only. ``foundation_code`` and ``ntee_code``
+    are looked up by ``master_org_id`` so a state facet does not scan the
+    nonprofit satellite (#2148).
     """
     cache_key = (
         f"{state}|{ntee_code}|{query}|{city}|{county_fips}|{jurisdiction_id}|"
@@ -528,16 +556,19 @@ async def count_organization_types(
             where_sql, params = await _org_filter_where(
                 state, ntee_code, query, city, county_fips, jurisdiction_id, None
             )
+            where_sql = _count_sql_without_satellite_join(where_sql)
             facet_cols = ",\n".join(
-                f"count(*) FILTER (WHERE {pred.format(m='m.', s='s.')}) AS {key}"
+                "count(*) FILTER (WHERE "
+                f"{_count_sql_without_satellite_join(pred.format(m='m.', s='s.'))}) AS {key}"
                 for key, pred in search_postgres.ORG_TYPE_PREDICATES.items()
             )
-            selected = search_postgres.org_type_where(org_types)
+            selected = _count_sql_without_satellite_join(
+                search_postgres.org_type_where(org_types)
+            )
             sql = f"""
                 SELECT {facet_cols},
                        count(*) FILTER (WHERE {selected}) AS selected
                 FROM mdm_organization m
-                LEFT JOIN mdm_organization_nonprofit s USING (master_org_id)
                 WHERE {where_sql}
             """
             pool = await search_postgres.get_db_pool()
