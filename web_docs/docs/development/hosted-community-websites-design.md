@@ -245,7 +245,8 @@ A takedown request hides a place's page at once. Claim and "From [government]" l
 
 - **Table:** `public.community_site_takedown`, app-owned and created on first use (the `public.donation_action`
   pattern). One row per request. Columns: `takedown_id` bigserial **primary key**; `jurisdiction_id` text not null,
-  **foreign key** to `public.jurisdictions(jurisdiction_id)`; `reason` text not null (1 to 500 characters);
+  checked against `public.jurisdictions` by the route before any row is written (no database foreign key:
+  `public.jurisdictions` is a view over `gold` in the default serving mode, and a view can't be a foreign-key target); `reason` text not null (1 to 500 characters);
   `status` text (`hidden` or `restored`, default `hidden`); `requested_at` timestamptz; `restored_at` timestamptz null.
   A unique partial index allows only one `hidden` row per jurisdiction, which makes a repeat request a no-op.
 - **Route:** `POST /api/community-sites/{jurisdiction_id}/takedown`, body `{"reason": "..."}`. The id may be the

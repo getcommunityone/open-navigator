@@ -213,7 +213,7 @@ TAKEDOWN_TABLE = "public.community_site_takedown"
 TAKEDOWN_CREATE_SQL = f"""
 CREATE TABLE IF NOT EXISTS {TAKEDOWN_TABLE} (
     takedown_id     bigserial PRIMARY KEY,
-    jurisdiction_id text NOT NULL REFERENCES public.jurisdictions (jurisdiction_id),
+    jurisdiction_id text NOT NULL,  -- checked against public.jurisdictions in the route: it is a view (no FK target)
     reason          text NOT NULL CHECK (char_length(reason) BETWEEN 1 AND 500),
     status          text NOT NULL DEFAULT 'hidden' CHECK (status IN ('hidden', 'restored')),
     requested_at    timestamptz NOT NULL DEFAULT now(),

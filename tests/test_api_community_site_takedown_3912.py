@@ -67,7 +67,9 @@ def test_takedown_hides_the_page_at_once(client, conn):
     assert gone.status_code == 410
     assert gone.json() == {"detail": {"hidden": True, "message": "This community page was taken down at a request."}}
     assert "place" not in gone.text and "Smallton" not in gone.text
-    assert any("PRIMARY KEY" in d and "REFERENCES public.jurisdictions" in d for d in conn.ddl)
+    assert any("PRIMARY KEY" in d for d in conn.ddl)
+    # public.jurisdictions is a view in the default serving mode, so no FK can point at it (#3912).
+    assert not any("REFERENCES" in d for d in conn.ddl)
 
 
 def test_second_request_is_idempotent(client, conn):
