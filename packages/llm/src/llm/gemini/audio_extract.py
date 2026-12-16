@@ -47,7 +47,7 @@ import httpx
 from loguru import logger
 
 from llm.gemini import failures as fail
-from llm.gemini.speaker_stitch import write_speaker_map
+from llm.gemini.speaker_stitch import earlier_speakers, write_speaker_map
 
 MODEL = "gemini-3.1-flash-lite"
 #: A per-minute 429 waits this long and retries the same key, up to this many times (#3127).
@@ -1136,18 +1136,41 @@ MM:SS | speaker label | role | name | text
 - text: every word, verbatim. Do not summarise or skip anything. If a stretch has no speech, skip it silently.
 If you cannot hear any speech in the clip, write exactly: NO_AUDIO"""
 
+# #3396: the speakers earlier slices heard, as text, so a person heard again gets the same name and role and the
+# stitch step (``llm.gemini.speaker_stitch``) can join their labels. Never audio or a voice profile.
+EARLIER_SPEAKERS_PROMPT = """
+Speakers already heard earlier in this meeting, from earlier clips (label | role | name | their last words):
+{speakers}
+- Keep your own labels S1, S2 ... for this clip.
+- If a voice in this clip is clearly one of these people (the chair calls them, they are named, or they go on with
+  what they were saying), give the role and name listed for them. If you are not sure, treat it as a new speaker."""
+
+# Changes whenever TRANSCRIBE_PROMPT or EARLIER_SPEAKERS_PROMPT does (AGENTS.md "Context for models and agents").
+TRANSCRIBE_PROMPT_VERSION = "transcribe-v2"
+
 
 def transcribe_prompt(
-    place: str, state: str, date: str, roster: Sequence[str] | None, slice_seconds: int
+    place: str,
+    state: str,
+    date: str,
+    roster: Sequence[str] | None,
+    slice_seconds: int,
+    earlier: Sequence[str] | None = None,
 ) -> str:
-    """The Pass 1 prompt for one slice; ``transcribe`` and the batch ``submit`` (``llm.gemini.audio_batch``) share it."""
-    return TRANSCRIBE_PROMPT.format(
+    """The Pass 1 prompt for one slice; ``transcribe`` and the batch ``submit`` (``llm.gemini.audio_batch``) share it.
+
+    ``earlier`` is the earlier slices' speaker list (``speaker_stitch.earlier_speakers``); ``transcribe`` passes it
+    from the second slice on. The batch sends every slice at once, so it has none."""
+    prompt = TRANSCRIBE_PROMPT.format(
         place=place,
         state=state,
         date=date,
         roster=", ".join(roster or []) or "none on file",
         length=f"{slice_seconds // 60}:{slice_seconds % 60:02d}",
     )
+    if earlier:
+        prompt += EARLIER_SPEAKERS_PROMPT.format(speakers="\n".join(earlier))
+    return prompt
 
 
 def youtube_url(video_id: str) -> str:
@@ -1493,7 +1516,9 @@ def _transcribe(ns: argparse.Namespace, media: dict[str, Any]) -> int:
     for start, end, retry_no in windows():
         _run_cleanups(media["cleanups"])  # the previous slice's upload and local cut, once its request has ended
         tag = slice_tag(start, end, retry_no is not None)
-        prompt = transcribe_prompt(ns.place, ns.state, ns.date, ns.roster, end - start)
+        prompt = transcribe_prompt(
+            ns.place, ns.state, ns.date, ns.roster, end - start, earlier=earlier_speakers(lines)
+        )
         body = {
             "model": MODEL,
             "background": True,
@@ -1843,6 +1868,7 @@ def _transcribe(ns: argparse.Namespace, media: dict[str, Any]) -> int:
         "dropouts_left": [list(d) for d in dropouts_left],
         "over_worst_case_slice_second": over_worst_at,
         "file": str(out_dir / f"transcribe-{stamp}.txt"),
+        "transcribe_prompt_version": TRANSCRIBE_PROMPT_VERSION,
     }
     if audio is not None:
         ns.result["media_url"] = ns.media_url  # the recording it was read from (#3217)
@@ -2040,11 +2066,16 @@ def _openpublica_item(m: dict[str, Any], ns: argparse.Namespace, ids: Sequence[s
     min_wpm = getattr(ns, "min_openpublica_wpm", None)
     if min_wpm is None:
         min_wpm = op.MIN_WORDS_PER_MINUTE
-    rows = op.run([m], _audio_root(), budget_usd=max(left, 0.0), min_wpm=min_wpm)
+    min_coverage = getattr(ns, "min_openpublica_coverage", None)
+    if min_coverage is None:
+        min_coverage = op.MIN_COVERAGE
+    rows = op.run([m], _audio_root(), budget_usd=max(left, 0.0), min_wpm=min_wpm, min_coverage=min_coverage)
     got = rows[0]
     if got["status"] == "text_thin":
-        # #3413: the caller hands it to Gemini (--allow-gemini) or leaves it out, and records why
-        return {"status": "text_thin", **{k: got[k] for k in ("fallback_reason", "words_per_minute", "min_words_per_minute")}}
+        # #3413: the caller hands it to Gemini (--allow-gemini) or leaves it out, and records why (thin text, or text
+        # that spans too little of the listed length: then also its coverage)
+        keys = ("fallback_reason", "words_per_minute", "min_words_per_minute", "coverage", "min_coverage")
+        return {"status": "text_thin", **{k: got[k] for k in keys if k in got}}
     if got["status"] != "written":
         return None
     row: dict[str, Any] = {
@@ -2217,8 +2248,11 @@ def run_batch(ns: argparse.Namespace) -> int:
                 fallback = {k: v for k, v in row.items() if k != "status"}
                 if not getattr(ns, "allow_gemini", False):
                     logger.info(
-                        "{}: OpenPublica text is thin ({} words a minute); left out (pass --allow-gemini to transcribe it)",
-                        m["video_id"], fallback["words_per_minute"],
+                        "{}: OpenPublica text is {} ({} words a minute{}); left out (pass --allow-gemini to transcribe it)",
+                        m["video_id"],
+                        "short" if fallback["fallback_reason"] == "openpublica_text_short" else "thin",
+                        fallback["words_per_minute"],
+                        f", {fallback['coverage']:.0%} of the listed length" if "coverage" in fallback else "",
                     )
                     done.append({**m, "status": "skipped_openpublica_text_thin", "transcript_source": None, "cost_usd": 0.0, **fallback})
                     out_path.write_text(json.dumps(done, indent=1))
@@ -3525,6 +3559,13 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="#3413: an OpenPublica transcript below this many words a minute is thin and not read from "
         "(default: llm.openpublica.turns.MIN_WORDS_PER_MINUTE; 0 = no check)",
+    )
+    b.add_argument(
+        "--min-openpublica-coverage",
+        type=float,
+        default=None,
+        help="#3413: an OpenPublica transcript spanning less than this share of the meeting's listed minutes is short "
+        "and not read from (default: llm.openpublica.turns.MIN_COVERAGE; 0 = no check)",
     )
     b.add_argument(
         "--gate",
