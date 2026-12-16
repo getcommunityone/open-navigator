@@ -162,7 +162,22 @@ and the pasted page goes only to the cache file, never to the table or the log. 
 the queue is open. Tests: `tests/test_api_save_page_queue_2767.py` and
 `web_app/src/components/websiteLookup/SavePageQueue.test.tsx`.
 
+### League directory pages (third slice, 2026-12-16)
+
+`build` now also adds a `league` task for each league-of-cities directory page that refused us, from the last run of
+`scrapers.leagueofcities.download_league_city_directories` (`data/cache/leagueofcities/<ST>/`):
+
+- the league homepage, when `cities.json` records `homepage_http_<status>` (reason "league homepage: http 403");
+- every page `pages_index.json` marks `fetch_failed` (reason "league page: http 429", or "no response" for a dropped
+  connection).
+
+A saved league page is filed as `leagueofcities/<ST>/saved_pages/<url key>.html`, with a line in
+`saved_pages/index.jsonl` (`url`, `status` 200, `fetched_at`, `file`, `source: saved_by_owner`); nothing goes to the
+state-directory cache. A URL already saved there drops out of the next build. A bot-check paste is refused, as for
+state directories. `build --kind league` (or `state_directory`) builds one kind only; the default builds both.
+Tests: `packages/scrapers/tests/test_save_page_queue_league_2767.py`.
+
 ### Not built yet
 
-- League directory pages that refused us (lkm.org, omlohio.org) as `league` tasks.
+- The league downloader reads `saved_pages/` before fetching, so a saved page fills that state's directory.
 - After a save, the places the page's links matched, beside the link count.
