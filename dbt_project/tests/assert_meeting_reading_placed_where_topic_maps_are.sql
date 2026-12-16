@@ -27,23 +27,33 @@ map_place as (
     from video as v
     join {{ ref('jurisdictions') }} as j on j.jurisdiction_id = v.jurisdiction_id
     join link as l on l.video_id = v.video_id and l.state_code = j.state_code
+),
+
+-- #4049: a video a hand-reviewed override deliberately leaves with no government (a federal body such as the TVA, a
+-- citizen-media channel) is meant to have no jurisdiction_id, so it isn't a problem here.
+unplaced_on_purpose as (
+    select video_id
+    from {{ ref('int_youtube__attribution_override') }}
+    where jurisdiction_id is null
 )
 
-select r.video_id || ' has a topic link but no jurisdiction_id' as problem
+-- concat() and coalesce() so a row never has a null problem (#4049): with ||, a null state_code made the whole line null.
+select concat(r.video_id, ' has a topic link but no jurisdiction_id') as problem
 from {{ ref('meeting_reading') }} as r
 join link as l on l.video_id = r.video_id
 where r.jurisdiction_id is null
+  and r.video_id not in (select video_id from unplaced_on_purpose where video_id is not null)
 
 union all
 
-select r.video_id || ' is placed in ' || r.state_code || ' but the topic maps count it in ' || l.state_code
+select concat(r.video_id, ' is placed in ', coalesce(r.state_code, 'no state'), ' but the topic maps count it in ', l.state_code)
 from {{ ref('meeting_reading') }} as r
 join link as l on l.video_id = r.video_id
 where r.jurisdiction_id is not null and r.state_code is distinct from l.state_code
 
 union all
 
-select r.video_id || ' is on ' || r.jurisdiction_id || ' but the county map draws it on ' || m.jurisdiction_id
+select concat(r.video_id, ' is on ', coalesce(r.jurisdiction_id, 'no place'), ' but the county map draws it on ', m.jurisdiction_id)
 from {{ ref('meeting_reading') }} as r
 join map_place as m on m.video_id = r.video_id
 where r.jurisdiction_id is distinct from m.jurisdiction_id
