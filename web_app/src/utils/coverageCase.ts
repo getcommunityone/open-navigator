@@ -33,7 +33,21 @@ export function coverageCaseLine(name: string, kind: CoverageCase, recordedMeeti
  */
 export function countyRecorded(shares: ReadonlyMap<string, { recorded: number | null }> | null | undefined, countyId: string): number | undefined {
   if (shares == null) return undefined
-  return shares.get(countyId)?.recorded ?? 0
+  const s = shares.get(countyId)
+  if (!s) return 0
+  // A county whose governments carry no recorded count is unknown, never "none".
+  return s.recorded ?? undefined
+}
+
+/**
+ * Whether every recorded government can be placed on a county (#1918): it has a county geoid, is a county with its own geoid,
+ * or has coordinates. While one can't be, any county might be its home, so the map draws no county as "no recordings".
+ */
+export function recordedAllPlaceable(
+  rec: readonly { jurisdiction_type: string | null; geoid: string | null; county_geoid?: string | null; latitude: number | null; longitude: number | null }[] | null | undefined,
+): boolean {
+  if (rec == null) return false
+  return rec.every((r) => Boolean(r.county_geoid) || (r.jurisdiction_type === 'county' && Boolean(r.geoid)) || (r.latitude != null && r.longitude != null))
 }
 
 /** The county map's fill for a county we have no recordings from (#1918): near-white, drawn with a grey outline. */

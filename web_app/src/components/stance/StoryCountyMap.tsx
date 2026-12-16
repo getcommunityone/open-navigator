@@ -31,7 +31,7 @@ import NotCheckedPattern from '../home/NotCheckedPattern'
 import { restrictsTopic } from '../../utils/propositionColor'
 import type { ColourWords } from '../../utils/allQuestionsWords'
 import { BOX_COLORS, LEGEND_LABEL, featPath, positionLine, stanceLine } from '../home/StoryStatesMap'
-import { COUNTY_NO_RECORDINGS_FILL, COUNTY_NO_RECORDINGS_LABEL, COUNTY_NO_RECORDINGS_STROKE, countyRecorded, coverageCase, coverageCaseLine } from '../../utils/coverageCase'
+import { COUNTY_NO_RECORDINGS_FILL, COUNTY_NO_RECORDINGS_LABEL, COUNTY_NO_RECORDINGS_STROKE, countyRecorded, coverageCase, coverageCaseLine, recordedAllPlaceable } from '../../utils/coverageCase'
 import type { TopicPositions } from '../../utils/topicPositions'
 import {
   hasDisagreement,
@@ -505,7 +505,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const shares = recordedCountyShares(recordedPlaces, new Set(grid.feats.map((f) => f.id)), albersPoint, (x, y) => featAt(x, y, grid.feats)?.id ?? null)
   const shareOn = shares != null && sharesServed(shares.values())
   // #1918: counties with no recorded meeting at all, told apart from quiet ones, once recorded coverage is served.
-  const noRecordings = new Set(shares == null ? [] : grid.feats.filter((f) => !(counts.get(f.id) ?? 0) && countyRecorded(shares, f.id) === 0).map((f) => f.id))
+  const noRecordings = new Set(shares == null || !recordedAllPlaceable(recordedPlaces) ? [] : grid.feats.filter((f) => !(counts.get(f.id) ?? 0) && countyRecorded(shares, f.id) === 0).map((f) => f.id))
   // #2233: one layer at a time. Comments only where some area is coloured for or against.
   // #2449: Voting officials keep the shaded counties (grey where no side), never town bubbles.
   const hasSides = positionReading

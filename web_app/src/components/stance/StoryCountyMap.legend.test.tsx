@@ -133,4 +133,15 @@ describe('the story county map key lists only the colours its counties draw (#30
     expect(legend.map((r) => r.key)).not.toContain('no-recordings')
     expect(html).toContain('data-testid="coverage-note"')
   })
+
+  it('#1918: a recorded government that cannot be placed keeps every county out of "no recordings"', () => {
+    const { html } = render({
+      byPlace: [county('01001', 12)],
+      recordedPlaces: [
+        { jurisdiction_id: 'county_01001', jurisdiction_type: 'county', geoid: '01001', county_geoid: '01001', latitude: null, longitude: null, meetings: 12, recorded_meetings: 40 },
+        { jurisdiction_id: 'city_x', jurisdiction_type: 'city', geoid: null, county_geoid: null, latitude: null, longitude: null, meetings: 0, recorded_meetings: 5 },
+      ],
+    })
+    expect(html).not.toContain('data-no-recordings')
+  })
 })
