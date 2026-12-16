@@ -26,7 +26,7 @@ describe('Get help here (#2314)', () => {
     const html = view({ available: true, total: 1, items: [row()], note: null })
     // The pin count is on the section, not the map. The map import must settle as the mock (#4118).
     const map = await import('./HelpMap')
-    expect(map.default()).toBeNull()
+    expect(map.default({ items: [row()], scopeLabel: 'Shelter · Tuscaloosa' })).toBeNull()
     expect(html).toContain('Hope House')
     expect(html).toContain('href="tel:2055550100"')
     expect(html).toContain('href="https://hope.example.org"')
