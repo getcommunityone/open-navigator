@@ -25,6 +25,7 @@ export type DrillPassage = Schemas['DataCenterMeetingMention']
 /** #1292: one meeting behind a topic story's "Who spoke" bar (`GET /api/topics/{topic}/meetings-by-reading`). */
 export type DrillReadingMeeting = Schemas['ReadingMeeting']
 export type DrillReadingMeetingList = Schemas['ReadingMeetingList']
+export type DrillCountedMeetingList = Schemas['CountedMeetingList']
 /** The four "Who spoke" bars (`TopicPositionsBreakdown`). */
 export type ReadingBar = 'against' | 'for' | 'split' | 'silent'
 
@@ -48,6 +49,8 @@ export type DrillKind =
   /** #1292: a topic story's "Who spoke" bar. `side` and `proposition` are the reading the bars were counted with, so the
    *  endpoint's `total` is the bar's number. */
   | { kind: 'readings'; topic: string; reading: ReadingBar; side: string; proposition?: string | null }
+  /** #1292: the Overview's meetings count, the caption facts' meetings for the nation or a state. */
+  | { kind: 'meetings'; topic: string }
 
 export interface DrillScope {
   stateCode?: string
@@ -107,6 +110,8 @@ export function drillKey(d: DrillKind, scope: DrillScope): (string | number)[] {
   const what =
     d.kind === 'readings'
       ? `readings:${d.topic}:${d.reading}:${d.side}:${d.proposition ?? ''}`
+      : d.kind === 'meetings'
+      ? `meetings:${d.topic}`
       : d.kind === 'comments'
       ? `comments:${d.filter}:${d.filter === 'company' ? d.company : ''}`
       : 'side' in d
@@ -143,6 +148,13 @@ export async function fetchDrillPage(d: DrillKind, scope: DrillScope, offset: nu
         if (d.proposition) params.proposition = d.proposition
         const res = await api.get<DrillReadingMeetingList>(`/topics/${encodeURIComponent(d.topic)}/meetings-by-reading`, { params })
         return { kind: 'readings', total: res.data.total ?? null, items: res.data.items ?? [], available: res.data.total != null }
+      }
+      if (d.kind === 'meetings') {
+        // Listed for the nation or a state only: the tile drills nowhere under a city (#1292).
+        const res = await api.get<DrillCountedMeetingList>(`/topics/${encodeURIComponent(d.topic)}/counted-meetings`, {
+          params: { ...q, city: undefined },
+        })
+        return { kind: 'readings', total: res.data.total ?? null, items: res.data.items ?? [], available: res.data.available !== false && res.data.total != null }
       }
       if (d.kind === 'disagreement') {
         const res = await api.get<DrillDisagreementMeetingsResponse>('/data-centers/disagreement-meetings', { params: q })

@@ -5935,6 +5935,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/topics/{topic}/counted-meetings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Topic Counted Meetings
+         * @description One row per meeting behind a topic's meeting count; ``total`` equals caption-facts' ``meetings``.
+         */
+        get: operations["topic_counted_meetings_api_topics__topic__counted_meetings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/topics/{topic}/heat-by-year": {
         parameters: {
             query?: never;
@@ -9097,6 +9117,26 @@ export interface components {
              * @description count / comments; null when there are no comments.
              */
             share?: number | null;
+        };
+        /** CountedMeetingList */
+        CountedMeetingList: {
+            /**
+             * Available
+             * @description False until public.topic_meeting is published.
+             * @default false
+             */
+            available: boolean;
+            /** Items */
+            items?: components["schemas"]["ReadingMeeting"][];
+            /** State Code */
+            state_code?: string | null;
+            /** Topic Id */
+            topic_id?: number | null;
+            /**
+             * Total
+             * @description Meetings in scope: caption-facts' meetings for the nation or the state. Null when unavailable.
+             */
+            total?: number | null;
         };
         /** CountyCount */
         CountyCount: {
@@ -32142,6 +32182,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TopicConferences"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    topic_counted_meetings_api_topics__topic__counted_meetings_get: {
+        parameters: {
+            query?: {
+                /** @description Optional 2-letter state code. */
+                state?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Topic query slug (e.g. data-centers) or topic id. */
+                topic: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CountedMeetingList"];
                 };
             };
             /** @description Validation Error */

@@ -860,6 +860,11 @@ outputPorts:
   contractId: open-navigator-public-topic_meeting_year
   type: table
   description: 'One row per (topic_id, state_code, jurisdiction_name, meeting_year): distinct recorded meetings that discussed a topic in civicsearch_topic, per government and calendar year.'
+- name: topic_meeting
+  version: 1.0.0
+  contractId: open-navigator-public-topic_meeting
+  type: table
+  description: 'One row per (topic_id, meeting_key): the distinct recorded meetings topic_meeting_year counts, which now aggregates this model, so the rows for a topic and state add up to its meetings.'
 - name: topic_outcome_count
   version: 1.0.0
   contractId: open-navigator-public-topic_outcome_count

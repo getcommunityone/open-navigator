@@ -54,6 +54,7 @@ import { STATE_CODES } from '../lib/usStates'
 import {
   chartScopeLabel,
   contextSourceFor,
+  meetingsDrillTopic,
   screenText,
   scopeQuery,
   storyPlaceDisplay,
@@ -848,7 +849,7 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
             // Only the Overview draws the pending place, so only its panel is keyed on it: the other screens keep their
             // memo and are not drawn again when the address changes.
             const pendingHere = overview ? placePending : null
-            return panel([data, status, statements.get(s.id), saidLine, leadKey, captionQ.data?.meetings, pendingHere?.label, readingKey, reading.stance, reading.stanceQ.data, reading.divergence, reading.loading, reading.stanceQ.isError], () => (
+            return panel([data, status, statements.get(s.id), saidLine, leadKey, captionQ.data?.meetings, captionQ.data?.reading, pendingHere?.label, readingKey, reading.stance, reading.stanceQ.data, reading.divergence, reading.loading, reading.stanceQ.isError], () => (
               <StoryScreenView
                 {...common}
                 strongVerbNote={strongVerbNote(storyId, whoOf(captionQ.data))}
@@ -871,6 +872,7 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
                 topicSlug={storyId}
                 carryReading={reading.carryReading}
                 readMeetings={overview ? (captionQ.data?.meetings ?? null) : undefined}
+                meetingsTopic={overview ? meetingsDrillTopic(storyId, captionQ.data, city) : null}
               />
             ))
           })}

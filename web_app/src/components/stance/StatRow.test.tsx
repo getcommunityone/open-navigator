@@ -1,7 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import StatRow from './StatRow'
-import { recordDrillScope } from '../../utils/dataStory'
+import StatRow, { statDrillKind } from './StatRow'
+import { meetingsDrillTopic, recordDrillScope } from '../../utils/dataStory'
+import { drillSummary } from './KpiDrill'
 
 // Test-only counts: nothing here is served by the app.
 const stats = [
@@ -31,5 +32,29 @@ describe('StatRow drill-downs (#1292)', () => {
     expect(recordDrillScope('sites', scope)).toEqual({ drill: { stateCode: 'ZZ', city: null }, label: 'Testland' })
     expect(recordDrillScope('passages', scope)).toEqual({ drill: { stateCode: 'ZZ', city: 'Testville' }, label: 'Testville, Testland' })
     expect(recordDrillScope('agendas', scope)).toEqual({ drill: { stateCode: 'ZZ', city: 'Testville' }, label: 'Testville, Testland' })
+  })
+
+  it('with a meetings topic, the meetings count opens its meetings too', () => {
+    const html = renderToStaticMarkup(<StatRow stats={stats} label="Counts" roll={false} scope={{ ...scope, city: null }} meetingsTopic="data-centers" />)
+    expect(html.match(/<button/g) ?? []).toHaveLength(4)
+    expect(html).toContain('meetings where a data center came up: show the records')
+    expect(statDrillKind('meetings', 'data-centers')).toBe('meetings')
+    expect(statDrillKind('meetings', null)).toBeNull()
+    expect(statDrillKind('agendas', null)).toBe('agendas')
+  })
+
+  it('the meetings tile drills only where the list adds up to it (#1292)', () => {
+    // The nation or a state, once the caption facts' count is in; data centers only on the v4 readings (the map count).
+    expect(meetingsDrillTopic('data-centers', { meetings: 12, reading: 'v4' }, null)).toBe('data-centers')
+    expect(meetingsDrillTopic('short-term-rentals', { meetings: 12, reading: 'v1' }, null)).toBe('short-term-rentals')
+    expect(meetingsDrillTopic('data-centers', { meetings: 12, reading: 'v1' }, null)).toBeNull()
+    expect(meetingsDrillTopic('data-centers', { meetings: 12, reading: 'v4' }, 'Testville')).toBeNull()
+    expect(meetingsDrillTopic('data-centers', { meetings: null, reading: 'v4' }, null)).toBeNull()
+    expect(meetingsDrillTopic('data-centers', undefined, null)).toBeNull()
+  })
+
+  it("the meetings list's heading counts meetings, not the AI's readings", () => {
+    const page = { kind: 'readings' as const, total: 12, items: [], available: true }
+    expect(drillSummary({ kind: 'meetings', topic: 'data-centers' }, page, 'Testland')).toBe('12 meetings · Testland · each link opens the whole meeting')
   })
 })
