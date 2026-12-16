@@ -85,12 +85,17 @@ models:
           census-designated places and statistical county subdivisions (FUNCSTAT S and others),
           which have no government and so no website. Website coverage counts only rows where this
           is true (#2577). Also true for a merged city-county's balance place (Nashville, Louisville,
-          Indianapolis), the record people search for that government (#2777), for every state, and for
+          Indianapolis), the record people search for that government (#2777), for every state, for
           reviewed governments Census doesn't mark active (seed jurisdiction_government_override: the District
-          of Columbia, #2763).
+          of Columbia, #2763), and for independent school districts (#3073). School districts are classified
+          against the Census of Governments 2022 (stg_census__government_unit): independent school districts
+          (sheet = 'school_district') are true, while dependent school systems run by a county, city, township
+          or state (sheet = 'dependent_school_district') and fictitious TIGER areas (FUNCSTAT F) are false.
         data_type: boolean
         constraints:
           - type: not_null
+        tests:
+          - not_null
       - name: governing_jurisdiction_id
         description: >
           For a place with no government (is_government false), the town, township or county that

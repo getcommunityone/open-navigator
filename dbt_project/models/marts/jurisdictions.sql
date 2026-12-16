@@ -131,6 +131,73 @@ acs AS (
     WHERE rn = 1
 ),
 
+-- #3073: Census of Governments 2022 independent vs dependent school districts.
+-- Independent school districts (sheet = 'school_district', is_active) are separate governments
+-- with elected boards and taxing power; dependent school systems (sheet = 'dependent_school_district')
+-- are run by a county, city, township or state and are NOT separate governments.
+-- Materialized once so stg_census__government_unit's window function is not evaluated three times.
+census_school_units AS MATERIALIZED (
+    SELECT
+        state_code,
+        sheet,
+        is_active,
+        regexp_replace(
+            regexp_replace(
+                regexp_replace(lower(btrim(unit_name)), '\([^)]*\)', ' ', 'g'),
+                '\m(public|unified|unif|independent|indep|ind|community|comm|central|cent|consolidated|cons|consol|regional|reg|elementary|elem|secondary|sec|high|union|un|free|city|county|cnty|co|township|twp|common|joint|jnt|jt|rural|special|spec|local|exempted|village|borough|boro|area|municipal|muni|unit|grade|charter|school|schools|sch|district|districts|dist|disrict|system|systems|board|bd|of|education|ed|educ|dept|department|supt|division|div|parish|town|sd|isd|usd|csd|esd|hsd|ufsd|uhsd|cusd|ccsd|chsd|rsd|msad|rsu|su|no|num|number|the)\M',
+                ' ', 'g'
+            ),
+            '[^a-z]+', '', 'g'
+        ) AS name_key
+    FROM {{ ref('stg_census__government_unit') }}
+    WHERE sheet IN ('school_district', 'dependent_school_district')
+      AND state_code IS NOT NULL
+),
+
+census_school_state AS (
+    SELECT
+        state_code,
+        COUNT(*) FILTER (WHERE sheet = 'school_district' AND is_active)           AS indep_n,
+        COUNT(*) FILTER (WHERE sheet = 'dependent_school_district' AND is_active) AS dep_n
+    FROM census_school_units
+    GROUP BY state_code
+),
+
+census_school_indep AS (
+    SELECT DISTINCT state_code, name_key
+    FROM census_school_units
+    WHERE sheet = 'school_district'
+      AND is_active
+      AND name_key IS NOT NULL
+      AND name_key <> ''
+),
+
+census_school_dep AS (
+    SELECT DISTINCT state_code, name_key
+    FROM census_school_units
+    WHERE sheet = 'dependent_school_district'
+      AND is_active
+      AND name_key IS NOT NULL
+      AND name_key <> ''
+),
+
+quality_filtered_keyed AS (
+    SELECT
+        q.*,
+        CASE
+            WHEN q.jurisdiction_type = 'school_district' THEN
+                regexp_replace(
+                    regexp_replace(
+                        regexp_replace(lower(btrim(q.name)), '\([^)]*\)', ' ', 'g'),
+                        '\m(public|unified|unif|independent|indep|ind|community|comm|central|cent|consolidated|cons|consol|regional|reg|elementary|elem|secondary|sec|high|union|un|free|city|county|cnty|co|township|twp|common|joint|jnt|jt|rural|special|spec|local|exempted|village|borough|boro|area|municipal|muni|unit|grade|charter|school|schools|sch|district|districts|dist|disrict|system|systems|board|bd|of|education|ed|educ|dept|department|supt|division|div|parish|town|sd|isd|usd|csd|esd|hsd|ufsd|uhsd|cusd|ccsd|chsd|rsd|msad|rsu|su|no|num|number|the)\M',
+                        ' ', 'g'
+                    ),
+                    '[^a-z]+', '', 'g'
+                )
+        END AS sd_name_key
+    FROM quality_filtered q
+),
+
 api_ready AS (
     SELECT
         j.jurisdiction_id,
@@ -181,10 +248,26 @@ api_ready AS (
         -- website coverage counts only rows where this is true.
         -- #2777: a merged city-county's balance place (Nashville, Louisville) is the government's home.
         -- #2763: states are governments, and so are reviewed overrides Census doesn't mark active (DC).
-        COALESCE(j.funcstat IN ('A', 'B', 'C'), FALSE)
-            OR ch.jurisdiction_id IS NOT NULL
-            OR j.jurisdiction_type = 'state'
-            OR go.jurisdiction_id IS NOT NULL AS is_government,
+        -- #3073: independent school districts (Census of Governments 2022 sheet='school_district')
+        -- are governments; dependent school systems (sheet='dependent_school_district') and
+        -- fictitious TIGER areas (FUNCSTAT F) are not separate governments.
+        CASE
+            WHEN go.jurisdiction_id IS NOT NULL THEN TRUE
+            WHEN j.jurisdiction_type = 'school_district' THEN
+                CASE
+                    WHEN COALESCE(j.funcstat, 'E') = 'F' THEN FALSE
+                    WHEN css.indep_n = 0 AND css.dep_n > 0 THEN FALSE
+                    WHEN css.dep_n = 0 AND css.indep_n > 0 THEN TRUE
+                    WHEN csi.name_key IS NOT NULL AND csd.name_key IS NULL THEN TRUE
+                    WHEN csd.name_key IS NOT NULL AND csi.name_key IS NULL THEN FALSE
+                    WHEN css.indep_n IS NOT NULL THEN (css.indep_n >= css.dep_n)
+                    ELSE FALSE
+                END
+            ELSE
+                COALESCE(j.funcstat IN ('A', 'B', 'C'), FALSE)
+                OR ch.jurisdiction_id IS NOT NULL
+                OR j.jurisdiction_type = 'state'
+        END AS is_government,
 
         -- #2753: for a place with no government, the town, township or county that governs it
         -- (int_jurisdiction_governing_body). Null for governments, and where the governing body
@@ -207,7 +290,7 @@ api_ready AS (
         j.ingestion_date,
         j.transformed_at,
         CURRENT_TIMESTAMP AS published_at
-    FROM quality_filtered j
+    FROM quality_filtered_keyed j
     LEFT JOIN best_website w ON j.jurisdiction_id = w.jurisdiction_id
     LEFT JOIN {{ ref('int_jurisdiction_governing_body') }} gb ON gb.jurisdiction_id = j.jurisdiction_id
     LEFT JOIN quality_filtered gq ON gq.jurisdiction_id = gb.governing_jurisdiction_id
@@ -218,6 +301,18 @@ api_ready AS (
         FROM {{ ref('int_jurisdiction_governing_body') }}
         WHERE governing_basis = 'consolidated_city'
     ) ch ON ch.jurisdiction_id = j.jurisdiction_id
+    LEFT JOIN census_school_state css
+        ON j.jurisdiction_type = 'school_district' AND css.state_code = j.state_code
+    LEFT JOIN census_school_indep csi
+        ON j.jurisdiction_type = 'school_district'
+       AND csi.state_code = j.state_code
+       AND csi.name_key = j.sd_name_key
+       AND j.sd_name_key <> ''
+    LEFT JOIN census_school_dep csd
+        ON j.jurisdiction_type = 'school_district'
+       AND csd.state_code = j.state_code
+       AND csd.name_key = j.sd_name_key
+       AND j.sd_name_key <> ''
     LEFT JOIN acs a ON j.geoid = a.geoid
 )
 
