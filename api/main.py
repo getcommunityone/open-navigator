@@ -664,6 +664,10 @@ app.include_router(governing_body_routes.router, prefix="/api")
 from api.routes import homeless_resources as homeless_resources_routes
 
 app.include_router(homeless_resources_routes.router, prefix="/api")
+# The county a city is in (#1181): Search's "Include all of <County>".
+from api.routes import county_of_city as county_of_city_routes
+
+app.include_router(county_of_city_routes.router, prefix="/api")
 # Health centers near a ZIP (#2375).
 from api.routes import health_centers_nearby as health_centers_nearby_routes
 
