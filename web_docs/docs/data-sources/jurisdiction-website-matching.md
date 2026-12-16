@@ -241,8 +241,9 @@ shared `core_lib.http.USER_AGENT` since #3561 (below). They used to send a Chrom
 - The legacy `scripts/datasources/jurisdiction_pilot/` runners import `USER_AGENT` instead.
 - `packages/scrapers/tests/test_discovery_user_agent_3375.py` fails if any of these requests, or any line in
   `scrapers/discovery/`, carries `Mozilla/` without `open-navigator`.
-- The YouTube caption, audio and yt-dlp fetchers that still send a browser string are tracked on #3375 (see the
-  exceptions below).
+- The YouTube caption and audio tools and city archive audio downloads use the shared identity (#3795).
+  The yt-dlp calls set it in `http_headers`. A site-specific client can supply its own headers.
+  Check transcript, metadata and archive audio access on the owner's machine with the VPN guard in place.
 
 ## One User-Agent (#3561)
 
@@ -275,7 +276,6 @@ Exceptions, each with its reason:
 | Wikidata (`ingestion.wikidata.download`, `scrapers.wikidata.wikidata_integration`) | `core_lib.http.honest_user_agent("WIKIDATA_USER_AGENT")` | Wikimedia's policy asks for a contact; the value is configurable but must name open-navigator (#2701) |
 | `ingestion.data_centers.site_address` | the contact email from `OPEN_NAVIGATOR_CONTACT_EMAIL` | The service asks automated clients for an email |
 | `ingestion.manual_recording.facebook` | `OpenNavigatorMeetingSaver/1.0 (open-navigator; …)` | The person-run one-video tool the owner reviewed (#3465) |
-| YouTube caption, audio and yt-dlp fetchers (six files in `scrapers.youtube`) | a Chrome string | Each needs a check that YouTube answers an honest identity first; tracked on #3375 |
 
 The frozen `scripts/` tree is not changed (`scripts/discovery/curated_sources.py` still says `OralHealthPolicyBot`).
 
