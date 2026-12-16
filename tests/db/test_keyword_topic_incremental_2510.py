@@ -91,7 +91,8 @@ INSERT INTO tmp_int_topic_keyword_hash VALUES ('100005', 'h1');
 CREATE TEMP TABLE tmp_stg_jev__video_meeting_kind (video_id text, meeting_kind text);
 CREATE TEMP TABLE tmp_event_documents (
     video_id text, document_type text, state_code text, jurisdiction_name text, content_length integer,
-    content_tsv tsvector, created_at timestamp, event_document_id text DEFAULT md5(random()::text)
+    content_tsv tsvector, created_at timestamp, event_document_id text DEFAULT md5(random()::text),
+    content text DEFAULT ''
 );
 INSERT INTO tmp_event_documents VALUES
     ('v_old', 'transcript', 'AL', 'Calera',  500, to_tsvector('english', 'ordinance on firearms'), '2026-01-01'),
