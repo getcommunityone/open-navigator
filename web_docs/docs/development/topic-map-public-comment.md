@@ -90,6 +90,14 @@ after another. The fix, with no change to fields or parameters:
 No index change: the plan showed none that would help (`proposition_meeting_reading` is read by `topic_id` with an
 existing index and returns about 24,000 rows).
 
+**Warm-up after a restart (2026-12-16).** The first call per (topic, state, side) after a restart still pays the cold
+reads, and under load those took 3.7 to 22 s. `api/routes/topic_places_prewarm.py` fills the cache in the background once
+the API is up, by calling the route itself for every state (the 50 states and DC), two reads at a time. It is off unless
+`TOPIC_PLACES_PREWARM` lists topic ids (`TOPIC_PLACES_PREWARM=100001`), because a boot must not wake the database
+unless asked (#3539). `TOPIC_PLACES_PREWARM_SIDES` picks the sides (default `public,council`) and
+`TOPIC_PLACES_PREWARM_CONCURRENCY` the reads at once (default 2). A state that fails is logged and skipped, so its first
+reader reads live. The live p95 check for all 50 states waits for the next deploy.
+
 ## The numbers card counts people who spoke (#3286)
 
 The left card's public row used to count meetings ("1 for it, 5 against it, 3 both ways"), and a reader took the 5 as five

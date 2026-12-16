@@ -138,6 +138,21 @@ places, whether a state's circle on the national map or a cluster of nearby plac
 circle (`CLUSTER_FILL`, `#354F52`) with a white ring, a shadow and the number in white. The national circles used to be
 teal (`#2A9D8F`), which read as "for" (owner, 2026-12-09).
 
+## Locations layers draw shaded shapes until street level (#4023, 2026-12-15)
+
+Owner, 2026-12-15: "we need to show the state level shaded maps unless we are truly at street level in all of the tabs".
+Every locations layer sits on our own shapes: the states nationally, the state's counties on a drilled state, each in one
+plain fill (a count of places is not a reading, so the counties are never shaded by it). The road map appears only at
+street level.
+
+- Data center sites, shelters and job centers already did this on the SVG maps (#2454): a click opens the street drill.
+- Health centers and cameras are server-clustered Leaflet maps. They share `AreaBasemap`, which draws the shapes below zoom
+  12 (`STREET_MAP_ZOOM`) and the road map from there in. Zooming out brings the shapes back. A state never opens at street
+  level, however small it is.
+- If the shapes can't be loaded, the road map shows instead, so the map is never blank.
+- The key names the shape colour while it is drawn (`areaKey`) and drops it at street level.
+- A new clustered locations layer uses `AreaBasemap` too, never its own `TileLayer`.
+
 ## Site marks differ by shape, not only colour (#2845, 9 Dec 2026)
 
 Data center sites keep the slate site ink, and their status is told by shape: a square for an operating site with a

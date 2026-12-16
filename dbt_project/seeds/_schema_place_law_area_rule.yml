@@ -1,0 +1,49 @@
+version: 2
+
+seeds:
+  - name: law_area_boundary_layer
+    config:
+      column_types: {layer_id: text, jurisdiction_id: text, boundary_kind: text, layer_url: text, where_clause: text, name_field: text, publisher: text, map_url: text}
+    description: >
+      The map layers a government publishes for the areas its law names, one row per layer and filter (#3102).
+      `python -m ingestion.law_areas.boundaries` reads this list. A new place adds rows here.
+    columns:
+      - name: layer_id
+        description: Primary key.
+        data_tests: [unique, not_null]
+      - name: jurisdiction_id
+        description: The government the layer belongs to.
+        data_tests: [not_null]
+      - name: boundary_kind
+        description: The kind of area the layer holds.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [historic_district, historic_overlay, tourist_overlay, city_limits]
+  - name: place_law_area_rule
+    config:
+      column_types: {jurisdiction_id: text, topic_slug: text, area_kind: text, area_label: text, rule_type: text, rule_text: text, limit_text: text, section_cite: text, law_url: text, law_effective_on: date, checked_on: date, decided_by: text, sort_order: integer}
+    description: >
+      What a place's enacted code allows in each kind of area, for a topic, one row per (jurisdiction_id, topic_slug,
+      area_kind) (#3102). Read from the code itself, never from a third-party summary, with the section, the link, the
+      date that version took effect and the date it was read. area_kind everywhere is a rule for the whole place.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [jurisdiction_id, topic_slug, area_kind]
+    columns:
+      - name: rule_type
+        description: The rule, from law_rule_type.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('law_rule_type')
+                field: rule_type
+      - name: section_cite
+        description: The section of the code.
+        data_tests: [not_null]
+      - name: law_url
+        description: Link to the law.
+        data_tests: [not_null]

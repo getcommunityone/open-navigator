@@ -29,6 +29,7 @@ def place(
     governing=None,
     governing_name=None,
     gov_site=None,
+    funcstat=None,
 ):
     return {
         "jurisdiction_id": jid,
@@ -42,6 +43,7 @@ def place(
         "website_url": website,
         "governing_jurisdiction_id": governing,
         "governing_basis": "county" if governing else None,
+        "funcstat": funcstat,
         "published_at": PUBLISHED,
         "governing_name": governing_name,
         "governing_state_code": "VA" if governing else None,
@@ -79,6 +81,8 @@ PLACES = {
         "sd_5100005", "Example Schools", "school_district", "school_district", True
     ),
     "ccd_5100000006": place("ccd_5100000006", "North CCD", "township", "town", False),
+    # #3911: a fictitious Census place (FUNCSTAT F) reads like a CDP but gets no site.
+    "cdp_5100007": place("cdp_5100007", "Old Mill", "municipality", "city", False, funcstat="F"),
 }
 BOARD = {
     "governing_body_id": "g-board",
@@ -119,7 +123,12 @@ class Conn:
         self.calls: list[tuple[str, tuple]] = []
         self.list_rows = list_rows or []
 
+    async def execute(self, sql, *args):
+        return "OK"
+
     async def fetchrow(self, sql, *args):
+        if "community_site_takedown" in sql:
+            return None  # #3912: the hidden-page check is not one of the content queries counted here
         self.calls.append((sql, args))
         assert "FROM public.jurisdictions j" in sql
         return PLACES.get(args[0])
@@ -189,12 +198,30 @@ def test_merged_city_county_county_is_not_eligible():
     assert cs.eligibility("municipality", False, None, "county") == (True, None)
 
 
+@pytest.mark.parametrize(
+    ("funcstat", "expected"),
+    [
+        ("I", (False, "inactive_census_place")),
+        ("F", (False, "inactive_census_place")),
+        ("f", (False, "inactive_census_place")),
+        ("S", (True, None)),  # a census-designated place is still a community
+        ("A", (True, None)),
+        (None, (True, None)),  # no FUNCSTAT recorded: the rest of the rule decides
+    ],
+)
+def test_inactive_or_fictitious_census_place_is_not_eligible(funcstat, expected):
+    # #3911: FUNCSTAT I (inactive) and F (fictitious) places get no hosted site.
+    assert cs.eligibility("municipality", False, None, None, funcstat) == expected
+
+
 def test_sql_rule_matches_the_python_rule():
     where = " ".join(cs.ELIGIBLE_WHERE.split())
     assert "nullif(btrim(j.website_url), '') IS NULL" in where
     assert "j.governing_basis IS DISTINCT FROM 'consolidated_city'" in where
     assert "j.jurisdiction_category IN ('municipality', 'county')" in where
     assert "(j.jurisdiction_category = 'township' AND j.is_government)" in where
+    assert "coalesce(j.funcstat, '') NOT IN ('I', 'F')" in where
+    assert cs.INACTIVE_FUNCSTATS == {"I", "F"}
     assert (
         cs.PLACE_CATEGORIES == {"municipality", "county"}
         and cs.SUBDIVISION_CATEGORY == "township"
@@ -255,6 +282,7 @@ def test_government_links_itself_and_empty_sections_stay_empty(monkeypatch):
         ("city_5100004", "has_website"),
         ("sd_5100005", "not_a_census_place"),
         ("ccd_5100000006", "statistical_subdivision"),
+        ("cdp_5100007", "inactive_census_place"),
     ],
 )
 def test_ineligible_place_answers_with_reason_and_no_sections(monkeypatch, jid, reason):

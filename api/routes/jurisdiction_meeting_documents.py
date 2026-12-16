@@ -61,13 +61,47 @@ class JurisdictionMeetingDocuments(BaseModel):
 # Census geoid ('0177256'). The jurisdiction-search results the UI links from only
 # expose the geoid (api.routes.search_postgres builds /jurisdictions/{geoid}), so
 # the path param is usually a geoid; analyst/API callers may pass the full id.
+#
+# #400: a 7-digit NCES school-district id can equal a 7-digit Census place geoid.
+# Exact jurisdiction_id matches always return that jurisdiction's documents; bare
+# census_geoid lookups exclude school districts unless jurisdiction_type is given
+# (e.g. ?jurisdiction_type=school_district).
 _MEETING_DOCUMENTS_SQL = """
     SELECT doc_date, body_name, document_type, document_url, source, event_meeting_id
     FROM public.event_meeting_document
-    WHERE jurisdiction_id = $1 OR census_geoid = $1
+    WHERE (
+        $2::text IS NULL
+        AND (
+            jurisdiction_id = $1
+            OR (census_geoid = $1 AND jurisdiction_type <> 'school_district')
+        )
+    ) OR (
+        $2::text IS NOT NULL
+        AND (jurisdiction_id = $1 OR census_geoid = $1)
+        AND jurisdiction_type = $2
+    )
     ORDER BY doc_date DESC NULLS LAST, body_name ASC,
       CASE document_type WHEN 'agenda' THEN 0 WHEN 'minutes' THEN 1 ELSE 2 END
 """
+
+_JTYPE_ALIASES = {
+    "city": "municipality",
+    "municipality": "municipality",
+    "county": "county",
+    "school_district": "school_district",
+}
+
+
+def _normalize_jurisdiction_type(raw: Optional[str]) -> Optional[str]:
+    if raw is None or not raw.strip():
+        return None
+    key = raw.strip().lower()
+    if key not in _JTYPE_ALIASES:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid jurisdiction_type {raw!r}; expected county, municipality (or city), or school_district",
+        )
+    return _JTYPE_ALIASES[key]
 
 
 def _group_meeting_documents(rows: list[dict[str, Any]]) -> list[MeetingDocumentGroup]:
@@ -112,18 +146,22 @@ def _group_meeting_documents(rows: list[dict[str, Any]]) -> list[MeetingDocument
 )
 async def get_jurisdiction_meeting_documents(
     jurisdiction_id: str,
+    jurisdiction_type: Optional[str] = None,
 ) -> JurisdictionMeetingDocuments:
     """Scraped agenda/minutes for a jurisdiction's meetings, grouped by meeting.
 
     Includes orphan documents (event_meeting_id IS NULL). Returns empty lists with
     a 200 (not 404) when the jurisdiction has no scraped meeting documents.
     """
+    norm_jtype = _normalize_jurisdiction_type(jurisdiction_type)
     with tracer.start_as_current_span("get_jurisdiction_meeting_documents") as span:
         span.set_attribute("jurisdiction_id", jurisdiction_id)
+        if norm_jtype:
+            span.set_attribute("jurisdiction_type", norm_jtype)
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
-                rows = await conn.fetch(_MEETING_DOCUMENTS_SQL, jurisdiction_id)
+                rows = await conn.fetch(_MEETING_DOCUMENTS_SQL, jurisdiction_id, norm_jtype)
         except Exception as exc:  # noqa: BLE001 — surface as 500, don't leak internals
             logger.error(
                 "jurisdiction meeting documents query failed for {}: {}",

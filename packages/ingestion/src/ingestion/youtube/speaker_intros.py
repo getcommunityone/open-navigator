@@ -272,6 +272,11 @@ MINOR_WINDOW_CHARS = 300
 MINOR_WINDOW_BEFORE_CHARS = 200
 
 
+def mentions_minor(text: str | None) -> bool:
+    """True when ``text`` indicates the speaker is a student or minor (AGENTS.md, Privacy)."""
+    return bool(text and _MINOR_RE.search(text))
+
+
 @dataclass(frozen=True)
 class SpeakerIntro:
     """One self-introduction (or chair call) found in a transcript."""
@@ -406,7 +411,7 @@ def find_intros(video_id: str, raw_text: str, segments: Any = None) -> list[Spea
                 name_tokens=tokens,
                 title_token=title,
                 matched_text=" ".join(m.group(0).split())[:200],
-                mentions_minor=bool(_MINOR_RE.search(window)),
+                mentions_minor=mentions_minor(window),
                 start_seconds=_seconds_at(seg_map, offset),
                 end_seconds=_end_seconds_at(seg_map, name_end),
             )

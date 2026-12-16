@@ -86,6 +86,15 @@ def ensure_batch_job_tables(conn: Any) -> None:
     finally:
         cur.close()
     conn.commit()
+    try:
+        from core_lib.batch_job_run import ensure_tables, safe_error
+
+        ensure_tables(conn)
+        conn.commit()
+    except Exception as exc:
+        # Said once, not on every list call: without the run tables the list still reads youtube_batch_job_runs.
+        conn.rollback()
+        logger.warning("batch_job_run tables not ready: %s", safe_error(exc))
     _ENSURED = True
 
 
@@ -127,6 +136,39 @@ def upsert_batch_job(conn: Any, job: BatchJob) -> None:
                 "payload": Json(payload),
             },
         )
+        try:
+            from core_lib.batch_job_run import record_youtube, safe_error
+
+            cur.execute("SAVEPOINT batch_job_run")
+            try:
+                record_youtube(
+                    conn,
+                    batch_id=job.batch_id,
+                    step=job.step,
+                    status=job.status,
+                    started_at=job.started_at,
+                    finished_at=job.finished_at,
+                    updated_at=job.updated_at,
+                    config=job.config or {},
+                    summary=job.summary or {},
+                    payload=payload,
+                )
+                cur.execute("RELEASE SAVEPOINT batch_job_run")
+            except Exception as exc:
+                cur.execute("ROLLBACK TO SAVEPOINT batch_job_run")
+                logger.warning(
+                    "batch_job_run youtube copy skipped for %s: %s",
+                    job.batch_id,
+                    safe_error(exc),
+                )
+        except Exception as exc:
+            from core_lib.batch_job_run import safe_error
+
+            logger.warning(
+                "batch_job_run youtube copy skipped for %s: %s",
+                job.batch_id,
+                safe_error(exc),
+            )
     finally:
         cur.close()
     conn.commit()
@@ -142,27 +184,57 @@ def sync_batch_job_to_db(job: BatchJob) -> None:
         logger.warning("batch job DB sync failed for %s: %s", job.batch_id, exc)
 
 
+def _job_from_db_row(row: Dict[str, Any]) -> BatchJob:
+    """Build a batch from its stored payload, preferring the parent duration.
+
+    ``duration_seconds`` is ``batch_job_run.duration_seconds``. When that column
+    is null (the run has not finished, or the parent row is missing), the
+    elapsed time already measured into ``summary`` is left as it is.
+    """
+    payload = row["payload"]
+    if isinstance(payload, str):
+        payload = json.loads(payload)
+    job = BatchJob.from_dict(payload)
+    stored = row.get("duration_seconds")
+    if stored is None:
+        return job
+    from core_lib.batch_job_run import screen_elapsed
+
+    summary = dict(job.summary or {})
+    summary["elapsed_seconds"] = screen_elapsed(float(stored), None)
+    job.summary = summary
+    return job
+
+
 def list_batch_jobs_from_db(*, limit: int = 100) -> List[BatchJob]:
     with get_db_connection() as conn:
         ensure_batch_job_tables(conn)
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
-            cur.execute(
-                """
-                SELECT payload
-                FROM bronze.youtube_batch_job_runs
-                ORDER BY updated_at DESC NULLS LAST
-                LIMIT %s
-                """,
-                (limit,),
-            )
+            try:
+                cur.execute(
+                    """
+                    SELECT y.payload, r.duration_seconds
+                    FROM bronze.youtube_batch_job_runs y
+                    LEFT JOIN bronze.batch_job_run_youtube u ON u.batch_id = y.batch_id
+                    LEFT JOIN bronze.batch_job_run r ON r.id = u.batch_job_run_id
+                    ORDER BY y.updated_at DESC NULLS LAST
+                    LIMIT %s
+                    """,
+                    (limit,),
+                )
+            except Exception:
+                conn.rollback()
+                cur.execute(
+                    """
+                    SELECT payload, NULL::double precision AS duration_seconds
+                    FROM bronze.youtube_batch_job_runs
+                    ORDER BY updated_at DESC NULLS LAST
+                    LIMIT %s
+                    """,
+                    (limit,),
+                )
             rows = cur.fetchall()
-    jobs: List[BatchJob] = []
-    for row in rows:
-        payload = row["payload"]
-        if isinstance(payload, str):
-            payload = json.loads(payload)
-        jobs.append(BatchJob.from_dict(payload))
-    return jobs
+    return [_job_from_db_row(row) for row in rows]
 
 
 def reap_stale_running_batches(*, limit: int = 30) -> int:
@@ -2156,20 +2228,31 @@ def load_batch_job_from_db(batch_id: str) -> Optional[BatchJob]:
     with get_db_connection() as conn:
         ensure_batch_job_tables(conn)
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
-            cur.execute(
-                """
-                SELECT payload FROM bronze.youtube_batch_job_runs
-                WHERE batch_id = %s
-                """,
-                (batch_id,),
-            )
+            try:
+                cur.execute(
+                    """
+                    SELECT y.payload, r.duration_seconds
+                    FROM bronze.youtube_batch_job_runs y
+                    LEFT JOIN bronze.batch_job_run_youtube u ON u.batch_id = y.batch_id
+                    LEFT JOIN bronze.batch_job_run r ON r.id = u.batch_job_run_id
+                    WHERE y.batch_id = %s
+                    """,
+                    (batch_id,),
+                )
+            except Exception:
+                conn.rollback()
+                cur.execute(
+                    """
+                    SELECT payload, NULL::double precision AS duration_seconds
+                    FROM bronze.youtube_batch_job_runs
+                    WHERE batch_id = %s
+                    """,
+                    (batch_id,),
+                )
             row = cur.fetchone()
     if not row:
         return None
-    payload = row["payload"]
-    if isinstance(payload, str):
-        payload = json.loads(payload)
-    return BatchJob.from_dict(payload)
+    return _job_from_db_row(row)
 
 
 def latest_dashboard_revision() -> Optional[str]:

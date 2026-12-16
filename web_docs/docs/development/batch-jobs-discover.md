@@ -75,6 +75,24 @@ finds, not a list of old channels to delete: many good older channels have title
 
 Tests: `packages/scrapers/tests/test_searched_channel_gate_3905.py`.
 
+## When a run needs a person (#710)
+
+At the end of a Discover run, and again the moment the first operator block happens, the run writes
+`data/cache/batch_jobs/ACTION_REQUIRED.md` and a copy named
+`discover_action_required_<stamp>.md` in the same folder. One log line points at the stable file:
+ERROR when something needs a person, WARNING when it does not.
+
+**Action required** lists only blocks a person has to fix, each with what to do next:
+
+- `quotaExceeded` — the YouTube Data API quota is spent. Wait until midnight Pacific, then re-run. Places whose search was skipped are not marked checked.
+- `missing_api_key` — `YOUTUBE_API_KEY` is unset.
+- `vpn_wait_exhausted` — the VPN wait ended before the tunnel came back.
+- `uploads_403` — the uploads list came back forbidden, so those channels were not cataloged.
+
+Homepage timeouts and channels the checks refused (the pattern and search gates, and a Jev refusal) are counted under **Other rejects**. They do not go in Action required. The files are a run log, not served data.
+
+Tests: `packages/scrapers/tests/test_discover_action_log_710.py`.
+
 ## Why it used to run for hours (#1591)
 
 The has-a-channel filter matched `jurisdiction_id LIKE 'county_%'`. Jurisdiction ids are now

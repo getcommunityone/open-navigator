@@ -66,6 +66,9 @@ Comments that are about a data center and are **not** counted:
 
 - General public comment that never says the words. It has no item, so only `own_words` can catch it, and "Please do not approve this project, our wells are already low" names no data center.
 - A comment on an item whose headline and statement name the project some other way ("the Project Sail rezoning") when no speaker on that item says a data center word either.
+- Comments from a superseded analysis. When a recording has more than one analysis, `public_comment` keeps only the
+  preferred one (`int_preferred_event_analysis`), and `data_center_meeting_position` has one row per preferred
+  analysis, so a second model's run never counts the same speakers twice or adds to `meetings_reviewed` (#1992).
 - Anything said in a meeting that has no analysis. `public_comment` only holds analysed meetings, so the counts cover fewer meetings than the "meetings where a data center came up" count, which comes from transcripts.
 
 Comments that are counted and are arguably not about the data center:

@@ -260,7 +260,7 @@ latest 1, so a quiet body is not empty. Seven columns only (`governing_body_id`,
 for `video_id` and the API rebuilds it. Totals live in `governing_body.meeting_count`, so the body page reads "showing
 the latest N of `meeting_count`". `GET /api/bodies/{id}?limit=` now defaults to 25 and caps at 25.
 
-## Which body governs an address (#244, first part)
+## Which body governs an address (#244)
 
 `GET /api/governing-body?address=<one line>` (`api/routes/governing_body.py`) answers whether the city, the town or the
 county governs an address, so a resident doesn't lobby a body with no say over it.
@@ -278,8 +278,13 @@ county governs an address, so a resident doesn't lobby a body with no say over i
 - **Our ids:** the GEOIDs match `jurisdictions.geoid` (place 7 digits, county subdivision 10, county 5). A body Census
   matched that we don't hold comes back with the Census name and `jurisdiction_id: null`, never a guessed id.
 - **Privacy:** the address is used for the lookup only. It is never stored or logged.
-- Still to do under #244: the address box in the UI that shows the answer and links the body's page, and a check on a
-  set of known addresses near city limits.
+- **The address box** (16 Dec 2026, cloud worker 1): `/who-governs` (`web_app/src/pages/WhoGovernsPage.tsx`, words in
+  `web_app/src/utils/governingBody.ts`). A resident types an address and reads "Tuscaloosa County governs this address" (the body's name first), one line
+  on why (inside a city's limits, in a town or township, or unincorporated county land), and, when they differ, the
+  county's line for county matters. Each body we hold links to its meetings page (`/jurisdiction/<id>/meetings`); a
+  body with a null `jurisdiction_id` gets no link. No match says to check the street number, city and ZIP; a 503 says
+  the lookup is unavailable. The address is sent only to the lookup: it is not put in the page's URL.
+- Still to do under #244: a check on a set of known addresses near city limits (needs the network).
 
 ## The officials of the body that governs an address (#245, first part)
 

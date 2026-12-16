@@ -2074,7 +2074,10 @@ industrial, government and others), floor area, height and address. Checked for 
   - the non-residential building its point falls inside;
   - otherwise, the nearest non-residential building of at least 20,000 sq ft within 100 m;
   - otherwise none, and the site keeps its point.
-- **Later:** the same layer could give outlines for hospitals and other places we already hold as points.
+- **Hospitals (#2564, loader only so far):** `python -m ingestion.structures.near_points --points hospital` fetches the
+  buildings within 150 m of each HIFLD hospital the same way, into the same building table, with the pairs in
+  `bronze.bronze_hospital_structure_candidate`. The `hospital_structure` mart that picks one building per hospital
+  (never a residential one) waits for the hospital model (#2623).
 - **License / use:** CC BY 4.0. Credit as: "USA Structures: Oak Ridge National Laboratory and FEMA Geospatial Response
   Office."
 

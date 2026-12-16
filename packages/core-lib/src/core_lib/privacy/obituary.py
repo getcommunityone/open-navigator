@@ -407,6 +407,35 @@ def _is_venue(text: str, start: int) -> bool:
     )
 
 
+_CONNECTOR_WORDS = frozenset(["at", "on", "of", "from"])
+
+
+def _connector_len(gap: str) -> int:
+    """Length of the comma or connecting word that ends ``gap`` and goes with the address after it.
+
+    Matches what ``(\\s*,\\s*|\\s+(?:at|on|of|from)\\s+)$`` would, by a backward scan rather than a regex, so a long
+    run of spaces costs linear time (an end-anchored search is quadratic on it).
+    """
+    j = len(gap)
+    while j > 0 and gap[j - 1].isspace():
+        j -= 1
+    if j > 0 and gap[j - 1] == ",":
+        k = j - 1
+        while k > 0 and gap[k - 1].isspace():
+            k -= 1
+        return len(gap) - k
+    if j == len(gap):  # a connecting word needs a space after it
+        return 0
+    w = j
+    while w > 0 and gap[w - 1].isascii() and gap[w - 1].isalpha():
+        w -= 1
+    if gap[w:j] not in _CONNECTOR_WORDS or w == 0 or not gap[w - 1].isspace():
+        return 0
+    while w > 0 and gap[w - 1].isspace():
+        w -= 1
+    return len(gap) - w
+
+
 def _addresses(text: str, flags: list[PrivacyFlag]) -> str:
     out: list[str] = []
     last = 0
@@ -416,9 +445,7 @@ def _addresses(text: str, flags: list[PrivacyFlag]) -> str:
         a, b = m.start(), m.end()
         # Take the connecting word or comma with it ("at 412 Elm Street", ", 412 Elm St.,").
         # The comma after it stays: "at her home, 412 Elm Street, surrounded" -> "at her home, surrounded".
-        before = re.search(r"(\s*,\s*|\s+(?:at|on|of|from)\s+)$", text[last:a])
-        if before:
-            a -= len(before.group(1))
+        a -= _connector_len(text[last:a])
         out.append(text[last:a])
         last = b
     out.append(text[last:])
@@ -682,7 +709,7 @@ def redact(text: str, deceased_name: str) -> RedactResult:
     out = _grand_lists(text, flags)
     out = _addresses(out, flags)
     out = re.sub(r"[ \t]{2,}", " ", out)
-    out = re.sub(r"[ \t]+([,.;])", r"\1", out)
+    out = re.sub(r"[ \t]([,.;])", r"\1", out)  # runs are single spaces after the line above
     out, shortened = _Namer(deceased).apply(out, flags)
     _unsure_survivors(out, shortened, deceased, flags)
     _sensitive_flags(out, shortened, flags)

@@ -45,6 +45,10 @@ When a person asks how to use a public service (report a pothole through 311, re
 with their place and the service. It returns the official portal, steps, documents and fees in the official page's
 words, with the page and the date it was checked, or says plainly that we have no checked source.
 
+When a person asks how long an emergency room or urgent care wait is, or where to book a doctor's visit, call
+get_service with emergency_room, urgent_care or doctor. Always give its emergency_notice first (call 911; don't wait on
+a website), then the facilities' own links with the date each was checked. Never guess a wait time.
+
 AI summaries and transcripts can contain errors: the government's official record is authoritative. Cite meetings by
 title and date with their page_url, and documents by URL and page."""
 
@@ -245,7 +249,11 @@ def build_server(api: NavigatorAPI | None = None) -> MCPServer:
         place: Annotated[str, Field(description="jurisdiction_id, Census GEOID or Open Publica id of the city or county")],
         service: Annotated[str, Field(description="One of: " + ", ".join(help_tools.SERVICES))],
     ) -> dict[str, Any]:
-        """The official portal, steps, documents and fees for a public service (311, boat registration) here."""
+        """The official portal, steps, documents and fees for a public service (311, boat registration) here.
+
+        For emergency_room, urgent_care or doctor it returns the 911 notice and each facility's own links to check a
+        wait or book a visit (posted wait, online check-in, find care, phone), each with the date it was last checked.
+        """
         return help_tools.get_service(ctx, place, service)
 
     @tool
