@@ -4,54 +4,32 @@ branch: feat/4101-ga-key-events-sync
 title: "feat(hosting): add the site's key events to Google Analytics automatically"
 author: jcbowyer
 reviewed_at: 2026-12-16
-reviewer: github-actions
-head_sha: a043fe833c74a9683348d004580be7a9e25bd0a4
-verdict: approve
+reviewer: the authoring session (no independent reviewer)
+verdict: approve-with-nits
 ---
 
-# PR Review: feat(hosting): add the site's key events to Google Analytics automatically
+# PR Review: add the site's key events to Google Analytics automatically
 
 ## Summary
-
-Automated review (#648) for PR #4102 on `feat/4101-ga-key-events-sync`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
-
-## Scope of Change
-
-- `.env.example`
-- `packages/hosting/scripts/huggingface/deploy-huggingface.sh`
-- `packages/hosting/src/hosting/analytics/__init__.py`
-- `packages/hosting/src/hosting/analytics/key_events.py`
-- `packages/hosting/tests/test_ga_key_events_4101.py`
-- `web_docs/docs/development/analytics-events.md`
-
-## CI Status
-
-See the PR checks on `a043fe833c74`.
+A command that compares the site's `ConversionEvent` list with Google Analytics and creates what is missing. The deploy
+script runs it after a push, once it is set up.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+- **Secrets:** clean. No key file; the token is short-lived, comes from `gcloud`, and is never logged.
+- **Fabricated data / personal data:** none.
+- **Destructive changes:** none. The code only reads and creates; it has no delete or update call.
 
 ## Findings
-
 ### 🔴 Blocking (Critical)
-
 None.
 
-### 🟡 Should fix (Important)
+### 🟡 Should fix
+None open.
 
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
+### 🔵 Nits (left)
+- Not yet run against Google Analytics, because the service account doesn't exist. The first run should be the compare-only
+  one.
+- If a create call fails partway, the ones already made stay. The next run adds the rest.
 
 ## Verdict
-
-**approve**
+Approve with nits.
