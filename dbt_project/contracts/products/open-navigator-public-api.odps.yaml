@@ -395,6 +395,11 @@ outputPorts:
   contractId: open-navigator-public-care_location
   type: table
   description: 'One row per place to get care with coordinates: HRSA health center sites (kind health_center) and HIFLD hospitals (kind hospital), each placed in its county where a Census county boundary contains it.'
+- name: fatal_crash
+  version: 1.0.0
+  contractId: open-navigator-public-fatal_crash
+  type: table
+  description: 'One row per deadly road crash with a location, from NHTSA''s Fatality Analysis Reporting System (FARS): where it was, the month and year, and how many people died.'
 - name: hospital_ed_time
   version: 1.0.0
   contractId: open-navigator-public-hospital_ed_time

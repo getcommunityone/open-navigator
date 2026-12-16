@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
 import { summaryStats } from '../../utils/storySummary'
-import { HEALTH_SLUG, JOBS_SLUG, SHELTERS_SLUG } from './mapLayer'
+import { HEALTH_SLUG, JOBS_SLUG, SHELTERS_SLUG, TRAFFIC_SLUG } from './mapLayer'
 import { useQuery } from '@tanstack/react-query'
 import type { StoryData, StoryScope, StoryScreen, ScreenText, StoryStatus } from '../../utils/dataStory'
 import { chartScopeLabel, contextSourceFor, positionsLoaded, statsScopeNote, storyScopeLabel, storyStats } from '../../utils/dataStory'
@@ -222,6 +222,7 @@ export default function StoryScreenView(p: Props) {
       shelterLayer={p.topicSlug === SHELTERS_SLUG}
       jobLayer={p.topicSlug === JOBS_SLUG}
       healthLayer={p.topicSlug === HEALTH_SLUG}
+      crashLayer={p.topicSlug === TRAFFIC_SLUG}
       byState={nationalCounts.data?.states ?? national.data?.states}
       quotes={quotes}
       highlight={scope.stateCode ?? null}
