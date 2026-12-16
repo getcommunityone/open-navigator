@@ -69,3 +69,55 @@ export async function recheckLookupBatch(n: number): Promise<void> {
 export async function reviewLookupAnswer(answerId: number, verdict: 'official' | 'not_official'): Promise<void> {
   await api.post(`${BASE}/answers/${answerId}/review`, { verdict })
 }
+
+// #2767: the "Save a page" queue — directory pages our crawler can't read, saved one at a time by a person.
+export interface SavePageTask {
+  task_id: number
+  url: string
+  state_code: string | null
+  kind: 'state_directory' | 'league' | string
+  reason: string | null
+  status: 'todo' | 'done' | 'skipped' | string
+  look_for: string
+  saved_path: string | null
+  links_found: number | null
+  submitted_at: string | null
+}
+
+export interface SavePageProgress {
+  done: number
+  skipped: number
+  todo: number
+  total: number
+}
+
+export interface SavePageView {
+  task: SavePageTask | null
+  progress: SavePageProgress
+}
+
+const SAVE = `${BASE}/save-page`
+
+export async function fetchNextSavePage(after = 0): Promise<SavePageView> {
+  return withSpan('admin.save-page.next', async () => (await api.get<SavePageView>(`${SAVE}/next`, { params: { after } })).data)
+}
+
+export async function fetchSavePageTask(taskId: number): Promise<SavePageView> {
+  return withSpan('admin.save-page.task', async () => (await api.get<SavePageView>(`${SAVE}/tasks/${taskId}`)).data)
+}
+
+export async function fetchPreviousSavePage(taskId: number): Promise<SavePageView> {
+  return withSpan('admin.save-page.previous', async () => (await api.get<SavePageView>(`${SAVE}/tasks/${taskId}/previous`)).data)
+}
+
+export async function submitSavePage(taskId: number, html: string): Promise<SavePageView> {
+  return withSpan('admin.save-page.submit', async () => (await api.post<SavePageView>(`${SAVE}/tasks/${taskId}/submit`, { html })).data)
+}
+
+export async function skipSavePage(taskId: number): Promise<SavePageView> {
+  return withSpan('admin.save-page.skip', async () => (await api.post<SavePageView>(`${SAVE}/tasks/${taskId}/skip`)).data)
+}
+
+export async function reopenSavePage(taskId: number): Promise<SavePageView> {
+  return withSpan('admin.save-page.reopen', async () => (await api.post<SavePageView>(`${SAVE}/tasks/${taskId}/reopen`)).data)
+}
