@@ -4,17 +4,16 @@ branch: fix/4137-search-last
 title: "fix(home): search goes to the bottom, so the page scrolls in the header's order"
 author: jcbowyer
 reviewed_at: 2026-12-16
-reviewer: github-actions
+reviewer: claude-code
 head_sha: e6225818b0491ff7707cae84aeae246a97d5ce3d
-verdict: approve
+verdict: approve-with-nits
 ---
 
 # PR Review: fix(home): search goes to the bottom, so the page scrolls in the header's order
 
 ## Summary
 
-Automated review (#648) for PR #4142 on `fix/4137-search-last`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+The search section moves whole to the end of the home page, so scrolling follows the header's order. Read in full by the author agent and opened in a browser at 1280 px and at phone width: Data stories, Your town, How it works, Impact, then Search, and `/#search` still scrolls to it. No API or data change.
 
 ## Scope of Change
 
@@ -33,7 +32,7 @@ See the PR checks on `e6225818b049`.
 
 ## Strengths
 
-- Automated scans found no secret/credential patterns in added lines.
+- A source test fixes the section order, and the guide page changes in the same pull request.
 
 ## Findings
 
@@ -43,12 +42,12 @@ None.
 
 ### 🟡 Should fix (Important)
 
-None from automated heuristics.
+None.
 
 ### 🔵 Nit (Minor)
 
-None from automated heuristics.
+- The diff looks large because a whole section moved. Only its bottom padding changed (6px to 64px).
 
 ## Verdict
 
-**approve**
+**approve-with-nits**
