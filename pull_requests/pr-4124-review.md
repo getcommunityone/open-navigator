@@ -5,7 +5,7 @@ title: "fix(web_app): keep the Get help here test from loading leaflet"
 author: jcbowyer
 reviewed_at: 2026-12-16
 reviewer: github-actions
-head_sha: 3120da215d91633d32b24e8314dfc42751e86bcc
+head_sha: a28d7089abfc261c005ea8352f312d3643532948
 verdict: approve
 ---
 
@@ -18,11 +18,12 @@ Automated review (#648) for PR #4124 on `fix/4118-gethelphere-window`. Heuristic
 
 ## Scope of Change
 
+- `pull_requests/pr-4124-review.md`
 - `web_app/src/components/place/GetHelpHere.test.tsx`
 
 ## CI Status
 
-See the PR checks on `3120da215d91`.
+See the PR checks on `a28d7089abfc`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
