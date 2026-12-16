@@ -46,6 +46,10 @@ None.
   checked by eye all had the same name in both slices.
 - All 1,311 sides name their turn's own speaker, so no count mixes the two kinds of label.
 
+- `assert_topic_place_reading_no_double_count_openpublica` still counted by slice label, so it failed on the first
+  rebuild for Jasper, Indiana (5 against, 6 expected): one resident spoke in two slices. The check now counts the same
+  way as the model.
+
 ### 🔵 Nits / suggestions (Minor)
 - The reason marts still count by slice label (listed as remaining on the issue).
 
