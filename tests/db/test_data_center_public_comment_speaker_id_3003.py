@@ -18,6 +18,8 @@ from api.routes.data_centers import MENTION_SPEAKER_SQL
 REPO_ROOT = Path(__file__).resolve().parents[2]
 MODEL_SQL = REPO_ROOT / "dbt_project/models/marts/data_center_public_comment.sql"
 MACRO_SQL = REPO_ROOT / "dbt_project/macros/speaker_display_name.sql"
+SIDE_SQL = REPO_ROOT / "dbt_project/macros/data_center_side_on_centers.sql"
+TERMS_SQL = REPO_ROOT / "dbt_project/macros/data_center_terms.sql"
 
 SLUG = re.compile(r"^[a-z]+_[a-z]+")
 # Columns holding fixed codes from accepted_values (data_center_item, transcript_match): snake_case, never a name.
@@ -35,9 +37,10 @@ def _render() -> str:
         "int_data_center__public_comment_moment": "tmp_dc_moment",
     }
     env = jinja2.Environment()
-    return env.from_string(MACRO_SQL.read_text(encoding="utf-8") + raw).render(
-        ref=lambda name: tables[name]
+    macros = "\n".join(
+        p.read_text(encoding="utf-8") for p in (TERMS_SQL, SIDE_SQL, MACRO_SQL)
     )
+    return env.from_string(macros + raw).render(ref=lambda name: tables[name])
 
 
 def _seed(cur) -> None:

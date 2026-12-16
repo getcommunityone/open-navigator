@@ -290,6 +290,67 @@ Both run on GitHub Actions (free), never on paid compute.
 - **Owner steps added by this build:** none beyond the ones above for the weekly email. Approve the daily schedule
   for `topic-alerts.yml` when the Monday one is approved.
 
+## Texts (#3783, in progress)
+
+Readers will be able to get a text when something they follow is coming up. The owner chose Twilio, starting after the
+January 1, 2027 launch ([Text and email providers](text-and-email-providers-decision.md)). The full contract (tables
+`user_phone` and `text_send`, the `/api/me/phone` routes, the incoming webhook and the
+`python -m core_lib.notify.text_alerts` job) is in #3783. Built so far:
+
+- **Sending module** `packages/core-lib/src/core_lib/sms/` (the contract named `core_lib/text/`, but `core_lib.text`
+  is already the text-helpers module, so the package is `core_lib.sms`; decision 2026-12-15): `send(OutgoingText(to, body)) -> SendResult`, with
+  transports `console` (the default: logs the segment count and length only, sends nothing), `fake` (in memory, for
+  tests) and `twilio` (the Messages API with an API key, through the Messaging Service). `OutgoingText` refuses a
+  number that isn't E.164, an empty body, a body without the word STOP, or a body longer than 3 SMS segments.
+  `SendResult` carries the segment count, so `text_send.segments` can be stored. A failed delivery is a result with
+  the exception's class name only.
+- **Incoming signature check** `core_lib.sms.is_valid_signature(auth_token, url, params, signature)`: Twilio's
+  HMAC-SHA1 over the URL and the sorted POST parameters. It is False when the token or the header is missing, so the
+  incoming route can refuse an unsigned request.
+- **Settings** (in `.env.example`): `TEXT_TRANSPORT`, `TWILIO_ACCOUNT_SID`, `TWILIO_API_KEY_SID`,
+  `TWILIO_API_KEY_SECRET`, `TWILIO_AUTH_TOKEN` (checks incoming signatures only), `TWILIO_MESSAGING_SERVICE_SID`,
+  `TEXT_MONTHLY_LIMIT` (unset means the job sends nothing).
+- **Tests:** `packages/core-lib/tests/test_sms.py`. No test reaches Twilio; logs hold no number or body.
+- **Tables** (migration `122_user_phone_and_text_send.sql`, models `UserPhone` and `TextSend` in `api/models.py`):
+  `user_phone`, one row per reader (PK and FK `user_id`, ON DELETE CASCADE; `phone_e164` UNIQUE and checked as E.164;
+  `consent_at`, `consent_version`, `confirmed_at`), and `text_send`, one row per reader and day (`UNIQUE (user_id,
+  period_key)`, `status` `sent` or `failed`, `segments`), which never holds a number. The confirm code is never
+  stored: `user_phone` keeps its HMAC-SHA256 (`confirm_code_hash`, keyed with the API's signing secret and bound to
+  the reader and the number), when it expires, when it was sent and the wrong tries (`confirm_code_expires_at`,
+  `confirm_code_sent_at`, `confirm_attempts`); confirming clears them. Both tables are runtime-owned (never mirrored
+  to Neon) and `public_reader` can't read them.
+- **Phone routes** (`api/routes/phone.py`, signed in, `Cache-Control: no-store`):
+  - `GET /api/me/phone` answers `{has_phone, confirmed, last_digits}` (the last two digits only).
+  - `PUT /api/me/phone` `{phone, consent_version}` stores the number unconfirmed and texts a 6-digit code (202). US
+    numbers only, typed any common way (`core_lib.sms.normalize_us_phone`); anything else is 422. The same number,
+    already confirmed, is 200 and texts nothing. A new code at most once a minute and 5 times a UTC day per account, whatever the number, so one account can't text many strangers (429 with `Retry-After`; counted in `codes_sent_on`, `codes_sent_count`). A number
+    another account has is 409. A new number must be confirmed again. A failed text is 502 and can be retried at once.
+  - `POST /api/me/phone/confirm` `{code}`: the right code sets `confirmed_at`. A wrong one is 400 with
+    `attempts_left`; after 5 wrong tries or 10 minutes the code is spent (410).
+  - `DELETE /api/me/phone` deletes the row at once (204), the same as STOP.
+  - Tests: `tests/test_phone_routes_3783.py` (fake transport, SQLite with foreign keys on, no number or code in the
+    logs) and `tests/db/test_user_phone_db_3783.py` (the migration on Postgres: keys, CHECKs, the cascade).
+
+Decisions (cloud worker 8, 2026-12-16): US numbers only, since the sender is a US 10DLC number; the code lasts 10
+minutes, allows 5 wrong tries and can be re-sent once a minute, 5 a day per account; a number another account has answers 409 (sign-in is
+required to ask, so this tells a stranger nothing they can use at scale); `GET /api/me/phone` is added so Settings can
+show the state without sending the number back.
+
+- **Incoming replies** (`api/routes/twilio_incoming.py`): `POST /api/webhooks/twilio/incoming`, called by Twilio.
+  - A request without a valid `X-Twilio-Signature` is refused (403) before its fields are used. With no
+    `TWILIO_AUTH_TOKEN` every request is refused. The signed URL is `TWILIO_WEBHOOK_URL` (the address entered in
+    Twilio) or, when unset, the request URL with the proxy's `X-Forwarded-Proto` and `Host`.
+  - STOP and Twilio's other opt-out words (STOPALL, UNSUBSCRIBE, CANCEL, END, QUIT, OPTOUT, REVOKE), or
+    `OptOutType=STOP`, delete the sender's `user_phone` row at once. Twilio sends the confirmation and blocks further
+    texts itself, so the answer is an empty TwiML `<Response/>`. A database error answers 500, so Twilio retries.
+  - HELP or INFO answers who we are, how to stop and where to manage texts. START (UNSTOP, YES) turns nothing back on:
+    the reply says to add the number again in Settings, which sends a new code.
+  - Anything else gets no reply, and the body is not stored. Logs carry the kind of reply only.
+  - Tests: `tests/test_twilio_incoming_3783.py` (signed in the test with Twilio's algorithm, no number or body in the
+    logs).
+
+Not built yet: the daily job with its 9:00 to 20:00 window and monthly limit, and the Settings → Following switch.
+
 ## Tests
 
 - Fake transport: the headers, the footer, the postal address, and refusal to send without them.

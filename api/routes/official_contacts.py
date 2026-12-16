@@ -11,6 +11,10 @@ publishes is served, and the site never contacts anyone itself. State legislator
 depends on your address, which we don't ask for. A relation that is not published yet answers 200 with
 ``available: false``.
 
+    ``office_contact`` is the place's general office (city hall) phone and email from ``public.jurisdiction_contact``
+    (#2481), so the list can say "Call city hall" when no official has a direct line. It is ``null`` when the place has
+    no row there, or while that relation isn't published.
+
 ``GET /api/officials/county-contacts?state=&county=&limit=``
     The same, for a county's elected officers (``office = 'county'``: commissioners, judge, sheriff, clerk and so on),
     from CivicPatch / CivicMirror Civic-Data (CC0; #2480). The county is matched by name, with or without the word
@@ -56,11 +60,22 @@ class OfficialContact(BaseModel):
     state_code: str
 
 
+class OfficeContact(BaseModel):
+    """The place's general office (city hall), from ``public.jurisdiction_contact`` (#2481)."""
+
+    phone: str | None = None
+    email: str | None = None
+    #: Where the phone and email were copied from (a state municipal league page, the city's own site).
+    source_url: str | None = None
+
+
 class OfficialContacts(BaseModel):
     state_code: str
     city: str
     available: bool = True
     officials: list[OfficialContact] = []
+    #: City hall's phone and email; null when we hold none for the place.
+    office_contact: OfficeContact | None = None
 
 
 # The place name is the jurisdiction without its " Government" suffix ("Tuscaloosa Government" -> "tuscaloosa"),
@@ -78,6 +93,34 @@ _SQL = """
              district NULLS LAST, full_name
     LIMIT $3
 """
+
+
+# City hall for the same place (#2481): the city or town whose name is the city as given, or "<city> city|town|village"
+# (the Census form). A city and a town of one name in one state can't be told apart, so two matches answer none.
+_OFFICE_SQL = """
+    SELECT jc.phone, jc.email, jc.source_url
+    FROM jurisdiction_contact jc
+    JOIN jurisdictions j ON j.jurisdiction_id = jc.jurisdiction_id
+    WHERE j.state_code = $1
+      AND j.jurisdiction_type IN ('city', 'town', 'municipality')
+      AND lower(j.name) IN (lower($2), lower($2) || ' city', lower($2) || ' town', lower($2) || ' village')
+      AND (nullif(trim(jc.phone), '') IS NOT NULL OR nullif(trim(jc.email), '') IS NOT NULL)
+    LIMIT 2
+"""
+
+
+async def office_contact(conn: Any, state_code: str, city: str) -> OfficeContact | None:
+    """City hall's phone and email, or ``None`` (no row, an ambiguous name, or the relation not published yet)."""
+    try:
+        rows = list(await conn.fetch(_OFFICE_SQL, state_code, city))
+    except (asyncpg.exceptions.UndefinedTableError, asyncpg.exceptions.UndefinedColumnError):
+        logger.info("jurisdiction_contact is not published yet")
+        return None
+    if len(rows) != 1:
+        return None
+    r = rows[0]
+    contact = OfficeContact(phone=_clean(r["phone"]), email=_clean(r["email"]), source_url=_clean(r["source_url"]))
+    return contact if contact.phone or contact.email else None
 
 
 class CountyOfficialContacts(BaseModel):
@@ -162,13 +205,21 @@ async def official_contacts(
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
-                rows = list(await conn.fetch(_SQL, state_code, city_name, limit))
+                office = await office_contact(conn, state_code, city_name)
+                try:
+                    rows = list(await conn.fetch(_SQL, state_code, city_name, limit))
+                except asyncpg.exceptions.UndefinedTableError:
+                    logger.warning("contact_official is not published yet")
+                    return OfficialContacts(
+                        state_code=state_code, city=city_name, available=False, office_contact=office
+                    )
         except asyncpg.exceptions.UndefinedTableError:
             logger.warning("contact_official is not published yet")
             return OfficialContacts(state_code=state_code, city=city_name, available=False)
         officials = shape(rows)
         span.set_attribute("officials.count", len(officials))
-        return OfficialContacts(state_code=state_code, city=city_name, officials=officials)
+        span.set_attribute("officials.office_contact", office is not None)
+        return OfficialContacts(state_code=state_code, city=city_name, officials=officials, office_contact=office)
 
 
 @router.get("/county-contacts", response_model=CountyOfficialContacts)

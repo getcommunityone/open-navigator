@@ -12,7 +12,7 @@ description: Where the Discover, Videos, Transcripts, Speaker-labelled transcrip
 
 | Row | Counts | Last activity |
 |---|---|---|
-| **1 · Discover** | Places with a YouTube channel out of all scraped places. The rest show as "no channel yet" in grey: that's not a failure. A line shows the Open Publica places, whose meetings need no channel. They aren't added to the headline. | A channel found, or a Discover run trying a place |
+| **1 · Discover** | Governments with a YouTube channel out of all governments of each type: **Counties**, **Cities**, **Towns and townships**, and **School districts** ([#3072](https://github.com/getcommunityone/open-navigator/issues/3072)). Each denominator counts rows in `public.jurisdictions` where `is_government` is true, or the place has a `website_url` or a known channel — leaving out Census-designated places and statistical townships with no government. The rest show as "no channel yet" in grey: that's not a failure. A line shows the Open Publica places, whose meetings need no channel. They aren't added to the headline. | A channel found, or a Discover run trying a place |
 | **2 · Videos** | Every meeting video held in the Filter, each once, with a line per platform: YouTube, Granicus, CivicClerk / CivicPlus, Cablecast, Swagit, Facebook, Vimeo, a city's own site, and Open Publica meetings whose source isn't given ([#3475](https://github.com/getcommunityone/open-navigator/issues/3475)). See [Videos by platform](#videos-by-platform). | A catalog or caption stamp |
 | **3 · Transcripts** | Every transcript held for meetings in the Filter, with a line per source: YouTube captions we fetched, LocalView, Open Publica. An Open Publica meeting that also has a YouTube transcript counts once. The total adds attempted YouTube videos that still have no transcript. | The newest transcript of any source |
 | **4 · Speaker-labelled transcripts (Gemini)** | Transcripts that the Gemini audio pass split into speaker turns (who spoke, and in what role), each meeting once, out of the Transcripts row's total ([#3493](https://github.com/getcommunityone/open-navigator/issues/3493)). See [Speaker-labelled transcripts](#speaker-labelled-transcripts). The row has no Run button: the audio pass is a paid run that starts only on the owner's yes. | The newest turn loaded |
@@ -79,6 +79,14 @@ it (#683). A state Filter, such as Priority states, uses the resolved state.
 Two of the new counts read whole tables: the readings take about 5 s and the transcripts about 2 s on the local
 warehouse. The page polls every few seconds while a run is live, so each count is held for two minutes
 (`_cached_counts`). Videos, failures and the YouTube stamps stay uncached.
+
+## The pace on the row
+
+While a stage runs, its row shows the run's pace and estimated finish next to the count, for example
+`1.7k / 35.2k places · 5% · 49/hr · done in ~28.5d` ([#3689](https://github.com/getcommunityone/open-navigator/issues/3689)).
+A slow run (Discover took 35 hours for 1,713 places) is visible without expanding the row. The pace is the same live
+seconds-per-file the expanded row uses, so it turns amber and slows every tick once the stage is stalled. A stage with no
+pace yet shows none. Code: `stagePaceLabel` in `web_app/src/lib/batchStagePace.ts`, tested in `batchStagePace.test.ts`.
 
 ## Times and zones
 

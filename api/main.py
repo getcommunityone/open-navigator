@@ -225,6 +225,11 @@ rate_limit_config = RateLimitConfig.from_env(
         "/api/document/proxy": "30/minute burst 15",
         "/api/chat/meetings": "20/minute burst 5",
         "/api/contact/submit": "10/minute burst 3",
+        # #2297: identity-free action counts; a page sends a handful per visit.
+        "/api/conversion-events": "30/minute burst 10",
+        # #3242: the free public obituary API and its RSS feed, open to any site.
+        "/api/v1/public/obituaries": "100/minute burst 100",
+        "/obituaries/feed.xml": "100/minute burst 100",
     },
     exempt=("/health", "/api/health", "/api/ready", "/api/spa-shell", "/static/", "/data/"),
 )
@@ -238,6 +243,12 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+# #3242: the free public API answers any site's browser (Access-Control-Allow-Origin: *, no credentials). Added after
+# CORSMiddleware so it runs outside it; every other path keeps the allowlist above.
+from api.public_cors import PublicCORSMiddleware
+from api.routes.public_obituaries import PUBLIC_PREFIXES
+
+app.add_middleware(PublicCORSMiddleware, prefixes=PUBLIC_PREFIXES)
 
 # Compress responses (notably the large /data JSON marts — county_metrics is
 # ~2.6MB, jurisdiction_mapping_quality ~6.6MB; both compress ~5-10x).
@@ -445,6 +456,7 @@ from api.routes import social as social_routes
 from api.routes import follows as follows_routes
 from api.routes import unsubscribe as unsubscribe_routes
 from api.routes import email_prefs as email_prefs_routes
+from api.routes import phone as phone_routes
 from api.routes import favorite_places as favorite_places_routes
 from api.routes import search as search_routes
 from api.routes import people as people_routes
@@ -454,6 +466,7 @@ from api.routes import documents as documents_routes
 from api.routes import jurisdiction_documents as jurisdiction_documents_routes
 from api.routes import jurisdiction_meeting_documents as jurisdiction_meeting_documents_routes
 from api.routes import governing_bodies as governing_bodies_routes
+from api.routes import community_sites as community_sites_routes
 from api.routes import event_bills as event_bills_routes
 from api.routes import meetings as meetings_routes
 from api.routes import meeting_comparison as meeting_comparison_routes
@@ -500,6 +513,8 @@ from api.routes import topic_local_groups as topic_local_groups_routes
 from api.routes import topic_organizations as topic_organizations_routes
 from api.routes import topic_outcomes as topic_outcomes_routes
 from api.routes import meeting_bill_links as meeting_bill_links_routes
+from api.routes import meeting_calendar as meeting_calendar_routes
+from api.routes import conversion_events as conversion_events_routes  # #2297 step 3
 from api.routes import topic_caption_facts as topic_caption_facts_routes
 from api.routes import organizations as organizations_routes
 from api.routes import money_and_talk as money_and_talk_routes
@@ -526,14 +541,23 @@ app.include_router(follows_routes.router, prefix="/api")
 app.include_router(unsubscribe_routes.router, prefix="/api")
 # #3578: the signed-in reader's email settings (alert frequency, stop all); never cached (no-store, not on the allowlist).
 app.include_router(email_prefs_routes.router, prefix="/api")
+app.include_router(phone_routes.router, prefix="/api")
+from api.routes import twilio_incoming as twilio_incoming_routes
+
+app.include_router(twilio_incoming_routes.router, prefix="/api")
 app.include_router(favorite_places_routes.router, prefix="/api")  # #2895
 app.include_router(search_routes.router, prefix="/api")
 app.include_router(people_routes.router, prefix="/api")
 app.include_router(decisions_routes.router, prefix="/api")
+# Public comment per decision by stance, for diverging bars (#854)
+from api.routes import decision_stance as decision_stance_routes
+
+app.include_router(decision_stance_routes.router, prefix="/api")
 app.include_router(policy_questions_routes.router, prefix="/api")
 app.include_router(jurisdiction_documents_routes.router, prefix="/api")
 app.include_router(jurisdiction_meeting_documents_routes.router, prefix="/api")
 app.include_router(governing_bodies_routes.router, prefix="/api")
+app.include_router(community_sites_routes.router, prefix="/api")  # #2754
 app.include_router(documents_routes.router, prefix="/api")
 app.include_router(event_bills_routes.router, prefix="/api")
 app.include_router(meetings_routes.router, prefix="/api")
@@ -596,6 +620,8 @@ app.include_router(topic_organizations_routes.router)
 app.include_router(topic_outcomes_routes.router)
 # Meetings <-> the state bills they name (#1072); prefix /api baked in.
 app.include_router(meeting_bill_links_routes.router)
+app.include_router(meeting_calendar_routes.router)
+app.include_router(conversion_events_routes.router)
 # Prefix ("/api/topics") baked into the router (#1125): the facts behind a topic caption.
 app.include_router(topic_caption_facts_routes.router)
 # Prefix ("/api/organizations") baked into the router (#1015): the organization page.
@@ -606,6 +632,10 @@ app.include_router(money_and_talk_routes.router)
 app.include_router(grandkid_outlook_routes.router)
 # Prefix ("/api/local-finance") baked into the router — include with NO extra prefix.
 app.include_router(local_finance_routes.router)
+# State income-tax estimate for the money modal's bill (#353); prefix "/api/local-finance" baked in.
+from api.routes import state_income_tax as state_income_tax_routes
+
+app.include_router(state_income_tax_routes.router)
 app.include_router(benchmark_routes.router)
 # Prefix ("/api/browse") baked into the router — include with NO extra prefix.
 app.include_router(browse_routes.router)
@@ -640,14 +670,42 @@ app.include_router(alpr_camera_points_routes.router, prefix="/api")
 from api.routes import health_center_points as health_center_points_routes
 
 app.include_router(health_center_points_routes.router, prefix="/api")
+# Free medicine from patient assistance programs (#2945): the Access to health care story.
+from api.routes import free_medicine as free_medicine_routes
+
+app.include_router(free_medicine_routes.router, prefix="/api")
+# Which body governs an address: city, town or county (#244)
+from api.routes import governing_body as governing_body_routes
+
+app.include_router(governing_body_routes.router, prefix="/api")
 # Help near a place: shelters, food, health centers (#2289, for the help agent #2294)
 from api.routes import homeless_resources as homeless_resources_routes
 
 app.include_router(homeless_resources_routes.router, prefix="/api")
+# The county a city is in (#1181): Search's "Include all of <County>".
+from api.routes import county_of_city as county_of_city_routes
+
+app.include_router(county_of_city_routes.router, prefix="/api")
+# Health centers near a ZIP (#2375).
+from api.routes import health_centers_nearby as health_centers_nearby_routes
+
+app.include_router(health_centers_nearby_routes.router, prefix="/api")
 # American Job Centers on the Jobs and workforce map (#2709)
 from api.routes import job_resources as job_resources_routes
 
 app.include_router(job_resources_routes.router, prefix="/api")
+# SBA business help offices (SBDC, SCORE, Women's Business Centers) on the Jobs and workforce map (#2837)
+from api.routes import business_help as business_help_routes
+
+app.include_router(business_help_routes.router, prefix="/api")
+# Job help near a place, from the American Job Centers (#2356, for find_help need=jobs)
+from api.routes import jobs_near as jobs_near_routes
+
+app.include_router(jobs_near_routes.router, prefix="/api")
+# Where a state takes unemployment claims, on the jobs map (#3129)
+from api.routes import jobs_unemployment as jobs_unemployment_routes
+
+app.include_router(jobs_unemployment_routes.router, prefix="/api")
 # Open workforce grants for nonprofits on the Jobs and workforce story (#2835)
 from api.routes import funding_grants as funding_grants_routes
 
@@ -667,6 +725,14 @@ from api.routes import application_links as application_links_routes
 
 app.include_router(application_links_routes.public_router, prefix="/api")
 app.include_router(application_links_routes.admin_router, prefix="/api")
+# Obituary partners (#3239): an admin creates a partner and gets its API key once.
+from api.routes import obituary_partners as obituary_partners_routes
+
+app.include_router(obituary_partners_routes.admin_router, prefix="/api")
+from api.routes import public_obituaries as public_obituaries_routes
+
+app.include_router(public_obituaries_routes.router, prefix="/api")
+app.include_router(public_obituaries_routes.feed_router)
 # Jev meeting-kind review / override (#668).
 from api.routes import meeting_kind_reviews as meeting_kind_reviews_routes
 
@@ -701,6 +767,10 @@ app.include_router(data_requests_routes.router, prefix="/api")
 from api.routes import person_claims as person_claims_routes
 
 app.include_router(person_claims_routes.router, prefix="/api")
+# ZIP -> places from boundary overlap, asking only when it splits (#2927). Router prefix is "/lookup".
+from api.routes import zip_lookup as zip_lookup_routes
+
+app.include_router(zip_lookup_routes.router, prefix="/api")
 
 # Custom Swagger UI with logo.
 # Served at /api/docs (not /docs) so the /docs/ path is free for the Docusaurus

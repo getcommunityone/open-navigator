@@ -31,7 +31,13 @@ export function useStoryData(stateCode: string | undefined, city: string | null,
       const i = keys.indexOf(k)
       if (i >= 0) void queries[i]!.refetch()
     }
-    return { data, status, refetch }
+    /** Retries every dataset whose request failed, at once (#1694: one "Try again" for the story's one notice). */
+    const retryFailed = () => {
+      queries.forEach((q) => {
+        if (q.isError) void q.refetch()
+      })
+    }
+    return { data, status, refetch, retryFailed }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sig, keys])
 }

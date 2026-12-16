@@ -149,8 +149,8 @@ def test_public_lean_is_counted_by_the_caption_facts_definition(monkeypatch) -> 
     for dc in (False, True):
         sql = to.public_counts_sql(dc)
         assert tcf.PUBLIC_STANCE_SQL in sql
-        # caption-facts counts every meeting read, keyword false hits included; no private filter or P threshold here.
-        assert "excluded_no_item" not in sql and "dc_outcome" not in sql
+        # #1717: both leave keyword false hits out through the one shared fragment; no private filter or P threshold.
+        assert tcf.LEAN_COUNTED_SQL in sql and "dc_outcome" not in sql
         assert "public_lean_p" in tcf.PUBLIC_STANCE_SQL
     # The same fixture rows, as the shared SQL labels them, give both endpoints' counts.
     rows = [{"stance": "against", "n": 283}, {"stance": "for", "n": 14}, {"stance": "split", "n": 44},
@@ -444,3 +444,50 @@ def test_upcoming_coverage_counts_every_curated_topic_2672() -> None:
     sql = to._COVER_UPCOMING_SQL
     assert "EXISTS (SELECT 1 FROM topic_upcoming)" in sql
     assert "FROM civicsearch_topic t" in sql and "t.source = 'curated'" in sql
+
+
+class _SlowConn(_Conn):
+    """A _Conn whose every query waits on a shared barrier-like clock, counting how many run at once."""
+
+    def __init__(self, *a: Any, **k: Any):
+        super().__init__(*a, **k)
+        self.active = 0
+        self.peak = 0
+
+    async def fetch(self, sql: str, *args: Any):
+        self.active += 1
+        self.peak = max(self.peak, self.active)
+        try:
+            await asyncio.sleep(0.01)
+            return await super().fetch(sql, *args)
+        finally:
+            self.active -= 1
+
+
+def test_outcomes_steps_run_concurrently_within_the_cap(monkeypatch) -> None:
+    """#3408: the steps' independent queries overlap (no longer one after another), never more than the cap at once."""
+    conn = _SlowConn({"meetings": [{"n": 3}], "links": [{"meetings": 1, "bills": 1}]})
+    r = _get(monkeypatch, conn, "/api/topics/water-fluoridation/outcomes", {"state": "GA"})
+    assert r.status_code == 200
+    assert r.json()["steps"]["meetings"]["count"] == 3
+    assert r.json()["steps"]["linked_bills"]["count"] == 1
+    assert 1 < conn.peak <= to.OUTCOMES_CONCURRENCY
+    # Every live query still ran: the counts, the examples and the three coverage checks.
+    assert sum(1 for s, _ in conn.calls if s is to._COVER_BILLS_SQL) == 1
+    assert sum(1 for s, _ in conn.calls if s is to._PENDING_SQL) == 1
+
+
+def test_outcomes_mart_path_fetches_examples_concurrently(monkeypatch) -> None:
+    """#3408: on the mart path the example queries overlap too, and an empty step asks for no examples."""
+    rows = [
+        {"state_code": None, "step": "meetings", "label": "total", "n": 5},
+        {"state_code": None, "step": "links", "label": "meetings", "n": 2},
+        {"state_code": None, "step": "links", "label": "bills", "n": 1},
+        {"state_code": None, "step": "upcoming", "label": "upcoming", "n": 1},
+    ]
+    conn = _SlowConn({"outcome_counts": rows})
+    r = _get(monkeypatch, conn, "/api/topics/water-fluoridation/outcomes")
+    assert r.status_code == 200
+    assert r.json()["steps"]["meetings"]["count"] == 5
+    assert conn.peak > 1
+    assert not any(s is to._BILLS_EX_SQL for s, _ in conn.calls)

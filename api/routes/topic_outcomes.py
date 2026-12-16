@@ -28,6 +28,7 @@ What happened next on a curated topic (#1314): the chain from the meetings where
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 
 import asyncpg
@@ -39,7 +40,7 @@ from pydantic import BaseModel, Field
 
 from api.privacy_redaction import TEXT_FIELDS, redact_response
 from api.routes.search_postgres import get_db_pool
-from api.routes.topic_caption_facts import PUBLIC_STANCE_SQL
+from api.routes.topic_caption_facts import LEAN_COUNTED_SQL, PUBLIC_STANCE_SQL
 from api.routes.topic_policy import _iso, _state_code, _state_name, _topic_key
 from api.routes.topic_upcoming import _PENDING_SQL
 from api.student_events import not_student_event
@@ -214,19 +215,19 @@ _READING_DC = """
 """
 
 
-# The public's reading, one row per meeting, on caption-facts' definition (#1705): every meeting the AI read (keyword
-# false hits included, as its lean_meetings), the stance from the shared PUBLIC_STANCE_SQL. Place is matched like
+# The public's reading, one row per meeting, on caption-facts' definition (#1705): every meeting the AI read, less the
+# keyword false hits (LEAN_COUNTED_SQL, #1717), the stance from the shared PUBLIC_STANCE_SQL. Place is matched like
 # caption-facts across every step (#1719), so $3 is normalize_place_name(city).
 _PUBLIC_PLACE = _place_filter("l")
 _PUBLIC_READING_GENERIC = f"""
     SELECT l.video_id, l.state_code, l.jurisdiction_name, l.meeting_date, {PUBLIC_STANCE_SQL} AS stance
     FROM topic_meeting_lean l JOIN civicsearch_topic t ON t.topic_id = l.topic_id
-    WHERE (t.query_id = $1::text OR t.topic_id::text = $1::text) AND {_PUBLIC_PLACE}
+    WHERE (t.query_id = $1::text OR t.topic_id::text = $1::text) AND {_PUBLIC_PLACE} AND {LEAN_COUNTED_SQL}
 """
 _PUBLIC_READING_DC = f"""
     SELECT l.video_id, l.state_code, l.jurisdiction_name, l.meeting_date, {PUBLIC_STANCE_SQL} AS stance
     FROM data_center_meeting_lean l
-    WHERE $1::text IS NOT NULL AND {_PUBLIC_PLACE}
+    WHERE $1::text IS NOT NULL AND {_PUBLIC_PLACE} AND {LEAN_COUNTED_SQL}
 """
 
 
@@ -386,12 +387,6 @@ _COVER_UPCOMING_SQL = """
 """
 
 
-async def _covered(conn: Any, sql: str, key: str) -> bool:
-    """True when the mart has rows for the topic; False when it has none or the relation is not published."""
-    rows = await _try(conn, sql, key)
-    return bool(rows and rows[0]["covered"])
-
-
 async def _try(conn: Any, sql: str, *args: Any) -> list[Any] | None:
     """Rows, or None when the relation is not published (that step is then unavailable)."""
     try:
@@ -451,6 +446,8 @@ def _reading_example(e: Any, label: str | None = None) -> Example:
 
 
 OUTCOMES_CACHE_TTL_S = 60.0
+# #3408: connections one /outcomes request may hold at once (the shared pool has 20).
+OUTCOMES_CONCURRENCY = 4
 
 
 @router.get("/{topic}/outcomes", response_model=TopicOutcomes)
@@ -522,76 +519,86 @@ async def _topic_outcomes_uncached(topic: str, state: str | None, city: str | No
         span.set_attribute("topics.city", city_name or "")
         try:
             pool = await get_db_pool()
-            async with pool.acquire() as conn:
-                mart_rows = (
-                    await _try(conn, _OUTCOME_COUNTS_SQL, key, state_code)
-                    if city_norm is None
-                    else None
+            # #3408: the steps' queries are independent, so they run concurrently, each on its own pooled connection
+            # (an asyncpg connection runs one query at a time), at most OUTCOMES_CONCURRENCY at once per request.
+            gate = asyncio.Semaphore(OUTCOMES_CONCURRENCY)
+
+            async def q(sql: str, *a: Any) -> list[Any] | None:
+                async with gate, pool.acquire() as conn:
+                    return await _try(conn, sql, *a)
+
+            async def cov(sql: str) -> bool:
+                rows = await q(sql, key)
+                return bool(rows and rows[0]["covered"])
+
+            async def nothing() -> list[Any]:
+                return []
+
+            mart_rows = await q(_OUTCOME_COUNTS_SQL, key, state_code) if city_norm is None else None
+            if mart_rows is not None:
+                counts = _counts_from_mart(mart_rows, state_code, dc)
+                m_rows = counts["m_rows"]
+                lean_rows = counts["lean_rows"]
+                act_rows = counts["act_rows"]
+                bill_rows = counts["bill_rows"]
+                link_rows = counts["link_rows"]
+                link_methods = counts["link_methods"]
+                up_rows = counts["up_rows"]
+                pend_rows = counts["pend_rows"]
+                lean_covered = counts["lean_covered"]
+                bills_covered = counts["bills_covered"]
+                upcoming_covered = counts["upcoming_covered"]
+                m_ex, lean_ex, act_ex, bill_ex, link_ex, up_ex = await asyncio.gather(
+                    q(_MEETINGS_DC_EX_SQL if dc else _MEETINGS_EX_SQL, *args) if m_rows[0]["n"] > 0 else nothing(),
+                    q(_examples_sql(dc, "stance", tuple(STANCE), public=True), *args)
+                    if any(r["stance"] in STANCE for r in lean_rows)
+                    else nothing(),
+                    q(_examples_sql(dc, "outcome", tuple(ACTION)), *args)
+                    if any(ACTION.get(r["outcome"] or "") for r in act_rows)
+                    else nothing(),
+                    q(_BILLS_EX_SQL, key, state_code) if bill_rows else nothing(),
+                    q(_LINKS_EX_SQL, *args) if link_rows[0]["meetings"] > 0 else nothing(),
+                    q(_UPCOMING_EX_SQL, *args) if up_rows[0]["n"] > 0 else nothing(),
                 )
-                if mart_rows is not None:
-                    counts = _counts_from_mart(mart_rows, state_code, dc)
-                    m_rows = counts["m_rows"]
-                    lean_rows = counts["lean_rows"]
-                    act_rows = counts["act_rows"]
-                    bill_rows = counts["bill_rows"]
-                    link_rows = counts["link_rows"]
-                    link_methods = counts["link_methods"]
-                    up_rows = counts["up_rows"]
-                    pend_rows = counts["pend_rows"]
-                    lean_covered = counts["lean_covered"]
-                    bills_covered = counts["bills_covered"]
-                    upcoming_covered = counts["upcoming_covered"]
-                    m_ex = (
-                        await _try(conn, _MEETINGS_DC_EX_SQL if dc else _MEETINGS_EX_SQL, *args) or []
-                        if m_rows[0]["n"] > 0
-                        else []
-                    )
-                    lean_ex = (
-                        await _try(conn, _examples_sql(dc, "stance", tuple(STANCE), public=True), *args)
-                        if any(r["stance"] in STANCE for r in lean_rows)
-                        else []
-                    )
-                    act_ex = (
-                        await _try(conn, _examples_sql(dc, "outcome", tuple(ACTION)), *args)
-                        if any(ACTION.get(r["outcome"] or "") for r in act_rows)
-                        else []
-                    )
-                    bill_ex = (
-                        await _try(conn, _BILLS_EX_SQL, key, state_code) or []
-                        if bill_rows
-                        else []
-                    )
-                    link_ex = (
-                        await _try(conn, _LINKS_EX_SQL, *args) or []
-                        if link_rows[0]["meetings"] > 0
-                        else []
-                    )
-                    up_ex = (
-                        await _try(conn, _UPCOMING_EX_SQL, *args) or []
-                        if up_rows[0]["n"] > 0
-                        else []
-                    )
-                else:
-                    m_rows = await _try(conn, _MEETINGS_DC_SQL if dc else _MEETINGS_SQL, *args)
-                    if not dc and m_rows is None:
-                        m_rows = await _try(conn, _MEETINGS_TRANSCRIPT_SQL, *args)
-                    m_ex = await _try(conn, _MEETINGS_DC_EX_SQL if dc else _MEETINGS_EX_SQL, *args) or []
-                    lean_rows = await _try(conn, public_counts_sql(dc), *args)
-                    lean_ex = await _try(conn, _examples_sql(dc, "stance", tuple(STANCE), public=True), *args)
-                    act_rows = await _try(conn, _action_counts_sql(dc), *args)
-                    act_ex = await _try(conn, _examples_sql(dc, "outcome", tuple(ACTION)), *args)
-                    bill_rows = await _try(conn, _BILLS_SQL, key, state_code)
-                    bill_ex = await _try(conn, _BILLS_EX_SQL, key, state_code) or []
-                    link_rows = await _try(conn, _LINKS_SQL, *args)
-                    link_methods = await _try(conn, _LINKS_METHOD_SQL, *args) or []
-                    link_ex = await _try(conn, _LINKS_EX_SQL, *args) or []
-                    up_rows = await _try(conn, _UPCOMING_SQL, *args)
-                    up_ex = await _try(conn, _UPCOMING_EX_SQL, *args) or []
-                    pend_rows = await _try(conn, _PENDING_SQL, key, state_code, 1)
+                m_ex, bill_ex, link_ex, up_ex = m_ex or [], bill_ex or [], link_ex or [], up_ex or []
+            else:
+
+                async def meetings() -> list[Any] | None:
+                    rows = await q(_MEETINGS_DC_SQL if dc else _MEETINGS_SQL, *args)
+                    if not dc and rows is None:
+                        rows = await q(_MEETINGS_TRANSCRIPT_SQL, *args)
+                    return rows
+
+                async def lean_cover() -> bool:
                     # Data centers read their own lean mart, so the generic one is not the test for them.
-                    lean_covered = True if dc else await _covered(conn, _COVER_LEAN_SQL, key)
-                    bills_covered = await _covered(conn, _COVER_BILLS_SQL, key)
-                    upcoming_covered = await _covered(conn, _COVER_UPCOMING_SQL, key)
+                    return True if dc else await cov(_COVER_LEAN_SQL)
+
+                (
+                    m_rows, m_ex, lean_rows, lean_ex, act_rows, act_ex, bill_rows, bill_ex,
+                    link_rows, link_methods, link_ex, up_rows, up_ex, pend_rows,
+                    lean_covered, bills_covered, upcoming_covered,
+                ) = await asyncio.gather(
+                    meetings(),
+                    q(_MEETINGS_DC_EX_SQL if dc else _MEETINGS_EX_SQL, *args),
+                    q(public_counts_sql(dc), *args),
+                    q(_examples_sql(dc, "stance", tuple(STANCE), public=True), *args),
+                    q(_action_counts_sql(dc), *args),
+                    q(_examples_sql(dc, "outcome", tuple(ACTION)), *args),
+                    q(_BILLS_SQL, key, state_code),
+                    q(_BILLS_EX_SQL, key, state_code),
+                    q(_LINKS_SQL, *args),
+                    q(_LINKS_METHOD_SQL, *args),
+                    q(_LINKS_EX_SQL, *args),
+                    q(_UPCOMING_SQL, *args),
+                    q(_UPCOMING_EX_SQL, *args),
+                    q(_PENDING_SQL, key, state_code, 1),
+                    lean_cover(),
+                    cov(_COVER_BILLS_SQL),
+                    cov(_COVER_UPCOMING_SQL),
+                )
+                m_ex, bill_ex, link_methods, link_ex, up_ex = (
+                    m_ex or [], bill_ex or [], link_methods or [], link_ex or [], up_ex or []
+                )
         except Exception as exc:
             logger.exception("topic outcomes failed")
             span.record_exception(exc)

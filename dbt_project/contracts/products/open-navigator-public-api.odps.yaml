@@ -25,6 +25,11 @@ outputPorts:
   contractId: open-navigator-public-event_meeting
   type: table
   description: Meeting-level PARENT of the AI-extraction family — one row per analysis (analyzed meeting).
+- name: event_meeting_type
+  version: 1.0.0
+  contractId: open-navigator-public-event_meeting_type
+  type: table
+  description: Narrow public-serving projection of meeting_type for analysed meetings (#841).
 - name: event_documents
   version: 1.0.0
   contractId: open-navigator-public-event_documents
@@ -659,7 +664,7 @@ outputPorts:
   version: 1.0.0
   contractId: open-navigator-public-topic_place_meeting
   type: table
-  description: 'One row per (topic, government): the distinct topic_transcript_link meetings whose recording is attached to that government (event_youtube_with_jurisdiction), when the government is in jurisdictions, in the link''s state, and is a county with a geoid or has coordinates.'
+  description: 'One row per (topic, government): the distinct dated meetings from the same sources as topic_meeting_year (data_center_meeting_mention minus excluded_no_item for data-centers; int_transcript_keyword_topic + event_documents for all other topics; deduplicated via meeting_source_map and excluding student_event_video, #3178) whose recording is attached to that government (event_youtube_with_jurisdiction), when the government is in jurisdictions, in the link''s state, and is a county with a geoid or has coordinates.'
 - name: meeting_video_jurisdiction
   version: 1.0.0
   contractId: open-navigator-public-meeting_video_jurisdiction

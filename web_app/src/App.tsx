@@ -1,6 +1,8 @@
 import { lazy, useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Route, Routes, Navigate, useParams, useLocation, useSearchParams } from 'react-router-dom'
+import { Route, Routes, Navigate, useParams, useLocation } from 'react-router-dom'
+import { useStorySearchParams } from './hooks/useStorySearchParams'
+import { canonicalStoryLocation } from './utils/storyPath'
 import { tracer } from './instrumentation'
 import Layout from './components/Layout'
 import SkipLink from './components/SkipLink'
@@ -68,6 +70,7 @@ import MeetingDetail from './pages/MeetingDetail'
 import OpenPublicaMeeting from './pages/OpenPublicaMeeting'
 import MeetingByVideo from './pages/MeetingByVideo'
 import BodyDetail from './pages/BodyDetail'
+import CommunitySite from './pages/CommunitySite'
 import MeetingDocuments from './pages/MeetingDocuments'
 import ThisWeek from './pages/ThisWeek'
 import Unsubscribe from './pages/Unsubscribe'
@@ -80,7 +83,7 @@ import { recordLocation } from './lib/pageClose'
 import { STORIES } from './utils/dataStory'
 import { useTopicStories } from './hooks/useTopicStories'
 import { useDocumentTitle } from './utils/useDocumentTitle'
-import { stateName, storyPageTitle } from './utils/routeMeta'
+import { cityLabel, stateName, storyPageTitle } from './utils/routeMeta'
 import RouteMetaSync from './components/RouteMetaSync'
 import { BoxFlightProvider } from './components/stance/BoxFlightProvider'
 
@@ -208,14 +211,20 @@ function PlayPackRedirect() {
 /** `/stories/:storyId` (#1133): the registry's stories (data centers) on DataStory, topic slugs on TopicStory. */
 function StoryRoute() {
   const { storyId = '' } = useParams()
+  const location = useLocation()
   // The tab names the story's topic (#1191): the registry's topic, else the curated topic's name from the catalog.
   const { stories } = useTopicStories()
-  const [params] = useSearchParams()
+  // `state` reads from the path (/stories/guns/alabama) or ?state= (#2216).
+  const [params] = useStorySearchParams()
   const reg = STORIES[storyId]
   const topic = reg ? reg.topic : stories[storyId]?.title
   // The same title the server sends in the page's HTML (#1430): "Gun control in Alabama — Data story".
-  useDocumentTitle(topic ? storyPageTitle(topic, stateName(params.get('state'))) : 'Data story')
+  useDocumentTitle(topic ? storyPageTitle(topic, cityLabel(params.get('city'), params.get('state')) ?? stateName(params.get('state'))) : 'Data story')
   const ready = loadedStoryPage()
+  // #2216: the path form is canonical. ?state=XX (an old link, or the header's place pick) moves into the path, and a path
+  // segment that isn't a state is dropped, in place (replace), keeping the navigation's state so a pick still remounts.
+  const canonical = canonicalStoryLocation(location.pathname, location.search)
+  if (canonical) return <Navigate to={`${canonical}${location.hash}`} replace state={location.state} />
   if (storyRoute(storyId) === 'data') {
     const Page = ready.data ?? DataStory
     return <Page />
@@ -286,9 +295,10 @@ function App() {
             </LazyRouteBoundary>
           }
         />
-        {/* One route for every story (#1133): the registry's stories on DataStory, any curated topic on TopicStory. */}
+        {/* One route for every story (#1133): the registry's stories on DataStory, any curated topic on TopicStory. The
+            optional state segment (#2216, /stories/guns/alabama) keeps one route, so a place change never remounts it. */}
         <Route
-          path="stories/:storyId"
+          path="stories/:storyId/:stateSlug?"
           element={
             <LazyRouteBoundary name="Data story">
               <StoryRoute />
@@ -359,6 +369,7 @@ function App() {
         {/* A recording with no analyzed meeting: video on top, whatever summary we hold below (#3069). */}
         <Route path="meetings/video/:videoId" element={<MeetingByVideo />} />
         <Route path="bodies/:bodyId" element={<BodyDetail />} />
+        <Route path="community/:jurisdictionId" element={<CommunitySite />} />
         <Route path="jurisdiction/:jurisdictionId/meetings" element={<MeetingDocuments />} />
         {/* Weekly edition, "This week in <place>" (#3514): latest, a given week, or the header's saved place. */}
         <Route path="this-week" element={<ThisWeek />} />

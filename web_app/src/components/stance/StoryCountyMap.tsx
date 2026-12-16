@@ -31,6 +31,7 @@ import NotCheckedPattern from '../home/NotCheckedPattern'
 import { restrictsTopic } from '../../utils/propositionColor'
 import type { ColourWords } from '../../utils/allQuestionsWords'
 import { BOX_COLORS, LEGEND_LABEL, featPath, positionLine, stanceLine } from '../home/StoryStatesMap'
+import { COUNTY_NO_RECORDINGS_FILL, COUNTY_NO_RECORDINGS_LABEL, COUNTY_NO_RECORDINGS_STROKE, countyRecorded, coverageCase, coverageCaseLine, recordedAllPlaceable } from '../../utils/coverageCase'
 import type { TopicPositions } from '../../utils/topicPositions'
 import {
   hasDisagreement,
@@ -503,6 +504,8 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   // the denominator isn't served.
   const shares = recordedCountyShares(recordedPlaces, new Set(grid.feats.map((f) => f.id)), albersPoint, (x, y) => featAt(x, y, grid.feats)?.id ?? null)
   const shareOn = shares != null && sharesServed(shares.values())
+  // #1918: counties with no recorded meeting at all, told apart from quiet ones, once recorded coverage is served.
+  const noRecordings = new Set(shares == null || !recordedAllPlaceable(recordedPlaces) ? [] : grid.feats.filter((f) => !(counts.get(f.id) ?? 0) && countyRecorded(shares, f.id) === 0).map((f) => f.id))
   // #2233: one layer at a time. Comments only where some area is coloured for or against.
   // #2449: Voting officials keep the shaded counties (grey where no side), never town bubbles.
   const hasSides = positionReading
@@ -515,7 +518,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const allScale = shareOn ? shareScale(shareList(() => true)) : null
   const noSideScale = shareOn ? shareScale(shareList((id) => !sidedIds.has(id))) : null
   // #3202: the key's plain row whenever a county is drawn plain (below the floor, or nothing recorded or found).
-  const sharePlain = (keep: (id: string) => boolean) => grid.dots.some((d, i) => keep(d.id) && colorFor(i, counts.get(d.id)) === MEETINGS_NONE)
+  const sharePlain = (keep: (id: string) => boolean) => grid.dots.some((d, i) => keep(d.id) && !noRecordings.has(d.id) && colorFor(i, counts.get(d.id)) === MEETINGS_NONE)
   const choice = resolveLayer({ requested: requestedLayer, hasSides, hasSites: siteMarks.length > 0, hasCameras: cameraLayer, hasHealth: healthLayer, sitesPending, unplacedSides: unplacedSplit != null })
   const shown = choice.layer
   // Home map colours (#1106): a side's colour, else grey by real meetings, else the empty colour.
@@ -551,7 +554,8 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     : null
   const readout = (id: string) => {
     const n = counts.get(id) ?? 0
-    if (!n) return `${countyLabel(id)}: no meetings found`
+    // #1918: with recorded coverage served, an empty county says whether we record it (quiet) or have nothing from it.
+    if (!n) return coverageCaseLine(countyLabel(id), coverageCase(0, countyRecorded(shares, id)), countyRecorded(shares, id), subjectWords) ?? `${countyLabel(id)}: no meetings found`
     const parts = (byCounty.get(id) ?? []).map((p) => `${p.jurisdiction_name ?? p.jurisdiction_id} ${fmt(p.meetings)}`)
     const ps = byCounty.get(id) ?? []
     const st = positionReading
@@ -620,6 +624,8 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
           url={passage.jump_url ?? passage.video_url}
           speakerName={passage.speaker_display_name ?? null}
           role={passage.speaker_role ?? null}
+          side={passage.speaker_stance ?? null}
+          stanceEvidence={passage.stance_evidence ?? null}
         >
           {passageEvidence && <p className="stance-note">{passageEvidence}</p>}
           {onDrill && hover && (
@@ -800,6 +806,9 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
       : shown === 'sites'
         ? { key: siteKey(siteList), reading: [] as LegendItem[] }
         : { key: placeRows, reading: [] as LegendItem[] }
+  // #1918: the outlined "no recordings" row, only when a county is drawn that way.
+  const noRecRow: LegendItem[] = shown === 'comments' && noRecordings.size > 0 ? [{ key: 'no-recordings', label: COUNTY_NO_RECORDINGS_LABEL, color: COUNTY_NO_RECORDINGS_FILL, shape: 'box' }] : []
+  const legendShown: LegendItem[] = [...legend, ...noRecRow]
   // #3202: the ⓘ beside the title says how the meetings ramp is shaded (the share, or the count where no totals are served).
   const shareSupport = shown === 'comments' ? shareBasis(subjectWords, { counted: !shareOn }) : null
   const layerLine = layerNote(choice, stateName, unplacedSplit, shelterLayer ? 'shelters' : jobLayer ? 'jobs' : 'datacenters')
@@ -854,7 +863,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
         title={title}
         titleSupport={shareSupport ? [insight.support, shareSupport].filter(Boolean).join(' ') : insight.support}
         caption={shown === 'comments' && insight.kind === 'none' && !positionReading?.question ? undefined : caption}
-        legend={legend}
+        legend={legendShown}
         source={jobLayer && shown === 'sites' && siteMarks.length > 0 ? <SiteCreditLine sites={siteList} /> : undefined}
         className="stance-map-layout"
         headClassName="stance-map-head"
@@ -923,8 +932,9 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
                   data-state={stateCode}
                   data-group={f.id}
                   data-active={hover === f.id ? '' : undefined}
-                  fill={colorFor(repDot.get(f.id) ?? 0, n)}
-                  stroke="#ffffff"
+                  fill={shown === 'comments' && noRecordings.has(f.id) ? COUNTY_NO_RECORDINGS_FILL : colorFor(repDot.get(f.id) ?? 0, n)}
+                  stroke={shown === 'comments' && noRecordings.has(f.id) ? COUNTY_NO_RECORDINGS_STROKE : '#ffffff'}
+                  data-no-recordings={shown === 'comments' && noRecordings.has(f.id) ? '' : undefined}
                   strokeWidth={1.25}
                   vectorEffect="non-scaling-stroke"
                   opacity={dims(f.id) ? 0.3 : 1}
@@ -1060,7 +1070,8 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
           </ul>
         )}
       {readingNotes}
-      <p className="stance-note" data-testid="coverage-note">{COVERAGE_NOTE}</p>
+      {/* #1918: the note stays only while recorded coverage isn't served, so an empty county may be either case. */}
+      {shares == null && <p className="stance-note" data-testid="coverage-note">{COVERAGE_NOTE}</p>}
       {max > 0 && (
         <>
           <p className="stance-note">

@@ -117,6 +117,12 @@ RUNTIME_OWNED = frozenset(
         "email_send",
         "alert_match",
         "email_unsubscribe_event",
+        # readers' phone numbers for text alerts and each day's text (#3783: written by the app and the text job)
+        "user_phone",
+        "text_send",
+        # obituary partners (hashed API keys) and notices, private submitted text included (#3239: written by the app)
+        "obituary_partner",
+        "obituary",
         # views over those personal tables (no identities in them, but they can't be restored without their tables)
         "follow_daily_count",
         "email_subscription_daily_count",
@@ -218,6 +224,7 @@ CIVIC_SERVING = frozenset(
         "event_bill",
         "event_topic",
         "event_meeting",
+        "event_meeting_type",  # #841: narrow meeting_type projection for analysed meetings (~0.6 MB)
         "event_meeting_document",
         "event_analysis_provenance",  # #798: how each analysis was made (one small row per analysis)
         # event_documents is intentionally absent — see DEDICATED_LOADER above
@@ -234,6 +241,9 @@ CIVIC_SERVING = frozenset(
         "jurisdiction_minutes_publish_lag",
         # bills, grants opportunities, feed, taxonomy
         "grant_opportunity",
+        # #2884: the workforce phrases /api/funding/grants matches grant_opportunity against (a small seed, one row
+        # per keyword); without it the route has nothing to match on in production.
+        "grants_workforce_keyword",
         "rpt_bill_map_aggregate",
         "item_interestingness",
         "item_flags",
