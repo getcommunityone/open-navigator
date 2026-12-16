@@ -694,6 +694,10 @@ app.include_router(health_centers_nearby_routes.router, prefix="/api")
 from api.routes import job_resources as job_resources_routes
 
 app.include_router(job_resources_routes.router, prefix="/api")
+# One ordinance's text, status and amendments (CORE-1.1.3, #237)
+from api.routes import ordinances as ordinances_routes
+
+app.include_router(ordinances_routes.router, prefix="/api")
 # SBA business help offices (SBDC, SCORE, Women's Business Centers) on the Jobs and workforce map (#2837)
 from api.routes import business_help as business_help_routes
 
