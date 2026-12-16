@@ -10,7 +10,8 @@ models:
       the emergency department before going home (OP_18b; OP_18c for psychiatric/mental health patients), over the
       12-month period from period_start to period_end, from CMS Care Compare's Timely and Effective Care - Hospital
       file (ingestion.cms.timely_care). Only reported figures are kept: a hospital CMS lists as "Not Available" has no
-      row, never 0. Not a live or current wait time. ccn will reference the hospital mart (#2623) once it exists.
+      row, never 0. Not a live or current wait time. care_location_id links the Care Locations hospital point when
+      exactly one matches; ccn will reference the hospital mart (#2623) once it exists.
     config:
       materialized: table
       on_schema_change: fail
@@ -94,3 +95,18 @@ models:
         data_type: timestamptz
         constraints:
           - type: not_null
+      - name: care_location_id
+        description: >
+          FK -> care_location.care_location_id: the Care Locations layer's hospital point for this hospital (#3128),
+          matched on state, 5-digit ZIP and the normalized street address or name, only when exactly one point
+          matches. Null otherwise. Replaced by a ccn FK to the hospital mart once #2623 lands.
+        data_type: text
+        constraints:
+          - type: foreign_key
+            to: ref('care_location')
+            to_columns: [care_location_id]
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('care_location')
+                field: care_location_id

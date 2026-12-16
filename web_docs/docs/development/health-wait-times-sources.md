@@ -67,12 +67,13 @@ hospital (CMS certification number, `facility_id`) x `measure_id` x `end_date` (
 `minutes`, `sample`, `footnote`, `dataset_id`, `source_url` and `fetched_at`.
 
 - Only reported figures: a "Not Available" row (null `minutes`) is left out, so a hospital without a figure has no row.
-- `address`, `city` and `zip_code` are kept so the Care Locations layer can match its points by name and address until
-  the `hospital` mart (#2623) exists; then `ccn` becomes a foreign key to it. Neither `care_location` nor `hospital` is
-  a dbt model yet, so the match (and its rate) waits for #3128 / #2623.
+- `care_location_id` (FK → `care_location`) links the row to the Care Locations layer's hospital point (#3128): same
+  state and 5-digit ZIP, and the same normalized street address (`normalize_address`) or name (`normalize_org_name`),
+  with exactly one point matching; otherwise null. Once the `hospital` mart (#2623) exists, `ccn` becomes a foreign key
+  to it. The match rate is reported after the first build.
 - Contract: `dbt_project/contracts/hospital_ed_time.odcs.yaml`.
 
-Still to do: the first load (owner's machine), the match to Care Locations points with its match rate, the Care
+Still to do: the first load (owner's machine), the match rate after the first build, the Care
 Locations card line with the period and the 911 note, and the API fields `ed_median_minutes`, `ed_period_start`,
 `ed_period_end`.
 
