@@ -242,7 +242,8 @@ def v4_stance_ctes(
     as proposition_place_summary / proposition_area_summary, so the counts and the area panel agree), with ``stance`` as ``axis_stance`` /
     ``combine_stances`` say. ``side`` is a validated enum, so it is safe to inline; ``proposition_sql`` is a bind
     placeholder (``$3``) or ``proposition_literal(slug)``. Its value ``'all'`` reads every proposition merged by colour
-    (#2592; ``all_questions_side_stance`` is the pure twin)."""
+    (#2592; ``all_questions_side_stance`` is the pure twin). ``extra_where`` (optional, #2625) must be a trusted static
+    SQL predicate with a leading ``AND`` (never user input)."""
     axes = SIDE_AXES[side]
     axis_list = _in(axes)
     stance_expr = (
