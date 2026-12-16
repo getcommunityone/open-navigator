@@ -15,11 +15,20 @@ export interface OfficialContact {
   state_code: string
 }
 
+/** The place's general office (city hall), from public.jurisdiction_contact (#2481). */
+export interface OfficeContact {
+  phone: string | null
+  email: string | null
+  source_url: string | null
+}
+
 export interface OfficialContactsResponse {
   state_code: string
   city: string
   available: boolean
   officials: OfficialContact[]
+  /** City hall's phone and email; null when none is on record (#2481). */
+  office_contact?: OfficeContact | null
 }
 
 export async function fetchOfficialContacts(stateCode: string, city: string, limit = 10): Promise<OfficialContactsResponse> {

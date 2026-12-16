@@ -10,7 +10,13 @@ The loader reads ``02_analysis/*.json`` files. A file is *skipped*, never delete
   person marked it ``government_meeting`` / ``town_hall``, when its Jev keep-score is at or above the floor,
   or when its title names a public body or a meeting form;
 * ``low_keep_score``  - its Jev keep-score is below the floor (humans' ``government_meeting`` / ``town_hall``
-  overrides are respected; unscreened videos are never skipped).
+  overrides are respected; unscreened videos are never skipped);
+* ``wrong_jurisdiction`` - the jurisdiction stamped in the run metadata (or, when that id is absent, the
+  cache folder) names a different place than ``bronze.bronze_event_youtube.jurisdiction_id`` for the
+  same video (#822): both the place slug and the Census geoid differ. The same geoid under another
+  slug (``municipality_0177256`` / ``tuscaloosa_0177256``) and the same slug under another geoid
+  (a city id and a county id that share the place name) are still loaded. A video with no bronze
+  row, or an id with no geoid, is not skipped on this rule.
 
 A video with no row in ``bronze.bronze_event_youtube`` cannot be judged and is not skipped (it is counted).
 The first matching rule, in the order above, is the reason reported.
@@ -22,7 +28,15 @@ import re
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Optional
 
-SKIP_REASONS = ("policy_excluded", "junk_channel", "non_meeting_type", "low_keep_score")
+SKIP_REASONS = (
+    "policy_excluded", "junk_channel", "non_meeting_type", "low_keep_score", "wrong_jurisdiction",
+)
+_STEP_DIRS = frozenset({
+    "01_transcripts", "02_analysis", "03_reports", "04_runs", "05_exceptions",
+})
+# ``tuscaloosa_0177256`` and ``adams_18001``: a place or county slug plus its Census geoid.
+_FOLDER_JURISDICTION_RE = re.compile(r"^.+_\d{5,7}$")
+_SLUG_GEOID_RE = re.compile(r"^(?P<slug>.+)_(?P<geoid>\d{5,7})$")
 NON_MEETING_TYPES = frozenset({"", "OTHER", "UNKNOWN"})
 DEFAULT_MIN_MEETING_P = 0.6
 # A person's verdict on the Meeting kinds tab that means "this is a meeting".
@@ -95,9 +109,63 @@ def is_untyped(info: Mapping[str, Any]) -> bool:
     return str(info.get("meeting_type") or "").strip().upper() in NON_MEETING_TYPES
 
 
+def jurisdiction_parts(jurisdiction_id: Optional[str]) -> tuple[Optional[str], Optional[str]]:
+    """``(slug, geoid)`` for a ``{slug}_{geoid}`` id, or ``(None, None)`` when it has no geoid."""
+    if not jurisdiction_id:
+        return None, None
+    match = _SLUG_GEOID_RE.match(str(jurisdiction_id).strip())
+    if not match:
+        return None, None
+    return match.group("slug"), match.group("geoid")
+
+
+def jurisdiction_geoid(jurisdiction_id: Optional[str]) -> Optional[str]:
+    """The Census geoid at the end of a ``{slug}_{geoid}`` id, or ``None`` when the id has none."""
+    return jurisdiction_parts(jurisdiction_id)[1]
+
+
+def jurisdiction_ids_disagree(left: Optional[str], right: Optional[str]) -> bool:
+    """True when both ids name a place and the place slug and the geoid both differ.
+
+    ``municipality_0177256`` and ``tuscaloosa_0177256`` are the same place (one geoid).
+    ``taos_3576200`` and ``taos_35055`` share a slug: a city id and a county id for the same
+    name, not a meeting filed under another city. An id with no geoid is not a disagreement.
+    """
+    left_slug, left_geoid = jurisdiction_parts(left)
+    right_slug, right_geoid = jurisdiction_parts(right)
+    if not left_geoid or not right_geoid:
+        return False
+    if left_geoid == right_geoid or left_slug == right_slug:
+        return False
+    return True
+
+
+def cache_folder_jurisdiction_id(path: Path) -> Optional[str]:
+    """The ``{slug}_{geoid}`` directory an analysis file sits under, or ``None``.
+
+    Walks up from ``02_analysis/<file>.json`` past the channel id and the step folder. A YouTube
+    channel id does not match ``{slug}_{geoid}``.
+    """
+    for parent in Path(path).parents:
+        name = parent.name
+        if name in _STEP_DIRS:
+            continue
+        if _FOLDER_JURISDICTION_RE.match(name):
+            return name
+    return None
+
+
 def decide_skip(info: Optional[Mapping[str, Any]], low_keep: bool,
-                min_meeting_p: float = DEFAULT_MIN_MEETING_P) -> Optional[str]:
-    """The reason to skip a video, or ``None`` to load it. ``info`` is one row from :func:`fetch_video_info`."""
+                min_meeting_p: float = DEFAULT_MIN_MEETING_P,
+                stamped_jurisdiction_id: Optional[str] = None,
+                cache_jurisdiction_id: Optional[str] = None) -> Optional[str]:
+    """The reason to skip a video, or ``None`` to load it. ``info`` is one row from :func:`fetch_video_info`.
+
+    ``stamped_jurisdiction_id`` is the id written in the run metadata. When it is absent, the cache
+    folder (``cache_jurisdiction_id``) is the stamp. A different place slug and a different geoid
+    than bronze skips the file, so a copy filed under another city cannot overwrite that video's
+    analysis.
+    """
     if info is None:
         return None
     if info.get("excluded"):
@@ -108,6 +176,9 @@ def decide_skip(info: Optional[Mapping[str, Any]], low_keep: bool,
         return "non_meeting_type"
     if low_keep:
         return "low_keep_score"
+    stamped = stamped_jurisdiction_id or cache_jurisdiction_id
+    if jurisdiction_ids_disagree(stamped, info.get("jurisdiction_id")):
+        return "wrong_jurisdiction"
     return None
 
 
@@ -157,12 +228,15 @@ def fetch_video_info(conn: Any, video_ids: Iterable[str]) -> dict[str, dict[str,
         )
         cur.execute(
             f"SELECT y.video_id, COALESCE(y.meeting_type, ''), {junk_sql}, {excl_sql}, "
-            f"COALESCE(y.title, ''), {keep_sql}, {override_sql} "
+            f"COALESCE(y.title, ''), {keep_sql}, {override_sql}, COALESCE(y.jurisdiction_id, '') "
             "FROM bronze.bronze_event_youtube y WHERE y.video_id = ANY(%s)",
             (ids,),
         )
         return {
-            vid: {"meeting_type": mt, "junk": bool(junk), "excluded": bool(excl), "title": title or "",
-                  "keep_p": float(keep_p) if keep_p is not None else None, "override_kind": override or None}
-            for vid, mt, junk, excl, title, keep_p, override in cur.fetchall()
+            vid: {
+                "meeting_type": mt, "junk": bool(junk), "excluded": bool(excl), "title": title or "",
+                "keep_p": float(keep_p) if keep_p is not None else None, "override_kind": override or None,
+                "jurisdiction_id": jurisdiction_id or None,
+            }
+            for vid, mt, junk, excl, title, keep_p, override, jurisdiction_id in cur.fetchall()
         }

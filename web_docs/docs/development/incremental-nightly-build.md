@@ -225,6 +225,45 @@ update intermediate.int_transcript_keyword_topic t
 
 Build `int_topic_keyword_hash` first, with the same phrases the table was built with.
 
+## Locks (#2345)
+
+Owner, December 7, 2026: "can the other service read without a lock ... look for opportunities to optimize performance
+with no lock." Every read in Postgres takes a lock, but the weakest one, and it conflicts only with ACCESS EXCLUSIVE.
+So the question is which of our writes take a lock that stops readers, and for how long.
+
+| Operation (where we do it) | Lock it takes | What it blocks |
+|---|---|---|
+| `SELECT` (the API, dbt reading a source) | ACCESS SHARE | Only ACCESS EXCLUSIVE. Never another read or a row write. |
+| `INSERT`, `UPDATE`, `DELETE` (loaders, incremental `delete+insert`, the sync post-hooks) | ROW EXCLUSIVE | Plain `CREATE INDEX`, adding a foreign key, and ACCESS EXCLUSIVE. Not reads. |
+| `VACUUM`, `ANALYZE`, `CREATE INDEX CONCURRENTLY` | SHARE UPDATE EXCLUSIVE | Other DDL and other vacuums on the table. Not reads or writes. |
+| `CREATE INDEX` without `CONCURRENTLY` (an index added by hand outside a build) | SHARE | Row writes until it finishes. Not reads. |
+| `CREATE TABLE ... REFERENCES parent` (a contract foreign key on a `__dbt_tmp` build), `ALTER TABLE ... ADD FOREIGN KEY` | SHARE ROW EXCLUSIVE **on the parent**, for the whole transaction | Row writes on the parent, and any DDL on it (a parent's swap, its backup's removal). Not reads. |
+| `REFRESH MATERIALIZED VIEW CONCURRENTLY` | EXCLUSIVE | Row writes. Not reads. |
+| `ALTER TABLE ... RENAME` (dbt's `table` swap), `ALTER TABLE ... ADD COLUMN` (even `IF NOT EXISTS` when the column is there), `DROP TABLE` (dbt removing `__dbt_backup`), `TRUNCATE`, plain `REFRESH MATERIALIZED VIEW`, `CREATE OR REPLACE VIEW` (on the view) | ACCESS EXCLUSIVE | **Everything, reads included.** |
+
+**The queue rule.** A lock request that has to wait also blocks every later request that conflicts with it. One
+ACCESS EXCLUSIVE request waiting behind a long build holds up every new reader behind it, even though the build itself
+never blocked them. That is how the API's topic endpoints hung for 2½ hours on December 7: a backup removal waited on a
+foreign-key build, and every read of the topic tables queued behind the removal.
+
+What we do about each:
+
+- **Incremental models instead of swaps** (the pattern above). A run takes ROW EXCLUSIVE, which never blocks a reader.
+  This is the main fix.
+- **The swaps that remain wait at most `swap_guard`'s `lock_timeout` (10 s) per attempt and retry** for about 30
+  minutes (`postgres__rename_relation`, `dbt_project/macros/swap_guard.sql`), so a long reader delays a swap instead
+  of discarding a finished build. See [Non-blocking table rebuilds](./non-blocking-table-rebuilds.md).
+- **Still open on #2345:**
+  - dbt's removal of `__dbt_backup` runs after commit with no `lock_timeout`, so it can wait without limit and stall
+    readers behind it (the December 7 chain). It needs the same short timeout and retry, and to leave the backup for
+    the next run rather than wait.
+  - Indexes added outside a build should use `CREATE INDEX CONCURRENTLY`.
+  - Loaders should make no schema change at run time. On December 15, 2026, 30 modules under `packages/*/src` still
+    ran `ADD COLUMN IF NOT EXISTS` when they start. New columns belong in a one-off migration step (a loader's
+    `--migrate`) run with a short `lock_timeout` and retry, so a normal run only inserts and updates.
+  - Long analytical reads of tables that are swapped nightly (an intermediate model over `gold.event_documents`) are
+    measured, and any that holds its share lock past 10 minutes is made incremental or narrowed.
+
 ## Next models
 
 1. The keyword links (`int_transcript_keyword_topic`, `int_transcript_keyword_cause`, `topic_transcript_link`),

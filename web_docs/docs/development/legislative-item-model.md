@@ -108,6 +108,28 @@ When a source's words don't map without guessing, `status` stays null and `statu
 - The same state, name, type and number from both sources is one item when exactly one of them knows the
   `jurisdiction_id`. Two different ids for the same name stay apart.
 
+### From the government's own list pages (#3054, in progress)
+
+Governments also list ordinances and resolutions on their own sites, and link to their codified code. #3051 saves those
+`legislation` and `code` links. #3054 reads them, by rules in code only: no paid model per page (owner, 2026-12-10).
+
+- `scrapers.legislation.code_link.code_publisher(url)` names the code publisher (`municode`, `american_legal`,
+  `ecode360`, `code_publishing`, `open_law_library`, `quality_code`, `sterling`, `elaws`, or `self` for a government's
+  own `.gov`/`.us` host). It reads the URL only. Under "Public laws", no chapter text is fetched here.
+- `scrapers.legislation.actions.parse_legislation_page(html, source_url)` gives one action per item on a list page:
+  `action_type` (`ordinance` | `resolution`), `number`, `title`, `action_date`, `status` and `document_url`. It reads
+  table rows (the title is the longest cell that is more than a number, date, status or link label), list items, and
+  document links whose text names the item. Every value is copied from the page. Status words become `adopted`
+  (adopted, approved, passed, enacted), `introduced` (introduced, first or second reading, pending), `tabled`,
+  `failed`, `withdrawn`, `vetoed` or `repealed`. A PDF link is preferred for `document_url`. The first appearance of a
+  type and number wins. A page with no readable items gives an empty list, which the caller counts as unread.
+- Tests: `packages/scrapers/tests/test_legislation_actions_3054.py` on a synthetic fixture.
+
+Not built yet: the run that fetches the saved links (identified as `open-navigator`, one request at a time, at least
+2 seconds apart on publishers, stopping on a bot check, 403 or 429), the bronze tables `bronze_jurisdiction_code_link`
+and `bronze_legislation_page_action`, and the dbt step that de-duplicates against meeting-found items and reports
+counts before and after.
+
 ## Counts
 
 `gold.legislative_item` (#2892), local warehouse, 2026-12-09: 1,468,650 items, built in about 2.5 minutes.

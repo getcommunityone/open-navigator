@@ -92,15 +92,29 @@ def test_fetch_passes_params(monkeypatch: pytest.MonkeyPatch, days: int, expecte
 
 
 def test_parse_entities_defaults_dedupes_and_rejects_unknown() -> None:
-    """#1593: --entities defaults to both counties and municipalities."""
-    assert mod.parse_entities(None) == ("counties", "municipalities")
+    """#1593, #3072: --entities defaults to counties, cities, townships, and school_districts."""
+    assert mod.parse_entities(None) == ("counties", "cities", "townships", "school_districts")
     assert mod.parse_entities("counties,municipalities") == ("counties", "municipalities")
     assert mod.parse_entities("municipalities, counties, municipalities") == ("municipalities", "counties")
     assert mod.parse_entities("municipalities") == ("municipalities",)
+    assert mod.parse_entities("townships,school_districts") == ("townships", "school_districts")
     with pytest.raises(ValueError, match="Unknown entity"):
-        mod.parse_entities("counties,school_districts")
+        mod.parse_entities("counties,planets")
     with pytest.raises(ValueError, match="at least one"):
         mod.parse_entities(" , ")
+
+
+def test_township_and_school_district_selection_sql_filters_to_governments() -> None:
+    """#3072: townships and school_districts join public.jurisdictions and require is_government or website_url."""
+    for entity, jtype, table in (
+        ("townships", "township", "bronze.bronze_jurisdictions_townships_scraped"),
+        ("school_districts", "school_district", "bronze.bronze_jurisdictions_school_districts_scraped"),
+    ):
+        sql = mod.missing_jurisdictions_sql(entity=entity, with_cohort=False, recheck_after_days=60)
+        assert f"{table} s" in sql
+        assert f"j.jurisdiction_type = '{jtype}'" in sql
+        assert "LEFT JOIN public.jurisdictions p ON p.jurisdiction_id = j.jurisdiction_id" in sql
+        assert "COALESCE(p.is_government, false) OR NULLIF(p.website_url, '') IS NOT NULL" in sql
 
 
 def test_municipality_selection_sql_uses_municipalities_table_and_same_rules() -> None:
@@ -238,7 +252,7 @@ def test_discover_one_state_stamps_entity_and_catalog_load_uses_per_row_type(
                 {
                     "channel_id": f"UC_{name[:4]}",
                     "channel_url": f"https://www.youtube.com/channel/UC_{name[:4]}",
-                    "channel_title": name,
+                    "channel_title": f"City of {name}, AL" if kw["city_name"] else f"{name}, AL",
                     "discovery_method": "youtube_api",
                 }
             ]
@@ -272,6 +286,7 @@ def test_discover_one_state_stamps_entity_and_catalog_load_uses_per_row_type(
         multi=False,
         skip_homepage_scrape=True,
         load=True,
+        entities=("counties", "municipalities"),
     )
     assert found == 2
     assert fetched_entities == ["counties", "municipalities"]
@@ -328,7 +343,7 @@ def test_discover_one_state_municipalities_only_forwards_default_jurisdiction_ty
             return None
 
         async def discover_channels(self, **_kw: Any) -> list[dict[str, Any]]:
-            return [{"channel_id": "UCmuni000000000000000002", "channel_url": "https://www.youtube.com/channel/UCmuni000000000000000002", "channel_title": "City of Tuscaloosa", "discovery_method": "homepage_link"}]
+            return [{"channel_id": "UCmuni000000000000000002", "channel_url": "https://www.youtube.com/channel/UCmuni000000000000000002", "channel_title": "City of Tuscaloosa, AL", "discovery_method": "homepage_link"}]
 
     class FakeProgressConn:
         def close(self) -> None:

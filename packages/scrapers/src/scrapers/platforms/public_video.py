@@ -5,7 +5,9 @@ A city that posts its meetings on Vimeo is read like a government YouTube channe
 channel, and one record for a video. We keep the title, the date, and the watch
 URL. Portraits, play counts, and descriptions are not stored. A 403 or 429 stops
 that account. An event page does not publish a video list, so it is recorded as
-empty and left alone.
+empty and left alone. A single clip whose public JSON answers HTTP 404 is empty
+too: the clip is not public. The same URL for a clip a user list just returned
+answers 200, so the path itself is fine (#3237).
 """
 
 from __future__ import annotations
@@ -25,6 +27,9 @@ READABLE = frozenset({"vimeo"})
 
 _SKIP = frozenset({
     "join", "upgrade", "features", "log_in", "login", "watch", "about", "blog", "help",
+    # https://vimeo.com/user (no id) is Vimeo's account page, not an archive. The 11 Dec
+    # crawl requested /api/v2/user/videos.json for it and got HTTP 404 (#3237).
+    "user",
 })
 _SLUG = re.compile(r"^[A-Za-z0-9_-]+$")
 _MAX_PAGES = 8
@@ -160,7 +165,13 @@ async def read_portal(
             api = _api_url(key, page)
             if not api:
                 break
-            resp = await http.get(api)
+            # A lone clip id uses /api/v2/video/<id>.json. HTTP 404 means that clip is
+            # not public; it is not a broken reader, and it must not stop vimeo.com (#3237).
+            allow = (404,) if key.isdigit() else ()
+            resp = await http.get(api, allow_status=allow)
+            if resp.status_code == 404:
+                result.status, result.detail = "empty", "video is not public"
+                return result
             try:
                 payload = json.loads(resp.text)
             except ValueError as exc:

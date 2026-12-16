@@ -1345,3 +1345,35 @@ def test_sitemap_sections_reports_whether_every_kind_was_read(monkeypatch):
     monkeypatch.setattr(seo_detail, "_chunk_starts", whole)
     sections, complete = asyncio.run(_REAL_SITEMAP_SECTIONS())
     assert complete is True and len(sections) == len(seo_detail.SITEMAP_KINDS)
+
+
+# --- #1939: a city-scoped story previews with its city ----------------------------------------------------------------
+
+
+def test_city_scoped_story_previews_with_the_city(stories, built_index):
+    h = _head(
+        _get(
+            "/api/spa-shell",
+            headers={"X-Original-URI": "/stories/guns/alabama?city=Tuscaloosa&screen=overview"},
+        ).text
+    )
+    assert h.title == "Gun control in Tuscaloosa, Alabama — Data story | CommunityOne"
+    assert h.meta["og:title"] == h.title and h.meta["twitter:title"] == h.title
+    assert h.meta["description"].startswith("Tuscaloosa, Alabama: ")
+    # The page is the state's: canonical and index rules stay with it; the preview links the shared city scope.
+    assert h.canonical == f"{BASE}/stories/guns/alabama"
+    assert h.meta["robots"] == "noindex, follow"
+    assert h.meta["og:url"] == f"{BASE}/stories/guns/alabama?city=Tuscaloosa"
+    assert h.meta["twitter:url"] == h.meta["og:url"]
+
+
+def test_city_is_named_only_with_a_state_and_a_place_shaped_value(stories):
+    assert seo.route_meta("/stories/guns", {"city": ["Tuscaloosa"]}, stories).title == (
+        "Gun control — Data story | CommunityOne"
+    )
+    junk = seo.route_meta("/stories/guns/alabama", {"city": ["<script>x</script>"]}, stories)
+    assert junk.title == "Gun control in Alabama — Data story | CommunityOne"
+    assert junk.og_url == "" and junk.robots == "index, follow"
+    assert seo.city_label("  Coeur   d'Alene ", "ID") == "Coeur d'Alene, Idaho"
+    assert seo.city_label("x" * 41, "AL") is None
+    assert seo.city_label("Tuscaloosa", "ZZ") is None

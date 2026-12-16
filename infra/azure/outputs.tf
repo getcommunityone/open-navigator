@@ -42,5 +42,6 @@ output "services" {
     email_sender_address                     = module.services.email_sender_address
     email_smtp_client_id                     = module.services.email_smtp_client_id
     email_smtp_username                      = module.services.email_smtp_username
+    dev_site_url                             = module.services.dev_site_url
   }
 }

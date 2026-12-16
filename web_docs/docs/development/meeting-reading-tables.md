@@ -67,6 +67,14 @@ python -m llm.claude.meeting_pass2 sides --video-id <id> --from-stored --cap-usd
   `sides_dropped`. Flags from both reads are kept. It adds `sides_recall`, `topic_speakers`, `side_speakers`,
   `sides_windows`, and `prompt_version` is `pass2-v3`. `cost_usd` is this pass only. Items, votes and the summary are
   not read again.
+- **Reason words (pass2-v4, #3581).** Since 15 December 2026 the sides pass writes `pass2-v4-<stamp>-report.json`.
+  The prompt asks for a quote that gives the speaker's reason, not only their position, and for an optional
+  `reason_words` per side: 5 to 30 consecutive words, exactly as said in the same turn, or null when the speaker gave no
+  reason. Code keeps `reason_words` only on a for, against or asked_question side whose turn holds those words whole and
+  in order; anything else becomes null with `reason_words_dropped` saying why, and the side itself stays. Reports from
+  `pass2-v3` and earlier have no `reason_words` and load as before. The prompt names no reason codes, so a change to the
+  side-reasons list never means reading a meeting again. Bronze keeps the field inside `report`; the dbt extraction to
+  `meeting_reading_side.reason_words` is the next step on #3581.
 - **Loading.** `llm.claude.load_pass2` loads it like any report. Its key is `(video_id, prompt_version, run_at)`, so
   the v1 and v2 reports sit side by side in bronze. The marts read one report per meeting: `stg_meeting_pass2.is_latest_passed` is the newest passed report for a `video_id` across prompt versions (#3260), so the v2 sides read replaces the v1 read and a meeting is never counted twice (a failed newer report does not win).
 
@@ -267,6 +275,53 @@ Alabama allowlist; the strings live only in the test), `assert_meeting_reading_t
 `assert_meeting_reading_turn_no_heard_private_name`, `assert_meeting_reading_turn_held_back_has_no_text` (no raw text
 column in gold or public).
 
+## One speaker label per person across slices (#3396)
+
+Pass 1 transcribes a meeting in 30-minute slices, and each slice labels its own speakers (`s1:S1`, `s3:S3`). The same
+person can therefore get two labels, as the Northport council president did in j4_vXWmIF2o. `llm.gemini.speaker_stitch`
+maps slice labels to meeting-wide labels `S1`, `S2`, … **from text cues only**:
+
+- **Same name:** the name heard for the speaker (a self-introduction, the chair calling on them, a roll call), with
+  titles such as "Mayor" or "Council President" removed. Surnames must match. First names must match when both
+  labels have one.
+- **Same side of the dais:** an official or staff name never merges with the same name heard from a member of the
+  public.
+- **Never within one slice:** two labels from the same slice stay two people, because Gemini already told those
+  voices apart.
+- **Never when it's ambiguous:** a bare "Smith" stays its own speaker when two different Smiths came earlier.
+- **Never without a name:** an unnamed speaker stays its own speaker.
+- **A name has to be enough to prove it:** a full name (a first name and a surname longer than an initial) proves who
+  it is. A bare surname proves it only for officials and staff, whom the chair calls by surname. A resident's
+  "First L." or a bare first name ("thank you, Jane") never merges anyone, because two residents can share it.
+  Accented names are compared whole ("José Núñez" is not "José Báez").
+- **The map never stops a run:** if the map can't be written, the run logs a warning and still records its usage and
+  result.
+
+The map goes beside the turn file as `transcribe-<stamp>.speakers.json`:
+`{"version": 1, "labels": {"s1:S1": "S1", "s3:S3": "S1"}}`. `transcribe` and `restitch` write it, and
+`python -m llm.gemini.speaker_stitch <turn file> --write` makes one for an older run. The turn file keeps its five
+columns, and `speaker_label` stays the slice-local label for audit.
+
+**No biometrics.** Nothing in the stitch reads audio. No voice embedding, voiceprint or audio fingerprint of anyone is
+made or stored in any table or cache file. Residents are matched only within one meeting and only by the name the
+record shows. Officials are linked across meetings by the roster match (`speaker_roster_confirmed`), never by voice
+(AGENTS.md "Privacy and data ethics").
+
+**Earlier speakers in each slice's prompt.** From the second slice on, `transcribe` adds the speakers already heard
+to the slice's Pass 1 prompt, as text: one row per slice label with its role, the name heard (`-` if none) and the first
+12 words of its last turn (`speaker_stitch.earlier_speakers`), for at most the 30 who spoke most recently. Gemini keeps
+its own `S1`, `S2` labels for the clip, but gives a listed person's role and name when it is clearly the same person, so
+the stitch above can join the labels. It treats an unsure voice as new. The batch (`llm.gemini.audio_batch`) sends every
+slice at once, so its prompts carry no list. The prompt's version is `transcribe-v2` (`TRANSCRIBE_PROMPT_VERSION`), and
+each run's result JSON records it as `transcribe_prompt_version`. A slice whose reply is already saved is reused as it
+was read.
+
+**Still to come on #3396:**
+- load `speaker_meeting_label` into `meeting_reading_turn` and `meeting_reading_side` (a dbt change), and count
+  meeting-wide speakers;
+- check j4_vXWmIF2o;
+- add the review rubric line.
+
 ## Place and coverage
 
 `meeting_reading.jurisdiction_id` comes from the first of these sources that knows the meeting (#3229):
@@ -383,6 +438,34 @@ python -m llm.gemini.audio_extract batch --meetings m.json --out progress.json -
   characters, 6 items against 12), so a read from it can name fewer items. Members addressed only by "Mr." and a
   surname, or by a bare title, are left to Haiku. The known-answer test (#3410, PR #3411) is the reference for how close the
   role mix lands to a Gemini read.
+- **Thin text falls back to Gemini (#3413, first part, 15 Dec 2026).** Before a turn file is written, the batch
+  measures the OpenPublica text's words per minute: every segment's words over the span from the first segment's start
+  to the last one's end (`llm.openpublica.turns.words_per_minute`). Below the floor (`MIN_WORDS_PER_MINUTE`), the
+  meeting is not read from OpenPublica and no Haiku role call is made:
+  - with `--allow-gemini` it is transcribed with Gemini, and its progress row says `transcript_source: gemini`,
+    `fallback_reason: openpublica_text_thin`, `words_per_minute` and `min_words_per_minute`;
+  - without it the row is `skipped_openpublica_text_thin`, with the same fields.
+  - `--min-openpublica-wpm` sets the floor for one run (0 turns the check off).
+  - **The floor is provisional: 60 words a minute.** The issue sets it at about 85% of the rate measured on meetings
+    read by both sources. That measurement needs the batch cache and the warehouse and isn't done yet. Until it is, the
+    floor is set low on purpose, so it catches only clearly broken text and never sends a full transcript to Gemini.
+    When the both-source figures are measured, record them here and set the floor to 85% of the expected rate.
+- **Text that stops partway falls back too (#3413, second part, 16 Dec 2026).** Dense text can still miss items if
+  OpenPublica's captions stop partway through the meeting or start late. So the batch also compares the segments'
+  span (first start to last end, `llm.openpublica.turns.coverage`) with the meeting's listed length (`minutes` in the
+  batch's meeting list):
+  - Under the floor (`MIN_COVERAGE`), the meeting is handled like thin text, with `fallback_reason:
+    openpublica_text_short`, plus `coverage` and `min_coverage`. The status stays `skipped_openpublica_text_thin`
+    without `--allow-gemini`.
+  - A meeting with no listed length isn't checked. That includes an OpenPublica entry whose 60 minutes is only a
+    stand-in for slicing because OpenPublica gave no duration (`minutes_known: false`). Only the span's length counts,
+    not where it sits in the recording.
+  - The words-a-minute check runs first, and its reason wins when both fail.
+  - `--min-openpublica-coverage` sets the floor for one run (0 turns the check off), on both `audio_extract batch`
+    and `llm.openpublica.turns`.
+  - **The floor is provisional: 75% of the listed length.** It is set low so that a recording with a few silent
+    minutes at either end is never caught. Measure the span against the listed length on the meetings read by both
+    sources, then set the floor from those figures.
 
 ## How Pass 1 checks for dropouts (#3257)
 

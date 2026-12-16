@@ -25,6 +25,11 @@ outputPorts:
   contractId: open-navigator-public-event_meeting
   type: table
   description: Meeting-level PARENT of the AI-extraction family — one row per analysis (analyzed meeting).
+- name: event_meeting_type
+  version: 1.0.0
+  contractId: open-navigator-public-event_meeting_type
+  type: table
+  description: Narrow public-serving projection of meeting_type for analysed meetings (#841).
 - name: event_documents
   version: 1.0.0
   contractId: open-navigator-public-event_documents

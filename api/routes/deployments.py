@@ -328,6 +328,10 @@ _REASON_INFO: Dict[str, tuple] = {
     "junk_channel": ("Junk channel", "The channel is classified as not a government channel. Expected."),
     "non_meeting_type": ("Not a meeting", "meeting_type is OTHER, UNKNOWN or blank. Review it on the Meeting kinds tab if that is wrong."),
     "low_keep_score": ("Low meeting score", "The Jev keep-score is below the floor. Override the meeting kind if it is a real meeting."),
+    "wrong_jurisdiction": (
+        "Filed under another place",
+        "The run metadata (or the cache folder) names a different place than this video's row in bronze. The file stays on disk and is not loaded, so it cannot overwrite the analysis for the right place.",
+    ),
     "cache_missing": ("Analysis cache not found", "The cache folder the loader reads does not exist on this machine. Check the path and the mount."),
     "error": ("dbt model failed", "Read the dbt message; fix the model or its upstream data and run the step again."),
     "fail": ("dbt test failed", "Read the dbt message."),
