@@ -317,8 +317,8 @@ unit_tests:
       - input: ref('int_data_center__public_comment')
         format: sql
         rows: |
-          select null::integer as event_meeting_id, null::text as stance_bucket,
-                 null::boolean as is_counted where false
+          select null::integer as event_meeting_id, null::text as stance_bucket, null::text as decision_headline,
+                 null::text as stance_evidence, null::boolean as is_counted where false
       - input: ref('meeting_openpublica')
         format: sql
         rows: |
@@ -380,7 +380,8 @@ unit_tests:
       - input: ref('int_data_center__public_comment')
         format: sql
         rows: |
-          select null::integer as event_meeting_id, null::text as stance_bucket, null::boolean as is_counted where false
+          select null::integer as event_meeting_id, null::text as stance_bucket, null::text as decision_headline,
+                 null::text as stance_evidence, null::boolean as is_counted where false
       - input: ref('meeting_openpublica')
         format: sql
         rows: |
@@ -455,8 +456,8 @@ unit_tests:
       - input: ref('int_data_center__public_comment')
         format: sql
         rows: |
-          select null::integer as event_meeting_id, null::text as stance_bucket,
-                 null::boolean as is_counted where false
+          select null::integer as event_meeting_id, null::text as stance_bucket, null::text as decision_headline,
+                 null::text as stance_evidence, null::boolean as is_counted where false
       - input: ref('meeting_openpublica')
         format: sql
         rows: |
