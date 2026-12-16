@@ -737,6 +737,10 @@ app.include_router(data_requests_routes.router, prefix="/api")
 from api.routes import person_claims as person_claims_routes
 
 app.include_router(person_claims_routes.router, prefix="/api")
+# ZIP -> places from boundary overlap, asking only when it splits (#2927). Router prefix is "/lookup".
+from api.routes import zip_lookup as zip_lookup_routes
+
+app.include_router(zip_lookup_routes.router, prefix="/api")
 
 # Custom Swagger UI with logo.
 # Served at /api/docs (not /docs) so the /docs/ path is free for the Docusaurus
