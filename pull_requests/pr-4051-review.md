@@ -4,62 +4,37 @@ branch: feat/4050-str-license-caps
 title: "feat(short-term-rentals): show license caps and the current rental count on the rules map"
 author: jcbowyer
 reviewed_at: 2026-12-16
-reviewer: github-actions
-head_sha: 4067229aa1425415b6f495ddc6f1ed370362e7b5
-verdict: approve
+reviewer: general-purpose subagent (read-only) and coordinator
+verdict: approve-with-nits
 ---
 
-# PR Review: feat(short-term-rentals): show license caps and the current rental count on the rules map
+# PR Review: license caps and the current rental count on the rules map
 
 ## Summary
-
-Automated review (#648) for PR #4051 on `feat/4050-str-license-caps`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
-
-## Scope of Change
-
-- `api/routes/short_term_rentals.py`
-- `dbt_project/contracts/place_law_area.odcs.yaml`
-- `dbt_project/models/marts/_schema_place_law_area.yml`
-- `dbt_project/models/marts/place_law_area.sql`
-- `dbt_project/seeds/_schema_place_law_area_rule.yml`
-- `dbt_project/seeds/place_law_area_rule.csv`
-- `dbt_project/seeds/place_license_count.csv`
-- `tests/test_api_rental_rule_areas.py`
-- `web_app/src/components/stance/RulesLayerFrame.tsx`
-- `web_app/src/components/stance/rulesLayer.test.tsx`
-- `web_app/src/lib/api.types.ts`
-- `web_app/src/lib/ruleAreaPopup.ts`
-- `web_docs/docs/development/codified-law-storage.md`
-- `web_docs/docs/guides/data-stories.md`
-
-## CI Status
-
-See the PR checks on `4067229aa142`.
+Puts Tuscaloosa's two license caps in typed columns, shown in the legend and popup, and shows the city's own count of
+active short-term rentals with its date and source. The reviewer checked each reader-facing sentence against the
+ordinance, the joins for repeated rows, and null and HTML handling. Four wording fixes were asked for and made.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+- **Secrets:** clean.
+- **Fabricated data:** clean. 429 is on the city's slide at 11:43 of the 2026-11-17 recording and was said aloud. No
+  count against either cap was found, and the map says so.
+- **Personal data:** clean.
+- **Destructive or bulky changes:** none. Two columns were added to the local seed table by hand, because `dbt seed`
+  doesn't add columns to a table that exists.
 
 ## Findings
-
 ### 🔴 Blocking (Critical)
-
 None.
 
-### 🟡 Should fix (Important)
+### 🟡 Should fix (all fixed in the branch)
+1. "Of every kind" was our inference, not the city's words: removed.
+2. The cap text left out "not student housing": added.
+3. "In use now: we haven't found…" labelled a number we don't have: the label now shows only with a count.
+4. The count line invited a comparison with the caps: it now says it isn't a count against a cap.
 
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
+### 🔵 Nits (left)
+- The legend says "150-license cap" without saying which homes it covers; the popup does.
 
 ## Verdict
-
-**approve**
+Approve with nits.
