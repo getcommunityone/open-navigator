@@ -2,53 +2,24 @@
 pr: 4125
 branch: perf/4055-parallel-topic-mentions
 title: "perf(dbt): count topic mentions on parallel workers"
-author: jcbowyer
+issue: 4055
 reviewed_at: 2026-12-16
-reviewer: github-actions
-head_sha: 451acd84eb47c68f273944af91e2d5cbb4457666
-verdict: approve
+head_sha: 8b9b503ef865897881b5a18c0e07821ac17a2a02
+verdict: approve-with-nits
 ---
 
-# PR Review: perf(dbt): count topic mentions on parallel workers
+# Review of PR #4125
 
-## Summary
+**Verdict: approve with nits.** The author session wrote this review; no second reviewer has read the change.
 
-Automated review (#648) for PR #4125 on `perf/4055-parallel-topic-mentions`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+## Scans
+- Secrets, fabricated data, personal data, destructive data changes: none found. The table's grain, columns and `count_version` are unchanged.
 
-## Scope of Change
+## 🔵 Nits
+- The issue asks for less than half the time on 20,000 meetings. This is about half, measured on 5,000, the run size since #3890.
+- No test checks that the plan stays parallel. A later change could put it back on one core; the counts would still be right.
 
-- `dbt_project/models/intermediate/int_transcript_keyword_topic_mentions.sql`
-- `web_docs/docs/development/dbt-warehouse-performance.md`
-- `web_docs/docs/development/trend-measures.md`
-
-## CI Status
-
-See the PR checks on `451acd84eb47`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
-
-## Findings
-
-### 🔴 Blocking (Critical)
-
-None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+## Checks
+- Same 5,000 meetings, read-only on the local warehouse: 180 seconds before, 90 after (95 in a second run), with 4 workers on the transcript step.
+- Old and new query on 2,500 meetings: the same 13,533 rows, `_counted_at` left out.
+- `dbt build` of the model on the local warehouse: 26 of 26 steps passed, including 3 unit tests and 6 data tests.
