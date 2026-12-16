@@ -123,13 +123,13 @@ def without_contact_details(text: str) -> str:
     return _PHONE.sub("[phone removed]", _EMAIL.sub("[email removed]", text))
 
 
-# One city or town by name, as official_contacts matches it; two places of one name in a state answer nothing.
+# The places a name fits in a state, as official_contacts matches it.
 _PLACE_SQL = """
-    SELECT jurisdiction_id, name, website_url
+    SELECT jurisdiction_id, name, website_url, jurisdiction_type
     FROM jurisdictions
     WHERE state_code = $1 AND jurisdiction_type IN ('city', 'town', 'municipality')
       AND lower(name) IN (lower($2), lower($2) || ' city', lower($2) || ' town', lower($2) || ' village')
-    LIMIT 2
+    LIMIT 10
 """
 _CAPS_SQL = """
     SELECT DISTINCT area_label, license_cap, license_cap_scope, license_count, sort_order
@@ -139,6 +139,14 @@ _CAPS_SQL = """
 """
 _TOPIC_CONTACT_SQL = "SELECT email, phone, source_url FROM place_topic_contact WHERE topic_slug = $1 AND jurisdiction_id = $2"
 _OFFICE_SQL = "SELECT email, phone, source_url FROM jurisdiction_contact WHERE jurisdiction_id = $1 LIMIT 1"
+
+
+def one_place(rows: list[Any]) -> Any | None:
+    """The place a name means: the only match, or the only city among them (Duluth is a city and a township in
+    Minnesota). Otherwise none, because we can't tell which government to ask."""
+    cities = [r for r in rows if r["jurisdiction_type"] == "city"]
+    found = rows if len(rows) == 1 else cities
+    return found[0] if len(found) == 1 else None
 
 
 async def _rows(conn: Any, sql: str, *args: Any) -> list[Any]:
@@ -272,10 +280,9 @@ async def city_question(
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
-                places = await _rows(conn, _PLACE_SQL, code, city.strip())
-                if len(places) != 1:
+                p = one_place(await _rows(conn, _PLACE_SQL, code, city.strip()))
+                if p is None:
                     return CityQuestionOut()
-                p = places[0]
                 jid = p["jurisdiction_id"]
                 question = build_question(p["name"], await _rows(conn, _CAPS_SQL, topic, jid))
                 if question is None:

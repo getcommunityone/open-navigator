@@ -142,7 +142,7 @@ function ReplyForm({ about, step }: { about: AskAbout; step: { topic: string; st
       setState('failed')
     }
   }
-  if (state === 'sent') return <p className="ma-note" role="status">Thank you. We’ll check it before it goes on the map.</p>
+  if (state === 'sent') return <p className="ma-note" role="status">Thank you. We’ll check it before we show it.</p>
   return (
     <form className="ma-script" onSubmit={(e) => void submit(e)}>
       <p className="ma-note">Paste what the city said. Leave out names; we remove email addresses and phone numbers.</p>

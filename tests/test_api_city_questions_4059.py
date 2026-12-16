@@ -22,7 +22,7 @@ ASK = {"topic": "short-term-rentals", "state": "AL", "city": "Testville"}
 
 class _Conn:
     def __init__(self):
-        self.places = [{"jurisdiction_id": JID, "name": "Testville", "website_url": "https://testville.gov"}]
+        self.places = [{"jurisdiction_id": JID, "name": "Testville", "website_url": "https://testville.gov", "jurisdiction_type": "city"}]
         self.caps = [CAP]
         self.topic_contact = []
         self.office = [{"email": None, "phone": "(205) 555-0100", "source_url": "https://league.example"}]
@@ -103,7 +103,16 @@ def test_nothing_to_ask(site):
     assert client.get("/api/city-questions", params={**ASK, "topic": "data-centers"}).json()["available"] is False
     conn.caps = [{**CAP, "license_count": 90}]
     assert client.get("/api/city-questions", params=ASK).json()["available"] is False
-    conn.caps, conn.places = [CAP], conn.places * 2  # a city and a town of one name
+    conn.caps, conn.places = [CAP], conn.places * 2  # two cities of one name
+    assert client.get("/api/city-questions", params=ASK).json()["available"] is False
+
+
+def test_a_city_is_not_confused_with_the_township_around_it(site):
+    client, conn, _ = site
+    town = {"jurisdiction_id": "testville_0100002", "name": "Testville", "website_url": None, "jurisdiction_type": "town"}
+    conn.places = [town, *conn.places]
+    assert client.get("/api/city-questions", params=ASK).json()["jurisdiction_id"] == JID
+    conn.places = [town, town]
     assert client.get("/api/city-questions", params=ASK).json()["available"] is False
 
 
