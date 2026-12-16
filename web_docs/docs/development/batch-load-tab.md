@@ -148,6 +148,7 @@ skipped, and counted by reason, when:
 | `junk_channel` | the channel is classified junk (`bronze_youtube_channel_classification.is_junk`) |
 | `non_meeting_type` | `meeting_type` is OTHER, UNKNOWN or blank **and nothing else says it is a meeting** (see below) |
 | `low_keep_score` | the Jev keep-score `P(government_meeting) + P(town_hall)` is below `--min-meeting-p` (default 0.6); human overrides to `government_meeting` or `town_hall` win, and unscreened videos are never skipped |
+| `wrong_jurisdiction` | the jurisdiction id in the run metadata (or, when that id is absent, the cache folder) has a different place slug and a different Census geoid than `bronze.bronze_event_youtube.jurisdiction_id` for the video (#822). The same geoid under another slug, and the same slug under a city geoid and a county geoid, are still loaded. A video with no bronze row is not skipped |
 | `no_event` | the video has no promoted `civic_event` row yet (run `ingestion.youtube.promote_to_c1_event`) |
 | `no_meta` | the file has no metadata file of its own |
 | `meta_mismatch` | its metadata was written for the other tier's analysis file (see below) |
