@@ -129,7 +129,8 @@ class Cluster:
                        check=True, capture_output=True, env=self.env)
 
     def stop(self):
-        subprocess.run([PG_BIN / "pg_ctl", "-D", self.data, "-m", "immediate", "stop"], capture_output=True, env=self.env)
+        subprocess.run([PG_BIN / "pg_ctl", "-D", self.data, "-m", "immediate", "stop"], check=False, capture_output=True,
+                       env=self.env)
 
     def sql(self, db: str, q: str, args=None, fetch: bool = False):
         conn = psycopg2.connect(host="127.0.0.1", port=self.port, user="t", dbname=db)
@@ -190,7 +191,7 @@ class Project:
         env = {**self.c.env, "DBT_BUILD_LOCK": str(self.p / "lock"), "DBT_SEND_ANONYMOUS_USAGE_STATS": "false"}
         r = subprocess.run([DBT, "build", "--project-dir", self.p, "--profiles-dir", self.p, "--vars",
                             f"{{grant_max_removed_share: {share}}}", "--exclude", "resource_type:test"],
-                           capture_output=True, text=True, env=env, cwd=self.p)
+                           check=False, capture_output=True, text=True, env=env, cwd=self.p)
         assert (r.returncode == 0) is ok, r.stdout[-4000:] + r.stderr[-1000:]
         return r.stdout
 
