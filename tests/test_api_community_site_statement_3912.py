@@ -222,6 +222,7 @@ def test_a_second_save_replaces_and_an_empty_one_removes(call, db_session) -> No
     [
         [{"label": "x", "url": "http://testville.example.org"}],  # not https
         [{"label": "x", "url": "javascript:alert(1)"}],
+        [{"label": "x", "url": "https://town.example.org@evil.example.com/"}],  # userinfo hides the real host
         [{"label": "", "url": "https://testville.example.org"}],
         [{"label": "x", "url": f"https://e.org/{i}"} for i in range(6)],  # more than 5
     ],

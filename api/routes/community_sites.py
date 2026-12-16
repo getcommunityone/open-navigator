@@ -170,7 +170,7 @@ class StatementLink(BaseModel):
     def _url(cls, v: str) -> str:
         v = v.strip()
         parsed = urlparse(v)
-        if parsed.scheme != "https" or not parsed.netloc or " " in v:
+        if parsed.scheme != "https" or not parsed.netloc or "@" in parsed.netloc or " " in v:
             raise ValueError("url must be an https:// address")
         return v
 

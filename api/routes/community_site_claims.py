@@ -10,7 +10,8 @@ of the government's **current** officials. A match makes the claim 'verified' (`
 Neither the email nor any hash is returned, stored on the claim or logged.
 
 Only a government's page can be claimed: a community's page has no owner (design, "Who can claim or edit it"), so it
-answers 409. A page that was taken down answers 410, as its detail route does. 
+answers 409. A page that was taken down answers 410, as its detail route does.
+
     PUT  /api/community-sites/{jurisdiction_id}/statement (signed in, verified claim) -> "From [government]"
 
 A verified claimant writes the government's own short description and links. The page shows them apart from the
@@ -248,7 +249,16 @@ async def put_community_site_statement(
         row.community_site_claim_id = claim.community_site_claim_id
         row.description = body.description
         row.links = links
-        db.commit()
+        try:
+            db.commit()
+        except IntegrityError:
+            # Another verified claimant saved this place's first statement at the same moment: write over theirs.
+            db.rollback()
+            row = db.query(CommunitySiteStatement).filter(CommunitySiteStatement.jurisdiction_id == jid).one()
+            row.community_site_claim_id = claim.community_site_claim_id
+            row.description = body.description
+            row.links = links
+            db.commit()
         db.refresh(row)
         span.set_attribute("statement.links", len(links))
         logger.info("Community page statement for {} saved by user {} ({} links)", jid, user.user_id, len(links))

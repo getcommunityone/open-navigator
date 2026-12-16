@@ -119,8 +119,8 @@ export function CommunitySiteView({ data }: { data: Site }) {
           ) : null}
           {data.from_government.links.length > 0 ? (
             <ul className="mt-2 list-disc pl-5 text-sm">
-              {data.from_government.links.map((l) => (
-                <li key={l.url}>
+              {data.from_government.links.map((l, i) => (
+                <li key={`${i}-${l.url}`}>
                   <a href={l.url} rel="noopener noreferrer nofollow" target="_blank" className="underline">
                     {l.label}
                   </a>
