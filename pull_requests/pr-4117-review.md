@@ -53,3 +53,16 @@ None from automated heuristics.
 ## Verdict
 
 **approve**
+
+## Second pass (author's agent, 2026-12-16)
+
+- Read the whole diff. Keys run in number order, one meeting at a time, and no thread is started any more.
+- `run_transcribe` hands over to the next free key by itself. Checked its exit codes: 0 only for a whole meeting, 5 only
+  when no free key is left. A meeting finished after a handover now counts as done, once.
+- A paid key still raises `ValueError`, and `allow_paid_keys=False` is unchanged.
+- Tests: 60 pass (`packages/llm/tests -k "3973 or keys or failures or batch_jobs or stage"`). Fakes only, no model called.
+- Not tested: a live run. Nothing schedules this job yet.
+- Nit: one meeting at a time is slower than one worker per key, so a day may end with free quota unused. The owner chose
+  this order.
+
+No blocking findings.
