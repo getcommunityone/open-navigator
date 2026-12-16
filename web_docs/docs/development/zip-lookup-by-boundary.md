@@ -54,7 +54,7 @@ after the geocoder lookup, which still supplies the state, county and coordinate
 - `available: true` with `questions`: `ZipSplitQuestions` shows one question per split layer. A place split into a city
   and the county's unincorporated part reads "Is your home inside Tuscaloosa city limits?" with the two choices; a
   multi-city ZIP reads "Which city is your home in?" with one button per city. Each choice shows its real
-  `population_share` as a percent ("62% of ZIP 35401"; a share under 1% shows "<1%", never 0%). When every question is
+  `population_share` as a percent ("62% of ZIP 35401"; a share under 1% shows `<1%`, never 0%). When every question is
   answered the place is saved: an "(unincorporated)" answer is county-only, a school district answer fills
   `school_board`.
 - `available: true`, no questions, a resolved `place`: saved with no question.
