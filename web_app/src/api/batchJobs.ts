@@ -164,6 +164,8 @@ export type BatchJobsDashboardPayload = {
   source?: 'database' | 'files'
   /** ``summary`` = metrics only; ``full`` = all per-video rows included. */
   detail?: 'summary' | 'full' | string
+  /** True for the copy saved before the API restarted, while new counts run (#3903). */
+  from_saved?: boolean
 }
 
 export type LaunchStepState = 'running' | 'exited' | 'vanished'

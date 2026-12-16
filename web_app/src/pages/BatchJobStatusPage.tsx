@@ -40,6 +40,7 @@ import {
   vanishedLaunchSteps,
 } from '../lib/launchVanished'
 import { LAUNCH_GATE_TEXT, launchGate } from '../lib/launchStatusGate'
+import { savedSummaryNote } from '../lib/savedSummaryNote'
 import { LinkifiedText } from '../utils/linkifiedText'
 import {
   formatCompactHours,
@@ -1658,9 +1659,13 @@ export default function BatchJobStatusPage() {
         </div>
       )}
 
-      {isFetching && data && (
+      {data?.from_saved ? (
+        <p role="status" className="text-xs text-slate-600">
+          {savedSummaryNote(data.generated_at)}
+        </p>
+      ) : isFetching && data ? (
         <p className="text-xs text-slate-500">Refreshing batch summary…</p>
-      )}
+      ) : null}
 
       {isError && (
         <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">
