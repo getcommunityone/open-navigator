@@ -1025,9 +1025,432 @@ export default function HomeV9() {
       <HomeDataStories stateCode={stateCode} city={city ?? null} onPlaceApply={applyTitlePlace} />
 
       <div className="v9-main" style={{ maxWidth: 1180, margin: '0 auto', padding: '0 24px' }}>
-        {/* ── Hero: thesis + search + trending ── */}
+        {/* ── Money hook (compact teal banner; REAL modal) — now the secondary
+            CTA, right under the data stories (#151, #4137). ── */}
+        <MoneyHookBanner />
+
+        {/* ── Contested + Raised Eyebrows — two dedicated lens sections (REAL
+            lens cards). The Contested header carries the single shared
+            time-window selector, which drives both the lenses query and Money
+            Moves below.
+
+            Fallback: when this place HAS recent (analyzed) meetings but BOTH
+            lenses come back empty — i.e. no analysis has surfaced a contested
+            vote or a flagged pattern yet — we hide the two "No activity" cards
+            and instead show the most recent meetings. That's a real, useful
+            signal for the user rather than a pair of dead-end empty states.
+            The shared time-window selector moves into that fallback header so
+            Money Moves below always keeps its control. ── */}
+        <section id="places" style={{ scrollMarginTop: 'calc(var(--site-header-h, 104px) + 8px)' }}>
+        <h2 className="font-display" style={{ fontSize: 26, fontWeight: 700, margin: '30px 0 0', color: '#1c1917' }} data-testid="places-heading">
+          {national || !stateCode ? 'National' : city ? `${city}, ${stateCode}` : (stateName(stateCode) ?? stateCode)}
+        </h2>
+        {(() => {
+          const contestedLens = lensById['contested']
+          const flagsLens = lensById['flags']
+          const contestedCards =
+            contestedLens && !contestedLens.placeholder ? contestedLens.cards.slice(0, 6) : []
+          const flagsCards = flagsLens && !flagsLens.placeholder ? flagsLens.cards.slice(0, 6) : []
+          // Only treat "empty" as real once the lenses query has resolved, so we
+          // don't flash the meetings fallback while the lenses are still loading.
+          const lensesEmpty = !!lensesData && contestedCards.length === 0 && flagsCards.length === 0
+          const showRecentFallback = lensesEmpty && recentMeetings.length > 0
+
+          // The single shared time-window selector — rendered in whichever
+          // section heads the block so Money Moves below always has its control.
+          const whenSelector = (
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginLeft: 'auto' }}>
+              {WHEN.map((w) => (
+                <Chip key={w.label} active={!!lensesData && when.window === w.window} onClick={() => setWhen(w)}>
+                  {w.label}
+                </Chip>
+              ))}
+            </div>
+          )
+
+          if (showRecentFallback) {
+            const fmtMeetingDate = (iso: string | null): string => {
+              if (!iso) return ''
+              const d = new Date(`${iso}T00:00:00`)
+              return Number.isNaN(d.getTime())
+                ? ''
+                : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+            }
+            return (
+              <section style={{ marginTop: 30 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                  <div style={{ width: 44, height: 44, borderRadius: 12, background: '#eff6ff', display: 'grid', placeItems: 'center', fontSize: 21 }}>
+                    🗓️
+                  </div>
+                  <div style={{ flex: 1, minWidth: 200 }}>
+                    <h2 className="font-display" style={{ fontSize: 22, fontWeight: 700, margin: 0, color: '#2563eb' }}>
+                      Recent meetings
+                    </h2>
+                    <div style={{ fontSize: 14, color: '#78716c' }}>The latest meetings, analyzed or not yet · 📍 {placeLabel}</div>
+                  </div>
+                  {whenSelector}
+                </div>
+
+                <div style={{ marginTop: 16, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 14 }}>
+                  {recentMeetings.map((m) => {
+                    const place = [m.city || m.jurisdiction || '', m.state_code].filter(Boolean).join(', ')
+                    const date = fmtMeetingDate(m.date)
+                    const analyzed = m.analyzed !== false
+                    // #2095: a light AI summary fills in where there is no full analysis.
+                    const light = analyzed ? null : pickHeadline(false, m)
+                    const href = meetingHref(m)
+                    const open = () => {
+                      if (!href) return
+                      if (/^https?:\/\//.test(href)) window.open(href, '_blank', 'noopener,noreferrer')
+                      else navigate(href, { state: { fromHome: true } })
+                    }
+                    return (
+                      <button
+                        key={m.meeting_id ?? `video-${m.video_id}`}
+                        onClick={open}
+                        style={{ display: 'flex', flexDirection: 'column', textAlign: 'left', background: '#fff', border: '1px solid #e7e5e4', borderRadius: 14, padding: 0, overflow: 'hidden', cursor: 'pointer', fontFamily: 'inherit' }}
+                      >
+                        {m.video_id && (
+                          <MeetingThumbnail
+                            videoId={m.video_id}
+                            alt={m.title ?? undefined}
+                            place={place}
+                            date={m.date}
+                            kind={inferThumbnailKind(m.title)}
+                          />
+                        )}
+                        <div style={{ padding: '14px 16px' }}>
+                          {!analyzed && (
+                            <span title={light ? AI_SUMMARY_TOOLTIP : undefined} style={{ display: 'inline-block', marginBottom: 6, fontSize: 10.5, fontWeight: 600, letterSpacing: '0.01em', color: '#57534e', background: '#f5f5f4', borderRadius: 999, padding: '2px 9px' }}>
+                              {light ? AI_SUMMARY_LABEL : NOT_ANALYZED}
+                            </span>
+                          )}
+                          <div className="clamp2" style={{ fontSize: 15, fontWeight: 700, color: INK, lineHeight: 1.3 }}>
+                            {light ? light.title : m.title || 'Untitled meeting'}
+                          </div>
+                          {light && (
+                            <div className="clamp3" style={{ marginTop: 6, fontSize: 13, color: '#44403c', lineHeight: 1.4 }}>
+                              {light.summary}
+                            </div>
+                          )}
+                          <div style={{ marginTop: 6, fontSize: 12.5, color: '#78716c', display: 'flex', flexWrap: 'wrap', gap: '2px 10px' }}>
+                            {place && <span>📍 {place}</span>}
+                            {date && <span>{date}</span>}
+                          </div>
+                          {!analyzed && !light && m.evidence && (
+                            <div style={{ marginTop: 8 }}>
+                              {m.evidence_label && (
+                                <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.01em', color: '#5f6b66' }}>
+                                  Mentions · {m.evidence_label}
+                                </div>
+                              )}
+                              <div className="clamp2" style={{ marginTop: 2, fontSize: 13, color: '#56635e', lineHeight: 1.35 }}>
+                                {highlightSnippet(m.evidence)}
+                              </div>
+                            </div>
+                          )}
+                          {analyzed && m.decision_count > 0 && (
+                            <div style={{ marginTop: 8 }}>
+                              <span style={{ display: 'inline-block', fontSize: 11.5, fontWeight: 600, color: TEAL_DARK, background: '#ecfdf5', borderRadius: 999, padding: '2px 9px' }}>
+                                {m.decision_count} {m.decision_count === 1 ? 'decision' : 'decisions'}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                      </button>
+                    )
+                  })}
+                </div>
+              </section>
+            )
+          }
+
+          const renderLens = (id: 'contested' | 'flags', withSelector: boolean) => {
+            const meta = SIGNAL_META[id]
+            const cards = id === 'contested' ? contestedCards : flagsCards
+            const lensState = cardState({ isPending: lensesPending, isError: lensesError, hasData: !!lensesData, empty: cards.length === 0 })
+            const note = widenedNote(lensesData?.widenedFrom ?? '', lensesData?.window, !!lensesData?.widenedFrom)
+            return (
+              <section style={{ marginTop: 30 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                  <div style={{ width: 44, height: 44, borderRadius: 12, background: meta.bg, display: 'grid', placeItems: 'center', fontSize: 21 }}>
+                    {meta.icon}
+                  </div>
+                  <div style={{ flex: 1, minWidth: 200 }}>
+                    <h2 className="font-display" style={{ fontSize: 22, fontWeight: 700, margin: 0, color: meta.color }}>
+                      {meta.name}
+                    </h2>
+                    <div style={{ fontSize: 14, color: '#78716c' }}>{meta.desc} · 📍 {placeLabel}</div>
+                  </div>
+                  {withSelector && whenSelector}
+                </div>
+
+                <div style={{ marginTop: 16 }}>
+                  {cards.length > 0 && (
+                    <p style={{ margin: '0 0 10px', fontSize: 13, color: '#78716c' }} data-testid="window-note">{lensRuleLine(id, note)}</p>
+                  )}
+                  {id === 'flags' && cards.length > 0 && (
+                    <div
+                      style={{
+                        marginBottom: 10,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 6,
+                        borderRadius: 999,
+                        border: '1px solid #ddd6fe',
+                        background: '#f5f3ff',
+                        color: '#5b21b6',
+                        fontSize: 11.5,
+                        fontWeight: 600,
+                        padding: '5px 10px',
+                      }}
+                    >
+                      Manual human review recommended
+                    </div>
+                  )}
+                  {cards.length > 0 ? (
+                    <LensCarousel
+                      cards={cards}
+                      lens={{ id, em: meta.icon, label: meta.name, clr: meta.color }}
+                      unscoped={national}
+                    />
+                  ) : lensState === 'loading' ? (
+                    <div className="animate-pulse" role="status" aria-busy="true" style={{ background: '#f5f5f4', border: '1px solid #e7e5e4', borderRadius: 14, height: 120 }}>
+                      <span className="sr-only">Loading {meta.name}…</span>
+                    </div>
+                  ) : lensState === 'error' ? (
+                    <div role="alert" style={{ background: '#fff', border: '1px solid #e7e5e4', borderRadius: 14, padding: '28px 16px', textAlign: 'center', color: '#78716c', fontSize: 14 }}>
+                      {meta.name} could not be loaded right now.{' '}
+                      <button type="button" onClick={() => void refetchLenses()} style={{ fontWeight: 600, color: TEAL_DARK, textDecoration: 'underline', background: 'none', border: 0, cursor: 'pointer', font: 'inherit' }}>
+                        Try again
+                      </button>
+                    </div>
+                  ) : (
+                    <div style={{ background: '#fff', border: '1px solid #e7e5e4', borderRadius: 14, padding: '28px 16px', textAlign: 'center', color: '#78716c', fontSize: 14 }}>
+                      No {meta.name} activity in {placeLabel} in any time window yet.
+                    </div>
+                  )}
+                </div>
+              </section>
+            )
+          }
+
+          // "What's New" — the most recent meetings in this place, rendered in
+          // the same tiles the topic lenses use, regardless of whether each
+          // meeting produced a decision. Sits at the top of the block in the
+          // normal case; in the empty-lenses fallback the "Recent meetings" grid
+          // above already covers these, so we don't double up.
+          const whatsNewCards = recentMeetings.map(meetingToCard)
+          const whatsNewSection =
+            whatsNewCards.length > 0 ? (
+              <section style={{ marginTop: 30 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                  <div style={{ width: 44, height: 44, borderRadius: 12, background: '#eff6ff', display: 'grid', placeItems: 'center', fontSize: 21 }}>
+                    🗓️
+                  </div>
+                  <div style={{ flex: 1, minWidth: 200 }}>
+                    <h2 className="font-display" style={{ fontSize: 22, fontWeight: 700, margin: 0, color: '#2563eb' }}>
+                      What&rsquo;s New
+                    </h2>
+                    <div style={{ fontSize: 14, color: '#78716c' }}>
+                      The most recent meetings, including ones not yet analyzed · 📍 {placeLabel}
+                    </div>
+                  </div>
+                </div>
+                <div style={{ marginTop: 16 }}>
+                  <LensCarousel
+                    cards={whatsNewCards}
+                    lens={{ id: 'whats-new', em: '🗓️', label: "What's New", clr: '#2563eb' }}
+                    unscoped={national}
+                  />
+                </div>
+              </section>
+            ) : null
+
+          return (
+            <>
+              {whatsNewSection}
+              {renderLens('contested', true)}
+              {renderLens('flags', false)}
+            </>
+          )
+        })()}
+        </section>
+
+        {/* ── Money Moves — compact one-line summary (REAL /api/money-flow
+            headline figure) that drills down into the full tabbed Sankey in a
+            modal, so it no longer dominates the page. ── */}
+        <section style={{ marginTop: 30, paddingBottom: 44 }}>
+          <MoneyMovesTeaser
+            national={national}
+            stateCode={stateCode}
+            city={city}
+            county={location?.county || undefined}
+            window={when.window}
+            placeLabel={placeLabel}
+          />
+        </section>
+      </div>
+
+
+      {/* ── How It Works (ported from the original home page, restyled for v9).
+          Header format matches the sibling "Our Impact" section: section name as
+          the centered <h2>, no mono eyebrow. ── */}
+      <section id="how-it-works" className="v9-section-full" style={{ background: '#fff', borderTop: '1px solid #e7e5e4', padding: '40px 24px', scrollMarginTop: 'calc(var(--site-header-h, 104px) - 32px)' }}>
+        <div style={{ maxWidth: 1180, margin: '0 auto' }}>
+          <div style={{ textAlign: 'center', maxWidth: 720, margin: '0 auto 18px' }}>
+            <h2 className="font-display" style={{ fontSize: 'clamp(26px, 3.6vw, 34px)', fontWeight: 800, margin: 0, color: INK }}>
+              How it works
+            </h2>
+            <p style={{ fontSize: 15, color: '#57534e', lineHeight: 1.45, marginTop: 8 }}>
+              Take real action on local issues — starting with your personal impact. Choose a cause, make a plan,
+              find help when someone needs direct support, track the decisions that matter, and build on open data.
+            </p>
+          </div>
+
+          <StepZeroImpact />
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 14, alignItems: 'stretch' }}>
+            {([
+              {
+                icon: '📍', title: 'Choose a cause, topic, place or question', hash: 'explore-causes',
+                items: [
+                  { kind: 'check', label: 'School Quality' },
+                  { kind: 'check', label: 'Property Taxes' },
+                  // The reader's own place (#1047), never a hard-coded one.
+                  { kind: 'check', label: location?.city ? `${location.city} Schools` : 'Local Schools' },
+                  { kind: 'check', label: 'Traffic & Roads' },
+                  { kind: 'arrow', label: 'Why are my taxes rising?' },
+                ],
+              },
+              {
+                icon: '💚', title: 'Find help & allies', hash: 'explore-find-help',
+                items: [
+                  { kind: 'check', label: 'Find Allies on Issues' },
+                  { kind: 'check', label: 'Neighborhood Groups' },
+                  { kind: 'check', label: 'Advocacy Support' },
+                  { kind: 'check', label: 'Local Networks' },
+                  { kind: 'arrow', label: 'Family Resources' },
+                ],
+              },
+              {
+                icon: '📊', title: 'Track decisions', hash: 'explore-track-decisions',
+                items: [
+                  { kind: 'check', label: 'School Board Votes' },
+                  { kind: 'check', label: 'Neighborhood Changes' },
+                  { kind: 'check', label: 'Public Safety' },
+                  { kind: 'check', label: 'New Developments Near Me' },
+                ],
+              },
+              {
+                icon: '🧩', title: 'Build with data', hash: 'explore-build',
+                items: [
+                  { kind: 'check', label: 'Local Trends' },
+                  { kind: 'check', label: 'Impact Maps' },
+                  { kind: 'arrow', label: 'Easy Tools' },
+                ],
+              },
+            ] as { icon: string; title: string; hash: string; items: { kind: 'check' | 'arrow' | 'note'; label: string }[] }[]).map((step) => (
+              <button
+                key={step.title}
+                onClick={() => navigate(`/explore#${step.hash}`)}
+                style={{ textAlign: 'left', background: '#fff', border: '1px solid #e7e5e4', borderRadius: 14, padding: 15, cursor: 'pointer', fontFamily: 'inherit', display: 'flex', flexDirection: 'column', gap: 0, boxShadow: '0 1px 2px rgba(28,25,23,0.04)' }}
+              >
+                <span style={{ width: 36, height: 36, borderRadius: 10, background: '#f0fdfa', display: 'grid', placeItems: 'center', fontSize: 18, marginBottom: 9 }}>
+                  {step.icon}
+                </span>
+                <span className="font-display" style={{ fontSize: 16, fontWeight: 700, color: INK, lineHeight: 1.25 }}>{step.title}</span>
+                <ul style={{ listStyle: 'none', margin: '9px 0 0', padding: 0, display: 'flex', flexDirection: 'column', gap: 5 }}>
+                  {step.items.map((it) => (
+                    <li
+                      key={it.label}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'flex-start',
+                        gap: 7,
+                        fontSize: 13,
+                        lineHeight: 1.4,
+                        color: it.kind === 'arrow' ? TEAL_DARK : it.kind === 'note' ? '#78716c' : '#44403c',
+                        fontWeight: it.kind === 'arrow' ? 700 : it.kind === 'note' ? 600 : 400,
+                      }}
+                    >
+                      <span aria-hidden style={{ flexShrink: 0, color: it.kind === 'arrow' ? TEAL_DARK : it.kind === 'note' ? '#78716c' : '#047857', fontWeight: 700 }}>
+                        {it.kind === 'arrow' ? '→' : it.kind === 'note' ? '•' : '✓'}
+                      </span>
+                      <span>{it.label}</span>
+                    </li>
+                  ))}
+                </ul>
+              </button>
+            ))}
+          </div>
+
+          <div style={{ textAlign: 'center', marginTop: 18, fontSize: 15, color: '#57534e' }}>
+            <span style={{ fontWeight: 700, color: INK }}>Ready to act?</span>{' '}
+            Show up at meetings · Write letters · Change the process
+          </div>
+        </div>
+      </section>
+
+      {/* ── Our Impact / Our Mission (ported from the original home page) ── */}
+      <section id="impact" className="v9-section-full" style={{ background: '#fafaf9', borderTop: '1px solid #e7e5e4', padding: '56px 24px', scrollMarginTop: 'calc(var(--site-header-h, 104px) - 32px)' }}>
+        <div style={{ maxWidth: 1180, margin: '0 auto' }}>
+          <div style={{ textAlign: 'center', marginBottom: 32 }}>
+            <h2 className="font-display" style={{ fontSize: 'clamp(26px, 3.6vw, 34px)', fontWeight: 800, margin: 0, color: INK }}>
+              Our Impact
+            </h2>
+            <p style={{ fontSize: 16, color: '#57534e', margin: '12px auto 18px', maxWidth: 640 }}>
+              One platform connecting residents, leaders, and funders to what&apos;s really happening on the ground.
+            </p>
+            <button
+              onClick={() => setShowStrategicPlan(true)}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: TEAL, color: '#fff', border: 'none', borderRadius: 999, padding: '11px 22px', fontSize: 14.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}
+            >
+              📄 View Our Strategic Plan
+            </button>
+          </div>
+
+          <div style={{ maxWidth: 720, margin: '0 auto', textAlign: 'center', background: '#fff', border: '1px solid #e7e5e4', borderRadius: 18, padding: '36px 28px' }}>
+            <h3 className="font-display" style={{ fontSize: 'clamp(22px, 3vw, 28px)', fontWeight: 800, margin: 0, color: INK }}>
+              Our Mission
+            </h3>
+            <p style={{ fontSize: 15, color: '#57534e', margin: '10px 0 14px', fontWeight: 600 }}>
+              CommunityOne: One Map for Every Community
+            </p>
+            <p style={{ fontSize: 15.5, color: '#44403c', lineHeight: 1.6, marginBottom: 12 }}>
+              Every person deserves to find the help they need and have a voice in the decisions that shape their lives.
+              But public resources are scattered, gaps go unseen, and communities are left navigating alone.
+            </p>
+            <p style={{ fontSize: 15.5, color: '#44403c', lineHeight: 1.6, marginBottom: 22 }}>
+              CommunityOne changes that. One platform connects residents, leaders, and funders to what&apos;s really
+              happening on the ground — so no community has to fight just to be seen.
+            </p>
+            <button
+              onClick={() => navigate('/explore')}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: INK, color: '#fff', border: 'none', borderRadius: 10, padding: '11px 20px', fontSize: 14.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}
+            >
+              Start Exploring →
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* ── The thesis, under Impact (#995). ── */}
+      <section className="v9-section-full" aria-labelledby="home-thesis-h" style={{ background: '#fff', borderTop: '1px solid #e7e5e4', padding: '52px 24px', textAlign: 'center' }}>
+        <h2 id="home-thesis-h" className="font-display" style={{ fontSize: 'clamp(32px, 5vw, 52px)', fontWeight: 900, margin: 0, lineHeight: 1.05, letterSpacing: '-0.02em', color: INK }}>
+          Every local decision, in one place.
+        </h2>
+        <p style={{ fontSize: 'clamp(16px, 2vw, 19px)', fontWeight: 500, color: '#57534e', maxWidth: 760, margin: '16px auto 0', lineHeight: 1.5 }}>
+          Search the meetings, votes, spending, and debates shaping your community.
+          <br />
+          Free, forever.
+        </p>
+      </section>
+
+      <div className="v9-main" style={{ maxWidth: 1180, margin: '0 auto', padding: '0 24px' }}>
+        {/* ── Search, last (#4137, owner): the page runs in the header's order (Data stories, Your town, How it works). ── */}
         {/* The header's magnifying glass scrolls here; results open on /search from this search. */}
-        <section id="search" className="v9-hero" style={{ padding: '44px 0 6px', textAlign: 'center', scrollMarginTop: 'calc(var(--site-header-h, 104px) + 8px)' }}>
+        <section id="search" className="v9-hero" style={{ padding: '44px 0 64px', textAlign: 'center', scrollMarginTop: 'calc(var(--site-header-h, 104px) + 8px)' }}>
           {/* #995: the thesis ("Every local decision, in one place.") now closes the page, under Impact. */}
           <h2 className="font-display" style={{ fontSize: 'clamp(28px, 4vw, 40px)', fontWeight: 800, margin: 0, lineHeight: 1.1, color: INK }}>
             Search your community
@@ -1770,428 +2193,7 @@ export default function HomeV9() {
           </div>
 
         </section>
-
-        {/* ── Money hook (compact teal banner; REAL modal) — now the secondary
-            CTA, below the hero and its trending questions (#151). ── */}
-        <MoneyHookBanner />
-
-        {/* ── Contested + Raised Eyebrows — two dedicated lens sections (REAL
-            lens cards). The Contested header carries the single shared
-            time-window selector, which drives both the lenses query and Money
-            Moves below.
-
-            Fallback: when this place HAS recent (analyzed) meetings but BOTH
-            lenses come back empty — i.e. no analysis has surfaced a contested
-            vote or a flagged pattern yet — we hide the two "No activity" cards
-            and instead show the most recent meetings. That's a real, useful
-            signal for the user rather than a pair of dead-end empty states.
-            The shared time-window selector moves into that fallback header so
-            Money Moves below always keeps its control. ── */}
-        <section id="places" style={{ scrollMarginTop: 'calc(var(--site-header-h, 104px) + 8px)' }}>
-        <h2 className="font-display" style={{ fontSize: 26, fontWeight: 700, margin: '30px 0 0', color: '#1c1917' }} data-testid="places-heading">
-          {national || !stateCode ? 'National' : city ? `${city}, ${stateCode}` : (stateName(stateCode) ?? stateCode)}
-        </h2>
-        {(() => {
-          const contestedLens = lensById['contested']
-          const flagsLens = lensById['flags']
-          const contestedCards =
-            contestedLens && !contestedLens.placeholder ? contestedLens.cards.slice(0, 6) : []
-          const flagsCards = flagsLens && !flagsLens.placeholder ? flagsLens.cards.slice(0, 6) : []
-          // Only treat "empty" as real once the lenses query has resolved, so we
-          // don't flash the meetings fallback while the lenses are still loading.
-          const lensesEmpty = !!lensesData && contestedCards.length === 0 && flagsCards.length === 0
-          const showRecentFallback = lensesEmpty && recentMeetings.length > 0
-
-          // The single shared time-window selector — rendered in whichever
-          // section heads the block so Money Moves below always has its control.
-          const whenSelector = (
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginLeft: 'auto' }}>
-              {WHEN.map((w) => (
-                <Chip key={w.label} active={!!lensesData && when.window === w.window} onClick={() => setWhen(w)}>
-                  {w.label}
-                </Chip>
-              ))}
-            </div>
-          )
-
-          if (showRecentFallback) {
-            const fmtMeetingDate = (iso: string | null): string => {
-              if (!iso) return ''
-              const d = new Date(`${iso}T00:00:00`)
-              return Number.isNaN(d.getTime())
-                ? ''
-                : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-            }
-            return (
-              <section style={{ marginTop: 30 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-                  <div style={{ width: 44, height: 44, borderRadius: 12, background: '#eff6ff', display: 'grid', placeItems: 'center', fontSize: 21 }}>
-                    🗓️
-                  </div>
-                  <div style={{ flex: 1, minWidth: 200 }}>
-                    <h2 className="font-display" style={{ fontSize: 22, fontWeight: 700, margin: 0, color: '#2563eb' }}>
-                      Recent meetings
-                    </h2>
-                    <div style={{ fontSize: 14, color: '#78716c' }}>The latest meetings, analyzed or not yet · 📍 {placeLabel}</div>
-                  </div>
-                  {whenSelector}
-                </div>
-
-                <div style={{ marginTop: 16, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 14 }}>
-                  {recentMeetings.map((m) => {
-                    const place = [m.city || m.jurisdiction || '', m.state_code].filter(Boolean).join(', ')
-                    const date = fmtMeetingDate(m.date)
-                    const analyzed = m.analyzed !== false
-                    // #2095: a light AI summary fills in where there is no full analysis.
-                    const light = analyzed ? null : pickHeadline(false, m)
-                    const href = meetingHref(m)
-                    const open = () => {
-                      if (!href) return
-                      if (/^https?:\/\//.test(href)) window.open(href, '_blank', 'noopener,noreferrer')
-                      else navigate(href, { state: { fromHome: true } })
-                    }
-                    return (
-                      <button
-                        key={m.meeting_id ?? `video-${m.video_id}`}
-                        onClick={open}
-                        style={{ display: 'flex', flexDirection: 'column', textAlign: 'left', background: '#fff', border: '1px solid #e7e5e4', borderRadius: 14, padding: 0, overflow: 'hidden', cursor: 'pointer', fontFamily: 'inherit' }}
-                      >
-                        {m.video_id && (
-                          <MeetingThumbnail
-                            videoId={m.video_id}
-                            alt={m.title ?? undefined}
-                            place={place}
-                            date={m.date}
-                            kind={inferThumbnailKind(m.title)}
-                          />
-                        )}
-                        <div style={{ padding: '14px 16px' }}>
-                          {!analyzed && (
-                            <span title={light ? AI_SUMMARY_TOOLTIP : undefined} style={{ display: 'inline-block', marginBottom: 6, fontSize: 10.5, fontWeight: 600, letterSpacing: '0.01em', color: '#57534e', background: '#f5f5f4', borderRadius: 999, padding: '2px 9px' }}>
-                              {light ? AI_SUMMARY_LABEL : NOT_ANALYZED}
-                            </span>
-                          )}
-                          <div className="clamp2" style={{ fontSize: 15, fontWeight: 700, color: INK, lineHeight: 1.3 }}>
-                            {light ? light.title : m.title || 'Untitled meeting'}
-                          </div>
-                          {light && (
-                            <div className="clamp3" style={{ marginTop: 6, fontSize: 13, color: '#44403c', lineHeight: 1.4 }}>
-                              {light.summary}
-                            </div>
-                          )}
-                          <div style={{ marginTop: 6, fontSize: 12.5, color: '#78716c', display: 'flex', flexWrap: 'wrap', gap: '2px 10px' }}>
-                            {place && <span>📍 {place}</span>}
-                            {date && <span>{date}</span>}
-                          </div>
-                          {!analyzed && !light && m.evidence && (
-                            <div style={{ marginTop: 8 }}>
-                              {m.evidence_label && (
-                                <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.01em', color: '#5f6b66' }}>
-                                  Mentions · {m.evidence_label}
-                                </div>
-                              )}
-                              <div className="clamp2" style={{ marginTop: 2, fontSize: 13, color: '#56635e', lineHeight: 1.35 }}>
-                                {highlightSnippet(m.evidence)}
-                              </div>
-                            </div>
-                          )}
-                          {analyzed && m.decision_count > 0 && (
-                            <div style={{ marginTop: 8 }}>
-                              <span style={{ display: 'inline-block', fontSize: 11.5, fontWeight: 600, color: TEAL_DARK, background: '#ecfdf5', borderRadius: 999, padding: '2px 9px' }}>
-                                {m.decision_count} {m.decision_count === 1 ? 'decision' : 'decisions'}
-                              </span>
-                            </div>
-                          )}
-                        </div>
-                      </button>
-                    )
-                  })}
-                </div>
-              </section>
-            )
-          }
-
-          const renderLens = (id: 'contested' | 'flags', withSelector: boolean) => {
-            const meta = SIGNAL_META[id]
-            const cards = id === 'contested' ? contestedCards : flagsCards
-            const lensState = cardState({ isPending: lensesPending, isError: lensesError, hasData: !!lensesData, empty: cards.length === 0 })
-            const note = widenedNote(lensesData?.widenedFrom ?? '', lensesData?.window, !!lensesData?.widenedFrom)
-            return (
-              <section style={{ marginTop: 30 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-                  <div style={{ width: 44, height: 44, borderRadius: 12, background: meta.bg, display: 'grid', placeItems: 'center', fontSize: 21 }}>
-                    {meta.icon}
-                  </div>
-                  <div style={{ flex: 1, minWidth: 200 }}>
-                    <h2 className="font-display" style={{ fontSize: 22, fontWeight: 700, margin: 0, color: meta.color }}>
-                      {meta.name}
-                    </h2>
-                    <div style={{ fontSize: 14, color: '#78716c' }}>{meta.desc} · 📍 {placeLabel}</div>
-                  </div>
-                  {withSelector && whenSelector}
-                </div>
-
-                <div style={{ marginTop: 16 }}>
-                  {cards.length > 0 && (
-                    <p style={{ margin: '0 0 10px', fontSize: 13, color: '#78716c' }} data-testid="window-note">{lensRuleLine(id, note)}</p>
-                  )}
-                  {id === 'flags' && cards.length > 0 && (
-                    <div
-                      style={{
-                        marginBottom: 10,
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 6,
-                        borderRadius: 999,
-                        border: '1px solid #ddd6fe',
-                        background: '#f5f3ff',
-                        color: '#5b21b6',
-                        fontSize: 11.5,
-                        fontWeight: 600,
-                        padding: '5px 10px',
-                      }}
-                    >
-                      Manual human review recommended
-                    </div>
-                  )}
-                  {cards.length > 0 ? (
-                    <LensCarousel
-                      cards={cards}
-                      lens={{ id, em: meta.icon, label: meta.name, clr: meta.color }}
-                      unscoped={national}
-                    />
-                  ) : lensState === 'loading' ? (
-                    <div className="animate-pulse" role="status" aria-busy="true" style={{ background: '#f5f5f4', border: '1px solid #e7e5e4', borderRadius: 14, height: 120 }}>
-                      <span className="sr-only">Loading {meta.name}…</span>
-                    </div>
-                  ) : lensState === 'error' ? (
-                    <div role="alert" style={{ background: '#fff', border: '1px solid #e7e5e4', borderRadius: 14, padding: '28px 16px', textAlign: 'center', color: '#78716c', fontSize: 14 }}>
-                      {meta.name} could not be loaded right now.{' '}
-                      <button type="button" onClick={() => void refetchLenses()} style={{ fontWeight: 600, color: TEAL_DARK, textDecoration: 'underline', background: 'none', border: 0, cursor: 'pointer', font: 'inherit' }}>
-                        Try again
-                      </button>
-                    </div>
-                  ) : (
-                    <div style={{ background: '#fff', border: '1px solid #e7e5e4', borderRadius: 14, padding: '28px 16px', textAlign: 'center', color: '#78716c', fontSize: 14 }}>
-                      No {meta.name} activity in {placeLabel} in any time window yet.
-                    </div>
-                  )}
-                </div>
-              </section>
-            )
-          }
-
-          // "What's New" — the most recent meetings in this place, rendered in
-          // the same tiles the topic lenses use, regardless of whether each
-          // meeting produced a decision. Sits at the top of the block in the
-          // normal case; in the empty-lenses fallback the "Recent meetings" grid
-          // above already covers these, so we don't double up.
-          const whatsNewCards = recentMeetings.map(meetingToCard)
-          const whatsNewSection =
-            whatsNewCards.length > 0 ? (
-              <section style={{ marginTop: 30 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-                  <div style={{ width: 44, height: 44, borderRadius: 12, background: '#eff6ff', display: 'grid', placeItems: 'center', fontSize: 21 }}>
-                    🗓️
-                  </div>
-                  <div style={{ flex: 1, minWidth: 200 }}>
-                    <h2 className="font-display" style={{ fontSize: 22, fontWeight: 700, margin: 0, color: '#2563eb' }}>
-                      What&rsquo;s New
-                    </h2>
-                    <div style={{ fontSize: 14, color: '#78716c' }}>
-                      The most recent meetings, including ones not yet analyzed · 📍 {placeLabel}
-                    </div>
-                  </div>
-                </div>
-                <div style={{ marginTop: 16 }}>
-                  <LensCarousel
-                    cards={whatsNewCards}
-                    lens={{ id: 'whats-new', em: '🗓️', label: "What's New", clr: '#2563eb' }}
-                    unscoped={national}
-                  />
-                </div>
-              </section>
-            ) : null
-
-          return (
-            <>
-              {whatsNewSection}
-              {renderLens('contested', true)}
-              {renderLens('flags', false)}
-            </>
-          )
-        })()}
-        </section>
-
-        {/* ── Money Moves — compact one-line summary (REAL /api/money-flow
-            headline figure) that drills down into the full tabbed Sankey in a
-            modal, so it no longer dominates the page. ── */}
-        <section style={{ marginTop: 30, paddingBottom: 44 }}>
-          <MoneyMovesTeaser
-            national={national}
-            stateCode={stateCode}
-            city={city}
-            county={location?.county || undefined}
-            window={when.window}
-            placeLabel={placeLabel}
-          />
-        </section>
       </div>
-
-
-      {/* ── How It Works (ported from the original home page, restyled for v9).
-          Header format matches the sibling "Our Impact" section: section name as
-          the centered <h2>, no mono eyebrow. ── */}
-      <section id="how-it-works" className="v9-section-full" style={{ background: '#fff', borderTop: '1px solid #e7e5e4', padding: '40px 24px', scrollMarginTop: 'calc(var(--site-header-h, 104px) - 32px)' }}>
-        <div style={{ maxWidth: 1180, margin: '0 auto' }}>
-          <div style={{ textAlign: 'center', maxWidth: 720, margin: '0 auto 18px' }}>
-            <h2 className="font-display" style={{ fontSize: 'clamp(26px, 3.6vw, 34px)', fontWeight: 800, margin: 0, color: INK }}>
-              How it works
-            </h2>
-            <p style={{ fontSize: 15, color: '#57534e', lineHeight: 1.45, marginTop: 8 }}>
-              Take real action on local issues — starting with your personal impact. Choose a cause, make a plan,
-              find help when someone needs direct support, track the decisions that matter, and build on open data.
-            </p>
-          </div>
-
-          <StepZeroImpact />
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 14, alignItems: 'stretch' }}>
-            {([
-              {
-                icon: '📍', title: 'Choose a cause, topic, place or question', hash: 'explore-causes',
-                items: [
-                  { kind: 'check', label: 'School Quality' },
-                  { kind: 'check', label: 'Property Taxes' },
-                  // The reader's own place (#1047), never a hard-coded one.
-                  { kind: 'check', label: location?.city ? `${location.city} Schools` : 'Local Schools' },
-                  { kind: 'check', label: 'Traffic & Roads' },
-                  { kind: 'arrow', label: 'Why are my taxes rising?' },
-                ],
-              },
-              {
-                icon: '💚', title: 'Find help & allies', hash: 'explore-find-help',
-                items: [
-                  { kind: 'check', label: 'Find Allies on Issues' },
-                  { kind: 'check', label: 'Neighborhood Groups' },
-                  { kind: 'check', label: 'Advocacy Support' },
-                  { kind: 'check', label: 'Local Networks' },
-                  { kind: 'arrow', label: 'Family Resources' },
-                ],
-              },
-              {
-                icon: '📊', title: 'Track decisions', hash: 'explore-track-decisions',
-                items: [
-                  { kind: 'check', label: 'School Board Votes' },
-                  { kind: 'check', label: 'Neighborhood Changes' },
-                  { kind: 'check', label: 'Public Safety' },
-                  { kind: 'check', label: 'New Developments Near Me' },
-                ],
-              },
-              {
-                icon: '🧩', title: 'Build with data', hash: 'explore-build',
-                items: [
-                  { kind: 'check', label: 'Local Trends' },
-                  { kind: 'check', label: 'Impact Maps' },
-                  { kind: 'arrow', label: 'Easy Tools' },
-                ],
-              },
-            ] as { icon: string; title: string; hash: string; items: { kind: 'check' | 'arrow' | 'note'; label: string }[] }[]).map((step) => (
-              <button
-                key={step.title}
-                onClick={() => navigate(`/explore#${step.hash}`)}
-                style={{ textAlign: 'left', background: '#fff', border: '1px solid #e7e5e4', borderRadius: 14, padding: 15, cursor: 'pointer', fontFamily: 'inherit', display: 'flex', flexDirection: 'column', gap: 0, boxShadow: '0 1px 2px rgba(28,25,23,0.04)' }}
-              >
-                <span style={{ width: 36, height: 36, borderRadius: 10, background: '#f0fdfa', display: 'grid', placeItems: 'center', fontSize: 18, marginBottom: 9 }}>
-                  {step.icon}
-                </span>
-                <span className="font-display" style={{ fontSize: 16, fontWeight: 700, color: INK, lineHeight: 1.25 }}>{step.title}</span>
-                <ul style={{ listStyle: 'none', margin: '9px 0 0', padding: 0, display: 'flex', flexDirection: 'column', gap: 5 }}>
-                  {step.items.map((it) => (
-                    <li
-                      key={it.label}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'flex-start',
-                        gap: 7,
-                        fontSize: 13,
-                        lineHeight: 1.4,
-                        color: it.kind === 'arrow' ? TEAL_DARK : it.kind === 'note' ? '#78716c' : '#44403c',
-                        fontWeight: it.kind === 'arrow' ? 700 : it.kind === 'note' ? 600 : 400,
-                      }}
-                    >
-                      <span aria-hidden style={{ flexShrink: 0, color: it.kind === 'arrow' ? TEAL_DARK : it.kind === 'note' ? '#78716c' : '#047857', fontWeight: 700 }}>
-                        {it.kind === 'arrow' ? '→' : it.kind === 'note' ? '•' : '✓'}
-                      </span>
-                      <span>{it.label}</span>
-                    </li>
-                  ))}
-                </ul>
-              </button>
-            ))}
-          </div>
-
-          <div style={{ textAlign: 'center', marginTop: 18, fontSize: 15, color: '#57534e' }}>
-            <span style={{ fontWeight: 700, color: INK }}>Ready to act?</span>{' '}
-            Show up at meetings · Write letters · Change the process
-          </div>
-        </div>
-      </section>
-
-      {/* ── Our Impact / Our Mission (ported from the original home page) ── */}
-      <section id="impact" className="v9-section-full" style={{ background: '#fafaf9', borderTop: '1px solid #e7e5e4', padding: '56px 24px', scrollMarginTop: 'calc(var(--site-header-h, 104px) - 32px)' }}>
-        <div style={{ maxWidth: 1180, margin: '0 auto' }}>
-          <div style={{ textAlign: 'center', marginBottom: 32 }}>
-            <h2 className="font-display" style={{ fontSize: 'clamp(26px, 3.6vw, 34px)', fontWeight: 800, margin: 0, color: INK }}>
-              Our Impact
-            </h2>
-            <p style={{ fontSize: 16, color: '#57534e', margin: '12px auto 18px', maxWidth: 640 }}>
-              One platform connecting residents, leaders, and funders to what&apos;s really happening on the ground.
-            </p>
-            <button
-              onClick={() => setShowStrategicPlan(true)}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: TEAL, color: '#fff', border: 'none', borderRadius: 999, padding: '11px 22px', fontSize: 14.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}
-            >
-              📄 View Our Strategic Plan
-            </button>
-          </div>
-
-          <div style={{ maxWidth: 720, margin: '0 auto', textAlign: 'center', background: '#fff', border: '1px solid #e7e5e4', borderRadius: 18, padding: '36px 28px' }}>
-            <h3 className="font-display" style={{ fontSize: 'clamp(22px, 3vw, 28px)', fontWeight: 800, margin: 0, color: INK }}>
-              Our Mission
-            </h3>
-            <p style={{ fontSize: 15, color: '#57534e', margin: '10px 0 14px', fontWeight: 600 }}>
-              CommunityOne: One Map for Every Community
-            </p>
-            <p style={{ fontSize: 15.5, color: '#44403c', lineHeight: 1.6, marginBottom: 12 }}>
-              Every person deserves to find the help they need and have a voice in the decisions that shape their lives.
-              But public resources are scattered, gaps go unseen, and communities are left navigating alone.
-            </p>
-            <p style={{ fontSize: 15.5, color: '#44403c', lineHeight: 1.6, marginBottom: 22 }}>
-              CommunityOne changes that. One platform connects residents, leaders, and funders to what&apos;s really
-              happening on the ground — so no community has to fight just to be seen.
-            </p>
-            <button
-              onClick={() => navigate('/explore')}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: INK, color: '#fff', border: 'none', borderRadius: 10, padding: '11px 20px', fontSize: 14.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}
-            >
-              Start Exploring →
-            </button>
-          </div>
-        </div>
-      </section>
-
-      {/* ── The thesis, under Impact (#995). ── */}
-      <section className="v9-section-full" aria-labelledby="home-thesis-h" style={{ background: '#fff', borderTop: '1px solid #e7e5e4', padding: '52px 24px', textAlign: 'center' }}>
-        <h2 id="home-thesis-h" className="font-display" style={{ fontSize: 'clamp(32px, 5vw, 52px)', fontWeight: 900, margin: 0, lineHeight: 1.05, letterSpacing: '-0.02em', color: INK }}>
-          Every local decision, in one place.
-        </h2>
-        <p style={{ fontSize: 'clamp(16px, 2vw, 19px)', fontWeight: 500, color: '#57534e', maxWidth: 760, margin: '16px auto 0', lineHeight: 1.5 }}>
-          Search the meetings, votes, spending, and debates shaping your community.
-          <br />
-          Free, forever.
-        </p>
-      </section>
 
       {/* Strategic Plan PDF — lightweight modal (real PDF in public/pdf). */}
       {showStrategicPlan && (
