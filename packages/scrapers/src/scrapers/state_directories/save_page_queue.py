@@ -21,7 +21,7 @@ queue, so the person always knows what is next and what was done:
     python -m scrapers.state_directories.save_page_queue progress   # done / skipped / to do
 
 The "Save a page" view on /admin/website-lookup walks a person through the queue (``api/routes/save_page_queue.py``).
-The league downloader doesn't read ``saved_pages/`` yet; that is the next slice of #2767.
+The league downloader reads ``saved_pages/`` (:func:`league_saved_pages`) before it fetches a page.
 Docs: ``web_docs/docs/data-sources/google-website-lookup.md`` ("Save a page").
 """
 
@@ -110,20 +110,35 @@ def _read_json(path: Path) -> dict:
     return doc if isinstance(doc, dict) else {}
 
 
-def league_saved_urls(state_dir: Path) -> set[str]:
-    """URLs a person already saved for this state's league (``saved_pages/index.jsonl``)."""
-    index = state_dir / LEAGUE_SAVED_DIR / "index.jsonl"
-    urls: set[str] = set()
+def league_saved_pages(state_dir: Path) -> dict[str, Path]:
+    """Pages a person saved for this state's league: URL → the saved HTML file (``saved_pages/index.jsonl``).
+
+    The last line for a URL wins. A line whose file is missing, or that names a file outside ``saved_pages/``, is
+    left out.
+    """
+    saved_dir = state_dir / LEAGUE_SAVED_DIR
+    index = saved_dir / "index.jsonl"
+    pages: dict[str, Path] = {}
     if not index.is_file():
-        return urls
+        return pages
     for line in index.read_text(encoding="utf-8").splitlines():
         try:
             rec = json.loads(line)
         except ValueError:
             continue
-        if isinstance(rec, dict) and rec.get("url"):
-            urls.add(str(rec["url"]))
-    return urls
+        if not isinstance(rec, dict) or not rec.get("url"):
+            continue
+        url = str(rec["url"])
+        name = Path(str(rec.get("file") or f"{url_key(url)}.html")).name
+        path = saved_dir / name
+        if path.is_file():
+            pages[url] = path
+    return pages
+
+
+def league_saved_urls(state_dir: Path) -> set[str]:
+    """URLs a person already saved for this state's league (``saved_pages/index.jsonl``)."""
+    return set(league_saved_pages(state_dir))
 
 
 def _http_reason(status: object) -> str:

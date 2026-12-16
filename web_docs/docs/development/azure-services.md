@@ -79,8 +79,27 @@ image is 1.9 GB to send, and a push from that machine was cut off partway.
 **Send a new version only:** `python -m hosting.azure.dev_site build`, then `ship`. `build` uses the last commit, not
 uncommitted work, so nothing private in the checkout can end up in the image.
 
-**Google sign-in** works once the owner adds `<dev_site_url>/api/auth/callback/google` to the authorized redirect URIs of
-the site's Google OAuth client (https://console.cloud.google.com/apis/credentials).
+**Sign-in methods (#4086).** Each provider sends the reader back to `<dev_site_url>/api/auth/callback/<provider>`, so
+that address has to be in the provider's app before a sign-in can finish. Today `<dev_site_url>` is
+`https://ca-opennav-nonprod-eastus-001.thankfulmeadow-dad96416.eastus.azurecontainerapps.io`. The owner adds it:
+
+| Provider | Return address | Where to add it | Settings the app reads (Key Vault secrets) |
+|---|---|---|---|
+| Google | `<dev_site_url>/api/auth/callback/google` | Google Cloud console, the site's OAuth client, Authorized redirect URIs (https://console.cloud.google.com/apis/credentials) | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (`dev-site-google-client-id`, `dev-site-google-client-secret`) |
+| Hugging Face | `<dev_site_url>/api/auth/callback/huggingface` | Hugging Face, Settings, Connected Apps, the app's Redirect URLs (https://huggingface.co/settings/connected-applications) | `HUGGINGFACE_CLIENT_ID`, `HUGGINGFACE_CLIENT_SECRET` (`dev-site-huggingface-client-id`, `dev-site-huggingface-client-secret`) |
+| Facebook | `<dev_site_url>/api/auth/callback/facebook` | Meta for Developers, the app, Facebook Login, Settings, Valid OAuth Redirect URIs (https://developers.facebook.com/apps) | `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET` (`dev-site-facebook-app-id`, `dev-site-facebook-app-secret`) |
+| GitHub | `<dev_site_url>/api/auth/callback/github` | GitHub, Settings, Developer settings, OAuth Apps. A GitHub OAuth app holds one callback URL, so the dev site needs its own app (https://github.com/settings/developers) | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` (`dev-site-github-client-id`, `dev-site-github-client-secret`) |
+
+Only Google's secrets are wired today (`COPIED_SECRETS` in `packages/hosting/src/hosting/azure/dev_site.py` and
+`dev_site_secrets` in `infra/azure/services/dev_site.tf`; a test checks the two name the same secrets). The other three
+are the names to add, in both places, when the owner sets those apps up; `make deploy-dev-site` (owner only) applies it.
+
+**A sign-in screen offers only what the site has set up.** `GET /api/auth/providers` answers
+`{"providers": [...]}`: the providers whose client id and secret are both set on that site, in the order Google,
+Facebook, GitHub, Hugging Face. Every sign-in screen (the header menu, the admin sign-in, Follow, Claim this profile,
+"Is this you?", the feed set-up) drops a button the site can't start, so the dev site shows only Google until the others
+are added. Until the answer arrives, or if it fails, the buttons show as before, and a missing one still answers 503
+with the reason on click. No setting's value is ever sent, only provider names.
 
 **Know before you share it:**
 

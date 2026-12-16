@@ -1,3 +1,4 @@
+import { useOfferedProviders } from '../hooks/useOfferedProviders'
 // "Is this you?" — claim an official's profile and propose edits (#1062).
 // Verified claims (sign-in email matches the official address) can propose a new
 // title, biography or photo URL; any claimant can send feedback. Every submission
@@ -113,6 +114,8 @@ function EditField({
 }
 
 export default function ClaimProfile({ personId }: { personId: string }) {
+  // #4086: only the sign-in methods set up on this site.
+  const offeredProviders = useOfferedProviders(PROVIDERS, (p) => p.id)
   const { isAuthenticated, isLoading: authLoading, login } = useAuth()
   const [claim, setClaim] = useState<PersonClaim | null>(null)
   const [loading, setLoading] = useState(false)
@@ -168,7 +171,7 @@ export default function ClaimProfile({ personId }: { personId: string }) {
             site, you can then suggest corrections to your title, biography and photo.
           </p>
           <div className="flex flex-wrap gap-2">
-            {PROVIDERS.map((p) => (
+            {offeredProviders.map((p) => (
               <button
                 key={p.id}
                 type="button"
