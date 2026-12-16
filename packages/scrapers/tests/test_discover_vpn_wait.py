@@ -28,7 +28,7 @@ def test_discover_channels_waits_and_retries_same_county_on_vpn_drop(monkeypatch
                 {
                     "channel_id": f"UC_{county[:4]}",
                     "channel_url": f"https://www.youtube.com/channel/UC_{county[:4]}",
-                    "channel_title": county,
+                    "channel_title": f"{county}, AL",
                     "discovery_method": "youtube_api",
                 }
             ]
