@@ -25,7 +25,10 @@ Wikipedia, which may be non-free fair use.
 ## Loading the credit
 
 `python -m ingestion.wikidata.place_images --states AL` asks the Commons API (`prop=imageinfo`, `iiprop=url|size|extmetadata`,
-a 1600 px thumbnail) for up to 50 files a request, one request at a time, as `open-navigator`. A 403 or 429 stops it.
+a 1600 px thumbnail) for up to 50 files a request, one request at a time and 10 seconds apart, as `open-navigator`.
+A 429 that says how long to wait (`Retry-After`, up to 15 minutes) is waited out once. A second one, a 403, or a 429 that
+gives no time stops the run. Each answer is saved before the next request, and a later run asks only about places not
+saved yet or whose Wikidata photo changed (`--refresh` asks about all of them again), so a stopped run loses nothing.
 It lands one row per place in `bronze.bronze_wikidata_place_image`:
 
 - **Keys:** `wikidata_id` (PK), `item_label`, `state_code`, `jurisdiction_type`, `fips_code`, `gnis_id`.
