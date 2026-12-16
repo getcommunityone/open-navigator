@@ -81,6 +81,13 @@ from scrapers.state_directories.crawl import is_government_host
 
 TABLE = "bronze.bronze_jurisdiction_meeting_source"
 LINK_TABLE = "bronze.bronze_jurisdiction_page_link"
+
+
+def link_kind_check() -> str:
+    """The CHECK clause on ``bronze_jurisdiction_page_link.kind``, from ``page_links.KINDS``."""
+    return "CHECK (kind IN (" + ", ".join(f"'{k}'" for k in LINK_KINDS) + "))"
+
+
 NONE_PLATFORM = "none"
 # Platforms the pipeline already reads (so "readers to build" leaves them out).
 PLATFORMS_ALREADY_READ = frozenset({
@@ -482,12 +489,13 @@ class PgWarehouse:
                     link_text         text,
                     found_on          text,
                     surveyed_at       timestamptz NOT NULL DEFAULT now(),
-                    CONSTRAINT bronze_jurisdiction_page_link_pkey PRIMARY KEY (jurisdiction_id, kind, url),
-                    CONSTRAINT bronze_jurisdiction_page_link_kind_chk
-                        CHECK (kind IN ('officials', 'directory', 'bodies', 'legislation', 'code'))
+                    CONSTRAINT bronze_jurisdiction_page_link_pkey PRIMARY KEY (jurisdiction_id, kind, url)
                 )
                 """
             )
+            # The kind check follows page_links.KINDS, so a table made before a new kind (#2278) is widened in place.
+            cur.execute(f"ALTER TABLE {LINK_TABLE} DROP CONSTRAINT IF EXISTS bronze_jurisdiction_page_link_kind_chk")
+            cur.execute(f"ALTER TABLE {LINK_TABLE} ADD CONSTRAINT bronze_jurisdiction_page_link_kind_chk {link_kind_check()}")
             if not rows and not link_rows:
                 return 0
             cols = [

@@ -20,6 +20,7 @@ from scrapers.discovery.contact_extract_from_html import (
     is_generic_mailbox_email,
     normalize_structured_contact_row,
 )
+from scrapers.discovery.contacts_bundle import is_probable_non_person_contact
 
 
 _NON_PERSON_PROFILE_NAME_RE = re.compile(
@@ -44,92 +45,10 @@ _NON_PERSON_PROFILE_SINGLE_WORD_RE = re.compile(
     r"(?is)^(?:flag|flags|icon|icons|menu|logo|image|avatar|placeholder)$"
 )
 
-_NON_PERSON_NAME_RE = re.compile(
-    r"(?is)^(?:end\s+latest\s+posts\s+section|"
-    r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)\s+\d{1,2},\s+\d{4}\s+read\s+more)\s*$"
-)
-
-_NON_PERSON_TITLE_RE = re.compile(
-    r"(?is)^(?:.+\s+search\s+results?|"
-    r"meetings\s+search\s+results?|minutes\s+search\s+results?|agenda\s+search\s+results?|"
-    r"board\s+search\s+results?|council\s+search\s+results?|commission\s+search\s+results?)\s*$"
-)
-_UI_ACTION_PERSON_NAME_RE = re.compile(
-    r"(?is)^(?:view\s+(?:meeting\s+)?minutes|live\s+video\s+streaming|click\s+here)\b",
-)
-
 
 def _is_probable_non_person_contact(row: Dict[str, Any]) -> bool:
     """Return True for obvious search-result or UI artifact rows."""
-    name = str(row.get("person_name") or "").strip()
-    title = str(row.get("title_or_role") or "").strip()
-    email = str(row.get("email") or "").strip()
-    profile_url = str(row.get("profile_url") or "").strip()
-    method = str(row.get("extraction_method") or "").strip().lower()
-    page = str(row.get("source_page_url") or row.get("raw_row", {}).get("page_url") or "").strip().lower()
-
-    if method == "heading_section_plaintext" and _UI_ACTION_PERSON_NAME_RE.match(name):
-        return True
-    if method == "heading_section_plaintext" and name.lower() in {
-        "mayor",
-        "council",
-        "councilmember",
-        "commissioner",
-        "chair",
-        "phone",
-        "email",
-    }:
-        return True
-    if re.match(r"(?is)^please\s+call\b", name):
-        return True
-    if name.lower() in {"overview", "overview:", "contact", "contacts"}:
-        return True
-    if method == "civicplus_staff_directory_hcard":
-        page_l = page.lower()
-        if any(
-            x in page_l
-            for x in (
-                "/board",
-                "/commission",
-                "/beautification",
-                "/library-board",
-                "/personnel-board",
-                "/planning",
-                "/zoning",
-                "/education",
-                "/clinic",
-                "/safety-board",
-                "/housing",
-                "/industrial",
-            )
-        ) and not is_city_council_person_row(row):
-            return True
-    if re.match(r"^\d{1,6}\s+", name):
-        return True
-    if _NON_PERSON_PROFILE_SINGLE_WORD_RE.match(name):
-        return True
-
-    # Keep rows that have stronger person signals.
-    if email or profile_url:
-        if email and not profile_url and not name and not title and not str(row.get("department") or "").strip():
-            return True
-        if not name and not title and not str(row.get("department") or "").strip() and email:
-            if is_generic_mailbox_email(email):
-                return True
-        return False
-
-    # Strong junk patterns observed on WordPress search pages.
-    if _NON_PERSON_NAME_RE.match(name):
-        return True
-    if _NON_PERSON_TITLE_RE.match(title):
-        return True
-
-    # Heading plaintext rows coming from query-result pages are often non-person snippets.
-    if method == "heading_section_plaintext" and ("?s=" in page or "/search" in page):
-        if not email and not profile_url:
-            return True
-
-    return False
+    return is_probable_non_person_contact(row)
 
 
 def _is_person_profile_image_record(img: Dict[str, Any]) -> bool:

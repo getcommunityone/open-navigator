@@ -67,18 +67,59 @@ python -m llm.usage.budget --model claude-haiku-5-5 --soft                   # a
 python -m llm.usage.report --month                                          # month-to-date spend per model against its limit
 ```
 
+## In the batch jobs
+
+The analyze launcher (`packages/scrapers/scripts/youtube_run_priority_states_last_n.sh`, every Analyze and Reports step,
+light and full, and the per-jurisdiction `each` and `all` runs) asks the guard before each jurisdiction:
+
+```bash
+python -m llm.usage.budget --model <the step's model>
+```
+
+- The model is the one the step calls: `LIGHT_MODEL` (default `claude-haiku-5-5`) on the light tier, else
+  `GEMINI_FLASH_LITE_MODEL`, then `GOVERNANCE_GENAI_MODEL`, then `gemini-2.5-flash-lite`, the worker's own fallback.
+- It checks the daily limit for all steps and the monthly limits. The per-step `LLM_BUDGET_USD_<STEP>` is not used
+  here yet: usage rows are labelled by prompt stage (`part1`, `part2`, `report`), not by launcher step, so a step's
+  own spend can't be told apart until the rows carry the step.
+- When the call doesn't fit, the step makes no paid call. It writes one line,
+  `STOP: budget: skipped: daily budget 0 (claude-haiku-5-5, exit 3); skipping the remaining jurisdictions`, then
+  the spend against each limit. No later jurisdiction starts, and the step exits 0. The day's budget running out in the
+  middle of a run stops it the same way, before the next jurisdiction.
+- If the check itself fails (any exit other than 0 or 3), the step stops the same way, with `check failed:` and the
+  last line of the error: no proof of budget, no paid call.
+- A dry run (`DRY_RUN=1`) makes no paid call and skips the check.
+
+**At the default `LLM_DAILY_BUDGET_USD=0`, the nightly analyze and reports steps call no paid model.** Captions and
+the catalog still run. To let them run, set a daily budget in the environment that starts the jobs (for example
+`LLM_DAILY_BUDGET_USD=5`).
+
+## On the batch-jobs page
+
+The **Budget** panel, under Spend, shows today's spend against the daily budget (and says plainly when paid jobs are
+refused) and this month's spend per model against its limit, with the total. It reads
+`GET /api/batch-jobs/llm-budget` (admin), which reads this machine's usage logs, the same numbers the guard checks:
+
+```json
+{
+  "month": "2026-12", "day": "2026-12-15",
+  "daily_limit_usd": 0, "daily_spent_usd": 0, "paid_jobs_blocked": true, "blocked_by": ["daily"],
+  "lines": [{"model": "claude-haiku-5-5", "call_count": 0, "unpriced_call_count": 0, "spent_usd": 0, "limit_usd": 45}],
+  "total": {"model": "total", "call_count": 0, "unpriced_call_count": 0, "spent_usd": 0, "limit_usd": 200}
+}
+```
+
+`paid_jobs_blocked` is true when the daily or the monthly total is reached; `blocked_by` names each limit reached
+(`daily`, `monthly`, or `monthly <model>`, which stops only that model's jobs). `limit_usd` is `null` for a model with no limit of its own, and the page shows a dash, never $0. Today's and the last
+7 days' spend per stage stay in the Spend panel (`GET /api/batch-jobs/spend`, from `gold.llm_cost_daily`).
+
 ## Where it stands
 
-- **Done ([#3031](https://github.com/getcommunityone/open-navigator/issues/3031), first part):**
-  - the guard library;
-  - the command-line check;
-  - `llm.usage.report --month`.
-- **Not wired yet:** no paid call path calls the guard, so nothing changes at run time until it is wired.
-- **Next:** wire each paid call path:
-  - analyze-light and the other `meeting_transcript_policy` stages;
-  - the Open Publica rewrite;
-  - Jev screens.
-- **After that:**
-  - the batch-jobs spend endpoint and page;
+- **Done ([#3031](https://github.com/getcommunityone/open-navigator/issues/3031)):**
+  - the guard library, the command-line check and `llm.usage.report --month` (first part, #3811);
+  - the guard in the analyze launcher, and the Budget panel with `GET /api/batch-jobs/llm-budget` (second part).
+- **Next:**
+  - a `step` label on usage rows, so `LLM_BUDGET_USD_<STEP>` works in the launcher;
+  - a check inside `meeting_transcript_policy` before each meeting, so a long jurisdiction can't run past the budget;
+  - the Open Publica rewrite and Jev screens;
   - pricing `jev-*` in `gold.llm_call_cost`;
   - the nightly crawl's per-step cost summary.

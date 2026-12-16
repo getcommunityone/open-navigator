@@ -225,6 +225,8 @@ rate_limit_config = RateLimitConfig.from_env(
         "/api/document/proxy": "30/minute burst 15",
         "/api/chat/meetings": "20/minute burst 5",
         "/api/contact/submit": "10/minute burst 3",
+        # #2297: identity-free action counts; a page sends a handful per visit.
+        "/api/conversion-events": "30/minute burst 10",
     },
     exempt=("/health", "/api/health", "/api/ready", "/api/spa-shell", "/static/", "/data/"),
 )
@@ -501,6 +503,7 @@ from api.routes import topic_organizations as topic_organizations_routes
 from api.routes import topic_outcomes as topic_outcomes_routes
 from api.routes import meeting_bill_links as meeting_bill_links_routes
 from api.routes import meeting_calendar as meeting_calendar_routes
+from api.routes import conversion_events as conversion_events_routes  # #2297 step 3
 from api.routes import topic_caption_facts as topic_caption_facts_routes
 from api.routes import organizations as organizations_routes
 from api.routes import money_and_talk as money_and_talk_routes
@@ -598,6 +601,7 @@ app.include_router(topic_outcomes_routes.router)
 # Meetings <-> the state bills they name (#1072); prefix /api baked in.
 app.include_router(meeting_bill_links_routes.router)
 app.include_router(meeting_calendar_routes.router)
+app.include_router(conversion_events_routes.router)
 # Prefix ("/api/topics") baked into the router (#1125): the facts behind a topic caption.
 app.include_router(topic_caption_facts_routes.router)
 # Prefix ("/api/organizations") baked into the router (#1015): the organization page.
@@ -650,6 +654,10 @@ app.include_router(homeless_resources_routes.router, prefix="/api")
 from api.routes import job_resources as job_resources_routes
 
 app.include_router(job_resources_routes.router, prefix="/api")
+# Job help near a place, from the American Job Centers (#2356, for find_help need=jobs)
+from api.routes import jobs_near as jobs_near_routes
+
+app.include_router(jobs_near_routes.router, prefix="/api")
 # Where a state takes unemployment claims, on the jobs map (#3129)
 from api.routes import jobs_unemployment as jobs_unemployment_routes
 

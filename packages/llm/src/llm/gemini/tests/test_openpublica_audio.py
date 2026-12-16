@@ -370,6 +370,7 @@ def test_an_openpublica_meeting_is_sent_as_uploaded_audio_slices_and_cleaned_up(
     )  # every upload deleted
     assert not (cache / "_audio").exists()  # and the local audio
     assert ns.result["complete"] and ns.result["media_url"] == MEDIA
+    assert ns.result["diarization_route"] == "archive_audio"  # #3119
     assert ns.result["cost_usd"] == pytest.approx(
         2 * ae.gemini_usage_cost(fake.poll({"id": "x"}, "", None)["usage"]), abs=1e-4
     )
@@ -537,6 +538,7 @@ def test_youtube_slices_are_sent_exactly_as_before(tmp_path, monkeypatch):
         }
     ]
     assert "media_url" not in ns.result
+    assert ns.result["diarization_route"] == "youtube_url"  # #3119
     # and its worst case still uses the video rate
     assert ae.slice_worst_usd(1800, 32768) == ae.slice_worst_usd(
         1800, 32768, tokens_per_second=ae.VIDEO_TOKENS_PER_SECOND

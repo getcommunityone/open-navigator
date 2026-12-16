@@ -731,6 +731,10 @@ app.include_router(homeless_resources_routes.router, prefix="/api")
 from api.routes import job_resources as job_resources_routes
 
 app.include_router(job_resources_routes.router, prefix="/api")
+# Job help near a place, from the American Job Centers (#2356, for find_help need=jobs)
+from api.routes import jobs_near as jobs_near_routes
+
+app.include_router(jobs_near_routes.router, prefix="/api")
 # Where a state takes unemployment claims, on the jobs map (#3129)
 from api.routes import jobs_unemployment as jobs_unemployment_routes
 

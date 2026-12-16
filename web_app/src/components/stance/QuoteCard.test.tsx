@@ -461,6 +461,15 @@ describe('QuoteCard stance reason (#2457)', () => {
     expect(wide).toContain('Against, because:</span> “too much water”')
   })
 
+  it('puts the side chip beside the speaker in the wide column layout', () => {
+    const wide = renderToStaticMarkup(
+      <QuoteCard {...base} compact speakerFirst layout="media-meta-quote" videoId="7VghnjHd_1w" side="against" stanceEvidence="too much water" />,
+    )
+    expect(wide).toMatch(/qcard-mmq-speaker[^>]*>[^<]*<\/span> <span class="qcard-side qcard-mmq-side" data-side="against"/)
+    const none = renderToStaticMarkup(<QuoteCard {...base} compact speakerFirst layout="media-meta-quote" videoId="7VghnjHd_1w" />)
+    expect(none).not.toContain('qcard-mmq-side')
+  })
+
   it('leaves the line out with no words, no side, or a side that is not for or against', () => {
     for (const props of [
       { side: 'against' as const, stanceEvidence: '   ' },

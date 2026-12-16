@@ -86,13 +86,13 @@ schema:
     name: speakers_for
     logicalType: integer
     physicalType: integer
-    description: Public speakers on a data center item whose stance bucket is for. 0 means none was found.
+    description: 'Public speakers whose side on data centers is for (data_center_public_comment.stance_bucket, #3748). Praise for a restricting rule is not for. 0 means none was found.'
     required: true
   - id: speakers_against
     name: speakers_against
     logicalType: integer
     physicalType: integer
-    description: Public speakers on a data center item whose stance bucket is against.
+    description: 'Public speakers whose side on data centers is against (data_center_public_comment.stance_bucket, #3748). A quote that does not say so is not against.'
     required: true
   - id: speakers_question
     name: speakers_question

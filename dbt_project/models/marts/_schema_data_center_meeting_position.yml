@@ -68,12 +68,12 @@ models:
         description: "Full state name of the meeting."
         data_type: text
       - name: speakers_for
-        description: "Public speakers on a data center item whose stance bucket is for. 0 means none was found."
+        description: "Public speakers whose side on data centers is for (data_center_public_comment.stance_bucket, #3748). Praise for a restricting rule is not for. 0 means none was found."
         data_type: integer
         constraints:
           - type: not_null
       - name: speakers_against
-        description: "Public speakers on a data center item whose stance bucket is against."
+        description: "Public speakers whose side on data centers is against (data_center_public_comment.stance_bucket, #3748). A quote that does not say so is not against."
         data_type: integer
         constraints:
           - type: not_null
@@ -216,7 +216,12 @@ models:
           first name only, a role-only id -> null. Never the full surname.
         data_type: text
       - name: stance_bucket
-        description: "for / against / question / neutral; null when the stance is unknown (never counted as neutral)."
+        description: >
+          The side on data centers: for / against / question / neutral. Not the side on the
+          agenda item. On an item that restricts data centers (a moratorium, a conditional use
+          permit, a regulation, a restriction or a setback), for or against is kept only when
+          the speaker's own quote says that side about a data center; otherwise null. Null
+          means the side is unknown and is never counted as neutral (#3748).
         data_type: text
         tests:
           - accepted_values:
