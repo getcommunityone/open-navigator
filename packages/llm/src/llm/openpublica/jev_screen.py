@@ -27,6 +27,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -35,7 +36,7 @@ from typing import Any
 
 from loguru import logger
 
-from llm.typesafe.client import JevClient, JevError, JevResponse, noul
+from llm.typesafe.client import DEFAULT_MODEL, JevClient, JevError, JevResponse, noul
 from llm.typesafe.screen_transcripts import (
     ASKED,
     CHARS_PER_TOKEN,
@@ -46,6 +47,7 @@ from llm.typesafe.screen_transcripts import (
     chunk_segments,
     pick_chunks,
 )
+from llm.usage.budget import check_budget
 from llm.usage.calls import llm_call_context
 
 TABLE = "bronze.bronze_openpublica_screen_jev"
@@ -249,6 +251,26 @@ def estimate_tokens(text: str, *, chunk_chars: int, max_chunks: int) -> int:
     return sum(len(chunks[i]) for i in pick_chunks(chunks, max_chunks)) // CHARS_PER_TOKEN
 
 
+STAGE = "openpublica_jev_screen"  # the usage rows' stage, so ``LLM_BUDGET_USD_OPENPUBLICA_JEV_SCREEN`` applies
+
+
+def meeting_worst_usd(text: str, *, chunk_chars: int, max_chunks: int, rate: dict[str, Any] | None) -> float:
+    """About what one meeting's screen costs: the input it sends at Jev's input rate (its answers are a few
+    tokens). 0 without a sourced price: the daily and monthly limits still hold."""
+    if not rate:
+        return 0.0
+    tokens = estimate_tokens(text, chunk_chars=chunk_chars, max_chunks=max_chunks)
+    return round(tokens * rate["input_usd_per_1m"] / 1_000_000, 6)
+
+
+def budget_stop(model: str, estimate_usd: float, *, check: Any = check_budget) -> str | None:
+    """``None`` when a screen costing about ``estimate_usd`` fits the spending budget, else the reason it doesn't
+    (``llm.usage.budget``, #3031). Jev logs each call as it goes, so the check before every meeting sees this run's
+    spend. At the default ``LLM_DAILY_BUDGET_USD=0`` nothing is sent."""
+    decision = check(model=model, stage=STAGE, estimate_usd=estimate_usd)
+    return None if decision.allowed else decision.reason
+
+
 def select_sql(*, meeting_ids: Sequence[str] | None, rescreen: bool) -> tuple[str, list[Any]]:
     """Downloaded transcripts not yet screened under this question version, in a fixed spread-out order."""
     where = ["t.status = 'ok'", "t.transcript_text IS NOT NULL"]
@@ -272,6 +294,67 @@ def select_sql(*, meeting_ids: Sequence[str] | None, rescreen: bool) -> tuple[st
         LIMIT %s
     """
     return sql, params
+
+
+def screen_rows(
+    client: Any,
+    rows: Sequence[dict[str, Any]],
+    args: argparse.Namespace,
+    *,
+    write: Any,
+    summary: dict[str, Any],
+    model: str,
+    rate: dict[str, Any] | None,
+    check: Any = check_budget,
+) -> dict[str, Any]:
+    """Screen each row in turn, checking the spending budget before each one; a meeting that doesn't fit stops the
+    run cleanly (``summary["stopped"]`` holds the reason)."""
+    for i, row in enumerate(rows, 1):
+        mid = row["meeting_id"]
+        worst = meeting_worst_usd(
+            row["transcript_text"], chunk_chars=args.chunk_chars, max_chunks=args.max_chunks, rate=rate
+        )
+        stop = budget_stop(model, worst, check=check)
+        if stop:
+            logger.warning("STOP: budget: {} ({}); {:,} transcript(s) not screened", stop, model, len(rows) - i + 1)
+            summary["stopped"] = stop
+            break
+        try:
+            result = screen_meeting(
+                client,
+                meeting_id=mid,
+                video_id=row["video_id"],
+                text=row["transcript_text"],
+                title=row["title"],
+                body=row["category_name"],
+                place=place_label(row["city"], row["state"], row["government_name"]),
+                chunk_chars=args.chunk_chars,
+                max_chunks=args.max_chunks,
+            )
+        except JevError as exc:
+            summary["failed"] += 1
+            logger.warning("[{}/{}] {}: {}", i, len(rows), mid, exc)
+            if exc.status_code in (401, 402, 403):
+                raise
+            continue
+        if result is None:
+            summary["empty"] += 1
+            continue
+        write(result)
+        summary["screened"] += 1
+        summary["input_tokens"] += result.input_tokens or 0
+        logger.info(
+            "[{}/{}] {} {} right_meeting={:.2f} decisions={:.2f} ({} of {} chunks)",
+            i,
+            len(rows),
+            mid,
+            result.readings.get("meeting_kind"),
+            result.right_meeting_p or 0.0,
+            result.readings.get("has_decisions_p") or 0.0,
+            result.chunks_screened,
+            result.chunk_count,
+        )
+    return summary
 
 
 def run(args: argparse.Namespace) -> dict[str, Any]:
@@ -302,6 +385,8 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     logger.info("{:,} Open Publica transcript(s) to screen (questions {})", len(rows), QUESTION_VERSION)
 
     summary: dict[str, Any] = {"selected": len(rows), "screened": 0, "empty": 0, "failed": 0, "input_tokens": 0}
+    if not args.dry_run:
+        summary["cost_usd"] = 0.0
     rate = model_price("jev-", "interactive", load_prices())
     if args.dry_run:
         est = sum(
@@ -313,48 +398,31 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         summary["estimated_input_tokens"] = est
         return summary
 
+    model = (args.model or os.environ.get("TYPESAFE_MODEL") or DEFAULT_MODEL).strip()
+    if not rows:
+        return summary
+    first = rows[0]
+    stop = budget_stop(
+        model,
+        meeting_worst_usd(first["transcript_text"], chunk_chars=args.chunk_chars, max_chunks=args.max_chunks, rate=rate),
+    )
+    if stop:
+        # Checked here as well as in screen_rows so that no client is made: a machine at the default budget of 0
+        # needs no Jev key.
+        logger.warning("STOP: budget: {} ({}); {:,} transcript(s) not screened", stop, model, len(rows))
+        summary["stopped"] = stop
+        return summary
+
     with JevClient(model=args.model or None) as client:
         conn = psycopg2.connect(database_url)
         try:
-            for i, row in enumerate(rows, 1):
-                mid = row["meeting_id"]
-                try:
-                    result = screen_meeting(
-                        client,
-                        meeting_id=mid,
-                        video_id=row["video_id"],
-                        text=row["transcript_text"],
-                        title=row["title"],
-                        body=row["category_name"],
-                        place=place_label(row["city"], row["state"], row["government_name"]),
-                        chunk_chars=args.chunk_chars,
-                        max_chunks=args.max_chunks,
-                    )
-                except JevError as exc:
-                    summary["failed"] += 1
-                    logger.warning("[{}/{}] {}: {}", i, len(rows), mid, exc)
-                    if exc.status_code in (401, 402, 403):
-                        raise
-                    continue
-                if result is None:
-                    summary["empty"] += 1
-                    continue
+
+            def write(result: OpenPublicaScreen) -> None:
                 with conn.cursor() as cur:
                     cur.execute(UPSERT_SQL, result.row())
                 conn.commit()
-                summary["screened"] += 1
-                summary["input_tokens"] += result.input_tokens or 0
-                logger.info(
-                    "[{}/{}] {} {} right_meeting={:.2f} decisions={:.2f} ({} of {} chunks)",
-                    i,
-                    len(rows),
-                    mid,
-                    result.readings.get("meeting_kind"),
-                    result.right_meeting_p or 0.0,
-                    result.readings.get("has_decisions_p") or 0.0,
-                    result.chunks_screened,
-                    result.chunk_count,
-                )
+
+            screen_rows(client, rows, args, write=write, summary=summary, model=model, rate=rate)
         finally:
             conn.close()
     if rate:

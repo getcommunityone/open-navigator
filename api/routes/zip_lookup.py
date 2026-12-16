@@ -1,0 +1,128 @@
+"""GET /api/lookup/zip/{zip}: a ZIP's places from boundary overlap, asking only when it splits (#2927).
+
+Reads ``zip_jurisdiction_overlap`` (one row per ZCTA x jurisdiction, Census 2020 block populations) joined to
+``jurisdictions`` for the name, and hands the rows to ``api.zip_lookup.resolve_zip``, which applies the owner's 95%
+rule. Resolved unqualified through the connection search_path (public in dev, gold in prod), like the other serving
+routes.
+
+- Until the mart is published the answer is ``available: false`` with empty lists, so the site keeps its geocoder
+  choices. Nothing is filled in.
+- A ZIP with no overlap rows is ``available: true`` with empty lists (the reader's ZIP isn't covered yet).
+- The unincorporated part of a ZIP (``layer='place'`` with a county's id) is named "<County> (unincorporated)", so a
+  question reads "Tuscaloosa" or "Tuscaloosa County (unincorporated)".
+- A row whose jurisdiction has no name in ``jurisdictions`` is left out rather than shown under a made-up name.
+- Privacy (AGENTS.md): the ZIP is used, never stored, logged or put on a trace span.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+import asyncpg
+from fastapi import APIRouter, HTTPException, Path
+from loguru import logger
+from opentelemetry import trace
+from pydantic import BaseModel
+
+from api.routes.search_postgres import get_db_pool
+from api.zip_lookup import normalize_zip, resolve_zip
+
+router = APIRouter(prefix="/lookup", tags=["lookup"])
+tracer = trace.get_tracer(__name__)
+
+ZIP_OVERLAP_SQL = """
+    SELECT o.zcta,
+           o.layer,
+           o.jurisdiction_id,
+           COALESCE(NULLIF(j.display_name, ''), NULLIF(j.name, '')) AS name,
+           j.jurisdiction_type,
+           o.population_share
+    FROM zip_jurisdiction_overlap o
+    LEFT JOIN jurisdictions j ON j.jurisdiction_id = o.jurisdiction_id
+    WHERE o.zcta = $1
+"""
+
+
+class ResolvedPlace(BaseModel):
+    layer: str
+    jurisdiction_id: str
+    name: str
+
+
+class ZipChoice(BaseModel):
+    jurisdiction_id: str
+    name: str
+    population_share: float
+
+
+class ZipQuestion(BaseModel):
+    layer: str
+    choices: list[ZipChoice]
+
+
+class ZipLookupResponse(BaseModel):
+    zip: str
+    available: bool = (
+        True  # False until zip_jurisdiction_overlap is published on this database
+    )
+    resolved: list[ResolvedPlace] = []
+    questions: list[ZipQuestion] = []
+
+
+async def _fetch_overlap(zcta: str) -> list[Any] | None:
+    """Overlap rows for one ZCTA, or None when the mart (or jurisdictions) isn't published here."""
+    pool = await get_db_pool()
+    async with pool.acquire() as conn:
+        try:
+            return await conn.fetch(ZIP_OVERLAP_SQL, zcta)
+        except (
+            asyncpg.exceptions.UndefinedTableError,
+            asyncpg.exceptions.UndefinedColumnError,
+        ) as e:
+            logger.warning(
+                "zip_jurisdiction_overlap not available: {}", type(e).__name__
+            )
+            return None
+
+
+def _with_label(r: Any) -> dict[str, Any]:
+    """The row as a dict; the unincorporated part of a ZIP (layer place, a county's id) is named as such."""
+    d = dict(r)
+    if d.get("layer") == "place" and d.get("jurisdiction_type") == "county":
+        d["name"] = f"{d['name']} (unincorporated)"
+    return d
+
+
+@router.get("/zip/{zip_code}", response_model=ZipLookupResponse)
+async def lookup_zip(
+    zip_code: str = Path(
+        ...,
+        description="5-digit ZIP (ZIP+4 accepted; only the first 5 digits are used).",
+    ),
+) -> ZipLookupResponse:
+    """Resolve each layer that one jurisdiction holds (95%+ of the ZIP's population); ask about the rest."""
+    try:
+        z = normalize_zip(zip_code)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="A ZIP is 5 digits") from None
+
+    with tracer.start_as_current_span("zip-lookup") as span:
+        try:
+            rows = await _fetch_overlap(z)
+        except Exception as e:  # noqa: BLE001
+            span.record_exception(e)
+            logger.error("zip lookup query failed: {}", type(e).__name__)
+            raise HTTPException(
+                status_code=500, detail="Failed to look up the ZIP"
+            ) from None
+        if rows is None:
+            span.set_attribute("zip_lookup.available", False)
+            return ZipLookupResponse(zip=z, available=False)
+
+        named = [_with_label(r) for r in rows if r["name"]]
+        span.set_attribute("zip_lookup.rows", len(rows))
+        span.set_attribute("zip_lookup.rows_without_name", len(rows) - len(named))
+        body = resolve_zip(z, named)
+        span.set_attribute("zip_lookup.resolved", len(body["resolved"]))
+        span.set_attribute("zip_lookup.questions", len(body["questions"]))
+        return ZipLookupResponse(**body)
