@@ -53,6 +53,8 @@ export function textPanelMode(phone: PhoneState | null | undefined, step: TextSt
 export interface TextAlertsViewProps {
   mode: TextMode
   lastDigits: string | null
+  /** False while the API can't really text: "Send a new code" is then not offered. */
+  canText?: boolean
   busy: boolean
   error: string | null
   onTurnOn: () => void
@@ -66,6 +68,7 @@ export interface TextAlertsViewProps {
 export function TextAlertsView({
   mode,
   lastDigits,
+  canText = true,
   busy,
   error,
   onTurnOn,
@@ -170,9 +173,11 @@ export function TextAlertsView({
             <button type="submit" aria-disabled={busy} className="rounded-md bg-[#354F52] px-3 py-1.5 text-sm text-white aria-disabled:opacity-50">
               Confirm
             </button>
-            <button type="button" onClick={onNewCode} className="rounded-md border border-gray-300 px-3 py-1.5 text-sm text-gray-800">
-              Send a new code
-            </button>
+            {canText && (
+              <button type="button" onClick={onNewCode} className="rounded-md border border-gray-300 px-3 py-1.5 text-sm text-gray-800">
+                Send a new code
+              </button>
+            )}
             <button type="button" onClick={onTurnOff} aria-disabled={busy} className="px-3 py-1.5 text-sm text-gray-700 underline">
               Remove this number
             </button>
@@ -196,6 +201,13 @@ export default function TextAlertsPanel() {
     onSuccess: () => {
       setError(null)
       setStep('code')
+      // Show the code step at once (an unconfirmed number on file), then take the server's own state.
+      qc.setQueryData<PhoneState>(phoneKey, (old) => ({
+        has_phone: true,
+        confirmed: false,
+        last_digits: old?.has_phone ? old.last_digits : null,
+        can_text: old?.can_text ?? true,
+      }))
       refresh()
     },
     onError: (e) => setError(phoneErrorMessage(e, 'number')),
@@ -229,6 +241,7 @@ export default function TextAlertsPanel() {
     <TextAlertsView
       mode={textPanelMode(q.data, step)}
       lastDigits={q.data?.last_digits ?? null}
+      canText={q.data?.can_text ?? false}
       busy={busy}
       error={error}
       onTurnOn={() => {

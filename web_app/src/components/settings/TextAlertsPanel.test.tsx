@@ -7,11 +7,12 @@ import { phoneErrorMessage, TEXT_CONSENT_VERSION, type PhoneState } from '../../
 
 const state = (p: Partial<PhoneState>): PhoneState => ({ has_phone: false, confirmed: false, last_digits: null, can_text: true, ...p })
 const noop = () => {}
-const render = (mode: TextMode, lastDigits: string | null = null, error: string | null = null) =>
+const render = (mode: TextMode, lastDigits: string | null = null, error: string | null = null, canText = true) =>
   renderToStaticMarkup(
     <TextAlertsView
       mode={mode}
       lastDigits={lastDigits}
+      canText={canText}
       busy={false}
       error={error}
       onTurnOn={noop}
@@ -82,6 +83,13 @@ describe('TextAlertsView', () => {
     expect(html).toContain('No alert is texted until the number is confirmed.')
     expect(html).toContain('Remove this number')
     expect(html).not.toContain('role="switch"')
+  })
+
+  it('enter-code: no "Send a new code" while the API cannot text', () => {
+    expect(render('enter-code', '00')).toContain('Send a new code')
+    const html = render('enter-code', '00', null, false)
+    expect(html).not.toContain('Send a new code')
+    expect(html).toContain('Remove this number')
   })
 
   it('on: the switch is on and says where texts go', () => {
