@@ -4,8 +4,7 @@ branch: feat/3687-loading-kit
 title: "feat(web_app): one loading kit, with a spinner card and a moving county outline on maps (#3687)"
 author: jcbowyer
 reviewed_at: 2026-12-16
-reviewer: github-actions
-head_sha: b29a7580d6a05a8702320fa72e6387cdadbc2527
+reviewer: coordinator (wrote the spinner, the card and the wave; read the rest, which another session wrote)
 verdict: approve-with-nits
 ---
 
@@ -13,65 +12,34 @@ verdict: approve-with-nits
 
 ## Summary
 
-Automated review (#648) for PR #4075 on `feat/3687-loading-kit`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+One shared loading kit replaces the one-off "Loading…" text on the home page, the story maps, the Batch jobs page and the page
+loaders. Maps show their outline with a teal wave along the lines, and a circular spinner in a white card. It works on desktop
+and phone in the browser checks. Approve with nits.
 
 ## Scope of Change
 
-- `web_app/e2e/loading-states.check.mjs`
-- `web_app/e2e/state-view.check.mjs`
-- `web_app/e2e/ux-grade-shots.mjs`
-- `web_app/src/components/AdminLayout.tsx`
-- `web_app/src/components/LazyRouteBoundary.tsx`
-- `web_app/src/components/batch/stageTable.ts`
-- `web_app/src/components/home/HomeDataStories.tsx`
-- `web_app/src/components/home/HomeOutcomesScroller.css`
-- `web_app/src/components/home/HomeOutcomesScroller.test.tsx`
-- `web_app/src/components/home/HomeOutcomesScroller.tsx`
-- `web_app/src/components/home/HomeShapeMap.tsx`
-- `web_app/src/components/home/HomeTopicStoryCard.tsx`
-- `web_app/src/components/home/StoryStatesMap.tsx`
-- `web_app/src/components/home/homeTopicFacts.test.ts`
-- `web_app/src/components/loading/Bar.tsx`
-- `web_app/src/components/loading/CardsSkeleton.tsx`
-- `web_app/src/components/loading/InlineSkeleton.tsx`
-- `web_app/src/components/loading/LoadError.tsx`
-- `web_app/src/components/loading/LoadingStatus.tsx`
-- `web_app/src/components/loading/PageSkeleton.tsx`
-- `web_app/src/components/loading/PanelSkeleton.tsx`
-- `web_app/src/components/loading/Spinner.tsx`
-- `web_app/src/components/loading/TableSkeleton.tsx`
-- `web_app/src/components/loading/loading.css`
-- `web_app/src/components/loading/loadingKit.guard.test.ts`
-- `web_app/src/components/loading/loadingKit.test.tsx`
-- `web_app/src/components/loading/loadingStore.ts`
-- `web_app/src/components/loading/words.ts`
-- `web_app/src/components/stance/BasisLine.test.tsx`
-- `web_app/src/components/stance/BasisLine.tsx`
-- `web_app/src/components/stance/MapSkeleton.css`
-- `web_app/src/components/stance/MapSkeleton.test.tsx`
-- `web_app/src/components/stance/MapSkeleton.tsx`
-- `web_app/src/components/stance/StoryCountyMap.tsx`
-- `web_app/src/components/stance/StoryScreenFrame.tsx`
-- `web_app/src/components/stance/StoryScreenView.tsx`
-- `web_app/src/components/stance/TopicCountyMap.tsx`
-- `web_app/src/main.tsx`
-- `web_app/src/pages/BatchJobStatusPage.tsx`
-- `web_app/src/pages/CommunitySite.tsx`
-- …and 10 more
+- Areas touched: web_app (loading kit, home, stories, admin, community page), web_docs
+- Range reviewed: `origin/main..b29a7580d`
 
 ## CI Status
 
-See the PR checks on `b29a7580d6a0`.
+| Check | Status |
+|---|---|
+| Required checks | read on the head commit before merge |
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
+- **Secrets:** none.
+- **Fabricated data:** clean. Placeholders hold no number, and the wave colours borders, never a region. Tests cover both.
+- **Personal data:** none.
+- **Destructive changes:** none.
 
 ## Strengths
 
-- Automated scans found no secret/credential patterns in added lines.
+- One spinner, one line and one spoken status per page, however many boxes are loading.
+- Nothing moves under reduced motion, checked in a browser.
+- "Not enough recorded meetings" no longer shows before the counts are in.
+- A guard test stops new one-off loaders.
 
 ## Findings
 
@@ -79,14 +47,27 @@ See the PR checks on `b29a7580d6a0`.
 
 None.
 
-### 🟡 Should fix (Important)
+### 🟡 Should fix (Important, non-blocking)
 
-None from automated heuristics.
+None.
 
-### 🔵 Nit (Minor)
+### 🔵 Nits / suggestions (Minor)
 
-None from automated heuristics.
+- The room held above the home map is measured by hand, so a change to the map's controls needs a new measurement.
+  `loading-states.check.mjs --arrive` catches it, but CI doesn't run it.
+- The news list on a story still says "Loading news…" in its own style. It is in batch 2.
+
+## Repo-Rule Compliance
+
+- Issue first, branch name, docs in the same PR: yes. `Refs`, not `Closes`: the remaining screens stay under #3687.
+- UX, simple first: one motion and one line at a time.
+
+## Test Coverage
+
+3,139 page tests passed before the last merge of `main`; the 47 tests around the conflict and the type check passed after it. Browser
+checks passed on the home page, Georgia and the data centers story. The Batch jobs loading screen was looked at on desktop.
+No screen reader was used.
 
 ## Verdict
 
-**approve-with-nits**
+Approve with nits.
