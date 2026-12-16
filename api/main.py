@@ -229,6 +229,9 @@ rate_limit_config = RateLimitConfig.from_env(
         "/api/obituaries/submit": "5/minute burst 2",
         # #3243: a family's removal request (POST /api/obituaries/{id}/removal-request); the longer submit rule wins there.
         "/api/obituaries/": "5/minute burst 2",
+        # #244: every address lookup (and #245's officials, which runs it) calls the Census Geocoder once; a resident
+        # looks up an address or two. Answers are never cached: the address must not be kept.
+        "/api/governing-body": "20/minute burst 5",
         # #2297: identity-free action counts; a page sends a handful per visit.
         "/api/conversion-events": "30/minute burst 10",
         # #3242: the free public obituary API and its RSS feed, open to any site.
