@@ -280,9 +280,10 @@ The Space will automatically rebuild.
 
 ## Census map data comes from the deploying checkout
 
-The census maps read static JSON at `/data/census-map/*` (plus ZCTA tiles and the jurisdiction-quality file). That data
+The census maps read static JSON at `/data/census-map/*` (plus ZCTA tiles). That data
 is **generated, not stored in git**: `web_app/public/data` falls under the `data/` gitignore rule. The deploy script
-force-adds it from the checkout you deploy from.
+force-adds it from the checkout you deploy from, except `jurisdiction_mapping_quality.json`, which is for admins only
+(#4146).
 
 - The deploy runs in an isolated clone, and the script hard-links `web_app/public/data` into it (#948). Before that fix,
   the clone had no map data, and the 24 Nov 2026 deploy shipped gray maps ("No map data available … manifest.json could

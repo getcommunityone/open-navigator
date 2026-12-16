@@ -427,7 +427,7 @@ echo "🧹 Adding web_app/web_docs sources (node_modules auto-excluded by .gitig
 git add web_app/ web_docs/
 
 # Force-add the runtime static data the SPA fetches at /data/* (census-map choropleth
-# metrics + trends, jurisdiction_mapping_quality, zcta geometry). The whole tree lives
+# metrics + trends, zcta geometry). The whole tree lives
 # under the broad `data/` .gitignore rule, so the plain `git add web_app/` above silently
 # skips it — which means production nginx serves the SPA index.html fallback for every
 # /data/*.json request, the frontend's fetch().json() chokes on HTML, and maps render
@@ -435,7 +435,9 @@ git add web_app/ web_docs/
 # oversized/binary drop passes below leave them intact.
 if [ -f web_app/public/data/census-map/manifest.json ]; then
     echo "🗺️  Force-adding web_app/public/data (gitignored static map data)..."
-    git add -f web_app/public/data/
+    # #4146: all but the website quality file, which is for admins only (the Space's repository is public). New exports
+    # are written outside web_app/public; an old copy can still be in the deploying checkout.
+    git add -f -- web_app/public/data/ ':(exclude)web_app/public/data/jurisdiction_mapping_quality.json'
 elif [ "${HF_DEPLOY_ALLOW_NO_MAP_DATA:-}" = "1" ]; then
     echo "⚠️  No web_app/public/data/census-map/manifest.json: deploying WITHOUT map data (HF_DEPLOY_ALLOW_NO_MAP_DATA=1)."
 else

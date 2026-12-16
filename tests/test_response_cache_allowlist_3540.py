@@ -54,6 +54,12 @@ NEVER_GET = (
     "/api/chat/status",
     "/api/data-deletion/status",
     "/api/data-requests",
+    "/api/jurisdiction-mapping/missing-youtube-channel",  # #4146: the whole router is for admins only
+    "/api/jurisdiction-mapping/quality-snapshot",
+    "/api/jurisdiction-mapping/unmapped",
+    "/api/jurisdiction-mapping/youtube-channel-coverage",
+    "/api/jurisdiction-mapping/youtube-channel-diagnostics",
+    "/api/jurisdiction-mapping/youtube-state-rollup",
     "/api/deployments/",
     "/api/deployments/{job_id}",
     "/api/deployments/{job_id}/log",
@@ -98,9 +104,6 @@ SHORT_GET = (
     "/api/efile990/{object_id}/raw",
     "/api/follows/count",  # #3569: public, but changes with every follow (written at runtime)
     "/api/grandkid-outlook",
-    "/api/jurisdiction-mapping/youtube-channel-coverage",
-    "/api/jurisdiction-mapping/youtube-channel-diagnostics",
-    "/api/jurisdiction-mapping/youtube-state-rollup",
     "/api/jurisdictions/{jurisdiction_id}/bodies",
     "/api/lenses",
     "/api/lighthouse/report",
@@ -161,8 +164,6 @@ ADDED_PREFIXES = (
     "/api/alpr-cameras/counties",
     "/api/health/center-",
     "/api/openpublica/meetings/by-video/",
-    "/api/jurisdiction-mapping/unmapped",
-    "/api/jurisdiction-mapping/missing-youtube-channel",
 )
 ADDED_EXACT = (
     "/api/policy-question/",
