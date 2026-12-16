@@ -310,13 +310,18 @@ async def match(
     today: date,
     only_user: int | None = None,
     record: bool = False,
+    wants_sql: str = WANTS_SQL,
 ) -> tuple[MatchCounts, list[tuple[int, str, str, str, date]]]:
     """Find each reader's confirmed items and record the new ones (``record``), or only count them.
+
+    ``wants_sql`` picks the readers: by default those email may reach (``WANTS_SQL``); the text job passes its own
+    (readers with a confirmed number, ``core_lib.notify.text_alerts``). It takes the one parameter ``only_user`` and
+    returns ``user_id``, ``topic_slug`` and ``jurisdiction_id``.
 
     Returns the counts and the new matches as ``(user_id, topic_slug, topic_upcoming_id, jurisdiction_id, item_date)``
     (the ones a dry run would record)."""
     counts = MatchCounts()
-    wants = await api.fetch(WANTS_SQL, only_user)
+    wants = await api.fetch(wants_sql, only_user)
     if not wants:
         return counts, []
     places_by_pair: dict[tuple[int, str], set[str]] = {}
