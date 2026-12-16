@@ -12323,6 +12323,18 @@ export interface components {
              * @default
              */
             current_since: string;
+            /**
+             * Ended Reason
+             * @default
+             */
+            ended_reason: string;
+            /** Exit Code */
+            exit_code?: number | null;
+            /**
+             * Is Live
+             * @default false
+             */
+            is_live: boolean;
             /** Lines */
             lines?: string[];
             /**
@@ -12330,6 +12342,8 @@ export interface components {
              * @default
              */
             path: string;
+            /** Started At */
+            started_at?: string | null;
             /** Step */
             step: string;
         };

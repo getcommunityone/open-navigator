@@ -58,6 +58,8 @@ describe('rental rules layer (#3102)', () => {
   it('says which version was read and that later changes may be missing', () => {
     expect(rulesBasis(full)).toContain('January 1, 2025')
     expect(rulesBasis(full)).toContain('Changes since that version may not be shown')
+    // What one town's law says belongs in its rows, never in words every town shares.
+    expect(rulesBasis(full)).not.toContain('license')
   })
 
   it('the frame names what is banned everywhere and links its sources', () => {
@@ -72,6 +74,7 @@ describe('rental rules layer (#3102)', () => {
     const h = ruleAreaPopupHtml(area({ area_name: 'A <b>', limit_text: 'At most 5.' }))
     expect(h).toContain('A &lt;b&gt; historic district')
     expect(h).toContain('At most 5.')
+    expect(ruleAreaPopupHtml(area({ area_kind: 'tourist_overlay', area_name: 'Riverfront' }))).not.toContain('historic district')
     expect(h).toContain('Sec. 1(a)')
     expect(ruleAreaPopupHtml(area({ law_url: 'javascript:alert(1)' }))).not.toContain('<a ')
   })

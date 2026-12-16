@@ -64,14 +64,20 @@ def _get(monkeypatch, conn, state="al"):
     app.include_router(st.router)
 
     async def go():
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
-            return await c.get("/api/short-term-rentals/rule-areas", params={"state_code": state})
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://t"
+        ) as c:
+            return await c.get(
+                "/api/short-term-rentals/rule-areas", params={"state_code": state}
+            )
 
     return asyncio.run(go())
 
 
 def test_areas_group_under_their_place_with_parsed_shapes(monkeypatch):
-    conn = _Conn([_row(), _row(place_law_area_id="p:b", area_kind="everywhere", geometry=None)])
+    conn = _Conn(
+        [_row(), _row(place_law_area_id="p:b", area_kind="everywhere", geometry=None)]
+    )
     body = _get(monkeypatch, conn).json()
     assert conn.params == ("AL",)
     assert body["available"] is True and len(body["places"]) == 1
@@ -86,7 +92,10 @@ def test_no_law_read_here_is_an_empty_list(monkeypatch):
 
 
 def test_unpublished_table_says_unavailable(monkeypatch):
-    assert _get(monkeypatch, _Conn(missing=True)).json() == {"available": False, "places": []}
+    assert _get(monkeypatch, _Conn(missing=True)).json() == {
+        "available": False,
+        "places": [],
+    }
 
 
 def test_bad_state_is_rejected(monkeypatch):

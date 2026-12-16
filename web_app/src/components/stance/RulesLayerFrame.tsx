@@ -38,8 +38,7 @@ export function rulesBasis(p: RulePlace): string {
     `Read from ${p.jurisdiction_name}'s zoning ordinance, the version in effect ${day(a.law_effective_on)}, on ${day(a.checked_on)}.`,
     'Changes since that version may not be shown, so check with the city before you rent.',
     p.boundary_read_on ? `The shapes are the city's own map layers, read ${day(p.boundary_read_on)}.` : '',
-    'Land outside the city limits is not shaded because this part of the ordinance covers only the city.',
-    'Every short-term rental also needs a city business license.',
+    'These rules do not cover land that is not shaded.',
   ].filter(Boolean).join(' ')
 }
 

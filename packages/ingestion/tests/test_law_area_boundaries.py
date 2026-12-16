@@ -30,7 +30,11 @@ class _Client:
         return self.pages.pop(0)
 
 
-LAYER = {"layer_id": "x", "layer_url": "https://e.org/FeatureServer/4", "where_clause": "kind='H'"}
+LAYER = {
+    "layer_id": "x",
+    "layer_url": "https://e.org/FeatureServer/4",
+    "where_clause": "kind='H'",
+}
 
 
 def test_reads_every_page_with_the_layers_filter():
@@ -56,7 +60,10 @@ def test_every_rule_cites_its_law_and_uses_a_known_type():
         rules = list(csv.DictReader(f))
     with (SEEDS / "law_rule_type.csv").open(encoding="utf-8") as f:
         types = {(r["topic_slug"], r["rule_type"]) for r in csv.DictReader(f)}
-    places = {ly["jurisdiction_id"] for ly in b.read_layers(SEEDS / "law_area_boundary_layer.csv")}
+    places = {
+        ly["jurisdiction_id"]
+        for ly in b.read_layers(SEEDS / "law_area_boundary_layer.csv")
+    }
     assert rules
     for r in rules:
         assert (r["topic_slug"], r["rule_type"]) in types
