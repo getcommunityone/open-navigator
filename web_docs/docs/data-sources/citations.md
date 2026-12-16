@@ -2046,6 +2046,19 @@ more than 8,000 community reports by later in the year.
   shown as "Near ...".
 - **License / use:** ODbL. Credit as: "© OpenStreetMap contributors".
 
+### OpenStreetMap data center building outlines
+
+**Organization:** OpenStreetMap Foundation and contributors
+**What they do:** Volunteers map building outlines, including buildings tagged `building=data_center` or
+`telecom=data_center`.
+
+- **Service:** the Overpass API, https://overpass-api.de/ (usage policy: https://dev.overpass-api.de/overpass-doc/en/preface/commons.html)
+- **How we use it:** one query per run for the United States (`python -m ingestion.osm.data_center_footprints`,
+  [#2642](https://github.com/getcommunityone/open-navigator/issues/2642)), identified as open-navigator, never retried
+  in a loop. Outlines land in `bronze.bronze_osm_data_center_footprint`. A multipolygon whose rings need joining
+  from open pieces is skipped, never guessed. Matching outlines to data center sites is a later step.
+- **License / use:** ODbL. Credit as: "© OpenStreetMap contributors" wherever an outline shows.
+
 ### USA Structures (FEMA and Oak Ridge National Laboratory)
 
 **Organization:** Oak Ridge National Laboratory (ORNL) and FEMA's Geospatial Response Office, published by Esri's
@@ -2061,7 +2074,10 @@ industrial, government and others), floor area, height and address. Checked for 
   - the non-residential building its point falls inside;
   - otherwise, the nearest non-residential building of at least 20,000 sq ft within 100 m;
   - otherwise none, and the site keeps its point.
-- **Later:** the same layer could give outlines for hospitals and other places we already hold as points.
+- **Hospitals (#2564, loader only so far):** `python -m ingestion.structures.near_points --points hospital` fetches the
+  buildings within 150 m of each HIFLD hospital the same way, into the same building table, with the pairs in
+  `bronze.bronze_hospital_structure_candidate`. The `hospital_structure` mart that picks one building per hospital
+  (never a residential one) waits for the hospital model (#2623).
 - **License / use:** CC BY 4.0. Credit as: "USA Structures: Oak Ridge National Laboratory and FEMA Geospatial Response
   Office."
 
@@ -4736,3 +4752,11 @@ Listed in the [state grants, budgets and ACFR inventory](../development/state-gr
 - **California State Controller, By The Numbers**: https://bythenumbers.sco.ca.gov/ . State open data terms. Recommended. Date reviewed: 27 Nov 2026.
 - **New York Office of the State Comptroller local government data**: https://data.ny.gov/ . Open Data terms. Recommended. Date reviewed: 27 Nov 2026.
 - **MSRB EMMA**: https://emma.msrb.org/ . Terms restrict automated collection; link out only, never ingested.
+
+### Wikimedia Commons place photos (#2327)
+
+- **Wikimedia Commons**: https://commons.wikimedia.org/ , file details from the API https://commons.wikimedia.org/w/api.php
+  (`prop=imageinfo`, `extmetadata`). Each file has its own free licence or public domain status. CC BY and CC BY-SA
+  files need the author, the licence and a link, so every place photo shows a credit line linking to its Commons page
+  ("[author] · [licence] · via Wikimedia Commons"). The files are chosen through Wikidata (P948 page banner, then P18
+  image), and Wikidata itself is CC0. Loader: `python -m ingestion.wikidata.place_images`. Date reviewed: 15 Dec 2026.

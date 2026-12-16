@@ -1,0 +1,110 @@
+version: 2
+
+models:
+  - name: jurisdiction_office
+    description: >
+      #2748: a government's office (city hall address, ZIP, office hours), one row per jurisdiction. Today every row
+      is a Tennessee city or town from the University of Tennessee MTAS city directory, credited to MTAS, which does
+      not verify what municipalities send. Each MTAS row is matched to jurisdictions by place name and state, a
+      government breaking a tie, then MTAS's county; ambiguous and unmatched rows are left out.
+    config:
+      materialized: table
+      contract:
+        enforced: true
+      tags: ['marts', 'jurisdictions']
+    constraints:
+      - type: primary_key
+        columns: [jurisdiction_id]
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    columns:
+      - name: jurisdiction_id
+        description: "The government. Primary key; FK to jurisdictions."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - unique
+          - not_null
+          - relationships:
+              to: ref('jurisdictions')
+              field: jurisdiction_id
+      - name: state_code
+        description: "2-letter state code."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [not_null]
+      - name: state
+        description: "Full state name."
+        data_type: text
+      - name: office_address
+        description: "City hall street address, as the source lists it."
+        data_type: text
+      - name: office_zip
+        description: "City hall ZIP code (text, leading zeros kept)."
+        data_type: text
+      - name: office_hours
+        description: "Office hours, as the source lists them."
+        data_type: text
+      - name: source
+        description: "Where the row comes from: mtas (University of Tennessee Municipal Technical Advisory Service)."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - accepted_values:
+              values: ['mtas']
+      - name: source_url
+        description: "The source export URL."
+        data_type: text
+      - name: source_fetched_at
+        description: "When the source was fetched."
+        data_type: timestamptz
+      - name: source_name
+        description: "The place's name as the source writes it."
+        data_type: text
+      - name: match_basis
+        description: "name (one candidate), name_government (one government among several), or name_county (one in the source's county)."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - accepted_values:
+              values: ['name', 'name_government', 'name_county']
+
+unit_tests:
+  - name: jurisdiction_office_matches_by_name_then_government_then_county
+    description: >
+      One candidate matches by name; a government beats a same-name CDP; the county settles two governments of one
+      name; an unmatched row, a still-ambiguous row and a non-Tennessee place are left out.
+    model: jurisdiction_office
+    given:
+      - input: ref('stg_mtas__city')
+        rows:
+          - {city: Adamsville, address: '100 Main St', zip: '38310', office_hours: '8-4:30 M-F', county: McNairy, source_url: 'https://www.mtas.tennessee.edu/mtas_api/v1/csv/city', fetched_at: '2026-12-09 00:00:00+00', state_code: TN, state: Tennessee, name_key: adamsville, county_key: mcnairy}
+          - {city: Brownsville, address: '1 Court Sq', zip: '38012', office_hours: null, county: Haywood, source_url: 'https://www.mtas.tennessee.edu/mtas_api/v1/csv/city', fetched_at: '2026-12-09 00:00:00+00', state_code: TN, state: Tennessee, name_key: brownsville, county_key: haywood}
+          - {city: Oakdale, address: '5 Elm St', zip: '37829', office_hours: null, county: Morgan, source_url: 'https://www.mtas.tennessee.edu/mtas_api/v1/csv/city', fetched_at: '2026-12-09 00:00:00+00', state_code: TN, state: Tennessee, name_key: oakdale, county_key: morgan}
+          - {city: Twinfield, address: '9 Pine St', zip: '37000', office_hours: null, county: Nowhere, source_url: 'https://www.mtas.tennessee.edu/mtas_api/v1/csv/city', fetched_at: '2026-12-09 00:00:00+00', state_code: TN, state: Tennessee, name_key: twinfield, county_key: nowhere}
+          - {city: Ghostown, address: '1 Lost Rd', zip: '37001', office_hours: null, county: Nowhere, source_url: 'https://www.mtas.tennessee.edu/mtas_api/v1/csv/city', fetched_at: '2026-12-09 00:00:00+00', state_code: TN, state: Tennessee, name_key: ghostown, county_key: nowhere}
+      - input: ref('jurisdictions')
+        rows:
+          - {jurisdiction_id: tn-adamsville, geoid: '4700200', name: Adamsville, state_code: TN, jurisdiction_type: city, is_government: true}
+          - {jurisdiction_id: tn-brownsville, geoid: '4709000', name: Brownsville, state_code: TN, jurisdiction_type: city, is_government: true}
+          - {jurisdiction_id: tn-brownsville-cdp, geoid: '4709001', name: Brownsville, state_code: TN, jurisdiction_type: city, is_government: false}
+          - {jurisdiction_id: tn-oakdale-morgan, geoid: '4755000', name: Oakdale, state_code: TN, jurisdiction_type: city, is_government: true}
+          - {jurisdiction_id: tn-oakdale-other, geoid: '4755001', name: Oakdale, state_code: TN, jurisdiction_type: city, is_government: true}
+          - {jurisdiction_id: tn-twinfield-a, geoid: '4777000', name: Twinfield, state_code: TN, jurisdiction_type: city, is_government: true}
+          - {jurisdiction_id: tn-twinfield-b, geoid: '4777001', name: Twinfield, state_code: TN, jurisdiction_type: city, is_government: true}
+          - {jurisdiction_id: ky-adamsville, geoid: '2100200', name: Adamsville, state_code: KY, jurisdiction_type: city, is_government: true}
+      - input: ref('jurisdiction_county_crosswalk')
+        rows:
+          - {geoid: '4755000', county_name: Morgan County}
+          - {geoid: '4755001', county_name: Roane County}
+    expect:
+      rows:
+        - {jurisdiction_id: tn-adamsville, office_address: '100 Main St', office_zip: '38310', source: mtas, source_name: Adamsville, match_basis: name}
+        - {jurisdiction_id: tn-brownsville, office_address: '1 Court Sq', office_zip: '38012', source: mtas, source_name: Brownsville, match_basis: name_government}
+        - {jurisdiction_id: tn-oakdale-morgan, office_address: '5 Elm St', office_zip: '37829', source: mtas, source_name: Oakdale, match_basis: name_county}

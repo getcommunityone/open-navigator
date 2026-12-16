@@ -71,6 +71,66 @@ the rule matches, which are not a name list. Dated 2026-12-12.)
 - Test: `dbt_project/tests/assert_meeting_reading_mention_no_private_full_name.sql` returns any served person that is not
   "First L.". Python tests: `packages/llm/src/llm/mentions/tests/test_mentions.py`.
 
+## Parks, venues and events (#3362, in progress)
+
+The place page will get a "Parks and events" section (#3362). Its first piece is the finder,
+`packages/llm/src/llm/mentions/subjects.py`, pure code with no model:
+
+- `subject_spans(text)` returns each name with a `subject_kind`: `park` (a named park, plaza, square, greenway, beach
+  or preserve, but not an industrial, business or trailer park), `venue` (an amphitheater, arena, stadium, coliseum,
+  civic, convention or event center, pavilion or fairgrounds) or `event` (a festival or fest, a parade, a fair, a named
+  cup, or a concert series called "Live at the ..." or "Holidays on the ..."). On an overlap the series wins over the
+  plaza inside it, then the event, the venue and the park.
+- `subject_key(name)` groups spellings that differ only in case, a leading "the", British spellings ("Amphitheatre")
+  or punctuation. Names that differ in words ("Benz Amphitheater") are merged by the tracked-subject list (#3256).
+- Tests: `packages/llm/src/llm/mentions/tests/test_subjects.py`, with the issue's first checks (Red Rocks
+  Amphitheatre; Live at the Plaza, Government Plaza, the Mercedes-Benz Amphitheater and Snow Hinton Park; Kentuck Park
+  and River Run Park).
+
+Not built yet: storing these in `bronze_meeting_mention`, the `place_subject` mart, the
+`GET /api/places/{jurisdiction_id}/subjects` route, the place page section and the widened Events topic.
+
+## Speaker capacity (#3390)
+
+What a public speaker says they are, from their own words, by code with no model call:
+`python -m llm.mentions.capacity --video-id <id>` (or `--dir`) writes `capacity.json` next to `mentions.json`
+(`packages/llm/src/llm/mentions/capacity.py`, version `capacity-v1`).
+
+- **Only self-statements in public turns.** A turn counts only when its Pass 1 role is `public` and the speaker says it
+  in the first person ("I'm a homeowner", "I own a restaurant", "on behalf of the … Alliance"). Nothing is guessed from
+  tone, topic or opinions, and what someone else says about a speaker doesn't count.
+- **Capacities:** `resident`, `neighbor` (lives next to, across from or near the site), `business_owner`,
+  `advocacy_group` (with the group's name), `applicant`, `developer`, `parent`, `veteran` (owner, 2026-12-12) and
+  `other`. `nonprofit` is set later, by the loader, when the named group matches an IRS-registered nonprofit in
+  `mdm_organization`.
+- **One row per speaker and capacity**, at the first turn that states it (`evidence_turn_id`), so a veteran who owns a
+  business has two rows.
+- **Privacy:** no verbatim words are written, only the turn id and the rule that matched. Clergy, patient, disability
+  and immigration statements become `other` with no detail, and `other` is dropped when the speaker named any other
+  capacity ("disabled veteran" gives `veteran` only). `parent` keeps nothing about the child or the school.
+- **Decision (cloud worker 8, 2026-12-15):** a named group the speaker speaks for is `advocacy_group` in the library;
+  the nonprofit upgrade needs the warehouse, so it belongs to the loader. Statements the chair makes when calling a
+  speaker are not used yet.
+- **Bronze (2026-12-16):** `python -m llm.mentions.capacity_load` (`--dir`, `--dry-run`) upserts every
+  `capacity.json` into `bronze.bronze_meeting_speaker_capacity`: one row per `video_id`, `transcript_id`,
+  `speaker_label`, `speaker_capacity` and `org_key` (the lower-cased group name, `''` when none; PK all five), with
+  `speaker_org_name`, `evidence_turn_id`, `start_seconds`, `rule`, `version` and `extracted_at`. No text column. A row
+  with a capacity outside `CAPACITIES` or no speaker is skipped. The mart picks the latest transcript per meeting.
+- **Mart (2026-12-16):** `public.meeting_speaker_capacity` (`stg_meeting_speaker_capacity` over the bronze table). One
+  row per `video_id`, `speaker_label`, `speaker_capacity`; PK `meeting_speaker_capacity_id` = md5 of the three. It reads
+  the transcript of the meeting's latest passed Pass 2 read (the one `meeting_reading_turn` serves), and keeps a row only
+  when its `evidence_turn_id` is a turn that model serves (FK `(video_id, evidence_turn_id)`), so flagged and student turns
+  give nothing. Columns: `speaker_org_name` (only for business owner, nonprofit and advocacy group, else null),
+  `master_org_id` (nullable FK to `mdm_organization`), `rule`, `jurisdiction_id`, `state_code`, `state`.
+- **Nonprofit match:** a named `advocacy_group` becomes `nonprofit` when its name, run through `normalize_org_name`
+  (lower case, no punctuation, no "the" or Inc/LLC), equals the `org_name_norm` of exactly one `mdm_organization` row with
+  `org_type = 'nonprofit'` and an EIN. No match, or two or more, keeps `advocacy_group` and a null `master_org_id`. A
+  unique match also sets `master_org_id` for `business_owner` and `nonprofit` rows.
+- **No sensitive value is served:** `accepted_values` tests on `speaker_capacity` (staging and mart) allow only the ten
+  capacities above.
+- Still to build: the `speaker_capacity` / `speaker_org_name` columns on `meeting_reading_side`.
+- Tests: `packages/llm/src/llm/mentions/tests/test_capacity.py`, `test_capacity_load.py`.
+
 ## Setup
 
 `spacy>=3.8,<3.9` and the `en-core-web-sm` wheel are the optional extra `mentions` of `packages/llm`

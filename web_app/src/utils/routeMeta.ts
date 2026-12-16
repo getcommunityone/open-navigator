@@ -56,6 +56,15 @@ export function stateName(code: string | null | undefined): string | null {
   return STATE_NAMES[(code ?? '').trim().toUpperCase()] ?? null
 }
 
+/** #1939: "Tuscaloosa, Alabama" for a story scoped to `?city=` in a real state, or null. Mirrors `city_label()` in
+ *  api/seo.py: only a value shaped like a place name, never checked against the warehouse, so a city page is noindex. */
+export function cityLabel(raw: string | null | undefined, stateCode: string | null | undefined): string | null {
+  const state = stateName(stateCode)
+  const city = (raw ?? '').trim().split(/\s+/).join(' ')
+  if (!state || !/^[A-Za-z][A-Za-z .'-]{0,39}$/.test(city)) return null
+  return `${city}, ${state}`
+}
+
 const DATA_EXPLORER_MAP = '/data-explorer/map/us/2024/median_household_income'
 
 const cap = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s)
@@ -120,9 +129,12 @@ export function routeMeta(pathname: string, search = '', ctx: RouteMetaContext =
       { name: cap(topicTitle), url: storyUrl },
       ...(stateCode && !thin ? [{ name: label!, url: stateUrl }] : []),
     ]
-    return make(storyPageTitle(topicTitle, label), label ? `${label}: ${lede}` : lede, canonical, {
+    // #1939: a city scope names the city; the page stays the state's (canonical, breadcrumbs) and is not indexed.
+    const place = cityLabel(new URLSearchParams(search).get('city'), stateCode) ?? label
+    const isCity = place !== label
+    return make(storyPageTitle(topicTitle, place), place ? `${place}: ${lede}` : lede, canonical, {
       breadcrumbs,
-      robots: thin ? 'noindex, follow' : 'index, follow',
+      robots: thin || isCity ? 'noindex, follow' : 'index, follow',
     })
   }
 

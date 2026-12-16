@@ -197,19 +197,19 @@ class _Conn:
 
 
 def test_fetch_video_info_builds_flags_per_video():
-    cur = _Cur(rows=[("v1", "CITY_COUNCIL", False, False, "Council Meeting", 0.9, None),
-                     ("v2", "", True, True, None, None, "government_meeting")])
+    cur = _Cur(rows=[("v1", "CITY_COUNCIL", False, False, "Council Meeting", 0.9, None, "tuscaloosa_0177256"),
+                     ("v2", "", True, True, None, None, "government_meeting", "birmingham_0107000")])
     out = gate.fetch_video_info(_Conn(cur), ["v1", "v2", "v1", ""])
     assert out == {
         "v1": {"meeting_type": "CITY_COUNCIL", "junk": False, "excluded": False, "title": "Council Meeting",
-               "keep_p": 0.9, "override_kind": None},
+               "keep_p": 0.9, "override_kind": None, "jurisdiction_id": "tuscaloosa_0177256"},
         "v2": {"meeting_type": "", "junk": True, "excluded": True, "title": "", "keep_p": None,
-               "override_kind": "government_meeting"},
+               "override_kind": "government_meeting", "jurisdiction_id": "birmingham_0107000"},
     }
 
 
 def test_fetch_video_info_skips_tables_the_warehouse_lacks():
-    cur = _Cur(has_class=False, has_tx=False, rows=[("v1", "CITY_COUNCIL", False, False, "t", None, None)])
+    cur = _Cur(has_class=False, has_tx=False, rows=[("v1", "CITY_COUNCIL", False, False, "t", None, None, None)])
     gate.fetch_video_info(_Conn(cur), ["v1"])
     query = cur.sql[-1]
     assert "bronze_youtube_channel_classification" not in query
@@ -321,6 +321,62 @@ def test_the_floor_is_the_callers():
 
 def test_a_typed_meeting_never_needed_evidence():
     assert gate.decide_skip({"meeting_type": "City Council", "junk": False, "excluded": False}, False) is None
+
+
+# --- a copy filed under another city is not loaded (#822) ------------------------------------
+_BIRMINGHAM = {
+    "meeting_type": "City Council", "junk": False, "excluded": False,
+    "jurisdiction_id": "birmingham_0107000",
+}
+_MISFILED = (
+    "data/cache/gemini_transcript_policy/AL/municipality/tuscaloosa_0177256"
+    "/UC74dczS0B3MhDhUHp2ZGRPA/02_analysis/2026-04-28_Birmingham_City_Council_Meeting.json"
+)
+
+
+def test_a_birmingham_meeting_filed_under_tuscaloosa_is_not_loaded():
+    """#822: g6umyGE8XoI is Birmingham in bronze; the Tuscaloosa folder stamps the other city."""
+    assert gate.cache_folder_jurisdiction_id(Path(_MISFILED)) == "tuscaloosa_0177256"
+    assert gate.decide_skip(
+        _BIRMINGHAM, False, stamped_jurisdiction_id="tuscaloosa_0177256",
+    ) == "wrong_jurisdiction"
+    assert gate.decide_skip(
+        _BIRMINGHAM, False, cache_jurisdiction_id="tuscaloosa_0177256",
+    ) == "wrong_jurisdiction"
+
+
+def test_the_same_geoid_under_another_slug_is_still_loaded():
+    row = {**_BIRMINGHAM, "jurisdiction_id": "tuscaloosa_0177256"}
+    assert gate.jurisdiction_ids_disagree("municipality_0177256", "tuscaloosa_0177256") is False
+    assert gate.decide_skip(row, False, stamped_jurisdiction_id="municipality_0177256") is None
+
+
+def test_the_same_slug_under_a_city_and_a_county_geoid_is_still_loaded():
+    """Taos city (3576200) and Taos County (35055) share a name. That is not Birmingham-under-Tuscaloosa."""
+    row = {**_BIRMINGHAM, "jurisdiction_id": "taos_35055"}
+    assert gate.jurisdiction_ids_disagree("taos_3576200", "taos_35055") is False
+    assert gate.decide_skip(row, False, stamped_jurisdiction_id="taos_3576200") is None
+
+
+def test_a_stamp_that_matches_bronze_loads_even_when_the_folder_does_not():
+    assert gate.decide_skip(
+        _BIRMINGHAM, False,
+        stamped_jurisdiction_id="birmingham_0107000",
+        cache_jurisdiction_id="tuscaloosa_0177256",
+    ) is None
+
+
+def test_no_bronze_jurisdiction_and_no_geoid_are_not_guessed():
+    assert gate.decide_skip(_BIRMINGHAM, False) is None
+    assert gate.decide_skip({**_BIRMINGHAM, "jurisdiction_id": None}, False,
+                            stamped_jurisdiction_id="tuscaloosa_0177256") is None
+    assert gate.decide_skip(None, False, stamped_jurisdiction_id="tuscaloosa_0177256") is None
+    assert gate.jurisdiction_ids_disagree("159472", "birmingham_0107000") is False
+
+
+def test_an_earlier_skip_reason_still_wins_over_a_misfile():
+    junk = {**_BIRMINGHAM, "junk": True}
+    assert gate.decide_skip(junk, False, stamped_jurisdiction_id="tuscaloosa_0177256") == "junk_channel"
 
 
 def test_gate_module_never_writes():

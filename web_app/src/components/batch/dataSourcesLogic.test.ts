@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatCount, refreshState } from './dataSourcesLogic'
+import { dumpMonthLabel, formatCount, refreshState } from './dataSourcesLogic'
 
 const row = (over = {}) => ({
   key: 'tpc', label: 'TPC', cost_class: 'free', docs_url: '', bronze_tables: ['bronze_jurisdiction_tpc'],
@@ -23,5 +23,14 @@ describe('formatCount', () => {
   it('renders a missing count as an em dash, never a number', () => {
     expect(formatCount(null)).toBe('—')
     expect(formatCount(1234)).toBe((1234).toLocaleString())
+  })
+})
+
+describe('dumpMonthLabel', () => {
+  it('names the OpenStates dump month, and nothing when it is unknown', () => {
+    expect(dumpMonthLabel('2026-12')).toBe('Dump 2026-12')
+    expect(dumpMonthLabel(null)).toBeNull()
+    expect(dumpMonthLabel(undefined)).toBeNull()
+    expect(dumpMonthLabel('openstates')).toBeNull()
   })
 })

@@ -1,0 +1,19 @@
+version: 2
+
+# Website URL check history (#2537). The bronze table is declared in _staging.yml.
+
+models:
+  - name: stg_jurisdiction_url_check
+    description: >
+      One row per website URL check (jurisdiction_id, url, checked_at), typed, with is_checked (false for robots and
+      host_blocked rows, which were not fetched) and is_working (2xx/3xx with no error).
+    columns:
+      - name: jurisdiction_id
+        tests: [not_null]
+      - name: url
+        tests: [not_null]
+      - name: checked_at
+        tests: [not_null]
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [jurisdiction_id, url, checked_at]

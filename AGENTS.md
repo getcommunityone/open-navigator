@@ -222,6 +222,11 @@ conflict, the rule wins: stop and ask the owner.
   Storing meeting audio is not a voiceprint and is allowed.
 - **Minors and students.** Never name, quote or tag a child or student identified in a meeting or document (school
   board meetings, FERPA). No accounts under 13 (COPPA).
+- **Obituaries: the person who died is the one exception (owner, 2026-12-11, #3239).** An obituary may name the
+  deceased in full. Every living person in it keeps the rules above: other people's names are served as "First L.",
+  grandchildren and other children are not named (a count instead), no home addresses, and no health or religion is
+  tied to a living person. The redaction runs in code before a notice is served; see
+  [Obituary privacy](web_docs/docs/development/obituary-privacy.md).
 - **AI tagging and extraction.** Prompts and classifiers (Gemini, Jev, Claude) may tag what was said, the topic,
   stance and outcome. They may not infer a person's sensitive traits, motives or identity beyond the record. Speaker
   names stay "First L." in served data.
@@ -345,5 +350,14 @@ its reasons: [GPU compute decisions](web_docs/docs/development/gpu-compute-decis
   what you recommend" doesn't.
 - **Read usage before and after every GPU run** (its `gpu_run` rows, `packages/llm/src/llm/usage/gpu.py`, and the
   compute units Colab shows) and put the cost in the run's issue or PR.
+- **Every request to spend shows the budget (owner, 2026-12-15, #3974).** This covers any paid call (Claude, Gemini,
+  Jev, GPU), not only GPU runs. When you ask the owner "can I spend…", the same message gives:
+  - the cap for this run, and what it buys;
+  - the monthly budget and what has been spent month to date, in total and for the model the run uses, from
+    `python -m llm.usage.report --month` run just before you ask;
+  - in plain words, whether a limit is already passed or this run would pass it.
+
+  A yes given without these figures doesn't cover a run that passes a monthly limit: give the figures and ask again.
+  How the limits work: [LLM spending budget](web_docs/docs/development/llm-spending-budget.md).
 - **Recorded outputs and CPU come first.** Re-run a question on outputs already saved, or on CPU, before asking for a
   GPU; a GPU run is for what they can't answer.

@@ -65,3 +65,52 @@ end)
  -- offset 0 keeps the planner from copying the whole redaction into every use of _r.t
  from (select {{ mr_redact_names(text_expr, w, names, place_text, nw) }} as t offset 0) as _r)
 {%- endmacro %}
+
+{#- The mark a place, business or project phrase becomes while the name scan reads a turn (#3357). The digits matter: the
+    scan ends a run and a name chain at a digit, and a word before one is not a safe sentence opener, so nothing beside
+    the phrase gets easier to serve. -#}
+{% macro mr_phrase_mark() -%}('0' || chr(57360) || '0'){%- endmacro %}
+
+{#- The regex that finds a turn's own phrases (phrase_alt: int_meeting_reading_turn_phrase.phrase_alt). A phrase counts
+    only where it stands alone: not next to another capitalised word ("Bob Johnson Park" is no "Johnson Park"; an opener
+    such as "The" or "At" is fine), and not where a person is being introduced ("my name is Susan Park", "my neighbor",
+    "Mr."). -#}
+{% macro mr_phrase_regex(phrase_alt) -%}
+{%- set before -%}(?<!\m(?!(?:The|A|An|At|In|On|And|For|From|To|Of|Our|Your|This|That|These|So|But|Or|Near|By|With|Then|Like|Um|Uh|Over|Across|Is|Was|Will|If|When|Where|As|We|It|Both|What|Because|Behind|Inside|Outside|Around|Along)\M)[[:upper:]][[:alpha:]''’.-]*\s+)(?<![[:alnum:]''’-])(?<!\m(?:[Nn]ame\s+is|[Nn]ame\s+was|[Nn]ame(?:''|’)s|I\s+am|I(?:''|’)m|[Tt]his\s+is|[Nn]eighbou?rs?|[Ff]riend|[Ss]on|[Dd]aughter|[Hh]usband|[Ww]ife|[Mm]other|[Ff]ather|[Bb]rother|[Ss]ister|[Mm]iss|[Mm]rs?\.?|[Mm]s\.?|[Dd]r\.?)\s+){%- endset -%}
+{%- set after -%}(?![[:alnum:]-])(?!\s+(?!I\M)[[:upper:]]){%- endset -%}
+('{{ before }}(' || {{ phrase_alt }} || '){{ after }}')
+{%- endmacro %}
+
+{#- text_expr with the turn's phrases set aside as mr_phrase_mark() (phrase_alt null: unchanged). A text that already
+    holds the mark is returned unchanged, so a mark always stands for a phrase. -#}
+{% macro mr_hide_phrases(text_expr, phrase_alt) -%}
+(case
+    when {{ phrase_alt }} is null or position(chr(57360) in {{ text_expr }}) > 0 then {{ text_expr }}
+    else regexp_replace({{ text_expr }}, {{ mr_phrase_regex(phrase_alt) }}, {{ mr_phrase_mark() }}, 'g')
+end)
+{%- endmacro %}
+
+{#- The scanned text with the phrases back in their places, in the order text_expr has them. Null (held back) when the
+    scan returned null or a mark went missing. -#}
+{% macro mr_show_phrases(scanned_expr, text_expr, phrase_alt) -%}
+(case
+    when {{ phrase_alt }} is null or position(chr(57360) in {{ text_expr }}) > 0 then {{ scanned_expr }}
+    else (
+        select case
+            when cardinality(_p.found) = cardinality(_p.parts) - 1 then (
+                select string_agg(_u.part || coalesce(_p.found[_u.i], ''), '' order by _u.i)
+                from unnest(_p.parts) with ordinality as _u(part, i)
+            )
+        end
+        from (
+            select
+                string_to_array({{ scanned_expr }}, {{ mr_phrase_mark() }}) as parts,
+                array(
+                    select _m.t[1]
+                    from regexp_matches({{ text_expr }}, {{ mr_phrase_regex(phrase_alt) }}, 'g') with ordinality as _m(t, i)
+                    order by _m.i
+                ) as found
+        ) as _p
+    )
+end)
+{%- endmacro %}

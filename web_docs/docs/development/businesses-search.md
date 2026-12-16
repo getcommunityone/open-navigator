@@ -87,6 +87,25 @@ Rules, applied in order, with no model guessing:
 Extraction over the real bills and measures uses LLM calls, so it runs on the warehouse machine after the owner's
 yes ([AGENTS.md, "GPU and paid compute"](https://github.com/getcommunityone/open-navigator/blob/main/AGENTS.md)).
 
+## Bills and ballot measures (#1090)
+
+First slice: the extraction modules, with no LLM call and no dbt change.
+
+- Modules: `ingestion.organizations.from_bills` and `ingestion.organizations.from_ballot_measures`, sharing
+  `ingestion.organizations._common` (name normalizer, verbatim-span check, upsert SQL).
+- Run `python -m ingestion.organizations.from_bills --state XX --dry-run` (or `from_ballot_measures`). Dry run is the
+  default: it prints the in-scope record count and a rough token estimate, and makes no LLM call.
+- Bronze tables: `bronze_organizations_from_bills` (key `bill_uid` + `org_name_normalized`) and
+  `bronze_organizations_from_ballot_measures` (key `measure_id` + `org_name_normalized`). Columns in both: `org_name`,
+  `org_name_normalized`, `org_type`, `span_text`, `state_code`, `extracted_at`, `model_name`. One row per source
+  record and organization, with the verbatim span; a rerun upserts on the same key, so it is idempotent.
+- Text sent: for a bill, title + subject + latest action (bills hold no full text); for a measure, title + summary from
+  `stg_ballotpedia__measure`. A row whose span is not verbatim in that text, or whose name is not in its span, is dropped.
+- Scope: bills a meeting references (`event_bill`) plus bills of 2025 or later in states with such meetings; measures of
+  election years 2025 and 2026.
+- **The real run awaits the owner.** `--apply` also needs `--yes-paid`, and the LLM wiring is not enabled yet.
+  The dbt span test and the `business_mention` wiring are a later slice.
+
 ## Order of work
 
 1. This page (#1088).

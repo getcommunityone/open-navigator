@@ -133,21 +133,27 @@ unit_tests:
     description: >
       Classification gives type and subtype (joint resolution is a joint resolution, proposed bill a proposed_bill);
       the last action's words give the status ("Signed by Governor" enacted, "Died in committee" failed, "Introduced
-      in House" introduced, "Passed 1st reading" pending, "Session sine die" null); a resolution signed is passed,
+      in House" introduced, "Passed 1st reading" pending, "Session sine die" failed with no chamber passage and null after
+      one, #2898); a resolution signed is passed,
       never enacted; an appointment, a proclamation and a bill with no state are left out.
     model: legislative_item
     given:
       - input: ref('bills')
         rows:
-          - {bill_uid: b1, classification: '["bill"]', identifier: HB 1, title: A bill, state_code: AL, jurisdiction_id: AL, latest_action_date: 2026-03-01, latest_action_description: 'Signed by Governor.'}
-          - {bill_uid: b2, classification: '["joint resolution"]', identifier: HJR 2, title: A joint resolution, state_code: AL, jurisdiction_id: AL, latest_action_date: 2026-03-02, latest_action_description: 'Governor signed'}
-          - {bill_uid: b3, classification: '["proposed bill"]', identifier: PB 3, title: Proposed, state_code: AL, jurisdiction_id: AL, latest_action_date: 2026-03-03, latest_action_description: 'Died in committee'}
-          - {bill_uid: b4, classification: '["appointment"]', identifier: A 4, title: An appointment, state_code: AL, jurisdiction_id: AL, latest_action_date: 2026-03-04, latest_action_description: 'Confirmed'}
-          - {bill_uid: b5, classification: '["constitutional amendment"]', identifier: CA 5, title: Amendment, state_code: AL, jurisdiction_id: AL, latest_action_date: 2026-03-05, latest_action_description: 'Passed 1st reading'}
-          - {bill_uid: b6, classification: '["resolution"]', identifier: SR 6, title: A resolution, state_code: AL, jurisdiction_id: AL, latest_action_date: 2026-03-06, latest_action_description: 'Introduced in Senate'}
-          - {bill_uid: b7, classification: '["bill"]', identifier: HB 7, title: Sine die, state_code: AL, jurisdiction_id: AL, latest_action_date: 2026-03-07, latest_action_description: 'Session sine die'}
-          - {bill_uid: b8, classification: '["bill"]', identifier: HR 8, title: Congress bill, state_code: null, jurisdiction_id: null, latest_action_date: 2026-03-08, latest_action_description: 'Introduced'}
-          - {bill_uid: b9, classification: '["concurrent resolution"]', identifier: SCR 9, title: Concurrent, state_code: AL, jurisdiction_id: AL, latest_action_date: 2026-03-09, latest_action_description: 'Adopted'}
+          - {bill_uid: b1, ocd_bill_id: ocd-b1, classification: '["bill"]', identifier: HB 1, title: A bill, state_code: AL, jurisdiction_id: AL, latest_action_date: 2026-03-01, latest_action_description: 'Signed by Governor.'}
+          - {bill_uid: b2, ocd_bill_id: ocd-b2, classification: '["joint resolution"]', identifier: HJR 2, title: A joint resolution, state_code: AL, jurisdiction_id: AL, latest_action_date: 2026-03-02, latest_action_description: 'Governor signed'}
+          - {bill_uid: b3, ocd_bill_id: ocd-b3, classification: '["proposed bill"]', identifier: PB 3, title: Proposed, state_code: AL, jurisdiction_id: AL, latest_action_date: 2026-03-03, latest_action_description: 'Died in committee'}
+          - {bill_uid: b4, ocd_bill_id: ocd-b4, classification: '["appointment"]', identifier: A 4, title: An appointment, state_code: AL, jurisdiction_id: AL, latest_action_date: 2026-03-04, latest_action_description: 'Confirmed'}
+          - {bill_uid: b5, ocd_bill_id: ocd-b5, classification: '["constitutional amendment"]', identifier: CA 5, title: Amendment, state_code: AL, jurisdiction_id: AL, latest_action_date: 2026-03-05, latest_action_description: 'Passed 1st reading'}
+          - {bill_uid: b6, ocd_bill_id: ocd-b6, classification: '["resolution"]', identifier: SR 6, title: A resolution, state_code: AL, jurisdiction_id: AL, latest_action_date: 2026-03-06, latest_action_description: 'Introduced in Senate'}
+          - {bill_uid: b7, ocd_bill_id: ocd-b7, classification: '["bill"]', identifier: HB 7, title: Sine die, state_code: AL, jurisdiction_id: AL, latest_action_date: 2026-03-07, latest_action_description: 'Session sine die'}
+          - {bill_uid: b8, ocd_bill_id: ocd-b8, classification: '["bill"]', identifier: HR 8, title: Congress bill, state_code: null, jurisdiction_id: null, latest_action_date: 2026-03-08, latest_action_description: 'Introduced'}
+          - {bill_uid: b9, ocd_bill_id: ocd-b9, classification: '["concurrent resolution"]', identifier: SCR 9, title: Concurrent, state_code: AL, jurisdiction_id: AL, latest_action_date: 2026-03-09, latest_action_description: 'Adopted'}
+          - {bill_uid: b10, ocd_bill_id: ocd-b10, classification: '["bill"]', identifier: HB 10, title: Passed then sine die, state_code: AL, jurisdiction_id: AL, latest_action_date: 2026-03-10, latest_action_description: 'Session sine die'}
+      - input: ref('stg_openstates__bill')
+        format: sql
+        rows: |
+          select 'ocd-b10'::text as ocd_bill_id, date '2026-02-20' as latest_passage_date
       - input: ref('ballot_measure_result')
         format: sql
         rows: select null::text as ballot_measure_result_id, null::text as state_code, null::text as state, null::text as measure_title,
@@ -190,8 +196,9 @@ unit_tests:
         - {bill_uid: b3, item_type: bill, item_subtype: proposed_bill, level: state, state: Alabama, status: failed, final_action_date: 2026-03-03}
         - {bill_uid: b5, item_type: bill, item_subtype: constitutional_amendment, level: state, state: Alabama, status: pending, final_action_date: null}
         - {bill_uid: b6, item_type: resolution, item_subtype: simple, level: state, state: Alabama, status: introduced, final_action_date: null}
-        - {bill_uid: b7, item_type: bill, item_subtype: bill, level: state, state: Alabama, status: null, final_action_date: null}
+        - {bill_uid: b7, item_type: bill, item_subtype: bill, level: state, state: Alabama, status: failed, final_action_date: 2026-03-07}
         - {bill_uid: b9, item_type: resolution, item_subtype: concurrent, level: state, state: Alabama, status: passed, final_action_date: 2026-03-09}
+        - {bill_uid: b10, item_type: bill, item_subtype: bill, level: state, state: Alabama, status: null, final_action_date: null}
 
   - name: legislative_item_from_ballot_measures
     description: >
@@ -201,6 +208,9 @@ unit_tests:
     given:
       - input: ref('bills')
         rows: []
+      - input: ref('stg_openstates__bill')
+        format: sql
+        rows: select null::text as ocd_bill_id, null::date as latest_passage_date where false
       - input: ref('ballot_measure_result')
         format: sql
         rows: |
@@ -236,6 +246,9 @@ unit_tests:
     given:
       - input: ref('bills')
         rows: []
+      - input: ref('stg_openstates__bill')
+        format: sql
+        rows: select null::text as ocd_bill_id, null::date as latest_passage_date where false
       - input: ref('ballot_measure_result')
         format: sql
         rows: select null::text as ballot_measure_result_id, null::text as state_code, null::text as state, null::text as measure_title,

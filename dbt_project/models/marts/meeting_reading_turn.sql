@@ -22,10 +22,13 @@
          rest of the turn is served (text_filter 'redacted'); the redacted text must pass the same check again. A turn is
          held back whole (text null, 'held_back') only when the filter can't tell which words are the name (all caps, a
          lower-case "i", lookalike letters, "my name is" before a lower-case word) or the re-check fails. An official's
-         turn may also hold the meeting's roster and heard official names. Since #3357 the allowlist also holds the
-         place, feature, organization, business and project names the meeting's mentions found by rule or gazetteer
-         (roads only from official or staff turns; minus any word heard as a person's name), so "River Run Park" is
-         served, not "[name]". The raw turn text is not in this model (it stays in bronze).
+         turn may also hold the meeting's roster and heard official names. Since #3357 a place, business or project name
+         the extractor found in this very turn is set aside whole before the scan and put back after it, so "River Run
+         Park" is served, not "[name]", while a lone "Johnson" stays masked even beside "Johnson Park"
+         (int_meeting_reading_turn_phrase says which phrases count). The raw turn text is not in this model (it stays
+         in bronze).
+    speaker_meeting_label (#3396) is the meeting-wide label (S1, S2 ...) the text-cue stitch gave the slice-local
+    speaker_label, by names heard and roles only (never voice); null without a speaker map. speaker_label stays for audit.
     speaker_role is the role Pass 2 gave the speaker (official, staff, public, or unknown for anything else). No trait is
     inferred.
 
@@ -52,6 +55,7 @@ turn as (
         t.start_seconds,
         lead(t.start_seconds) over (partition by t.video_id order by t.turn_no) as next_start,
         coalesce(nullif(trim(t.speaker_label), ''), '?')                        as speaker_label,
+        t.speaker_meeting_label,
         {{ mr_turn_role('t.role') }}                                            as speaker_role,
         nullif(trim(t.speaker_name), '')                                        as heard_name,
         t.turn_text,
@@ -135,39 +139,6 @@ heard_words as (
     group by t.video_id
 ),
 
--- words of the places, parks and features, organizations and businesses, and projects the meeting names (#3357): the
--- owner wants them shown (2026-12-12; decision 2026-12-15), so they join the meeting's allowlist. Only what the free
--- extractor found by its rules or gazetteer (llm.mentions.extract, #3264; the gazetteer holds #3256's project terms),
--- never an NER guess, which can take a person for a place. A road or address counts only when an official or staff
--- member said it: a resident's own street stays redacted (AGENTS.md: no precise home location). Any word the meeting
--- also heard as a person's name is taken out again, so a business named after someone never frees that name.
-mention_word_raw as (
-    select mm.video_id, mm.mention_kind, w.word
-    from {{ ref('stg_meeting_mention') }} as mm
-    join turn as t on t.video_id = mm.video_id and t.transcript_id = mm.transcript_id and t.turn_id = mm.turn_id
-    cross join lateral regexp_split_to_table(
-        lower(coalesce(mm.mention_text, '') || ' ' || coalesce(mm.matched_text, '')), '[^[:alpha:]''’]+'
-    ) as w(word)
-    where w.word <> ''
-      and (
-            (mm.mention_kind in ('place', 'organization', 'project') and mm.match_method in ('pattern', 'gazetteer'))
-         or (mm.mention_kind = 'road_address' and mm.match_method in ('pattern', 'gazetteer')
-             and t.speaker_role in ('official', 'staff'))
-         or mm.mention_kind = 'person'
-      )
-),
-
-mention_words as (
-    select p.video_id, array_agg(distinct p.word) as words
-    from mention_word_raw as p
-    where p.mention_kind <> 'person'
-      and not exists (
-        select 1 from mention_word_raw as n
-        where n.video_id = p.video_id and n.mention_kind = 'person' and n.word = p.word
-      )
-    group by p.video_id
-),
-
 {{ mr_state_allow_ctes() }},
 
 civic as (
@@ -182,7 +153,6 @@ meeting_words_base as (
         (
             coalesce(sa.words, array[]::text[]) || c.words
             || regexp_split_to_array(lower(coalesce(r.body_heard, '') || ' ' || coalesce(r.place_heard, '')), '[^[:alpha:]''’]+')
-            || coalesce(mn.words, array[]::text[])
         ) as safe_words,
         (
             coalesce(rw.words, array[]::text[]) || coalesce(hw.words, array[]::text[])
@@ -193,7 +163,6 @@ meeting_words_base as (
     left join state_allow as sa on sa.state_code = r.state_code
     left join roster_words as rw on rw.jurisdiction_id = r.jurisdiction_id
     left join heard_words as hw on hw.video_id = r.video_id
-    left join mention_words as mn on mn.video_id = r.video_id
 ),
 
 meeting_words as materialized (
@@ -231,8 +200,16 @@ shown as (
 cut as materialized (
     select
         s.*,
-        {{ mr_cut_heard_names('s.text_scrubbed', 's.nonofficial_full_alt', 's.nonofficial_sur_alt') }} as text_cut
+        {{ mr_cut_heard_names('s.text_scrubbed', 's.nonofficial_full_alt', 's.nonofficial_sur_alt') }} as text_cut,
+        p.phrase_alt
     from shown as s
+    left join {{ ref('int_meeting_reading_turn_phrase') }} as p on p.video_id = s.video_id and p.turn_id = s.turn_id
+),
+
+-- the turn's own place, business and project names, set aside whole while the name scan reads the rest (#3357)
+hidden as materialized (
+    select c.*, {{ mr_hide_phrases('c.text_cut', 'c.phrase_alt') }} as text_hidden
+    from cut as c
 ),
 
 -- materialized: the redaction runs once per turn, not once per use of text_redacted below
@@ -240,16 +217,22 @@ redacted as materialized (
     select
         c.*,
         case when nullif(trim(coalesce(c.turn_text, '')), '') is not null then
-            {{ mr_turn_text_redact('c.text_cut', 'c.is_official_voice', 'mw.safe_words', 'mw.official_extra_words',
+            {{ mr_turn_text_redact('c.text_hidden', 'c.is_official_voice', 'mw.safe_words', 'mw.official_extra_words',
                                    'mw.safe_names', "c.body_heard || ' ' || c.place_heard", 'mw.official_words') }}
-        end as text_redacted
-    from cut as c
+        end as text_scanned
+    from hidden as c
     left join meeting_words as mw on mw.video_id = c.video_id
+),
+
+-- the phrases put back where they were
+restored as materialized (
+    select r.*, {{ mr_show_phrases('r.text_scanned', 'r.text_cut', 'r.phrase_alt') }} as text_redacted
+    from redacted as r
 ),
 
 filtered as (
     select r.*, (r.text_redacted is null) as unsafe
-    from redacted as r
+    from restored as r
 )
 
 select
@@ -261,6 +244,7 @@ select
     f.start_seconds::integer                                               as start_seconds,
     f.next_start::integer                                                  as end_seconds,
     f.speaker_label::text                                                  as speaker_label,
+    f.speaker_meeting_label::text                                          as speaker_meeting_label,
     (case when f.speaker_role in ('official', 'staff', 'public') then f.speaker_role else 'unknown' end)::text
                                                                            as speaker_role,
     coalesce(f.roster_name, f.first_last)::text                            as speaker_display,

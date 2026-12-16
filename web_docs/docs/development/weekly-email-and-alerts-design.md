@@ -290,6 +290,116 @@ Both run on GitHub Actions (free), never on paid compute.
 - **Owner steps added by this build:** none beyond the ones above for the weekly email. Approve the daily schedule
   for `topic-alerts.yml` when the Monday one is approved.
 
+## Texts (#3783, in progress)
+
+Readers will be able to get a text when something they follow is coming up. The owner chose Twilio, starting after the
+January 1, 2027 launch ([Text and email providers](text-and-email-providers-decision.md)). The full contract (tables
+`user_phone` and `text_send`, the `/api/me/phone` routes, the incoming webhook and the
+`python -m core_lib.notify.text_alerts` job) is in #3783. Built so far:
+
+- **Sending module** `packages/core-lib/src/core_lib/sms/` (the contract named `core_lib/text/`, but `core_lib.text`
+  is already the text-helpers module, so the package is `core_lib.sms`; decision 2026-12-15): `send(OutgoingText(to, body)) -> SendResult`, with
+  transports `console` (the default: logs the segment count and length only, sends nothing), `fake` (in memory, for
+  tests) and `twilio` (the Messages API with an API key, through the Messaging Service). `OutgoingText` refuses a
+  number that isn't E.164, an empty body, a body without the word STOP, or a body longer than 3 SMS segments.
+  `SendResult` carries the segment count, so `text_send.segments` can be stored. A failed delivery is a result with
+  the exception's class name only.
+- **Incoming signature check** `core_lib.sms.is_valid_signature(auth_token, url, params, signature)`: Twilio's
+  HMAC-SHA1 over the URL and the sorted POST parameters. It is False when the token or the header is missing, so the
+  incoming route can refuse an unsigned request.
+- **Settings** (in `.env.example`): `TEXT_TRANSPORT`, `TWILIO_ACCOUNT_SID`, `TWILIO_API_KEY_SID`,
+  `TWILIO_API_KEY_SECRET`, `TWILIO_AUTH_TOKEN` (checks incoming signatures only), `TWILIO_MESSAGING_SERVICE_SID`,
+  `TEXT_MONTHLY_LIMIT` (unset means the job sends nothing).
+- **Tests:** `packages/core-lib/tests/test_sms.py`. No test reaches Twilio; logs hold no number or body.
+- **Tables** (migration `122_user_phone_and_text_send.sql`, models `UserPhone` and `TextSend` in `api/models.py`):
+  `user_phone`, one row per reader (PK and FK `user_id`, ON DELETE CASCADE; `phone_e164` UNIQUE and checked as E.164;
+  `consent_at`, `consent_version`, `confirmed_at`), and `text_send`, one row per reader and day (`UNIQUE (user_id,
+  period_key)`, `status` `sent` or `failed`, `segments`), which never holds a number. The confirm code is never
+  stored: `user_phone` keeps its HMAC-SHA256 (`confirm_code_hash`, keyed with the API's signing secret and bound to
+  the reader and the number), when it expires, when it was sent and the wrong tries (`confirm_code_expires_at`,
+  `confirm_code_sent_at`, `confirm_attempts`); confirming clears them. Both tables are runtime-owned (never mirrored
+  to Neon) and `public_reader` can't read them.
+- **Phone routes** (`api/routes/phone.py`, signed in, `Cache-Control: no-store`):
+  - `GET /api/me/phone` answers `{has_phone, confirmed, last_digits}` (the last two digits only).
+  - `PUT /api/me/phone` `{phone, consent_version}` stores the number unconfirmed and texts a 6-digit code (202). US
+    numbers only, typed any common way (`core_lib.sms.normalize_us_phone`); anything else is 422. The same number,
+    already confirmed, is 200 and texts nothing. A new code at most once a minute and 5 times a UTC day per account, whatever the number, so one account can't text many strangers (429 with `Retry-After`; counted in `codes_sent_on`, `codes_sent_count`). A number
+    another account has is 409. A new number must be confirmed again. A failed text is 502 and can be retried at once.
+  - `POST /api/me/phone/confirm` `{code}`: the right code sets `confirmed_at`. A wrong one is 400 with
+    `attempts_left`; after 5 wrong tries or 10 minutes the code is spent (410).
+  - `DELETE /api/me/phone` deletes the row at once (204), the same as STOP.
+  - Tests: `tests/test_phone_routes_3783.py` (fake transport, SQLite with foreign keys on, no number or code in the
+    logs) and `tests/db/test_user_phone_db_3783.py` (the migration on Postgres: keys, CHECKs, the cascade).
+
+Decisions (cloud worker 8, 2026-12-16): US numbers only, since the sender is a US 10DLC number; the code lasts 10
+minutes, allows 5 wrong tries and can be re-sent once a minute, 5 a day per account; a number another account has answers 409 (sign-in is
+required to ask, so this tells a stranger nothing they can use at scale); `GET /api/me/phone` is added so Settings can
+show the state without sending the number back.
+
+- **Incoming replies** (`api/routes/twilio_incoming.py`): `POST /api/webhooks/twilio/incoming`, called by Twilio.
+  - A request without a valid `X-Twilio-Signature` is refused (403) before its fields are used. With no
+    `TWILIO_AUTH_TOKEN` every request is refused. The signed URL is `TWILIO_WEBHOOK_URL` (the address entered in
+    Twilio) or, when unset, the request URL with the proxy's `X-Forwarded-Proto` and `Host`.
+  - STOP and Twilio's other opt-out words (STOPALL, UNSUBSCRIBE, CANCEL, END, QUIT, OPTOUT, REVOKE), or
+    `OptOutType=STOP`, delete the sender's `user_phone` row at once. Twilio sends the confirmation and blocks further
+    texts itself, so the answer is an empty TwiML `<Response/>`. A database error answers 500, so Twilio retries.
+  - HELP or INFO answers who we are, how to stop and where to manage texts. START (UNSTOP, YES) turns nothing back on:
+    the reply says to add the number again in Settings, which sends a new code.
+  - Anything else gets no reply, and the body is not stored. Logs carry the kind of reply only.
+  - Tests: `tests/test_twilio_incoming_3783.py` (signed in the test with Twilio's algorithm, no number or body in the
+    logs).
+
+- **The job** `python -m core_lib.notify.text_alerts [--send] [--only-user N]`
+  (`packages/core-lib/src/core_lib/notify/text_alerts.py`). Dry run by default: it counts the matches it would record
+  and the texts it would send, and writes nothing. Meant to run hourly, so each place's window is met.
+  - **Who:** readers whose `user_phone.confirmed_at` is set, with a verified, active sign-in. Stopping all email
+    (`user_email_pref.all_off_at`) doesn't stop texts; STOP does, by deleting the number. The job records these
+    readers' matches itself (`topic_alerts.match` with its own reader query), since the email job records only readers
+    email may reach.
+  - **What:** one confirmed item per text, by the email alerts' rule (`match_basis` `agenda_text` or
+    `official_notice`, a topic followed with alerts on, in a followed place, dated today or later where the item is):
+    the soonest match no text has carried. The text is the topic, the item's own title, the government, the date (and
+    time), the item's link, how many more are waiting, and "Reply STOP to end", for example `Open Navigator, Data
+    centers: Regular meeting, Testville, AL, Dec 16 6:00 PM. https://… +1 more. Reply STOP to end`. Every word is
+    copied from the `topic_upcoming` row or the topic's name. It aims at one SMS segment: curly quotes and accents are
+    made plain so one character can't force a 70-character segment, then the time is dropped, then the title is
+    shortened or dropped; the link is never changed, and an item whose link alone passes 3 segments is not texted.
+  - **Once:** migration `124_alert_match_text_send.sql` adds `alert_match.text_send_id` (FK to `text_send`, ON DELETE
+    SET NULL). The job reads and writes it with raw SQL; it is left off the `AlertMatch` ORM model until the owner
+    applies migration 124, so an unmigrated database never breaks an API read. The send sets it in its transaction, so a match is texted
+    once; the other matches wait for the next day's text. `email_send_id` is separate, so an item can go out by email
+    and by text.
+  - **One a day:** `text_send (user_id, period_key)` is claimed in the transaction that sends. Any row for the day,
+    sent or failed, means no text that day: a failed text isn't retried the same day, and its item stays untexted for
+    the next day's.
+  - **9:00 to 20:00 where the place is:** the zone comes from the item's state (`core_lib.meeting_calendar
+    .state_time_zone`, states wholly in one zone), and `period_key` is the date there. An item outside its window
+    waits for a later run.
+  - **Monthly limit:** `TEXT_MONTHLY_LIMIT` counts texts (messages, not segments): `text_send` rows with status
+    `sent` whose day falls in the run's calendar month (UTC). Unset means none are sent. When it is reached the job
+    stops and its summary (and a warning) says how many readers were left out. Readers are taken soonest item first,
+    so the limit cuts the latest ones. The segments of each text are stored on its row.
+  - **Logs:** counts only (readers, texts, segments, left out, the month's count). Never a number, a code, a body, a
+    user id, a topic or a place; a failed delivery logs the exception's class name only.
+  - **Tests:** `packages/core-lib/tests/test_text_alerts.py` (the text, the window, the CLI) and
+    `tests/db/test_text_alerts_db_3783.py` (the job on Postgres with the fake transport: confirmed readers only, one a
+    day, quiet hours, an unknown zone, the monthly limit and the left-out count, an unset limit, a failed text, a dry
+    run that sends and writes nothing, no number or body in the logs).
+
+Decisions (2026-12-16, the job):
+
+- **Unknown time zone.** A place in a state split across zones (Texas, Florida, Indiana and others) or with no state is
+  texted only while it is 9:00 to 20:00 in every zone it could be in: Eastern and Pacific for the lower 48 (12:00 to
+  20:00 Eastern), Alaska and Hawaii-Aleutian for Alaska. A shorter window, but never early or late for anyone.
+- **The monthly limit counts messages,** since the setting is the most texts a month and nearly every text is one
+  segment.
+- **One item a text,** the soonest, with a count of the rest, so a text stays one segment and every item it names has
+  its link.
+- **A failed text isn't retried the same day:** `text_send` has no attempts count, and a second try the same day could
+  double-text a reader if the first did arrive.
+
+Not built yet: the Settings → Following switch.
+
 ## Tests
 
 - Fake transport: the headers, the footer, the postal address, and refusal to send without them.

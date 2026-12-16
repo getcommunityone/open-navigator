@@ -50,6 +50,16 @@ DEFAULT_GDRIVE_REMOTE = "gdrive"
 DEFAULT_GDRIVE_ROOT = "CommunityOne"
 DEFAULT_LOCAL_ROOT = Path("data/storage")
 
+#: #3898: upload in 1 MB blocks. One 46 MB request timed out on the owner's line ("The write operation timed out");
+#: the same file went up in 72 s in 1 MB blocks. Anything over one block is sent as blocks.
+UPLOAD_BLOCK_BYTES = 1024 * 1024
+
+
+def service_client_kwargs() -> dict[str, int]:
+    """Transfer settings for ``BlobServiceClient``: block size and the largest single-request upload (#3898)."""
+    return {"max_block_size": UPLOAD_BLOCK_BYTES, "max_single_put_size": UPLOAD_BLOCK_BYTES}
+
+
 _SAFE_SEGMENT = re.compile(r"[^A-Za-z0-9._\- \[\]()]+")
 
 
@@ -102,7 +112,7 @@ class Store(Protocol):
     def display(self, path: str) -> str: ...
 
 
-def _default_container_client(account: str, container: str):  # pragma: no cover - needs Azure
+def _default_container_client(account: str, container: str):
     try:
         from azure.identity import DefaultAzureCredential
         from azure.storage.blob import BlobServiceClient
@@ -110,7 +120,9 @@ def _default_container_client(account: str, container: str):  # pragma: no cover
         raise RuntimeError(
             "azure-storage-blob and azure-identity are required: pip install 'communityone-hosting[azure]'"
         ) from exc
-    service = BlobServiceClient(f"https://{account}.blob.core.windows.net", credential=DefaultAzureCredential())
+    service = BlobServiceClient(
+        f"https://{account}.blob.core.windows.net", credential=DefaultAzureCredential(), **service_client_kwargs()
+    )
     return service.get_container_client(container)
 
 

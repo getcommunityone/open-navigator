@@ -1,4 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { fmtEta, stagePaceLabel } from '../lib/batchStagePace'
+import { launchLogNotice } from '../lib/batchLaunchLogNotice'
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
@@ -27,6 +29,7 @@ import {
 import DeploymentPanel from '../components/DeploymentPanel'
 import DataSourcesPanel from '../components/batch/DataSourcesPanel'
 import SpendPanel from '../components/batch/SpendPanel'
+import BudgetPanel from '../components/batch/BudgetPanel'
 import LaunchWindowControls from '../components/batch/LaunchWindowControls'
 import {
   MAX_DAYS,
@@ -35,9 +38,13 @@ import {
 } from '../components/batch/launchWindowLogic'
 import {
   LAUNCH_VANISHED_STOP,
+  outsideRunningSteps,
+  pageJobsBusy,
+  plainLogLine,
   vanishedLaunchSteps,
 } from '../lib/launchVanished'
 import { LAUNCH_GATE_TEXT, launchGate } from '../lib/launchStatusGate'
+import { savedSummaryNote } from '../lib/savedSummaryNote'
 import { LinkifiedText } from '../utils/linkifiedText'
 import {
   formatCompactHours,
@@ -165,13 +172,6 @@ function baseName(p?: string): string {
   if (!p) return '—'
   const parts = p.split('/')
   return parts[parts.length - 1] || p
-}
-
-function fmtEta(hours: number): string {
-  if (!Number.isFinite(hours) || hours <= 0) return '—'
-  if (hours < 1) return `${Math.round(hours * 60)}m`
-  if (hours < 48) return `${Math.round(hours)}h`
-  return `${(hours / 24).toFixed(1)}d`
 }
 
 function mergeDashboardFromStream(
@@ -1663,9 +1663,13 @@ export default function BatchJobStatusPage() {
         </div>
       )}
 
-      {isFetching && data && (
+      {data?.from_saved ? (
+        <p role="status" className="text-xs text-slate-600">
+          {savedSummaryNote(data.generated_at, data.update_failed)}
+        </p>
+      ) : isFetching && data ? (
         <p className="text-xs text-slate-500">Refreshing batch summary…</p>
-      )}
+      ) : null}
 
       {isError && (
         <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">
@@ -1764,15 +1768,21 @@ export default function BatchJobStatusPage() {
               analyses_full: 'Analysis full',
               reports_full: 'Reports full',
             }
-            // Discover-stage per-entity split labels (counties vs municipalities).
+            // Discover-stage per-entity split labels (#3072: counties, cities, townships, school districts).
             const entityShort: Record<string, string> = {
               counties: 'Co',
-              municipalities: 'Mun',
+              cities: 'City',
+              municipalities: 'City',
+              townships: 'Twp',
+              school_districts: 'SD',
               openpublica: 'OP',
             }
             const entityLabel: Record<string, string> = {
               counties: 'Counties',
-              municipalities: 'Municipalities (cities/towns)',
+              cities: 'Cities',
+              municipalities: 'Cities',
+              townships: 'Towns and townships',
+              school_districts: 'School districts',
               openpublica: 'Open Publica places (no channel needed)',
             }
             // Count-only lines (#3005): where Transcripts come from, and which reading Analysis light counts.
@@ -1836,10 +1846,10 @@ export default function BatchJobStatusPage() {
                 n: 0,
                 stage: 'discover',
                 unit: 'jurisdictions',
-                sub: 'channel discovery + load — scrape sites / search YouTube, then catalog matches',
+                sub: 'active governments, or places with a website or known channel — non-government places left out',
                 pill: true,
                 drill: openDiscoverMisses,
-                failTitle: 'Places with no YouTube channel found yet — tap to see which',
+                failTitle: 'Governments with no YouTube channel found yet — tap to see which',
                 inRunAll: true,
                 notFailed: 'no channel yet',
               },
@@ -1972,7 +1982,16 @@ export default function BatchJobStatusPage() {
             const stalledSteps = new Set(ls?.stalled_steps ?? [])
             const vanishedSteps = vanishedLaunchSteps(ls?.launch_steps)
             const vanishedByStep = new Map(vanishedSteps.map((s) => [s.step, s]))
+            const outsideSteps = new Set(
+              outsideRunningSteps(ls?.launch_steps, [
+                ...runningSteps,
+                ...stalledSteps,
+              ]).map((s) => s.step),
+            )
             const runningStages = new Set<PipelineStage>()
+            outsideSteps.forEach((s) =>
+              (stepStages[s] ?? []).forEach((g) => runningStages.add(g)),
+            )
             runningSteps.forEach((s) => {
               if ((s === 'all' || s === 'each') && fullRunPhase) {
                 phasesToRunningStages(fullRunPhase).forEach((g) =>
@@ -1983,12 +2002,22 @@ export default function BatchJobStatusPage() {
               ;(stepStages[s] ?? []).forEach((g) => runningStages.add(g))
             })
             // One launch at a time: Stop is the only action while busy (#761).
-            const pipelineBusy =
-              runningSteps.size > 0 || stalledSteps.size > 0 || !!ls?.busy
-            const canRunStage = (_g: PipelineStage) =>
-              !!ls?.enabled && !launching && !pipelineBusy
+            // A job started outside the page blocks only its own step (#3902).
+            const pipelineBusy = pageJobsBusy(
+              runningSteps.size + stalledSteps.size,
+              !!ls?.busy,
+              outsideSteps.size,
+            )
+            const canRunStage = (g: PipelineStage) =>
+              !!ls?.enabled &&
+              !launching &&
+              !pipelineBusy &&
+              !outsideSteps.has(stageStep[g] ?? '')
             const canRunBackfill =
-              !!ls?.enabled && !launching && !pipelineBusy
+              !!ls?.enabled &&
+              !launching &&
+              !pipelineBusy &&
+              !outsideSteps.has('backfill')
             /** Which launch step a stage's ■ Stop should target. */
             const stopStepForStage = (stage: PipelineStage): string | null => {
               const step = stageStep[stage]
@@ -2119,8 +2148,11 @@ export default function BatchJobStatusPage() {
                       <div key={s.step} className="mt-1 flex flex-wrap items-center gap-2 text-xs">
                         <span className="font-medium">{s.step}</span>
                         {s.last_line ? (
-                          <span className="min-w-0 max-w-xl truncate" title={s.last_line}>
-                            {s.last_line}
+                          <span
+                            className="min-w-0 max-w-xl truncate text-slate-600"
+                            title={s.last_line}
+                          >
+                            Last log line: {plainLogLine(s.last_line)}
                           </span>
                         ) : null}
                         {s.last_at ? (
@@ -2232,7 +2264,7 @@ export default function BatchJobStatusPage() {
                         {launching ? 'Launching…' : `▶ Run all · ${scopeLaunchLabel}`}
                       </button>
                     ) : null}
-                    {ls?.enabled && (ls?.busy || runningSteps.size > 0 || stalledSteps.size > 0) ? (
+                    {ls?.enabled && pipelineBusy ? (
                       <button
                         type="button"
                         disabled={stopping}
@@ -2340,6 +2372,10 @@ export default function BatchJobStatusPage() {
                     sinceLastSecs != null &&
                     sinceLastSecs > avgSecs * 3
                   const vanished = vanishedByStep.get(stageStep[st.stage] ?? '')
+                  const logNotice =
+                    expanded && !(fullRunLogStep && !expandedOwnsFullRunLog)
+                      ? launchLogNotice(displayLog, { lastFileAt: tm?.last_at, now: new Date(agoClockMs) })
+                      : null
                   return (
                     <Fragment key={st.stage}>
                     <div className={`${cols} border-t border-slate-100 px-4 py-3`}>
@@ -2369,10 +2405,22 @@ export default function BatchJobStatusPage() {
                             data-testid={`launch-vanished-${st.stage}`}
                           >
                             {LAUNCH_VANISHED_STOP}
-                            {vanished.last_line ? ` · ${vanished.last_line}` : ''}
                             {vanished.last_at
                               ? ` · ${agoFromIso(vanished.last_at) ?? ''}`
                               : ''}
+                            {vanished.last_line ? (
+                              <div
+                                className="truncate font-normal text-slate-500"
+                                title={vanished.last_line}
+                              >
+                                Last log line: {plainLogLine(vanished.last_line)}
+                              </div>
+                            ) : null}
+                          </div>
+                        ) : null}
+                        {outsideSteps.has(stageStep[st.stage] ?? '') ? (
+                          <div className="mt-0.5 text-[11px] text-slate-500">
+                            Running, started outside this page. Stop it where it was started.
                           </div>
                         ) : null}
                       </button>
@@ -2400,6 +2448,15 @@ export default function BatchJobStatusPage() {
                             {formatCompactNumber(done)}
                           </span>{' '}
                           / {formatCompactNumber(total)} {st.unit} · {fmtPct(done, total)}
+                          {running && stagePaceLabel(done, total, effectiveSecs) ? (
+                            <span
+                              className={`ml-1 text-xs font-normal ${stalled ? 'text-amber-600' : 'text-slate-500'}`}
+                              data-testid={`stage-pace-${st.stage}`}
+                              title="This run's pace and estimated finish (expand the row for the timing details)"
+                            >
+                              · {stagePaceLabel(done, total, effectiveSecs)}
+                            </span>
+                          ) : null}
                           {isFetching ? (
                             <span className="ml-1 text-[10px] font-normal text-slate-400">
                               updating…
@@ -2676,6 +2733,19 @@ export default function BatchJobStatusPage() {
                             {displayLog.blocker}
                           </p>
                         ) : null}
+                        {logNotice ? (
+                          <p
+                            role="status"
+                            data-testid="launch-log-notice"
+                            className={`mb-1 rounded border px-2 py-1.5 text-[11px] ${
+                              logNotice.kind === 'elsewhere'
+                                ? 'border-sky-200 bg-sky-50 text-sky-900'
+                                : 'border-slate-200 bg-white text-slate-700'
+                            }`}
+                          >
+                            {logNotice.text}
+                          </p>
+                        ) : null}
                         <pre className="mt-2 max-h-56 overflow-auto rounded bg-slate-900 p-2 text-[10px] leading-snug text-slate-100">
                           {fullRunLogStep && !expandedOwnsFullRunLog
                             ? `(waiting) Run ${fullRunLogStep} is in ${fullRunPhaseLabel(fullRunPhase)} — no ${st.stage} output yet.`
@@ -2711,6 +2781,7 @@ export default function BatchJobStatusPage() {
               </section>
               <DataSourcesPanel />
               <SpendPanel />
+              <BudgetPanel />
 
               {stateOpts.length > 0 ? (
                 <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">

@@ -71,6 +71,12 @@ site (add it to `jurisdiction_website_url_overrides`). After editing the seed, r
 
 `jurisdictions.is_government` is true when the Census `funcstat` is A (active), B or C (consolidated). Census-designated places and statistical county subdivisions have no government and no website. They are not counted as missing a website.
 
+For **school districts** (#3073), `int_jurisdictions` combines the Census unified school-district gazetteer (10,893 rows) with the remaining regular public school districts (elementary-only, secondary-only and regional districts, 2,735 rows) from `bronze_jurisdictions_school_districts_nces_directory`, giving 13,628 school districts with 7-digit NCES GEOIDs. `jurisdictions.is_government` classifies them against the Census of Governments 2022 (`stg_census__government_unit`):
+
+- **Independent school districts** (`sheet = 'school_district'`, elected board and taxing power): `is_government = true` (12,206 districts, up from 0; all 30 all-independent states plus name-matched and state-majority independent districts in the 16 mixed states).
+- **Dependent school systems** (`sheet = 'dependent_school_district'`, run by a county, city, township or state — all districts in AK, DC, HI, MD and NC plus dependent systems in mixed states) and fictitious TIGER areas (`funcstat = 'F'`): `is_government = false` (1,422 rows).
+- Post-secondary community college districts (371), special/vocational districts (161) and non-operating districts (64) in the Census independent list are not K-12 regular school districts in NCES and stay out of `jurisdictions` (tracked separately as special/post-secondary districts).
+
 Measured on 8 December 2026, in a dry run against the local warehouse:
 
 | State | Active towns | With a URL before | After |
@@ -209,6 +215,17 @@ The "Primary URL by source" card counts `wikipedia` and `owner_lookup` since #28
 source for 2,861 municipalities and 4,079 townships. The page's JSON is gitignored and local: it is current only after
 the export runs.
 
+**Special districts and the Census list (#2919).** The page also shows:
+
+- **A Special districts row** under the tiles, read from `public.special_districts` (#2872). It shows the number of
+  districts, how many have a website and how many are tracked. Districts aren't jurisdictions yet (#2880), so they have
+  no tab and aren't in the totals above. The export writes them as `special_district` (`entity`, `total`,
+  `with_website`, `tracked`), or `null` when the relation isn't published, and the page then shows no row.
+- **A "Census list" source.** `census_cog` (the Census 2022 Government Units list) fills gaps for counties, cities and
+  towns, and the `jurisdiction_mapping_primary_from_source_columns` macro counts it as `primary_from_census_cog`. In a
+  summary mart built before that column existed, the export writes `null` (unknown), not 0, until dbt rebuilds the
+  `dq_jurisdiction_mapping_summary*` models.
+
 Before this change the page counted every census place: municipalities read 12,709 of 32,333 and townships were absent.
 
 ## Fetching Wikidata (#2701)
@@ -235,8 +252,9 @@ shared `core_lib.http.USER_AGENT` since #3561 (below). They used to send a Chrom
 - The legacy `scripts/datasources/jurisdiction_pilot/` runners import `USER_AGENT` instead.
 - `packages/scrapers/tests/test_discovery_user_agent_3375.py` fails if any of these requests, or any line in
   `scrapers/discovery/`, carries `Mozilla/` without `open-navigator`.
-- The YouTube caption, audio and yt-dlp fetchers that still send a browser string are tracked on #3375 (see the
-  exceptions below).
+- The YouTube caption and audio tools and city archive audio downloads use the shared identity (#3795).
+  The yt-dlp calls set it in `http_headers`. A site-specific client can supply its own headers.
+  Check transcript, metadata and archive audio access on the owner's machine with the VPN guard in place.
 
 ## One User-Agent (#3561)
 
@@ -269,7 +287,6 @@ Exceptions, each with its reason:
 | Wikidata (`ingestion.wikidata.download`, `scrapers.wikidata.wikidata_integration`) | `core_lib.http.honest_user_agent("WIKIDATA_USER_AGENT")` | Wikimedia's policy asks for a contact; the value is configurable but must name open-navigator (#2701) |
 | `ingestion.data_centers.site_address` | the contact email from `OPEN_NAVIGATOR_CONTACT_EMAIL` | The service asks automated clients for an email |
 | `ingestion.manual_recording.facebook` | `OpenNavigatorMeetingSaver/1.0 (open-navigator; …)` | The person-run one-video tool the owner reviewed (#3465) |
-| YouTube caption, audio and yt-dlp fetchers (six files in `scrapers.youtube`) | a Chrome string | Each needs a check that YouTube answers an honest identity first; tracked on #3375 |
 
 The frozen `scripts/` tree is not changed (`scripts/discovery/curated_sources.py` still says `OralHealthPolicyBot`).
 

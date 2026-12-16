@@ -79,5 +79,18 @@ or feature name frees that surname alone in residents' turns. Request changes. T
 `dbt parse --no-partial-parse` passes. Nothing ran against a database, because there is no warehouse in the cloud
 session.
 
+## Second pass (2026-12-16)
+Finding 1 is fixed. The allowlist change is gone. `int_meeting_reading_turn_phrase` lists whole phrases per turn, and the
+mart sets them aside before the name scan and puts them back after it, so a lone "Johnson" beside "Johnson Park" is still
+masked.
+- Phrases that can be a person are left out: a given name before the last word, an overlap with a person the meeting
+  mentions, or a word of any speaker's heard name. So are a resident's road, church, school and clinic.
+- Negative fixtures: `assert_meeting_reading_turn_phrase_fixtures` (10 cases, same macros as the mart) and the unit test
+  `turn_phrase_frees_places_never_people`.
+- A sample of 330 of the 2,991 phrases held parks, roads and businesses, and no person's name. "Reverend Dr" (read as a
+  Drive) was the one bad find; phrases ending in Dr or St are now left out.
+- "Northport Shore" and "River Run Retreat" were not mentions at all, so the first version would have failed its own
+  test. The extractor now reads Shore and Retreat as places ("Council Retreat" is not one).
+
 ## Verdict
-**request-changes.** Make the allowlist phrase-level and add the negative fixture before this merges.
+**approve**, once the local build passes its tests.
