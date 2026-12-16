@@ -15,7 +15,8 @@ places, the measure is one of these two:
 1. **The share of meetings:** meetings where it came up, divided by **all the meetings we recorded** in the same place
    and period. "Data centers came up in 4% of recorded meetings this year, up from 1.5% last year."
 2. **Mentions per meeting:** how many times it came up, on average, in the meetings where it came up at all. This shows
-   whether people talked about it more, not only in more places. Not built yet: #2559.
+   whether people talked about it more, not only in more places. Counted per meeting since #2559 (below); not yet
+   averaged by year or served.
 
 **Never a raw count.** The number of meetings we hold changes with our sources, not with what governments are doing.
 On 8 December 2026 the LocalView load (#2500) took our searchable meeting transcripts from 210,668 to 356,702 in one
@@ -48,7 +49,7 @@ it is too few to compare (#3202).
 | Story captions, "where it is rising" (`/api/topics/{slug}/caption-facts`) | The same share | Follows the rule |
 | Trending terms, "rising" ([trending terms](trending-terms-and-hot-words.md)) | Rise in the share of recorded meetings that say the term (`trending_term.share_a`, `share_b`) | Follows the rule |
 | Topic maps' meetings shading, home and story ([map colour rule](map-colour-rule.md), #3202) | `topic_meeting_year` ÷ `recorded_meeting_year` per state or county, all years, same governments; plain below the minimums | Follows the rule |
-| Mentions per meeting | Not measured yet; `n_keyword_hits` counts distinct phrases, not mentions | #2559 |
+| Mentions per meeting | Counted per meeting for curated topics in `int_transcript_keyword_topic_mentions`. The yearly average in `topic_meeting_year` and the API are still to do. | #2559 |
 
 ## For new work
 
@@ -119,3 +120,32 @@ a correction by itself, because they write most titles from the same date.
 - **Dates corrected.** 676 Open Publica meetings take a different date than Open Publica's corrected `meeting_date`
   (Alabama 9): 589 from the matched YouTube copy and 87 from the Granicus clip. Against Open Publica's raw date, 861
   (Alabama 10).
+
+## Mentions per meeting: how a mention is counted (#2559)
+
+`int_transcript_keyword_topic_mentions` has one row per meeting and curated topic that `int_transcript_keyword_topic`
+links, with `n_mentions`. It reads the same transcript the link was made from (the video's longest) and that
+transcript's `content_tsv`.
+
+- **A phrase is its English lexemes at their offsets**, so case doesn't matter and a stop word keeps its gap ("center of
+  the data"). A mention is a place where every lexeme of a phrase sits at its offset.
+- **No double counting.** A mention inside a longer mention of the same topic is one mention ("data center" inside
+  "hyperscale data center"). Two phrases that match the same words count once ("data center" and "Data Centers").
+  Overlapping mentions that aren't nested each count.
+- **Long transcripts are read in pieces.** Postgres keeps no word position past 16,383 in a tsvector, so counting from
+  `content_tsv` missed most of a long meeting: on 119 transcripts over that length it gave 1,475 data center mentions of
+  about 3,305. Long meetings also grew from 10% of transcripts in 2016 to 31% in 2026, which would bend any trend. A
+  transcript over 60,000 characters (`topic_mentions_piece_chars`) is now read in pieces of that size, and the same 119
+  give 3,327. A phrase cut in two by a piece's edge is missed. (Checked 2026-12-16 against a plain text search.)
+- **Every counted link gets a row.** It is 0 when no phrase is found at its positions, so a re-scanned link never keeps
+  an old count.
+- **Speed.** Matching is one group-by over the phrase lexemes' positions, with no per-position lookups. A synthetic test
+  of 1,000 dense transcripts × 5 topics ran in 32 seconds on a local Postgres 16.
+- **5,000 meetings a run.** Each dbt run counts at most `topic_mentions_max_videos` meetings that aren't counted yet,
+  were re-scanned since, or were counted an older way (`count_version`). Runs of 20,000 and 10,000 with many long transcripts passed the 5 GB `temp_file_limit` (2026-12-16). The first count takes about 63 runs; after
+  that a nightly run keeps up. Until a link has a row it isn't counted yet, which is not the same as zero mentions.
+- **Tests.** A dbt unit test holds these answers: case, nesting, duplicates, a stop-word gap, the longest transcript
+  only, and no rows for non-curated topics. The same SQL was checked on a local Postgres 16 with that fixture.
+
+Still to do: `topic_meeting_year.mentions_per_meeting` (the average for each place and year, with the same minimums as
+the share), and the timeline and year-over-year API fields.
