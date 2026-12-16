@@ -28,6 +28,8 @@ DECLARE
         'job_application_link',
         'person_claim',
         'person_profile_edit',
+        -- #1064: a resident's claim, correction, hide or removal request (their own words).
+        'speaker_claim',
         -- Migration 120 (#3576): email preferences, sends, alert matches, unsubscribes.
         'user_email_pref',
         'email_send',
