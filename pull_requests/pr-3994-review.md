@@ -43,6 +43,11 @@ None.
 - Add `jurisdiction_contact` to the Neon sync list once it exists in gold.
 - The strict match drops some places the API's looser name join could reach; spot-check after the rebuild.
 
+### Found and fixed after the first build (16 Dec 2026)
+- 434 emails were the `[email protected]` text a site shows when it hides an address, and 6 phones began with an
+  empty `( )`. Both are handled in the model now, and a unit test covers them (it fails on the earlier SQL). A place left
+  with neither a phone nor an email gets no row.
+
 ## Repo-Rule Compliance
 | Rule | Status |
 |---|---|

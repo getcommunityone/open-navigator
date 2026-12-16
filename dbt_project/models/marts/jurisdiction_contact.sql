@@ -29,15 +29,18 @@ League row -> jurisdiction match (strict; a wrong number is worse than none):
 The bronze `jurisdiction_id` is not used: it carries `m-{ST}-{geoid}` ids that are not warehouse ids.
 
 as_of = the date the league page was read (league_state_extracted_at, else the bronze load date).
-Phone and email are copied as the league lists them, trimmed; nothing is invented.
+Phone and email are copied as the league lists them, trimmed; nothing is invented. An email that isn't an address (a site's
+"[email protected]" placeholder) is null.
 */
 
 WITH league AS (
     SELECT
         TRIM(l.row_key)                                              AS row_key,
         UPPER(TRIM(l.state_code))                                    AS state_code,
-        NULLIF(TRIM(l.phone), '')                                    AS phone,
-        NULLIF(LOWER(TRIM(l.email)), '')                             AS email,
+        -- "( ) 3203450180": a directory's empty area code brackets are dropped.
+        NULLIF(REGEXP_REPLACE(TRIM(l.phone), '^\(\s*\)\s*', ''), '') AS phone,
+        -- Only a real address: a site that hides its emails serves "[email protected]" in their place. It is never decoded.
+        SUBSTRING(LOWER(TRIM(l.email)) FROM '^[^@\s\[\]]+@[^@\s\[\]]+\.[a-z]{2,}$') AS email,
         COALESCE(
             NULLIF(TRIM(l.source_url), ''),
             NULLIF(TRIM(l.league_profile_url), ''),
@@ -101,6 +104,7 @@ unambiguous AS (
     SELECT c.*
     FROM counted c
     WHERE c.rows_for_place = 1
+      AND (c.phone IS NOT NULL OR c.email IS NOT NULL)
 )
 
 SELECT

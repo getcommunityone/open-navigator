@@ -59,12 +59,12 @@ schema:
     name: phone
     logicalType: string
     physicalType: text
-    description: General office phone as the league lists it, trimmed. Null when only an email is listed.
+    description: General office phone as the league lists it, trimmed, without empty area code brackets. Null when only an email is listed.
   - id: email
     name: email
     logicalType: string
     physicalType: text
-    description: General office email as the league lists it, lower-cased. Null when only a phone is listed.
+    description: General office email as the league lists it, lower-cased. Null when only a phone is listed, or when the league's site hides the address.
   - id: source_url
     name: source_url
     logicalType: string

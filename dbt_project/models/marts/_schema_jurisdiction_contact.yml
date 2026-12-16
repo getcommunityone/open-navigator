@@ -48,10 +48,10 @@ models:
         description: "Full state name."
         data_type: text
       - name: phone
-        description: "General office phone as the league lists it, trimmed. Null when only an email is listed."
+        description: "General office phone as the league lists it, trimmed, without empty area code brackets. Null when only an email is listed."
         data_type: text
       - name: email
-        description: "General office email as the league lists it, lower-cased. Null when only a phone is listed."
+        description: "General office email as the league lists it, lower-cased. Null when only a phone is listed, or when the league's site hides the address."
         data_type: text
       - name: source_url
         description: "The league page the phone and email were copied from (record page, else league profile, else league site)."
@@ -62,3 +62,28 @@ models:
       - name: as_of
         description: "Date the league page was read (league_state_extracted_at, else the bronze load date)."
         data_type: date
+
+unit_tests:
+  # The Alabama league's site hides its emails: 434 of 1,232 read "[email protected]" on the first build (16 Dec 2026).
+  - name: jurisdiction_contact_leaves_out_hidden_emails
+    model: jurisdiction_contact
+    given:
+      - input: source('bronze', 'bronze_jurisdictions_municipalities_league')
+        rows:
+          - {row_key: a, state_code: AL, municipality_name: Testville, census_geoid: '0100001', phone: '(334) 555-0100', email: '[email protected]'}
+          - {row_key: b, state_code: AL, municipality_name: Sampleton, census_geoid: '0100002', phone: '( ) 3345550101', email: ' Clerk@Sampleton.example '}
+          - {row_key: c, state_code: AL, municipality_name: Hiddenburg, census_geoid: '0100003', phone: null, email: '[email protected]'}
+      - input: ref('int_jurisdictions')
+        rows:
+          - {jurisdiction_id: testville_0100001, state_code: AL, geoid: '0100001', name: Testville, jurisdiction_type: municipality}
+          - {jurisdiction_id: sampleton_0100002, state_code: AL, geoid: '0100002', name: Sampleton, jurisdiction_type: municipality}
+          - {jurisdiction_id: hiddenburg_0100003, state_code: AL, geoid: '0100003', name: Hiddenburg, jurisdiction_type: municipality}
+      - input: ref('jurisdictions')
+        rows:
+          - {jurisdiction_id: testville_0100001, state_code: AL, state_name: Alabama}
+          - {jurisdiction_id: sampleton_0100002, state_code: AL, state_name: Alabama}
+          - {jurisdiction_id: hiddenburg_0100003, state_code: AL, state_name: Alabama}
+    expect:
+      rows:
+        - {jurisdiction_id: testville_0100001, phone: '(334) 555-0100', email: null}
+        - {jurisdiction_id: sampleton_0100002, phone: '3345550101', email: 'clerk@sampleton.example'}
