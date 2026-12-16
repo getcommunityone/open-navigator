@@ -6,6 +6,9 @@ import os
 from unittest.mock import MagicMock, patch
 
 import pytest
+import requests
+
+from core_lib.http import USER_AGENT
 
 from scrapers.youtube.transcript_api_client import (
     _fetched_to_payload,
@@ -209,9 +212,13 @@ def test_build_youtube_transcript_api_passes_proxy_config(
 ):
     mock_proxy_cfg.return_value = MagicMock(name="proxy_config")
     build_youtube_transcript_api()
+    mock_api.assert_called_once()
+    session = mock_api.call_args.kwargs["http_client"]
+    assert isinstance(session, requests.Session)
+    assert session.headers["User-Agent"] == USER_AGENT
     mock_api.assert_called_once_with(
         proxy_config=mock_proxy_cfg.return_value,
-        http_client=None,
+        http_client=session,
     )
 
 
