@@ -134,7 +134,8 @@ def build_v4_sql(
         "FROM v4_stance s "
         "LEFT JOIN LATERAL ("
         "SELECT max(r.meeting_date) AS meeting_date, "
-        "(SELECT t.event_title FROM topic_meeting_lean t WHERE t.video_id = s.video_id AND t.topic_id = $1 LIMIT 1) AS title "
+        "(SELECT t.event_title FROM topic_meeting_lean t WHERE t.video_id = s.video_id AND t.topic_id = $1 "
+        "AND t.event_title IS NOT NULL ORDER BY t.event_title LIMIT 1) AS title "
         "FROM proposition_meeting_reading r WHERE r.video_id = s.video_id AND r.topic_id = $1"
         ") m ON TRUE "
         f"WHERE {where_sql} "
@@ -174,6 +175,8 @@ async def topic_meetings_by_reading(
         span.set_attribute("reading.topic", slug)
         span.set_attribute("reading.reading", reading)
         span.set_attribute("reading.state", state_code or "")
+        span.set_attribute("reading.city", city_clean or "")
+        span.set_attribute("reading.side", side.value)
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
@@ -191,6 +194,7 @@ async def topic_meetings_by_reading(
                 else:
                     list_sql, count_sql, params = build_v1_sql(topic_id, reading, state_code, city_like, limit, offset)
                 span.set_attribute("reading.source", "v4" if choice else "v1")
+                span.set_attribute("reading.proposition", choice.slug if choice else "")
                 total = await conn.fetchval(count_sql, *params[:-2])
                 rows = await conn.fetch(list_sql, *params)
         except HTTPException:
