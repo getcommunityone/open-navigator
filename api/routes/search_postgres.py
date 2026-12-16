@@ -2342,6 +2342,25 @@ async def _suggest_corrected_query(conn, raw: str) -> Optional[str]:
     return " ".join(corrected) if changed else None
 
 
+async def suggest_corrected_query(raw: str | None) -> str | None:
+    """The nearest real spelling of a whole search query, or None (#4141).
+
+    Wraps `_suggest_corrected_query` with its own pooled connection, under the same transaction-scoped
+    `enable_seqscan = off` the documents leg uses, so unified search can correct a no-match query for every type.
+    Best-effort: any error (no pool, no lexicon) yields None and the search answers as typed.
+    """
+    if not raw or not raw.strip():
+        return None
+    try:
+        pool = await get_db_pool()
+        async with pool.acquire() as conn, conn.transaction():
+            await conn.execute("SET LOCAL enable_seqscan = off")
+            return await _suggest_corrected_query(conn, raw)
+    except Exception as e:  # noqa: BLE001 — best-effort; the search answers as typed
+        logger.debug(f"search query correction skipped: {e}")
+        return None
+
+
 async def search_documents_pg(
     query: Optional[str] = None,
     state: Optional[str] = None,

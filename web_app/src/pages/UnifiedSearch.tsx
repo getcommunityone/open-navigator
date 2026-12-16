@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import { PlacesHandoff } from '../components/search/PlacesHandoff'
+import { SpellingCorrection } from '../components/search/SpellingCorrection'
 import { placesHandoffMode } from '../lib/placesBrowseUrl'
 import { Link, useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import { useQuery, keepPreviousData } from '@tanstack/react-query'
@@ -100,6 +101,9 @@ interface SearchResult {
 
 interface SearchResponse {
   query: string
+  // #4141: the spelling searched when the typed query matched nothing (null when searched as typed).
+  corrected_query?: string | null
+  corrected_from?: string | null
   total_results: number
   type_totals?: {
     leaders?: number
@@ -2914,10 +2918,16 @@ function UnifiedSearchInner() {
                     active tab's current page (pagination is per-tab). */}
                 <div className="mb-6">
                   <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+                  <div>
                   <h2 className="text-xl font-semibold text-gray-900">
                     {(tabCountsData?.total_results ?? searchResults.total_results).toLocaleString()} results
                     {searchResults.query ? ` for "${searchResults.query}"` : ''}
                   </h2>
+                  <SpellingCorrection
+                    correctedQuery={searchResults.corrected_query}
+                    correctedFrom={searchResults.corrected_from}
+                  />
+                  </div>
                   {/* Visible sort (#1009): the Filters panel's select is the same state. */}
                   <label className="inline-flex items-center gap-2 text-sm text-gray-700">
                     <span>Sort</span>

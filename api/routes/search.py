@@ -10,6 +10,7 @@ from typing import Optional, List, Dict, Any
 from api.routes.meeting_browse import BodyType
 from pathlib import Path
 import asyncio
+import contextvars
 import json
 from loguru import logger
 import re
@@ -2029,6 +2030,27 @@ async def _traced_subsearch(
         return outcome
 
 
+# #4141: set while unified_search re-runs a no-match query under its corrected spelling, so the retry never
+# corrects again (one retry at most, and a corrected query is never re-corrected).
+_SPELL_RETRY: contextvars.ContextVar[bool] = contextvars.ContextVar("search_spell_retry", default=False)
+
+
+def _as_typed_total(type_totals: dict[str, int], results: list[Any]) -> int:
+    """Matches for the query as typed (#4141).
+
+    The documents leg corrects its own spelling when it finds nothing; rows it found under a corrected spelling are
+    not matches for what the reader typed, so they don't count here.
+    """
+    docs_corrected = any(
+        r.result_type == 'document' and (getattr(r, 'metadata', None) or {}).get('corrected_query')
+        for r in results
+    )
+    return sum(
+        v for k, v in type_totals.items()
+        if isinstance(v, int) and not (k == 'documents' and docs_corrected)
+    )
+
+
 @router.get("/search")
 @router.get("/search/", include_in_schema=False)
 async def unified_search(
@@ -2082,6 +2104,8 @@ async def unified_search(
     - `/api/search?q=health&state=MA&page=2&limit=20` - Page 2 of MA health results
     - `/api/search?q=healthcare&types=bills&state=MA` - Search bills in Massachusetts
     """
+    # #4141: the call's own arguments, kept before any is rewritten, for the corrected-spelling retry below.
+    _call_args = dict(locals())
     # 🔍 DEBUG LOGGING - Log all incoming request parameters
     logger.info(f"🔍 SEARCH REQUEST: q={q!r}, types={types!r}, state={state!r}, city={city!r}, county_fips={county_fips!r}, jurisdiction_id={jurisdiction_id!r}, jurisdiction_levels={jurisdiction_levels!r}, ntee_code={ntee_code!r}, ein={ein!r}, session={session!r}, topic_id={topic_id!r}, question_id={question_id!r}, limit={limit}, offset={offset}, page={page}, enrich={enrich}, sort={sort!r}")
     
@@ -2507,8 +2531,10 @@ async def unified_search(
         }
 
         counted_ok: set[str] = set()
+        failed_counts = False
         for key, outcome in zip(count_keys, counted):
             if isinstance(outcome, Exception):
+                failed_counts = True
                 logger.error(f"❌ {key} count failed: {_format_exc(outcome, timeout_s=SUBSEARCH_TIMEOUT_S)}")
                 if key == '__org_type_facets':
                     type_totals.pop('organizations', None)
@@ -2566,8 +2592,40 @@ async def unified_search(
         if county_fips and county_fips.strip():
             county_name = await search_postgres.resolve_county_name(county_fips)
 
+        # #4141: a query that matches nothing as typed, in any type, is almost always a misspelling ("walt madddox").
+        # Re-run the whole search once under the nearest real spelling, so every type (and the picker's counts,
+        # which make the same call with counts_only) answers for the same words. A query with any match as typed
+        # is never changed, and a search with a failed leg is not retried (its zero is "unavailable", not "none").
+        if (
+            q and q.strip()
+            and offset == 0
+            and not _SPELL_RETRY.get()
+            and not failed_searches
+            and not failed_counts
+            and _as_typed_total(type_totals, all_results) == 0
+        ):
+            suggestion = await search_postgres.suggest_corrected_query(q)
+            if suggestion and suggestion.strip().lower() != q.strip().lower():
+                logger.info(f"🔤 search spelling retry: {q!r} -> {suggestion!r}")
+                token = _SPELL_RETRY.set(True)
+                try:
+                    retry_args = {**_call_args, "q": suggestion}
+                    if auto_detected_place:
+                        # The place words were already promoted to filters; keep them, and correct only the rest.
+                        retry_args.update(state=state, city=city)
+                    retried = await unified_search(**retry_args)
+                finally:
+                    _SPELL_RETRY.reset(token)
+                if isinstance(retried, dict) and retried.get("total_results", 0) > 0:
+                    retried["corrected_query"] = retried.get("query") or suggestion
+                    retried["corrected_from"] = _call_args.get("q")
+                    return retried
+
         response_data = {
             "query": q or "",
+            # #4141: the spelling actually searched when the typed one matched nothing (null otherwise).
+            "corrected_query": None,
+            "corrected_from": None,
             "total_results": total_results,
             "type_totals": type_totals,  # Add per-type totals
             "results": grouped_results,
