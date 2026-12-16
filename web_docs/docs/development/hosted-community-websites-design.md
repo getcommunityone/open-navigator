@@ -41,7 +41,7 @@ Only real records, each linking to its source. Where we hold nothing, the page s
 | Coming up: the next meetings and their agendas | `event_meeting`, agendas we hold | "No upcoming meeting posted yet." |
 | What was decided: recent decisions, each quoting its record | decisions and meeting readings | "No decisions on record yet." |
 | This week: a link to the place's weekly edition | `/this-week/:jurisdictionId` ([weekly edition](weekly-edition-design.md)) | Hidden when the place has no edition |
-| Who represents you: officials with their office and official contact only | `contact_official` and the officials list | "No official on record. Contact <governing body>." with its official phone, when we hold one (#2481) |
+| Who represents you: officials with their office and official contact only | `contact_official` and the officials list | "No official on record. Contact [governing body]." with its official phone, when we hold one (#2481) |
 | State bills and ballot measures for the place's state and districts | bills and ballot measures | "None on record." |
 | Sources: where each section comes from, and when it was last updated | each table's freshness | Always shown |
 
@@ -66,7 +66,7 @@ must never look like a `.gov` site.
 ## Not official, and the hand-off
 
 - Every page carries the banner above. The page title, footer and social preview say "a CommunityOne page about
-  <place>", never "<place> official website". No government seal, logo or colours are used.
+  [place]", never "[place] official website". No government seal, logo or colours are used.
 - A government can ask us to **link to its official site**, to **correct** what we show, or to **take the page down**.
   Takedown is honoured at once, as with any removal request (AGENTS.md, Correction and removal).
 - **Hand-off.** If a government later runs its own site, we link to it at the top, and the page stays as a plain record
@@ -101,9 +101,9 @@ Communities can't get `.gov`, because they aren't governments.
 - **A government can claim its page**, through its official address only, as officials claim their profiles
   ([People in meetings, claims and privacy](people-claim-and-privacy.md)). A claimed page may add the government's own
   official links (its `.gov` site, its agenda portal, its official phone) and its own short description, shown as
-  "From <government>".
+  "From [government]".
 - **A community's page has no owner.** A civic group can suggest a link (a library, a community association). It
-  is reviewed by hand, and shown as "Suggested by <group>". Personal pages and private residents' contacts are never
+  is reviewed by hand, and shown as "Suggested by [group]". Personal pages and private residents' contacts are never
   added.
 
 ## Optional donation
@@ -143,6 +143,6 @@ Everything in [Privacy and data ethics](privacy-and-data-ethics.md) applies unch
 1. Re-measure the candidates after #2577, by kind and state, and pick a pilot state.
 2. The page itself: route, sections, empty states and the not-official banner, with tests that every section links to
    its record.
-3. Government claim and the "From <government>" links.
+3. Government claim and the "From [government]" links.
 4. The `.gov` help page (steps and the facts we can prepare), and the owner's outreach draft.
 5. The donation link, from the existing channel, with the rule that it changes nothing shown.
