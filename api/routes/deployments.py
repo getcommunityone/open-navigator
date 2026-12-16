@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.concurrency import run_in_threadpool
 from loguru import logger
 from pydantic import BaseModel, Field
 
@@ -208,6 +209,16 @@ def _pid_alive(pid: Any) -> bool:
 # --------------------------------------------------------------------------- #
 # Models
 # --------------------------------------------------------------------------- #
+class DeploymentNodeModel(BaseModel):
+    """One dbt node inside a Load-tab invocation (#3640)."""
+
+    node_name: str
+    status: str = ""
+    started_at: Optional[str] = None
+    finished_at: Optional[str] = None
+    duration_seconds: Optional[float] = None
+
+
 class DeploymentStepModel(BaseModel):
     key: str
     label: str = ""
@@ -223,6 +234,9 @@ class DeploymentStepModel(BaseModel):
     # Counts for the Load tab (#823); None when the step left no result file (older runs, dry runs).
     counts: Optional[Dict[str, int]] = None
     result: Optional[str] = None
+    # From bronze.batch_job_run. Null when that run was not recorded (#3640).
+    duration_seconds: Optional[float] = None
+    nodes: Optional[List[DeploymentNodeModel]] = None
 
 
 class DeploymentJobModel(BaseModel):
@@ -240,6 +254,8 @@ class DeploymentJobModel(BaseModel):
     steps: List[DeploymentStepModel] = Field(default_factory=list)
     # ``True`` while the orchestrator process is still alive (computed, not stored).
     live: bool = False
+    # From bronze.batch_job_run for this job. Null when the job was not recorded (#3640).
+    duration_seconds: Optional[float] = None
 
 
 class StepDefModel(BaseModel):
@@ -467,6 +483,57 @@ def _write_initial_status(
 # --------------------------------------------------------------------------- #
 # Endpoints
 # --------------------------------------------------------------------------- #
+def _attach_run_durations(jobs: List[DeploymentJobModel]) -> None:
+    """Fill duration and dbt node steps from ``bronze.batch_job_run``.
+
+    A job with no row keeps ``duration_seconds`` null. The screen shows an em
+    dash for that, rather than a duration computed in the browser. This opens a
+    blocking connection, so the routes call it in a worker thread.
+    """
+    if not jobs:
+        return
+    refs: List[str] = []
+    for job in jobs:
+        group = job.group or "deploy"
+        refs.append(f"{group}:{job.job_id}")
+        for step in job.steps:
+            if step.key.startswith("dbt-"):
+                refs.append(f"dbt:{job.job_id}:{step.key}")
+            else:
+                refs.append(f"{group}:{job.job_id}:{step.key}")
+    try:
+        import psycopg2
+
+        from core_lib.batch_job_run import fetch_runs, safe_error
+        from core_lib.db import resolve_target_database_url
+
+        conn = psycopg2.connect(resolve_target_database_url(), connect_timeout=5)
+        try:
+            found = fetch_runs(conn, refs)
+        finally:
+            conn.close()
+    except Exception as exc:  # noqa: BLE001 - the file-backed list still returns
+        logger.warning("batch_job_run durations unavailable: {}", safe_error(exc))
+        return
+    for job in jobs:
+        group = job.group or "deploy"
+        job_row = found.get(f"{group}:{job.job_id}")
+        if job_row is not None:
+            job.duration_seconds = job_row.get("duration_seconds")
+        for step in job.steps:
+            key = (
+                f"dbt:{job.job_id}:{step.key}"
+                if step.key.startswith("dbt-")
+                else f"{group}:{job.job_id}:{step.key}"
+            )
+            row = found.get(key)
+            if row is None:
+                continue
+            step.duration_seconds = row.get("duration_seconds")
+            nodes = row.get("steps") or []
+            step.nodes = [DeploymentNodeModel(**node) for node in nodes] or None
+
+
 @router.get("/", response_model=DeploymentsListResponse)
 async def list_deployments(
     limit: int = Query(25, ge=1, le=200),
@@ -476,6 +543,7 @@ async def list_deployments(
     if g is not None and g not in ("load", "deploy"):
         raise HTTPException(status_code=400, detail="group must be 'load' or 'deploy'")
     jobs = [j for j in _list_jobs() if g is None or j.group == g][:limit]
+    await run_in_threadpool(_attach_run_durations, jobs)
     steps = [d for d in _STEP_DEFS if g is None or d["group"] == g]
     return DeploymentsListResponse(
         jobs=jobs,
@@ -490,6 +558,7 @@ async def get_deployment(job_id: str) -> DeploymentJobModel:
     job = _read_job(_job_path(job_id))
     if job is None:
         raise HTTPException(status_code=404, detail=f"deployment job not found: {job_id}")
+    await run_in_threadpool(_attach_run_durations, [job])
     return job
 
 

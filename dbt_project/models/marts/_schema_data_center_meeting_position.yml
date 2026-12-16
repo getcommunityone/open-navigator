@@ -302,15 +302,18 @@ unit_tests:
         rows: |
           select 'd-pref'::text as event_decision_id, 101::integer as analysis_id,
                  'Approve data center rezoning'::text as headline,
-                 'Rezone parcel for data center'::text as decision_statement,
+                 'Rezone parcel for data center'::text as decision_statement, 'approved'::text as outcome,
                  '{"yes": 5, "no": 2}'::jsonb as vote_tally,
                  '2026-06-02 00:00:00'::timestamp as extracted_at
           union all
           select 'd-sup'::text, 102::integer,
                  'Approve data center rezoning'::text,
-                 'Rezone parcel for data center'::text,
+                 'Rezone parcel for data center'::text, 'approved',
                  '{"yes": 7, "no": 0}'::jsonb,
                  '2026-06-02 00:00:00'::timestamp
+          union all
+          select 'd-comment', 101, 'Data centers and taxes', 'Data centers', 'Noted',
+                 '{"yes": 8, "no": 1}'::jsonb, '2026-06-02 00:00:00'::timestamp
       - input: ref('int_data_center__public_comment')
         format: sql
         rows: |
@@ -373,7 +376,7 @@ unit_tests:
         format: sql
         rows: |
           select null::text as event_decision_id, null::integer as analysis_id, null::text as headline,
-                 null::text as decision_statement, null::jsonb as vote_tally, null::timestamp as extracted_at where false
+                 null::text as decision_statement, 'approved'::text as outcome, null::jsonb as vote_tally, null::timestamp as extracted_at where false
       - input: ref('int_data_center__public_comment')
         format: sql
         rows: |
@@ -443,11 +446,11 @@ unit_tests:
         rows: |
           select 'd-meeting'::text as event_decision_id, 50::integer as analysis_id,
                  'Approve data center rezoning'::text as headline,
-                 'Rezone for a data center'::text as decision_statement,
+                 'Rezone for a data center'::text as decision_statement, 'approved'::text as outcome,
                  '{"yes": 4, "no": 1}'::jsonb as vote_tally,
                  '2026-06-02 00:00:00'::timestamp as extracted_at
           union all
-          select 'd-bronze', 9000, 'Approve data center rezoning', 'Rezone for a data center',
+          select 'd-bronze', 9000, 'Approve data center rezoning', 'Rezone for a data center', 'approved',
                  '{"yes": 9, "no": 0}'::jsonb, '2026-06-02 00:00:00'::timestamp
       - input: ref('int_data_center__public_comment')
         format: sql

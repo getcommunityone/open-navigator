@@ -63,6 +63,7 @@ any channel is behind. A feed that does not answer is left off the list.
 | `public.recent_transcribed_meeting` (homepage "What's New") | newest `meeting_date` | 14 days | — |
 | `public.jurisdiction_state_aggregate` (stats) | `last_updated` | 7 days | — |
 | `public.data_center_site` | newest `last_seen_on` | 14 days | — |
+| `public.topic_upcoming` (what's coming up on a topic, #1311) | newest `built_at` | 2 days | — |
 | City homepage scrape coverage (`tests/assert_homepage_scrape_found_links.sql`) | share with a YouTube link | under 5% | — |
 
 The limits match how often each feed should change: the YouTube crawl runs nightly, analysis runs less often because

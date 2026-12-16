@@ -37,6 +37,13 @@ A model name with a date or suffix counts on its line: `claude-haiku-5-5-2026120
 
 A value that isn't a finite number (a typo, `inf`, `nan`) is ignored and the default applies. A typo therefore never lifts a limit, and at the daily default of 0 it stops paid calls.
 
+## Asking the owner to spend
+
+Every request to spend money gives the run's cap, the monthly budget and the month-to-date spend, in total and for the
+model the run uses, and says whether a limit is already passed or the run would pass it (owner, 2026-12-15,
+[#3974](https://github.com/getcommunityone/open-navigator/issues/3974)). Run `python -m llm.usage.report --month` just
+before asking. The rule is in `AGENTS.md`, "GPU and paid compute".
+
 ## How spend is counted
 
 - Spend is read from the usage logs (`llm_calls_YYYYMMDD.jsonl`) for the current UTC month, at what each call was billed. That is `billed_usd`: 0 on a free-tier Gemini key, the list price otherwise.

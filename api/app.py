@@ -743,10 +743,18 @@ app.include_router(county_of_city_routes.router, prefix="/api")
 from api.routes import health_centers_nearby as health_centers_nearby_routes
 
 app.include_router(health_centers_nearby_routes.router, prefix="/api")
+# Where to check an ER or clinic's wait or open appointments: links only, with the 911 notice (#2897).
+from api.routes import care_links as care_links_routes
+
+app.include_router(care_links_routes.router, prefix="/api")
 # American Job Centers on the Jobs and workforce map (#2709)
 from api.routes import job_resources as job_resources_routes
 
 app.include_router(job_resources_routes.router, prefix="/api")
+# One ordinance's text, status and amendments (CORE-1.1.3, #237)
+from api.routes import ordinances as ordinances_routes
+
+app.include_router(ordinances_routes.router, prefix="/api")
 # SBA business help offices (SBDC, SCORE, Women's Business Centers) on the Jobs and workforce map (#2837)
 from api.routes import business_help as business_help_routes
 
@@ -786,6 +794,12 @@ app.include_router(application_links_routes.admin_router, prefix="/api")
 from api.routes import obituary_partners as obituary_partners_routes
 
 app.include_router(obituary_partners_routes.admin_router, prefix="/api")
+app.include_router(obituary_partners_routes.partner_router, prefix="/api")
+# Family obituary form and moderation queue (#3243).
+from api.routes import obituaries as obituaries_routes
+
+app.include_router(obituaries_routes.router, prefix="/api")
+app.include_router(obituaries_routes.admin_router, prefix="/api")
 # Meeting page routes (#3113): /api/meeting/{id}, /{video_id}/transcript, /by-video/{video_id}.
 from api.routes import meetings as meetings_routes
 
@@ -815,6 +829,9 @@ app.include_router(data_requests_routes.router, prefix="/api")
 from api.routes import person_claims as person_claims_routes
 
 app.include_router(person_claims_routes.router, prefix="/api")
+from api.routes import speaker_claims as speaker_claims_routes
+
+app.include_router(speaker_claims_routes.router, prefix="/api")
 # Legislative items and their type/subtype facets (#2893). Router prefix is "/legislation".
 from api.routes import legislation as legislation_routes
 

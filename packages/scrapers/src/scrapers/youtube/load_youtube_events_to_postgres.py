@@ -86,6 +86,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent))
 import pandas as pd
 import psycopg2
 from psycopg2.extras import execute_batch, RealDictCursor
+from core_lib.http import USER_AGENT
 from loguru import logger
 from dotenv import load_dotenv
 from youtube_transcript_api import YouTubeTranscriptApi
@@ -873,10 +874,7 @@ class YouTubeEventsLoader:
             return None
 
         headers = {
-            "User-Agent": (
-                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-            ),
+            "User-Agent": USER_AGENT,
             "Accept-Language": "en-US,en;q=0.9",
         }
         cookie_header = self._youtube_cookie_header()
@@ -2063,10 +2061,7 @@ class YouTubeEventsLoader:
             "no_warnings": True,
             "logger": self._ytdlp_quiet_logger(),
             "extractor_args": {"youtube": {"player_client": clients}},
-            "user_agent": (
-                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-                "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-            ),
+            "http_headers": {"User-Agent": USER_AGENT},
             "referer": "https://www.youtube.com/",
         }
         if relaxed:

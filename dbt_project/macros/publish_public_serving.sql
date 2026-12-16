@@ -224,6 +224,7 @@
     'alpr_camera':                         "_s.state_code in {{states}}",
     'special_districts':                   "_s.state_code in {{states}}",
     'homeless_resource':                   "_s.state_code in {{states}}",
+    'care_location':                       "_s.state_code in {{states}}",
     'job_resource':                        "_s.state_code in {{states}}",
     'public_service_link':                 "_s.state_code in {{states}}",
     'proposition_meeting_reading':         "_s.state_code in {{states}}",
@@ -235,6 +236,7 @@
     'meeting_reading_turn':                "_s.state_code in {{states}}",
     'meeting_reading_mention':             "_s.state_code in {{states}}",
     'topic_place_reading':                 "_s.state_code in {{states}}",
+    'topic_question_contest':              "_s.state_code in {{states}}",
     'meeting_reading_side_reason':         "_s.state_code in {{states}}",
     'topic_place_reason':                  "(_s.state_code is null or _s.state_code in {{states}})",
     'topic_place_reason_person':           "_s.state_code in {{states}}",
@@ -244,6 +246,7 @@
     'student_event_video':
         "_s.video_id in (select video_id from gold.topic_transcript_link where state_code in {{states}})",
     'recorded_meeting_year':               "_s.state_code in {{states}}",
+    'recorded_meeting_county':             "_s.state_code in {{states}}",
     'legislative_item':                    "_s.state_code in {{states}}",
     'local_legislation':                   "_s.state_code in {{states}}",
     'meeting_body_type':                   "_s.state_code in {{states}}",
@@ -338,6 +341,7 @@
     'alpr_camera',
     'special_districts',
     'homeless_resource',
+    'care_location',
     'job_resource',
     'public_service_link',
     'job_claim', 'data_center_site', 'data_center_site_structure', 'data_center_site_timeline', 'data_center_agenda_item', 'area_concern',
@@ -371,10 +375,12 @@
     'proposition_meeting_reading', 'proposition_place_summary', 'proposition_area_summary',
     'meeting_reading', 'meeting_reading_vote', 'meeting_reading_side', 'meeting_reading_turn', 'meeting_reading_mention', 'topic_place_reading',
     'topic_question',
+    'topic_question_contest',
     'topic_question_reason', 'meeting_reading_side_reason', 'topic_place_reason', 'topic_place_reason_person',
     'meeting_video_kind',
     'student_event_video',
     'recorded_meeting_year',
+    'recorded_meeting_county',
     'legislative_item',
     'local_legislation',
     'meeting_body_type',
@@ -427,7 +433,7 @@
 {%- set projections = {
     'meeting_reading_side':
         'select meeting_reading_side_id, video_id, prompt_version, proposition_slug, topic_id, side, quote_served, '
-        'quote_name_filter, turn_id, '
+        'reason_words_served, quote_name_filter, turn_id, '
         'start_seconds, speaker_label, speaker_group, speaker_display, speaker_roster_confirmed, jurisdiction_id, '
         'state_code, state, video_url, loaded_at from gold.meeting_reading_side',
     'meeting_reading_side_reason':
@@ -571,9 +577,21 @@ kept_org_ids as (
 )
 {%- endset -%}
 
+{#- Weekly editions in materialize mode (#3515): only the last N weeks (var weekly_edition_serving_weeks, default 52)
+    are copied. Every week back to 2006 is 1.26M editions (~141 MB) and 3.27M lines (~1.4 GB) locally (2026-12-13),
+    far over Neon's 0.5 GB budget; 52 weeks is 682,070 lines. Both tables use the same cut-off, so every served line
+    keeps its edition (FK) and the API's previous/next links stay inside the window. The full archive stays in gold;
+    view mode serves it all. -#}
+{%- set edition_weeks = var('weekly_edition_serving_weeks', 52) | int -%}
+{%- set edition_window = "week_start >= (date_trunc('week', current_date) - interval '" ~ edition_weeks ~ " weeks')::date" -%}
+
 {#- Neon-scoped table bodies. Keys present here override the default
     `select * from gold.x` / the projection for materialize mode only. -#}
 {%- set neon_bodies = {
+    'weekly_edition':
+        "select * from gold.weekly_edition where " ~ edition_window ~ " /* #3515: last " ~ edition_weeks ~ " weeks on Neon */",
+    'weekly_edition_item':
+        "select * from gold.weekly_edition_item where " ~ edition_window ~ " /* #3515: last " ~ edition_weeks ~ " weeks on Neon */",
     'meeting_openpublica':
         "select * from gold.meeting_openpublica where false /* #2190: ~200 MB of Open Publica summaries; kept out of Neon (0.5 GB budget) until the owner decides */",
     'openpublica_meeting_vote':
@@ -648,6 +666,13 @@ where exists (select 1 from kept_org_ids k where k.master_org_id = g.grantor_mas
     relies on them; a SELECT * view borrows gold's, but a standalone table must
     own its own. PK first (named *_pkey), then secondary / FTS / trigram. -#}
 {%- set table_indexes = {
+    'weekly_edition': [
+        'create unique index if not exists weekly_edition_pkey on public.weekly_edition (jurisdiction_id, week_start)'
+    ],
+    'weekly_edition_item': [
+        'create unique index if not exists weekly_edition_item_pkey on public.weekly_edition_item (weekly_edition_item_id)',
+        'create index if not exists weekly_edition_item_edition_idx on public.weekly_edition_item (jurisdiction_id, week_start, section, rank_in_section)'
+    ],
     'meeting_body': [
         'create unique index if not exists meeting_body_pkey on public.meeting_body (meeting_body_id)',
         'create index if not exists meeting_body_governing_body_idx on public.meeting_body (governing_body_id, meeting_date desc)'

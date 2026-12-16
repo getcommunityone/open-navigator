@@ -77,6 +77,7 @@ RUNTIME_WRITTEN_TABLES: tuple[str, ...] = (
     "proximity_alerts",
     "person_claim",
     "person_profile_edit",
+    "speaker_claim",  # #1064: a resident's request on their quoted comment; no cached route reads it
     # email (#3576): unsubscribe writes the preference and event rows; the email jobs write sends and matches
     "user_email_pref",
     "email_send",

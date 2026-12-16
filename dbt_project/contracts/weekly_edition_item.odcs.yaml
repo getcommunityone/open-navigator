@@ -10,7 +10,7 @@ dataProduct: open-navigator-public-api
 description:
   purpose: The columns, keys and quality rules the Open Navigator public API relies on in `public.weekly_edition_item`.
   usage: Read by the Open Navigator public API from the `public` schema, where the publish_public_serving dbt macro publishes it (by default as a view over gold).
-  limitations: 'Structure only: no row counts, freshness or service levels. Describes the relation as publish_public_serving builds it by default; with the public_serving_launch_scope var on, rows may be limited to the launch jurisdictions.'
+  limitations: 'Structure only: no row counts, freshness or service levels. Describes the relation as publish_public_serving builds it by default; with the public_serving_launch_scope var on, rows may be limited to the launch jurisdictions. Its materialize mode keeps these columns but fewer rows (the Neon serving scope).'
 tags:
 - open-navigator
 - public-api
@@ -19,7 +19,7 @@ schema:
   name: weekly_edition_item
   physicalName: public.weekly_edition_item
   logicalType: object
-  description: One row per line of a weekly edition. Titles and summaries are copied from the source record and every line links to it (source_url). In a county roll-up each line names the government it came from (from_jurisdiction_id). Append-only like weekly_edition; a meeting or decision that arrives after its week was published goes to the next edition's analysed_since section.
+  description: One row per line of a weekly edition. Titles and summaries are copied from the source record and every line links to it (source_url). In a county roll-up each line names the government it came from (from_jurisdiction_id). Append-only like weekly_edition; a meeting or decision that arrives after its week was published goes to the next edition's analysed_since section. In materialize mode only the lines of the last 52 weeks' editions are published, the same window as weekly_edition (#3515).
   dataGranularityDescription: One row per line of a weekly edition.
   properties:
   - id: weekly_edition_item_id

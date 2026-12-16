@@ -110,6 +110,8 @@ RUNTIME_OWNED = frozenset(
         # claims of a person page and the edits a claimant makes (#2416: written by the running app)
         "person_claim",
         "person_profile_edit",
+        # a resident's claim, correction, hide or removal request on their quoted comment (#1064)
+        "speaker_claim",
         # a signed-in user's alerts for decisions near their places (#2416: written by the running app)
         "proximity_alerts",
         # email settings, sends, alert matches and unsubscribe records (#3576: written by the app and the email jobs)
@@ -353,6 +355,8 @@ CIVIC_SERVING = frozenset(
         # Recorded meetings per place and year (#1140, #1194): the story timelines and dumbbell need it to tell a real
         # zero year from a year with no recordings; small (~1 MB, one row per jurisdiction and year)
         "recorded_meeting_year",
+        # Recorded coverage per county (#1918): the county map's "no recordings from here yet"; tiny, one row per county
+        "recorded_meeting_county",
         # Trending terms in meeting speech (#1399): only the served top rows per scope (~2 MB) and their evidence
         "trending_term",
         "trending_term_evidence",

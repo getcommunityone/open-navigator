@@ -79,3 +79,45 @@ its Content manager. Local settings are in `.env` (`OBITUARY_PHOTO_*`); the prod
   `Cache-Control: public, max-age=86400` and a disk cache, and answers 404 unless the notice is published and its photo
   approved. `photo_url` in responses points at it.
 - Approve and reject actions in the moderation queue (#3243).
+
+## Family submissions and moderation (#3243)
+
+Families, and funeral homes without an API, send a notice through a form. It is never live on arrival: a moderator
+approves it first.
+
+### Built so far (#3243, first slice: the API)
+
+`api/routes/obituaries.py`, tests in `tests/test_api_obituary_submit.py`.
+
+- **`POST /api/obituaries/submit`** (public) takes `full_name`, `birth_date?`, `death_date`, `age?`, `city?`,
+  `state_code?`, `obituary_text`, `service_details?` (`date`, `time`, `location_name`, `address`, `livestream_url`),
+  `license_type` (`CC-BY-4.0` by default, or `CC0`), `rights_confirmed` and `submitter_email`. It answers
+  `201 {id, status: "pending_review"}`.
+  - Nothing is saved unless `rights_confirmed` is the JSON value `true`. False, missing, `"true"`, `"yes"` or `1` are
+    a 422, and the table's CHECK is the second guard.
+  - The privacy check (`redact()`, [Obituary privacy](obituary-privacy.md)) writes the served `obituary_text` and the
+    `privacy_flags`. The submitted text and the email are stored privately and never returned.
+  - **Honeypot:** the form's hidden `website` field. A filled one gets the same 201 answer and nothing is saved, so a
+    bot learns nothing.
+  - **Rate limit:** 5 a minute per IP, bursts of 2 (`/api/obituaries/submit` rule in `api/main.py`,
+    [Rate limits](rate-limits.md)).
+- **Moderation (admins only, `require_admin`):**
+  - `GET /api/admin/obituaries?status=pending_review|published|archived` (default `pending_review`, oldest first):
+    the submitted and served text side by side, with the flags. The submitter's email is not in it.
+  - `POST /api/admin/obituaries/{id}/approve`, `/reject` and `/archive`, each with an optional
+    `{obituary_text}`. On approve it replaces the served text after the same privacy check as the form (`redact()`
+    runs again and the flags are refreshed); reject and archive ignore it. Approve publishes a pending notice. Reject archives a pending
+    notice without publishing it. Archive takes any notice down and sets `removed_at`. Nothing is deleted. A second
+    approve or archive is a 409.
+
+**Decision (cloud worker 7, 2026-12-16):** the table allows only `pending_review`, `published` and `archived`, so a
+rejected notice is stored as `archived` with `reviewed_at` set and no `published_at` or `removed_at`. That tells a
+rejection (never published) from a takedown (`removed_at` set) without a new status value. The reviewer is stored as
+`user:<id>`, not an email.
+
+### Not built yet (#3243)
+
+- The form page at `/obituaries/submit`, with the rights checkbox and the plain-words privacy note.
+- The moderation screen. Admin pages now live in agile-navigator (AGENTS.md); its screen calls the routes above.
+- `POST /api/obituaries/{id}/removal-request` with `{email, reason}`, and a one-click archive for it.
+- Retention: clear `submitter_email` 90 days after submission.
