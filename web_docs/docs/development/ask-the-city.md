@@ -44,6 +44,35 @@ Names aren't detected, so the form asks readers to leave them out, and the reply
 
 **A reply is never shown until it is checked.** It starts as `pending`. The page says only that a reply is being checked.
 
+## Checking replies
+
+[#4060](https://github.com/getcommunityone/open-navigator/issues/4060). A local admin MCP server, so Claude does the
+reading and the owner sees only the doubtful ones:
+
+```bash
+claude mcp add --scope user city-replies -- "$PWD/.venv/bin/python" -m navigator_mcp.city_reply_admin
+.venv/bin/python -m navigator_mcp.city_reply_admin --check
+```
+
+Then ask Claude to "check the city replies". `city_reply_queue` lists them, `city_reply_record` records a verdict, and
+`city_reply_report` counts asks, replies and confirmed figures by place.
+
+**What may be confirmed without the owner is decided in code** (`ingestion.city_questions.review`), not by the prompt:
+
+- The reply's link must be on the place's own website (`jurisdictions.website_url`, or the site its topic
+  office's page is on, `place_topic_contact.source_url`). Any other link is never opened.
+- The tool reads that page, once, as `open-navigator`. Every figure must stand on it as its own number, within 200
+  characters of words about rentals or licenses.
+- If any of that fails, the reply goes to the owner with the reason. So does a page that refuses us, a PDF, or a reply
+  with no link. Once a reply is with the owner, only the owner's answer closes it.
+
+A confirmed figure lands in `bronze.bronze_place_license_count`. `stg_place_license_count` reads it together with the seed
+`place_license_count`, so building `place_law_area` puts it on the map. A reply about a place whose law we haven't read
+has no map area to show in yet. Its figure is kept, and reading that city's law is #3102.
+
+The replies are in the site's database. To check the live site's replies from this machine, set `CITY_REPLY_DATABASE_URL`
+to that database; without it the tool reads the local one.
+
 ## Conversions
 
 | Event | Fires | Parameters |

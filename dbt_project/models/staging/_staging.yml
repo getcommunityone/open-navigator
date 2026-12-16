@@ -2257,6 +2257,11 @@ sources:
           (layer_id, feature_id) (#3102). Landed by `python -m ingestion.law_areas.boundaries` from the government's own
           ArcGIS layers in the `law_area_boundary_layer` seed. A feature the government removed keeps its old
           last_seen_at; only each layer's latest read is used downstream.
+      - name: bronze_place_license_count
+        description: >
+          Counts of licenses in use that a city gave a reader and the review queue confirmed, one row per
+          (jurisdiction_id, topic_slug, area_kind, counted_on) (#4060). Written by `ingestion.city_questions.review`.
+          confirmed_by says whether the city's own page showed the figure or the owner confirmed it.
       - name: bronze_womenshelters_listing
         config:
           loaded_at_field: last_seen_at
