@@ -71,6 +71,25 @@ the rule matches, which are not a name list. Dated 2026-12-12.)
 - Test: `dbt_project/tests/assert_meeting_reading_mention_no_private_full_name.sql` returns any served person that is not
   "First L.". Python tests: `packages/llm/src/llm/mentions/tests/test_mentions.py`.
 
+## Parks, venues and events (#3362, in progress)
+
+The place page will get a "Parks and events" section (#3362). Its first piece is the finder,
+`packages/llm/src/llm/mentions/subjects.py`, pure code with no model:
+
+- `subject_spans(text)` returns each name with a `subject_kind`: `park` (a named park, plaza, square, greenway, beach
+  or preserve, but not an industrial, business or trailer park), `venue` (an amphitheater, arena, stadium, coliseum,
+  civic, convention or event center, pavilion or fairgrounds) or `event` (a festival or fest, a parade, a fair, a named
+  cup, or a concert series called "Live at the ..." or "Holidays on the ..."). On an overlap the series wins over the
+  plaza inside it, then the event, the venue and the park.
+- `subject_key(name)` groups spellings that differ only in case, a leading "the", British spellings ("Amphitheatre")
+  or punctuation. Names that differ in words ("Benz Amphitheater") are merged by the tracked-subject list (#3256).
+- Tests: `packages/llm/src/llm/mentions/tests/test_subjects.py`, with the issue's first checks (Red Rocks
+  Amphitheatre; Live at the Plaza, Government Plaza, the Mercedes-Benz Amphitheater and Snow Hinton Park; Kentuck Park
+  and River Run Park).
+
+Not built yet: storing these in `bronze_meeting_mention`, the `place_subject` mart, the
+`GET /api/places/{jurisdiction_id}/subjects` route, the place page section and the widened Events topic.
+
 ## Speaker capacity (#3390)
 
 What a public speaker says they are, from their own words, by code with no model call:
