@@ -27,6 +27,8 @@ dependencies = [
     "httpx>=0.27",
     # ingestion.census.boundaries reads Census cartographic boundary shapefiles (#2229)
     "pyshp>=2.3",
+    # ingestion.ballot_locations.pdf reads PDF ballot-measure lists (#2110)
+    "pypdf>=6.21.4",
     "requests>=2.31",  # legacy HTTP in ingestion; new code uses core_lib.http
     # ingestion.argkp pulls the IBM-Debater ArgKP key-point dataset from HF
     "datasets>=2.18",

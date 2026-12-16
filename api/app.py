@@ -743,6 +743,11 @@ app.include_router(county_of_city_routes.router, prefix="/api")
 from api.routes import health_centers_nearby as health_centers_nearby_routes
 
 app.include_router(health_centers_nearby_routes.router, prefix="/api")
+# Deadly road crashes on the Traffic safety map (#4022).
+from api.routes import deadly_crash_points as deadly_crash_points_routes
+
+app.include_router(deadly_crash_points_routes.router, prefix="/api")
+
 # Venues and parks on the Entertainment map, grouped on the server (#3978).
 from api.routes import entertainment_locations as entertainment_locations_routes
 

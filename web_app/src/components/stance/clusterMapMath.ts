@@ -44,13 +44,15 @@ export function countLabel(count: number): string {
 
 /**
  * The box a server-clustered map asks for (#2308), as [west, south, east, north]: the view padded by half its size each way,
- * so grid cells cut by the box edge stay off screen, and rounded to 2 decimals so small pans share a cache entry.
+ * so grid cells cut by the box edge stay off screen, and rounded outward to 2 decimals so small pans share a cache entry.
+ * Outward, because at street level the view is narrower than the rounding: to the nearest, the box could miss part of it.
  */
 export function paddedBbox(b: { west: number; south: number; east: number; north: number }): readonly [number, number, number, number] {
   const dx = (b.east - b.west) / 2
   const dy = (b.north - b.south) / 2
-  const r = (v: number, lo: number, hi: number) => Math.round(Math.max(lo, Math.min(hi, v)) * 100) / 100
-  return [r(b.west - dx, -180, 180), r(b.south - dy, -85, 85), r(b.east + dx, -180, 180), r(b.north + dy, -85, 85)]
+  const down = (v: number, lo: number) => Math.max(lo, Math.floor(v * 100) / 100)
+  const up = (v: number, hi: number) => Math.min(hi, Math.ceil(v * 100) / 100)
+  return [down(b.west - dx, -180), down(b.south - dy, -85), up(b.east + dx, 180), up(b.north + dy, 85)]
 }
 
 /** [south, west, north, east] around the points, or null when there are none. */

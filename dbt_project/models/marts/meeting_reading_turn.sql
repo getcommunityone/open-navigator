@@ -22,8 +22,11 @@
          rest of the turn is served (text_filter 'redacted'); the redacted text must pass the same check again. A turn is
          held back whole (text null, 'held_back') only when the filter can't tell which words are the name (all caps, a
          lower-case "i", lookalike letters, "my name is" before a lower-case word) or the re-check fails. An official's
-         turn may also hold the meeting's roster and heard official names. The raw turn text is not in this model (it
-         stays in bronze).
+         turn may also hold the meeting's roster and heard official names. Since #3357 a place, business or project name
+         the extractor found in this very turn is set aside whole before the scan and put back after it, so "River Run
+         Park" is served, not "[name]", while a lone "Johnson" stays masked even beside "Johnson Park"
+         (int_meeting_reading_turn_phrase says which phrases count). The raw turn text is not in this model (it stays
+         in bronze).
     speaker_meeting_label (#3396) is the meeting-wide label (S1, S2 ...) the text-cue stitch gave the slice-local
     speaker_label, by names heard and roles only (never voice); null without a speaker map. speaker_label stays for audit.
     speaker_role is the role Pass 2 gave the speaker (official, staff, public, or unknown for anything else). No trait is
@@ -197,8 +200,16 @@ shown as (
 cut as materialized (
     select
         s.*,
-        {{ mr_cut_heard_names('s.text_scrubbed', 's.nonofficial_full_alt', 's.nonofficial_sur_alt') }} as text_cut
+        {{ mr_cut_heard_names('s.text_scrubbed', 's.nonofficial_full_alt', 's.nonofficial_sur_alt') }} as text_cut,
+        p.phrase_alt
     from shown as s
+    left join {{ ref('int_meeting_reading_turn_phrase') }} as p on p.video_id = s.video_id and p.turn_id = s.turn_id
+),
+
+-- the turn's own place, business and project names, set aside whole while the name scan reads the rest (#3357)
+hidden as materialized (
+    select c.*, {{ mr_hide_phrases('c.text_cut', 'c.phrase_alt') }} as text_hidden
+    from cut as c
 ),
 
 -- materialized: the redaction runs once per turn, not once per use of text_redacted below
@@ -206,16 +217,22 @@ redacted as materialized (
     select
         c.*,
         case when nullif(trim(coalesce(c.turn_text, '')), '') is not null then
-            {{ mr_turn_text_redact('c.text_cut', 'c.is_official_voice', 'mw.safe_words', 'mw.official_extra_words',
+            {{ mr_turn_text_redact('c.text_hidden', 'c.is_official_voice', 'mw.safe_words', 'mw.official_extra_words',
                                    'mw.safe_names', "c.body_heard || ' ' || c.place_heard", 'mw.official_words') }}
-        end as text_redacted
-    from cut as c
+        end as text_scanned
+    from hidden as c
     left join meeting_words as mw on mw.video_id = c.video_id
+),
+
+-- the phrases put back where they were
+restored as materialized (
+    select r.*, {{ mr_show_phrases('r.text_scanned', 'r.text_cut', 'r.phrase_alt') }} as text_redacted
+    from redacted as r
 ),
 
 filtered as (
     select r.*, (r.text_redacted is null) as unsafe
-    from redacted as r
+    from restored as r
 )
 
 select
