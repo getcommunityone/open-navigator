@@ -1,0 +1,96 @@
+version: 2
+
+# #3136: typical emergency department visit time per hospital (CMS Care Compare OP-18b/OP-18c). Built into gold,
+# published to public (publish_public_serving's served list). Not a live wait time: every row carries its period.
+
+models:
+  - name: hospital_ed_time
+    description: >
+      One row per hospital x measure x period (PK ccn, measure_id, period_end): the median minutes patients spent in
+      the emergency department before going home (OP_18b; OP_18c for psychiatric/mental health patients), over the
+      12-month period from period_start to period_end, from CMS Care Compare's Timely and Effective Care - Hospital
+      file (ingestion.cms.timely_care). Only reported figures are kept: a hospital CMS lists as "Not Available" has no
+      row, never 0. Not a live or current wait time. ccn will reference the hospital mart (#2623) once it exists.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+    constraints:
+      - type: primary_key
+        columns: [ccn, measure_id, period_end]
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [ccn, measure_id, period_end]
+    columns:
+      - name: ccn
+        description: "CMS certification number of the hospital (Care Compare Facility ID). Part of the primary key."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests: [not_null]
+      - name: measure_id
+        description: "OP_18b (median ED time before going home) or OP_18c (the same for psychiatric/mental health patients)."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['OP_18b', 'OP_18c']
+      - name: period_end
+        description: "Last day of the measurement period. Part of the primary key."
+        data_type: date
+        constraints:
+          - type: not_null
+        data_tests: [not_null]
+      - name: period_start
+        description: "First day of the measurement period; null when CMS doesn't give it."
+        data_type: date
+      - name: hospital_name
+        description: "Hospital name as CMS lists it."
+        data_type: text
+      - name: address
+        description: "Street address as CMS lists it (used to match Care Locations points until the hospital mart exists)."
+        data_type: text
+      - name: city
+        data_type: text
+      - name: state_code
+        description: "2-letter state code."
+        data_type: varchar(2)
+      - name: state
+        description: "Full state name, from the jurisdictions mart; null when the code isn't a state there."
+        data_type: text
+      - name: zip_code
+        data_type: text
+      - name: minutes
+        description: "Median minutes in the emergency department over the period. Never null here and never 0-filled."
+        data_type: integer
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: ">= 0"
+      - name: sample
+        description: "Number of patients the median is based on, as CMS reports it; null when not reported."
+        data_type: integer
+      - name: footnote
+        description: "CMS footnote codes for the figure, as given; null when none."
+        data_type: text
+      - name: dataset_id
+        description: "Provider Data Catalog dataset id the file came from."
+        data_type: text
+      - name: source_url
+        description: "The CSV the row was loaded from (credit and provenance)."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: fetched_at
+        description: "When the file was fetched (freshness)."
+        data_type: timestamptz
+        constraints:
+          - type: not_null

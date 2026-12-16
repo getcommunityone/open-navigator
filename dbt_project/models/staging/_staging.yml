@@ -185,6 +185,11 @@ sources:
 
       - name: bronze_organizations_nonprofits_nccs_history
         description: "NCCS Unified BMF organization-years (raw history), landed by ingestion.nccs.bulk. One row per (ein, org_year_last)."
+      - name: bronze_cms_timely_care
+        description: >
+          CMS Care Compare "Timely and Effective Care - Hospital" ER visit times (#3136), landed by
+          ingestion.cms.timely_care: OP-18b and OP-18c rows only, one per hospital (CMS certification number) x
+          measure x period end (PK facility_id, measure_id, end_date). minutes is null where CMS reports no number.
       - name: bronze_schools_nces
         description: |
           NCES CCD school-level directory (~102k individual schools), landed by

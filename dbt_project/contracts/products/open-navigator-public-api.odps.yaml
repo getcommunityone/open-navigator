@@ -625,6 +625,11 @@ outputPorts:
   contractId: open-navigator-public-alpr_local_group
   type: table
   description: One row per local group listed by DeFlock as organizing against Flock cameras (PK group_id = md5('deflock|' || lower(name) || '|' || state || '|' || coalesce(link_url, ''))).
+- name: hospital_ed_time
+  version: 1.0.0
+  contractId: open-navigator-public-hospital_ed_time
+  type: table
+  description: 'One row per hospital x measure x period (PK ccn, measure_id, period_end): the median minutes patients spent in the emergency department before going home (OP_18b; OP_18c for psychiatric/mental health patients), over the 12-month period from period_start to period_end, from CMS Care Compare''s Timely and Effective Care - Hospital file (ingestion.cms.timely_care).'
 - name: company_grant
   version: 1.0.0
   contractId: open-navigator-public-company_grant
