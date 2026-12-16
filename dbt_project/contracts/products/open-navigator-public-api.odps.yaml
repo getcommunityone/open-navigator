@@ -405,6 +405,11 @@ outputPorts:
   contractId: open-navigator-public-public_service_link
   type: table
   description: 'How to use a common public service where a person lives (#2357), one row per (jurisdiction, service): the official portal, the steps and documents in the page''s own words, the fee wording and phone, the official page read and the date it was checked.'
+- name: zip_centroid
+  version: 1.0.0
+  contractId: open-navigator-public-zip_centroid
+  type: table
+  description: '#2375: the point to search around for a ZIP code, one row per Census ZIP Code Tabulation Area (ZCTA), from the ZCTA gazetteer''s internal point (public domain).'
 - name: job_claim
   version: 1.0.0
   contractId: open-navigator-public-job_claim
