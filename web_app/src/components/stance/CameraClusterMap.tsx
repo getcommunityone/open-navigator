@@ -11,6 +11,7 @@ import { CAMERA_COLOR } from './cameraColor'
 import { countyBubbleTitle, fitOf, isStreetLevel, showCountyBubbles, type Fit } from './cameraDrill'
 import { cameraPinHtml } from './cameraPin'
 import AreaBasemap from './AreaBasemap'
+import type { StreetFocus } from './pointLayers'
 import { STREET_MAP_ZOOM, mergeClose, paddedBbox } from './clusterMapMath'
 import { FitAndFloor, MAP_LIMITS, US_BOUNDS, clusterIcon as roundCluster, toBounds } from './clusterMap'
 import { PIN_H, PIN_W } from './siteStreet'
@@ -179,7 +180,7 @@ function useStateBounds(stateCode: string | null) {
   return { bounds, pending: !!stateCode && q.isPending, error: !!stateCode && q.isError, empty: !!stateCode && !!q.data && !bounds, refetch: q.refetch }
 }
 
-export default function CameraClusterMap({ stateCode = null, scopeLabel, onStreet }: { stateCode?: string | null; scopeLabel: string; onStreet?: (street: boolean) => void }) {
+export default function CameraClusterMap({ stateCode = null, scopeLabel, onStreet, focus = null, height = BOX.height }: { stateCode?: string | null; scopeLabel: string; /** #3978: open on this spot (a mark clicked on the state's shapes) instead of the whole state. */ focus?: StreetFocus | null; height?: string; onStreet?: (street: boolean) => void }) {
   const sb = useStateBounds(stateCode)
   const [data, setData] = useState<{ d: AlprCameraClusters | undefined; failed: boolean }>({ d: undefined, failed: false })
   const onData = useMemo(() => (d: AlprCameraClusters | undefined, failed: boolean) => setData({ d, failed }), [])
@@ -196,11 +197,11 @@ export default function CameraClusterMap({ stateCode = null, scopeLabel, onStree
   const d = data.d
   const unavailable = !!d && !d.available
   return (
-    <div style={{ ...BOX, position: 'relative' }} className="camera-map" data-camera-map={stateCode ? 'state' : 'national'} role="region" aria-label={`Map of license plate reader cameras, ${scopeLabel}`}>
+    <div style={{ ...BOX, height, position: 'relative' }} className="camera-map" data-camera-map={stateCode ? 'state' : 'national'} role="region" aria-label={`Map of license plate reader cameras, ${scopeLabel}`}>
       <MapContainer bounds={sb.bounds} {...MAP_LIMITS} scrollWheelZoom={false} style={{ height: '100%', width: '100%', background: '#ffffff' }}>
         <AreaBasemap stateCode={stateCode} credit={CREDIT} onStreet={onStreet} />
         <ServerClusters stateCode={stateCode} bounds={sb.bounds} onData={onData} />
-        <FitAndFloor bounds={sb.bounds} maxZoom={STREET_MAP_ZOOM - 1} slack={stateCode ? 1 : 0} />
+        <FitAndFloor bounds={sb.bounds} maxZoom={STREET_MAP_ZOOM - 1} slack={stateCode ? 1 : 0} focus={focus} />
       </MapContainer>
       {(!d || data.failed || unavailable) && (
         <div className="camera-map__overlay" role={data.failed ? 'alert' : 'status'} aria-live="polite" data-camera-status={data.failed ? 'error' : unavailable ? 'empty' : 'loading'} style={{ position: 'absolute', top: 8, left: '50%', transform: 'translateX(-50%)', zIndex: 500, background: '#fff', padding: '4px 10px', borderRadius: 6, boxShadow: '0 1px 4px rgba(0,0,0,0.25)', fontSize: 13 }}>
