@@ -321,8 +321,11 @@ A takedown request hides a place's page at once. Claim and "From [government]" l
   `jurisdiction_id` or the Census geoid. Answers 200 `{jurisdiction_id, hidden: true, already_hidden, requested_at}`,
   404 for an unknown place, 422 for a missing, blank or over-long reason.
 - **Effect:** `GET /api/community-sites/{id}` answers **410** with `{"detail": {"hidden": true, "message": ...}}` and
-  no page content, and the page drops out of `GET /api/community-sites`. Other pages are untouched. The UI on
-  `/community/:jurisdictionId` can show a plain "taken down" state on that 410.
+  no page content, and the page drops out of `GET /api/community-sites`. Other pages are untouched.
+- **Page:** on that 410, `/community/:jurisdictionId` shows a plain "Page taken down" state: the API's message and a
+  link to the home page, with no place name, banner or section. It is shown at once, with no retry (a 410 is an
+  answer, not a failure). Any other error still shows "This page could not be loaded." Tests:
+  `web_app/src/pages/CommunitySite.test.tsx`.
 - **Data minimisation:** only the reason and the time are stored. No name, email or contact is collected, and the
   reason is never logged. Anyone can ask; the review needs nothing more.
 - **Restore:** an admin sets `status = 'restored'` and `restored_at`. The admin screen belongs in agile-navigator and is

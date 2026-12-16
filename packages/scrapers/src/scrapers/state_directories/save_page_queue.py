@@ -16,7 +16,8 @@ queue, so the person always knows what is next and what was done:
     python -m scrapers.state_directories.save_page_queue build      # add tasks from the cache
     python -m scrapers.state_directories.save_page_queue progress   # done / skipped / to do
 
-The page that walks a person through the queue is a later slice of #2767; league directory pages join the queue then.
+The "Save a page" view on /admin/website-lookup walks a person through the queue (``api/routes/save_page_queue.py``);
+league directory pages join the queue in a later slice of #2767.
 Docs: ``web_docs/docs/data-sources/google-website-lookup.md`` ("Save a page").
 """
 

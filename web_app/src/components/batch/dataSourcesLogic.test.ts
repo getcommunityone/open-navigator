@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dumpMonthLabel, formatCount, refreshState } from './dataSourcesLogic'
+import { dumpMonthLabel, formatCount, refreshState, scheduleLabel } from './dataSourcesLogic'
 
 const row = (over = {}) => ({
   key: 'tpc', label: 'TPC', cost_class: 'free', docs_url: '', bronze_tables: ['bronze_jurisdiction_tpc'],
@@ -32,5 +32,14 @@ describe('dumpMonthLabel', () => {
     expect(dumpMonthLabel(null)).toBeNull()
     expect(dumpMonthLabel(undefined)).toBeNull()
     expect(dumpMonthLabel('openstates')).toBeNull()
+  })
+})
+
+describe('scheduleLabel', () => {
+  it('names the schedule and whether it is on, and nothing without a schedule', () => {
+    expect(scheduleLabel('monthly_first', false)).toBe('Monthly on the 1st · off')
+    expect(scheduleLabel('monthly_first', true)).toBe('Monthly on the 1st · on')
+    expect(scheduleLabel(null, true)).toBeNull()
+    expect(scheduleLabel(undefined, undefined)).toBeNull()
   })
 })

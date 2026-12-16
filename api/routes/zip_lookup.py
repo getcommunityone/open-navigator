@@ -11,6 +11,10 @@ routes.
 - The unincorporated part of a ZIP (``layer='place'`` with a county's id) is named "<County> (unincorporated)", so a
   question reads "Tuscaloosa" or "Tuscaloosa County (unincorporated)".
 - A row whose jurisdiction has no name in ``jurisdictions`` is left out rather than shown under a made-up name.
+- When the ZIP has no special district boundary rows, ``special_districts`` counts the districts listed for each of
+  its counties in ``special_districts`` (by the county of the district's mailing address), so the site can link
+  "Special districts in <County> (N)" without calling them the reader's own districts. A county with none is left
+  out; a database without ``special_districts`` gives an empty list.
 - Privacy (AGENTS.md): the ZIP is used, never stored, logged or put on a trace span.
 """
 
@@ -42,6 +46,19 @@ ZIP_OVERLAP_SQL = """
     WHERE o.zcta = $1
 """
 
+# Districts listed in a county (by mailing address, not service area), for the "Special districts in <County>" link.
+SPECIAL_DISTRICT_COUNT_SQL = """
+    SELECT d.county_jurisdiction_id,
+           max(d.county_name) AS county_name,
+           max(d.state_code) AS state_code,
+           count(*)::int AS count
+    FROM special_districts d
+    WHERE d.county_jurisdiction_id = ANY($1::text[])
+    GROUP BY d.county_jurisdiction_id
+    HAVING count(*) > 0
+    ORDER BY max(d.county_name)
+"""
+
 
 class ResolvedPlace(BaseModel):
     layer: str
@@ -60,6 +77,15 @@ class ZipQuestion(BaseModel):
     choices: list[ZipChoice]
 
 
+class SpecialDistrictCount(BaseModel):
+    """Districts listed in one of the ZIP's counties; a link to browse them, not the reader's own districts."""
+
+    county_jurisdiction_id: str
+    county_name: str
+    state_code: str
+    count: int
+
+
 class ZipLookupResponse(BaseModel):
     zip: str
     available: bool = (
@@ -67,6 +93,7 @@ class ZipLookupResponse(BaseModel):
     )
     resolved: list[ResolvedPlace] = []
     questions: list[ZipQuestion] = []
+    special_districts: list[SpecialDistrictCount] = []
 
 
 async def _fetch_overlap(zcta: str) -> list[Any] | None:
@@ -83,6 +110,27 @@ async def _fetch_overlap(zcta: str) -> list[Any] | None:
                 "zip_jurisdiction_overlap not available: {}", type(e).__name__
             )
             return None
+
+
+async def _fetch_district_counts(county_ids: list[str]) -> list[SpecialDistrictCount]:
+    """Per-county district counts; empty when ``special_districts`` isn't published here."""
+    if not county_ids:
+        return []
+    pool = await get_db_pool()
+    async with pool.acquire() as conn:
+        try:
+            rows = await conn.fetch(SPECIAL_DISTRICT_COUNT_SQL, county_ids)
+        except (
+            asyncpg.exceptions.UndefinedTableError,
+            asyncpg.exceptions.UndefinedColumnError,
+        ) as e:
+            logger.warning("special_districts not available: {}", type(e).__name__)
+            return []
+    return [
+        SpecialDistrictCount(**dict(r))
+        for r in rows
+        if r["county_jurisdiction_id"] and r["county_name"] and r["state_code"] and r["count"]
+    ]
 
 
 def _with_label(r: Any) -> dict[str, Any]:
@@ -125,4 +173,14 @@ async def lookup_zip(
         body = resolve_zip(z, named)
         span.set_attribute("zip_lookup.resolved", len(body["resolved"]))
         span.set_attribute("zip_lookup.questions", len(body["questions"]))
-        return ZipLookupResponse(**body)
+        # No district boundaries for this ZIP: count the districts listed in its counties instead (#2927).
+        districts: list[SpecialDistrictCount] = []
+        if not any(str(r["layer"]).startswith("special_district") for r in named):
+            county_ids = sorted({r["jurisdiction_id"] for r in named if r["layer"] == "county"})
+            try:
+                districts = await _fetch_district_counts(county_ids)
+            except Exception as e:  # noqa: BLE001 - the link is extra; the lookup still answers
+                span.record_exception(e)
+                logger.error("special district count failed: {}", type(e).__name__)
+        span.set_attribute("zip_lookup.special_district_counties", len(districts))
+        return ZipLookupResponse(**body, special_districts=districts)
