@@ -36,7 +36,7 @@ describe('WhoGovernsPage', () => {
 
   it('says plainly when the address is not matched', () => {
     const out = html(<WhoGovernsResult data={r({ governing: null, county: null, basis: null, unincorporated: null })} />)
-    expect(out).toContain(UNMATCHED.replace("'", '&#x27;'))
+    expect(out).toContain(UNMATCHED.replaceAll("'", '&#x27;'))
     expect(out).not.toContain('governs this address')
   })
 })
