@@ -1,3 +1,6 @@
+import { useId, useState } from 'react'
+import { barDrill, type BarDrill, type ReadingBar } from '../../api/storyDrill'
+import { DrillValue, KpiDrillSheet } from './KpiDrill'
 import { BOX_COLORS } from '../home/storyColors'
 import { barShare, countsSentence, pickDisplay } from '../../utils/displayFit'
 import { GENERIC_POSITIONS, SPLIT_NOTE, type PositionCounts, type TopicPositions } from '../../utils/topicPositions'
@@ -24,17 +27,23 @@ interface Props {
   who?: Who
   /** Older form of `who="all"` (#2085). */
   allSides?: boolean
+  /** #1292: when given, each bar's number opens the meetings behind it (`/topics/{topic}/meetings-by-reading`). `side`
+   *  and `proposition` must be the reading `counts` came from, so the list adds up to the bar. */
+  drill?: BarDrill
 }
+
 
 /**
  * "Who spoke" on a topic story (#1224): the public's position in the meetings the AI read, in the topic's own words
  * (utils/topicPositions, #1200). One bar per position, sized by its share of the meetings read; every count is a meeting
  * the AI (Jev) read, never a counted speaker. Meetings on record outside the four (not read yet, or a label outside the question, #1201) are said in a line, not drawn.
  */
-export default function TopicPositionsBreakdown({ counts, words, scopeLabel, labelledBy, who: whoProp, allSides = false }: Props) {
+export default function TopicPositionsBreakdown({ counts, words, scopeLabel, labelledBy, who: whoProp, allSides = false, drill }: Props) {
   const who: Who = whoProp ?? (allSides ? 'all' : 'public')
+  const sheetId = useId()
+  const [openBar, setOpenBar] = useState<ReadingBar | null>(null)
   const genericAll = who !== 'public' && words === GENERIC_POSITIONS
-  const rows = [
+  const rows: { key: ReadingBar; label: string; n: number; color: string }[] = [
     { key: 'against', label: genericAll ? 'Mostly opposed' : words.against, n: counts.against, color: BOX_COLORS.against },
     { key: 'for', label: genericAll ? 'Mostly supported' : words.for, n: counts.for, color: BOX_COLORS.for },
     { key: 'split', label: words.split, n: counts.split, color: BOX_COLORS.neutral },
@@ -69,12 +78,31 @@ export default function TopicPositionsBreakdown({ counts, words, scopeLabel, lab
                 <span style={{ width: `${pct(r.n, max)}%`, background: r.color }} />
               </span>
               <span className="topic-positions-n">
-                {fmt(r.n)}
+                <DrillValue
+                  label={`${r.label}, meetings`}
+                  open={openBar === r.key}
+                  controls={sheetId}
+                  onToggle={() => setOpenBar(openBar === r.key ? null : r.key)}
+                  drillable={!!drill && r.n > 0}
+                >
+                  {fmt(r.n)}
+                </DrillValue>
                 {total > 0 && <span className="topic-positions-pct"> · {barShare(r.n, total)}</span>}
               </span>
             </li>
           ))}
         </ul>
+        {drill && openBar && (
+          <KpiDrillSheet
+            key={openBar}
+            id={sheetId}
+            drill={barDrill(drill, openBar)}
+            title={rows.find((r) => r.key === openBar)?.label ?? 'Meetings'}
+            scope={drill.scope}
+            scopeLabel={scopeLabel}
+            onClose={() => setOpenBar(null)}
+          />
+        )}
       </>
       )}
       <figcaption className="stance-note">

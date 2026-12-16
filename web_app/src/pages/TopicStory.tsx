@@ -810,7 +810,14 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
           context: positionsContext(screen),
           right: counts ? (
             <>
-              <TopicPositionsBreakdown counts={counts} words={words} scopeLabel={label} labelledBy="story-h-positions" who={who} />
+              <TopicPositionsBreakdown
+                counts={counts}
+                words={words}
+                scopeLabel={label}
+                labelledBy="story-h-positions"
+                who={who}
+                drill={{ topic: def.slug, side, proposition: propositionParam ?? null, scope: { stateCode: stateCode ?? undefined, city } }}
+              />
               {/* Topics read with their own five positions (water fluoridation) also show them in full (#1274). */}
               <PositionBreakdown topic={def.slug} stateCode={stateCode ?? undefined} scopeLabel={stateLabel} subject={subject} fiveOnly proposition={propositionParam} />
             </>
