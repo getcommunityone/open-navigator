@@ -482,7 +482,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   keyboardKeyed.current = keyNav.keyed
 
   // Loading (#1328): the map's box and a quiet shimmer; a failure says so with Try again.
-  if (isError) return <MapSkeleton fit aspect={aspect} error onRetry={() => void refetch()} />
+  if (isError) return <MapSkeleton fit aspect={aspect} stateCode={stateCode} error onRetry={() => void refetch()} />
   if (topo && !grid) {
     return (
       <p className="stance-note" role="status">
@@ -490,7 +490,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
       </p>
     )
   }
-  if (!grid || !placed || !sides) return <MapSkeleton fit aspect={aspect} />
+  if (!grid || !placed || !sides) return <MapSkeleton fit aspect={aspect} stateCode={stateCode} />
 
   const { byCounty, counts, stances, captions, leans, rings, unplaced, readings } = placed
   countyBounds.current = new Map(grid.feats.map((f) => [f.id, f.bbox]))
@@ -827,7 +827,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const note = shelterLayer && shown === 'sites' ? [layerLine, SHELTER_PRIVACY_NOTE].filter(Boolean).join(' ') : layerLine
 
   // #2393: the reader chose the locations layer; wait for the state's locations rather than flash comment squares.
-  if (choice.pending) return <MapSkeleton fit aspect={aspect} label={`Loading ${shelterLayer ? 'shelter' : jobLayer ? 'job center' : 'data center'} locations in ${stateName}`} />
+  if (choice.pending) return <MapSkeleton fit aspect={aspect} stateCode={stateCode} label={`Loading ${shelterLayer ? 'shelter' : jobLayer ? 'job center' : 'data center'} locations in ${stateName}`} />
 
   // #2229: the camera layer is its own clustered pin map in the same frame, with the switch to go back to comments.
   if (shown === 'rules')

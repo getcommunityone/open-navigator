@@ -1,6 +1,8 @@
 import HomeStoryCardBody from './HomeStoryCardBody'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import BasisLine from '../stance/BasisLine'
+import Bar from '../loading/Bar'
+import '../loading/loading.css'
 import { splitBasis } from '../../utils/basisLead'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -11,7 +13,7 @@ import { fetchTopicCaptionFacts, fetchTopicStates } from '../../api/topics'
 import { useQuestionReads } from '../../hooks/useQuestionReads'
 import { withoutJevReadings } from './questionReads'
 import { DEFAULT_SIDE } from './readingKey'
-import { CAPTION_COPY, captionSubhead, pickCaption, storyStartLabel, strongVerbNote, withoutHeadlineCount } from '../../utils/storyCaption'
+import { CAPTION_COPY, captionSubhead, heroCaption, heroTitleStyle, pickCaption, storyStartLabel, strongVerbNote, withoutHeadlineCount } from '../../utils/storyCaption'
 import '../../styles/story-actions.css'
 import { askedStory as askedStoryOf, showsOtherStory, withStory } from '../../utils/homeTopic'
 import { storyTopicOptions } from '../../utils/storyNav'
@@ -135,6 +137,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
     const counts = splitBasis(basis).lead.match(/\d[\d,]*(?= meetings?)/g)
     return Boolean(sub && counts && counts.length > 0 && counts.every((n) => sub.includes(`${n} meeting`)))
   }
+  const dcHero = heroCaption(pending, dcCaptionShown, scope)
   // Which story the card shows (#1025): Data centers by default; Browse topics switches it, carried as ?story= so a
   // refresh, a deep link or Back keeps it (CLAUDE.md, scope via the URL).
   // How the topic pills are ordered (#1498): URL so refresh / deep-link keep the user's sort.
@@ -330,7 +333,16 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
   }
   // #2857: every topic uses the compact KPI rows on a wide screen, as data centers does (#2712), so the hover card below them
   // stays in the first screen. The tall card grid pushed the playing video out of sight.
-  const factsColumn = <HomeKpiRows {...factsProps} layout="grid" />
+  // #3687: a drilled state has the rows from the first frame too, at the state's scope. Once the map draws the same rows in the
+  // card slot below (#2631), these give way to them (HomeOutcomesScroller.css), so one set shows.
+  const drilledElsewhere = mapState && mapState !== factsProps.stateCode
+  const factsColumn = (
+    <HomeKpiRows
+      {...factsProps}
+      {...(drilledElsewhere ? { stateCode: mapState, city: null, label: STATE_CODE_TO_NAME[mapState] ?? mapState } : {})}
+      layout="grid"
+    />
+  )
 
   return (
     <section id="data-stories" aria-label="Data stories" className="home-stories" style={{ scrollMarginTop: 'calc(var(--site-header-h, 104px) - 32px)' }}>
@@ -348,18 +360,25 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
             textKey="data-centers"
             head={<>
             <StepUpScopeLine resolved={placeScope.resolved} countOnStrip={!phone && placeScope.resolved.level === 'state'} />
-            {/* While the record loads, the headline's place is held (invisible) so the question doesn't flash first. */}
-            <h1 id="home-story-dc" className="font-display home-story-headline" aria-busy={pending || undefined} style={pending ? { visibility: 'hidden' } : undefined}>
+            {/* #3687: while the record loads, the neutral title shows (as on the topic cards), never a blank gap. */}
+            <h1 id="home-story-dc" className="font-display home-story-headline" aria-busy={pending || undefined} style={heroTitleStyle(pending, phone ? 3 : 2)}>
               {/* The place in the title is the place control (#1206): "[America ▾] hates data centers." */}
-              <HomeStoryTitle caption={dcCaptionShown} topic={dcTopic} scope={scope} onPlaceApply={applyPlace} topicControl={topicControl} />
+              <HomeStoryTitle caption={dcHero} topic={dcTopic} scope={scope} onPlaceApply={applyPlace} topicControl={topicControl} />
             </h1>
             </>}
             rest={<>
             {/* The subhead speaks only for the caption's scope (#1134): never a national claim on a place's page. */}
             {!pending && <HomeStorySubhead caption={dcCaption} topic={dcTopic} scope={scope} onPlaceApply={applyPlace} subhead={dcSubhead} />}
+            {/* #3687: its room is held (two lines, or one on a wide screen's national card), so the map under it on a phone doesn't drop. */}
+            {pending && (
+              <div className="home-story-subhead is-pending ld-in" data-loading="" style={{ minHeight: phone || scope.stateCode ? '2lh' : '1lh' }}>
+                <Bar width="92%" />
+                {(phone || scope.stateCode) && <Bar width="60%" />}
+              </div>
+            )}
             {/* One sentence shows; the rest of the counts and the recordings line wait behind "How we counted". */}
-            <BasisLine text={dcCaption.basis} className="home-story-basis" hideLead={!scope.stateCode || titleSaysCount || phoneHeadlineSaysCount || subheadSaysCount(dcSubhead, dcCaption.basis)} foldLead={!phone}>
-              {!pending && <CoverageLine scope={scope} className="home-story-coverage" />}
+            <BasisLine pending={pending} text={dcCaption.basis} className="home-story-basis" hideLead={!scope.stateCode || titleSaysCount || phoneHeadlineSaysCount || subheadSaysCount(dcSubhead, dcCaption.basis)} foldLead={!phone}>
+              <CoverageLine scope={scope} className="home-story-coverage" />
             </BasisLine>
             {/* Next steps first (#1176): Start, Next story and the drill-down hint sit in the first screen. */}
             <div className="home-story-actions">
@@ -375,7 +394,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
             {/* #2712 (owner): on the national page the facts are compact rows, like the drilled card, so the map leads. */}
             {/* #3107: the map's meeting counts first, at the top of the panel, national and drilled alike. */}
             {!phone && <HomeStoryKpiSlot slotRef={setKpiSlot} />}
-            {!phone && !mapState && <HomeKpiRows {...factsProps} layout="grid" />}
+            {!phone && factsColumn}
             <HomeStoryDrill
               slotRef={setCardSlot}
             />

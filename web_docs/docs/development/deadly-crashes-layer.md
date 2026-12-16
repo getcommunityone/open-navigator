@@ -17,7 +17,7 @@ choice carries from the national map into a state.
 
 NHTSA's [Fatality Analysis Reporting System](https://www.nhtsa.gov/research-data/fatality-analysis-reporting-system-fars)
 (FARS): every crash on a public road in the 50 states and DC in which someone died within 30 days. Public U.S.
-government data, one file a year. Loaded on 2026-12-16:
+government data, one file a year. How it is loaded: [Deadly crashes data](fatal-crash-layer.md). Loaded on 2026-12-16:
 
 | Year | Crashes in the file | Status |
 | --- | --- | --- |
@@ -56,7 +56,8 @@ No rising or falling claim is made from these counts. One would need a rate, suc
 - **Keys:** PK `fatal_crash_id` (`<crash year>-<NHTSA case number>`). FK `county_jurisdiction_id` → `jurisdictions`, the
   county whose Census boundary contains the point. A point in no county (a bridge, the shoreline) keeps the county the
   source names.
-- **`is_final`** is false for the newest year, because NHTSA can still change its annual report file.
+- **`is_final`** is false for the newest year (2024), because NHTSA can still change its annual report file. The
+  loader sets it: years after `--final-through` (default 2023) are not final.
 
 ## Serving
 
@@ -68,8 +69,8 @@ No rising or falling claim is made from these counts. One would need a rate, suc
 
 NHTSA publishes once a year, usually in spring.
 
-1. `python -m ingestion.fars.load --years 2021-2025` (the five newest years; NHTSA also reissues the year before as
-   final). Nothing is removed from bronze: staging reads each year's newest load.
+1. `python -m ingestion.fars.load --years 2021-2025 --final-through 2024` (the five newest years; NHTSA also reissues
+   the year before as final). Nothing is removed from bronze: staging reads each year's newest load.
 2. `dbt build --select stg_fars__accident fatal_crash`, then `dbt run-operation publish_public_serving`.
 
 A year dropped from `--years` stays in bronze and on the map. To keep the map at five years, limit the years in

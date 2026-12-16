@@ -18,6 +18,10 @@ models:
         description: "NHTSA's case number, unique within a year."
         data_type: integer
         tests: [not_null]
+      - name: is_final
+        description: "False for a year NHTSA can still change (its annual report file); set by the loader."
+        data_type: boolean
+        tests: [not_null]
       - name: state_fips
         description: "2-digit state FIPS code as the source gives it."
         data_type: text
@@ -50,6 +54,6 @@ models:
       - name: source_url
         description: "The year's file at NHTSA."
         data_type: text
-      - name: last_seen_at
+      - name: loaded_at
         description: "When this year's newest file was loaded."
         data_type: timestamptz

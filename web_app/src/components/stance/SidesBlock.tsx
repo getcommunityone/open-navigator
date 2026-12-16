@@ -6,6 +6,7 @@ import type { Stance } from '../../utils/boxSplit'
 import MeetingVideoModal, { type MeetingVideo } from './MeetingVideoModal'
 import { passageLink, passageVideo, watchLabel } from './passages'
 import QuoteCard from './QuoteCard'
+import IsThisYou from './IsThisYou'
 
 /** One verbatim passage from a recorded public meeting. */
 export interface Passage {
@@ -19,6 +20,8 @@ export interface Passage {
   startSeconds?: number | null
   /** The item the words were about (a decision's headline), shown when the quote alone does not say. */
   about?: string | null
+  /** The served comment's id (`public_comment_id`), when the quote has one: it shows "Is this you?" (#1064). */
+  commentId?: string | null
 }
 
 export interface Sides {
@@ -87,6 +90,7 @@ export function SideColumn({ title, items, side = null }: { title: string; items
                     </a>
                   )
                 ) : null}
+                {p.commentId ? <IsThisYou commentId={p.commentId} /> : null}
               </QuoteCard>
             </li>
           )

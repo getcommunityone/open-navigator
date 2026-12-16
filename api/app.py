@@ -747,6 +747,11 @@ app.include_router(health_centers_nearby_routes.router, prefix="/api")
 from api.routes import deadly_crash_points as deadly_crash_points_routes
 
 app.include_router(deadly_crash_points_routes.router, prefix="/api")
+
+# Venues and parks on the Entertainment map, grouped on the server (#3978).
+from api.routes import entertainment_locations as entertainment_locations_routes
+
+app.include_router(entertainment_locations_routes.router, prefix="/api")
 # Where to check an ER or clinic's wait or open appointments: links only, with the 911 notice (#2897).
 from api.routes import care_links as care_links_routes
 
@@ -821,6 +826,10 @@ app.include_router(read_review_routes.admin_router, prefix="/api")
 from api.routes import website_lookup as website_lookup_routes
 
 app.include_router(website_lookup_routes.admin_router, prefix="/api")
+# The "Save a page" queue on the same admin page (#2767).
+from api.routes import save_page_queue as save_page_queue_routes
+
+app.include_router(save_page_queue_routes.router, prefix="/api")
 # Save public Facebook meetings one video at a time (#3473).
 from api.routes import facebook_meetings as facebook_meetings_routes
 

@@ -6,9 +6,11 @@ export type OutcomeList = 'upcoming' | 'meetings' | 'votes' | 'bills' | 'ballot'
 export interface OutcomeCard {
   key: string
   eyebrow: string
-  /** The one real number, or null while loading / unavailable (shown as a dash, never a stand-in). */
+  /** The one real number, or null while loading (`pending`) or when there is none (a dash, never a stand-in). */
   value: number | null
   line: string
+  /** #3687: the number is still on its way (a bar), which is not the same as having none ("—"). */
+  pending?: boolean
   /** The list the card counts, opened on the story at the same place. */
   screen: OutcomeList
   /** The first, most prominent card. */

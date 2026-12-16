@@ -53,10 +53,6 @@ state_code as (
     select distinct state_fips, upper(state_code) as state_code
     from {{ ref('stg_census_boundary') }}
     where layer = 'state' and state_code is not null
-),
-
-newest as (
-    select max(crash_year) as crash_year from {{ ref('stg_fars__accident') }}
 )
 
 select
@@ -74,11 +70,10 @@ select
     s.state_code::text                                      as state_code,
     {{ state_code_to_name('s.state_code') }}::text          as state,
     -- NHTSA's newest year is its annual report file, which can still change; every earlier year is final.
-    (c.crash_year < n.crash_year)::boolean                  as is_final,
+    c.is_final::boolean                                     as is_final,
     c.source_url::text                                      as source_url,
-    c.last_seen_at::timestamptz                             as loaded_at
+    c.loaded_at::timestamptz                                as loaded_at
 from crash as c
-cross join newest as n
 inner join state_code as s on s.state_fips = c.state_fips
 left join in_county as ic on ic.fatal_crash_id = c.fatal_crash_id
 left join county_j as cj on cj.geoid = coalesce(ic.geoid, c.county_geoid)

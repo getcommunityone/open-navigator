@@ -291,7 +291,8 @@ export default function StoryScreenView(p: Props) {
                   <MapSkeleton
                     fit={Boolean(pending ? pending.stateCode : scope.stateCode)}
                     aspect={(pending ? pending.stateCode : scope.stateCode) ? stateAspect : NATIONAL_MAP_ASPECT}
-                    label={`Loading the map of ${pending ? pending.label : storyScopeLabel(scope)}`}
+                    stateCode={(pending ? pending.stateCode : scope.stateCode) ?? null}
+                    label={pending || scope.stateCode ? `Loading the map of ${pending ? pending.label : storyScopeLabel(scope)}` : undefined}
                   />
                 ) : stats.length > 0 ? (
                   // The map, its caption and the counts arrive together, in one short fade (#1328).

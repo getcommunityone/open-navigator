@@ -1,1 +1,1 @@
-"""Deadly road crashes from NHTSA's Fatality Analysis Reporting System (#4022)."""
+"""NHTSA Fatality Analysis Reporting System (FARS) crash files (#4022)."""

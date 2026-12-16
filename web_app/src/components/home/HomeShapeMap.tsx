@@ -779,8 +779,10 @@ export default function HomeShapeMap(p: Props) {
   const cardShown = siteCardNode || quoteCardShown
 
   // --- Loading and failure (only before the first national shapes: a drill never shows a skeleton).
-  if (statesFailed) return <MapSkeleton aspect={NATIONAL_MAP_ASPECT} stateCode={mapState} error onRetry={() => void refetch()} />
-  if (!svgReady || p.stanceLoading) return <MapSkeleton aspect={NATIONAL_MAP_ASPECT} stateCode={mapState} />
+  // #3687: the finished map's title, controls and key sit above it, so their room is held.
+  const reserve = mapState ? 'home-state' : 'home-national'
+  if (statesFailed) return <MapSkeleton aspect={NATIONAL_MAP_ASPECT} stateCode={mapState} reserve={reserve} error onRetry={() => void refetch()} />
+  if (!svgReady || p.stanceLoading) return <MapSkeleton aspect={NATIONAL_MAP_ASPECT} stateCode={mapState} reserve={reserve} />
 
   // A license plate reader topic's drilled state with its camera layer: the clustered camera map (#2229).
   // #2960: the Access to health care story's drilled state with its health center layer: the clustered map.

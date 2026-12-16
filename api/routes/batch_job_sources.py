@@ -20,7 +20,7 @@ from loguru import logger
 from pydantic import BaseModel, Field
 
 from api.auth import require_admin
-from ingestion.sources.registry import load_registry
+from ingestion.sources.registry import load_registry, schedule_enabled_keys
 
 _SR = Path(__file__).resolve().parents[1] / "batch_jobs" / "source_refresh.py"
 _spec = importlib.util.spec_from_file_location("api_batch_jobs_source_refresh", _SR)
@@ -43,6 +43,10 @@ class SourceRow(BaseModel):
     blocked_reason: Optional[str] = None
     # #2183: for openstates_monthly, the month of the OpenStates dump in use (from the database name); null otherwise.
     dump_month: Optional[str] = None
+    # #2183: the source's schedule from the registry ("monthly_first" or null) and whether SOURCES_SCHEDULE_ENABLED
+    # turns it on. Off by default; python -m ingestion.sources.scheduled runs it.
+    schedule: Optional[str] = None
+    schedule_enabled: bool = False
 
 
 class SourcesResponse(BaseModel):
@@ -138,6 +142,7 @@ def list_sources() -> SourcesResponse:
     running = _running_key()
     dsn = sr.local_dsn(os.environ)
     enabled = sr.launch_enabled()
+    scheduled_on = schedule_enabled_keys(os.environ)
     rows = []
     for s in reg.values():
         st = _latest(s.key) or {}
@@ -152,6 +157,8 @@ def list_sources() -> SourcesResponse:
             running=running_now,
             blocked_reason=sr.blocked_reason(s, enabled=enabled, free_gb=free, running_key=running, dsn=dsn),
             dump_month=sr.openstates_dump_month(os.environ) if s.key == "openstates_monthly" else None,
+            schedule=s.schedule or None,
+            schedule_enabled=bool(s.schedule) and s.key in scheduled_on,
         ))
     return SourcesResponse(sources=rows, disk_free_gb=None if free is None else round(free, 1), launch_enabled=enabled)
 

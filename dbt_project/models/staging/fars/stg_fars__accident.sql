@@ -14,13 +14,14 @@ with src as (
 ),
 
 newest as (
-    select crash_year, max(last_seen_at) as last_seen_at from src group by crash_year
+    select crash_year, max(loaded_at) as loaded_at from src group by crash_year
 ),
 
 typed as (
     select
         s.crash_year,
-        s.st_case,
+        s.st_case::integer                                                           as st_case,
+        s.is_final,
         nullif(btrim(s.record ->> 'STATE'), '')::integer                             as state_fips_n,
         nullif(btrim(s.record ->> 'COUNTY'), '')::integer                            as county_fips_n,
         nullif(btrim(s.record ->> 'MONTH'), '')::integer                             as month_n,
@@ -33,14 +34,15 @@ typed as (
         case when btrim(s.record ->> 'LONGITUD') ~ '^-?[0-9]+(\.[0-9]+)?$'
             then (s.record ->> 'LONGITUD')::double precision end                     as lon,
         s.source_url,
-        s.last_seen_at
+        s.loaded_at
     from src as s
-    inner join newest as n on n.crash_year = s.crash_year and n.last_seen_at = s.last_seen_at
+    inner join newest as n on n.crash_year = s.crash_year and n.loaded_at = s.loaded_at
 )
 
 select
     crash_year,
     st_case,
+    is_final,
     lpad(state_fips_n::text, 2, '0')                                                 as state_fips,
     -- 0 = not applicable; 997 to 999 = other, not reported, unknown
     case when county_fips_n between 1 and 996
@@ -56,5 +58,5 @@ select
     case when lat between 18 and 72 and lon between -180 and -65 then lat end        as latitude,
     case when lat between 18 and 72 and lon between -180 and -65 then lon end        as longitude,
     source_url,
-    last_seen_at
+    loaded_at
 from typed
