@@ -17,8 +17,9 @@ raw JSONB, unique on ``(crash_year, st_case)``; dbt does all typing and decides 
 ``loaded_at``, and staging keeps only each year's latest load. ``is_final`` is false for a year past ``--final-through``: NHTSA's
 newest file is its Annual Report File, which can change when the final file comes out.
 
-A year far shorter than its last load (under ``--min-ratio``) is refused as a likely truncated download; pass
-``--force`` to load it anyway.
+A year far shorter than its last load (under ``--min-ratio``) is refused as a likely truncated download, and the whole
+run is rolled back; pass ``--force`` to load it anyway. Exit codes: 2 bad years or no cached file, 3 a file that isn't
+the expected zip, 4 a likely truncated year, 5 a failed download (a 403 or 429 included).
 """
 
 from __future__ import annotations
@@ -176,7 +177,10 @@ def download(cache_dir: Path, year: int) -> Path:
         if resp.status_code in (403, 429):
             raise FeedError(f"{url} answered {resp.status_code}; stopping (AGENTS.md Scraping)")
         resp.raise_for_status()
-    target.write_bytes(resp.content)
+    # Write beside the target, then rename: a cut-off write never leaves a broken cached zip.
+    part = target.with_suffix(".zip.part")
+    part.write_bytes(resp.content)
+    part.replace(target)
     logger.info("Downloaded {} ({:,} bytes)", url, len(resp.content))
     return target
 
@@ -207,7 +211,14 @@ def main(argv: list[str] | None = None) -> int:
     loaded_at = datetime.now(UTC)
     by_year: dict[int, list[tuple]] = {}
     for year in years:
-        path = cache_path(args.cache_dir, year) if args.no_download else download(args.cache_dir, year)
+        try:
+            path = cache_path(args.cache_dir, year) if args.no_download else download(args.cache_dir, year)
+        except FeedError as e:
+            logger.error("{}: {}", year, e)
+            return 5
+        except Exception as e:  # noqa: BLE001 - a failed download ends the run with a line, not a traceback
+            logger.error("{}: download failed ({})", year, type(e).__name__)
+            return 5
         if not path.exists():
             logger.error("{} not found (run without --no-download)", path)
             return 2
@@ -250,6 +261,7 @@ def main(argv: list[str] | None = None) -> int:
                     listed,
                 )
                 conn.rollback()
+                logger.error("Nothing was written: every year in this run is rolled back together.")
                 return 4
             execute_values(cur, UPSERT_SQL, rows, page_size=2000)
         conn.commit()

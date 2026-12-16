@@ -126,3 +126,27 @@ def test_missing_cache_is_an_error(tmp_path) -> None:
 def test_create_sql_keys_on_year_and_case() -> None:
     assert "PRIMARY KEY (crash_year, st_case)" in load.CREATE_SQL
     assert "ON CONFLICT (crash_year, st_case)" in load.UPSERT_SQL
+
+
+def test_a_blocked_download_exits_cleanly(tmp_path, monkeypatch) -> None:
+    def blocked(_cache_dir, year):
+        raise load.FeedError(f"{load.source_url(year)} answered 403; stopping")
+
+    monkeypatch.setattr(load, "download", blocked)
+    assert load.main(["--years", "2023", "--dry-run", "--cache-dir", str(tmp_path)]) == 5
+
+
+def test_download_writes_through_a_part_file(tmp_path, monkeypatch) -> None:
+    import httpx
+
+    data = _zip({"accident.csv": (HEADER + ROWS).encode()})
+    real_client = httpx.Client
+
+    def client(**kw):
+        kw.pop("headers", None)
+        return real_client(transport=httpx.MockTransport(lambda r: httpx.Response(200, content=data)), **kw)
+
+    monkeypatch.setattr(httpx, "Client", client)
+    path = load.download(tmp_path, 2023)
+    assert path.read_bytes() == data
+    assert not list(tmp_path.glob("*.part"))
