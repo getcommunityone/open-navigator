@@ -9,6 +9,7 @@ models:
       every curated topic link in int_transcript_keyword_topic. A mention nested in a longer one (data center inside
       hyperscale data center) counts once. Counted from the transcript's tsvector positions, so in a very long
       transcript a very frequent phrase is under-counted (Postgres keeps 256 positions per lexeme): the count is a floor.
+      Each run counts at most topic_mentions_max_videos meetings (default 20,000), so a link with no row isn't counted yet.
     tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -28,7 +29,7 @@ models:
               arguments:
                 min_value: 0
       - name: link_scanned_at
-        description: "The link's _scanned_at when it was counted; the incremental high-water mark."
+        description: "The link's _scanned_at when it was counted; a link scanned later is counted again."
       - name: _counted_at
         description: "When this run counted it."
 
@@ -74,3 +75,44 @@ unit_tests:
       rows:
         - {video_id: v1, topic_id: "1", n_mentions: 5}
         - {video_id: v2, topic_id: "1", n_mentions: 1}
+
+  - name: int_transcript_keyword_topic_mentions_counts_what_is_left
+    description: >
+      #2559: an incremental run leaves a counted link alone (v1), counts a re-scanned one again (v2) and one never counted
+      (v3), and stops at topic_mentions_max_videos meetings (v4 waits for the next run).
+    model: int_transcript_keyword_topic_mentions
+    overrides:
+      macros:
+        is_incremental: true
+      vars:
+        topic_mentions_max_videos: 2
+    given:
+      - input: ref('civicsearch_topic')
+        rows:
+          - {topic_id: 1, source: curated}
+      - input: ref('int_topic_phrase')
+        rows:
+          - {topic_id: 1, topic_source: curated, keyword: "data center"}
+      - input: ref('int_transcript_keyword_topic')
+        rows:
+          - {video_id: v1, topic_id: "1", _scanned_at: "2026-12-15 00:00:00+00"}
+          - {video_id: v2, topic_id: "1", _scanned_at: "2026-12-16 00:00:00+00"}
+          - {video_id: v3, topic_id: "1", _scanned_at: "2026-12-01 00:00:00+00"}
+          - {video_id: v4, topic_id: "1", _scanned_at: "2026-12-16 00:00:00+00"}
+      - input: this
+        # SQL, not rows: rows need the table to exist already, which would block its first build
+        format: sql
+        rows: |
+          select 'v1' as video_id, '1' as topic_id, 9 as n_mentions, '2026-12-15 00:00:00+00'::timestamptz as link_scanned_at
+          union all
+          select 'v2', '1', 9, '2026-12-15 00:00:00+00'::timestamptz
+      - input: ref('event_documents')
+        rows:
+          - {event_document_id: 1, video_id: v1, document_type: transcript, content_length: 9, content_tsv: "'center':2 'data':1"}
+          - {event_document_id: 2, video_id: v2, document_type: transcript, content_length: 9, content_tsv: "'center':2 'data':1"}
+          - {event_document_id: 3, video_id: v3, document_type: transcript, content_length: 9, content_tsv: "'center':2,6 'data':1,5"}
+          - {event_document_id: 4, video_id: v4, document_type: transcript, content_length: 9, content_tsv: "'center':2 'data':1"}
+    expect:
+      rows:
+        - {video_id: v2, topic_id: "1", n_mentions: 1}
+        - {video_id: v3, topic_id: "1", n_mentions: 2}

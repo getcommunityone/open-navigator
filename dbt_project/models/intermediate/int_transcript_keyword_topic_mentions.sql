@@ -16,7 +16,7 @@
         tags=['intermediate', 'transcripts', 'topic', 'keyword-fts', 'incremental']
     )
 }}
-{%- set full_scan = (not is_incremental()) or var('full_run', false) -%}
+{%- set max_videos = var('topic_mentions_max_videos', 20000) | int -%}
 
 /*
 int_transcript_keyword_topic_mentions — how many times a curated topic's phrases are said in a meeting (#2559), the
@@ -39,23 +39,36 @@ transcript in event_documents, and its content_tsv):
 LIMIT (stated, not hidden): Postgres keeps at most 256 positions per lexeme and none past 16,383 in a tsvector, so in a
 very long transcript a very frequent phrase is under-counted. The count is a floor, never inflated.
 
-INCREMENTAL: a run reads only links whose _scanned_at is newer than the newest one already counted (a re-scanned link
-is re-counted); --vars '{full_run: true}' counts every link. A link that int_transcript_keyword_topic drops leaves its
-row here until a full run (the consumer joins to the live links, so it is never served).
+INCREMENTAL: a run counts the links not counted yet, or re-scanned since (_scanned_at newer than the row's
+link_scanned_at), for at most topic_mentions_max_videos meetings (default 20,000), so an unfinished backlog is picked up by
+the next run. The cap is there for disk: 20,000 meetings sort about 3 GB, and all 311,000 at once pass Postgres's 5 GB
+temp_file_limit (tried 2026-12-16). So the first count takes about 16 runs: repeat the run until it adds no rows. Until then
+a link with no row here is not counted yet; it never means zero mentions. A changed keyword list is counted again when
+int_transcript_keyword_topic re-scans the meeting. A link it drops leaves its row here (the consumer joins to the live
+links, so it is never served).
 
 PK : (video_id, topic_id) (tested unique); every row's (video_id, topic_id) is a link in int_transcript_keyword_topic.
 */
 
 with
 
-link as (
+pending as (
     select k.video_id, k.topic_id, k._scanned_at
     from {{ ref('int_transcript_keyword_topic') }} k
     join {{ ref('civicsearch_topic') }} t
         on t.topic_id::text = k.topic_id and t.source = 'curated'
-    {% if not full_scan %}
-    where k._scanned_at > (select coalesce(max(link_scanned_at), '1900-01-01'::timestamptz) from {{ this }})
+    {% if is_incremental() %}
+    where not exists (
+        select 1 from {{ this }} as c
+        where c.video_id = k.video_id and c.topic_id = k.topic_id and c.link_scanned_at >= k._scanned_at
+    )
     {% endif %}
+),
+
+link as (
+    select p.*
+    from pending p
+    where p.video_id in (select distinct video_id from pending order by video_id limit {{ max_videos }})
 ),
 
 -- the video's chosen transcript (the longest), as int_transcript_keyword_topic picks it
