@@ -751,6 +751,10 @@ app.include_router(care_links_routes.router, prefix="/api")
 from api.routes import job_resources as job_resources_routes
 
 app.include_router(job_resources_routes.router, prefix="/api")
+# One ordinance's text, status and amendments (CORE-1.1.3, #237)
+from api.routes import ordinances as ordinances_routes
+
+app.include_router(ordinances_routes.router, prefix="/api")
 # SBA business help offices (SBDC, SCORE, Women's Business Centers) on the Jobs and workforce map (#2837)
 from api.routes import business_help as business_help_routes
 
@@ -791,6 +795,11 @@ from api.routes import obituary_partners as obituary_partners_routes
 
 app.include_router(obituary_partners_routes.admin_router, prefix="/api")
 app.include_router(obituary_partners_routes.partner_router, prefix="/api")
+# Family obituary form and moderation queue (#3243).
+from api.routes import obituaries as obituaries_routes
+
+app.include_router(obituaries_routes.router, prefix="/api")
+app.include_router(obituaries_routes.admin_router, prefix="/api")
 # Meeting page routes (#3113): /api/meeting/{id}, /{video_id}/transcript, /by-video/{video_id}.
 from api.routes import meetings as meetings_routes
 

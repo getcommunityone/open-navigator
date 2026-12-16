@@ -209,7 +209,7 @@ python packages/hosting/src/hosting/neon/migrate.py
 
 **Source Tables:**
 - `bronze_organizations_nonprofits_irs`: IRS Business Master File (1.95M orgs)
-- `bronze_organizations_nonprofits_nccs`: NCCS Core data (1.8M orgs)
+- `bronze_organizations_nonprofits_nccs_history`: NCCS county names, newest year per EIN (#3827)
 
 ### Trending Causes JSON Structure
 
