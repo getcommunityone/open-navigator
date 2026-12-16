@@ -28,6 +28,7 @@ import {
 import DeploymentPanel from '../components/DeploymentPanel'
 import DataSourcesPanel from '../components/batch/DataSourcesPanel'
 import SpendPanel from '../components/batch/SpendPanel'
+import BudgetPanel from '../components/batch/BudgetPanel'
 import LaunchWindowControls from '../components/batch/LaunchWindowControls'
 import {
   MAX_DAYS,
@@ -2714,6 +2715,7 @@ export default function BatchJobStatusPage() {
               </section>
               <DataSourcesPanel />
               <SpendPanel />
+              <BudgetPanel />
 
               {stateOpts.length > 0 ? (
                 <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
