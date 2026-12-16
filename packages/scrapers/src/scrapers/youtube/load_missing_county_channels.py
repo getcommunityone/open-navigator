@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import csv
+import re
 import subprocess
 import sys
 import threading
@@ -73,6 +74,9 @@ DEFAULT_DAYS = 30
 DEFAULT_LAUNCH_MIN_POPULATION = 10_000
 ORDER_CHOICES: tuple[str, ...] = ("checked", "launch-first")
 LAUNCH_FILTERS: tuple[str, ...] = ("only", "exclude")
+# Census status of places with no working government: S = statistical (census designated places), I = inactive,
+# N = nonfunctioning. They hold no meetings, so they have no channel to find (#3905).
+_NO_GOVERNMENT_FUNCSTATS = "'S', 'I', 'N'"
 DEFAULT_ENTITIES: tuple[str, ...] = ("counties", "cities", "townships", "school_districts")
 _ENTITY_SPEC: dict[str, tuple[str, str]] = {
     "counties": ("county", "bronze.bronze_jurisdictions_counties_scraped"),
@@ -176,6 +180,7 @@ def missing_jurisdictions_sql(
          AND s.geoid = j.geoid{launch_join}
         WHERE j.state_code = %(state)s
           AND j.jurisdiction_type = '{jtype}'
+          AND COALESCE(j.funcstat, '') NOT IN ({_NO_GOVERNMENT_FUNCSTATS})
           AND COALESCE(NULLIF(s.youtube_channel_id, ''), NULLIF(s.youtube_channel_url, '')) IS NULL
           AND NOT EXISTS (
               SELECT 1
@@ -386,6 +391,188 @@ def choose_scraped_channel(
                 )
             continue
         return candidate
+    return {}
+
+
+_OWN_SITE_METHODS = ("website_scrape", "website_embed")
+
+
+def _searched_channel_rejection(
+    channel: dict[str, Any],
+    *,
+    jurisdiction_name: str,
+    jurisdiction_type: str,
+    state_code: str,
+    website_url: str,
+) -> tuple[str, str] | None:
+    """Return ``(outcome, reason)`` when a search hit or a guessed handle isn't shown to be this place's channel (#3905).
+
+    A channel the place's own website links or embeds is accepted. Any other must not name another government, and must
+    either pass the pattern-match gate, or name this place as a government with its state or its own website behind it.
+    """
+    from scrapers.discovery.channel_government_mismatch import (
+        handle_text,
+        title_names_jurisdiction,
+        title_names_other_government,
+    )
+    from scrapers.youtube.pattern_match_gate import passes_pattern_match_gate
+
+    method = str(channel.get("discovery_method") or "")
+    if any(own in method for own in _OWN_SITE_METHODS):
+        return None
+
+    title = str(channel.get("channel_title") or "")
+    url = str(channel.get("channel_url") or "")
+    description = str(channel.get("channel_description") or "")
+    other_gov = title_names_other_government(
+        title,
+        jurisdiction_name=jurisdiction_name,
+        jurisdiction_type=jurisdiction_type,
+        state_code=state_code,
+        channel_url=url,
+    )
+    if other_gov:
+        return ("rejected_other_government", other_gov)
+
+    if _OTHER_BODY_RE.search(title):
+        return ("rejected_search_gate", "names_another_body")
+
+    links_back = channel.get("back_links_to_jurisdiction_website")
+    if passes_pattern_match_gate(
+        channel_title=title,
+        channel_description=description,
+        jurisdiction_name=jurisdiction_name,
+        jurisdiction_state_code=state_code,
+        jurisdiction_homepage=website_url or "",
+        external_links=channel.get("external_links"),
+        backlinks_to_jurisdiction=links_back,
+    ):
+        return None
+
+    named_text = " ".join(t for t in (title, handle_text(url)) if t)
+    # The whole name, because the title reader keeps one word of it: "City of Richmond" isn't Richmond Hill.
+    whole_name = _plain_words(jurisdiction_name) in _plain_words(named_text)
+    own_website = (
+        bool(links_back)
+        or bool(channel.get("domain_in_description"))
+        or _mentions_host(description, website_url)
+    )
+    names_government = (
+        whole_name
+        and title_names_jurisdiction(
+            named_text, jurisdiction_name=jurisdiction_name, jurisdiction_type=jurisdiction_type
+        )
+    ) or _run_together_name(title, handle_text(url), jurisdiction_name, jurisdiction_type) or _only_names_government(
+        title, jurisdiction_name, state_code
+    )
+    if own_website and (names_government or whole_name):
+        return None
+    if not names_government:
+        return ("rejected_search_gate", "title_does_not_name_this_government")
+    if _names_state(title, description, state_code):
+        return None
+    return ("rejected_search_gate", "nothing_ties_it_to_the_state_or_website")
+
+
+def _plain_words(text: str) -> str:
+    """Lower-case words with single spaces, for whole-name matches: ``"St. Mary's"`` -> ``" st mary s "``."""
+    return f" {' '.join(re.findall(r'[a-z0-9]+', (text or '').lower()))} "
+
+
+# A school district, sheriff, church or newsroom carries the place's name but isn't its governing body.
+_OTHER_BODY_RE = re.compile(
+    r"\b(?:schools?|isd|sheriff\w*|police|fire|library|libraries|church|ministries|chamber|museum|tourism|visitors?|"
+    r"humane|animal|extension|4-h|democrats?|democratic|republicans?|party|realty|real estate|news|radio|hospital|"
+    r"university|college)\b",
+    re.IGNORECASE,
+)
+_GOVERNMENT_WORDS = frozenset(
+    ["city", "town", "village", "borough", "county", "parish", "government", "govt", "gov", "council", "commission", "commissioners", "board", "meeting", "meetings", "unified", "consolidated", "metro"]
+)
+_FILLER_WORDS = frozenset(["of", "the", "official", "channel", "tv", "live", "video", "videos", "and"])
+
+
+def _state_name(state_code: str) -> str:
+    from scrapers.discovery.channel_government_mismatch import STATE_NAMES
+
+    return STATE_NAMES.get((state_code or "").strip().upper(), "")
+
+
+def _names_state(title: str, description: str, state_code: str) -> bool:
+    """True when the text names the state, without taking "in", "or", "me" or "ok" for a state code.
+
+    The full name counts anywhere. The two-letter code counts after a comma, in brackets, or in capitals in a title
+    that isn't all capitals.
+    """
+    code, full = (state_code or "").strip().upper(), _state_name(state_code)
+    text = f"{title} . {description}"
+    if full and re.search(rf"(?<![a-z])(?<!west ){re.escape(full)}(?![a-z])", text.lower()):
+        return True
+    if not re.fullmatch(r"[A-Z]{2}", code):
+        return False
+    if re.search(rf"(?:,\s*|\(){code}\b", text):
+        return True
+    return not title.isupper() and re.search(rf"(?:\b|(?<=[a-z])){code}\b", title) is not None
+
+
+def _only_names_government(title: str, jurisdiction_name: str, state_code: str) -> bool:
+    """True for a title that is the place, its state and government words only: ``Rome GA City Government``."""
+    words, name = _plain_words(title), _plain_words(jurisdiction_name)
+    if name not in words:
+        return False
+    left = words.replace(name, " ", 1)
+    full = _state_name(state_code)
+    if full:
+        left = left.replace(f" {full} ", " ")
+    rest = set(left.split()) - {(state_code or "").lower()}
+    return bool((rest | set(name.split())) & _GOVERNMENT_WORDS) and rest <= _GOVERNMENT_WORDS | _FILLER_WORDS
+
+
+def _run_together_name(title: str, handle: str, jurisdiction_name: str, jurisdiction_type: str) -> bool:
+    """True for a title or handle that is the government's name with no spaces: ``CityOfTitusville``."""
+    words = _plain_words(jurisdiction_name).split()
+    if words and words[-1] in ("county", "parish", "borough"):
+        words = words[:-1]
+    name = "".join(words)
+    if len(name) < 4:
+        return False
+    if jurisdiction_type == "county":
+        names = {f"{name}county", f"{name}parish", f"{name}borough", f"countyof{name}"}
+    else:
+        names = {f"{kind}of{name}" for kind in ("city", "town", "village", "borough")} | {f"{name}city"}
+    return any(_plain_words(text).replace(" ", "").startswith(tuple(names)) for text in (title, handle) if text)
+
+
+def _mentions_host(description: str, website_url: str) -> bool:
+    """True when the channel's description gives the place's own website address."""
+    host = re.sub(r"^https?://", "", (website_url or "").strip().lower()).split("/")[0].removeprefix("www.")
+    return "." in host and re.search(rf"(?<![a-z0-9-]){re.escape(host)}(?![a-z0-9-])", description.lower()) is not None
+
+
+def choose_searched_channel(
+    channels: Any,
+    *,
+    jurisdiction_name: str,
+    jurisdiction_type: str,
+    state_code: str,
+    website_url: str,
+    rejected_out: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """The first candidate that is shown to be this place's own channel, or ``{}`` (#3905)."""
+    for candidate in channels or []:
+        if not isinstance(candidate, dict):
+            continue
+        rejection = _searched_channel_rejection(
+            candidate,
+            jurisdiction_name=jurisdiction_name,
+            jurisdiction_type=jurisdiction_type,
+            state_code=state_code,
+            website_url=website_url,
+        )
+        if rejection is None:
+            return candidate
+        if rejected_out is not None:
+            rejected_out.append({**candidate, "outcome": rejection[0], "reason": rejection[1]})
     return {}
 
 
@@ -651,7 +838,19 @@ async def discover_channels(
                 logger.warning("Discovery failed for {}: {}", county_name, exc)
                 channels = []
 
-            top = channels[0] if channels else {}
+            rejected_search: list[dict[str, Any]] = []
+            top = choose_searched_channel(
+                channels,
+                jurisdiction_name=county_name,
+                jurisdiction_type=jtype,
+                state_code=state_code,
+                website_url=raw_website,
+                rejected_out=rejected_search,
+            )
+            if rejected_search and not top:
+                logger.info(
+                    "No channel kept for {}: {} candidate(s) not shown to be its own", county_name, len(rejected_search)
+                )
             if top:
                 top = await _run_with_vpn_wait(
                     f"discover {county_name}, {state_code}",
@@ -678,6 +877,9 @@ async def discover_channels(
                     "discovery_method": top.get("discovery_method", "") or "",
                     "candidate_count": len(channels),
                     "top_candidates": summarize_candidates(channels),
+                    "rejected_candidates": " || ".join(
+                        f"{title_fallback(c)} | {c['reason']}" for c in rejected_search[:5]
+                    ),
                     "source_priority": "fallback_discovery",
                     "scraped_discovered_at": row.get("scraped_discovered_at", "") or "",
                 }
@@ -718,6 +920,7 @@ def write_csv(path: Path, rows: list[dict[str, Any]]) -> None:
         "discovery_method",
         "candidate_count",
         "top_candidates",
+        "rejected_candidates",
         "source_priority",
         "scraped_discovered_at",
     ]

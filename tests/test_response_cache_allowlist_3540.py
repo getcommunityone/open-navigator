@@ -77,6 +77,7 @@ NEVER_GET = (
     "/api/stats/search",
     "/api/unsubscribe",  # #3576: answers about one reader's signed link (a token)
     "/api/me/email-prefs",  # #3578: one signed-in reader's email settings
+    "/api/me/phone",  # #3783: one signed-in reader's number for texts
     "/api/me/places",  # #2895: one signed-in reader's favorite places
 )
 
