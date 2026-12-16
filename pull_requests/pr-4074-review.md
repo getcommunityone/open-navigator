@@ -4,89 +4,40 @@ branch: feat/4060-city-reply-queue
 title: "feat(mcp): review queue for the replies cities send readers, and publish confirmed counts"
 author: jcbowyer
 reviewed_at: 2026-12-16
-reviewer: github-actions
-head_sha: 434fb5f0311d63e5c138c50b4804813df627776c
+reviewer: general-purpose subagent (read-only) and coordinator
 verdict: approve-with-nits
 ---
 
-# PR Review: feat(mcp): review queue for the replies cities send readers, and publish confirmed counts
+# PR Review: review queue for city replies
 
 ## Summary
-
-Automated review (#648) for PR #4074 on `feat/4060-city-reply-queue`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
-
-## Scope of Change
-
-- `Makefile`
-- `api/data_version.py`
-- `api/main.py`
-- `api/models.py`
-- `api/routes/city_questions.py`
-- `api/routes/conversion_events.py`
-- `api/routes/short_term_rentals.py`
-- `dbt_project/contracts/place_law_area.odcs.yaml`
-- `dbt_project/contracts/place_topic_contact.odcs.yaml`
-- `dbt_project/contracts/products/open-navigator-public-api.odps.yaml`
-- `dbt_project/macros/publish_public_serving.sql`
-- `dbt_project/models/marts/_schema_place_law_area.yml`
-- `dbt_project/models/marts/_schema_place_topic_contact.yml`
-- `dbt_project/models/marts/place_law_area.sql`
-- `dbt_project/models/marts/place_topic_contact.sql`
-- `dbt_project/models/staging/_staging.yml`
-- `dbt_project/models/staging/law/_schema_stg_law.yml`
-- `dbt_project/models/staging/law/stg_place_license_count.sql`
-- `dbt_project/seeds/_schema_place_law_area_rule.yml`
-- `dbt_project/seeds/_schema_topic_office_contact.yml`
-- `dbt_project/seeds/place_law_area_rule.csv`
-- `dbt_project/seeds/place_license_count.csv`
-- `dbt_project/seeds/topic_office_contact.csv`
-- `packages/hosting/scripts/neon/migrations/119_revoke_public_reader_runtime_tables.sql`
-- `packages/hosting/scripts/neon/migrations/125_city_questions.sql`
-- `packages/hosting/src/hosting/neon/sync_public_to_neon.py`
-- `packages/ingestion/src/ingestion/city_questions/__init__.py`
-- `packages/ingestion/src/ingestion/city_questions/review.py`
-- `packages/ingestion/tests/test_city_questions_review_4060.py`
-- `packages/mcp-server/src/navigator_mcp/city_reply_admin.py`
-- `packages/mcp-server/tests/test_city_reply_admin.py`
-- `pull_requests/pr-4051-review.md`
-- `pull_requests/pr-4073-review.md`
-- `pull_requests/pr-4074-review.md`
-- `tests/test_api_city_questions_4059.py`
-- `tests/test_api_rental_rule_areas.py`
-- `web_app/src/api/cityQuestions.ts`
-- `web_app/src/components/actions/AskCity.test.tsx`
-- `web_app/src/components/actions/AskCity.tsx`
-- `web_app/src/components/stance/NextStepsPanel.tsx`
-- …and 9 more
-
-## CI Status
-
-See the PR checks on `434fb5f0311d`.
+Four MCP tools list readers' replies, check a count against the city's own page, and record it or hold it for the owner.
+A confirmed count goes to bronze and reaches the map at the next dbt build.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+- **Secrets:** clean.
+- **Fabricated data:** clean. A count is recorded only when the city's own page shows it, or the owner decides.
+- **Personal data:** the queue shows the stored text, with email addresses and phone numbers already removed.
+- **Destructive or bulky changes:** none. A rejected reply is marked, not deleted.
 
 ## Findings
+### 🔴 Blocking (both fixed in the branch)
+1. One call could claim the owner had approved a number and skip the page check. Recording and the owner's decision are now
+   separate tools, and the second works only on a reply already held for the owner.
+2. A page on a shared host, such as Facebook, counted as the city's own site. It no longer does.
 
-### 🔴 Blocking (Critical)
+### 🟡 Should fix (all fixed in the branch)
+3. A page that shows the cap would "confirm" a count equal to the cap: that now goes to the owner.
+4. Page reads are cut off at a size limit while streaming, not after.
+5. A count that differs from one already held, or an unknown cap, goes to the owner.
+6. A run that stopped halfway can be finished without recording the count twice.
 
-None.
+### 🔵 Nits (left)
+- The owner's decision is a separate call, but the server can't prove a person made it. The tool text says to ask first.
+- The final `record` SQL has run only against fakes. The queue's earlier SQL ran on the local warehouse, rolled back.
 
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
+## Checked on real data (2026-12-16)
+- dbt build of the six models and seeds: 47 steps passed, 0 failed, including the new staging model.
 
 ## Verdict
-
-**approve-with-nits**
+Approve with nits.
