@@ -469,6 +469,10 @@ Each step is its own issue and pull request.
    look for bare surnames, so a surname with no other cue can pass. `GET /api/news?topic=&state=&city=&limit=` runs the
    same rules again with the place's own officials, plus `NameRedactor`. On the 178 candidates of December 4, 2026, 135
    rows (119 distinct headlines) are served. The passage, bill, official and decision parts of this design are not served yet.
+   **Coverage flag (#2674, 2026-12-15).** The response carries `topic_tracked`: true when `news_story` holds any story
+   for the topic in any place, false when none ever has, and null when no topic was asked or the mart isn't published.
+   The home News card shows "Not tracked for this topic yet." with no number when it is false, so a 0 never reads as
+   "no news exists" for a topic whose news isn't tagged yet.
 7. Later: Media Cloud; lawsuits confirmed in CourtListener; company facts confirmed in SEC EDGAR full-text search
    (its User-Agent needs a contact email, read from `OPEN_NAVIGATOR_CONTACT_EMAIL` in the environment and never
    committed or logged).

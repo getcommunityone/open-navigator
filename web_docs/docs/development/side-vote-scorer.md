@@ -143,6 +143,34 @@ skipped were never read: its skips can't be measured.
 Re-aiming its prompt at "does the public take a side or do officials vote on the topic?" is
 [#3212](https://github.com/getcommunityone/open-navigator/issues/3212), and needs the owner's yes.
 
+### Screen v2: built, not yet run (2026-12-15, #3212)
+
+`topic_screen.PROMPT_VERSION` is now `topic-screen-v2`. For each Tier 1 topic it asks two things instead of "is it
+substantive":
+
+- `public_side`: a member of the public asks for or against something on the topic. Officials, staff and an applicant
+  presenting its own item are not the public, and a concern with no ask, or staff reporting what residents said, is not
+  a side.
+- `vote`: the elected officials take a yes/no vote on it. A vote only to table, continue or refer counts.
+
+Each yes still needs a caption quote that code finds, and a topic can have one `public_side` row and one `vote` row. A
+yes of any other kind, or with a quote that isn't found, is kept as `unverified`, and the meeting is still read. Rows are
+saved as `topic-screen-v2-<model>-row.json`, so a v1 row is never reused for v2. The scorer reads one version at a time
+(`--screen-version`, default `topic-screen-v1`). For v2 rows only it adds `meeting_by_kind`, which scores the
+screen's `public_side` yes against the side label, its `vote` yes against the vote label, and its read decision against
+either. v1 rows also carry a `vote` kind, but it meant something else, so they get none.
+
+**Not run yet.** The first run waits for the owner's yes. It is capped and covers the 271 read meetings, whose labels
+are in `public.meeting_reading_side` and `meeting_reading_vote`. v2 stays only if, after the free scorer, it skips more
+empty reads than its own cost ($0.0025 a screen against $0.10 a read) at about 90% recall. The result goes here.
+
+```bash
+# owner's yes first: a capped v2 screen of the read meetings, then score it beside the free scorer
+python -m llm.claude.topic_screen --meetings <json list of the read meetings' video_id, from public.meeting_reading_side> --out data/cache/side_vote_score/screen-v2.json --cap-usd 1.00
+python -m llm.claude.side_vote_score calibrate --out-dir data/cache/side_vote_score \
+  --screen-dir data/cache/gemini_audio --screen-version topic-screen-v2
+```
+
 ## Alabama 2023-2025 forecast
 
 983 unread meetings linked to the seven Tier 1 topics (`gold.topic_transcript_link` minus `public.meeting_reading`).

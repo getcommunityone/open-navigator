@@ -570,6 +570,7 @@ wording does not validate readings made under old wording.
 | P3 | Adopt or tighten rules on public camping or encampments | Wording: "supports stricter public-camping rules". Repealing or suspending a rule is its own item, read as "repeal the camping rule" (1.1). |
 | P4 | Clear or close a specific encampment (an operational sweep or cleanup, often funded or directed without a new ordinance). The prompt says: **an operational sweep is not evidence of support for a camping ordinance, and the reverse** | "Close the camp at the school entrance after offering placements, but oppose a citywide ban" is for P4 and against P3. |
 | P5 | Approve the proposed location for a shelter, service site or housing project | "Fund it, but use the vacant clinic" is for P2 and against P5. This proposition is never rolled into P2. |
+| P6 | Fund or run a program that sends people experiencing homelessness **out of the jurisdiction** (bus tickets, relocation or reunification travel), or limit shelter or services to local residents. Short label: "homeless relocation program" (#2102, added 2026-12-15) | Wording: "supports sending homeless people elsewhere". Clearing a camp without moving people out of town is P4, not P6. A residency rule for shelter beds is for P6. "Help them get home" with no program or rule named is `no_stance`. Funding beds for anyone who shows up is P2, and says nothing about P6. |
 
 - **Outcomes:** each proposition has its own question, so "funded a shelter and adopted a camping rule" is recorded
   as both.
@@ -577,6 +578,14 @@ wording does not validate readings made under old wording.
   point-in-time counts with no proposal (these are `no_stance`); warming centers announced only as a weather
   response; "homeless" pets; and "encampment" in scouting, history or military senses.
 - **Privacy:** personal narratives of being homeless are never used to infer anything about the speaker.
+- **P6 (#2102, 2026-12-15).** Added after P5, so P1 to P5 keep their slugs and `question_version`s and their readings stay
+  current. Its 110 written passages (`homelessness-and-shelters.yaml`, the same case mix as P4) pass the fixture checks.
+  Homeless encampments still reuses only P3, P4 and P5. On the maps, "for" P6 is drawn red (it moves people experiencing
+  homelessness away), marked as proposed until the owner confirms it. Not done yet, because each step is paid and waits for
+  the owner's yes: the Jev validation (`validate_propositions --topic homelessness-and-shelters`, about $0.10 for the whole
+  topic by the free dry run), and the screen of past homelessness meetings (priced first with
+  `screen_propositions --dry-run`, which needs the warehouse). P6 is not in the Gemini + Claude Pass 2 questions
+  (`pass2_question.csv`).
 
 ## A2. Traffic safety (14,380 meetings)
 
@@ -684,7 +693,7 @@ color.
 
 | Theme | Reuses |
 |---|---|
-| Homelessness issues | A1 (all five propositions, shown separately) |
+| Homelessness issues | A1 (all six propositions, shown separately) |
 | Gun violence | Guns, only where a gun measure is the item. "Fund violence interruption" goes to Violent crime P2, not Guns. |
 | Drugs | B1 Drugs and overdoses. Cannabis licensing goes to the Cannabis theme. |
 | Fire department; Emergency Medical Services | B2 Fire and EMS. Code actions stay descriptive. |

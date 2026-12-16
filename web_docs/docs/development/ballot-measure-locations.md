@@ -1,0 +1,49 @@
+---
+title: Ballot measure locations
+description: How we find where each state and county posts its ballot measures, and the known-answer test (past measures) a location must pass before we watch it.
+---
+
+# Ballot measure locations
+
+Issue: [#2110](https://github.com/getcommunityone/open-navigator/issues/2110). Upcoming ballot measures (#2105, #2109)
+need to know where each state and county posts them. A finder that guesses these locations can't be trusted unless it
+is tested, so past measures are the test.
+
+## The known-answer test
+
+Each past measure is a test case: its title, its election year and, where known, its label ("Amendment 1",
+"Question 3", "Proposition 118", "Measure A"). Statewide cases come from NCSL (`bronze.bronze_ballot_measures_powerbi`:
+105 decided measures in 27 states in 2024, 100 in 24 states in 2022). Local cases come from the measures extracted from
+meeting transcripts (#2109).
+
+A candidate page **passes** a case when the election year is on the page or in its URL, and either:
+
+- the measure's label appears with its type word ("Amendment No. 1" matches "Amendment 1"; "Question 1" doesn't match
+  "Amendment 1"), or
+- at least 80% of the title's significant words (not stop words; at least 3 of them) appear within one 60-word
+  stretch of the page.
+
+The matched passage and URL are kept as evidence.
+
+**Scores:** recall is the share of a jurisdiction's cases matched on the chosen page. Precision is the share of
+candidate pages that list any measure.
+
+**The bar, fixed before any result is seen:** statewide, at least **90%** of the 2022 and 2024 measures must be found
+on the chosen page. Below the bar, or with no cases, the location is "not found", never guessed.
+
+## Built so far
+
+- `packages/ingestion/src/ingestion/ballot_locations/matching.py`: `match_case`, `score`, `passes_bar`. Pure
+  functions, no network.
+- Tests: `packages/ingestion/tests/test_ballot_location_matching_2110.py`.
+
+## Not built yet
+
+- `python -m ingestion.ballot_locations.find`: ranked candidate pages from official domains only, identified as
+  `open-navigator`, honouring robots.txt and the scraping rules. This is a crawl, so it runs on the owner's machine.
+- `python -m ingestion.ballot_locations.validate`: runs the cases through `score` and writes
+  `data/cache/ballot_locations/validation/<scope>.json`.
+- Bronze `bronze_ballot_location_candidate` and `bronze_ballot_location_validation`. dbt `ballot_measure_location`
+  (PK, FK to the jurisdiction, recall, cases, validated_at).
+- Scheduled checks of passing locations for new measures, feeding "On the ballot".
+- Results, per state, once the harness runs.

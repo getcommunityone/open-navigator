@@ -902,7 +902,8 @@ export default function HomeV9() {
   }>({
     queryKey: ['home-v9-org-facets', debouncedQuery, national, stateCode, city],
     queryFn: async () => {
-      const params: Record<string, string> = { types: 'organizations', facets: 'org_type', limit: '1' }
+      // #1225: counts only, so no row search (or snippet) runs for a badge.
+      const params: Record<string, string> = { types: 'organizations', facets: 'org_type', limit: '1', counts_only: 'true' }
       if (debouncedQuery.length >= 2) params.q = debouncedQuery
       if (!national && stateCode) params.state = stateCode
       if (!national && city) params.city = city
@@ -922,6 +923,9 @@ export default function HomeV9() {
       const params: Record<string, string> = {
         types: NON_ORG_SEARCH_CATEGORY_TYPES.join(','),
         limit: '1',
+        // #1225: counts only. The row legs (meetings, documents) were the ~20 s part on a common word; a type with no
+        // count query comes back absent, so its row shows no badge rather than a total from a capped row fetch.
+        counts_only: 'true',
       }
       if (debouncedQuery.length >= 2) params.q = debouncedQuery
       if (!national && stateCode) params.state = stateCode

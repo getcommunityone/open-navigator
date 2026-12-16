@@ -375,6 +375,17 @@ def extract_structured_contacts_from_html(
         if len(rows) >= max_rows:
             break
 
+    for lineup in extract_photo_lineup_roster_contacts_from_html(
+        html, page_url, max_rows=max(0, max_rows - len(rows))
+    ):
+        k = _structured_contact_row_key(lineup)
+        if k in existing_keys:
+            continue
+        existing_keys.add(k)
+        rows.append(lineup)
+        if len(rows) >= max_rows:
+            break
+
     for hgr in extract_hostinger_grid_textbox_officials_from_html(
         html, page_url, max_rows=max(0, max_rows - len(rows))
     ):
@@ -437,6 +448,22 @@ def extract_structured_contacts_from_html(
             continue
         existing_keys.add(k)
         rows.append(fbr)
+        if len(rows) >= max_rows:
+            break
+
+    for flip in extract_elementor_flip_box_contacts_from_html(
+        html, page_url, max_rows=max(0, max_rows - len(rows))
+    ):
+        em = str(flip.get("email") or "").lower()
+        if em and em in emails_seen:
+            continue
+        if em:
+            emails_seen.add(em)
+        k = _structured_contact_row_key(flip)
+        if k in existing_keys:
+            continue
+        existing_keys.add(k)
+        rows.append(flip)
         if len(rows) >= max_rows:
             break
 
@@ -1120,9 +1147,11 @@ def normalize_structured_contact_row(row: Dict[str, Any]) -> Dict[str, Any]:
 
     if honor:
         row["title_or_role"] = honor
-    elif raw_title and not is_generic_district_label(raw_title) and not _OFFICE_HONORIFIC_LINE_RE.match(
-        raw_title
-    ):
+    elif raw_title and is_generic_district_label(raw_title):
+        # An image-box roster's only role is the district ("District 1"). Keep it.
+        # Caboose cards that also have an honorific take the branch above.
+        row["title_or_role"] = raw_title
+    elif raw_title and not _OFFICE_HONORIFIC_LINE_RE.match(raw_title):
         row["title_or_role"] = raw_title
     else:
         row["title_or_role"] = None
@@ -1170,7 +1199,13 @@ def infer_profile_url_from_source_page(row: Dict[str, Any]) -> None:
     sp = (row.get("source_page_url") or row.get("raw_row", {}).get("page_url") or "").strip()
     if not sp:
         return
-    if re.search(r"/district-\d|/citycouncil/district|/commissioner|/official/", sp, re.I):
+    # A person's page, not the roster index. ``/commissioners/`` matches
+    # ``/commissioner`` and would glue every official on that roster into one profile (#3376).
+    if re.search(
+        r"/district-\d|/citycouncil/district|/(?:commissioner|official)s?/[^/?#]+",
+        sp,
+        re.I,
+    ):
         row["profile_url"] = _strip_fragment_for_url(sp)
 
 
@@ -2563,6 +2598,15 @@ def _parse_infomedia_official_paragraph(p: Any, page_url: str) -> Optional[Dict[
     if not isinstance(p, Tag):
         return None
 
+    # A caption that lists "District N: Name" on every line is a roster, not one bio.
+    district_lines = 0
+    for strong in p.find_all("strong"):
+        strong_text = re.sub(r"\s+", " ", strong.get_text(" ", strip=True) or "")
+        if re.match(r"(?i)^district\s+\d+\s*:", strong_text):
+            district_lines += 1
+    if district_lines >= 2:
+        return None
+
     person_name = ""
     title_or_role = ""
     for strong in p.find_all("strong"):
@@ -3709,6 +3753,134 @@ _ELEMENTOR_IMAGE_BOX_HONORIFIC_RE = re.compile(
 def _strip_image_box_honorific(name: str) -> str:
     """``Commissioner Kylon Fort`` → ``Kylon Fort``; honorific belongs in title, not name."""
     return _ELEMENTOR_IMAGE_BOX_HONORIFIC_RE.sub("", (name or "").strip(), count=1).strip()
+
+
+_PHOTO_LINEUP_RE = re.compile(
+    r"(?i)^L\s*[\u2013\u2014\-]\s*R\s+(?:Standing|Seated)\s*[\u2013\u2014\-:]+\s*(.+)$"
+)
+_PHOTO_LINEUP_ROLE_RE = re.compile(
+    r"(?i)^(county\s+manager|commissioner|vice\s+chair(?:man|woman|person)?|"
+    r"chair(?:man|woman|person)?)\s+(.+)$"
+)
+
+
+def extract_photo_lineup_roster_contacts_from_html(
+    html: str,
+    page_url: str,
+    *,
+    max_rows: int = 40,
+) -> List[Dict[str, Any]]:
+    """People named in a photo caption: ``L – R Standing — Role Name; Commissioner Name, District N``.
+
+    Appling County's commissioners page is two of these paragraphs and no cards (#3376).
+    """
+    out: List[Dict[str, Any]] = []
+    if not html or max_rows <= 0:
+        return out
+    soup = _parse_html(html)
+    seen: Set[str] = set()
+    for paragraph in soup.find_all("p"):
+        if len(out) >= max_rows:
+            break
+        text = re.sub(r"\s+", " ", paragraph.get_text(" ", strip=True) or "").strip()
+        match = _PHOTO_LINEUP_RE.match(text)
+        if not match:
+            continue
+        for segment in match.group(1).split(";"):
+            if len(out) >= max_rows:
+                break
+            role_match = _PHOTO_LINEUP_ROLE_RE.match(segment.strip(" ."))
+            if not role_match:
+                continue
+            role = role_match.group(1).strip()
+            rest = role_match.group(2).strip()
+            district = ""
+            if "," in rest:
+                name_part, tail = rest.split(",", 1)
+                tail = tail.strip()
+                if re.match(r"(?i)^district\s+\d+\s*$", tail):
+                    rest = name_part.strip()
+                    district = tail
+            name = re.sub(r"\s+", " ", rest).strip(" .")
+            if not name or not _looks_like_person_name_line(name):
+                continue
+            key = name.lower()
+            if key in seen:
+                continue
+            seen.add(key)
+            title = role.title()
+            if district:
+                title = f"{title}, {district}"
+            out.append(
+                {
+                    "person_name": name[:512],
+                    "title_or_role": title[:512],
+                    "department": district or None,
+                    "email": None,
+                    "phone": None,
+                    "mailing_address": None,
+                    "profile_url": None,
+                    "extraction_method": "photo_lineup_roster",
+                    "raw_row": {"page_url": page_url},
+                }
+            )
+    return out
+
+
+def extract_elementor_flip_box_contacts_from_html(
+    html: str,
+    page_url: str,
+    *,
+    max_rows: int = 40,
+) -> List[Dict[str, Any]]:
+    """Elementor flip-box roster: the front face is the name and role, the back face is the mailto.
+
+    Bulloch County's button text is ``Email David``, which the generic mailto pass skips (#3376).
+    """
+    out: List[Dict[str, Any]] = []
+    if not html or max_rows <= 0:
+        return out
+    soup = _parse_html(html)
+    seen: Set[str] = set()
+    for box in soup.select("div.elementor-flip-box"):
+        if len(out) >= max_rows:
+            break
+        front = box.select_one(".elementor-flip-box__front") or box
+        title_el = front.select_one(".elementor-flip-box__layer__title")
+        desc_el = front.select_one(".elementor-flip-box__layer__description")
+        name = re.sub(
+            r"\s+", " ", (title_el.get_text(" ", strip=True) if title_el else "")
+        ).strip()
+        role = re.sub(
+            r"\s+", " ", (desc_el.get_text(" ", strip=True) if desc_el else "")
+        ).strip()
+        if not name or not _looks_like_person_name_line(name):
+            continue
+        if len(role) > 80:
+            role = ""
+        email = None
+        for anchor in box.select('a[href^="mailto:"]'):
+            email = _mailto_from_anchor(anchor)
+            if email:
+                break
+        key = (email or name).lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(
+            {
+                "person_name": name[:512],
+                "title_or_role": role[:512] or None,
+                "department": None,
+                "email": email,
+                "phone": None,
+                "mailing_address": None,
+                "profile_url": None,
+                "extraction_method": "elementor_flip_box",
+                "raw_row": {"page_url": page_url},
+            }
+        )
+    return out
 
 
 def extract_elementor_image_box_directory_contacts_from_html(

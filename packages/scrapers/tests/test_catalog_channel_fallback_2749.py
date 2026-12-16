@@ -96,3 +96,22 @@ def test_excluded_channels_are_computed_once_per_loader(monkeypatch):
     for jid in ("a_01", "b_02", "c_03"):
         loader._stored_channel_rows(["AL"], jid)
     assert scans == [1] and seen == [["UC_junk"]] * 3
+
+
+def test_named_places_join_the_reduced_video_rows_not_the_video_table(monkeypatch):
+    """#3825: joined to the whole video table, an all-states list never finished. The table is read once, first."""
+    monkeypatch.setattr(catalog_channels, "relation_exists", lambda cur, name: True)
+
+    class _Cur:
+        def execute(self, query, params=None):
+            self.query, self.params = query, params
+
+        def fetchall(self):
+            return []
+
+    cur = _Cur()
+    catalog_channels.stored_channel_rows(
+        cur, ["AL"], jurisdiction_ids=["tuscaloosa_0177256", "northport_0155200"], excluded=["UC_junk"])
+    assert cur.query.count(catalog_channels.STORED) == 1
+    assert "stored AS MATERIALIZED (" in cur.query and "SELECT DISTINCT" in cur.query
+    assert cur.query.count("%s") == len(cur.params)

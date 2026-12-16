@@ -25,6 +25,7 @@ import { useInsightHeatConcern } from '../chart/useInsightHeatConcern'
 import HomeStoryTitle, { type TopicControl, HomeStorySubhead } from './HomeStoryTitle'
 import { storyStartHref } from '../../utils/storyNav'
 import { track } from '../../lib/analytics'
+import { storyHref } from '../../utils/storyPath'
 
 /** A state's map passages, newest first, at most this many. */
 const QUOTES_PER_STATE = 12
@@ -184,7 +185,7 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
             topicId={def.topicId}
             mapState={mapState ?? null}
             onMapState={(code) => (code ? mapDrill.open(code) : mapToCountry())}
-            bar={mapState ? <MapDrillBar stateCode={mapState} onCountry={mapToCountry} storyHref={mapOnly ? `/stories/${encodeURIComponent(def.slug)}?state=${encodeURIComponent(mapState)}&screen=overview` : null} /> : null}
+            bar={mapState ? <MapDrillBar stateCode={mapState} onCountry={mapToCountry} storyHref={mapOnly ? storyHref(def.slug, mapState, 'screen=overview') : null} /> : null}
             {...buildTopicMapProps({
               slug: def.slug,
               subject: topicNoun.toLowerCase(),
@@ -195,7 +196,7 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
               quotes,
               cardSlot,
               kpiSlot,
-              href: (code) => `/stories/${encodeURIComponent(def.slug)}?state=${encodeURIComponent(code)}&screen=overview`,
+              href: (code) => storyHref(def.slug, code, 'screen=overview'),
               strongVerbNote: strongVerbNote(def.slug),
               reads,
               positions,

@@ -34,7 +34,7 @@ def test_blank_or_unknown_is_omitted(raw):
 
 def test_subquery_reads_the_video_id_join_and_aliases_meeting_type():
     sql = mt.meeting_type_subquery("ii")
-    assert "event_youtube_with_jurisdiction" in sql and "y.video_id = m.video_id" in sql
+    assert "event_meeting_type" in sql and "y.video_id = m.video_id" in sql
     assert "ii.event_decision_id" in sql and sql.rstrip().endswith("AS meeting_type")
 
 
@@ -57,7 +57,7 @@ class _Conn:
 
     async def fetchval(self, sql, *args):
         self.calls += 1
-        assert "to_regclass" in sql and args == ("event_youtube_with_jurisdiction",)
+        assert "to_regclass" in sql and args == ("event_meeting_type",)
         if self.fail:
             raise RuntimeError("connection lost")
         return self.found
@@ -83,7 +83,7 @@ def test_unpublished_relation_selects_null_and_never_names_it():
 
 def test_by_video_sql_reads_the_relation_when_published():
     sql = mt.meeting_type_by_video_sql("event_meeting.video_id")
-    assert "FROM event_youtube_with_jurisdiction y" in sql
+    assert "FROM event_meeting_type y" in sql
     assert "y.video_id = event_meeting.video_id" in sql and sql.endswith("AS meeting_type")
 
 

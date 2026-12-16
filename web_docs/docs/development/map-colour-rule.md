@@ -45,6 +45,7 @@ learns the proposition from the `proposition` slug the positions and places APIs
 | `homelessness-and-shelters.p3-camping-rules` | red (restrict) | camping rules limit where people can stay, even when worded as "adopt" or "tighten" | set |
 | `homelessness-and-shelters.p4-clear-encampment` | red (restrict) | clearing an encampment removes people from a site, even when worded as an action to take | set |
 | `homelessness-and-shelters.p5-site` | green (support) | approving a shelter, service or housing site adds help for people experiencing homelessness | set |
+| `homelessness-and-shelters.p6-relocate-out` | red (restrict) | sending people out of town or limiting help to local residents removes people experiencing homelessness (#2102) | proposed, owner to confirm |
 | `homeless-encampments.p1-camping-rules` | red (restrict) | camping rules limit where people can stay, even when worded as "adopt" or "tighten" | set |
 | `homeless-encampments.p2-clear-encampment` | red (restrict) | clearing an encampment removes people from a site, even when worded as an action to take | set |
 | `homeless-encampments.p3-site` | green (support) | approving a shelter, service or housing site adds help for people experiencing homelessness | set |

@@ -386,6 +386,7 @@ def test_missing_relation_returns_empty_items_with_scope(make_client) -> None:
             "jurisdiction_type": None,
         },
         "totals": {"construction": 0, "operations": 0},
+        "total": None,  # #1292: unknown (no table), not 0
         "items": [],
         "employment": [],
         "sources": [],
