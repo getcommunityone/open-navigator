@@ -973,6 +973,18 @@ a.stance-dot {
 .stance-broaden .folio-btn {
   margin-top: 0;
 }
+/* #1694: one notice when two or more parts of a story failed to load, with one "Try again". */
+.stance-failure-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 16px;
+  font-size: 0.95rem;
+}
+.stance-failure-notice .folio-btn {
+  margin-top: 0;
+}
 .stance-broaden:empty {
   display: none;
 }

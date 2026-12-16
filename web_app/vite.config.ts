@@ -102,6 +102,11 @@ export default defineConfig({
           });
         },
       },
+      // #3242: the public obituary RSS feed is served by the API outside /api.
+      '/obituaries/feed.xml': {
+        target: process.env.VITE_API_PROXY ?? 'http://localhost:8001',
+        changeOrigin: true,
+      },
     },
   },
   build: {

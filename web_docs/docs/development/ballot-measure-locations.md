@@ -36,11 +36,26 @@ on the chosen page. Below the bar, or with no cases, the location is "not found"
 - `packages/ingestion/src/ingestion/ballot_locations/matching.py`: `match_case`, `score`, `passes_bar`. Pure
   functions, no network.
 - Tests: `packages/ingestion/tests/test_ballot_location_matching_2110.py`.
+- `packages/ingestion/src/ingestion/ballot_locations/find.py` (2026-12-16): `python -m ingestion.ballot_locations.find
+  --scope state:AL --seed <official URL>` (or `county:AL:<name>`). A best-first crawl from the seeds: it follows only
+  links on the seed hosts and their subdomains whose anchor text or path reads like a ballot-measure page ("ballot
+  measures", "constitutional amendments", "sample ballot", "propositions", "elections"; weights in `KEYWORDS`), scores
+  each page by those words and the measure labels on it ("Amendment 1"), and writes the top 10 to
+  `data/cache/ballot_locations/candidates/<scope>.json` (`scope`, `url`, `rank`, `score`, `page_score`, `link_score`,
+  `depth`, `found_at`). Budget: 25 pages, depth 3. PDFs, logins and files are not followed yet.
+  - **Scraping rules:** `PoliteFetcher` names `open-navigator`, makes one request at a time per host at least 2
+    seconds apart (or the host's Crawl-delay, if longer). A government host (`.gov`, `.mil`, a state or local `.us`
+    such as `state.nj.us`) isn't stopped by robots.txt Disallow; on any other host a disallowed path is skipped. The
+    robots.txt request is paced like any other. A 403 or 429, on a page or on robots.txt, stops every request to that
+    site for the run. Redirects are followed by hand, and a hop that leaves the official hosts is never requested.
+  - The crawl runs on the owner's machine; the tests drive it with a fake fetcher
+    (`packages/ingestion/tests/test_ballot_location_find_2110.py`).
 
 ## Not built yet
 
-- `python -m ingestion.ballot_locations.find`: ranked candidate pages from official domains only, identified as
-  `open-navigator`, honouring robots.txt and the scraping rules. This is a crawl, so it runs on the owner's machine.
+- The seed list: each state's Secretary of State (or elections) site and each county's `website_url` from
+  `jurisdictions`, and a first run of the finder for the 27 states with 2024 answers (owner's machine).
+- PDF lists of measures (many counties post them as PDF).
 - `python -m ingestion.ballot_locations.validate`: runs the cases through `score` and writes
   `data/cache/ballot_locations/validation/<scope>.json`.
 - Bronze `bronze_ballot_location_candidate` and `bronze_ballot_location_validation`. dbt `ballot_measure_location`

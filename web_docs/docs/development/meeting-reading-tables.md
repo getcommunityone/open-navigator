@@ -307,8 +307,16 @@ made or stored in any table or cache file. Residents are matched only within one
 record shows. Officials are linked across meetings by the roster match (`speaker_roster_confirmed`), never by voice
 (AGENTS.md "Privacy and data ethics").
 
+**Earlier speakers in each slice's prompt.** From the second slice on, `transcribe` adds the speakers already heard
+to the slice's Pass 1 prompt, as text: one row per slice label with its role, the name heard (`-` if none) and the first
+12 words of its last turn (`speaker_stitch.earlier_speakers`), for at most the 30 who spoke most recently. Gemini keeps
+its own `S1`, `S2` labels for the clip, but gives a listed person's role and name when it is clearly the same person, so
+the stitch above can join the labels. It treats an unsure voice as new. The batch (`llm.gemini.audio_batch`) sends every
+slice at once, so its prompts carry no list. The prompt's version is `transcribe-v2` (`TRANSCRIBE_PROMPT_VERSION`), and
+each run's result JSON records it as `transcribe_prompt_version`. A slice whose reply is already saved is reused as it
+was read.
+
 **Still to come on #3396:**
-- feed the earlier slices' speaker list into each slice's Pass 1 prompt;
 - load `speaker_meeting_label` into `meeting_reading_turn` and `meeting_reading_side` (a dbt change), and count
   meeting-wide speakers;
 - check j4_vXWmIF2o;
@@ -442,6 +450,22 @@ python -m llm.gemini.audio_extract batch --meetings m.json --out progress.json -
     read by both sources. That measurement needs the batch cache and the warehouse and isn't done yet. Until it is, the
     floor is set low on purpose, so it catches only clearly broken text and never sends a full transcript to Gemini.
     When the both-source figures are measured, record them here and set the floor to 85% of the expected rate.
+- **Text that stops partway falls back too (#3413, second part, 16 Dec 2026).** Dense text can still miss items if
+  OpenPublica's captions stop partway through the meeting or start late. So the batch also compares the segments'
+  span (first start to last end, `llm.openpublica.turns.coverage`) with the meeting's listed length (`minutes` in the
+  batch's meeting list):
+  - Under the floor (`MIN_COVERAGE`), the meeting is handled like thin text, with `fallback_reason:
+    openpublica_text_short`, plus `coverage` and `min_coverage`. The status stays `skipped_openpublica_text_thin`
+    without `--allow-gemini`.
+  - A meeting with no listed length isn't checked. That includes an OpenPublica entry whose 60 minutes is only a
+    stand-in for slicing because OpenPublica gave no duration (`minutes_known: false`). Only the span's length counts,
+    not where it sits in the recording.
+  - The words-a-minute check runs first, and its reason wins when both fail.
+  - `--min-openpublica-coverage` sets the floor for one run (0 turns the check off), on both `audio_extract batch`
+    and `llm.openpublica.turns`.
+  - **The floor is provisional: 75% of the listed length.** It is set low so that a recording with a few silent
+    minutes at either end is never caught. Measure the span against the listed length on the meetings read by both
+    sources, then set the floor from those figures.
 
 ## How Pass 1 checks for dropouts (#3257)
 

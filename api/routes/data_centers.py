@@ -1056,6 +1056,12 @@ class DataCenterMeetingMentionCounts(BaseModel):
 class DataCenterMeetingMentionsResponse(BaseModel):
     scope: JobClaimScope
     counts: DataCenterMeetingMentionCounts = Field(default_factory=DataCenterMeetingMentionCounts)
+    total: int | None = Field(
+        None,
+        description="#1292: rows the list holds for these filters (every page, before limit and offset): "
+        "counts.meetings with group=meeting, else counts.passages. Null when the table isn't here or with "
+        "quotes_per_state.",
+    )
     items: list[DataCenterMeetingMention]
 
 
@@ -1118,31 +1124,61 @@ def _mention_where(
     return " AND ".join(where) or "TRUE", params
 
 
+MentionGroup = Literal["passage", "meeting"]
+
+
 def build_mention_queries(
-    scope: JobClaimScope, site_id: str | None, strength: str | None, limit: int, exclude_no_item: bool = False
+    scope: JobClaimScope,
+    site_id: str | None,
+    strength: str | None,
+    limit: int,
+    exclude_no_item: bool = False,
+    *,
+    group: MentionGroup = "passage",
+    offset: int = 0,
 ) -> tuple[str, list[Any], str, list[Any]]:
-    """(items SQL, params, counts SQL, params). Newest meeting first, then by moment in the meeting."""
+    """(items SQL, params, counts SQL, params). Newest meeting first, then by moment in the meeting.
+
+    ``group="meeting"`` (#1292) gives one row per meeting, its first passage, so a drill-down list of the "meetings"
+    tile has as many rows as ``counts.meetings``. ``offset`` pages either list; it is bound only when non-zero."""
     where_sql, params = _mention_where(scope.state_code, scope.city, site_id, strength, exclude_no_item)
     counts_params = list(params)
     params.append(limit)
-    items_sql = (
-        "SELECT m.data_center_meeting_mention_id, m.video_id, m.video_url, m.meeting_title, "
+    page = f"LIMIT ${len(params)}"
+    if offset:
+        params.append(offset)
+        page += f" OFFSET ${len(params)}"
+    columns = (
+        "m.data_center_meeting_mention_id, m.video_id, m.video_url, m.meeting_title, "
         "m.meeting_date, m.jurisdiction_id, m.jurisdiction_name, m.state_code, m.state, "
         "m.passage_index, m.start_seconds::float8 AS start_seconds, m.evidence, "
         "coalesce(m.match_terms, ARRAY[]::text[]) AS match_terms, m.match_strength, "
-        "m.data_center_site_id, s.site_name, m.site_match_basis "
+        "m.data_center_site_id, s.site_name, m.site_match_basis"
+    )
+    source = (
         "FROM data_center_meeting_mention m "
         "LEFT JOIN data_center_site s ON s.data_center_site_id = m.data_center_site_id "
         f"WHERE {where_sql} "
-        "ORDER BY m.meeting_date DESC NULLS LAST, m.video_id, m.passage_index "
-        f"LIMIT ${len(params)}"
     )
+    if group == "meeting":
+        items_sql = (
+            f"SELECT * FROM (SELECT DISTINCT ON (m.video_id) {columns} {source}"
+            "ORDER BY m.video_id, m.passage_index) f "
+            f"ORDER BY f.meeting_date DESC NULLS LAST, f.video_id {page}"
+        )
+    else:
+        items_sql = f"SELECT {columns} {source}ORDER BY m.meeting_date DESC NULLS LAST, m.video_id, m.passage_index {page}"
     counts_sql = (
         "SELECT count(*)::int AS passages, count(DISTINCT m.video_id)::int AS meetings, "
         "count(*) FILTER (WHERE m.match_strength = 'site_specific')::int AS site_specific "
         f"FROM data_center_meeting_mention m WHERE {where_sql}"
     )
     return items_sql, params, counts_sql, counts_params
+
+
+def mention_total(counts: DataCenterMeetingMentionCounts, group: MentionGroup) -> int:
+    """#1292: rows the list holds for these filters: meetings when grouped by meeting, else passages."""
+    return counts.meetings if group == "meeting" else counts.passages
 
 
 def build_mention_state_quotes_query(
@@ -1564,6 +1600,12 @@ async def list_data_center_meeting_mentions(
         "one per meeting, real public meetings only, meetings where the public mostly opposed first, newest first. "
         "Counts are unchanged.",
     ),
+    group: MentionGroup = Query(
+        "passage",
+        description="#1292: `meeting` lists one row per meeting (its first passage), so the list adds up to "
+        "counts.meetings; `passage` (default) lists every passage.",
+    ),
+    offset: int = Query(0, ge=0, description="#1292: rows to skip, so a drill-down list can page up to `total`."),
 ) -> DataCenterMeetingMentionsResponse:
     """
     Meeting passages where a data center was discussed, newest meeting first, each with a
@@ -1588,6 +1630,8 @@ async def list_data_center_meeting_mentions(
         span.set_attribute("meeting_mentions.site_id", site_clean or "")
         span.set_attribute("meeting_mentions.limit", limit)
         span.set_attribute("meeting_mentions.quotes_per_state", quotes_per_state or 0)
+        span.set_attribute("meeting_mentions.group", group)
+        span.set_attribute("meeting_mentions.offset", offset)
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
@@ -1596,7 +1640,7 @@ async def list_data_center_meeting_mentions(
                 exclude = "excluded_no_item" in await _lean_columns(conn)
                 span.set_attribute("meeting_mentions.excludes_no_item", exclude)
                 items_sql, params, counts_sql, counts_params = build_mention_queries(
-                    applied, site_clean, strength, limit, exclude
+                    applied, site_clean, strength, limit, exclude, group=group, offset=offset
                 )
                 by_state_sql, by_state_params = build_mention_by_state_query(site_clean, strength, exclude)
                 with tracer.start_as_current_span("data-centers.meeting-mentions.query"):
@@ -1702,7 +1746,10 @@ async def list_data_center_meeting_mentions(
         span.set_attribute("meeting_mentions.count", len(items))
         span.set_attribute("meeting_mentions.with_summary", sum(1 for i in items if i.meeting_summary))
         span.set_attribute("meeting_mentions.with_speaker", sum(1 for i in items if i.speaker_display_name))
-        return await redact_response(DataCenterMeetingMentionsResponse(scope=applied, counts=counts, items=items), TEXT_FIELDS)
+        total = None if quotes_per_state else mention_total(counts, group)
+        return await redact_response(
+            DataCenterMeetingMentionsResponse(scope=applied, counts=counts, total=total, items=items), TEXT_FIELDS
+        )
 
 
 # --- company-hosted community meetings and project timelines (#532) ------------------------

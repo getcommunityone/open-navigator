@@ -16,8 +16,13 @@ matches the place: city, then county, then state.
 
 - **Source:** U.S. Census Bureau, Annual Survey of State & Local Government Finances and Census of Governments, via the
   Tax Policy Center. The response carries it as `source`.
-- **Year:** one fiscal year per government, the latest loaded, sent as a string (`fiscal_year`, CLAUDE.md "Calendar
+- **Year:** the latest fiscal year loaded for the government, sent as a string (`fiscal_year`, CLAUDE.md "Calendar
   Years"). When #3470 was opened, Tuscaloosa was fiscal year 2023 (direct expenditure $240.2M).
+- **Asking for a year (2026-12-16):** the optional `year` parameter (4 digits, for example `year=2024`) serves that
+  fiscal year. Every step of the city, county, state cascade looks only at that year. With no row for it anywhere the
+  answer is a 404 that names the year, never another year's figures. A `year` that isn't 4 digits is a 400. The `note`
+  then reads "Fiscal year 2024, as asked." instead of "Latest available data". `/api/local-finance/combined` doesn't
+  take `year` yet. Tests: `tests/test_api_local_finance_year_3470.py`.
 - **Spending areas:** `categories`, from `public.jurisdiction_finance_category`. These are our own broad groups (for
   example Public Safety, Administration & Government), each with its amount and `share_pct` of direct expenditure.
 - **Missing values:** a missing figure is JSON `null`, never 0. A place with no figures of its own falls back to the
@@ -37,6 +42,47 @@ On the home page, once a place is set, a plain table sits under the Money game c
 
 It reads the same API as the Money game and adds no new figure.
 
+## State income tax for the money modal (#353)
+
+The money modal's bill covers local property tax, sales tax and fees. #353 adds a "State income tax" line from the
+reader's income slider. This needs a sourced bracket table that isn't loaded yet; the route that reads it is built.
+
+**Table contract (cloud worker 2, 2026-12-16):** `public.state_income_tax_bracket`, one row per state, tax year, filing
+status and bracket.
+
+| Column | Type | Notes |
+|---|---|---|
+| `state_code` | text | 2-letter; FK to the state reference |
+| `state` | text | full name |
+| `tax_year` | integer | |
+| `filing_status` | text | `single` or `married_joint` |
+| `bracket_floor` | numeric | taxable income in dollars where the rate starts; the first bracket is 0 |
+| `rate_pct` | numeric | 4.5 = 4.5% |
+| `standard_deduction` | numeric, null | the state's own, repeated on each row of the schedule |
+| `personal_exemption` | numeric, null | the same |
+| `source` | text | for example the Tax Foundation's annual state income-tax table |
+
+PK (`state_code`, `tax_year`, `filing_status`, `bracket_floor`). A state with no tax on wages is one row with
+`bracket_floor` 0 and `rate_pct` 0.
+
+**Route:** `GET /api/local-finance/state-income-tax?state=AL&income=65000[&filing_status=single][&year=2026]`
+(`api/routes/state_income_tax.py`).
+
+- It takes income minus the standard deduction and personal exemption, then applies each bracket to the part of the
+  income inside it. It answers `estimated_tax` and `effective_rate_pct`, with the brackets, `tax_year` (a string), the
+  source and a note.
+- A state with only a 0% bracket answers `estimated_tax: 0` and `no_income_tax: true`, so the modal shows "No state
+  income tax" ($0, labelled).
+- No rows for the state, or the table not loaded, is a 404. The modal hides the line and shows no placeholder.
+- The estimate covers wages only: credits, local income taxes, itemized deductions and phase-outs are left out, and the
+  note says so. The income is used for one calculation and never stored or logged.
+- Tests: `tests/test_api_state_income_tax_353.py`.
+
+Still to do for #353:
+
+- Load the sourced table to bronze and model `state_income_tax_bracket` in dbt (ingestion run and dbt rebuild).
+- Add the "State income tax" line to `MoneyGameModal.tsx` ("estimate" stage), hidden on a 404.
+
 ## Still to do (#3470)
 
 These need an ingestion run and a dbt rebuild on the warehouse:
@@ -46,5 +92,6 @@ These need an ingestion run and a dbt rebuild on the warehouse:
 - Serve the Census's own line items in `public.jurisdiction_finance_category` beside our groups, with
   `category_source` = `census_line` or `grouped`. The line items are police, fire, streets and highways, parks, water,
   sewer and debt outstanding.
-- Add a `year` parameter to `/api/local-finance`. It means nothing until more than one year is kept.
+- ~~Add a `year` parameter to `/api/local-finance`.~~ Done 2026-12-16 (see "Asking for a year" above). It changes
+  nothing a reader sees until the mart keeps more than one year.
 - Add a test that checks Tuscaloosa's 2023 and 2024 totals and the six line items against the Census source values.
