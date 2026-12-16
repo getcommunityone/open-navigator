@@ -1,0 +1,35 @@
+version: 2
+
+# #2198: reviewed government_id -> jurisdiction_id overrides for Open Publica governments whose
+# canonical jurisdictions name differs (consolidated city-counties, 'municipality' suffix, official
+# name 'San Buenaventura (Ventura)').
+
+seeds:
+  - name: openpublica_government_override
+    description: >
+      Reviewed mapping from Open Publica government_id to our canonical jurisdictions.jurisdiction_id
+      for governments that exact/suffix-stripped name matching cannot resolve (consolidated city-counties
+      and alternate official names, #2198).
+    config:
+      column_types:
+        government_id: text
+        jurisdiction_id: text
+        reason: text
+    columns:
+      - name: government_id
+        description: "Primary key: Open Publica government_id."
+        data_tests:
+          - unique
+          - not_null
+      - name: jurisdiction_id
+        description: "Foreign key to jurisdictions.jurisdiction_id."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: reason
+        description: "Why the automatic name match did not resolve this government."
+        data_tests:
+          - not_null

@@ -41,6 +41,8 @@ class SourceRow(BaseModel):
     last_state: Optional[str] = None
     running: bool = False
     blocked_reason: Optional[str] = None
+    # #2183: for openstates_monthly, the month of the OpenStates dump in use (from the database name); null otherwise.
+    dump_month: Optional[str] = None
 
 
 class SourcesResponse(BaseModel):
@@ -149,6 +151,7 @@ def list_sources() -> SourcesResponse:
             last_refresh_at=st.get("finished_at") or st.get("started_at"), last_state=state,
             running=running_now,
             blocked_reason=sr.blocked_reason(s, enabled=enabled, free_gb=free, running_key=running, dsn=dsn),
+            dump_month=sr.openstates_dump_month(os.environ) if s.key == "openstates_monthly" else None,
         ))
     return SourcesResponse(sources=rows, disk_free_gb=None if free is None else round(free, 1), launch_enabled=enabled)
 

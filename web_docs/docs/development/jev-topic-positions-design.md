@@ -466,7 +466,9 @@ The passages are fictional and written for this purpose. The first fixtures cove
 - discussion, questions, a staff summary, a status update or a hearing with no action is `discussed_no_action`;
 - an item on another subject, a passing reminder before a different item, and another sense of the word ("a tight budget for our trip") are `no_item`, which the wrong-topic check accepts.
 
-The other topics' outcome fixtures are still to write; a paid outcome run needs the owner's yes.
+**Pickleball (#1792, 2026-12-16).** `pickleball.yaml` carries the same 53 outcome cases per proposition, written for converting the Hollis Park tennis courts (`p1-build-courts`) and for limits on court hours and lights (`p2-operating-limits`), with the same case rules. `p1-build-courts` is a per-item proposition, so it adds two `alternative_site` passages: a resident asks for another site and the board approves the named one anyway (`adopted`), and a member sends the item back to study another site (`referred_or_studied`). Read against the named site, never against pickleball. Another sense of the topic's words ("the county courts are backed up", "the city limits sign") is `no_item`.
+
+The other 13 topics' outcome fixtures are still to write; a paid outcome run needs the owner's yes.
 
 **Officials fixtures (#2039).** Every one of the 30 propositions of the 10 read topics also carries 54 to 56 `officials` items: 26 directional (`for_only`, `against_only`, `both_heard`) and 26 negatives (`no_stance`, `consent_vote`, `procedural_only`), plus a few `unclear`, so each meets the 25 and 20 bars (siting and per-item propositions add two `alternative_site` items). The passages are fictional meeting transcript text: a chair's procedural line first, then members named by title (Councilmember, Commissioner, Trustee), then the motion, second, roll call and tally. They are written per proposition, so direction follows that proposition's own statement: for `license-plate-readers.p3-remove` a vote to remove the readers is `for_only` and a vote to keep them is `against_only`. Cases and labels:
 

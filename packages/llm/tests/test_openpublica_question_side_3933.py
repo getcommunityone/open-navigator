@@ -50,7 +50,7 @@ class Store:
 
 def args(**kw):
     base = {"topic": "entertainment", "since": date(2026, 1, 1), "limit": 100, "max_usd": 1.0,
-            "model": qs.DEFAULT_MODEL, "dry_run": False}
+            "model": qs.DEFAULT_MODEL, "dry_run": False, "export": None, "answers": None}
     return argparse.Namespace(**{**base, **kw})
 
 
@@ -175,3 +175,55 @@ def test_a_comment_already_answered_is_not_selected_again():
     assert qs.TABLE not in first and qs.TABLE in again
     assert first.count("%s") == len(p1) and again.count("%s") == len(p2)
     assert qs.PROMPT_VERSION in p2
+
+
+# #4029: the same comments read outside a paid run, in an agent session.
+
+HEALTH = [q.slug for q in qs.topic_questions("access-to-health-care")]
+FLUORIDE = "water-fluoridation.p1-fluoridate"
+HEALTH_TEXT = "Jane Example asked the council to stop adding fluoride to the city water."
+
+
+def health_answer(cid="c0", side="against", evidence="stop adding fluoride to the city water"):
+    sided = {"question": FLUORIDE, "side": side, "evidence": evidence}
+    rest = [{"question": s, "side": "none", "evidence": None} for s in HEALTH if s != FLUORIDE]
+    return {"id": cid, "speaker_kind": "resident", "answers": [sided, *rest]}
+
+
+def test_the_export_is_redacted_and_stores_nothing(tmp_path):
+    out = tmp_path / "comments.jsonl"
+    store = Store([HEALTH_TEXT, "A 9th grade student spoke about fluoride."])
+    assert qs.export(args(topic="access-to-health-care", export=str(out)), store=store)["comments"] == 1
+    line = json.loads(out.read_text())
+    assert line["id"] == "c0" and "Jane" not in line["text"] and "fluoride" in line["text"]
+    assert (store.made, store.saved) == (False, [])
+
+
+def test_session_answers_get_the_same_checks_and_say_who_read_them(tmp_path):
+    f = tmp_path / "answers.jsonl"
+    f.write_text("\n".join(json.dumps(a) for a in [health_answer("c0"), health_answer("c1", evidence="made up words here"), health_answer("gone")]))
+    store = Store([HEALTH_TEXT, HEALTH_TEXT, HEALTH_TEXT])
+    out = qs.load_answers(args(topic="access-to-health-care", answers=str(f), model="an agent session"), store=store)
+    sides = {(r["openpublica_meeting_comment_id"], r["side"]) for r in store.saved if r["proposition_slug"] == FLUORIDE}
+    assert sides == {("c0", "against"), ("c1", "none")}
+    assert {(r["prompt_version"], r["model"]) for r in store.saved} == {(qs.SESSION_VERSION, "an agent session")}
+    assert (out["answered"], out["dropped_sides"], out["unknown"], out["unanswered"]) == (2, 1, 1, 1)
+
+
+def test_a_comment_answered_twice_is_refused(tmp_path):
+    f = tmp_path / "answers.jsonl"
+    f.write_text("\n".join(json.dumps(health_answer()) for _ in range(2)))
+    with pytest.raises(SystemExit, match="twice"):
+        qs.load_answers(args(topic="access-to-health-care", answers=str(f)), store=Store([HEALTH_TEXT]))
+
+
+def test_a_topic_the_paid_prompt_was_not_written_for_is_never_sent():
+    sent = []
+    with pytest.raises(SystemExit, match="--export"):
+        qs.run(args(topic="access-to-health-care"), store=Store([HEALTH_TEXT]), call=answering(reply(), sent), check_budget=allow)
+    assert sent == []
+
+
+def test_answers_need_to_say_who_read_them():
+    with pytest.raises(SystemExit):
+        qs.main(["--topic", "access-to-health-care", "--answers", "x.jsonl"])

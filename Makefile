@@ -109,13 +109,12 @@ deploy-all: deploy-infra deploy-bundles
 # --- The dev copy of the public site (#3843) -------------------------------------------
 # The owner runs this from a clean, current main, signed in with `az login` and `databricks auth login -p opennav-prod`.
 # Terraform shows its plan and waits for "yes" twice: first the registry and the site's identity, then the site itself,
-# once its image is in the registry. Safe to run again. Docs: web_docs/docs/development/azure-services.md.
+# once the registry has built its image (#4011). Safe to run again. Docs: web_docs/docs/development/azure-services.md.
 DEV_SITE = .venv/bin/python -m hosting.azure.dev_site
 deploy-dev-site:
-	@$(DEV_SITE) build
 	@$(DEV_SITE) prepare
 	$(call _azure_cli_tf,apply -target=module.services.azurerm_role_assignment.dev_site_pull -target=module.services.azurerm_role_assignment.dev_site_secret)
-	@$(DEV_SITE) push
+	@$(DEV_SITE) build
 	$(call _azure_cli_tf,apply)
 	@$(DEV_SITE) ship
 
