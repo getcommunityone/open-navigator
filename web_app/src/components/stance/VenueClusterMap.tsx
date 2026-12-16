@@ -95,7 +95,7 @@ function ServerClusters({ stateCode, onData }: { stateCode: string | null; onDat
           layer.addLayer(m)
         } else {
           const m = L.marker([p.lat, p.lon], { icon: clusterFor(g, p.count), title: `${p.count.toLocaleString('en-US')} ${groupWords(g, p.count)}`, keyboard: false })
-          if (d.zoom >= INDIVIDUAL_ZOOM) m.bindTooltip(`${p.count} ${groupWords(g, p.count)} at this one spot`)
+          if (d.zoom >= INDIVIDUAL_ZOOM) m.bindTooltip(`${p.count.toLocaleString('en-US')} ${groupWords(g, p.count)} at this one spot`)
           else m.on('click', () => map.setView([p.lat, p.lon], Math.min(map.getZoom() + 2, MAP_LIMITS.maxZoom)))
           layer.addLayer(m)
         }

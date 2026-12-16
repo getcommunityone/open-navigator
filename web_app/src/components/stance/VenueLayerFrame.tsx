@@ -43,7 +43,7 @@ export default function VenueLayerFrame({ stateCode = null, scopeLabel, controls
         }
       >
         <Suspense fallback={<div style={{ height: 'min(70vh, 560px)' }} role="status">Loading the venues and parks map…</div>}>
-          <VenueClusterMap stateCode={stateCode} scopeLabel={scopeLabel} onStreet={setStreet} onData={setData} />
+          <VenueClusterMap key={stateCode ?? 'national'} stateCode={stateCode} scopeLabel={scopeLabel} onStreet={setStreet} onData={setData} />
         </Suspense>
       </ChartFrame>
       {note && <p className="stance-note" data-layer-note="venues">{note}</p>}
