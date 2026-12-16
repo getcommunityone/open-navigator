@@ -1,8 +1,8 @@
-"""ingestion.meetings.roll_call (#2482): members named with a title in minutes and roll calls. Text written for the test."""
+"""ingestion.meetings.attendance (#2482): members named with a title in minutes and roll calls. Text written for the test."""
 
 from __future__ import annotations
 
-from ingestion.meetings import roll_call as rc
+from ingestion.meetings import attendance as rc
 
 MINUTES = """CITY OF SAMPLETON
 REGULAR MEETING MINUTES

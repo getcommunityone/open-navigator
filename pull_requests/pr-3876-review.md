@@ -12,8 +12,8 @@ verdict: approve
 
 ## Summary
 
-Refs #2482, first slice. `ingestion.meetings.roll_call` reads minutes' `Present` lists and transcript roll calls
-with regular expressions only. It returns rows that follow the `bronze_meeting_roll_call` contract, and adds the
+Refs #2482, first slice. `ingestion.meetings.attendance` (renamed from `roll_call` to stay clear of #3299's vote parser) reads minutes' `Present` lists and transcript roll calls
+with regular expressions only. It returns rows that follow the `bronze_meeting_attendance` contract (renamed from `bronze_meeting_roll_call`, which #3299 took), and adds the
 design page. There is no run, no database, no dbt and no served change. It isn't an owner-only merge.
 
 ## Scans
@@ -45,5 +45,5 @@ None remaining.
   roster surnames will need to allow for it.
 
 ## Checks
-- `pytest packages/ingestion/tests/test_roll_call_2482.py`: 10 passed.
+- `pytest packages/ingestion/tests/test_attendance_2482.py`: 10 passed.
 - Ruff is clean.

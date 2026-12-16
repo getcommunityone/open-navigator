@@ -13,8 +13,9 @@ Privacy (AGENTS.md "Privacy and data ethics"): a name is kept only when it is sa
 an attendance list with no title, a self-introduced speaker or a resident is never returned, so nothing here can
 make a private person an official.
 
-Rows follow the contract for ``bronze.bronze_meeting_roll_call`` (one row per meeting x named member, PK
-``(meeting_id, member_name_key)``); the caller adds ``meeting_id``. Design:
+Rows follow the contract for ``bronze.bronze_meeting_attendance`` (one row per meeting x named member, PK
+``(meeting_id, member_name_key)``); the caller adds ``meeting_id``. (The issue first named it
+``bronze_meeting_roll_call``; that name went to the roll-call votes of #3299 in ``ingestion.meetings.roll_call``.) Design:
 ``web_docs/docs/development/officials-seen-in-meetings.md``.
 """
 
@@ -23,7 +24,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-EXTRACTOR_VERSION = "roll_call_v1"
+EXTRACTOR_VERSION = "attendance_v1"
 
 #: Official titles, longest first so "Vice Mayor" wins over "Mayor". Each maps to the title we store.
 _TITLES: tuple[tuple[str, str], ...] = (
@@ -78,7 +79,7 @@ _ROLL = re.compile(
 
 @dataclass(frozen=True)
 class RollCallMember:
-    """One named member at one meeting (a ``bronze_meeting_roll_call`` row, without ``meeting_id``)."""
+    """One named member at one meeting (a ``bronze_meeting_attendance`` row, without ``meeting_id``)."""
 
     member_name: str
     member_name_key: str

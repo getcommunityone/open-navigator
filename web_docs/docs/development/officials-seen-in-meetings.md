@@ -12,7 +12,7 @@ roll and the minutes list who was present.
 
 ## What we read
 
-The extractor is `ingestion.meetings.roll_call` (built 2026-12-15). It uses regular expressions only: no model, no
+The extractor is `ingestion.meetings.attendance` (built 2026-12-15). It uses regular expressions only: no model, no
 network.
 
 | Source | What it reads | Example |
@@ -36,9 +36,10 @@ So nothing here can make a private resident an official. Staff lists are skipped
 
 ## Tables
 
-- **Bronze `bronze.bronze_meeting_roll_call`:** one row per meeting × named member. PK (`meeting_id`,
+- **Bronze `bronze.bronze_meeting_attendance`** (the issue first named it `bronze_meeting_roll_call`; that name went to
+  the roll-call votes of #3299, `ingestion.meetings.roll_call`, on 2026-12-15): one row per meeting × named member. PK (`meeting_id`,
   `member_name_key`). Columns: `member_name`, `title`, `source`, `matched_text`, `char_offset` and
-  `extractor_version` (`roll_call_v1`). The extractor returns these rows without `meeting_id`; the loader adds it.
+  `extractor_version` (`attendance_v1`). The extractor returns these rows without `meeting_id`; the loader adds it.
 - **Mart `body_member_seen`:** one row per jurisdiction × body × member. PK (`jurisdiction_id`, `body_name`,
   `member_name_key`). Columns: `first_seen` date, `last_seen` date and `meeting_count`. FK `jurisdiction_id` →
   `jurisdictions`.
