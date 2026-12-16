@@ -143,6 +143,8 @@ Cost lives in two gold tables, priced in SQL from seeds that are generated from 
 | `llm_call_cost` (gold) | one model call | `llm_call_id` |
 | `llm_cost_daily` (gold) | day (UTC), provider, model, API mode, stage, how it was paid | all six |
 
+- A database seeded before #4088 needs the new price column once, before the next `dbt seed`: `alter table
+  seeds.llm_model_price add column if not exists audio_input_usd_per_1m numeric(12,6)`.
 - Edit `prices.yaml`, then run `python -m llm.usage.price_seed --write` and `dbt seed --select llm_model_price
   llm_price_peak_window`. Without `--write` the command only checks and exits 1 when the CSVs are stale; a pytest
   does the same check.
