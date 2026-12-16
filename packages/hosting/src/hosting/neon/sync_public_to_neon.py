@@ -442,6 +442,8 @@ LAKEBASE_SERVING = frozenset(
         # help and services: shelters and resources (#2285, #2397), 311 / boat registration links (#2379)
         "homeless_resource",
         "public_service_link",
+        # ZIP centroids for /api/health-centers/nearby (#2375): one small row per ZCTA, ~33k rows, a few MB.
+        "zip_centroid",
         # federal awards (/api/benchmark federal_opioid) and license-plate reader cameras (alpr routes)
         "federal_award",
         "alpr_camera",
