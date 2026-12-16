@@ -17,8 +17,8 @@
     GRAIN: one row per (jurisdiction_id, county_jurisdiction_id). A place in two counties has two rows and shows in
     both counties' roll-ups. PK: both columns; both FK -> jurisdictions.
 
-    Built only from what the warehouse already holds, so no Census relationship file is loaded (decision recorded in
-    the design doc, 2026-12-13):
+    Built from what the warehouse already holds, with no Census relationship file (decision recorded in the design doc,
+    2026-12-13), plus the NCES school district to county file for school districts (#3513):
       - town (county subdivision): its 10-digit geoid starts with the 5-digit county geoid
         (North Reading 2501748955 -> Middlesex 25017). relationship_source 'cousub_code', land_share 1: county
         subdivisions nest inside one county.
@@ -29,10 +29,12 @@
         int_jurisdiction_governing_body). relationship_source 'place_boundary_overlay'.
       - city with no polygon (21 locally): the county from jurisdiction_county_crosswalk.
         relationship_source 'county_fips_enrichment', land_share null.
-      - school district: the county whose polygon holds the district's point (jurisdictions latitude/longitude).
-        relationship_source 'district_point', land_share null. One county per district: the warehouse holds no
-        school district boundaries, so a district that crosses a county line is in one roll-up only (follow-up
-        issue for the NCES school district to county file).
+      - school district: every county the NCES EDGE school district to county relationship file gives it
+        (stg_nces__school_district_county, #3513). relationship_source 'nces_relationship_file', land_share the
+        district's land in that county from the file. A district that crosses a county line is in each county's
+        roll-up.
+      - school district the file lacks: the county whose polygon holds the district's point (jurisdictions
+        latitude/longitude). relationship_source 'district_point', land_share null, one county.
     Counties and states have no rows.
 */
 
@@ -93,6 +95,15 @@ city_fallback as (
       and not exists (select 1 from {{ ref('stg_census_boundary') }} as b where b.layer = 'place' and b.geoid = p.geoid)
 ),
 
+district_file as (
+    select p.jurisdiction_id, c.county_jurisdiction_id, 'nces_relationship_file'::text as relationship_source,
+           f.land_share
+    from place as p
+    inner join {{ ref('stg_nces__school_district_county') }} as f on f.district_geoid = p.geoid
+    inner join county as c on c.county_geoid = f.county_geoid
+    where p.jurisdiction_type = 'school_district'
+),
+
 district_county as (
     select distinct on (p.jurisdiction_id)
         p.jurisdiction_id, c.county_jurisdiction_id, 'district_point'::text as relationship_source,
@@ -104,6 +115,7 @@ district_county as (
     inner join county as c on c.county_geoid = cb.geoid
     where p.jurisdiction_type = 'school_district'
       and p.latitude is not null and p.longitude is not null
+      and not exists (select 1 from district_file as df where df.jurisdiction_id = p.jurisdiction_id)
     order by p.jurisdiction_id, cb.geoid
 ),
 
@@ -111,6 +123,7 @@ linked as (
     select * from town_county
     union all select * from city_county
     union all select * from city_fallback
+    union all select * from district_file
     union all select * from district_county
 )
 
