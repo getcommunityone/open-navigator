@@ -134,8 +134,9 @@ rejection (never published) from a takedown (`removed_at` set) without a new sta
 - **Retention:** `python -m hosting.retention.obituary [--dry-run]` (`packages/hosting/src/hosting/retention/obituary.py`)
   sets `obituary.submitter_email` and `obituary_removal_request.requester_email` to NULL, and the request's free-text
   `reason` to empty, 90 days after `created_at`, and keeps the rest of each row. It is not scheduled yet: running it against Neon is the owner's step (see below).
-- The new table is a runtime table in the API database. Migration 119 revoked `public_reader`'s default privilege, so
-  the read-only role can't read it.
+- The new table is a runtime table in the API database: it is on migration 119's list, so the read-only
+  `public_reader` role can't read it, and on `api/data_version.py`'s runtime list, so it never changes the data
+  version.
 
 **Decision (cloud worker 1, 2026-12-16):** removal requests get their own table rather than new columns on `obituary`,
 because the API creates tables with `create_all`, which adds a new table but never alters an existing one. The admin

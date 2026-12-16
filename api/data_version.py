@@ -90,6 +90,8 @@ RUNTIME_WRITTEN_TABLES: tuple[str, ...] = (
     # obituary API, #3242, moves `obituary` to RUNTIME_WRITTEN_SERVED_TABLES if its route is cached)
     "obituary_partner",
     "obituary",
+    # #3243: families' removal requests; admin-only, never on a cached route.
+    "obituary_removal_request",
     # raw SQL writes
     "stance_response",  # api/routes/stance.py; /api/stance is not cached
     "stance_choice_response",  # api/routes/stance.py; /api/stance is not cached
