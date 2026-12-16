@@ -237,7 +237,7 @@ export function withSpokeControl(kpi: SidesKpi | null, ctl: SpokeControl | null 
 
 /** #3933: the ⓘ's credit where some of the counts come from Open Publica's summaries (the API's `includes_openpublica`). */
 export const OPENPUBLICA_NOTE =
-  'Some of these come from Open Publica (openpublica.com): AI read its summaries of what residents said, not the recordings, and may have some wrong. Each comment there counts as one person.'
+  'Some of these come from Open Publica (openpublica.com): AI read its summaries of what residents said, not the recordings, and may have some wrong. Each comment there counts as one person, even where it sums up many speakers.'
 
 /** #3400: the one line that replaces a row of zeros. */
 export const NO_SIDE_LINE = 'Residents took no side on this topic in the meetings we read here.'
@@ -396,6 +396,13 @@ function headlineText(o: { place: string; subject: string; counts: ReadCounts | 
   // Question labels are verb phrases ("allow a data center at …"), so they read as "whether to …".
   const q = o.questionLabel?.trim() ? `whether to ${lowerFirst(o.questionLabel.trim())}` : 'this question'
   const minority = minoritySide(c)
+  // #4029: an Open Publica comment counts once however many people it sums up (one covers "over 30 speakers" for fluoride),
+  // so the counts can't prove that hardly anyone, or only a few, disagreed: give them and say what they are.
+  if (minority && minority.share < DIVIDED_FLOOR && minority.basis === 'residents' && c.includes_openpublica) {
+    const [f, a] = [c.public_speakers_for ?? 0, c.public_speakers_against ?? 0]
+    const sides = f > a ? `${fmt(f)} for and ${fmt(a)} against` : `${fmt(a)} against and ${fmt(f)} for`
+    return `on ${q}, we counted ${sides} ${inRead}. Some of these sum up many speakers, so they don't show how many people were on each side.`
+  }
   if (minority && minority.share < DISAGREEMENT_FLOOR) {
     // #3747: the counts say which way they agreed (33 for and 211 against reads as agreement only once the sides are named).
     const [f, a] = [c.public_speakers_for ?? 0, c.public_speakers_against ?? 0]
@@ -462,11 +469,12 @@ export function readsBasis(o: {
 }
 
 /** #3346: the meetings where the public took a side, by side, and why the headline calls the question one-sided or divided. */
-function disagreementBasis(c: Partial<Pick<ReadCounts, 'public_for' | 'public_against' | 'public_both' | 'public_speakers_for' | 'public_speakers_against'>> | null | undefined, w?: SideWords | null): string {
+function disagreementBasis(c: Partial<Pick<ReadCounts, 'public_for' | 'public_against' | 'public_both' | 'public_speakers_for' | 'public_speakers_against' | 'includes_openpublica'>> | null | undefined, w?: SideWords | null): string {
   const m = c ? minoritySide(c) : null
   if (!c || !m) return ''
   const pct = Math.round(DISAGREEMENT_FLOOR * 100)
   // #3747: the line is on the residents who took a side where we counted them; the meetings are the fallback.
+  if (m.basis === 'residents' && c.includes_openpublica) return `We counted ${fmt(Math.max(c.public_speakers_for ?? 0, 0))} for and ${fmt(Math.max(c.public_speakers_against ?? 0, 0))} against.`
   if (m.basis === 'residents') return `${fmt(m.sided)} residents took a side: ${fmt(Math.max(c.public_speakers_for ?? 0, 0))} for and ${fmt(Math.max(c.public_speakers_against ?? 0, 0))} against. We say hardly anyone disagreed when the smaller side is under ${pct}% of the residents who took a side, and divided when it is ${Math.round(DIVIDED_FLOOR * 100)}% or more.`
   return `Of the ${meetingsWord(m.sided)} where the public took a side: ${sideCountsWords(c, w)}. We say hardly anyone disagreed when the smaller side, counting a meeting where people spoke both ways on each side, is under ${pct}% of them, and divided when it is ${Math.round(DIVIDED_FLOOR * 100)}% or more.`
 }
