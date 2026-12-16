@@ -30,7 +30,7 @@ import {
 const counts = (o: Partial<ReadCounts>): ReadCounts => ({
   meetings_read: 3, meetings_found: 3, public_for: 0, public_against: 0, public_both: 0, public_speakers_for: 0, public_speakers_against: 0,
   official_speakers_for: 0, official_speakers_against: 0, divergent_meetings: 0, same_side_meetings: 0, both_sided_meetings: 0,
-  votes_split: 0, votes_unanimous: 0, ...o,
+  votes_split: 0, votes_unanimous: 0, includes_openpublica: false, ...o,
 })
 const q = (o: Partial<ReadQuote> = {}): ReadQuote => ({ proposition_slug: 'p', quote: 'q', side: 'against', speaker_group: 'public', video_id: 'AqiDrz7i1Mg', start_seconds: 75, speaker_display: 'Ann B.', jurisdiction_name: 'Testville', ...o })
 const area = (id: string, o: Partial<ReadCounts>, quotes: ReadQuote[] = []): ReadArea => ({ ...counts(o), area_id: id, name: id, governments: [], quotes }) as ReadArea

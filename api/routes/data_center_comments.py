@@ -54,6 +54,12 @@ class QuarterItem(BaseModel):
     mention_passages: int = Field(..., description="3-minute caption passages that say it.")
     passages_per_meeting: float | None
     comments: int = Field(..., description="Data-center public comments segmented in those meetings.")
+    recorded_meetings: int | None = Field(
+        None, description="All recorded meetings in scope in this quarter (recorded_meeting_quarter, #1262)."
+    )
+    share: float | None = Field(
+        None, description="meetings_with_mention / recorded_meetings; null when recorded_meetings is unavailable or 0."
+    )
 
 
 class HeatSummary(BaseModel):
@@ -164,6 +170,13 @@ def build_metric_queries(scope: JobClaimScope, year: int | None) -> dict[str, tu
         "SELECT q.quarter, q.meetings, q.passages, coalesce(c.comments, 0) AS comments "
         "FROM q LEFT JOIN c USING (quarter) ORDER BY q.quarter"
     )
+    rq_where, rq_params = _where(scope, None)
+    rq_extra = " AND " if rq_where else " WHERE "
+    recorded_quarters = (
+        "SELECT meeting_quarter AS quarter, sum(recorded_meetings)::int AS recorded_meetings "
+        f"FROM recorded_meeting_quarter{rq_where}{rq_extra}meeting_quarter >= '2022-Q1' "
+        "GROUP BY 1 ORDER BY 1"
+    )
     return {
         "totals": (totals, params),
         "concerns": (unnest_sql.format(col="concern_keys"), params),
@@ -175,6 +188,7 @@ def build_metric_queries(scope: JobClaimScope, year: int | None) -> dict[str, tu
         "heat": (heat, params),
         "segmented": (segmented, seg_params),
         "quarters": (quarters, q_params),
+        "recorded_quarters": (recorded_quarters, rq_params),
     }
 
 
@@ -239,16 +253,27 @@ def shape_response(
 ) -> CommentMetricsResponse:
     t = results["totals"][0] if results["totals"] else {}
     total = int(t.get("comments") or 0)
-    quarters = [
-        QuarterItem(
-            quarter=r["quarter"],
-            meetings_with_mention=int(r["meetings"]),
-            mention_passages=int(r["passages"]),
-            passages_per_meeting=round(int(r["passages"]) / int(r["meetings"]), 2) if r["meetings"] else None,
-            comments=int(r["comments"]),
+    rec_by_q = {
+        str(r["quarter"]): int(r["recorded_meetings"])
+        for r in results.get("recorded_quarters", [])
+        if r.get("recorded_meetings") is not None
+    }
+    quarters = []
+    for r in results["quarters"]:
+        q_key = r["quarter"]
+        rec_n = rec_by_q.get(q_key)
+        meetings_n = int(r["meetings"])
+        quarters.append(
+            QuarterItem(
+                quarter=q_key,
+                meetings_with_mention=meetings_n,
+                mention_passages=int(r["passages"]),
+                passages_per_meeting=round(int(r["passages"]) / meetings_n, 2) if meetings_n else None,
+                comments=int(r["comments"]),
+                recorded_meetings=rec_n,
+                share=round(meetings_n / rec_n, 4) if rec_n else None,
+            )
         )
-        for r in results["quarters"]
-    ]
     return CommentMetricsResponse(
         year=str(year) if year is not None else None,
         scope=scope,
@@ -291,7 +316,14 @@ async def data_center_comment_metrics(
         try:
             async with pool.acquire() as conn:
                 for name, (sql, params) in queries.items():
-                    results[name] = [dict(r) for r in await conn.fetch(sql, *params)]
+                    if name == "recorded_quarters":
+                        try:
+                            results[name] = [dict(r) for r in await conn.fetch(sql, *params)]
+                        except asyncpg.UndefinedTableError:
+                            # recorded_meeting_quarter is optional before its first dbt build; keep share null.
+                            results[name] = []
+                    else:
+                        results[name] = [dict(r) for r in await conn.fetch(sql, *params)]
         except asyncpg.UndefinedTableError as exc:
             # The marts are new; before the first dbt build there is nothing to count.
             logger.warning("comment-metrics: {}", exc)

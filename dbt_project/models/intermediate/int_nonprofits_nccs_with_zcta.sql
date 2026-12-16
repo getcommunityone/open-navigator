@@ -34,7 +34,7 @@ Note: NCCS already has latitude/longitude from geocoding.
 ZCTA coordinates provide an alternative centroid for organizations without geocoding.
 
 Source tables:
-- bronze_organizations_nonprofits_nccs (1.8M nonprofits)
+- bronze_organizations_nonprofits_nccs_history via nccs_latest_per_ein (#3969; 1.8M nonprofits)
 - bronze_jurisdictions_postal_codes (33,791 ZCTAs)
 
 Join rate: ~95% of nonprofits have valid 5-digit ZCTAs
@@ -45,7 +45,8 @@ WITH nccs_nonprofits AS (
         *,
         -- Extract first 5 digits from f990_org_addr_zip (handles ZIP+4 format)
         LEFT(TRIM(f990_org_addr_zip), 5) AS zip_code_5
-    FROM {{ source('bronze', 'bronze_organizations_nonprofits_nccs') }}
+    -- #3969: newest year per EIN from the complete history table, EIN padded to 9 digits.
+    FROM {{ nccs_latest_per_ein() }} AS nccs_latest
 ),
 
 zcta_lookup AS (

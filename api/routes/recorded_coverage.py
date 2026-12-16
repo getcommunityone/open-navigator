@@ -188,3 +188,62 @@ async def recorded_meetings_by_state() -> RecordedCoverageByStateResponse:
         return RecordedCoverageByStateResponse(
             available=True, states=[RecordedCoverageState(**dict(r)) for r in rows]
         )
+
+
+class RecordedCoverageCounty(BaseModel):
+    county_geoid: str = Field(..., description="The county's 5-digit FIPS code; the county map's feature id.")
+    county: str | None = Field(None, description="County name, as in jurisdictions.")
+    governments: int = Field(..., description="Local governments in the county (itself included) with a recorded meeting.")
+    meetings: int = Field(..., description="Recorded meetings of those governments, all years.")
+
+
+class RecordedCoverageByCountyResponse(BaseModel):
+    state_code: str = Field(..., description="The state asked for (2-letter code).")
+    available: bool = Field(..., description="False when recorded_meeting_county can't be read: `counties` is empty.")
+    counties: list[RecordedCoverageCounty] = Field(
+        default_factory=list,
+        description="One row per county with at least one recorded meeting. A county absent here has none recorded; when "
+        "`available` is false nothing is known and a page must not read absence as none. A city in two counties counts "
+        "in both, so the counties can sum to more than the state's total.",
+    )
+
+
+BY_COUNTY_SQL = (
+    "SELECT county_geoid, county, governments, meetings FROM recorded_meeting_county "
+    "WHERE state_code = $1 AND meetings > 0 ORDER BY county_geoid"
+)
+"""Recorded coverage per county in one state (#1918), from recorded_meeting_county (one row per county_geoid)."""
+
+
+@router.get("/recorded-meetings/by-county", response_model=RecordedCoverageByCountyResponse)
+async def recorded_meetings_by_county(
+    state: str = Query(..., description="2-letter state code, e.g. VA."),
+) -> RecordedCoverageByCountyResponse:
+    """
+    Local governments and recorded meetings per county in a state, for the county map's "we record meetings here, this
+    didn't come up" vs "no recordings from here yet" key (#1918, following #1693 on the state maps).
+
+    Example:
+        GET /api/coverage/recorded-meetings/by-county?state=VA
+    """
+    code = (state or "").strip().upper()
+    if len(code) != 2 or not code.isalpha():
+        raise HTTPException(status_code=400, detail="state must be a 2-letter state code.")
+    with tracer.start_as_current_span("coverage.recorded-meetings.by-county") as span:
+        span.set_attribute("coverage.state", code)
+        try:
+            pool = await get_db_pool()
+            async with pool.acquire() as conn:
+                rows = await conn.fetch(BY_COUNTY_SQL, code)
+        except (asyncpg.exceptions.UndefinedTableError, asyncpg.exceptions.UndefinedColumnError) as e:
+            span.set_attribute("coverage.relation_missing", True)
+            logger.warning("coverage by county: 'recorded_meeting_county' isn't here yet ({}); unavailable", e)
+            return RecordedCoverageByCountyResponse(state_code=code, available=False)
+        except Exception as e:  # noqa: BLE001
+            span.record_exception(e)
+            logger.error("coverage by county error: {}", e)
+            raise HTTPException(status_code=500, detail="Failed to load recording coverage by county")
+        span.set_attribute("coverage.counties", len(rows))
+        return RecordedCoverageByCountyResponse(
+            state_code=code, available=True, counties=[RecordedCoverageCounty(**dict(r)) for r in rows]
+        )

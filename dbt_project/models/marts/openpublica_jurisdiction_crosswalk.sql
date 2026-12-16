@@ -4,6 +4,8 @@
     GRAIN: one row per Open Publica government_id (all of them; jurisdiction_id null when no match).
 
     Match, within the same state (Open Publica's lowercase state name -> jurisdictions.state_code):
+      0. override         — reviewed mapping in seed openpublica_government_override (#2198, consolidated
+                            city-counties and alternate official names);
       1. exact_name       — the place part of "<place>, <State>" equals jurisdictions.name (case, punctuation,
                             hyphens and spacing ignored);
       2. suffix_stripped  — equal after dropping a trailing city/town/village/borough/township word on both sides.
@@ -78,15 +80,25 @@ best as (
         government_id, jurisdiction_id, name_rank
     from cand
     order by government_id, name_rank, type_rank, dist2 nulls last, population desc nulls last, jurisdiction_id
+),
+
+overrides as (
+    select government_id, jurisdiction_id
+    from {{ ref('openpublica_government_override') }}
 )
 
 select
     g.government_id::text                                                       as government_id,
     g.government_name::text                                                     as government_name,
-    b.jurisdiction_id::text                                                     as jurisdiction_id,
-    (case b.name_rank when 1 then 'exact_name' when 2 then 'suffix_stripped' end)::text as match_method,
+    coalesce(o.jurisdiction_id, b.jurisdiction_id)::text                        as jurisdiction_id,
+    (case
+        when o.jurisdiction_id is not null then 'override'
+        when b.name_rank = 1 then 'exact_name'
+        when b.name_rank = 2 then 'suffix_stripped'
+    end)::text                                                                  as match_method,
     s.state_code::text                                                          as state_code,
     s.state_name::text                                                          as state_name
 from gov as g
 left join states as s on s.state_name_lower = g.state_name_lower
+left join overrides as o on o.government_id = g.government_id
 left join best as b on b.government_id = g.government_id

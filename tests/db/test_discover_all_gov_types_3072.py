@@ -174,3 +174,70 @@ def test_discover_counts_all_four_gov_types_and_excludes_non_govs(disposable_con
     assert al_disc["failed"] == 4
     assert sum(b["total"] for b in al_disc["breakdown"]) == al_disc["total"]
     assert sum(b["done"] for b in al_disc["breakdown"]) == al_disc["done"]
+
+
+@pytest.mark.db
+def test_discover_misses_drilldown_matches_four_type_badge_3947(disposable_conn) -> None:
+    """#3947: the drilldown behind the Discover badge reads the same four-type denominator."""
+    from api.batch_jobs import discover_misses as dm
+
+    report = pipeline_stage_report(disposable_conn)
+    badge = next(r for r in report["rows"] if r["stage"] == "discover" and r["scope"] == "ALL")
+    out = dm.discover_misses(disposable_conn, limit=50)
+
+    assert out["total"] == badge["failed"] == 4
+    assert {r["jurisdiction_id"] for r in out["rows"]} == {
+        "county_01125", "city_0177256", "town_0188881", "sd_0100002",
+    }
+    assert out["entity_counts"] == {"counties": 1, "cities": 1, "townships": 1, "school_districts": 1}
+    assert sum(out["status_counts"].values()) == out["total"]
+    by_id = {r["jurisdiction_id"]: r for r in out["rows"]}
+    # No scraped row and no checks: never searched; the website falls back to public.jurisdictions.
+    assert by_id["sd_0100002"]["status"] == "never_searched"
+    assert by_id["sd_0100002"]["website_url"] == "https://sd.edu"
+    assert by_id["town_0188881"]["name"] == "Example Township"
+
+    al = next(r for r in report["rows"] if r["stage"] == "discover" and r["scope"] == "AL")
+    assert dm.discover_misses(disposable_conn, state="AL", limit=50)["total"] == al["failed"]
+
+    # Each entity filter narrows to its type; municipalities is an alias for cities.
+    for ent in dm.ENTITIES:
+        sub = dm.discover_misses(disposable_conn, entity=ent, limit=50)
+        assert sub["total"] == 1 and all(r["entity"] == ent for r in sub["rows"])
+    alias = dm.discover_misses(disposable_conn, entity="municipalities", limit=50)
+    assert [r["jurisdiction_id"] for r in alias["rows"]] == ["city_0177256"]
+
+
+@pytest.mark.db
+def test_discover_misses_cohort_matches_badge_3947(disposable_conn, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A cohort narrows the four-type drilldown the same way it narrows the badge."""
+    from api.batch_jobs import discover_misses as dm
+
+    monkeypatch.setattr(
+        "api.batch_jobs.cohorts.data_center_jurisdiction_ids",
+        lambda _conn: {"county_01073", "county_01125", "town_0188881"},
+    )
+    report = pipeline_stage_report(disposable_conn, cohort="data_centers")
+    badge = next(r for r in report["rows"] if r["stage"] == "discover" and r["scope"] == "ALL")
+    out = dm.discover_misses(disposable_conn, cohort="data_centers", limit=50)
+    assert out["total"] == badge["failed"] == 2
+    assert {r["jurisdiction_id"] for r in out["rows"]} == {"county_01125", "town_0188881"}
+
+
+@pytest.mark.db
+def test_discover_misses_falls_back_with_the_report_3947(disposable_conn) -> None:
+    """When the four-type query fails (an older public.jurisdictions), both fall back to the scraped tables."""
+    from api.batch_jobs import discover_misses as dm
+
+    with disposable_conn.cursor() as cur:
+        cur.execute("ALTER TABLE public.jurisdictions DROP COLUMN is_government")
+        for t in ("counties", "municipalities"):
+            cur.execute(f"ALTER TABLE bronze.bronze_jurisdictions_{t}_scraped ADD COLUMN homepage_url text")
+            cur.execute(f"ALTER TABLE bronze.bronze_jurisdictions_{t}_scraped ADD COLUMN payload jsonb")
+        cur.execute("CREATE TABLE intermediate.int_jurisdictions (jurisdiction_id text, geoid text, state_code text, name text)")
+    disposable_conn.commit()
+
+    report = pipeline_stage_report(disposable_conn)
+    badge = next(r for r in report["rows"] if r["stage"] == "discover" and r["scope"] == "ALL")
+    out = dm.discover_misses(disposable_conn, limit=50)
+    assert out["total"] == badge["failed"]

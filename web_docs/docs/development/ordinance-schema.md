@@ -67,8 +67,21 @@ Blank text or titles come back `null`, never as an empty string. While `ordinanc
 route answers 200 with `available: false` and `ordinance: null`. An unknown uid is a 404 and a database error is a 503.
 Tests: `tests/test_api_ordinance_detail_237.py`.
 
-Still to come: adding both marts to `publish_public_serving` (a dbt change), and the detail page at
-`/ordinances/:ordinanceUid`.
+Still to come: adding both marts to `publish_public_serving` (a dbt change).
+
+## Detail page (CORE-1.1.3)
+
+`/ordinances/:ordinanceUid` (`web_app/src/pages/OrdinanceDetail.tsx`, client `web_app/src/api/ordinances.ts`) shows one
+ordinance:
+
+- **Heading:** identifier and title. **Status** in plain words (introduced, pending, passed, enacted, failed, vetoed).
+  When `status` is null the page shows `status_raw` labelled as the source's wording, never a guess.
+- **Body:** introduced and final-action dates, the full text (preformatted), a link to the source document, and the
+  amendments list, each with its own source link.
+- **States:** loading; `available: false` shows "Ordinance records aren't published yet"; a 404 shows "Ordinance not
+  found"; any other error shows a plain error line. A missing date or text reads "Not reported" or "isn't available".
+
+Tests: `web_app/src/pages/OrdinanceDetail.test.tsx`.
 
 ## When to revisit
 

@@ -91,8 +91,13 @@ in `web_app/src/utils/officialScripts.ts`, and the events are in `web_app/src/ut
   city or town whose name is the city as given or `<city> city|town|village`, and answers `null` when the place has no
   row, when two places share the name in the state, or while the relation isn't published. When no official has a
   direct line, the list shows "Call [city] city hall" and "Email [city] city hall" with the source link
-  (`OfficeContactLine` in `OfficialActions.tsx`). With no `office_contact` it shows nothing more. Still to come: the
-  `jurisdiction_contact` mart from the state municipal leagues' city hall phones and emails, and league mayors in
+  (`OfficeContactLine` in `OfficialActions.tsx`). With no `office_contact` it shows nothing more. The
+  `jurisdiction_contact` mart (dbt, `models/marts/jurisdiction_contact.sql`) has one row per `jurisdiction_id`
+  (primary key, foreign key to `jurisdictions`) with `phone`, `email`, `source_url`, `source_name`, `as_of` (a date),
+  `state_code` and `state`. It is built from the state municipal leagues' city directories
+  (`bronze_jurisdictions_municipalities_league`) and has no row when a place lists neither a phone nor an email. A league
+  row is matched to a municipality or township by census GEOID, else by exact normalized name inside the state. A name
+  shared by two places in a state, or two league rows for one place, yields no row. Still to come: league mayors in
   `contact_official`.
 - The reader contacts the official from their own phone or mail app. The site never contacts anyone (AGENTS.md "Contact").
 

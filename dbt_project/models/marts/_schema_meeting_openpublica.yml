@@ -6,9 +6,9 @@ version: 2
 models:
   - name: openpublica_jurisdiction_crosswalk
     description: >
-      One row per Open Publica government: the jurisdiction it is (same state; exact name, then with a trailing
-      city/town/village/borough/township word dropped; ties prefer the type the name implies, then population).
-      jurisdiction_id is null when nothing matches.
+      One row per Open Publica government: the jurisdiction it is (reviewed seed openpublica_government_override
+      first, #2198; then same state exact name, then with a trailing city/town/village/borough/township word
+      dropped; ties prefer the type the name implies, then population). jurisdiction_id is null when nothing matches.
     config:
       materialized: table
       contract:
@@ -35,11 +35,11 @@ models:
         description: "Matched jurisdictions.jurisdiction_id; null when unmatched."
         data_type: text
       - name: match_method
-        description: "exact_name or suffix_stripped; null when unmatched."
+        description: "override, exact_name, or suffix_stripped; null when unmatched (#2198)."
         data_type: text
         tests:
           - accepted_values:
-              values: ['exact_name', 'suffix_stripped']
+              values: ['override', 'exact_name', 'suffix_stripped']
       - name: state_code
         description: "2-letter state code."
         data_type: text

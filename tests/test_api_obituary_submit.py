@@ -15,7 +15,7 @@ from sqlalchemy.pool import StaticPool
 from api.auth import require_admin
 from api.database import get_db
 from api.main import app
-from api.models import Obituary, ObituaryPartner, User
+from api.models import Obituary, ObituaryPartner, ObituaryRemovalRequest, User
 
 
 class TestClient:
@@ -50,6 +50,7 @@ def db_session():
     )
     ObituaryPartner.__table__.create(engine)
     Obituary.__table__.create(engine)
+    ObituaryRemovalRequest.__table__.create(engine)
     session = sessionmaker(bind=engine)()
     yield session
     session.close()
@@ -264,3 +265,111 @@ def test_slug_is_ascii_and_carries_the_death_year() -> None:
     from api.routes.obituaries import make_slug
 
     assert make_slug("José Ñúñez", date(2026, 1, 2)).startswith("jose-nunez-2026-")
+
+
+
+# --- Removal requests (#3243) ---
+
+
+def _submitted(client, db_session) -> uuid.UUID:
+    res = client.post("/api/obituaries/submit", json=_form())
+    assert res.status_code == 201
+    return uuid.UUID(res.json()["id"])
+
+
+def test_removal_request_is_saved_with_the_email_match(client, db_session) -> None:
+    oid = _submitted(client, db_session)
+    res = client.post(
+        f"/api/obituaries/{oid}/removal-request",
+        json={"email": " FAMILY@example.com ", "reason": "Please take it down."},
+    )
+    assert res.status_code == 202
+    assert res.json() == {"status": "received"}
+    req = db_session.query(ObituaryRemovalRequest).one()
+    assert req.obituary_id == oid
+    assert req.status == "open"
+    assert req.email_matches_submitter is True
+    assert req.requester_email == "family@example.com"
+
+
+def test_removal_request_answer_does_not_reveal_a_mismatch(client, db_session) -> None:
+    oid = _submitted(client, db_session)
+    res = client.post(
+        f"/api/obituaries/{oid}/removal-request",
+        json={"email": "someone@example.com", "reason": "I am his niece."},
+    )
+    assert res.status_code == 202 and res.json() == {"status": "received"}
+    assert db_session.query(ObituaryRemovalRequest).one().email_matches_submitter is False
+
+
+def test_a_repeated_open_request_is_not_saved_twice(client, db_session) -> None:
+    oid = _submitted(client, db_session)
+    body = {"email": "family@example.com", "reason": "Remove"}
+    assert client.post(f"/api/obituaries/{oid}/removal-request", json=body).status_code == 202
+    assert client.post(f"/api/obituaries/{oid}/removal-request", json=body).status_code == 202
+    assert db_session.query(ObituaryRemovalRequest).count() == 1
+
+
+def test_removal_request_for_an_unknown_notice_is_404(client) -> None:
+    res = client.post(
+        f"/api/obituaries/{uuid.uuid4()}/removal-request",
+        json={"email": "a@example.com", "reason": "x"},
+    )
+    assert res.status_code == 404
+
+
+@pytest.mark.parametrize(
+    "body", [{"email": "not-an-email", "reason": "x"}, {"email": "a@example.com", "reason": "   "}, {"email": "a@example.com"}]
+)
+def test_removal_request_rejects_bad_input(client, db_session, body) -> None:
+    oid = _submitted(client, db_session)
+    assert client.post(f"/api/obituaries/{oid}/removal-request", json=body).status_code == 422
+
+
+def test_admin_archives_the_notice_from_the_request_in_one_click(client, db_session) -> None:
+    oid = _submitted(client, db_session)
+    client.post(f"/api/admin/obituaries/{oid}/approve")
+    client.post(f"/api/obituaries/{oid}/removal-request", json={"email": "family@example.com", "reason": "Remove"})
+
+    queue = client.get("/api/admin/obituaries/removal-requests").json()
+    assert len(queue) == 1
+    item = queue[0]
+    assert item["notice_status"] == "published"
+    assert item["email_matches_submitter"] is True
+
+    res = client.post(f"/api/admin/obituaries/removal-requests/{item['request_id']}/archive")
+    assert res.status_code == 200
+    assert res.json()["status"] == "archived"
+    db_session.expire_all()
+    notice = db_session.get(Obituary, oid)
+    assert notice.status == "archived" and notice.removed_at is not None
+    req = db_session.query(ObituaryRemovalRequest).one()
+    assert req.status == "archived" and req.resolved_by == "user:7"
+    assert client.get("/api/admin/obituaries/removal-requests").json() == []
+    # A closed request can't be acted on twice.
+    assert client.post(f"/api/admin/obituaries/removal-requests/{item['request_id']}/archive").status_code == 409
+
+
+def test_admin_can_dismiss_a_request_and_keep_the_notice(client, db_session) -> None:
+    oid = _submitted(client, db_session)
+    client.post(f"/api/admin/obituaries/{oid}/approve")
+    client.post(f"/api/obituaries/{oid}/removal-request", json={"email": "x@example.com", "reason": "spam"})
+    rid = client.get("/api/admin/obituaries/removal-requests").json()[0]["request_id"]
+    res = client.post(f"/api/admin/obituaries/removal-requests/{rid}/dismiss")
+    assert res.status_code == 200 and res.json()["status"] == "published"
+    assert client.get("/api/admin/obituaries/removal-requests?status=dismissed").json()[0]["request_id"] == rid
+
+
+def test_removal_admin_routes_need_an_admin() -> None:
+    app.dependency_overrides.clear()
+    c = TestClient(app)
+    assert c.get("/api/admin/obituaries/removal-requests").status_code in (401, 403)
+    assert c.post(f"/api/admin/obituaries/removal-requests/{uuid.uuid4()}/archive").status_code in (401, 403)
+
+
+def test_removal_request_has_a_rate_limit_rule() -> None:
+    from api.main import rate_limit_config
+
+    path = f"/api/obituaries/{uuid.uuid4()}/removal-request"
+    assert rate_limit_config.rule_for(path) is rate_limit_config.rules["/api/obituaries/"]
+    assert rate_limit_config.rule_for("/api/obituaries/submit") is rate_limit_config.rules["/api/obituaries/submit"]

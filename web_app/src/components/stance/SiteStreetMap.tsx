@@ -5,6 +5,7 @@ import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import 'leaflet.markercluster'
 import 'leaflet.markercluster/dist/MarkerCluster.css'
+import { helpSitePopupHtml, isHelpSite } from '../../lib/helpSitePopup'
 import { MAP_POPUP_OPTIONS } from '../../lib/mapPopup'
 import { FitAndFloor, MAP_LIMITS, US_BOUNDS, clusterIcon, guardWhileOffMap, toBounds } from './clusterMap'
 import { boxOf, sitePopupHtml } from './clusterMapMath'
@@ -49,8 +50,13 @@ function Sites({ sites, focusSiteId, onOpenSite, onPickSite }: { sites: ReturnTy
     for (const s of sites) {
       const m = L.marker([s.latitude, s.longitude], { icon: siteIcon(s), title: s.name })
       // The name beside the pin; the wrapper's `site-labels-on` class shows it only when zoomed in (LABEL_ZOOM).
-      m.bindTooltip(s.name, { permanent: true, direction: 'right', className: 'site-name-label', interactive: false })
-      if (picks) {
+      // A job center's or shelter's name opens its details too.
+      const help = isHelpSite(s)
+      m.bindTooltip(s.name, { permanent: true, direction: 'right', className: 'site-name-label', interactive: help })
+      if (help) {
+        // Its details open at the pin: the page's card is in another column, often off screen.
+        m.bindPopup(() => helpSitePopupHtml(s), MAP_POPUP_OPTIONS)
+      } else if (picks) {
         // #2813: the page shows the site card instead (capacity, sources, the view from above); no popup as well.
         // #2831: the click also brings the map down onto the site, so closing the popup leaves the reader at the building.
         m.on('click', () => {
@@ -219,6 +225,7 @@ export default function SiteStreetMap({
     return b ? toBounds(b) : US_BOUNDS
   }, [framed])
   const [zoom, setZoom] = useState(0)
+  const noun = drawn.every((s) => s.status === 'job_center') ? 'job centers' : drawn.every((s) => s.status === 'shelter') ? 'shelters' : 'data center sites'
   if (!drawn.length) {
     return (
       <p className="stance-note" role="status" data-site-street-map="empty">
@@ -232,7 +239,7 @@ export default function SiteStreetMap({
       data-site-street-map=""
       data-zoom={zoom}
       role="region"
-      aria-label={`Street map of ${drawn.length.toLocaleString('en-US')} data center sites, ${scopeLabel}. Numbers are sites close together; zoom in or click one to see each site.`}
+      aria-label={`Street map of ${drawn.length.toLocaleString('en-US')} ${noun}, ${scopeLabel}. Numbers are sites close together; zoom in or click one to see each site.`}
       style={{ height, width: '100%' }}
     >
       <MapContainer bounds={US_BOUNDS} {...MAP_LIMITS} scrollWheelZoom={false} style={{ height: '100%', width: '100%' }}>
@@ -245,7 +252,7 @@ export default function SiteStreetMap({
             way the reader can zoom back out to the state (slack). */}
         <FitAndFloor bounds={centre ? toBounds([centre.latitude, centre.longitude, centre.latitude, centre.longitude]) : bounds} maxZoom={centre ? FOCUS_ZOOM : fitSites?.length ? 16 : 12} slack={fitSites?.length || centre ? 8 : 1} />
         <ZoomWatch onZoom={setZoom} />
-        <Sites sites={drawn} focusSiteId={focusSiteId} onOpenSite={onOpenSite} onPickSite={onPickSite} />
+        <Sites sites={drawn} focusSiteId={focusSiteId ?? (centre && isHelpSite(centre) ? centre.id : null)} onOpenSite={onOpenSite} onPickSite={onPickSite} />
         <Outlines sites={drawn} onCount={onOutlineCount} onPickSite={onPickSite} />
       </MapContainer>
     </div>

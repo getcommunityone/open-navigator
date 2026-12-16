@@ -152,7 +152,7 @@ models:
           - not_null
           - accepted_values:
               arguments:
-                values: ['gsa', 'uscm', 'league', 'nces_directory', 'naco', 'wikidata', 'override', 'state_directory', 'wikipedia', 'owner_lookup']
+                values: ['gsa', 'uscm', 'league', 'nces_directory', 'naco', 'wikidata', 'override', 'state_directory', 'wikipedia', 'owner_lookup', 'census_cog']
       - name: domain_name
         description: "Lowercase hostname when derivable from URL; for GSA rows the .gov domain"
       - name: website_url
@@ -585,7 +585,7 @@ models:
       
       Source Tables:
       - bronze_organizations_nonprofits_irs (1.95M orgs)
-      - bronze_organizations_nonprofits_nccs (1.8M orgs)
+      - bronze_organizations_nonprofits_nccs_history, newest year per EIN (nccs_latest_per_ein, #3969)
       
       Deduplication: Full outer join on EIN, COALESCE to prefer NCCS data
     columns:
@@ -599,13 +599,19 @@ models:
         tests:
           - not_null
       - name: city
-        description: Organization city
+        description: Organization city. Null when the IRS or NCCS record has no address (2,808 on 16 Dec 2026).
         tests:
-          - not_null
+          - not_null:
+              config:
+                error_if: ">10000"
+                warn_if: ">10000"
       - name: state_code_clean
-        description: 2-letter state code (uppercase, cleaned)
+        description: 2-letter state code (uppercase, cleaned). Null with no address or a foreign one (4,292 on 16 Dec 2026).
         tests:
-          - not_null
+          - not_null:
+              config:
+                error_if: ">10000"
+                warn_if: ">10000"
       - name: ntee_code
         description: National Taxonomy of Exempt Entities classification code
       - name: datasource
@@ -614,24 +620,12 @@ models:
           - not_null
           - accepted_values:
               values: ['irs_bmf', 'nccs', 'irs_bmf,nccs']
-      - name: city
-        description: "City from nonprofit address"
       - name: state_code
         description: "2-letter state code"
-      - name: census_county_name
-        description: "County name from NCCS geocoding (NULL for ZCTA-only matches)"
       - name: zip_code
-        description: "ZIP code (used for ZCTA matching when census_county_name is NULL)"
-      - name: county_fips
-        description: "5-digit county FIPS code from bronze_jurisdictions"
-      - name: matched_county_name
-        description: "County name that matched (from census or ZCTA lookup)"
-      - name: match_method
-        description: "How the match was made: 'census_county_name' or 'zcta_single_county'"
-      - name: has_county_fips
-        description: "True if county FIPS was successfully matched"
-        tests:
-          - not_null
+        description: "ZIP code"
+      - name: county
+        description: "County name from NCCS geocoding; null without one"
 
   - name: int_wikidata__jurisdictions_enriched
     description: |

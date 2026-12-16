@@ -1,6 +1,7 @@
 -- #3294: verify no OpenPublica meeting already covered by a Claude meeting_reading is double counted
 -- in topic_place_reading (for data-centers 'all', speakers_public_for + speakers_public_against must
 -- equal the exact sum of Claude reads + non-overlapping OpenPublica for/against comments).
+-- One person heard in two 30-minute slices counts once, as in the model (#3396).
 
 with dc_topic as (
     select topic_id from {{ ref('civicsearch_topic') }} where query_id = 'data-centers' limit 1
@@ -21,8 +22,8 @@ read_meeting as (
 reads_dc as (
     select
         m.jurisdiction_id,
-        count(distinct (s.video_id, s.speaker_label)) filter (where s.speaker_group = 'public' and s.side = 'for') as r_for,
-        count(distinct (s.video_id, s.speaker_label)) filter (where s.speaker_group = 'public' and s.side = 'against') as r_against
+        count(distinct (s.video_id, coalesce(s.speaker_meeting_label, s.speaker_label))) filter (where s.speaker_group = 'public' and s.side = 'for') as r_for,
+        count(distinct (s.video_id, coalesce(s.speaker_meeting_label, s.speaker_label))) filter (where s.speaker_group = 'public' and s.side = 'against') as r_against
     from {{ ref('meeting_reading_side') }} as s
     join read_meeting as m on m.video_id = s.video_id and m.prompt_version = s.prompt_version
     left join {{ ref('topic_question') }} as q on q.proposition_slug = s.proposition_slug

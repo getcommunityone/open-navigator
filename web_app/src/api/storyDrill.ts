@@ -19,10 +19,13 @@ export type DrillAgendaItem = Schemas['DataCenterAgendaItem']
 export type DrillJobClaim = Schemas['JobClaim']
 export type DrillSite = Schemas['DataCenterSite']
 export type DrillProject = Schemas['DataCenterProject']
+/** #1292: one quoted meeting passage behind the Overview's "meeting passages" count. */
+export type DrillPassage = Schemas['DataCenterMeetingMention']
 
-/** The Overview counts that open a list, by their `StoryStat` key (#1292). Meetings and passages wait for a per-meeting list. */
-export type RecordDrillKind = 'agendas' | 'claims' | 'sites' | 'projects'
-export const RECORD_DRILL_KINDS: readonly RecordDrillKind[] = ['agendas', 'claims', 'sites', 'projects']
+/** The Overview counts that open a list, by their `StoryStat` key (#1292). The meetings count waits: when readings are
+ *  known (#2077) its tile is the read meetings, which the per-meeting mention list does not count. */
+export type RecordDrillKind = 'passages' | 'agendas' | 'claims' | 'sites' | 'projects'
+export const RECORD_DRILL_KINDS: readonly RecordDrillKind[] = ['passages', 'agendas', 'claims', 'sites', 'projects']
 export const isRecordDrillKind = (k: string): k is RecordDrillKind => (RECORD_DRILL_KINDS as readonly string[]).includes(k)
 
 /** Which number was tapped. Each kind has exactly one endpoint whose total is that number. */
@@ -52,8 +55,11 @@ export type DrillPage =
   | { kind: 'claims'; total: number | null; items: DrillJobClaim[]; available: boolean }
   | { kind: 'sites'; total: number | null; items: DrillSite[]; available: boolean }
   | { kind: 'projects'; total: number | null; items: DrillProject[]; available: boolean }
+  | { kind: 'passages'; total: number | null; items: DrillPassage[]; available: boolean }
 
 const RECORD_PATH: Record<RecordDrillKind, string> = {
+  // Ungrouped, its `total` is `counts.passages`: the same number the tile reads (#1292, #3939).
+  passages: '/data-centers/meeting-mentions',
   agendas: '/data-centers/agenda-items',
   claims: '/data-centers/job-claims',
   sites: '/data-centers/sites',

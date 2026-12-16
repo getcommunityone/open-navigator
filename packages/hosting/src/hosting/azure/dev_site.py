@@ -3,9 +3,8 @@
 Terraform (``infra/azure/services/dev_site.tf``) describes the app. This module does the steps around it:
 
     python -m hosting.azure.dev_site prepare   # the dev database branch, and the app's secrets in Key Vault
-    python -m hosting.azure.dev_site build     # build the site image on this machine
-    python -m hosting.azure.dev_site push      # send the image to the registry
-    python -m hosting.azure.dev_site ship      # put the pushed image on the dev site
+    python -m hosting.azure.dev_site build     # build the site image in the registry (#4011)
+    python -m hosting.azure.dev_site ship      # put the built image on the dev site
 
 ``make deploy-dev-site`` runs them in order around Terraform. The owner runs it (AGENTS.md, "Cloud infrastructure").
 
@@ -57,6 +56,22 @@ ENDPOINT_SPEC = {
     "autoscaling_limit_max_cu": 1,
     "suspend_timeout_duration": "300s",
 }
+
+# The build runs in the registry, so only the source goes up (#4011): the finished image is 1.9 GB to send, and a push from
+# the owner's machine was cut off partway. BuildKit is off there by default and the Dockerfile needs it.
+BUILD_FILE = "acr-build.yaml"
+BUILD_TIMEOUT_S = 3600
+BUILD_STEPS = """\
+version: v1.1.0
+steps:
+  - build: >-
+      -f Dockerfile.huggingface --build-arg APP_VERSION=dev-{tag} --build-arg APP_COMMIT={tag}
+      -t {{{{.Run.Registry}}}}/open-navigator:{tag} -t {{{{.Run.Registry}}}}/open-navigator:dev .
+    env: [DOCKER_BUILDKIT=1]
+    timeout: {timeout}
+  - push: ["{{{{.Run.Registry}}}}/open-navigator:{tag}", "{{{{.Run.Registry}}}}/open-navigator:dev"]
+    timeout: {timeout}
+"""
 
 Run = Callable[..., str]
 
@@ -143,8 +158,8 @@ def image_tag(root: Path) -> str:
     return run(["git", "-C", str(root), "rev-parse", "--short=9", "HEAD"]).strip()
 
 
-def build(root: Path) -> str:
-    """Build the live site's image from this checkout's last commit.
+def build(root: Path, run_: Run = run) -> str:
+    """Build the live site's image from this checkout's last commit, in the registry, and save it there.
 
     It builds from a clean export, so nothing uncommitted or private in the checkout (cookies, logs, backups) can end up
     in the image. The map files aren't in git; they are the one thing added, from this machine (#1189).
@@ -157,28 +172,21 @@ def build(root: Path) -> str:
     workspace.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="dev-site-", dir=workspace) as tmp:
         archive, source = Path(tmp) / "source.tar", Path(tmp) / "source"
-        run(["git", "-C", str(root), "archive", "--output", str(archive), tag])
+        run_(["git", "-C", str(root), "archive", "--output", str(archive), tag])
         source.mkdir()
-        run(["tar", "-xf", str(archive), "-C", str(source)])
+        run_(["tar", "-xf", str(archive), "-C", str(source)])
         shutil.copytree(maps, source / "web_app" / "public" / "data", dirs_exist_ok=True)
-        # The host's network: behind the VPN, Docker's own sends packets too big to get through, and downloads stall.
-        run(
-            ["docker", "build", "--network", "host", "-f", "Dockerfile.huggingface",
-             "--build-arg", f"APP_VERSION=dev-{tag}", "--build-arg", f"APP_COMMIT={tag}",
-             "-t", f"{REPOSITORY}:{tag}", "-t", f"{REPOSITORY}:dev", "."],
+        (source / BUILD_FILE).write_text(BUILD_STEPS.format(tag=tag, timeout=BUILD_TIMEOUT_S), encoding="utf-8")
+        logger.info("Sending the source to the registry, which builds the image. This takes a while.")
+        run_(
+            ["az", "acr", "run", "-r", REGISTRY, "-f", BUILD_FILE, "--timeout", str(BUILD_TIMEOUT_S), "."],
             stream=True, cwd=source,
         )
     return tag
 
 
-def push(tag: str) -> None:
-    run(["az", "acr", "login", "-n", REGISTRY], stream=True)
-    for name in (tag, "dev"):
-        run(["docker", "push", f"{REPOSITORY}:{name}"], stream=True)
-
-
 def ship(tag: str) -> None:
-    """Put a pushed image on the running dev site. Changes the image and nothing else."""
+    """Put a built image on the running dev site. Changes the image and nothing else."""
     run(
         ["az", "containerapp", "update", "-n", APP, "-g", RESOURCE_GROUP, "--image", f"{REPOSITORY}:{tag}",
          "--query", "properties.latestRevisionName", "-o", "tsv"],
@@ -188,8 +196,8 @@ def ship(tag: str) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="The dev copy of the public site on Azure (#3843).")
-    parser.add_argument("step", choices=["prepare", "build", "push", "ship"])
-    parser.add_argument("--tag", help="image tag for push and ship (default: this checkout's commit)")
+    parser.add_argument("step", choices=["prepare", "build", "ship"])
+    parser.add_argument("--tag", help="image tag for ship (default: this checkout's commit)")
     args = parser.parse_args(argv)
     try:
         root = repo_root()
@@ -201,8 +209,8 @@ def main(argv: list[str] | None = None) -> int:
             logger.success("Built {}:{}", REPOSITORY, build(root))
         else:
             tag = args.tag or image_tag(root)
-            (push if args.step == "push" else ship)(tag)
-            logger.success("{} finished for {}", args.step, tag)
+            ship(tag)
+            logger.success("The dev site is now on {}", tag)
     except StepFailed as err:
         logger.error("{}", err)
         return 1

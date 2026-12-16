@@ -33,6 +33,13 @@ When sources disagree, each keeps its row and `data_center_project` shows no sin
 release), `news_article`, or `dataset_row` (a field of a published dataset, quoted as `<row> | <field>: <value>`;
 Epoch AI's site list). Every Epoch site is folded in as a project credited to Epoch.
 
+**Folding a curated project onto an Epoch site.** A curated row names the Epoch site in `data_center_site_name`
+(exact Epoch `site_name`); that site is then not added again as its own Epoch project. Polaris Forge 1 (Applied
+Digital, leased to CoreWeave, Ellendale ND) is folded onto Epoch's "CoreWeave Ellendale ND" (9685 87th Ave SE,
+Ellendale, ND 58436): the Datacenter Map listing for Applied Digital Polaris Forge 1, Building 1 gives the same street
+address, and Applied Digital's releases place Polaris Forge 1 in Ellendale with CoreWeave as tenant (#544,
+2026-12-16).
+
 **Bridges are deterministic.** `data_center_project_jurisdiction` carries a curated project's stated city and
 county, and an Epoch site's governments (#445). `data_center_project_mention` links decisions and meeting passages
 to a project only when the text names the project in its state, or names one of the project's companies in a

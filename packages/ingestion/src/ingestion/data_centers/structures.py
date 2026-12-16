@@ -40,7 +40,8 @@ OUT_FIELDS = (
     "SOURCE,IMAGE_DATE,VAL_METHOD,LONGITUDE,LATITUDE"
 )
 
-CREATE_SQL = f"""
+# The building table, shared by every point set (``ingestion.structures.near_points``, #2564).
+CREATE_STRUCTURES_SQL = f"""
     CREATE EXTENSION IF NOT EXISTS postgis;
     CREATE SCHEMA IF NOT EXISTS bronze;
     CREATE TABLE IF NOT EXISTS {STRUCTURES} (
@@ -67,6 +68,9 @@ CREATE_SQL = f"""
         last_seen_at   timestamptz NOT NULL DEFAULT now()
     );
     CREATE INDEX IF NOT EXISTS ix_bronze_usa_structure_geom ON {STRUCTURES} USING gist (geom);
+"""
+
+CREATE_SQL = CREATE_STRUCTURES_SQL + f"""
     CREATE TABLE IF NOT EXISTS {CANDIDATES} (
         data_center_site_id text NOT NULL,
         structure_uuid      text NOT NULL,

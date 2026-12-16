@@ -226,3 +226,21 @@ def test_running_file_with_dead_pid_reports_interrupted(env, monkeypatch, tmp_pa
 def test_router_requires_admin(env):
     m, _, _ = env
     assert any(d.dependency is m.require_admin for d in m.router.dependencies)
+
+
+def test_openstates_monthly_source_is_listed_with_its_dump_month(env, monkeypatch):
+    # #2183: the monthly refresh is a registered source; its argv is the registry constant, month "current".
+    _, c, _ = env
+    monkeypatch.setenv("OPENSTATES_DATABASE_URL", "postgresql://u:p@localhost:5433/openstates_2026_12")
+    by = {s["key"]: s for s in c.req("GET", "/api/batch-jobs/sources").json()["sources"]}
+    row = by["openstates_monthly"]
+    assert row["dump_month"] == "2026-12"
+    assert row["rows"] == {"bronze_bills_openstates": 7}
+    assert by["tpc"]["dump_month"] is None
+    r = c.req("POST", "/api/batch-jobs/sources/openstates_monthly/refresh", params={"dry_run": True})
+    assert r.status_code == 200
+    (cmd,) = r.json()["commands"]
+    assert cmd[1:] == [
+        "-m", "ingestion.openstates.restore", "--month", "current", "--download", "--repoint-env", ".env",
+    ]
+    assert not any("drop" in part.lower() for part in cmd)

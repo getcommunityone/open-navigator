@@ -16,9 +16,11 @@ from loguru import logger
 
 MASK = "***"
 
-# Query-string and form parameters that carry a credential.
+# Query-string and form parameters that carry a credential, or a looked-up street address (#244: a reader's address
+# is used for the lookup, never logged).
 _PARAM = re.compile(
-    r"(?i)((?:^|[?&\s\"'(])(?:key|api_key|apikey|api-key|access_token|refresh_token|token|client_secret|password)=)"
+    r"(?i)((?:^|[?&\s\"'(])(?:key|api_key|apikey|api-key|access_token|refresh_token|token|client_secret|password"
+    r"|address)=)"
     r"[^&\s\"'<>)]+"
 )
 # Query parameters that carry where a reader is (#2375): a ZIP code, a point or an address. AGENTS.md "Our users' data":

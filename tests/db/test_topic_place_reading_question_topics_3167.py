@@ -46,7 +46,7 @@ def test_vote_under_a_topic_with_no_question_makes_no_row(seeded_db: str) -> Non
                     ('v2', 'p1', 'j_city', '2026-12-10', true);
                 CREATE TEMP TABLE tmp_meeting_reading_side (
                     topic_id integer, proposition_slug text, video_id text, prompt_version text,
-                    speaker_label text, speaker_group text, side text
+                    speaker_label text, speaker_group text, side text, speaker_meeting_label text
                 );
                 CREATE TEMP TABLE tmp_topic_question (topic_id integer, proposition_slug text);
                 INSERT INTO tmp_topic_question VALUES ({ASKED}, 'asked.q1');
@@ -68,6 +68,11 @@ def test_vote_under_a_topic_with_no_question_makes_no_row(seeded_db: str) -> Non
                     meeting_date date, side text
                 );
                 CREATE TEMP TABLE tmp_meeting_openpublica (meeting_id text, video_id text);
+                -- #3933: Open Publica comments read against the topic's own questions; empty in this fixture.
+                CREATE TEMP TABLE tmp_openpublica_comment_question_side (
+                    openpublica_meeting_comment_id text, proposition_slug text, topic_id integer, video_id text,
+                    jurisdiction_id text, side text
+                );
                 CREATE TEMP TABLE tmp_recorded_meeting_year (jurisdiction_id text, recorded_meetings integer);
                 INSERT INTO tmp_recorded_meeting_year VALUES ('j_city', 30);
                 CREATE TEMP TABLE tmp_jurisdictions (

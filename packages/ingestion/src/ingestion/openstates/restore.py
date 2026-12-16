@@ -19,6 +19,9 @@ named for its month (``openstates_2026_12``), never over the one in use. Steps:
 ``--dry-run`` prints the plan and runs nothing. All commands go through a ``Runner`` (``subprocess`` by default), so the
 tests run with a fake. Connection URLs are never logged with their password.
 
+``--month current`` means this calendar month in UTC (OpenStates names each monthly dump for the month it is published
+in); the batch-jobs page's ``openstates_monthly`` source uses it, so its argv stays a fixed registry constant (#2144).
+
     python -m ingestion.openstates.restore --month 2026-12 [--target-db openstates_2026_12] [--min-free-gb 40]
         [--server-url "$SERVER_URL"] [--repoint-env .env] [--download] [--dry-run]
 """
@@ -33,6 +36,7 @@ import subprocess
 import sys
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
+from datetime import UTC, date, datetime
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
@@ -72,6 +76,14 @@ def mask(text: str) -> str:
 
 def with_database(url: str, database: str) -> str:
     return urlunsplit(urlsplit(url)._replace(path=f"/{database}"))
+
+
+def resolve_month(value: str, today: date | None = None) -> str:
+    """``current`` becomes this UTC month as ``YYYY-MM``; any other value is returned as given (checked later)."""
+    if value.strip().lower() == "current":
+        day = today or datetime.now(UTC).date()
+        return f"{day.year:04d}-{day.month:02d}"
+    return value
 
 
 def default_target(month: str) -> str:
@@ -283,7 +295,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Restore a monthly OpenStates dump into a new database (#2183)"
     )
-    parser.add_argument("--month", required=True, help="dump month, e.g. 2026-12")
+    parser.add_argument(
+        "--month", required=True, help="dump month, e.g. 2026-12, or 'current' for this UTC month"
+    )
     parser.add_argument(
         "--target-db", help="new database name (default openstates_<yyyy>_<mm>)"
     )
@@ -317,6 +331,7 @@ def main(
     disk_free: Callable[[Path], float] | None = None,
 ) -> int:
     args = build_parser().parse_args(argv)
+    args.month = resolve_month(args.month)
     current = (os.getenv(ENV_KEY) or "").strip() or None
     server = args.server_url or current
     if not server:

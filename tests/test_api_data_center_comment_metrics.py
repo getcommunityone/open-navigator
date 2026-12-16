@@ -30,6 +30,8 @@ class _Conn:
         assert len(set(re.findall(r"\$(\d+)", sql))) == len(params), sql
         if "FROM segmented_meeting" in sql:
             return self.rows.get("segmented", [])
+        if "FROM recorded_meeting_quarter" in sql:
+            return self.rows.get("recorded_quarters", [])
         if "data_center_meeting_mention" in sql:
             return self.rows.get("quarters", [])
         if "FROM meeting_speaker_position p WHERE p.meeting_speaker_id IN" in sql and "avg(p.heat)" in sql:
@@ -92,6 +94,7 @@ ROWS = {
     "places": [{"key": "road", "n": 25}],
     "segmented": [{"n": 44}],
     "quarters": [{"quarter": "2026-Q1", "meetings": 10, "passages": 40, "comments": 70}],
+    "recorded_quarters": [{"quarter": "2026-Q1", "recorded_meetings": 250}],
 }
 
 
@@ -111,8 +114,15 @@ def test_metrics_shape_and_stance_unknown(get) -> None:
     assert body["roles"][0]["label"] == "Resident"
     assert body["places"][0]["label"] == "Roads and routes"
     q = body["mentions_per_meeting_by_quarter"][0]
-    assert q == {"quarter": "2026-Q1", "meetings_with_mention": 10, "mention_passages": 40,
-                 "passages_per_meeting": 4.0, "comments": 70}
+    assert q == {
+        "quarter": "2026-Q1",
+        "meetings_with_mention": 10,
+        "mention_passages": 40,
+        "passages_per_meeting": 4.0,
+        "comments": 70,
+        "recorded_meetings": 250,
+        "share": 0.04,
+    }
     # Stance-dependent numbers are unknown, with the reason, never 0.
     assert body["meetings_with_no_supporters"] is None and "phase 2" in body["no_supporters_reason"]
     assert body["positions"] is None
@@ -145,3 +155,49 @@ def test_heat_summary_needs_three_rated_speakers() -> None:
     assert dcc._heat_summary([{"rated": 0, "mean": None, "peak": None}]) is None
     h = dcc._heat_summary([{"rated": 3, "mean": 2.3333, "peak": 4}])
     assert h is not None and (h.speakers_rated, h.mean, h.peak) == (3, 2.33, 4)
+
+
+def test_quarter_share_is_null_when_recorded_denominator_missing(get) -> None:
+    rows = {k: v for k, v in ROWS.items() if k != "recorded_quarters"}
+    body = get(_Conn(rows)).json()
+    q = body["mentions_per_meeting_by_quarter"][0]
+    assert q["recorded_meetings"] is None and q["share"] is None
+
+
+def test_quarter_share_degrades_gracefully_when_recorded_meeting_quarter_absent(get) -> None:
+    class _MissingQuarterConn(_Conn):
+        async def fetch(self, sql: str, *params: Any):
+            if "FROM recorded_meeting_quarter" in sql:
+                raise asyncpg.UndefinedTableError('relation "recorded_meeting_quarter" does not exist')
+            return await super().fetch(sql, *params)
+
+    r = get(_MissingQuarterConn(ROWS))
+    assert r.status_code == 200
+    q = r.json()["mentions_per_meeting_by_quarter"][0]
+    assert q["recorded_meetings"] is None and q["share"] is None
+
+
+def test_quarter_share_degrades_gracefully_when_recorded_meeting_quarter_absent(get) -> None:
+    class _MissingRmqConn(_Conn):
+        async def fetch(self, sql: str, *params: Any):
+            if "FROM recorded_meeting_quarter" in sql:
+                raise asyncpg.UndefinedTableError('relation "recorded_meeting_quarter" does not exist')
+            return await super().fetch(sql, *params)
+
+    r = get(_MissingRmqConn(ROWS))
+    assert r.status_code == 200
+    q = r.json()["mentions_per_meeting_by_quarter"][0]
+    assert q["recorded_meetings"] is None and q["share"] is None
+
+
+def test_missing_recorded_meeting_quarter_table_degrades_gracefully(get) -> None:
+    class _MissingQuarterConn(_Conn):
+        async def fetch(self, sql: str, *params: Any):
+            if "FROM recorded_meeting_quarter" in sql:
+                raise asyncpg.UndefinedTableError('relation "recorded_meeting_quarter" does not exist')
+            return await super().fetch(sql, *params)
+
+    r = get(_MissingQuarterConn(ROWS))
+    assert r.status_code == 200
+    q = r.json()["mentions_per_meeting_by_quarter"][0]
+    assert q["recorded_meetings"] is None and q["share"] is None
