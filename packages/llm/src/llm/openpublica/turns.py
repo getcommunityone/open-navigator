@@ -49,10 +49,11 @@ MAX_TURN_CHARS = 1200
 MIN_WORDS_PER_MINUTE = 60.0
 THIN_TEXT_REASON = "openpublica_text_thin"
 #: #3413: a meeting whose OpenPublica segments span less than this share of its listed length (``minutes``) is read
-#: short: captions that stop partway through (or start late) miss items even when the text they hold is dense.
+#: short: captions that stop partway through miss items even when the text they hold is dense. Only the span's length
+#: counts, not where it sits in the recording.
 #: PROVISIONAL, like the words-a-minute floor: set low so a recording with a few minutes of silence at either end is
 #: never caught. ``--min-openpublica-coverage`` overrides it; 0 turns the check off. A meeting with no listed length
-#: is not checked.
+#: is not checked, nor one whose length is a stand-in (``minutes_known: false`` in the batch entry).
 MIN_COVERAGE = 0.75
 SHORT_TEXT_REASON = "openpublica_text_short"
 
@@ -714,7 +715,9 @@ def run(
                 {"video_id": vid, "status": "no_speaker_segments", "cost_usd": 0.0}
             )
             continue
-        thin = thin_text(data["segments"], min_wpm, minutes=m.get("minutes"), min_coverage=min_coverage)
+        # a stand-in length (minutes_known false: OpenPublica gave no duration) is not checked
+        minutes = m.get("minutes") if m.get("minutes_known", True) else None
+        thin = thin_text(data["segments"], min_wpm, minutes=minutes, min_coverage=min_coverage)
         if thin and thin["fallback_reason"] == SHORT_TEXT_REASON:
             logger.warning(
                 "{}: OpenPublica text covers {:.0%} of the {} listed minutes (floor {:.0%}); not read from it",

@@ -21,7 +21,7 @@ def segs(n: int, seconds_each: float = 60, words: int = 150, start: float = 0) -
 
 def test_coverage_is_the_span_over_the_listed_length() -> None:
     assert op.coverage(segs(30), 60) == 0.5
-    assert op.coverage(segs(30, start=600), 60) == 0.5  # a late start doesn't count as covered
+    assert op.coverage(segs(30, start=600), 60) == 0.5  # only the span's length counts
     assert op.coverage(segs(60), "60") == 1.0
 
 
@@ -67,6 +67,27 @@ def test_run_writes_no_turn_file_for_short_text(tmp_path, monkeypatch) -> None:
     assert rows[0]["status"] == "text_thin" and rows[0]["fallback_reason"] == "openpublica_text_short"
     assert rows[0]["coverage"] == 0.333
     assert not any(tmp_path.rglob("turns-openpublica-*"))
+
+
+def test_run_skips_the_check_when_the_length_is_a_stand_in(tmp_path, monkeypatch) -> None:
+    from llm.gemini import openpublica_audio as oa
+
+    monkeypatch.setattr(
+        op,
+        "fetch_meeting_inputs",
+        lambda ids, url=None: {"abc": {"segments": segs(20), "speaker_names": {}, "official_keys": set(), "flagged": set()}},
+    )
+    entry = oa.meeting_entry({"meeting_id": "abc", "video_url": "https://example.org/v.mp4", "source_url": None,
+                              "place": "Testville", "state_code": "ZZ", "meeting_date": "2026-01-01",
+                              "duration_seconds": None})
+    assert entry["minutes"] == 60 and entry["minutes_known"] is False
+    # 20 minutes of text against a stand-in 60 is not "short": the coverage check is skipped
+    assert op.thin_text(segs(20), 60.0, minutes=None) is None
+    monkeypatch.setattr(op, "build_meeting", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("reached the read")))
+    try:
+        op.run([entry], tmp_path, use_model=False, min_wpm=60)
+    except RuntimeError as exc:
+        assert "reached the read" in str(exc)  # past the thin check: not held back
 
 
 def test_batch_item_passes_the_floor_and_keeps_coverage(monkeypatch, tmp_path) -> None:

@@ -449,8 +449,10 @@ python -m llm.gemini.audio_extract batch --meetings m.json --out progress.json -
   - Under the floor (`MIN_COVERAGE`), the meeting is handled like thin text, with `fallback_reason:
     openpublica_text_short`, plus `coverage` and `min_coverage`. The status stays `skipped_openpublica_text_thin`
     without `--allow-gemini`.
-  - A meeting with no listed length isn't checked. The words-a-minute check runs first, and its reason wins when both
-    fail.
+  - A meeting with no listed length isn't checked. That includes an OpenPublica entry whose 60 minutes is only a
+    stand-in for slicing because OpenPublica gave no duration (`minutes_known: false`). Only the span's length counts,
+    not where it sits in the recording.
+  - The words-a-minute check runs first, and its reason wins when both fail.
   - `--min-openpublica-coverage` sets the floor for one run (0 turns the check off), on both `audio_extract batch`
     and `llm.openpublica.turns`.
   - **The floor is provisional: 75% of the listed length.** It is set low so that a recording with a few silent
