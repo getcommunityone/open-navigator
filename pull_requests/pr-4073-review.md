@@ -4,88 +4,44 @@ branch: feat/4059-ask-the-city
 title: "feat(short-term-rentals): visitors can ask a city for a number it hasn't published, and send us the reply"
 author: jcbowyer
 reviewed_at: 2026-12-16
-reviewer: github-actions
-head_sha: 88e5744ba12f848302c3bf60e8e15c5a3fb6b952
-verdict: approve
+reviewer: general-purpose subagent (read-only) and coordinator
+verdict: approve-with-nits
 ---
 
-# PR Review: feat(short-term-rentals): visitors can ask a city for a number it hasn't published, and send us the reply
+# PR Review: visitors can ask a city, and send us the reply
 
 ## Summary
-
-Automated review (#648) for PR #4073 on `feat/4059-ask-the-city`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
-
-## Scope of Change
-
-- `Makefile`
-- `api/data_version.py`
-- `api/main.py`
-- `api/models.py`
-- `api/routes/city_questions.py`
-- `api/routes/conversion_events.py`
-- `api/routes/short_term_rentals.py`
-- `dbt_project/contracts/place_law_area.odcs.yaml`
-- `dbt_project/contracts/place_topic_contact.odcs.yaml`
-- `dbt_project/contracts/products/open-navigator-public-api.odps.yaml`
-- `dbt_project/macros/publish_public_serving.sql`
-- `dbt_project/models/marts/_schema_place_law_area.yml`
-- `dbt_project/models/marts/_schema_place_topic_contact.yml`
-- `dbt_project/models/marts/place_law_area.sql`
-- `dbt_project/models/marts/place_topic_contact.sql`
-- `dbt_project/seeds/_schema_place_law_area_rule.yml`
-- `dbt_project/seeds/_schema_topic_office_contact.yml`
-- `dbt_project/seeds/place_law_area_rule.csv`
-- `dbt_project/seeds/place_license_count.csv`
-- `dbt_project/seeds/topic_office_contact.csv`
-- `packages/hosting/scripts/neon/migrations/119_revoke_public_reader_runtime_tables.sql`
-- `packages/hosting/scripts/neon/migrations/125_city_questions.sql`
-- `packages/hosting/src/hosting/neon/sync_public_to_neon.py`
-- `pull_requests/pr-4051-review.md`
-- `pull_requests/pr-4073-review.md`
-- `tests/test_api_city_questions_4059.py`
-- `tests/test_api_rental_rule_areas.py`
-- `web_app/src/api/cityQuestions.ts`
-- `web_app/src/components/actions/AskCity.test.tsx`
-- `web_app/src/components/actions/AskCity.tsx`
-- `web_app/src/components/stance/NextStepsPanel.tsx`
-- `web_app/src/components/stance/RulesLayerFrame.tsx`
-- `web_app/src/components/stance/rulesLayer.test.tsx`
-- `web_app/src/lib/analytics.ts`
-- `web_app/src/lib/api.types.ts`
-- `web_app/src/lib/ruleAreaPopup.ts`
-- `web_docs/docs/development/analytics-events.md`
-- `web_docs/docs/development/ask-the-city.md`
-- `web_docs/docs/development/codified-law-storage.md`
-- `web_docs/docs/guides/data-stories.md`
-
-## CI Status
-
-See the PR checks on `88e5744ba12f`.
+Adds an "Ask <city>" button to the short-term rentals story and its rules map. The reader's own email or phone sends the
+question; we send nothing. The reader can then paste the reply, which waits for a check and is never shown as sent.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+- **Secrets:** clean.
+- **Fabricated data:** clean. The contact is the city's published address, with its source link.
+- **Personal data:** replies are free text, so email addresses and phone numbers are removed before saving, errors log only
+  their type, and migration 125 keeps the read-only role out of both tables. A name in a reply is not removed; the form
+  asks readers to leave names out, and replies are never served.
+- **Destructive or bulky changes:** none. Two new tables.
 
 ## Findings
-
 ### 🔴 Blocking (Critical)
-
 None.
 
-### 🟡 Should fix (Important)
+### 🟡 Should fix (all fixed in the branch)
+1. Nothing limited how many replies could pile up: at most 5 can wait for one place.
+2. Some phone and email forms got past the removal, including an address inside the link: fixed, with tests.
+3. A name shared by a city and a township (Duluth, MN) gave no button: the city is now chosen.
+4. Closing the form lost the text and let the same reply be sent twice: it now stays mounted.
 
-None from automated heuristics.
+### 🔵 Nits (left)
+- `ask_city` counts opening the email or phone app or copying the question. We can't see whether it was sent, and the docs
+  say so. `city_reply_sent` is counted only after the API has stored the reply.
+- The button is hidden wherever `place_law_area` isn't published with its cap columns, because we can't tell what we know.
 
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
+## Checked on real data (2026-12-16)
+- Tuscaloosa: the question names both caps and goes to str@tuscaloosa.com, at 1400 px and 390 px. No console errors.
+- Duluth, MN: the email draft, copy, reply form and analytics events worked at 1400 px, before the review fixes. After them,
+  the button still shows and the API gives the right question and contact.
+- Found on the way, and also on `main`: a story freezes when its window goes from phone to desktop width (#4084).
 
 ## Verdict
-
-**approve**
+Approve with nits.
