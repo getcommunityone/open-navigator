@@ -41,7 +41,7 @@ DECLARE
         -- #3239: obituary partners (hashed API keys) and notices (private submitted text and emails).
         'obituary_partner',
         'obituary',
-        -- #3243: families' removal requests (private email and reason).
+        -- #3243: removal requests (the requester's email and reason).
         'obituary_removal_request'
     ];
     t text;
