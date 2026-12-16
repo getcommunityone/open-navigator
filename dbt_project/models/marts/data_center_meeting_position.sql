@@ -57,6 +57,9 @@ meetings as (
     where _rn = 1
       -- #3009: a recap, highlight reel, news conference or ceremony is not a meeting of a public body.
       and video_id not in (select video_id from {{ ref('int_not_a_meeting_recording') }})
+      -- #1992: event_meeting is append-only, so a superseded analysis of a recording can still sit
+      -- there. The grain is the preferred analysis of one recording, the same rule as dc_decisions.
+      and event_meeting_id in (select event_meeting_id from preferred)
 ),
 
 mention_videos as (

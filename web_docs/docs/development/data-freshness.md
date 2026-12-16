@@ -25,6 +25,28 @@ cd dbt_project
 .venv_dbt/bin/dbt test --select tag:freshness # served tables and coverage
 ```
 
+## YouTube uploads newer than bronze (#2682)
+
+The priority-state catalog is step 3 of the nightly crawl (`.claude/commands/nightly-crawl.md`):
+`packages/scrapers/scripts/youtube_run_priority_states_last_n.sh`. Someone starts that crawl. No GitHub
+workflow in this repository schedules the script.
+
+Without `CATALOG_FORCE=1`, the catalog asks YouTube for videos published after the newest
+`published_at` already stored for that channel (`YouTubeEventsLoader.get_most_recent_video_date`).
+`last_updated` is when the row was written, and a refresh rewrites it. Using that write time as the
+cursor skipped uploads that landed after the newest stored video and before the refresh.
+
+To list a channel whose public RSS feed is newer than bronze:
+
+```bash
+python -m scrapers.youtube.channel_freshness --states AL
+```
+
+The command reads `bronze.bronze_event_youtube`, then requests each channel's public RSS feed one at a
+time, at least 2 seconds apart, identified as `open-navigator`, and only through the VPN. It prints
+`state_code`, `jurisdiction_id`, `channel_id`, `bronze_published` and `rss_published`, and exits 1 when
+any channel is behind. A feed that does not answer is left off the list.
+
 <details>
 <summary>What's checked, and the limits</summary>
 
@@ -41,6 +63,7 @@ cd dbt_project
 | `public.recent_transcribed_meeting` (homepage "What's New") | newest `meeting_date` | 14 days | — |
 | `public.jurisdiction_state_aggregate` (stats) | `last_updated` | 7 days | — |
 | `public.data_center_site` | newest `last_seen_on` | 14 days | — |
+| `public.topic_upcoming` (what's coming up on a topic, #1311) | newest `built_at` | 2 days | — |
 | City homepage scrape coverage (`tests/assert_homepage_scrape_found_links.sql`) | share with a YouTube link | under 5% | — |
 
 The limits match how often each feed should change: the YouTube crawl runs nightly, analysis runs less often because

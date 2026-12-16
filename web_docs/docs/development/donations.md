@@ -24,7 +24,10 @@ It is hidden until the owner sets CommunityOne's Every.org page (`EVERYORG_COMMU
 `GiveLine` takes it as the `nonprofit` prop (`{ein, everyorgSlug, name}`); the slug wins over the EIN, and a record with
 neither, a malformed EIN or no name shows only the CommunityOne link, so a link never pays the wrong organization. It
 waits for the same owner switch as the CommunityOne link. Its click is `donate_start` with `method` `nonprofit`.
-Still to come: the API serving `ein` and `everyorg_slug` on organization records, and the action cards passing them in. No donation total is shown anywhere until real donations exist, and never a made-up "raised so far" figure.
+`GET /api/topics/{topic}/organizations` items now carry `ein`: only a 9-digit IRS EIN from `topic_organization_serving`, else
+null (#2364, 16 Dec 2026, after the next dbt rebuild and Neon sync; an older serving copy without the column is read
+without it). `everyorg_slug` is on the items too but is always null: no source we hold carries an Every.org slug. Still
+to come: `ein` on upcoming items with `host_master_org_id`, and the action cards passing it into `GiveLine`. No donation total is shown anywhere until real donations exist, and never a made-up "raised so far" figure.
 
 Code: `web_app/src/components/actions/GiveLine.tsx`, `web_app/src/utils/donateLink.ts`, `api/routes/donations.py`.
 

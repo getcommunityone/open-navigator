@@ -39,7 +39,16 @@ selectmen meetings; the Tuckahoe, NY community's are very likely the Village of 
    county-equivalent is FUNCSTAT `F` and whose place is `N`. States count as governments by type; DC is a reviewed row
    in the seed `jurisdiction_government_override`, shown as "Washington, DC (District of Columbia)". Washington's place
    record points to it.
-6. **Neither exists** (Alaska's unorganized borough): both columns are null.
+6. **Counties with no government** (#2763, 2026-12-15): a county whose FUNCSTAT is not A/B/C (and isn't a reviewed
+   override) goes to the active city or town with the same area, where each covers at least 90% of the other
+   (`governing_basis = 'same_area_city'`). That covers Virginia's independent cities, whose county-equivalent
+   (FUNCSTAT `F`) duplicates the city record (`manassas_51683` → `manassas_5148952`), and Nantucket County → the Town
+   of Nantucket. A county with no same-area city or town is governed by its towns and the state (Massachusetts'
+   abolished counties such as Franklin, and Connecticut's counties). Its `governing_jurisdiction_id` is null and
+   `governing_basis = 'none'`, in the intermediate model and in `jurisdictions`. Decisions filed on such a county move
+   to its same-area city, as they do for a town or a merged city-county (`int_civic__decision_place`). The place page
+   says "Manassas is governed by Manassas city" and explains the shared area behind the ⓘ.
+7. **Neither exists** (Alaska's unorganized borough): both columns are null.
 
 ### Plain names
 
@@ -99,7 +108,7 @@ Per-video rows may have an empty `channel_id` when bronze holds none for the vid
 
 - Community pages that say "Arlington is part of Arlington County" and show its meetings:
   [#2762](https://github.com/getcommunityone/open-navigator/issues/2762).
-- The rest of counties with no government (Virginia's independent cities, abolished Massachusetts and Connecticut
-  counties): [#2763](https://github.com/getcommunityone/open-navigator/issues/2763). DC and the states are done.
+- Counts for the counties rule (#2763) after the owner's rebuild: how many counties get `same_area_city` and how many
+  `none`.
 - Free hosted websites for communities, and for governments with no website:
   [#2754](https://github.com/getcommunityone/open-navigator/issues/2754).

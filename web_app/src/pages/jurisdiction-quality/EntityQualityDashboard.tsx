@@ -115,6 +115,8 @@ type SummaryRow = {
   primary_from_state_directory?: number
   primary_from_wikidata?: number
   primary_from_wikipedia?: number
+  /** #2919: Census Government Units list (null until dbt rebuilds the summary marts). */
+  primary_from_census_cog?: number | null
   primary_from_owner_lookup?: number
   primary_from_override?: number
   with_youtube_channel?: number
@@ -142,6 +144,8 @@ type MunicipalityPlaceSummaryRow = {
   primary_from_state_directory?: number
   primary_from_wikidata?: number
   primary_from_wikipedia?: number
+  /** #2919: Census Government Units list (null until dbt rebuilds the summary marts). */
+  primary_from_census_cog?: number | null
   primary_from_owner_lookup?: number
   primary_from_override?: number
   with_youtube_channel?: number
@@ -238,10 +242,20 @@ type DrilldownPayload = {
   mapped_url_issues: MappedUrlIssueDrillRow[]
 }
 
+/** #2919: the special districts row of the quality export: districts, with a website, tracked. */
+export type SpecialDistrictSummary = {
+  entity: 'special_district'
+  total: number
+  with_website: number
+  tracked: number
+}
+
 export type QualityPayload = {
   generated_at: string | null
   database_host?: string | null
   summary_by_type: SummaryRow[]
+  /** #2919: special districts (public.special_districts, #2872); absent or null when the export has no such relation. */
+  special_district?: SpecialDistrictSummary | null
   summary_municipality_by_place_kind?: MunicipalityPlaceSummaryRow[]
   summary_by_acs_population_tier?: {
     jurisdiction_type: string
@@ -330,6 +344,8 @@ export type QualityPayload = {
           primary_from_state_directory?: number
           primary_from_wikidata?: number
           primary_from_wikipedia?: number
+          /** #2919: Census Government Units list (null until dbt rebuilds the summary marts). */
+          primary_from_census_cog?: number | null
           primary_from_owner_lookup?: number
           primary_from_override?: number
         }[]
@@ -346,6 +362,8 @@ export type QualityPayload = {
           primary_from_state_directory?: number
           primary_from_wikidata?: number
           primary_from_wikipedia?: number
+          /** #2919: Census Government Units list (null until dbt rebuilds the summary marts). */
+          primary_from_census_cog?: number | null
           primary_from_owner_lookup?: number
           primary_from_override?: number
         }[]
@@ -456,19 +474,19 @@ const ENTITY_META: Record<
     label: 'Cities',
     icon: '🏙',
     accentVar: '--jmq-amber',
-    sourceKeys: ['uscm', 'league', 'state_directory', 'gsa', 'wikidata', 'wikipedia', 'owner_lookup', 'override'],
+    sourceKeys: ['uscm', 'league', 'state_directory', 'gsa', 'wikidata', 'wikipedia', 'census_cog', 'owner_lookup', 'override'],
   },
   towns: {
     label: 'Towns & Townships',
     icon: '🏘',
     accentVar: '--jmq-red',
-    sourceKeys: ['gsa', 'league', 'state_directory', 'wikidata', 'wikipedia', 'owner_lookup', 'override'],
+    sourceKeys: ['gsa', 'league', 'state_directory', 'wikidata', 'wikipedia', 'census_cog', 'owner_lookup', 'override'],
   },
   counties: {
     label: 'Counties',
     icon: '🗺',
     accentVar: '--jmq-teal',
-    sourceKeys: ['naco', 'gsa', 'state_directory', 'wikidata', 'wikipedia', 'owner_lookup', 'override'],
+    sourceKeys: ['naco', 'gsa', 'state_directory', 'wikidata', 'wikipedia', 'census_cog', 'owner_lookup', 'override'],
   },
   schools: {
     label: 'School Districts',
@@ -476,6 +494,34 @@ const ENTITY_META: Record<
     accentVar: '--jmq-blue',
     sourceKeys: ['nces_directory', 'gsa', 'override'],
   },
+}
+
+/**
+ * #2919: the special districts row. Districts are not jurisdictions yet (#2880), so they have no tab: one line with the
+ * real counts from the export, or nothing when the export has none (never zeros).
+ */
+export function SpecialDistrictsRow({ row }: { row: SpecialDistrictSummary | null | undefined }) {
+  if (!row || !(row.total > 0)) return null
+  const pct = (row.with_website / row.total) * 100
+  return (
+    <div
+      className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-[10px] border border-[var(--jmq-border)] bg-[var(--jmq-surface2)] p-3 text-xs"
+      data-testid="jmq-special-districts-row"
+    >
+      <span className="text-[13px] font-bold text-[var(--jmq-text-muted)]">
+        <span className="mr-2 text-lg" aria-hidden>
+          🚒
+        </span>
+        Special districts
+      </span>
+      <span className="font-mono">{fmt(row.total)} districts</span>
+      <span className="font-mono">
+        {fmt(row.with_website)} with a website ({pct.toFixed(1)}%)
+      </span>
+      <span className="font-mono">{fmt(row.tracked)} tracked</span>
+      <span className="text-[var(--jmq-text-muted)]">Census 2022 Government Units list; not in the totals above.</span>
+    </div>
+  )
 }
 
 function fmt(n: number): string {
@@ -574,6 +620,7 @@ function aggregateMuniPrimaryFrom(
     primary_from_state_directory: 0,
     primary_from_wikidata: 0,
     primary_from_wikipedia: 0,
+    primary_from_census_cog: 0,
     primary_from_owner_lookup: 0,
     primary_from_override: 0,
   }
@@ -588,6 +635,7 @@ function aggregateMuniPrimaryFrom(
     sums.primary_from_state_directory += Number(r.primary_from_state_directory ?? 0)
     sums.primary_from_wikidata += Number(r.primary_from_wikidata ?? 0)
     sums.primary_from_wikipedia += Number(r.primary_from_wikipedia ?? 0)
+    sums.primary_from_census_cog += Number(r.primary_from_census_cog ?? 0)
     sums.primary_from_owner_lookup += Number(r.primary_from_owner_lookup ?? 0)
     sums.primary_from_override += Number(r.primary_from_override ?? 0)
   }
@@ -765,6 +813,7 @@ const PRIMARY_SOURCE_DEFS: {
     | 'primary_from_state_directory'
     | 'primary_from_wikidata'
     | 'primary_from_wikipedia'
+    | 'primary_from_census_cog'
     | 'primary_from_owner_lookup'
     | 'primary_from_override'
   >
@@ -779,6 +828,7 @@ const PRIMARY_SOURCE_DEFS: {
   { sourceKey: 'state_directory', field: 'primary_from_state_directory', label: 'State directory', fill: '#bf3989' },
   { sourceKey: 'wikidata', field: 'primary_from_wikidata', label: 'Wikidata', fill: '#990055' },
   { sourceKey: 'wikipedia', field: 'primary_from_wikipedia', label: 'Wikipedia', fill: '#57606a' },
+  { sourceKey: 'census_cog', field: 'primary_from_census_cog', label: 'Census list', fill: '#0550ae' },
   { sourceKey: 'owner_lookup', field: 'primary_from_owner_lookup', label: 'Owner lookup', fill: '#1a7f37' },
   { sourceKey: 'override', field: 'primary_from_override', label: 'Override', fill: '#116329' },
 ]
@@ -1022,6 +1072,8 @@ type EntityAcsBucketRow = {
   primary_from_state_directory?: number
   primary_from_wikidata?: number
   primary_from_wikipedia?: number
+  /** #2919: Census Government Units list (null until dbt rebuilds the summary marts). */
+  primary_from_census_cog?: number | null
   primary_from_owner_lookup?: number
   primary_from_override?: number
 }
@@ -1227,6 +1279,7 @@ function sourceBadgeClass(src: string): string {
     league: 'jmq-src-badge--league',
     wikidata: 'jmq-src-badge--wikidata',
     wikipedia: 'jmq-src-badge--wikidata',
+    census_cog: 'jmq-src-badge--gsa',
     owner_lookup: 'jmq-src-badge--override',
     override: 'jmq-src-badge--override',
   }
@@ -2256,6 +2309,7 @@ export default function EntityQualityDashboard({
         primary_from_state_directory: sum('primary_from_state_directory'),
         primary_from_wikidata: sum('primary_from_wikidata'),
         primary_from_wikipedia: sum('primary_from_wikipedia'),
+        primary_from_census_cog: sum('primary_from_census_cog'),
         primary_from_owner_lookup: sum('primary_from_owner_lookup'),
         primary_from_override: sum('primary_from_override'),
       }
@@ -2564,6 +2618,7 @@ export default function EntityQualityDashboard({
           )
         })}
       </div>
+      <SpecialDistrictsRow row={data.special_district} />
 
       <nav
         className="mb-5 flex flex-wrap items-center gap-1 border-b border-[var(--jmq-border)]"

@@ -5,6 +5,8 @@ import { STATE_CODES } from '../lib/usStates'
 import { resolveZipToChoices } from '../utils/resolvePlace'
 import { useLocation as useLocationContext, type LocationData, type LocationGranularity } from '../contexts/LocationContext'
 import { tracedFetch } from '../lib/api'
+import { fetchZipLookup, locationFromAnswer, planZipLookup, type ZipLookup } from '../utils/zipLookup'
+import ZipSplitQuestions from './ZipSplitQuestions'
 
 interface AddressLookupProps {
   onLocationFound: (location: LocationData) => void
@@ -87,6 +89,10 @@ export default function AddressLookup({ onLocationFound, initialAddress = '', co
   // When a ZIP spans cities / inside-vs-outside city limits, the user picks which
   // real place is home. Built from real geocode results (resolvePlace.buildZipChoices).
   const [choices, setChoices] = useState<{ label: string; loc: LocationData }[] | null>(null)
+  // Boundary-overlap answer (#2927): questions only for layers the ZIP splits. `base` is the geocoder's
+  // state/county/coordinates; the answered place goes on top of it.
+  const [zipSplit, setZipSplit] = useState<{ lookup: ZipLookup; base: LocationData } | null>(null)
+  const [zipAnswers, setZipAnswers] = useState<Record<string, string>>({})
   const [address, setAddress] = useState(initialAddress)
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -98,7 +104,7 @@ export default function AddressLookup({ onLocationFound, initialAddress = '', co
   const inputRef = useRef<HTMLInputElement>(null)
 
   const zipValid = /^\d{5}$/.test(zip)
-  const needsChoice = !!choices && choices.length > 1
+  const needsChoice = (!!choices && choices.length > 1) || !!zipSplit
 
   // Single commit point: record the resolved place and notify the parent. Used by
   // the ZIP path, the address path, and "use my location" so they stay consistent.
@@ -107,6 +113,8 @@ export default function AddressLookup({ onLocationFound, initialAddress = '', co
     setSuggestions([])
     setShowSuggestions(false)
     setChoices(null)
+    setZipSplit(null)
+    setZipAnswers({})
     setError(null)
 
     setFoundLocation(locationData)
@@ -123,8 +131,23 @@ export default function AddressLookup({ onLocationFound, initialAddress = '', co
     setIsLoading(true)
     setError(null)
     setChoices(null)
+    setZipSplit(null)
+    setZipAnswers({})
     try {
       const opts = await resolveZipToChoices(zip)
+      // Boundary overlap (#2927). Unavailable or failing falls back to the geocoder choices unchanged.
+      const lookup = await fetchZipLookup(zip).catch(() => null)
+      const plan = opts.length > 0 && lookup ? planZipLookup(lookup) : 'fallback'
+      if (lookup && plan === 'ask') {
+        setZipSplit({ lookup, base: opts[0].loc })
+        return
+      }
+      if (lookup && plan === 'resolve') {
+        const place = lookup.resolved.find((r) => r.layer === 'place')
+        const sd = lookup.resolved.find((r) => r.layer === 'school_district')
+        commitLocation(locationFromAnswer(opts[0].loc, place?.name ?? null, sd?.name ?? null))
+        return
+      }
       if (opts.length === 0) {
         setError("We couldn't find that ZIP. Try another, or search by address.")
       } else if (opts.length === 1) {
@@ -140,6 +163,20 @@ export default function AddressLookup({ onLocationFound, initialAddress = '', co
     }
   }
 
+  const answerZipQuestion = (layer: string, jurisdictionId: string) => {
+    if (!zipSplit) return
+    const answers = { ...zipAnswers, [layer]: jurisdictionId }
+    setZipAnswers(answers)
+    const { lookup, base } = zipSplit
+    if (!lookup.questions.every((q) => answers[q.layer])) return
+    const nameFor = (layer: string): string | null => {
+      const q = lookup.questions.find((x) => x.layer === layer)
+      const picked = q?.choices.find((c) => c.jurisdiction_id === answers[layer])
+      return picked?.name ?? lookup.resolved.find((r) => r.layer === layer)?.name ?? null
+    }
+    commitLocation(locationFromAnswer(base, nameFor('place'), nameFor('school_district')))
+  }
+
   const handleZipSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     if (isLoading || needsChoice) return
@@ -150,6 +187,8 @@ export default function AddressLookup({ onLocationFound, initialAddress = '', co
     setMode(next)
     setError(null)
     setChoices(null)
+    setZipSplit(null)
+    setZipAnswers({})
     setSuggestions([])
     setShowSuggestions(false)
   }
@@ -583,7 +622,16 @@ export default function AddressLookup({ onLocationFound, initialAddress = '', co
 
           {/* This ZIP spans cities / city limits — let the user say where home is.
               City taxes & boards stack on the county's, so the choice matters. */}
-          {needsChoice && choices && (
+          {zipSplit && (
+            <ZipSplitQuestions
+              zip={zip}
+              questions={zipSplit.lookup.questions}
+              answers={zipAnswers}
+              onAnswer={answerZipQuestion}
+            />
+          )}
+
+          {choices && choices.length > 1 && (
             <div className="rounded-lg border border-amber-200 bg-amber-50 p-4">
               <p className="text-sm font-medium text-amber-900">
                 {zip} crosses jurisdiction lines — which is home?

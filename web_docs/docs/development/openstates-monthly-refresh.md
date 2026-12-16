@@ -42,6 +42,22 @@ The server comes from `--server-url`, or else the server in the current `OPENSTA
 6. **Repoint:** it rewrites `OPENSTATES_DATABASE_URL` in the given env file and logs the old value with its password
    masked. Connection URLs are never printed or logged with their password.
 
+## From the batch-jobs page
+
+The page's **Data sources** panel lists **OpenStates monthly refresh** (source key `openstates_monthly`, in
+`packages/ingestion/src/ingestion/sources/registry.yaml`). Its row shows:
+
+- the last run's date and state, from the run's status file;
+- the dump month of the copy in use (`Dump 2026-12`), read from the database name in `OPENSTATES_DATABASE_URL`; a
+  hand-loaded database named `openstates` has no known month, so nothing is shown;
+- the bill count, from `bronze_bills_openstates` (the bills loaded from the copy in use).
+
+**Refresh** runs `python -m ingestion.openstates.restore --month current --download --repoint-env .env`, a fixed
+command from the registry (the request never supplies an argument, #2144). `current` means this calendar month in
+UTC. The page's own gates apply first: launches must be switched on (`SOURCES_ALLOW_LAUNCH=1`), the warehouse must be
+local, and C: needs `SOURCES_MIN_FREE_GB` (30) plus 10 GB free; the restore then checks its own 40 GB. After a
+refresh, run **OpenStates bills** to reload `bronze_bills_openstates` from the new copy.
+
 ## Rolling back
 
 The previous database is still there, untouched. To go back, set `OPENSTATES_DATABASE_URL` to the old database name
@@ -52,6 +68,7 @@ The previous database is still there, untouched. To go back, set `OPENSTATES_DAT
 
 - Built (cloud worker 8, 2026-12-16): `packages/ingestion/src/ingestion/openstates/restore.py`, with tests in
   `packages/ingestion/tests/test_openstates_restore_2183.py` that use a fake runner and fake disk (nothing is restored).
-- Not built yet: the `openstates_monthly` source on the batch-jobs page (`api/routes/batch_job_sources.py`, with
-  last-run date, dump month and bill count), the optional schedule on the 1st of the month (off by default), and the
-  first real run on the owner's machine.
+- Built (cloud worker 5, 2026-12-16): the `openstates_monthly` source on the batch-jobs page, with last-run date,
+  dump month and bill count (`api/routes/batch_job_sources.py`, `api/batch_jobs/source_refresh.py`).
+- Not built yet: the optional schedule on the 1st of the month (off by default), and the first real run on the owner's
+  machine.

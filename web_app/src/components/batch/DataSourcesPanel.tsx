@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { fetchDataSources, refreshDataSource, type DataSourceRow } from '../../api/batchJobs'
-import { formatCount, refreshState } from './dataSourcesLogic'
+import { dumpMonthLabel, formatCount, refreshState } from './dataSourcesLogic'
 
 // #1623: one row per refreshable source. Counts come only from the API; a missing count shows an em dash.
 
@@ -25,6 +25,9 @@ export function DataSourcesTable({ rows, onPreview, onRefresh }: {
             <td className="px-3 py-2">
               <div className="font-medium text-slate-900">{s.label}</div>
               <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-700">{COST_LABEL[s.cost_class] ?? s.cost_class}</span>
+              {dumpMonthLabel(s.dump_month) ? (
+                <span className="ml-1 text-[11px] text-slate-500">{dumpMonthLabel(s.dump_month)}</span>
+              ) : null}
             </td>
             <td className="px-3 py-2 tabular-nums text-slate-700">
               {Object.entries(s.rows).map(([t, n]) => (

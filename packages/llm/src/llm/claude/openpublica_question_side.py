@@ -21,6 +21,12 @@ the spending budget (``llm.usage.budget``, #3031). Every paid run needs the owne
 
     python -m llm.claude.openpublica_question_side --topic entertainment --dry-run
     LLM_BUDGET_USD_OPENPUBLICA_QUESTION_SIDE=1 python -m llm.claude.openpublica_question_side --topic entertainment --max-usd 1
+
+Without a paid run (#4029): ``--export`` writes the comments, redacted the same way, for an agent session or a person to
+read; ``--answers`` puts what they answered through the same checks and stores it under :data:`SESSION_VERSION`.
+
+    python -m llm.claude.openpublica_question_side --topic access-to-health-care --export comments.jsonl
+    python -m llm.claude.openpublica_question_side --topic access-to-health-care --answers answers.jsonl --model "<who read them>"
 """
 
 from __future__ import annotations
@@ -32,6 +38,7 @@ from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
+from pathlib import Path
 from typing import Any
 
 from loguru import logger
@@ -42,14 +49,18 @@ from llm.typesafe.screen_openpublica_comments import MINOR_RE, redact
 TABLE = "bronze.bronze_openpublica_comment_question_side"
 STAGE = "openpublica_question_side"
 #: Changes whenever the prompt, the answer format or the checks change.
-PROMPT_VERSION = "op-question-side-v1"
+PROMPT_VERSION = "op-question-side-v2"
+#: The version stored for answers read outside a paid run (``--answers``). Changes whenever the reading rules change.
+SESSION_VERSION = "op-question-side-session-v1"
+#: The topics the paid prompt was written and hand-checked for. Its rules use their examples, so others can't be sent.
+PROMPTED_TOPICS = frozenset({"entertainment"})
 DEFAULT_MODEL = "claude-haiku-5-5"
 MAX_OUTPUT_TOKENS = 1_200
 #: About what one answer writes, for the expected cost. The worst case uses MAX_OUTPUT_TOKENS.
 TYPICAL_OUTPUT_TOKENS = 150
 CHARS_PER_TOKEN = 3.0
 COMMENT_CHARS = 4_000
-WORKERS = 4
+WORKERS = 8
 
 SIDES = ("for", "against", "mixed", "none")
 SPEAKER_KINDS = ("resident", "official_or_staff", "applicant", "unclear")
@@ -59,6 +70,17 @@ COMMENT_PATTERNS = {
     "entertainment": (
         r"\m(ballparks?|stadiums?|arenas?|sports? (complex|facilit|venue)\w*|sportsplex|pickle ?ball"
         r"|concerts?|festivals?|amphitheat\w+|live music)\M"
+    ),
+    "access-to-health-care": (
+        r"(fluorid"
+        r"|\mmethadone|\mdetox|\mrecovery (center|facilit|home|hous)|\msober (living|home)"
+        r"|\m(addiction|substance (use|abuse)|drug|opioid|mental health|behavioral health) (treatment|recovery|center|facilit)"
+        r"|\mtreatment (center|facilit)"
+        r"|\mnaloxone|\mnarcan|\msyringe|\mneedle exchange|\mharm reduction|\moverdose prevention|\msafe injection"
+        r"|\mcrisis (response|team|intervention|responder)|\mmobile crisis|\mco-?respon(der|se)"
+        r"|\m(clinician|social worker|mental health (worker|professional|responder))"
+        r"|\mhospitals?\M.*\m(clos(e|ed|es|ing|ure)|levy|tax(es)?|district|authority|fund(s|ed|ing)?|subsid\w+|bonds?|sale|sell|save)\M"
+        r"|\m(clos(e|ed|es|ing|ure)|levy|tax(es)?|district|authority|fund(s|ed|ing)?|subsid\w+|bonds?|sale|sell|save)\M.*\mhospitals?\M)"
     ),
 }
 
@@ -94,18 +116,22 @@ For every question give a side:
   something else, or don't want other courts or fields turned into it.
 - "mixed": the comment covers several speakers on different sides of this question.
 - "none": anything else. Use it when the comment only mentions the thing, announces or invites people to an event, gives
-  thanks or facts, asks a question, complains about noise, parking or traffic without opposing the thing itself, is
-  about a private project or a private event with no public money, land or staff in it, or is about another subject.
+  thanks or facts, asks a question, raises a concern (cost, secrecy, noise, parking, traffic) without opposing the
+  thing itself, is about the rules, hours or upkeep of something that already exists, asks for another sport or group to
+  be included, is about a private project or a private event with no public money, land or staff in it, or is about
+  another subject.
 
 Rules:
 - The side is on the QUESTION, not on the agenda item. Someone in favour of turning pickleball courts back into tennis
   courts is against pickleball courts.
-- Never guess. When you can't tell, the side is "none".
+- The comment itself must say they want it or don't want it. Never work a side out from a worry, a fact or a
+  complaint. When you can't tell, the side is "none".
 - evidence is REQUIRED for "for", "against" and "mixed": copy 4 to 30 consecutive words exactly as they appear in the
-  comment. It is null for "none".
-- speaker_kind: "resident" for a member of the public, a local business or a community group; "official_or_staff" for
-  an elected or appointed official or government staff; "applicant" for a developer, a team, a vendor or their agent
-  asking for their own project; "unclear" when you can't tell.
+  comment, the words that say they want it or don't. It is null for "none".
+- speaker_kind: "resident" for a member of the public, a local business, a community group or several speakers from the
+  public, and for someone whose role isn't given; "official_or_staff" for an elected or appointed official or
+  government staff; "applicant" for a developer, a team, a vendor or their agent asking for their own project; "unclear"
+  only when the comment itself points both ways.
 - Never name anyone, and never infer a health condition, religion, immigration status or other sensitive trait.
 
 Return ONLY one JSON object, no markdown fences:
@@ -167,7 +193,8 @@ ON CONFLICT DO NOTHING
 """
 
 
-def select_sql(topic: str, questions: Sequence[Question], since: date, limit: int, *, table_exists: bool) -> tuple[str, list[Any]]:
+def select_sql(topic: str, questions: Sequence[Question], since: date, limit: int, *, table_exists: bool,
+               version: str = PROMPT_VERSION) -> tuple[str, list[Any]]:
     """The topic's resident comments not yet answered for every question, newest meetings first."""
     stored = ""
     params: list[Any] = [since, COMMENT_PATTERNS[topic]]
@@ -175,7 +202,7 @@ def select_sql(topic: str, questions: Sequence[Question], since: date, limit: in
         stored = f"""AND (SELECT count(*) FROM {TABLE} b
                           WHERE b.openpublica_meeting_comment_id = g.openpublica_meeting_comment_id
                             AND b.prompt_version = %s AND b.proposition_slug = ANY(%s)) < %s"""
-        params += [PROMPT_VERSION, [q.slug for q in questions], len(questions)]
+        params += [version, [q.slug for q in questions], len(questions)]
     sql = f"""
         SELECT g.openpublica_meeting_comment_id, s.comment_text, s.speaker_name
         FROM gold.openpublica_meeting_comment g
@@ -281,6 +308,54 @@ def _send(call: Call, model: str, system: str, comment: str) -> Any:
 MAX_FAILURES_IN_A_ROW = 8
 
 
+def export(args: argparse.Namespace, *, store: Any) -> dict[str, Any]:
+    """Write the comments to read, one JSON object per line: the id and the redacted text. Nothing is sent or stored."""
+    questions = topic_questions(args.topic)
+    sql, params = select_sql(args.topic, questions, args.since, args.limit, table_exists=store.table_exists(), version=SESSION_VERSION)
+    jobs = prepare(store.fetch(sql, params))
+    Path(args.export).write_text("".join(json.dumps({"id": cid, "text": text}) + "\n" for cid, text in jobs))
+    logger.success("{:,} comments written to {}", len(jobs), args.export)
+    return {"comments": len(jobs), "questions": [q.slug for q in questions]}
+
+
+def load_answers(args: argparse.Namespace, *, store: Any) -> dict[str, Any]:
+    """Check and store answers read outside a paid run: one JSON object per line, ``id`` plus the paid reply's fields.
+
+    The comment text comes from the warehouse, never from the file, so evidence is checked against the real comment."""
+    questions = topic_questions(args.topic)
+    answers: dict[str, dict[str, Any]] = {}
+    for line in Path(args.answers).read_text().splitlines():
+        if line.strip():
+            a = json.loads(line)
+            if str(a["id"]) in answers:
+                raise SystemExit(f"{a['id']}: answered twice")
+            answers[str(a["id"])] = a
+    sql, params = select_sql(args.topic, questions, args.since, args.limit, table_exists=store.table_exists(), version=SESSION_VERSION)
+    texts = dict(prepare(store.fetch(sql, params)))
+    summary: dict[str, Any] = {"prompt_version": SESSION_VERSION, "answered": 0, "rejected": 0, "dropped_sides": 0,
+                               "unknown": len(answers.keys() - texts.keys()), "unanswered": len(texts.keys() - answers.keys())}
+    stamp = datetime.now(UTC)
+    rows: list[dict[str, Any]] = []
+    for cid in [c for c in texts if c in answers]:
+        try:
+            checked, dropped = check_answer(answers[cid], texts[cid], questions)
+        except ValueError as err:
+            summary["rejected"] += 1
+            logger.warning("{}: answer not kept ({})", cid, err)
+            continue
+        for d in dropped:
+            logger.info("{}: {}", cid, d)
+        summary["answered"] += 1
+        summary["dropped_sides"] += len(dropped)
+        rows += [{"openpublica_meeting_comment_id": cid, "prompt_version": SESSION_VERSION, "model": args.model,
+                  "classified_at": stamp, **a} for a in checked]
+    if rows and not args.dry_run:
+        store.ensure_table()
+        store.save(rows)
+    logger.success("{answered:,} answers checked, {rejected} not kept, {dropped_sides} sides dropped", **summary)
+    return summary
+
+
 def run(
     args: argparse.Namespace,
     *,
@@ -288,6 +363,8 @@ def run(
     call: Call = _default_call,
     check_budget: Callable[..., Any] | None = None,
 ) -> dict[str, Any]:
+    if args.topic not in PROMPTED_TOPICS and not args.dry_run:
+        raise SystemExit(f"{args.topic}: the paid prompt isn't written for this topic; use --export and --answers")
     questions = topic_questions(args.topic)
     system = build_system(questions)
     sql, params = select_sql(args.topic, questions, args.since, args.limit, table_exists=store.table_exists())
@@ -363,7 +440,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--since", type=date.fromisoformat, default=date(2026, 1, 1), help="first meeting date (default 2026-01-01)")
     p.add_argument("--limit", type=int, default=10_000)
     p.add_argument("--max-usd", type=float, default=1.0, help="stop before a call that could pass this spend")
-    p.add_argument("--model", default=DEFAULT_MODEL)
+    p.add_argument("--model", default=DEFAULT_MODEL, help="the paid model, or with --answers who read the comments")
+    free = p.add_mutually_exclusive_group()
+    free.add_argument("--export", metavar="FILE", help="write the redacted comments to read; sends and stores nothing")
+    free.add_argument("--answers", metavar="FILE", help="check and store answers read outside a paid run")
     p.add_argument("--dry-run", action="store_true", help="count and price; send and write nothing")
     p.add_argument("--dsn", default="")
     return p
@@ -375,8 +455,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     from llm.typesafe.screen_transcripts import _database_url
 
     load_dotenv()
-    args = build_parser().parse_args(argv)
-    summary = run(args, store=PgStore(_database_url(args.dsn)))
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.answers and args.model == DEFAULT_MODEL:
+        parser.error("--answers needs --model: who read the comments")
+    work = export if args.export else load_answers if args.answers else run
+    summary = work(args, store=PgStore(_database_url(args.dsn)))
     print(json.dumps(summary, indent=1))
     return 0
 

@@ -118,7 +118,9 @@ relationship file, already downloaded under `data/cache/nces/relationship/`, int
 `bronze.bronze_nces_school_district_county`: one row per (`district_geoid`, `county_geoid`), PK both, with
 `land_area_m2`, `district_land_area_m2` (the sum of the district's parts), `vintage_year` (raw text) and `source_url`.
 It reads `.xlsx`, `.csv` and pipe- or tab-delimited text, matches headers by name, and stops with an error naming the
-columns found when the district id or county column is missing. `--dry-run` reports how many districts cross a county
+columns found when the district id or county column is missing. `LANDAREA` is published in square miles and stored as
+square metres. The 2023 file (`GRF23.zip`, loaded 2026-12-16) has 19,311 pairs for 13,368 districts; 4,051 districts cross
+a county line. `--dry-run` reports how many districts cross a county
 line without writing. Still to do: download the file and run the loader (local machine), the staging model, the
 `nces_relationship_file` source in `place_county` (keeping `district_point` only for districts the file lacks), the
 dbt test that every school district with recorded meetings has a county, and the new coverage in the table above.
