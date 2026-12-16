@@ -368,6 +368,7 @@
     'topic_legislation_bill', 'topic_legislation_category',
     'topic_upcoming', 'meeting_bill_link', 'ballot_measure_result', 'ballot_measure_topic_link',
     'topic_organization_serving', 'topic_organization_count', 'organization_event',
+    'organization_meeting_mention',
     'conference', 'conference_topic_link', 'alpr_local_group',
     'company_grant', 'patient_assistance_grant',
     'business', 'business_mention',
