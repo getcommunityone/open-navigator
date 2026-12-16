@@ -116,7 +116,13 @@ Putting it on this machine's scheduler is the owner's step; nothing starts it ye
 - Order: unread 2026 data-center meetings first, those with public-comment wording ahead of the rest, then other
   meetings by side-or-vote score.
 - A key answering HTTP 402 is set aside and named in the report, and its meeting goes to another free key. A worker
-  stops on its daily quota or after three failures in a row; the next day's run carries on.
+  stops only on its daily quota or a 402; the next day's run carries on.
+- Three failures in a row don't end a worker: it pauses 15 minutes and goes on (owner, 2026-12-15). Google answers
+  "unavailable" for long spells at night, and stopping then would end every worker.
+- Each meeting runs in its own process and is ended after 45 minutes, or the meeting's length if longer, so a hung
+  network lookup can't hold a worker for hours. A time-out or a crash counts as "unavailable".
+- An "unavailable" meeting goes to the back of the queue and is tried again later in the run, three tries in all.
+  A refused meeting isn't tried again; the report lists both.
 
 ```bash
 python -m llm.gemini.free_daily --dry-run --meetings meetings.json   # lists key names and the meeting order
