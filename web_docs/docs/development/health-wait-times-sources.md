@@ -18,10 +18,10 @@ The owner asked on 2026-12-10: "for health care I want to integrate with a lot o
 real time wait times." This page records every candidate source found, with its coverage, terms and verdict, so
 no session needs to repeat the research and no source is used without its terms confirmed.
 
-Until a source is cleared, the site shows CMS's past median ER time (#3130) and links to the hospital's own
+Until a source is cleared, the site shows CMS's past median ER time (#3136) and links to the hospital's own
 wait-time page. No figure on the site is labelled "live" or "real-time" unless a source has been cleared here.
 
-**Safety note (from #3130):** Every health-care screen must carry "In an emergency, call 911 or go to the nearest ER
+**Safety note (from #3136):** Every health-care screen must carry "In an emergency, call 911 or go to the nearest ER
 — do not rely on a wait-time estimate to decide whether to go."
 
 ---
@@ -38,9 +38,29 @@ wait-time page. No figure on the site is labelled "live" or "real-time" unless a
 | Data | Median ER door-to-discharge time, door-to-pain-medication time, and related quality measures |
 | Terms | Public domain (federal government data) |
 | Access | [data.cms.gov](https://data.cms.gov/) |
-| Verdict | **Use under published terms** — CMS data is public domain. This is already the basis for #3130. No live wait time, only past medians. |
+| Verdict | **Use under published terms** — CMS data is public domain. This is the basis for #3136. No live wait time, only past medians. |
 
-**Follow-up:** [#3130](https://github.com/getcommunityone/open-navigator/issues/3130) (CMS ER visit time loader).
+**Follow-up:** [#3136](https://github.com/getcommunityone/open-navigator/issues/3136) (CMS ER visit time loader; the issue number was mistyped as #3130 here until 2026-12-16).
+
+#### The loader (#3136, first slice, 2026-12-16)
+
+`python -m ingestion.cms.timely_care` (`packages/ingestion/src/ingestion/cms/timely_care.py`) loads the OP-18b
+(median time in the emergency department before going home) and OP-18c (the same for psychiatric patients) rows of the
+Provider Data Catalog dataset "Timely and Effective Care - Hospital" into `bronze.bronze_cms_timely_care`: one row per
+hospital (CMS certification number, `facility_id`) x `measure_id` x `end_date` (PK), with `minutes`, `sample`,
+`footnote`, `start_date`, `end_date`, `dataset_id`, `release_date`, `source_url` and `fetched_at`.
+
+- `--file <csv>` reads a downloaded copy (no network). `--download` reads the catalog entry
+  (`/provider-data/api/1/metastore/schemas/dataset/items/<id>`) for the CSV link and release date, checks the title says
+  "Timely", then fetches the CSV once as `open-navigator`. Refresh: quarterly, after CMS's release.
+- **Dataset id:** `yv7e-xc69` is the expected id. It could not be checked from the cloud session that wrote the loader
+  (data.cms.gov is outside its network), so confirm it on the catalog before the first `--download` and record the
+  date here. The title check stops a wrong id.
+- A hospital whose score isn't a number ("Not Available") keeps its row with `minutes` null; the mart drops it, so the
+  site says nothing for that hospital, never 0.
+- Still to do: the first load (owner's machine), the `hospital_ed_time` mart (PK `ccn`, `measure_id`, `period_end`;
+  matched to `care_location` until `hospital` exists, match rate reported), the Care Locations card line with the
+  period and the 911 note, and the API fields `ed_median_minutes`, `ed_period_start`, `ed_period_end`.
 
 ---
 
@@ -133,7 +153,7 @@ your terms. Contact: johnbowyer@communityone.com."
 
 | Source | Verdict | Follow-up |
 |---|---|---|
-| CMS Hospital Quality (past medians) | ✅ Use under published terms | #3130 |
+| CMS Hospital Quality (past medians) | ✅ Use under published terms | #3136 |
 | Health system self-published widgets | 🔗 Link only (no permission) | Owner to send request if needed |
 | Vital / Solv API | 💲 Paid — owner decides | File build issue after owner approval |
 | CDC NSSP / BioSense | 🔒 Needs DUA — not wait times | — |
@@ -145,7 +165,7 @@ your terms. Contact: johnbowyer@communityone.com."
 
 ## What to show until a live source is cleared
 
-Per #3130 and the safety rule:
+Per #3136 and the safety rule:
 - Display CMS's past **median ER visit time** for each CMS-reporting hospital.
 - Link to the hospital's own wait-time page (most large systems publish one).
 - Label the CMS figure clearly as "past median" or "typical wait (past data)".
@@ -154,6 +174,6 @@ Per #3130 and the safety rule:
 
 ## Related issues
 
-- [#3130](https://github.com/getcommunityone/open-navigator/issues/3130) — CMS ER visit time per hospital loader
+- [#3136](https://github.com/getcommunityone/open-navigator/issues/3136) — CMS ER visit time per hospital loader
 - [#3136](https://github.com/getcommunityone/open-navigator/issues/3136) — typical ER visit time feature
 - [#2623](https://github.com/getcommunityone/open-navigator/issues/2623) — hospitals and their departments
