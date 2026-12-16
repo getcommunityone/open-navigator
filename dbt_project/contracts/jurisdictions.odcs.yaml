@@ -132,6 +132,35 @@ schema:
       mustBe: 0
       dimension: completeness
       severity: error
+  - id: funcstat
+    name: funcstat
+    logicalType: string
+    physicalType: varchar(1)
+    description: 'Census TIGER functional status (#3911), from int_jurisdictions: A active government, B/C consolidated, S statistical, I inactive, F fictitious, E and others as Census defines them. Null where the source has none. The hosted community site rule (#2754) leaves out places with I or F.'
+    quality:
+    - type: library
+      metric: invalidValues
+      arguments:
+        validValues:
+        - A
+        - B
+        - C
+        - E
+        - F
+        - G
+        - I
+        - M
+        - N
+        - S
+        - T
+      mustBe: 0
+      dimension: conformity
+      severity: warning
+  - id: lsad
+    name: lsad
+    logicalType: string
+    physicalType: varchar(5)
+    description: Census Legal/Statistical Area Description code (#3911), from int_jurisdictions (places only today; null elsewhere).
   - id: governing_jurisdiction_id
     name: governing_jurisdiction_id
     logicalType: string
