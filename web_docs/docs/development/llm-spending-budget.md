@@ -93,6 +93,24 @@ python -m llm.usage.budget --model <the step's model>
 the catalog still run. To let them run, set a daily budget in the environment that starts the jobs (for example
 `LLM_DAILY_BUDGET_USD=5`).
 
+### Open Publica rewrite and Jev screen
+
+The two Open Publica jobs ask the guard themselves, in Python, before each paid request:
+
+- **Rewrite** (`python -m llm.openpublica.rewrite submit`, Claude batches): before each batch it checks the batch's
+  worst case, every request's input (about 4 characters a token) plus `MAX_TOKENS` of output, at the model's batch
+  price. A batch's usage is logged only when it is collected, so every request still in an uncollected batch (an
+  earlier run's, or this run's) is added to the estimate at the run's average worst case per request.
+- **Jev screen** (`python -m llm.openpublica.jev_screen`): before each meeting it checks the meeting's input at Jev's
+  input price. Jev logs each call as it goes, so each check sees the run's spend so far.
+- Both use their usage rows' own stage, so a step limit works for them: `LLM_BUDGET_USD_OPENPUBLICA_REWRITE` and
+  `LLM_BUDGET_USD_OPENPUBLICA_JEV_SCREEN`. Jev is counted on the `jev-*` monthly line ($20).
+- When a request doesn't fit, the job sends nothing more, logs `STOP: budget: skipped: …` with how many batches or
+  transcripts were left, puts the reason in its summary's `stopped` field and exits 0. At the default budget of 0 it
+  doesn't even open a client, so no API key is needed.
+- A model with no sourced price in `prices.yaml` adds 0 to the estimate; the daily and monthly limits still hold.
+- `--dry-run` sends nothing and skips the check.
+
 ## On the batch-jobs page
 
 The **Budget** panel, under Spend, shows today's spend against the daily budget (and says plainly when paid jobs are
@@ -116,10 +134,10 @@ refused) and this month's spend per model against its limit, with the total. It 
 
 - **Done ([#3031](https://github.com/getcommunityone/open-navigator/issues/3031)):**
   - the guard library, the command-line check and `llm.usage.report --month` (first part, #3811);
-  - the guard in the analyze launcher, and the Budget panel with `GET /api/batch-jobs/llm-budget` (second part).
+  - the guard in the analyze launcher, and the Budget panel with `GET /api/batch-jobs/llm-budget` (second part);
+  - the guard in the Open Publica rewrite and Jev screen (third part).
 - **Next:**
   - a `step` label on usage rows, so `LLM_BUDGET_USD_<STEP>` works in the launcher;
   - a check inside `meeting_transcript_policy` before each meeting, so a long jurisdiction can't run past the budget;
-  - the Open Publica rewrite and Jev screens;
   - pricing `jev-*` in `gold.llm_call_cost`;
   - the nightly crawl's per-step cost summary.

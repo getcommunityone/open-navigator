@@ -36,19 +36,32 @@ def import_saved(state: str, url: str, file: Path, cache_dir: Path = CACHE_DIR) 
     return import_html(state, url, file.read_text(errors="replace"), file, cache_dir)
 
 
-def import_html(state: str, url: str, html: str, file: Path, cache_dir: Path = CACHE_DIR) -> Path:
-    """File ``html`` as the cached copy of ``url``; ``file`` (the owner's saved copy) dates it."""
+def import_html(
+    state: str,
+    url: str,
+    html: str,
+    file: Path | None = None,
+    cache_dir: Path = CACHE_DIR,
+    *,
+    saved_at: datetime | None = None,
+) -> Path:
+    """File ``html`` as the cached copy of ``url``.
+
+    ``file`` (the owner's saved copy) dates it; a page pasted into the save-a-page queue (#2767) has no file and passes
+    ``saved_at`` instead.
+    """
     state = state.strip().upper()
     if is_bot_check(html):
-        raise ValueError(f"{file} is a bot-check page, not the directory")
+        raise ValueError(f"{file or url} is a bot-check page, not the directory")
     state_dir = cache_dir / state
     state_dir.mkdir(parents=True, exist_ok=True)
     dest = state_dir / f"{url_key(url)}.html"
     dest.write_text(html)
-    saved_at = datetime.fromtimestamp(file.stat().st_mtime, UTC).isoformat()
+    if saved_at is None:
+        saved_at = datetime.fromtimestamp(file.stat().st_mtime, UTC) if file else datetime.now(UTC)
     append_index(
         state_dir,
-        {"url": url, "status": 200, "fetched_at": saved_at, "depth": 0, "source": "saved_by_owner"},
+        {"url": url, "status": 200, "fetched_at": saved_at.isoformat(), "depth": 0, "source": "saved_by_owner"},
     )
     return dest
 
