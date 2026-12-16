@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { headerPlace, headerPlaceLabel, headerPlaceState, isScopeAwarePath, placePickRemounts, searchAfterPick, searchForNational, searchForScope, thisWeekHref } from './headerPlace'
+import { headerPlace, headerPlaceLabel, headerPlaceState, isScopeAwarePath, placePickRemounts, searchAfterPick, searchForNational, searchForScope, newsletterArchiveHref, thisWeekHref } from './headerPlace'
 
 const sp = (s: string) => new URLSearchParams(s)
 
@@ -109,5 +109,12 @@ describe('thisWeekHref (#3514)', () => {
     expect(thisWeekHref({ kind: 'national' })).toBeNull()
     expect(thisWeekHref({ kind: 'town', place: null })).toBeNull()
     expect(thisWeekHref({ kind: 'scoped', place: { stateCode: 'AL', city: null } })).toBeNull()
+  })
+})
+
+describe('newsletterArchiveHref (#4130)', () => {
+  it("opens the place's past newsletters, or asks for a place", () => {
+    expect(newsletterArchiveHref({ kind: 'scoped', place: { stateCode: 'AL', city: 'Tuscaloosa' } })).toBe('/this-week?state=AL&city=Tuscaloosa&view=archive')
+    expect(newsletterArchiveHref({ kind: 'scoped', place: { stateCode: 'AL', city: '' } })).toBe('/this-week?view=archive')
   })
 })

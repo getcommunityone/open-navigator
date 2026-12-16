@@ -6,6 +6,7 @@ import { CloseButton, usePageClose } from '../components/PageClose'
 import { useState, useEffect } from 'react'
 import { SOUND_EVENT, readSoundSetting, writeSoundSetting } from '../utils/stanceSound'
 import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useOfferedProviders } from '../hooks/useOfferedProviders'
 import { useAuth } from '../contexts/AuthContext'
 import AddressLookup from '../components/AddressLookup'
 import SettingsFollowing from '../components/settings/SettingsFollowing'
@@ -52,8 +53,12 @@ function parseAccountTab(raw: string | null): AccountTab {
   return 'profile'
 }
 
+const SIGN_IN_LABELS = { google: 'Google', facebook: 'Facebook', github: 'GitHub', huggingface: 'Hugging Face' } as const
+const SIGN_IN_PROVIDERS = Object.keys(SIGN_IN_LABELS) as (keyof typeof SIGN_IN_LABELS)[]
+
 export default function Settings() {
-  const { user, refreshUser } = useAuth()
+  const { user, refreshUser, login } = useAuth()
+  const signInProviders = useOfferedProviders(SIGN_IN_PROVIDERS, (p) => p)
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const isAdmin = Boolean(user?.is_admin)
@@ -231,7 +236,23 @@ export default function Settings() {
 
         {!user ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-6 px-6">
-            <p className="text-slate-600">Please sign in to access your account settings.</p>
+            <p className="text-slate-600">
+              {accountTab === 'following'
+                ? 'Sign in to get the weekly newsletter by email and to choose your alerts.'
+                : 'Please sign in to access your account settings.'}
+            </p>
+            <div className="flex flex-wrap justify-center gap-2" aria-label="Sign in with" role="group">
+              {signInProviders.map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => login(p, window.location.href)}
+                  className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-100"
+                >
+                  {SIGN_IN_LABELS[p]}
+                </button>
+              ))}
+            </div>
             <div className="w-full max-w-md">
               <StorySoundSetting />
             </div>
