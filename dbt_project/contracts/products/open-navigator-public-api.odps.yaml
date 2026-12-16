@@ -740,6 +740,11 @@ outputPorts:
   contractId: open-navigator-public-topic_question
   type: table
   description: The sub-questions the Claude meeting read asks for each Tier 1 topic (#3077), one row per (topic_id, proposition_slug), from the pass2_question seed (generated from the Pass 2 registry).
+- name: topic_question_contest
+  version: 1.0.0
+  contractId: open-navigator-public-topic_question_contest
+  type: table
+  description: 'Per topic question and area, the three signals that it is contested, from our own records (#3401): residents_divided (public speakers on both sides in one meeting), residents_vs_decision (the public leaned against what the body did on an item of the question''s topic in that meeting) and split_vote (ayes and nays on an item of the topic, in a meeting where the question came up).'
 - name: topic_question_reason
   version: 1.0.0
   contractId: open-navigator-public-topic_question_reason
