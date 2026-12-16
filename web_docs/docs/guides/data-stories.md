@@ -395,7 +395,7 @@ confusing."):
 
 A screen left out is not a step, a segment or a Next target. That includes Coming up, Nonprofits and What happened when
 nothing is on record, and any screen whose only populated category is the clear outcome (all green). The Overview does
-not list them. They are on the story quality report, `/data-explorer/story-quality` (`?story=`, `?state=`, `?city=`),
+not list them. They are on the story quality report, `/admin/story-quality` (`?story=`, `?state=`, `?city=`; admins only),
 one row per screen that was left out and why. When nothing was left out, the report says so and does not draw a row per
 screen. While a screen's data loads it stays and says so; a failed request says it could not be loaded. The single
 "unit matrix by who spoke" is not drawn for topics: the topic endpoints serve the AI reading as counts per scope, not

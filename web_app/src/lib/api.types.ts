@@ -3693,6 +3693,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/jurisdiction-mapping/quality-snapshot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Quality Snapshot
+         * @description The last saved website quality snapshot (JSON), or 404 when this server holds none.
+         *
+         *     ``python -m ingestion.jurisdictions.mapping.export_quality_json`` writes it.
+         */
+        get: operations["get_quality_snapshot_api_jurisdiction_mapping_quality_snapshot_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/jurisdiction-mapping/unmapped": {
         parameters: {
             query?: never;
@@ -28355,6 +28377,24 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    get_quality_snapshot_api_jurisdiction_mapping_quality_snapshot_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
