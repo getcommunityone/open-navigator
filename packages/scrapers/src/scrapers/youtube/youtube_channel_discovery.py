@@ -1460,7 +1460,8 @@ class YouTubeChannelDiscovery:
                     "subscriber_count": int(stats.get("subscriberCount", 0) or 0),
                     "view_count": int(stats.get("viewCount", 0) or 0),
                     "discovery_method": "youtube_api",
-                    "confidence": 0.95
+                    "confidence": 0.95,
+                    "channel_description": (item.get("snippet") or {}).get("description") or "",
                 })
 
         except VpnRequiredError:
@@ -1527,6 +1528,7 @@ class YouTubeChannelDiscovery:
                     "confidence": 0.98 if domain_in_description else 0.85,
                     "domain_search_host": host,
                     "domain_in_description": domain_in_description,
+                    "channel_description": snippet.get("description") or "",
                 })
         except VpnRequiredError:
             raise

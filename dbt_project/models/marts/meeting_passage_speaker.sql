@@ -8,6 +8,8 @@
     contract={'enforced': true},
     pre_hook=[
         "{{ meeting_passage_speaker_scan_table() }}",
+        "set local work_mem = '128MB'",
+        "set local jit = off",
         "set local statement_timeout = '2h'"
     ],
     post_hook=["{{ meeting_passage_speaker_sync() }}"]

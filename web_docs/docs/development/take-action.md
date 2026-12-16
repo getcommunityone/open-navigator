@@ -86,6 +86,14 @@ in `web_app/src/utils/officialScripts.ts`, and the events are in `web_app/src/ut
   carry a phone or email, and the list leaves out anyone without one. Many records are machine-extracted, and Texas
   county officers are the 2024 election winners, not a checked 2026 incumbent. See
   [CivicPatch Civic-Data](../data-sources/civicpatch.md).
+- **Call city hall** (#2481): `/api/officials/contacts` also returns `office_contact` (`phone`, `email`, `source_url`):
+  the place's general office, read from `public.jurisdiction_contact` (one row per `jurisdiction_id`). It matches the
+  city or town whose name is the city as given or `<city> city|town|village`, and answers `null` when the place has no
+  row, when two places share the name in the state, or while the relation isn't published. When no official has a
+  direct line, the list shows "Call [city] city hall" and "Email [city] city hall" with the source link
+  (`OfficeContactLine` in `OfficialActions.tsx`). With no `office_contact` it shows nothing more. Still to come: the
+  `jurisdiction_contact` mart from the state municipal leagues' city hall phones and emails, and league mayors in
+  `contact_official`.
 - The reader contacts the official from their own phone or mail app. The site never contacts anyone (AGENTS.md "Contact").
 
 ## Help listings: Call and Send to someone (#2367)
@@ -107,6 +115,21 @@ Each listing under "Get help here" on a place page (`homeless_resource`, #2314) 
 - **Text:** name, phone, address and city, website, and "Call first to check they can help". A domestic violence
   shelter's address is withheld by the record (`location_withheld`), so the text and voice script never include it.
 - Call appears only when the listing has a number to dial.
+
+## Book a health appointment (#2375)
+
+The Access to health care story's "What you can do" screen ends with **Book a health appointment**
+(`components/actions/BookHealthAppointment.tsx`, helpers in `utils/bookHealth.ts`):
+
+- The reader types a ZIP code (5 digits, or ZIP+4). The site asks `GET /api/health-centers/nearby?zip=&limit=3` and
+  lists the 3 nearest health centers, nearest first, with distance, address (never a withheld one), the "Inside" line
+  and the phone. Each row has the same Call and Send to someone actions as a help listing (above), under the Health care
+  tag, so the call script asks to book a visit.
+- **Privacy.** The ZIP stays in the component's state: never in the page address, browser storage or analytics, and the
+  route never logs it or puts it on a span (AGENTS.md, "Our users' data"). The form says "Used for this search only".
+- **No guessing.** An invalid ZIP asks for 5 digits. A ZIP the gazetteer doesn't list shows the route's note. Until
+  `public.zip_centroid` is published the route answers `available: false` and the section says searching by ZIP isn't
+  available yet, with 211 as the way to find care. The site never says a visit is booked.
 
 ## Add to your phone (#2367)
 
