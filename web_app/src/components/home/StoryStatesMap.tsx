@@ -639,10 +639,12 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   // #2518: the phone's "States that are small on this map" control is not drawn (the key and the data table are enough).
 
   // Loading (#1328): the map's own box and a quiet shimmer, no caption or counts; a failure says so with Try again.
-  if (isError) return <MapSkeleton aspect={zoom ? 1 : NATIONAL_MAP_ASPECT} error onRetry={() => void refetch()} />
+  // #3687: on the home page (`plainDrill`) the room above the map (title, controls, key) is held too.
+  const reserve = plainDrill ? 'home-national' : 'none'
+  if (isError) return <MapSkeleton aspect={zoom ? 1 : NATIONAL_MAP_ASPECT} reserve={reserve} error onRetry={() => void refetch()} />
   // While the counts that color the map are on their way the loading box stays (#1801): drawn now, the map would be all
   // in the "meetings only" color and then redrawn in the speakers' colors.
-  if (!grid || !boxes || byState == null || stanceLoading) return <MapSkeleton aspect={zoom ? 1 : NATIONAL_MAP_ASPECT} />
+  if (!grid || !boxes || byState == null || stanceLoading) return <MapSkeleton aspect={zoom ? 1 : NATIONAL_MAP_ASPECT} reserve={reserve} />
 
   const meetings = new Map(byState.map((s) => [s.state_code, s.meetings]))
   const maxMeetings = Math.max(0, ...byState.map((s) => s.meetings))

@@ -2,8 +2,10 @@
 
 Routes (prefix ``/api/me``), sign-in required (401 without it), every answer ``Cache-Control: no-store``:
 
-* ``GET /api/me/phone`` answers ``{has_phone, confirmed, last_digits}``. ``last_digits`` is the last two digits only,
-  so Settings can say "texts go to the number ending 00" without sending the number back. Reading never writes.
+* ``GET /api/me/phone`` answers ``{has_phone, confirmed, last_digits, can_text}``. ``last_digits`` is the last two digits
+  only, so Settings can say "texts go to the number ending 00" without sending the number back. ``can_text`` is true
+  only when ``TEXT_TRANSPORT`` is ``twilio``, so Settings offers texts only where a code can actually arrive. Reading
+  never writes.
 * ``PUT /api/me/phone`` with ``{phone, consent_version}`` stores the number unconfirmed, with when and to which wording
   the reader agreed, and texts a 6-digit code (202, ``{confirmed: false, code_sent: true, expires_in_minutes}``).
   US numbers only (422 otherwise). The same number, already confirmed, answers 200 and texts nothing. A new code goes
@@ -33,6 +35,7 @@ from core_lib.sms import (
     OutgoingText,
     SendResult,
     TextConfigError,
+    TextSettings,
     code_hash,
     code_text,
     codes_match,
@@ -66,6 +69,15 @@ def get_text_sender() -> TextSender:
     return send
 
 
+def get_texts_available() -> bool:
+    """True when this API can really text (``TEXT_TRANSPORT=twilio``). With ``console`` (the default) a code is only
+    logged, so Settings must not ask a reader to wait for one. A bad setting counts as unavailable."""
+    try:
+        return TextSettings.from_env().transport == "twilio"
+    except TextConfigError:
+        return False
+
+
 def get_code_secret() -> str:
     return SECRET_KEY
 
@@ -74,6 +86,7 @@ class PhoneState(BaseModel):
     has_phone: bool = False
     confirmed: bool = False
     last_digits: str | None = None
+    can_text: bool = Field(False, description="True only when the API can really send a text (TEXT_TRANSPORT=twilio).")
 
 
 class PhoneIn(BaseModel):
@@ -139,19 +152,22 @@ async def get_phone(
     response: Response,
     current_user: User = Depends(require_auth),
     db: Session = Depends(get_db),
+    can_text: bool = Depends(get_texts_available),
 ):
-    """Whether the reader has a number on file, whether it is confirmed, and its last two digits."""
+    """Whether the reader has a number on file, whether it is confirmed, its last two digits, and whether texts can be
+    sent at all."""
     response.headers["Cache-Control"] = NO_STORE
     try:
         row = db.get(UserPhone, current_user.user_id)
     except SQLAlchemyError as exc:
         return _unavailable(db, exc)
     if row is None:
-        return PhoneState()
+        return PhoneState(can_text=can_text)
     return PhoneState(
         has_phone=True,
         confirmed=row.confirmed_at is not None,
         last_digits=row.phone_e164[-2:],
+        can_text=can_text,
     )
 
 

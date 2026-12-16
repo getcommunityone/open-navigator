@@ -229,6 +229,9 @@ rate_limit_config = RateLimitConfig.from_env(
         "/api/obituaries/submit": "5/minute burst 2",
         # #3243: a family's removal request (POST /api/obituaries/{id}/removal-request); the longer submit rule wins there.
         "/api/obituaries/": "5/minute burst 2",
+        # #244: every address lookup (and #245's officials, which runs it) calls the Census Geocoder once; a resident
+        # looks up an address or two. Answers are never cached: the address must not be kept.
+        "/api/governing-body": "20/minute burst 5",
         # #2297: identity-free action counts; a page sends a handful per visit.
         "/api/conversion-events": "30/minute burst 10",
         # #3242: the free public obituary API and its RSS feed, open to any site.
@@ -520,6 +523,7 @@ from api.routes import meeting_bill_links as meeting_bill_links_routes
 from api.routes import meeting_calendar as meeting_calendar_routes
 from api.routes import conversion_events as conversion_events_routes  # #2297 step 3
 from api.routes import topic_caption_facts as topic_caption_facts_routes
+from api.routes import topic_reading_meetings as topic_reading_meetings_routes
 from api.routes import organizations as organizations_routes
 from api.routes import money_and_talk as money_and_talk_routes
 from api.routes import grandkid_outlook as grandkid_outlook_routes
@@ -628,6 +632,7 @@ app.include_router(meeting_calendar_routes.router)
 app.include_router(conversion_events_routes.router)
 # Prefix ("/api/topics") baked into the router (#1125): the facts behind a topic caption.
 app.include_router(topic_caption_facts_routes.router)
+app.include_router(topic_reading_meetings_routes.router)
 # Prefix ("/api/organizations") baked into the router (#1015): the organization page.
 app.include_router(organizations_routes.router)
 # Prefix ("/api/money-and-talk") baked into the router — include with NO extra prefix.
@@ -674,6 +679,10 @@ app.include_router(alpr_camera_points_routes.router, prefix="/api")
 from api.routes import health_center_points as health_center_points_routes
 
 app.include_router(health_center_points_routes.router, prefix="/api")
+# Venues and parks on the Entertainment map, grouped on the server (#3978).
+from api.routes import entertainment_locations as entertainment_locations_routes
+
+app.include_router(entertainment_locations_routes.router, prefix="/api")
 # Free medicine from patient assistance programs (#2945): the Access to health care story.
 from api.routes import free_medicine as free_medicine_routes
 
@@ -761,6 +770,10 @@ app.include_router(read_review_routes.admin_router, prefix="/api")
 from api.routes import website_lookup as website_lookup_routes
 
 app.include_router(website_lookup_routes.admin_router, prefix="/api")
+# The "Save a page" queue on the same admin page (#2767).
+from api.routes import save_page_queue as save_page_queue_routes
+
+app.include_router(save_page_queue_routes.router, prefix="/api")
 # Save public Facebook meetings one video at a time (#3473).
 from api.routes import facebook_meetings as facebook_meetings_routes
 

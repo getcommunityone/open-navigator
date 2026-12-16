@@ -34,6 +34,7 @@
   cost_class: free
   expected_gb: 10                        # on top of SOURCES_MIN_FREE_GB; the restore also checks its own 40 GB
   docs_url: https://data.openstates.org/postgres/monthly/
+  schedule: monthly_first                # off until SOURCES_SCHEDULE_ENABLED lists openstates_monthly (#2183)
 - key: openstates_officials
   label: OpenStates officials (load from local openstates DB)
   bronze_tables: [bronze_officials_openstates]

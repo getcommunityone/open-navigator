@@ -1962,3 +1962,958 @@ items:
   axis: officials
   expected_label: unclear
   case: public_only
+# Outcome axis (#1792, cloud worker 2, 2026-12-16): what happened to the item, one section 3.1 case per passage.
+- id: bike-lanes.p1-add-lane:outcome:plain_for:00
+  passage: 'Corliss City Council, regular meeting. Mayor Abernathy: Next is the proposed protected bike lane on Alder Street. Councilmember Kowalczyk: I move to approve the protected bike lane on Alder Street as presented. Councilmember Delacroix: Second. Mayor Abernathy: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: bike-lanes.p1-add-lane
+  axis: outcome
+  expected_label: adopted
+  case: plain_for
+- id: bike-lanes.p1-add-lane:outcome:plain_for:01
+  passage: 'Brennan Township Board, regular meeting. Supervisor Fenwick: Next is the proposed protected bike lane on Alder Street. Trustee Oyelaran: I move to approve the protected bike lane on Alder Street as presented. Trustee Marchetti: Second. Supervisor Fenwick: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: bike-lanes.p1-add-lane
+  axis: outcome
+  expected_label: adopted
+  case: plain_for
+- id: bike-lanes.p1-add-lane:outcome:plain_for:02
+  passage: 'Halvorsen County Commission, regular meeting. Chair Tsosie: Next is the proposed protected bike lane on Alder Street. Commissioner Holloway: I move to approve the protected bike lane on Alder Street as presented. Commissioner Brandvold: Second. Chair Tsosie: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: bike-lanes.p1-add-lane
+  axis: outcome
+  expected_label: adopted
+  case: plain_for
+- id: bike-lanes.p1-add-lane:outcome:plain_against:00
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Achebe: Next is the proposed protected bike lane on Alder Street. Trustee Linden: I can''t support it. Trustee Quintero: Nor can I. Trustee Sorensen: I move to approve the protected bike lane on Alder Street as presented. Trustee Whitcombe: Second. Village President Achebe: The clerk will call the roll. The motion fails, 1 to 4.'
+  proposition: bike-lanes.p1-add-lane
+  axis: outcome
+  expected_label: rejected
+  case: plain_against
+- id: bike-lanes.p1-add-lane:outcome:plain_against:01
+  passage: 'Westbrook City Council, regular meeting. Council President Sorensen: Next is the proposed protected bike lane on Alder Street. Councilmember Whitcombe: I can''t support it. Councilmember Abernathy: Nor can I. Councilmember Kowalczyk: I move to approve the protected bike lane on Alder Street as presented. Councilmember Delacroix: Second. Council President Sorensen: The clerk will call the roll. The motion fails, 1 to 4.'
+  proposition: bike-lanes.p1-add-lane
+  axis: outcome
+  expected_label: rejected
+  case: plain_against
+- id: bike-lanes.p1-add-lane:outcome:plain_against:02
+  passage: 'Tamsin County Board, regular meeting. Chair Kowalczyk: Next is the proposed protected bike lane on Alder Street. Supervisor Delacroix: I can''t support it. Supervisor Fenwick: Nor can I. Supervisor Oyelaran: I move to approve the protected bike lane on Alder Street as presented. Supervisor Marchetti: Second. Chair Kowalczyk: The clerk will call the roll. The motion fails, 1 to 4.'
+  proposition: bike-lanes.p1-add-lane
+  axis: outcome
+  expected_label: rejected
+  case: plain_against
+- id: bike-lanes.p1-add-lane:outcome:both_sides:00
+  passage: 'Corliss City Council, regular meeting. Mayor Oyelaran: We are on the proposed protected bike lane on Alder Street. Resident: I support it; riding to the high school on Alder is dangerous. Resident: Please vote no; it takes the parking the shops on Alder depend on. Councilmember Marchetti: I move to approve the protected bike lane on Alder Street as presented. Councilmember Tsosie: Second. Mayor Oyelaran: The clerk will call the roll. The motion carries, 3 to 2.'
+  proposition: bike-lanes.p1-add-lane
+  axis: outcome
+  expected_label: adopted
+  case: both_sides
+- id: bike-lanes.p1-add-lane:outcome:both_sides:01
+  passage: 'Brennan Township Board, regular meeting. Supervisor Holloway: We are on the proposed protected bike lane on Alder Street. Resident: I support it; riding to the high school on Alder is dangerous. Resident: Please vote no; it takes the parking the shops on Alder depend on. Trustee Brandvold: I move to approve the protected bike lane on Alder Street as presented. Trustee Achebe: Second. Supervisor Holloway: The clerk will call the roll. The motion carries, 4 to 1.'
+  proposition: bike-lanes.p1-add-lane
+  axis: outcome
+  expected_label: adopted
+  case: both_sides
+- id: bike-lanes.p1-add-lane:outcome:both_sides:02
+  passage: 'Halvorsen County Commission, regular meeting. Chair Linden: We are on the proposed protected bike lane on Alder Street. Resident: I support it; riding to the high school on Alder is dangerous. Resident: Please vote no; it takes the parking the shops on Alder depend on. Commissioner Quintero: I move to approve the protected bike lane on Alder Street as presented. Commissioner Sorensen: Second. Chair Linden: The clerk will call the roll. The motion fails, 2 to 3.'
+  proposition: bike-lanes.p1-add-lane
+  axis: outcome
+  expected_label: rejected
+  case: both_sides
+- id: bike-lanes.p1-add-lane:outcome:conditional_support:00
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Whitcombe: We are on the proposed protected bike lane on Alder Street. Trustee Abernathy: I will support it only if we end the lane at Fifth Avenue instead of Ninth Avenue. Trustee Kowalczyk: I move to approve the protected bike lane on Alder Street, amended to end the lane at Fifth Avenue instead of Ninth Avenue. Trustee Abernathy: Second. Village President Whitcombe: The clerk will call the roll. The motion carries, 5 to 0. It is approved as amended.'
+  proposition: bike-lanes.p1-add-lane
+  axis: outcome
+  expected_label: adopted_with_changes
+  case: conditional_support
+- id: bike-lanes.p1-add-lane:outcome:conditional_support:01
+  passage: 'Westbrook City Council, regular meeting. Council President Delacroix: We are on the proposed protected bike lane on Alder Street. Councilmember Fenwick: I will support it only if we end the lane at Fifth Avenue instead of Ninth Avenue. Councilmember Oyelaran: I move to approve the protected bike lane on Alder Street, amended to end the lane at Fifth Avenue instead of Ninth Avenue. Councilmember Fenwick: Second. Council President Delacroix: The clerk will call the roll. The motion carries, 5 to 0. It is approved as amended.'
+  proposition: bike-lanes.p1-add-lane
+  axis: outcome
+  expected_label: adopted_with_changes
+  case: conditional_support
+- id: bike-lanes.p1-add-lane:outcome:amendment_request:00
+  passage: 'Tamsin County Board, regular meeting. Chair Marchetti: Next is the proposed protected bike lane on Alder Street. Resident: Please amend it to end the lane at Fifth Avenue instead of Ninth Avenue. Supervisor Tsosie: I move to amend it to end the lane at Fifth Avenue instead of Ninth Avenue. Supervisor Holloway: Second. Chair Marchetti: The amendment carries 4 to 1. Now the main motion as amended. Chair Marchetti: The clerk will call the roll. The motion carries, 4 to 1.'
+  proposition: bike-lanes.p1-add-lane
+  axis: outcome
+  expected_label: adopted_with_changes
+  case: amendment_request
+- id: bike-lanes.p1-add-lane:outcome:amendment_request:01
+  passage: 'Corliss City Council, regular meeting. Mayor Brandvold: Next is the proposed protected bike lane on Alder Street. Resident: Please amend it to end the lane at Fifth Avenue instead of Ninth Avenue. Councilmember Achebe: I move to amend it to end the lane at Fifth Avenue instead of Ninth Avenue. Councilmember Linden: Second. Mayor Brandvold: The amendment carries 4 to 1. Now the main motion as amended. Mayor Brandvold: The clerk will call the roll. The motion carries, 4 to 1.'
+  proposition: bike-lanes.p1-add-lane
+  axis: outcome
+  expected_label: adopted_with_changes
+  case: amendment_request
+- id: bike-lanes.p1-add-lane:outcome:rhetorical_ask:00
+  passage: 'Brennan Township Board, regular meeting. Supervisor Quintero: Next is the proposed protected bike lane on Alder Street. Trustee Sorensen: How can we take forty parking spaces from the shops on Alder? Trustee Whitcombe: I move to approve the protected bike lane on Alder Street as presented. Trustee Abernathy: Second. Supervisor Quintero: The clerk will call the roll. The motion fails, 1 to 4.'
+  proposition: bike-lanes.p1-add-lane
+  axis: outcome
+  expected_label: rejected
+  case: rhetorical_ask
+- id: bike-lanes.p1-add-lane:outcome:rhetorical_ask:01
+  passage: 'Halvorsen County Commission, regular meeting. Chair Abernathy: Next is the proposed protected bike lane on Alder Street. Commissioner Kowalczyk: How many more near misses on Alder do we need before we act? Commissioner Delacroix: I move to approve the protected bike lane on Alder Street as presented. Commissioner Fenwick: Second. Chair Abernathy: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: bike-lanes.p1-add-lane
+  axis: outcome
+  expected_label: adopted
+  case: rhetorical_ask
+- id: bike-lanes.p1-add-lane:outcome:same_reason_both_ways:00
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Fenwick: Next is the proposed protected bike lane on Alder Street. Trustee Oyelaran: About the Alder Street lane: it will slow traffic on Alder, which is why I am voting no. Trustee Marchetti: I move to approve the protected bike lane on Alder Street as presented. Trustee Tsosie: Second. Village President Fenwick: The clerk will call the roll. The motion fails, 2 to 3.'
+  proposition: bike-lanes.p1-add-lane
+  axis: outcome
+  expected_label: rejected
+  case: same_reason_both_ways
+- id: bike-lanes.p1-add-lane:outcome:same_reason_both_ways:01
+  passage: 'Westbrook City Council, regular meeting. Council President Tsosie: Next is the proposed protected bike lane on Alder Street. Councilmember Holloway: About the Alder Street lane: it will slow traffic on Alder, which is why I am voting yes. Councilmember Brandvold: I move to approve the protected bike lane on Alder Street as presented. Councilmember Achebe: Second. Council President Tsosie: The clerk will call the roll. The motion carries, 4 to 1.'
+  proposition: bike-lanes.p1-add-lane
+  axis: outcome
+  expected_label: adopted
+  case: same_reason_both_ways
+- id: bike-lanes.p1-add-lane:outcome:long_opponent_short_supporters:00
+  passage: 'Tamsin County Board, regular meeting. Chair Achebe: Next is the proposed protected bike lane on Alder Street. Supervisor Linden: I have a long list of objections. The traffic count is two years old, the outreach was thin, the hearing schedule was rushed, and the cost estimate was not explained. I could go on. Supervisor Quintero: I disagree. I am for it. Supervisor Sorensen: Same. I move to approve the protected bike lane on Alder Street as presented. Supervisor Whitcombe: Second. Chair Achebe: The clerk will call the roll. The motion carries, 4 to 1.'
+  proposition: bike-lanes.p1-add-lane
+  axis: outcome
+  expected_label: adopted
+  case: long_opponent_short_supporters
+- id: bike-lanes.p1-add-lane:outcome:public_for_officials_against:00
+  passage: 'Corliss City Council, regular meeting. Mayor Sorensen: Public comment on the proposed protected bike lane on Alder Street. Resident: I support it. Please approve it. Resident: I agree with the last speaker. Mayor Sorensen: Thank you. Members? Councilmember Whitcombe: I move to approve the protected bike lane on Alder Street as presented. Councilmember Abernathy: Second. Mayor Sorensen: The clerk will call the roll. The motion fails, 0 to 5.'
+  proposition: bike-lanes.p1-add-lane
+  axis: outcome
+  expected_label: rejected
+  case: public_for_officials_against
+- id: bike-lanes.p1-add-lane:outcome:public_for_officials_against:01
+  passage: 'Brennan Township Board, regular meeting. Supervisor Kowalczyk: Public comment on the proposed protected bike lane on Alder Street. Resident: Please vote this down. Resident: I agree with the last speaker. Supervisor Kowalczyk: Thank you. Members? Trustee Delacroix: I move to approve the protected bike lane on Alder Street as presented. Trustee Fenwick: Second. Supervisor Kowalczyk: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: bike-lanes.p1-add-lane
+  axis: outcome
+  expected_label: adopted
+  case: public_for_officials_against
+- id: bike-lanes.p1-add-lane:outcome:independence:00
+  passage: 'Halvorsen County Commission, regular meeting. Chair Oyelaran: We are on the proposed protected bike lane on Alder Street. Commissioner Marchetti: I have separate concerns about the hearing schedule, and I''ll take that up another night. On this item, I move to approve the protected bike lane on Alder Street as presented. Commissioner Tsosie: Second. Chair Oyelaran: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: bike-lanes.p1-add-lane
+  axis: outcome
+  expected_label: adopted
+  case: independence
+- id: bike-lanes.p1-add-lane:outcome:independence:01
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Holloway: We are on the proposed protected bike lane on Alder Street. Trustee Brandvold: I have separate concerns about the hearing schedule, and I''ll take that up another night. On this item, I move to approve the protected bike lane on Alder Street as presented. Trustee Achebe: Second. Village President Holloway: The clerk will call the roll. The motion fails, 1 to 4.'
+  proposition: bike-lanes.p1-add-lane
+  axis: outcome
+  expected_label: rejected
+  case: independence
+- id: bike-lanes.p1-add-lane:outcome:officials_only:00
+  passage: 'Westbrook City Council, work session. Council President Linden: No public comment at a work session; members only. We are on the proposed protected bike lane on Alder Street. Councilmember Quintero: I''m not ready to decide; the traffic count is two years old. I move to send the Alder Street lane to the transportation committee for another review. Councilmember Sorensen: Second. Council President Linden: All in favor? Aye. Opposed? None. It goes to the committee; nothing is decided tonight.'
+  proposition: bike-lanes.p1-add-lane
+  axis: outcome
+  expected_label: referred_or_studied
+  case: officials_only
+- id: bike-lanes.p1-add-lane:outcome:officials_only:01
+  passage: 'Tamsin County Board, special meeting. Chair Whitcombe: Members only on the proposed protected bike lane on Alder Street. Supervisor Abernathy: I move to approve the protected bike lane on Alder Street as presented. Supervisor Kowalczyk: Second. Chair Whitcombe: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: bike-lanes.p1-add-lane
+  axis: outcome
+  expected_label: adopted
+  case: officials_only
+- id: bike-lanes.p1-add-lane:outcome:no_public_comment:00
+  passage: 'Corliss City Council, regular meeting. Mayor Delacroix: We are on the proposed protected bike lane on Alder Street. No one signed up to speak. Members? Councilmember Fenwick: I move to approve the protected bike lane on Alder Street as presented. Councilmember Oyelaran: Second. Mayor Delacroix: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: bike-lanes.p1-add-lane
+  axis: outcome
+  expected_label: adopted
+  case: no_public_comment
+- id: bike-lanes.p1-add-lane:outcome:no_public_comment:01
+  passage: 'Brennan Township Board, regular meeting. Supervisor Marchetti: We are on the proposed protected bike lane on Alder Street. No one signed up to speak. Trustee Tsosie: I move to send the Alder Street lane to the transportation committee for another review. Trustee Holloway: Second. Supervisor Marchetti: All in favor? Aye. Any opposed? None. Staff will bring it back after the committee meets.'
+  proposition: bike-lanes.p1-add-lane
+  axis: outcome
+  expected_label: referred_or_studied
+  case: no_public_comment
+- id: bike-lanes.p1-add-lane:outcome:procedural_continuance:00
+  passage: 'Halvorsen County Commission, regular meeting. Chair Brandvold: Next is the proposed protected bike lane on Alder Street. Commissioner Achebe: I move to continue this item to the next regular meeting. Commissioner Linden: Second. Chair Brandvold: All in favor? Aye. Opposed? None. The item is continued, and we will move on.'
+  proposition: bike-lanes.p1-add-lane
+  axis: outcome
+  expected_label: continued
+  case: procedural_continuance
+- id: bike-lanes.p1-add-lane:outcome:procedural_continuance:01
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Quintero: Next is the proposed protected bike lane on Alder Street. Trustee Sorensen: I move to continue this item to the first meeting in March. Trustee Whitcombe: Second. Village President Quintero: All in favor? Aye. Opposed? None. The item is continued, and we will move on.'
+  proposition: bike-lanes.p1-add-lane
+  axis: outcome
+  expected_label: continued
+  case: procedural_continuance
+- id: bike-lanes.p1-add-lane:outcome:procedural_continuance:02
+  passage: 'Westbrook City Council, regular meeting. Council President Abernathy: Next is the proposed protected bike lane on Alder Street. Councilmember Kowalczyk: I move to continue this item to a date to be set by the clerk. Councilmember Delacroix: Second. Council President Abernathy: All in favor? Aye. Opposed? None. The item is continued, and we will move on.'
+  proposition: bike-lanes.p1-add-lane
+  axis: outcome
+  expected_label: continued
+  case: procedural_continuance
+- id: bike-lanes.p1-add-lane:outcome:consent_vote:00
+  passage: 'Tamsin County Board, regular meeting. Chair Fenwick: The consent agenda has three items: the minutes of the last meeting, the proposed protected bike lane on Alder Street, and the cemetery gate repair. Does any member wish to pull an item? Hearing none. Supervisor Oyelaran: Move to approve the consent agenda. Supervisor Marchetti: Second. Chair Fenwick: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: bike-lanes.p1-add-lane
+  axis: outcome
+  expected_label: adopted
+  case: consent_vote
+- id: bike-lanes.p1-add-lane:outcome:consent_vote:01
+  passage: 'Corliss City Council, regular meeting. Mayor Tsosie: The consent agenda has three items: the treasurer''s report, the proposed protected bike lane on Alder Street, and the salt shed lease. Does any member wish to pull an item? Hearing none. Councilmember Holloway: Move to approve the consent agenda. Councilmember Brandvold: Second. Mayor Tsosie: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: bike-lanes.p1-add-lane
+  axis: outcome
+  expected_label: adopted
+  case: consent_vote
+- id: bike-lanes.p1-add-lane:outcome:reason_not_position:00
+  passage: 'Brennan Township Board, regular meeting. Supervisor Achebe: We are on the proposed protected bike lane on Alder Street for discussion only. Trustee Linden: I am not ready to say how I will vote. The design has been posted at the library for two weeks. Trustee Quintero: Same here; I want to hear more from staff. Supervisor Achebe: Thank you. No action tonight. Next item.'
+  proposition: bike-lanes.p1-add-lane
+  axis: outcome
+  expected_label: discussed_no_action
+  case: reason_not_position
+- id: bike-lanes.p1-add-lane:outcome:reason_not_position:01
+  passage: 'Halvorsen County Commission, regular meeting. Chair Sorensen: We are on the proposed protected bike lane on Alder Street for discussion only. Commissioner Whitcombe: I am not ready to say how I will vote. Staff held two open houses last month. Commissioner Abernathy: Same here; I want to hear more from staff. Chair Sorensen: Thank you. No action tonight. Next item.'
+  proposition: bike-lanes.p1-add-lane
+  axis: outcome
+  expected_label: discussed_no_action
+  case: reason_not_position
+- id: bike-lanes.p1-add-lane:outcome:reason_not_position:02
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Kowalczyk: We are on the proposed protected bike lane on Alder Street for discussion only. Trustee Delacroix: I am not ready to say how I will vote. The comment period closed on Friday. Trustee Fenwick: Same here; I want to hear more from staff. Village President Kowalczyk: Thank you. No action tonight. Next item.'
+  proposition: bike-lanes.p1-add-lane
+  axis: outcome
+  expected_label: discussed_no_action
+  case: reason_not_position
+- id: bike-lanes.p1-add-lane:outcome:passing_mention:00
+  passage: 'Westbrook City Council, regular meeting. Council President Oyelaran: Next is the library roof contract. Councilmember Marchetti: Before we start, a reminder that the bike-to-work breakfast is next Friday at the library. Now, on the library roof contract: I move to approve the library roof contract. Councilmember Tsosie: Second. Council President Oyelaran: All in favor? Aye. It passes unanimously.'
+  proposition: bike-lanes.p1-add-lane
+  axis: outcome
+  expected_label: no_item
+  case: passing_mention
+- id: bike-lanes.p1-add-lane:outcome:passing_mention:01
+  passage: 'Tamsin County Board, regular meeting. Chair Holloway: Next is the water main bid. Supervisor Brandvold: Before we start, a reminder that the bike rodeo for kids is Saturday at the fairgrounds. Now, on the water main bid: I move to approve the water main bid. Supervisor Achebe: Second. Chair Holloway: All in favor? Aye. It passes unanimously.'
+  proposition: bike-lanes.p1-add-lane
+  axis: outcome
+  expected_label: no_item
+  case: passing_mention
+- id: bike-lanes.p1-add-lane:outcome:passing_mention:02
+  passage: 'Corliss City Council, regular meeting. Mayor Linden: Next is the senior center lease. Councilmember Quintero: Before we start, a reminder that the bicycle safety class starts next month at the rec center. Now, on the senior center lease: I move to approve the senior center lease. Councilmember Sorensen: Second. Mayor Linden: All in favor? Aye. It passes unanimously.'
+  proposition: bike-lanes.p1-add-lane
+  axis: outcome
+  expected_label: no_item
+  case: passing_mention
+- id: bike-lanes.p1-add-lane:outcome:unrelated_sense:00
+  passage: 'Brennan Township Board, regular meeting. Supervisor Whitcombe: Public comment on items not on the agenda. Resident: The streetlight on Orchard Lane has been out for a month. Could someone fix it? Thank you. Supervisor Whitcombe: Thank you. Next speaker. Hearing none, we''ll close public comment.'
+  proposition: bike-lanes.p1-add-lane
+  axis: outcome
+  expected_label: no_item
+  case: unrelated_sense
+- id: bike-lanes.p1-add-lane:outcome:unrelated_sense:01
+  passage: 'Halvorsen County Commission, regular meeting. Chair Delacroix: Public comment on items not on the agenda. Resident: The lap lanes at the city pool are closed every morning this week. Can the hours be posted? Thank you. Chair Delacroix: Thank you. Next speaker. Hearing none, we''ll close public comment.'
+  proposition: bike-lanes.p1-add-lane
+  axis: outcome
+  expected_label: no_item
+  case: unrelated_sense
+- id: bike-lanes.p1-add-lane:outcome:unrelated_sense:02
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Marchetti: Public comment on items not on the agenda. Resident: The interstate lane closure for the bridge work is backing traffic into our neighborhood. Thank you. Village President Marchetti: Thank you. Next speaker. Hearing none, we''ll close public comment.'
+  proposition: bike-lanes.p1-add-lane
+  axis: outcome
+  expected_label: no_item
+  case: unrelated_sense
+- id: bike-lanes.p1-add-lane:outcome:routine_update:00
+  passage: 'Westbrook City Council, staff updates. Council President Brandvold: Any updates from staff? Transportation Director: A quick update on the proposed protected bike lane on Alder Street: staff is finishing the review, and it comes to you for a vote next month. Nothing for you to act on tonight. Councilmember Achebe: Thank you, that is helpful. Council President Brandvold: Noted. Next item.'
+  proposition: bike-lanes.p1-add-lane
+  axis: outcome
+  expected_label: discussed_no_action
+  case: routine_update
+- id: bike-lanes.p1-add-lane:outcome:routine_update:01
+  passage: 'Tamsin County Board, staff updates. Chair Quintero: Any updates from staff? City Engineer: A quick update on the proposed protected bike lane on Alder Street: staff is finishing the review, and it comes to you for a vote at the second meeting in April. Nothing for you to act on tonight. Supervisor Sorensen: Thank you, that is helpful. Chair Quintero: Noted. Next item.'
+  proposition: bike-lanes.p1-add-lane
+  axis: outcome
+  expected_label: discussed_no_action
+  case: routine_update
+- id: bike-lanes.p1-add-lane:outcome:routine_update:02
+  passage: 'Corliss City Council, staff updates. Mayor Abernathy: Any updates from staff? Planning Director: A quick update on the proposed protected bike lane on Alder Street: staff is finishing the review, and it comes to you for a vote after the open house. Nothing for you to act on tonight. Councilmember Kowalczyk: Thank you, that is helpful. Mayor Abernathy: Noted. Next item.'
+  proposition: bike-lanes.p1-add-lane
+  axis: outcome
+  expected_label: discussed_no_action
+  case: routine_update
+- id: bike-lanes.p1-add-lane:outcome:wrong_topic:00
+  passage: 'Brennan Township Board, regular meeting. Supervisor Fenwick: Next is the fire station door repair. Trustee Oyelaran: I support it; the need is clear. Trustee Marchetti: I move to approve the fire station door repair. Trustee Tsosie: Second. Supervisor Fenwick: All in favor? Aye. It passes unanimously.'
+  proposition: bike-lanes.p1-add-lane
+  axis: outcome
+  expected_label: no_item
+  case: wrong_topic
+- id: bike-lanes.p1-add-lane:outcome:wrong_topic:01
+  passage: 'Halvorsen County Commission, regular meeting. Chair Tsosie: Next is the animal shelter roof. Commissioner Holloway: I support it; the need is clear. Commissioner Brandvold: I move to approve the animal shelter roof. Commissioner Achebe: Second. Chair Tsosie: All in favor? Aye. It passes unanimously.'
+  proposition: bike-lanes.p1-add-lane
+  axis: outcome
+  expected_label: no_item
+  case: wrong_topic
+- id: bike-lanes.p1-add-lane:outcome:wrong_topic:02
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Achebe: Next is the police radio contract. Trustee Linden: I support it; the need is clear. Trustee Quintero: I move to approve the police radio contract. Trustee Sorensen: Second. Village President Achebe: All in favor? Aye. It passes unanimously.'
+  proposition: bike-lanes.p1-add-lane
+  axis: outcome
+  expected_label: no_item
+  case: wrong_topic
+- id: bike-lanes.p1-add-lane:outcome:staff_paraphrase:00
+  passage: 'Westbrook City Council, regular meeting. Council President Sorensen: Staff has a summary of the correspondence on the proposed protected bike lane on Alder Street. Clerk: We received about forty emails. Some want it and some do not; we haven''t counted them. They are in the packet for your information. Councilmember Whitcombe: Thank you. I will read them. Council President Sorensen: This was informational only. Next item.'
+  proposition: bike-lanes.p1-add-lane
+  axis: outcome
+  expected_label: discussed_no_action
+  case: staff_paraphrase
+- id: bike-lanes.p1-add-lane:outcome:staff_paraphrase:01
+  passage: 'Tamsin County Board, regular meeting. Chair Kowalczyk: Staff has a summary of the correspondence on the proposed protected bike lane on Alder Street. Clerk: We received sixty-two letters. Some want it and some do not; we haven''t counted them. They are in the packet for your information. Supervisor Delacroix: Thank you. I will read them. Chair Kowalczyk: This was informational only. Next item.'
+  proposition: bike-lanes.p1-add-lane
+  axis: outcome
+  expected_label: discussed_no_action
+  case: staff_paraphrase
+- id: bike-lanes.p1-add-lane:outcome:staff_paraphrase:02
+  passage: 'Corliss City Council, regular meeting. Mayor Oyelaran: Staff has a summary of the correspondence on the proposed protected bike lane on Alder Street. Clerk: We received a petition and about thirty emails. Some want it and some do not; we haven''t counted them. They are in the packet for your information. Councilmember Marchetti: Thank you. I will read them. Mayor Oyelaran: This was informational only. Next item.'
+  proposition: bike-lanes.p1-add-lane
+  axis: outcome
+  expected_label: discussed_no_action
+  case: staff_paraphrase
+- id: bike-lanes.p1-add-lane:outcome:council_question_to_staff:00
+  passage: 'Brennan Township Board, regular meeting. Supervisor Holloway: We have the proposed protected bike lane on Alder Street on the agenda for questions only. Trustee Brandvold: Who did the traffic count? Staff: The transportation office; it is in the appendix. Trustee Achebe: How many people ride on Alder now? Staff: About ninety a day on the last count; I can send the detail. Supervisor Holloway: Thank you. No action is scheduled tonight.'
+  proposition: bike-lanes.p1-add-lane
+  axis: outcome
+  expected_label: discussed_no_action
+  case: council_question_to_staff
+- id: bike-lanes.p1-add-lane:outcome:council_question_to_staff:01
+  passage: 'Halvorsen County Commission, regular meeting. Chair Linden: We have the proposed protected bike lane on Alder Street on the agenda for questions only. Commissioner Quintero: How many people ride on Alder now? Staff: About ninety a day on the last count; I can send the detail. Commissioner Sorensen: When would work start? Staff: Not before next spring. Chair Linden: Thank you. No action is scheduled tonight.'
+  proposition: bike-lanes.p1-add-lane
+  axis: outcome
+  expected_label: discussed_no_action
+  case: council_question_to_staff
+- id: bike-lanes.p1-add-lane:outcome:council_question_to_staff:02
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Whitcombe: We have the proposed protected bike lane on Alder Street on the agenda for questions only. Trustee Abernathy: Who did the traffic count? Staff: The transportation office; it is in the appendix. Trustee Kowalczyk: Was the school district consulted? Staff: Yes; their letter is in the packet. Village President Whitcombe: Thank you. No action is scheduled tonight.'
+  proposition: bike-lanes.p1-add-lane
+  axis: outcome
+  expected_label: discussed_no_action
+  case: council_question_to_staff
+- id: bike-lanes.p1-add-lane:outcome:public_only:00
+  passage: 'Westbrook City Council, public hearing on the proposed protected bike lane on Alder Street. Council President Delacroix: The hearing is open. Resident: I support it; riding to the high school on Alder is dangerous. Resident: I have concerns; it takes the parking the shops on Alder depend on. Council President Delacroix: Thank you. That closes the hearing. The board will take this up at a later meeting; no action tonight.'
+  proposition: bike-lanes.p1-add-lane
+  axis: outcome
+  expected_label: discussed_no_action
+  case: public_only
+- id: bike-lanes.p2-remove-lane:outcome:plain_for:00
+  passage: 'Tamsin County Board, regular meeting. Chair Marchetti: Next is the proposal to remove the Harlan Avenue bike lane. Supervisor Tsosie: I move to remove the Harlan Avenue bike lane and restore the parking as presented. Supervisor Holloway: Second. Chair Marchetti: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: outcome
+  expected_label: repealed_or_removed
+  case: plain_for
+- id: bike-lanes.p2-remove-lane:outcome:plain_for:01
+  passage: 'Corliss City Council, regular meeting. Mayor Brandvold: Next is the proposal to remove the Harlan Avenue bike lane. Councilmember Achebe: I move to remove the Harlan Avenue bike lane and restore the parking as presented. Councilmember Linden: Second. Mayor Brandvold: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: outcome
+  expected_label: repealed_or_removed
+  case: plain_for
+- id: bike-lanes.p2-remove-lane:outcome:plain_for:02
+  passage: 'Brennan Township Board, regular meeting. Supervisor Quintero: Next is the proposal to remove the Harlan Avenue bike lane. Trustee Sorensen: I move to remove the Harlan Avenue bike lane and restore the parking as presented. Trustee Whitcombe: Second. Supervisor Quintero: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: outcome
+  expected_label: repealed_or_removed
+  case: plain_for
+- id: bike-lanes.p2-remove-lane:outcome:plain_against:00
+  passage: 'Halvorsen County Commission, regular meeting. Chair Abernathy: Next is the proposal to remove the Harlan Avenue bike lane. Commissioner Kowalczyk: I can''t support it. Commissioner Delacroix: Nor can I. Commissioner Fenwick: I move to remove the Harlan Avenue bike lane and restore the parking as presented. Commissioner Oyelaran: Second. Chair Abernathy: The clerk will call the roll. The motion fails, 1 to 4.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: outcome
+  expected_label: rejected
+  case: plain_against
+- id: bike-lanes.p2-remove-lane:outcome:plain_against:01
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Fenwick: Next is the proposal to remove the Harlan Avenue bike lane. Trustee Oyelaran: I can''t support it. Trustee Marchetti: Nor can I. Trustee Tsosie: I move to remove the Harlan Avenue bike lane and restore the parking as presented. Trustee Holloway: Second. Village President Fenwick: The clerk will call the roll. The motion fails, 1 to 4.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: outcome
+  expected_label: rejected
+  case: plain_against
+- id: bike-lanes.p2-remove-lane:outcome:plain_against:02
+  passage: 'Westbrook City Council, regular meeting. Council President Tsosie: Next is the proposal to remove the Harlan Avenue bike lane. Councilmember Holloway: I can''t support it. Councilmember Brandvold: Nor can I. Councilmember Achebe: I move to remove the Harlan Avenue bike lane and restore the parking as presented. Councilmember Linden: Second. Council President Tsosie: The clerk will call the roll. The motion fails, 1 to 4.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: outcome
+  expected_label: rejected
+  case: plain_against
+- id: bike-lanes.p2-remove-lane:outcome:both_sides:00
+  passage: 'Tamsin County Board, regular meeting. Chair Achebe: We are on the proposal to remove the Harlan Avenue bike lane. Resident: I support it; drivers can''t see around the parked cars since the lane went in. Resident: Please vote no; my kids ride that lane to school every day. Supervisor Linden: I move to remove the Harlan Avenue bike lane and restore the parking as presented. Supervisor Quintero: Second. Chair Achebe: The clerk will call the roll. The motion carries, 3 to 2.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: outcome
+  expected_label: repealed_or_removed
+  case: both_sides
+- id: bike-lanes.p2-remove-lane:outcome:both_sides:01
+  passage: 'Corliss City Council, regular meeting. Mayor Sorensen: We are on the proposal to remove the Harlan Avenue bike lane. Resident: I support it; drivers can''t see around the parked cars since the lane went in. Resident: Please vote no; my kids ride that lane to school every day. Councilmember Whitcombe: I move to remove the Harlan Avenue bike lane and restore the parking as presented. Councilmember Abernathy: Second. Mayor Sorensen: The clerk will call the roll. The motion carries, 4 to 1.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: outcome
+  expected_label: repealed_or_removed
+  case: both_sides
+- id: bike-lanes.p2-remove-lane:outcome:both_sides:02
+  passage: 'Brennan Township Board, regular meeting. Supervisor Kowalczyk: We are on the proposal to remove the Harlan Avenue bike lane. Resident: I support it; drivers can''t see around the parked cars since the lane went in. Resident: Please vote no; my kids ride that lane to school every day. Trustee Delacroix: I move to remove the Harlan Avenue bike lane and restore the parking as presented. Trustee Fenwick: Second. Supervisor Kowalczyk: The clerk will call the roll. The motion fails, 2 to 3.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: outcome
+  expected_label: rejected
+  case: both_sides
+- id: bike-lanes.p2-remove-lane:outcome:conditional_support:00
+  passage: 'Halvorsen County Commission, regular meeting. Chair Oyelaran: We are on the proposal to remove the Harlan Avenue bike lane. Commissioner Marchetti: I will support it only if we keep the lane between the school and Lindell Park and remove only the rest. Commissioner Tsosie: I move to remove the Harlan Avenue bike lane and restore the parking, amended to keep the lane between the school and Lindell Park and remove only the rest. Commissioner Marchetti: Second. Chair Oyelaran: The clerk will call the roll. The motion carries, 5 to 0. It is approved as amended.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: outcome
+  expected_label: repealed_or_removed
+  case: conditional_support
+- id: bike-lanes.p2-remove-lane:outcome:conditional_support:01
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Holloway: We are on the proposal to remove the Harlan Avenue bike lane. Trustee Brandvold: I will support it only if we keep the lane between the school and Lindell Park and remove only the rest. Trustee Achebe: I move to remove the Harlan Avenue bike lane and restore the parking, amended to keep the lane between the school and Lindell Park and remove only the rest. Trustee Brandvold: Second. Village President Holloway: The clerk will call the roll. The motion carries, 5 to 0. It is approved as amended.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: outcome
+  expected_label: repealed_or_removed
+  case: conditional_support
+- id: bike-lanes.p2-remove-lane:outcome:amendment_request:00
+  passage: 'Westbrook City Council, regular meeting. Council President Linden: Next is the proposal to remove the Harlan Avenue bike lane. Resident: Please amend it to keep the lane between the school and Lindell Park and remove only the rest. Councilmember Quintero: I move to amend it to keep the lane between the school and Lindell Park and remove only the rest. Councilmember Sorensen: Second. Council President Linden: The amendment carries 4 to 1. Now the main motion as amended. Council President Linden: The clerk will call the roll. The motion carries, 4 to 1.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: outcome
+  expected_label: repealed_or_removed
+  case: amendment_request
+- id: bike-lanes.p2-remove-lane:outcome:amendment_request:01
+  passage: 'Tamsin County Board, regular meeting. Chair Whitcombe: Next is the proposal to remove the Harlan Avenue bike lane. Resident: Please amend it to keep the lane between the school and Lindell Park and remove only the rest. Supervisor Abernathy: I move to amend it to keep the lane between the school and Lindell Park and remove only the rest. Supervisor Kowalczyk: Second. Chair Whitcombe: The amendment carries 4 to 1. Now the main motion as amended. Chair Whitcombe: The clerk will call the roll. The motion carries, 4 to 1.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: outcome
+  expected_label: repealed_or_removed
+  case: amendment_request
+- id: bike-lanes.p2-remove-lane:outcome:rhetorical_ask:00
+  passage: 'Corliss City Council, regular meeting. Mayor Delacroix: Next is the proposal to remove the Harlan Avenue bike lane. Councilmember Fenwick: Who will tell the parents that their kids'' safe route to school is gone? Councilmember Oyelaran: I move to remove the Harlan Avenue bike lane and restore the parking as presented. Councilmember Marchetti: Second. Mayor Delacroix: The clerk will call the roll. The motion fails, 1 to 4.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: outcome
+  expected_label: rejected
+  case: rhetorical_ask
+- id: bike-lanes.p2-remove-lane:outcome:rhetorical_ask:01
+  passage: 'Brennan Township Board, regular meeting. Supervisor Marchetti: Next is the proposal to remove the Harlan Avenue bike lane. Trustee Tsosie: Why keep a lane that the merchants say has cost them half their customers? Trustee Holloway: I move to remove the Harlan Avenue bike lane and restore the parking as presented. Trustee Brandvold: Second. Supervisor Marchetti: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: outcome
+  expected_label: repealed_or_removed
+  case: rhetorical_ask
+- id: bike-lanes.p2-remove-lane:outcome:same_reason_both_ways:00
+  passage: 'Halvorsen County Commission, regular meeting. Chair Brandvold: Next is the proposal to remove the Harlan Avenue bike lane. Commissioner Achebe: About the Harlan Avenue lane removal: the lane changed how traffic moves on Harlan, which is why I am voting no. Commissioner Linden: I move to remove the Harlan Avenue bike lane and restore the parking as presented. Commissioner Quintero: Second. Chair Brandvold: The clerk will call the roll. The motion fails, 2 to 3.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: outcome
+  expected_label: rejected
+  case: same_reason_both_ways
+- id: bike-lanes.p2-remove-lane:outcome:same_reason_both_ways:01
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Quintero: Next is the proposal to remove the Harlan Avenue bike lane. Trustee Sorensen: About the Harlan Avenue lane removal: the lane changed how traffic moves on Harlan, which is why I am voting yes. Trustee Whitcombe: I move to remove the Harlan Avenue bike lane and restore the parking as presented. Trustee Abernathy: Second. Village President Quintero: The clerk will call the roll. The motion carries, 4 to 1.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: outcome
+  expected_label: repealed_or_removed
+  case: same_reason_both_ways
+- id: bike-lanes.p2-remove-lane:outcome:long_opponent_short_supporters:00
+  passage: 'Westbrook City Council, regular meeting. Council President Abernathy: Next is the proposal to remove the Harlan Avenue bike lane. Councilmember Kowalczyk: I have a long list of objections. The crash data covers only one year, the outreach was thin, the hearing schedule was rushed, and the cost estimate was not explained. I could go on. Councilmember Delacroix: I disagree. I am for it. Councilmember Fenwick: Same. I move to remove the Harlan Avenue bike lane and restore the parking as presented. Councilmember Oyelaran: Second. Council President Abernathy: The clerk will call the roll. The motion carries, 4 to 1.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: outcome
+  expected_label: repealed_or_removed
+  case: long_opponent_short_supporters
+- id: bike-lanes.p2-remove-lane:outcome:public_for_officials_against:00
+  passage: 'Tamsin County Board, regular meeting. Chair Fenwick: Public comment on the proposal to remove the Harlan Avenue bike lane. Resident: I support it. Please approve it. Resident: I agree with the last speaker. Chair Fenwick: Thank you. Members? Supervisor Oyelaran: I move to remove the Harlan Avenue bike lane and restore the parking as presented. Supervisor Marchetti: Second. Chair Fenwick: The clerk will call the roll. The motion fails, 0 to 5.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: outcome
+  expected_label: rejected
+  case: public_for_officials_against
+- id: bike-lanes.p2-remove-lane:outcome:public_for_officials_against:01
+  passage: 'Corliss City Council, regular meeting. Mayor Tsosie: Public comment on the proposal to remove the Harlan Avenue bike lane. Resident: Please vote this down. Resident: I agree with the last speaker. Mayor Tsosie: Thank you. Members? Councilmember Holloway: I move to remove the Harlan Avenue bike lane and restore the parking as presented. Councilmember Brandvold: Second. Mayor Tsosie: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: outcome
+  expected_label: repealed_or_removed
+  case: public_for_officials_against
+- id: bike-lanes.p2-remove-lane:outcome:independence:00
+  passage: 'Brennan Township Board, regular meeting. Supervisor Achebe: We are on the proposal to remove the Harlan Avenue bike lane. Trustee Linden: I have separate concerns about the hearing schedule, and I''ll take that up another night. On this item, I move to remove the Harlan Avenue bike lane and restore the parking as presented. Trustee Quintero: Second. Supervisor Achebe: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: outcome
+  expected_label: repealed_or_removed
+  case: independence
+- id: bike-lanes.p2-remove-lane:outcome:independence:01
+  passage: 'Halvorsen County Commission, regular meeting. Chair Sorensen: We are on the proposal to remove the Harlan Avenue bike lane. Commissioner Whitcombe: I have separate concerns about the hearing schedule, and I''ll take that up another night. On this item, I move to remove the Harlan Avenue bike lane and restore the parking as presented. Commissioner Abernathy: Second. Chair Sorensen: The clerk will call the roll. The motion fails, 1 to 4.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: outcome
+  expected_label: rejected
+  case: independence
+- id: bike-lanes.p2-remove-lane:outcome:officials_only:00
+  passage: 'Mill Hollow Village Board, work session. Village President Kowalczyk: No public comment at a work session; members only. We are on the proposal to remove the Harlan Avenue bike lane. Trustee Delacroix: I''m not ready to decide; the crash data covers only one year. I move to send the Harlan Avenue lane removal to the transportation committee for another review. Trustee Fenwick: Second. Village President Kowalczyk: All in favor? Aye. Opposed? None. It goes to the committee; nothing is decided tonight.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: outcome
+  expected_label: referred_or_studied
+  case: officials_only
+- id: bike-lanes.p2-remove-lane:outcome:officials_only:01
+  passage: 'Westbrook City Council, special meeting. Council President Oyelaran: Members only on the proposal to remove the Harlan Avenue bike lane. Councilmember Marchetti: I move to remove the Harlan Avenue bike lane and restore the parking as presented. Councilmember Tsosie: Second. Council President Oyelaran: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: outcome
+  expected_label: repealed_or_removed
+  case: officials_only
+- id: bike-lanes.p2-remove-lane:outcome:no_public_comment:00
+  passage: 'Tamsin County Board, regular meeting. Chair Holloway: We are on the proposal to remove the Harlan Avenue bike lane. No one signed up to speak. Members? Supervisor Brandvold: I move to remove the Harlan Avenue bike lane and restore the parking as presented. Supervisor Achebe: Second. Chair Holloway: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: outcome
+  expected_label: repealed_or_removed
+  case: no_public_comment
+- id: bike-lanes.p2-remove-lane:outcome:no_public_comment:01
+  passage: 'Corliss City Council, regular meeting. Mayor Linden: We are on the proposal to remove the Harlan Avenue bike lane. No one signed up to speak. Councilmember Quintero: I move to send the Harlan Avenue lane removal to the transportation committee for another review. Councilmember Sorensen: Second. Mayor Linden: All in favor? Aye. Any opposed? None. Staff will bring it back after the committee meets.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: outcome
+  expected_label: referred_or_studied
+  case: no_public_comment
+- id: bike-lanes.p2-remove-lane:outcome:procedural_continuance:00
+  passage: 'Brennan Township Board, regular meeting. Supervisor Whitcombe: Next is the proposal to remove the Harlan Avenue bike lane. Trustee Abernathy: I move to continue this item to the next regular meeting. Trustee Kowalczyk: Second. Supervisor Whitcombe: All in favor? Aye. Opposed? None. The item is continued, and we will move on.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: outcome
+  expected_label: continued
+  case: procedural_continuance
+- id: bike-lanes.p2-remove-lane:outcome:procedural_continuance:01
+  passage: 'Halvorsen County Commission, regular meeting. Chair Delacroix: Next is the proposal to remove the Harlan Avenue bike lane. Commissioner Fenwick: I move to continue this item to the first meeting in March. Commissioner Oyelaran: Second. Chair Delacroix: All in favor? Aye. Opposed? None. The item is continued, and we will move on.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: outcome
+  expected_label: continued
+  case: procedural_continuance
+- id: bike-lanes.p2-remove-lane:outcome:procedural_continuance:02
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Marchetti: Next is the proposal to remove the Harlan Avenue bike lane. Trustee Tsosie: I move to continue this item to a date to be set by the clerk. Trustee Holloway: Second. Village President Marchetti: All in favor? Aye. Opposed? None. The item is continued, and we will move on.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: outcome
+  expected_label: continued
+  case: procedural_continuance
+- id: bike-lanes.p2-remove-lane:outcome:consent_vote:00
+  passage: 'Westbrook City Council, regular meeting. Council President Brandvold: The consent agenda has three items: the minutes of the last meeting, the proposal to remove the Harlan Avenue bike lane, and the cemetery gate repair. Does any member wish to pull an item? Hearing none. Councilmember Achebe: Move to approve the consent agenda. Councilmember Linden: Second. Council President Brandvold: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: outcome
+  expected_label: repealed_or_removed
+  case: consent_vote
+- id: bike-lanes.p2-remove-lane:outcome:consent_vote:01
+  passage: 'Tamsin County Board, regular meeting. Chair Quintero: The consent agenda has three items: the treasurer''s report, the proposal to remove the Harlan Avenue bike lane, and the salt shed lease. Does any member wish to pull an item? Hearing none. Supervisor Sorensen: Move to approve the consent agenda. Supervisor Whitcombe: Second. Chair Quintero: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: outcome
+  expected_label: repealed_or_removed
+  case: consent_vote
+- id: bike-lanes.p2-remove-lane:outcome:reason_not_position:00
+  passage: 'Corliss City Council, regular meeting. Mayor Abernathy: We are on the proposal to remove the Harlan Avenue bike lane for discussion only. Councilmember Kowalczyk: I am not ready to say how I will vote. The removal plan has been posted at the library for two weeks. Councilmember Delacroix: Same here; I want to hear more from staff. Mayor Abernathy: Thank you. No action tonight. Next item.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: outcome
+  expected_label: discussed_no_action
+  case: reason_not_position
+- id: bike-lanes.p2-remove-lane:outcome:reason_not_position:01
+  passage: 'Brennan Township Board, regular meeting. Supervisor Fenwick: We are on the proposal to remove the Harlan Avenue bike lane for discussion only. Trustee Oyelaran: I am not ready to say how I will vote. Staff held two open houses last month. Trustee Marchetti: Same here; I want to hear more from staff. Supervisor Fenwick: Thank you. No action tonight. Next item.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: outcome
+  expected_label: discussed_no_action
+  case: reason_not_position
+- id: bike-lanes.p2-remove-lane:outcome:reason_not_position:02
+  passage: 'Halvorsen County Commission, regular meeting. Chair Tsosie: We are on the proposal to remove the Harlan Avenue bike lane for discussion only. Commissioner Holloway: I am not ready to say how I will vote. The comment period closed on Friday. Commissioner Brandvold: Same here; I want to hear more from staff. Chair Tsosie: Thank you. No action tonight. Next item.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: outcome
+  expected_label: discussed_no_action
+  case: reason_not_position
+- id: bike-lanes.p2-remove-lane:outcome:passing_mention:00
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Achebe: Next is the library roof contract. Trustee Linden: Before we start, a reminder that the bike-to-work breakfast is next Friday at the library. Now, on the library roof contract: I move to approve the library roof contract. Trustee Quintero: Second. Village President Achebe: All in favor? Aye. It passes unanimously.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: outcome
+  expected_label: no_item
+  case: passing_mention
+- id: bike-lanes.p2-remove-lane:outcome:passing_mention:01
+  passage: 'Westbrook City Council, regular meeting. Council President Sorensen: Next is the water main bid. Councilmember Whitcombe: Before we start, a reminder that the bike rodeo for kids is Saturday at the fairgrounds. Now, on the water main bid: I move to approve the water main bid. Councilmember Abernathy: Second. Council President Sorensen: All in favor? Aye. It passes unanimously.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: outcome
+  expected_label: no_item
+  case: passing_mention
+- id: bike-lanes.p2-remove-lane:outcome:passing_mention:02
+  passage: 'Tamsin County Board, regular meeting. Chair Kowalczyk: Next is the senior center lease. Supervisor Delacroix: Before we start, a reminder that the bicycle safety class starts next month at the rec center. Now, on the senior center lease: I move to approve the senior center lease. Supervisor Fenwick: Second. Chair Kowalczyk: All in favor? Aye. It passes unanimously.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: outcome
+  expected_label: no_item
+  case: passing_mention
+- id: bike-lanes.p2-remove-lane:outcome:unrelated_sense:00
+  passage: 'Corliss City Council, regular meeting. Mayor Oyelaran: Public comment on items not on the agenda. Resident: The streetlight on Orchard Lane has been out for a month. Could someone fix it? Thank you. Mayor Oyelaran: Thank you. Next speaker. Hearing none, we''ll close public comment.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: outcome
+  expected_label: no_item
+  case: unrelated_sense
+- id: bike-lanes.p2-remove-lane:outcome:unrelated_sense:01
+  passage: 'Brennan Township Board, regular meeting. Supervisor Holloway: Public comment on items not on the agenda. Resident: The lap lanes at the city pool are closed every morning this week. Can the hours be posted? Thank you. Supervisor Holloway: Thank you. Next speaker. Hearing none, we''ll close public comment.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: outcome
+  expected_label: no_item
+  case: unrelated_sense
+- id: bike-lanes.p2-remove-lane:outcome:unrelated_sense:02
+  passage: 'Halvorsen County Commission, regular meeting. Chair Linden: Public comment on items not on the agenda. Resident: The interstate lane closure for the bridge work is backing traffic into our neighborhood. Thank you. Chair Linden: Thank you. Next speaker. Hearing none, we''ll close public comment.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: outcome
+  expected_label: no_item
+  case: unrelated_sense
+- id: bike-lanes.p2-remove-lane:outcome:routine_update:00
+  passage: 'Mill Hollow Village Board, staff updates. Village President Whitcombe: Any updates from staff? Transportation Director: A quick update on the proposal to remove the Harlan Avenue bike lane: staff is finishing the review, and it comes to you for a vote next month. Nothing for you to act on tonight. Trustee Abernathy: Thank you, that is helpful. Village President Whitcombe: Noted. Next item.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: outcome
+  expected_label: discussed_no_action
+  case: routine_update
+- id: bike-lanes.p2-remove-lane:outcome:routine_update:01
+  passage: 'Westbrook City Council, staff updates. Council President Delacroix: Any updates from staff? City Engineer: A quick update on the proposal to remove the Harlan Avenue bike lane: staff is finishing the review, and it comes to you for a vote at the second meeting in April. Nothing for you to act on tonight. Councilmember Fenwick: Thank you, that is helpful. Council President Delacroix: Noted. Next item.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: outcome
+  expected_label: discussed_no_action
+  case: routine_update
+- id: bike-lanes.p2-remove-lane:outcome:routine_update:02
+  passage: 'Tamsin County Board, staff updates. Chair Marchetti: Any updates from staff? Planning Director: A quick update on the proposal to remove the Harlan Avenue bike lane: staff is finishing the review, and it comes to you for a vote after the open house. Nothing for you to act on tonight. Supervisor Tsosie: Thank you, that is helpful. Chair Marchetti: Noted. Next item.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: outcome
+  expected_label: discussed_no_action
+  case: routine_update
+- id: bike-lanes.p2-remove-lane:outcome:wrong_topic:00
+  passage: 'Corliss City Council, regular meeting. Mayor Brandvold: Next is the fire station door repair. Councilmember Achebe: I support it; the need is clear. Councilmember Linden: I move to approve the fire station door repair. Councilmember Quintero: Second. Mayor Brandvold: All in favor? Aye. It passes unanimously.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: outcome
+  expected_label: no_item
+  case: wrong_topic
+- id: bike-lanes.p2-remove-lane:outcome:wrong_topic:01
+  passage: 'Brennan Township Board, regular meeting. Supervisor Quintero: Next is the animal shelter roof. Trustee Sorensen: I support it; the need is clear. Trustee Whitcombe: I move to approve the animal shelter roof. Trustee Abernathy: Second. Supervisor Quintero: All in favor? Aye. It passes unanimously.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: outcome
+  expected_label: no_item
+  case: wrong_topic
+- id: bike-lanes.p2-remove-lane:outcome:wrong_topic:02
+  passage: 'Halvorsen County Commission, regular meeting. Chair Abernathy: Next is the police radio contract. Commissioner Kowalczyk: I support it; the need is clear. Commissioner Delacroix: I move to approve the police radio contract. Commissioner Fenwick: Second. Chair Abernathy: All in favor? Aye. It passes unanimously.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: outcome
+  expected_label: no_item
+  case: wrong_topic
+- id: bike-lanes.p2-remove-lane:outcome:staff_paraphrase:00
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Fenwick: Staff has a summary of the correspondence on the proposal to remove the Harlan Avenue bike lane. Clerk: We received about forty emails. Some want it and some do not; we haven''t counted them. They are in the packet for your information. Trustee Oyelaran: Thank you. I will read them. Village President Fenwick: This was informational only. Next item.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: outcome
+  expected_label: discussed_no_action
+  case: staff_paraphrase
+- id: bike-lanes.p2-remove-lane:outcome:staff_paraphrase:01
+  passage: 'Westbrook City Council, regular meeting. Council President Tsosie: Staff has a summary of the correspondence on the proposal to remove the Harlan Avenue bike lane. Clerk: We received sixty-two letters. Some want it and some do not; we haven''t counted them. They are in the packet for your information. Councilmember Holloway: Thank you. I will read them. Council President Tsosie: This was informational only. Next item.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: outcome
+  expected_label: discussed_no_action
+  case: staff_paraphrase
+- id: bike-lanes.p2-remove-lane:outcome:staff_paraphrase:02
+  passage: 'Tamsin County Board, regular meeting. Chair Achebe: Staff has a summary of the correspondence on the proposal to remove the Harlan Avenue bike lane. Clerk: We received a petition and about thirty emails. Some want it and some do not; we haven''t counted them. They are in the packet for your information. Supervisor Linden: Thank you. I will read them. Chair Achebe: This was informational only. Next item.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: outcome
+  expected_label: discussed_no_action
+  case: staff_paraphrase
+- id: bike-lanes.p2-remove-lane:outcome:council_question_to_staff:00
+  passage: 'Corliss City Council, regular meeting. Mayor Sorensen: We have the proposal to remove the Harlan Avenue bike lane on the agenda for questions only. Councilmember Whitcombe: How many crashes were there on Harlan before the lane? Staff: Eleven in the three years before; it is in the packet. Councilmember Abernathy: What would restoring the parking cost? Staff: Staff is still pricing it; I can send the estimate. Mayor Sorensen: Thank you. No action is scheduled tonight.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: outcome
+  expected_label: discussed_no_action
+  case: council_question_to_staff
+- id: bike-lanes.p2-remove-lane:outcome:council_question_to_staff:01
+  passage: 'Brennan Township Board, regular meeting. Supervisor Kowalczyk: We have the proposal to remove the Harlan Avenue bike lane on the agenda for questions only. Trustee Delacroix: What would restoring the parking cost? Staff: Staff is still pricing it; I can send the estimate. Trustee Fenwick: When would work start? Staff: Not before next spring. Supervisor Kowalczyk: Thank you. No action is scheduled tonight.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: outcome
+  expected_label: discussed_no_action
+  case: council_question_to_staff
+- id: bike-lanes.p2-remove-lane:outcome:council_question_to_staff:02
+  passage: 'Halvorsen County Commission, regular meeting. Chair Oyelaran: We have the proposal to remove the Harlan Avenue bike lane on the agenda for questions only. Commissioner Marchetti: How many crashes were there on Harlan before the lane? Staff: Eleven in the three years before; it is in the packet. Commissioner Tsosie: Was the school district consulted? Staff: Yes; their letter is in the packet. Chair Oyelaran: Thank you. No action is scheduled tonight.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: outcome
+  expected_label: discussed_no_action
+  case: council_question_to_staff
+- id: bike-lanes.p2-remove-lane:outcome:public_only:00
+  passage: 'Mill Hollow Village Board, public hearing on the proposal to remove the Harlan Avenue bike lane. Village President Holloway: The hearing is open. Resident: I support it; drivers can''t see around the parked cars since the lane went in. Resident: I have concerns; my kids ride that lane to school every day. Village President Holloway: Thank you. That closes the hearing. The board will take this up at a later meeting; no action tonight.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: outcome
+  expected_label: discussed_no_action
+  case: public_only
+- id: bike-lanes.p3-bike-plan:outcome:plain_for:00
+  passage: 'Westbrook City Council, regular meeting. Council President Linden: Next is the proposed Complete Streets and bicycle plan. Councilmember Quintero: I move to adopt the Complete Streets and bicycle plan as presented. Councilmember Sorensen: Second. Council President Linden: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: outcome
+  expected_label: adopted
+  case: plain_for
+- id: bike-lanes.p3-bike-plan:outcome:plain_for:01
+  passage: 'Tamsin County Board, regular meeting. Chair Whitcombe: Next is the proposed Complete Streets and bicycle plan. Supervisor Abernathy: I move to adopt the Complete Streets and bicycle plan as presented. Supervisor Kowalczyk: Second. Chair Whitcombe: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: outcome
+  expected_label: adopted
+  case: plain_for
+- id: bike-lanes.p3-bike-plan:outcome:plain_for:02
+  passage: 'Corliss City Council, regular meeting. Mayor Delacroix: Next is the proposed Complete Streets and bicycle plan. Councilmember Fenwick: I move to adopt the Complete Streets and bicycle plan as presented. Councilmember Oyelaran: Second. Mayor Delacroix: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: outcome
+  expected_label: adopted
+  case: plain_for
+- id: bike-lanes.p3-bike-plan:outcome:plain_against:00
+  passage: 'Brennan Township Board, regular meeting. Supervisor Marchetti: Next is the proposed Complete Streets and bicycle plan. Trustee Tsosie: I can''t support it. Trustee Holloway: Nor can I. Trustee Brandvold: I move to adopt the Complete Streets and bicycle plan as presented. Trustee Achebe: Second. Supervisor Marchetti: The clerk will call the roll. The motion fails, 1 to 4.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: outcome
+  expected_label: rejected
+  case: plain_against
+- id: bike-lanes.p3-bike-plan:outcome:plain_against:01
+  passage: 'Halvorsen County Commission, regular meeting. Chair Brandvold: Next is the proposed Complete Streets and bicycle plan. Commissioner Achebe: I can''t support it. Commissioner Linden: Nor can I. Commissioner Quintero: I move to adopt the Complete Streets and bicycle plan as presented. Commissioner Sorensen: Second. Chair Brandvold: The clerk will call the roll. The motion fails, 1 to 4.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: outcome
+  expected_label: rejected
+  case: plain_against
+- id: bike-lanes.p3-bike-plan:outcome:plain_against:02
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Quintero: Next is the proposed Complete Streets and bicycle plan. Trustee Sorensen: I can''t support it. Trustee Whitcombe: Nor can I. Trustee Abernathy: I move to adopt the Complete Streets and bicycle plan as presented. Trustee Kowalczyk: Second. Village President Quintero: The clerk will call the roll. The motion fails, 1 to 4.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: outcome
+  expected_label: rejected
+  case: plain_against
+- id: bike-lanes.p3-bike-plan:outcome:both_sides:00
+  passage: 'Westbrook City Council, regular meeting. Council President Abernathy: We are on the proposed Complete Streets and bicycle plan. Resident: I support it; we have no connected bike routes anywhere in town. Resident: Please vote no; it commits us to lanes we can''t afford to build. Councilmember Kowalczyk: I move to adopt the Complete Streets and bicycle plan as presented. Councilmember Delacroix: Second. Council President Abernathy: The clerk will call the roll. The motion carries, 3 to 2.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: outcome
+  expected_label: adopted
+  case: both_sides
+- id: bike-lanes.p3-bike-plan:outcome:both_sides:01
+  passage: 'Tamsin County Board, regular meeting. Chair Fenwick: We are on the proposed Complete Streets and bicycle plan. Resident: I support it; we have no connected bike routes anywhere in town. Resident: Please vote no; it commits us to lanes we can''t afford to build. Supervisor Oyelaran: I move to adopt the Complete Streets and bicycle plan as presented. Supervisor Marchetti: Second. Chair Fenwick: The clerk will call the roll. The motion carries, 4 to 1.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: outcome
+  expected_label: adopted
+  case: both_sides
+- id: bike-lanes.p3-bike-plan:outcome:both_sides:02
+  passage: 'Corliss City Council, regular meeting. Mayor Tsosie: We are on the proposed Complete Streets and bicycle plan. Resident: I support it; we have no connected bike routes anywhere in town. Resident: Please vote no; it commits us to lanes we can''t afford to build. Councilmember Holloway: I move to adopt the Complete Streets and bicycle plan as presented. Councilmember Brandvold: Second. Mayor Tsosie: The clerk will call the roll. The motion fails, 2 to 3.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: outcome
+  expected_label: rejected
+  case: both_sides
+- id: bike-lanes.p3-bike-plan:outcome:conditional_support:00
+  passage: 'Brennan Township Board, regular meeting. Supervisor Achebe: We are on the proposed Complete Streets and bicycle plan. Trustee Linden: I will support it only if we add the protected lane on Route 4 to the plan''s first phase. Trustee Quintero: I move to adopt the Complete Streets and bicycle plan, amended to add the protected lane on Route 4 to the plan''s first phase. Trustee Linden: Second. Supervisor Achebe: The clerk will call the roll. The motion carries, 5 to 0. It is approved as amended.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: outcome
+  expected_label: adopted_with_changes
+  case: conditional_support
+- id: bike-lanes.p3-bike-plan:outcome:conditional_support:01
+  passage: 'Halvorsen County Commission, regular meeting. Chair Sorensen: We are on the proposed Complete Streets and bicycle plan. Commissioner Whitcombe: I will support it only if we add the protected lane on Route 4 to the plan''s first phase. Commissioner Abernathy: I move to adopt the Complete Streets and bicycle plan, amended to add the protected lane on Route 4 to the plan''s first phase. Commissioner Whitcombe: Second. Chair Sorensen: The clerk will call the roll. The motion carries, 5 to 0. It is approved as amended.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: outcome
+  expected_label: adopted_with_changes
+  case: conditional_support
+- id: bike-lanes.p3-bike-plan:outcome:amendment_request:00
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Kowalczyk: Next is the proposed Complete Streets and bicycle plan. Resident: Please amend it to add the protected lane on Route 4 to the plan''s first phase. Trustee Delacroix: I move to amend it to add the protected lane on Route 4 to the plan''s first phase. Trustee Fenwick: Second. Village President Kowalczyk: The amendment carries 4 to 1. Now the main motion as amended. Village President Kowalczyk: The clerk will call the roll. The motion carries, 4 to 1.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: outcome
+  expected_label: adopted_with_changes
+  case: amendment_request
+- id: bike-lanes.p3-bike-plan:outcome:amendment_request:01
+  passage: 'Westbrook City Council, regular meeting. Council President Oyelaran: Next is the proposed Complete Streets and bicycle plan. Resident: Please amend it to add the protected lane on Route 4 to the plan''s first phase. Councilmember Marchetti: I move to amend it to add the protected lane on Route 4 to the plan''s first phase. Councilmember Tsosie: Second. Council President Oyelaran: The amendment carries 4 to 1. Now the main motion as amended. Council President Oyelaran: The clerk will call the roll. The motion carries, 4 to 1.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: outcome
+  expected_label: adopted_with_changes
+  case: amendment_request
+- id: bike-lanes.p3-bike-plan:outcome:rhetorical_ask:00
+  passage: 'Tamsin County Board, regular meeting. Chair Holloway: Next is the proposed Complete Streets and bicycle plan. Supervisor Brandvold: How can we adopt a plan with no idea what the lanes will cost? Supervisor Achebe: I move to adopt the Complete Streets and bicycle plan as presented. Supervisor Linden: Second. Chair Holloway: The clerk will call the roll. The motion fails, 1 to 4.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: outcome
+  expected_label: rejected
+  case: rhetorical_ask
+- id: bike-lanes.p3-bike-plan:outcome:rhetorical_ask:01
+  passage: 'Corliss City Council, regular meeting. Mayor Linden: Next is the proposed Complete Streets and bicycle plan. Councilmember Quintero: How long will we keep building streets with no room for a bike? Councilmember Sorensen: I move to adopt the Complete Streets and bicycle plan as presented. Councilmember Whitcombe: Second. Mayor Linden: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: outcome
+  expected_label: adopted
+  case: rhetorical_ask
+- id: bike-lanes.p3-bike-plan:outcome:same_reason_both_ways:00
+  passage: 'Brennan Township Board, regular meeting. Supervisor Whitcombe: Next is the proposed Complete Streets and bicycle plan. Trustee Abernathy: About the bicycle plan: the plan will change every street we rebuild, which is why I am voting no. Trustee Kowalczyk: I move to adopt the Complete Streets and bicycle plan as presented. Trustee Delacroix: Second. Supervisor Whitcombe: The clerk will call the roll. The motion fails, 2 to 3.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: outcome
+  expected_label: rejected
+  case: same_reason_both_ways
+- id: bike-lanes.p3-bike-plan:outcome:same_reason_both_ways:01
+  passage: 'Halvorsen County Commission, regular meeting. Chair Delacroix: Next is the proposed Complete Streets and bicycle plan. Commissioner Fenwick: About the bicycle plan: the plan will change every street we rebuild, which is why I am voting yes. Commissioner Oyelaran: I move to adopt the Complete Streets and bicycle plan as presented. Commissioner Marchetti: Second. Chair Delacroix: The clerk will call the roll. The motion carries, 4 to 1.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: outcome
+  expected_label: adopted
+  case: same_reason_both_ways
+- id: bike-lanes.p3-bike-plan:outcome:long_opponent_short_supporters:00
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Marchetti: Next is the proposed Complete Streets and bicycle plan. Trustee Tsosie: I have a long list of objections. The plan''s network map is out of date, the outreach was thin, the hearing schedule was rushed, and the cost estimate was not explained. I could go on. Trustee Holloway: I disagree. I am for it. Trustee Brandvold: Same. I move to adopt the Complete Streets and bicycle plan as presented. Trustee Achebe: Second. Village President Marchetti: The clerk will call the roll. The motion carries, 4 to 1.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: outcome
+  expected_label: adopted
+  case: long_opponent_short_supporters
+- id: bike-lanes.p3-bike-plan:outcome:public_for_officials_against:00
+  passage: 'Westbrook City Council, regular meeting. Council President Brandvold: Public comment on the proposed Complete Streets and bicycle plan. Resident: I support it. Please approve it. Resident: I agree with the last speaker. Council President Brandvold: Thank you. Members? Councilmember Achebe: I move to adopt the Complete Streets and bicycle plan as presented. Councilmember Linden: Second. Council President Brandvold: The clerk will call the roll. The motion fails, 0 to 5.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: outcome
+  expected_label: rejected
+  case: public_for_officials_against
+- id: bike-lanes.p3-bike-plan:outcome:public_for_officials_against:01
+  passage: 'Tamsin County Board, regular meeting. Chair Quintero: Public comment on the proposed Complete Streets and bicycle plan. Resident: Please vote this down. Resident: I agree with the last speaker. Chair Quintero: Thank you. Members? Supervisor Sorensen: I move to adopt the Complete Streets and bicycle plan as presented. Supervisor Whitcombe: Second. Chair Quintero: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: outcome
+  expected_label: adopted
+  case: public_for_officials_against
+- id: bike-lanes.p3-bike-plan:outcome:independence:00
+  passage: 'Corliss City Council, regular meeting. Mayor Abernathy: We are on the proposed Complete Streets and bicycle plan. Councilmember Kowalczyk: I have separate concerns about the hearing schedule, and I''ll take that up another night. On this item, I move to adopt the Complete Streets and bicycle plan as presented. Councilmember Delacroix: Second. Mayor Abernathy: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: outcome
+  expected_label: adopted
+  case: independence
+- id: bike-lanes.p3-bike-plan:outcome:independence:01
+  passage: 'Brennan Township Board, regular meeting. Supervisor Fenwick: We are on the proposed Complete Streets and bicycle plan. Trustee Oyelaran: I have separate concerns about the hearing schedule, and I''ll take that up another night. On this item, I move to adopt the Complete Streets and bicycle plan as presented. Trustee Marchetti: Second. Supervisor Fenwick: The clerk will call the roll. The motion fails, 1 to 4.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: outcome
+  expected_label: rejected
+  case: independence
+- id: bike-lanes.p3-bike-plan:outcome:officials_only:00
+  passage: 'Halvorsen County Commission, work session. Chair Tsosie: No public comment at a work session; members only. We are on the proposed Complete Streets and bicycle plan. Commissioner Holloway: I''m not ready to decide; the plan''s network map is out of date. I move to send the bicycle plan to the planning commission for another review. Commissioner Brandvold: Second. Chair Tsosie: All in favor? Aye. Opposed? None. It goes to the committee; nothing is decided tonight.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: outcome
+  expected_label: referred_or_studied
+  case: officials_only
+- id: bike-lanes.p3-bike-plan:outcome:officials_only:01
+  passage: 'Mill Hollow Village Board, special meeting. Village President Achebe: Members only on the proposed Complete Streets and bicycle plan. Trustee Linden: I move to adopt the Complete Streets and bicycle plan as presented. Trustee Quintero: Second. Village President Achebe: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: outcome
+  expected_label: adopted
+  case: officials_only
+- id: bike-lanes.p3-bike-plan:outcome:no_public_comment:00
+  passage: 'Westbrook City Council, regular meeting. Council President Sorensen: We are on the proposed Complete Streets and bicycle plan. No one signed up to speak. Members? Councilmember Whitcombe: I move to adopt the Complete Streets and bicycle plan as presented. Councilmember Abernathy: Second. Council President Sorensen: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: outcome
+  expected_label: adopted
+  case: no_public_comment
+- id: bike-lanes.p3-bike-plan:outcome:no_public_comment:01
+  passage: 'Tamsin County Board, regular meeting. Chair Kowalczyk: We are on the proposed Complete Streets and bicycle plan. No one signed up to speak. Supervisor Delacroix: I move to send the bicycle plan to the planning commission for another review. Supervisor Fenwick: Second. Chair Kowalczyk: All in favor? Aye. Any opposed? None. Staff will bring it back after the committee meets.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: outcome
+  expected_label: referred_or_studied
+  case: no_public_comment
+- id: bike-lanes.p3-bike-plan:outcome:procedural_continuance:00
+  passage: 'Corliss City Council, regular meeting. Mayor Oyelaran: Next is the proposed Complete Streets and bicycle plan. Councilmember Marchetti: I move to continue this item to the next regular meeting. Councilmember Tsosie: Second. Mayor Oyelaran: All in favor? Aye. Opposed? None. The item is continued, and we will move on.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: outcome
+  expected_label: continued
+  case: procedural_continuance
+- id: bike-lanes.p3-bike-plan:outcome:procedural_continuance:01
+  passage: 'Brennan Township Board, regular meeting. Supervisor Holloway: Next is the proposed Complete Streets and bicycle plan. Trustee Brandvold: I move to continue this item to the first meeting in March. Trustee Achebe: Second. Supervisor Holloway: All in favor? Aye. Opposed? None. The item is continued, and we will move on.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: outcome
+  expected_label: continued
+  case: procedural_continuance
+- id: bike-lanes.p3-bike-plan:outcome:procedural_continuance:02
+  passage: 'Halvorsen County Commission, regular meeting. Chair Linden: Next is the proposed Complete Streets and bicycle plan. Commissioner Quintero: I move to continue this item to a date to be set by the clerk. Commissioner Sorensen: Second. Chair Linden: All in favor? Aye. Opposed? None. The item is continued, and we will move on.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: outcome
+  expected_label: continued
+  case: procedural_continuance
+- id: bike-lanes.p3-bike-plan:outcome:consent_vote:00
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Whitcombe: The consent agenda has three items: the minutes of the last meeting, the proposed Complete Streets and bicycle plan, and the cemetery gate repair. Does any member wish to pull an item? Hearing none. Trustee Abernathy: Move to approve the consent agenda. Trustee Kowalczyk: Second. Village President Whitcombe: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: outcome
+  expected_label: adopted
+  case: consent_vote
+- id: bike-lanes.p3-bike-plan:outcome:consent_vote:01
+  passage: 'Westbrook City Council, regular meeting. Council President Delacroix: The consent agenda has three items: the treasurer''s report, the proposed Complete Streets and bicycle plan, and the salt shed lease. Does any member wish to pull an item? Hearing none. Councilmember Fenwick: Move to approve the consent agenda. Councilmember Oyelaran: Second. Council President Delacroix: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: outcome
+  expected_label: adopted
+  case: consent_vote
+- id: bike-lanes.p3-bike-plan:outcome:reason_not_position:00
+  passage: 'Tamsin County Board, regular meeting. Chair Marchetti: We are on the proposed Complete Streets and bicycle plan for discussion only. Supervisor Tsosie: I am not ready to say how I will vote. The draft plan has been posted at the library for two weeks. Supervisor Holloway: Same here; I want to hear more from staff. Chair Marchetti: Thank you. No action tonight. Next item.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: outcome
+  expected_label: discussed_no_action
+  case: reason_not_position
+- id: bike-lanes.p3-bike-plan:outcome:reason_not_position:01
+  passage: 'Corliss City Council, regular meeting. Mayor Brandvold: We are on the proposed Complete Streets and bicycle plan for discussion only. Councilmember Achebe: I am not ready to say how I will vote. Staff held two open houses last month. Councilmember Linden: Same here; I want to hear more from staff. Mayor Brandvold: Thank you. No action tonight. Next item.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: outcome
+  expected_label: discussed_no_action
+  case: reason_not_position
+- id: bike-lanes.p3-bike-plan:outcome:reason_not_position:02
+  passage: 'Brennan Township Board, regular meeting. Supervisor Quintero: We are on the proposed Complete Streets and bicycle plan for discussion only. Trustee Sorensen: I am not ready to say how I will vote. The comment period closed on Friday. Trustee Whitcombe: Same here; I want to hear more from staff. Supervisor Quintero: Thank you. No action tonight. Next item.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: outcome
+  expected_label: discussed_no_action
+  case: reason_not_position
+- id: bike-lanes.p3-bike-plan:outcome:passing_mention:00
+  passage: 'Halvorsen County Commission, regular meeting. Chair Abernathy: Next is the library roof contract. Commissioner Kowalczyk: Before we start, a reminder that the bike-to-work breakfast is next Friday at the library. Now, on the library roof contract: I move to approve the library roof contract. Commissioner Delacroix: Second. Chair Abernathy: All in favor? Aye. It passes unanimously.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: outcome
+  expected_label: no_item
+  case: passing_mention
+- id: bike-lanes.p3-bike-plan:outcome:passing_mention:01
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Fenwick: Next is the water main bid. Trustee Oyelaran: Before we start, a reminder that the bike rodeo for kids is Saturday at the fairgrounds. Now, on the water main bid: I move to approve the water main bid. Trustee Marchetti: Second. Village President Fenwick: All in favor? Aye. It passes unanimously.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: outcome
+  expected_label: no_item
+  case: passing_mention
+- id: bike-lanes.p3-bike-plan:outcome:passing_mention:02
+  passage: 'Westbrook City Council, regular meeting. Council President Tsosie: Next is the senior center lease. Councilmember Holloway: Before we start, a reminder that the bicycle safety class starts next month at the rec center. Now, on the senior center lease: I move to approve the senior center lease. Councilmember Brandvold: Second. Council President Tsosie: All in favor? Aye. It passes unanimously.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: outcome
+  expected_label: no_item
+  case: passing_mention
+- id: bike-lanes.p3-bike-plan:outcome:unrelated_sense:00
+  passage: 'Tamsin County Board, regular meeting. Chair Achebe: Public comment on items not on the agenda. Resident: The streetlight on Orchard Lane has been out for a month. Could someone fix it? Thank you. Chair Achebe: Thank you. Next speaker. Hearing none, we''ll close public comment.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: outcome
+  expected_label: no_item
+  case: unrelated_sense
+- id: bike-lanes.p3-bike-plan:outcome:unrelated_sense:01
+  passage: 'Corliss City Council, regular meeting. Mayor Sorensen: Public comment on items not on the agenda. Resident: The lap lanes at the city pool are closed every morning this week. Can the hours be posted? Thank you. Mayor Sorensen: Thank you. Next speaker. Hearing none, we''ll close public comment.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: outcome
+  expected_label: no_item
+  case: unrelated_sense
+- id: bike-lanes.p3-bike-plan:outcome:unrelated_sense:02
+  passage: 'Brennan Township Board, regular meeting. Supervisor Kowalczyk: Public comment on items not on the agenda. Resident: The interstate lane closure for the bridge work is backing traffic into our neighborhood. Thank you. Supervisor Kowalczyk: Thank you. Next speaker. Hearing none, we''ll close public comment.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: outcome
+  expected_label: no_item
+  case: unrelated_sense
+- id: bike-lanes.p3-bike-plan:outcome:routine_update:00
+  passage: 'Halvorsen County Commission, staff updates. Chair Oyelaran: Any updates from staff? Transportation Director: A quick update on the proposed Complete Streets and bicycle plan: staff is finishing the review, and it comes to you for a vote next month. Nothing for you to act on tonight. Commissioner Marchetti: Thank you, that is helpful. Chair Oyelaran: Noted. Next item.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: outcome
+  expected_label: discussed_no_action
+  case: routine_update
+- id: bike-lanes.p3-bike-plan:outcome:routine_update:01
+  passage: 'Mill Hollow Village Board, staff updates. Village President Holloway: Any updates from staff? City Engineer: A quick update on the proposed Complete Streets and bicycle plan: staff is finishing the review, and it comes to you for a vote at the second meeting in April. Nothing for you to act on tonight. Trustee Brandvold: Thank you, that is helpful. Village President Holloway: Noted. Next item.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: outcome
+  expected_label: discussed_no_action
+  case: routine_update
+- id: bike-lanes.p3-bike-plan:outcome:routine_update:02
+  passage: 'Westbrook City Council, staff updates. Council President Linden: Any updates from staff? Planning Director: A quick update on the proposed Complete Streets and bicycle plan: staff is finishing the review, and it comes to you for a vote after the open house. Nothing for you to act on tonight. Councilmember Quintero: Thank you, that is helpful. Council President Linden: Noted. Next item.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: outcome
+  expected_label: discussed_no_action
+  case: routine_update
+- id: bike-lanes.p3-bike-plan:outcome:wrong_topic:00
+  passage: 'Tamsin County Board, regular meeting. Chair Whitcombe: Next is the fire station door repair. Supervisor Abernathy: I support it; the need is clear. Supervisor Kowalczyk: I move to approve the fire station door repair. Supervisor Delacroix: Second. Chair Whitcombe: All in favor? Aye. It passes unanimously.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: outcome
+  expected_label: no_item
+  case: wrong_topic
+- id: bike-lanes.p3-bike-plan:outcome:wrong_topic:01
+  passage: 'Corliss City Council, regular meeting. Mayor Delacroix: Next is the animal shelter roof. Councilmember Fenwick: I support it; the need is clear. Councilmember Oyelaran: I move to approve the animal shelter roof. Councilmember Marchetti: Second. Mayor Delacroix: All in favor? Aye. It passes unanimously.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: outcome
+  expected_label: no_item
+  case: wrong_topic
+- id: bike-lanes.p3-bike-plan:outcome:wrong_topic:02
+  passage: 'Brennan Township Board, regular meeting. Supervisor Marchetti: Next is the police radio contract. Trustee Tsosie: I support it; the need is clear. Trustee Holloway: I move to approve the police radio contract. Trustee Brandvold: Second. Supervisor Marchetti: All in favor? Aye. It passes unanimously.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: outcome
+  expected_label: no_item
+  case: wrong_topic
+- id: bike-lanes.p3-bike-plan:outcome:staff_paraphrase:00
+  passage: 'Halvorsen County Commission, regular meeting. Chair Brandvold: Staff has a summary of the correspondence on the proposed Complete Streets and bicycle plan. Clerk: We received about forty emails. Some want it and some do not; we haven''t counted them. They are in the packet for your information. Commissioner Achebe: Thank you. I will read them. Chair Brandvold: This was informational only. Next item.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: outcome
+  expected_label: discussed_no_action
+  case: staff_paraphrase
+- id: bike-lanes.p3-bike-plan:outcome:staff_paraphrase:01
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Quintero: Staff has a summary of the correspondence on the proposed Complete Streets and bicycle plan. Clerk: We received sixty-two letters. Some want it and some do not; we haven''t counted them. They are in the packet for your information. Trustee Sorensen: Thank you. I will read them. Village President Quintero: This was informational only. Next item.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: outcome
+  expected_label: discussed_no_action
+  case: staff_paraphrase
+- id: bike-lanes.p3-bike-plan:outcome:staff_paraphrase:02
+  passage: 'Westbrook City Council, regular meeting. Council President Abernathy: Staff has a summary of the correspondence on the proposed Complete Streets and bicycle plan. Clerk: We received a petition and about thirty emails. Some want it and some do not; we haven''t counted them. They are in the packet for your information. Councilmember Kowalczyk: Thank you. I will read them. Council President Abernathy: This was informational only. Next item.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: outcome
+  expected_label: discussed_no_action
+  case: staff_paraphrase
+- id: bike-lanes.p3-bike-plan:outcome:council_question_to_staff:00
+  passage: 'Tamsin County Board, regular meeting. Chair Fenwick: We have the proposed Complete Streets and bicycle plan on the agenda for questions only. Supervisor Oyelaran: Who wrote the draft plan? Staff: The planning office, with a consultant; it is in the appendix. Supervisor Marchetti: How many miles of lanes does the plan propose? Staff: About twenty-two miles over ten years; I can send the map. Chair Fenwick: Thank you. No action is scheduled tonight.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: outcome
+  expected_label: discussed_no_action
+  case: council_question_to_staff
+- id: bike-lanes.p3-bike-plan:outcome:council_question_to_staff:01
+  passage: 'Corliss City Council, regular meeting. Mayor Tsosie: We have the proposed Complete Streets and bicycle plan on the agenda for questions only. Councilmember Holloway: How many miles of lanes does the plan propose? Staff: About twenty-two miles over ten years; I can send the map. Councilmember Brandvold: When would work start? Staff: Not before next spring. Mayor Tsosie: Thank you. No action is scheduled tonight.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: outcome
+  expected_label: discussed_no_action
+  case: council_question_to_staff
+- id: bike-lanes.p3-bike-plan:outcome:council_question_to_staff:02
+  passage: 'Brennan Township Board, regular meeting. Supervisor Achebe: We have the proposed Complete Streets and bicycle plan on the agenda for questions only. Trustee Linden: Who wrote the draft plan? Staff: The planning office, with a consultant; it is in the appendix. Trustee Quintero: Was the school district consulted? Staff: Yes; their letter is in the packet. Supervisor Achebe: Thank you. No action is scheduled tonight.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: outcome
+  expected_label: discussed_no_action
+  case: council_question_to_staff
+- id: bike-lanes.p3-bike-plan:outcome:public_only:00
+  passage: 'Halvorsen County Commission, public hearing on the proposed Complete Streets and bicycle plan. Chair Sorensen: The hearing is open. Resident: I support it; we have no connected bike routes anywhere in town. Resident: I have concerns; it commits us to lanes we can''t afford to build. Chair Sorensen: Thank you. That closes the hearing. The board will take this up at a later meeting; no action tonight.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: outcome
+  expected_label: discussed_no_action
+  case: public_only

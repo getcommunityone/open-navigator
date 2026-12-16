@@ -310,3 +310,26 @@ def test_pickleball_outcome_fixtures_meet_the_bars_and_cover_every_case() -> Non
         assert {"discussed_no_action", "no_item"} <= labels
         # The passages are pickleball's own: no budget wording carried over from the templates.
         assert not any("budget" in r.passage.lower() for r in group)
+
+
+def test_bike_lanes_outcome_fixtures_meet_the_bars_and_cover_every_case() -> None:
+    """#1792 outcome axis: bike lanes is the third topic with written outcome passages (2026-12-16)."""
+    ff = vp.load_topic("bike-lanes")
+    assert vp.check_fixtures(ff) == []
+    rows = vp.group(ff.items)
+    for prop in PROPOSITIONS["bike-lanes"]:
+        group = rows[(prop.slug, "outcome")]
+        labels = {r.expected_label for r in group}
+        assert labels <= set(prop.outcome_labels)
+        assert sum(r.expected_label in vp.DIRECTIONAL["outcome"] for r in group) >= vp.MIN_DIRECTIONAL
+        assert sum(r.expected_label in vp.NEGATIVE["outcome"] for r in group) >= vp.MIN_NEGATIVE
+        assert vp.required_cases(prop) <= {r.case for r in group}
+        assert {r.expected_label for r in group if r.case == "wrong_topic"} <= vp.WRONG_TOPIC_OK
+        assert {"rejected", "referred_or_studied", "continued", "discussed_no_action", "no_item"} <= labels
+        # A removal is read against removing the lane: passing it is a removal, never "adopted".
+        if prop.kind == "repeal":
+            assert "repealed_or_removed" in labels and "adopted" not in labels
+        else:
+            assert {"adopted", "adopted_with_changes"} <= labels
+        # The passages are bike lanes' own: no pickleball or budget wording carried over from the templates.
+        assert not any(w in r.passage.lower() for r in group for w in ("pickleball", "budget"))
