@@ -118,10 +118,18 @@ type, status or search filter its total equals the badge it came from. The API i
 `GET /api/batch-jobs/discover-misses` (`cohort`, `state`, `entity`, `status`, `q`, `sort`, `dir`, `limit`,
 `offset`).
 
-A jurisdiction is listed when its row in `bronze.bronze_jurisdictions_counties_scraped` or
-`bronze.bronze_jurisdictions_municipalities_scraped` has neither `youtube_channel_id` nor
-`youtube_channel_url`, the same test the badge uses. Each row shows state, name, type, website, status,
-when Discover last searched it, how many channel URLs it tried, and how many candidates it saw.
+A jurisdiction is listed when it is in the badge's denominator and has no channel, the same test the badge
+uses ([Stage counts](./batch-jobs-stage-counts.md), #3072, #3947). The denominator is `public.jurisdictions`
+governments of four types, **counties**, **cities**, **townships** (towns and townships) and **school
+districts**, where `is_government` is true or the place has a `website_url` or a known channel. A channel
+counts when the scraped bronze row (`bronze.bronze_jurisdictions_<type>_scraped`) has `youtube_channel_id` or
+`youtube_channel_url`, or `intermediate.int_events_channels` names the jurisdiction. The `entity` filter takes
+those four values; `municipalities`, from older links, means `cities`. A database without
+`public.jurisdictions` falls back to the older two-table scraped query (counties and cities), as the badge does.
+
+Each row shows state, name, type, website (the scraped homepage, else `public.jurisdictions.website_url`),
+status, when Discover last searched it, how many channel URLs it tried, and how many candidates it saw. A
+government with no scraped row reads as `never_searched`.
 
 | Status | Meaning (read from the scraped row) |
 |---|---|
