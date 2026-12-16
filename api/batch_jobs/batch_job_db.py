@@ -1076,18 +1076,20 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
     activity = discover_last_at_sql(conn)
     try:
         with conn.cursor() as cur:
-            # Check which optional scraped tables have youtube_channel_id so pre-#3072 DBs still work.
+            # Check which columns exist on optional scraped tables so pre-#3072 DBs still work.
             cur.execute(
                 """
-                SELECT table_name
+                SELECT table_name, column_name
                 FROM information_schema.columns
                 WHERE table_schema = 'bronze'
                   AND table_name IN ('bronze_jurisdictions_townships_scraped',
                                      'bronze_jurisdictions_school_districts_scraped')
-                  AND column_name = 'youtube_channel_id'
+                  AND column_name IN ('youtube_channel_id', 'youtube_channel_url', 'channel_checked_at')
                 """
             )
-            extra_scraped = {str(r[0]) for r in cur.fetchall()}
+            extra_cols: Dict[str, set[str]] = {}
+            for tname, cname in cur.fetchall():
+                extra_cols.setdefault(str(tname), set()).add(str(cname))
             scraped_legs = [
                 f"""
                 SELECT 'county'::text AS jtype, usps, geoid,
@@ -1102,24 +1104,25 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
                   FROM bronze.bronze_jurisdictions_municipalities_scraped
                 """,
             ]
-            if "bronze_jurisdictions_townships_scraped" in extra_scraped:
-                scraped_legs.append(
-                    f"""
-                    SELECT 'town'::text AS jtype, usps, geoid,
-                           (COALESCE(NULLIF(youtube_channel_id, ''), NULLIF(youtube_channel_url, '')) IS NOT NULL) AS has_ch,
-                           {activity} AS activity_at
-                      FROM bronze.bronze_jurisdictions_townships_scraped
-                    """
-                )
-            if "bronze_jurisdictions_school_districts_scraped" in extra_scraped:
-                scraped_legs.append(
-                    f"""
-                    SELECT 'school_district'::text AS jtype, usps, geoid,
-                           (COALESCE(NULLIF(youtube_channel_id, ''), NULLIF(youtube_channel_url, '')) IS NOT NULL) AS has_ch,
-                           {activity} AS activity_at
-                      FROM bronze.bronze_jurisdictions_school_districts_scraped
-                    """
-                )
+            for tbl_name, jtype_lit in (
+                ("bronze_jurisdictions_townships_scraped", "town"),
+                ("bronze_jurisdictions_school_districts_scraped", "school_district"),
+            ):
+                cols_present = extra_cols.get(tbl_name, set())
+                if {"youtube_channel_id", "youtube_channel_url"}.issubset(cols_present):
+                    leg_activity = (
+                        "GREATEST(discovered_at, channel_checked_at)"
+                        if "channel_checked_at" in cols_present
+                        else "discovered_at"
+                    )
+                    scraped_legs.append(
+                        f"""
+                        SELECT '{jtype_lit}'::text AS jtype, usps, geoid,
+                               (COALESCE(NULLIF(youtube_channel_id, ''), NULLIF(youtube_channel_url, '')) IS NOT NULL) AS has_ch,
+                               {leg_activity} AS activity_at
+                          FROM bronze.{tbl_name}
+                        """
+                    )
             scraped_union = "\nUNION ALL\n".join(scraped_legs)
             jf_a = jid_filter
             jf_b = jid_filter
@@ -1177,7 +1180,8 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
                 rec["breakdown"][str(entity)] = {
                     "entity": str(entity), "total": int(total), "done": int(done),
                 }
-    except Exception:
+    except Exception as exc:
+        logger.debug("discover public.jurisdictions query fell back to scraped tables: %s", exc)
         conn.rollback()  # public.jurisdictions absent (e.g. minimal test DB) — fall back to scraped tables
         try:
             with conn.cursor() as cur:

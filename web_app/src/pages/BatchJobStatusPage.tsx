@@ -1837,7 +1837,7 @@ export default function BatchJobStatusPage() {
                 n: 0,
                 stage: 'discover',
                 unit: 'jurisdictions',
-                sub: 'governments with a YouTube channel (is_government, or with a website or known channel) — CDPs and statistical townships left out',
+                sub: 'active governments, or places with a website or known channel — non-government places left out',
                 pill: true,
                 drill: openDiscoverMisses,
                 failTitle: 'Governments with no YouTube channel found yet — tap to see which',

@@ -144,7 +144,7 @@ def missing_jurisdictions_sql(
     if key not in _ENTITY_SPEC:
         raise ValueError(f"Unknown entity {entity!r}; expected one of {', '.join(DEFAULT_ENTITIES)}")
     jtype, scraped_table = _ENTITY_SPEC[key]
-    gov_scoped = key in ("townships", "school_districts")
+    gov_scoped = key in ("cities", "municipalities", "townships", "school_districts")
     need_public_join = bool(launch) or gov_scoped
     launch_join = (
         "\n        LEFT JOIN public.jurisdictions p ON p.jurisdiction_id = j.jurisdiction_id"
@@ -974,8 +974,8 @@ def main() -> int:
         "--entities",
         default=",".join(DEFAULT_ENTITIES),
         help=(
-            "Comma-separated entity types to search: counties, municipalities "
-            f"(default: {','.join(DEFAULT_ENTITIES)}; #1593)"
+            "Comma-separated entity types to search: counties, cities (or municipalities), townships, school_districts "
+            f"(default: {','.join(DEFAULT_ENTITIES)}; #1593, #3072)"
         ),
     )
     p.add_argument(

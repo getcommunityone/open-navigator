@@ -61,6 +61,30 @@ def test_stamp_for_a_jurisdiction_updates_all_scraped_tables_through_int_jurisdi
     assert all("discovered_at" not in u for u in updates)
 
 
+def test_stamp_for_a_jurisdiction_preserves_core_updates_when_optional_table_missing():
+    conn, cur = _conn(rowcount=1)
+    dp._COLUMN_READY.update(dp._CORE_SCRAPED_TABLES)
+
+    def _side_effect(sql, *args):
+        if dp.TOWNSHIPS_TABLE in sql:
+            raise RuntimeError("relation bronze_jurisdictions_townships_scraped does not exist")
+
+    cur.execute.side_effect = _side_effect
+    assert dp.stamp_channel_checked_for_jurisdiction(conn, "county_13223") == 3
+    conn.commit.assert_called_once()
+    conn.rollback.assert_not_called()
+    assert any("ROLLBACK TO SAVEPOINT sp_stamp_optional" in s for s in _sqls(cur))
+
+
+def test_stamp_channel_checked_upserts_township_when_row_missing(monkeypatch):
+    conn, cur = _conn(rowcount=0)
+    monkeypatch.setattr(dp, "ensure_scraped_tables", lambda _c: None)
+    assert dp.stamp_channel_checked(conn, state_code="mi", geoid="2600100100", entity="townships") is True
+    sqls = _sqls(cur)
+    assert any("INSERT INTO bronze.bronze_jurisdictions_townships_scraped" in s for s in sqls)
+    conn.commit.assert_called_once()
+
+
 def test_a_failed_stamp_warns_and_never_raises():
     conn, cur = _conn()
     cur.execute.side_effect = RuntimeError("lock timeout")
