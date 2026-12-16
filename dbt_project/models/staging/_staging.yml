@@ -1104,6 +1104,11 @@ sources:
           - name: league_base_url
           - name: municipality_name
           - name: website
+          - name: phone
+          - name: email
+          - name: source_url
+          - name: league_profile_url
+          - name: league_state_extracted_at
           - name: jurisdiction_id
           - name: census_geoid
           - name: jurisdiction_match_method
