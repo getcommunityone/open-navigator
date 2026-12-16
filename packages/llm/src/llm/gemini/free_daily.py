@@ -1,19 +1,22 @@
 """The daily Gemini audio pass (Pass 1) on the free keys' quota (#3973).
 
 Free quota resets at midnight Pacific and is lost if unused, so one run a day (00:30 America/Los_Angeles) reads
-unread 2026 meetings with one worker per working free key. The pure pieces here are unit-tested with fakes:
+unread 2026 meetings one at a time: each free key until its quota is used, then the next (owner, 2026-12-16), never
+two keys at once. The pure pieces here are unit-tested with fakes:
 
 * :func:`select_free_keys` - only keys tagged ``free`` (``GEMINI_KEY_TIER_n=free``) and not set aside. An untagged
   key counts as paid (``keys.py``) and is never selected.
 * :func:`classify_outcome` - the 402 rule. A 402 (prepayment credits depleted) sets that key aside and the meeting
   goes back to the queue for another free key; it is neither a quota stop nor a meeting failure.
-* :class:`WorkerState` - a worker stops on its daily quota or a 402. After :data:`MAX_CONSECUTIVE_FAILURES` failures
-  in a row it pauses :data:`PAUSE_SECONDS` (15 minutes) and goes on (owner, 2026-12-15): Google answers "unavailable"
-  for long spells at night, and stopping then would end every worker.
-* :func:`run_workers` - a meeting that fails ``unavailable`` (or runs out of time) goes back to the end of the queue,
-  :data:`MAX_TRIES` tries in all; a refused meeting is not tried again in the run.
+* :class:`WorkerState` - a key stops on its daily quota or a 402, and the next key starts. After
+  :data:`MAX_CONSECUTIVE_FAILURES` failures in a row the run pauses :data:`PAUSE_SECONDS` (15 minutes) and goes on
+  with the same key (owner, 2026-12-15): Google answers "unavailable" for long spells at night, and stopping then
+  would end the run.
+* :func:`run_keys` - one meeting at a time, one key after another. A meeting that fails ``unavailable`` (or runs out
+  of time) goes back to the end of the queue, :data:`MAX_TRIES` tries in all; a refused meeting is not tried again in
+  the run.
 * :func:`run_with_time_limit` - each meeting runs in its own process, ended after :func:`time_limit_seconds`
-  (45 minutes, or the meeting's length if longer), so a hung DNS lookup can't hold a worker for hours.
+  (45 minutes, or the meeting's length if longer), so a hung DNS lookup can't hold the run for hours.
 * :func:`order_meetings` - data-center meetings first, public-comment wording ahead of the rest of them, then the
   side-or-vote score, highest first.
 
@@ -29,10 +32,9 @@ from __future__ import annotations
 import argparse
 import json
 import multiprocessing
-import queue
 import sys
-import threading
 import time
+from collections import deque
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -43,7 +45,7 @@ from loguru import logger
 from llm.gemini import keys as key_state
 
 MAX_CONSECUTIVE_FAILURES = 3
-#: The pause after three failures in a row, before the worker goes on (owner, 2026-12-15).
+#: The pause after three failures in a row, before the run goes on (owner, 2026-12-15).
 PAUSE_SECONDS = 15 * 60
 #: Tries for one meeting in one run when it fails ``unavailable`` or runs out of time.
 MAX_TRIES = 3
@@ -51,9 +53,7 @@ MAX_TRIES = 3
 MIN_TIME_LIMIT_SECONDS = 45 * 60
 #: Outcomes of one meeting on one key.
 OK = "ok"
-QUOTA = (
-    "quota"  # the key's daily quota is used: the worker stops, the meeting goes back
-)
+QUOTA = "quota"  # the key's daily quota is used: the meeting goes back and the next key starts
 CREDIT = "credit"  # HTTP 402: the key is set aside and named, the meeting goes to another free key
 FAILED = "failed"  # the meeting was refused: not tried again this run; counts toward three in a row
 UNAVAILABLE = "unavailable"  # Google unavailable, a crash or the time limit: back of the queue, MAX_TRIES in all
@@ -71,7 +71,7 @@ def select_free_keys(
 
 
 def classify_outcome(status: int | None, body: str) -> str:
-    """What a failed call means: ``credit`` (402, key set aside), ``quota`` (daily, worker stops), ``unavailable``
+    """What a failed call means: ``credit`` (402, key set aside), ``quota`` (daily, the next key starts), ``unavailable``
     (a server transient, tried again later in the run) or ``failed`` (refused)."""
     kind = key_state.classify_failure(status, body)
     if kind == key_state.REASON_CREDIT:
@@ -87,10 +87,10 @@ def classify_outcome(status: int | None, body: str) -> str:
 
 @dataclass
 class WorkerState:
-    """One worker's rules. ``record`` returns True while the worker may go on.
+    """One key's rules. ``record`` returns True while the key may go on.
 
-    Only the daily quota and a 402 stop a worker. The third failure in a row sets ``pause_due``: the worker pauses
-    :data:`PAUSE_SECONDS`, the count starts again, and the worker goes on."""
+    Only the daily quota and a 402 stop a key. The third failure in a row sets ``pause_due``: the run pauses
+    :data:`PAUSE_SECONDS`, the count starts again, and the run goes on with the same key."""
 
     key: str
     consecutive_failures: int = 0
@@ -150,25 +150,27 @@ def order_meetings(rows: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
 RunOne = Callable[[key_state.KeyRef, dict[str, Any]], str]
 
 
-def run_workers(
+def run_keys(
     keys: Sequence[key_state.KeyRef],
     meetings: Sequence[dict[str, Any]],
     run_one: RunOne,
     *,
     sleep: Callable[[float], None] = time.sleep,
     pause_seconds: float = PAUSE_SECONDS,
+    aside_reason: Callable[[str], str | None] = lambda name: None,
 ) -> dict[str, Any]:
-    """One worker thread per key pulls meetings in order.
+    """Read the meetings in order, one at a time, using up each key before the next one starts.
 
-    A 402 or the daily quota puts the meeting back for another key (or tomorrow's run). An ``unavailable`` meeting
-    goes to the back of the queue until it has had :data:`MAX_TRIES` tries; a refused one is not tried again. Three
-    failures in a row pause the worker ``pause_seconds``; it then goes on."""
+    A 402 or the daily quota puts the meeting back at the front, so the next key reads it first (with no key left, it
+    waits for tomorrow's run). An ``unavailable`` meeting goes to the back of the queue until it has had
+    :data:`MAX_TRIES` tries; a refused one is not tried again. Three failures in a row pause the run
+    ``pause_seconds``; it then goes on with the same key.
+
+    ``run_transcribe`` moves to the next free key itself when one runs out partway through a meeting. That meeting is
+    done, not read again; ``aside_reason`` (why a key is set aside now, if it is) then moves this loop on as well."""
     if any(k.tier != "free" for k in keys):
         raise ValueError("free_daily refuses to start with a key that is not free")
-    todo: queue.Queue[dict[str, Any]] = queue.Queue()
-    for m in meetings:
-        todo.put(m)
-    lock = threading.Lock()
+    todo: deque[dict[str, Any]] = deque(meetings)
     tries: dict[int, int] = {}
     report: dict[str, Any] = {
         "done": [],
@@ -178,17 +180,16 @@ def run_workers(
         "stopped": {},
         "pauses": {},
     }
-
-    def work(ref: key_state.KeyRef) -> None:
+    for ref in keys:
+        if not todo:
+            break
+        logger.info("Using {}", ref.name)
         state = WorkerState(ref.name)
-        while True:
-            try:
-                m = todo.get_nowait()
-            except queue.Empty:
-                return
+        while todo:
+            m = todo.popleft()
             try:
                 outcome = run_one(ref, m)
-            except Exception as err:  # noqa: BLE001 - one meeting's crash must not end the worker
+            except Exception as err:  # noqa: BLE001 - one meeting's crash must not end the run
                 logger.warning(
                     "{} crashed on {}: {}",
                     ref.name,
@@ -196,29 +197,34 @@ def run_workers(
                     type(err).__name__,
                 )
                 outcome = UNAVAILABLE
-            with lock:
-                if outcome == OK:
-                    report["done"].append(m.get("video_id"))
-                elif outcome in (CREDIT, QUOTA):
-                    todo.put(m)  # another free key (or tomorrow's run) takes it
-                    if outcome == CREDIT:
-                        report["set_aside"].append(ref.name)
-                        logger.warning("{} answered 402: set aside", ref.name)
-                elif outcome == UNAVAILABLE:
-                    n = tries[id(m)] = tries.get(id(m), 0) + 1
-                    if n < MAX_TRIES:
-                        todo.put(m)  # back of the queue: tried again later in the run
-                    else:
-                        report["gave_up"].append(m.get("video_id"))
+            if outcome == OK:
+                report["done"].append(m.get("video_id"))
+            elif outcome in (CREDIT, QUOTA):
+                todo.appendleft(m)  # the next key (or tomorrow's run) reads it first
+                if outcome == CREDIT:
+                    report["set_aside"].append(ref.name)
+                    logger.warning("{} answered 402: set aside", ref.name)
+            elif outcome == UNAVAILABLE:
+                n = tries[id(m)] = tries.get(id(m), 0) + 1
+                if n < MAX_TRIES:
+                    todo.append(m)  # back of the queue: tried again later in the run
                 else:
-                    report["failed"].append(m.get("video_id"))
+                    report["gave_up"].append(m.get("video_id"))
+            else:
+                report["failed"].append(m.get("video_id"))
+            if outcome == OK:
+                reason = aside_reason(
+                    ref.name
+                )  # ran out partway; the meeting was finished on the next key
+                if reason == key_state.REASON_CREDIT:
+                    report["set_aside"].append(ref.name)
+                if reason:
+                    outcome = CREDIT if reason == key_state.REASON_CREDIT else QUOTA
             if not state.record(outcome):
-                with lock:
-                    report["stopped"][ref.name] = state.stopped_because
-                return
-            if state.pause_due:
-                with lock:
-                    report["pauses"][ref.name] = state.pauses
+                report["stopped"][ref.name] = state.stopped_because
+                break
+            if state.pause_due and todo:
+                report["pauses"][ref.name] = state.pauses
                 logger.warning(
                     "{}: {} failures in a row; pausing {:.0f} min, then going on",
                     ref.name,
@@ -226,13 +232,7 @@ def run_workers(
                     pause_seconds / 60,
                 )
                 sleep(pause_seconds)
-
-    threads = [threading.Thread(target=work, args=(k,), daemon=True) for k in keys]
-    for t in threads:
-        t.start()
-    for t in threads:
-        t.join()
-    report["left"] = todo.qsize()
+    report["left"] = len(todo)
     return report
 
 
@@ -343,12 +343,14 @@ def outcome_of(code: int, reason: str | None, failure_class: str | None) -> str:
     """Map ``run_transcribe``'s exit code, the key's set-aside reason and ``ns.failure_class`` to an outcome."""
     from llm.gemini import failures as fail
 
+    if (
+        code == 0
+    ):  # the whole meeting, even if the key ran out partway and the next one finished it
+        return OK
     if reason == key_state.REASON_CREDIT:
         return CREDIT
     if code == 5 or reason == key_state.REASON_DAILY:
         return QUOTA
-    if code == 0:
-        return OK
     if failure_class == fail.UNAVAILABLE:
         return UNAVAILABLE
     return FAILED
@@ -415,7 +417,12 @@ def main(
     if not keys:
         logger.error("No working free key: {}", key_state.all_set_aside_message())
         return 3
-    report = run_workers(keys, plan, run_one or transcribe_one)
+    report = run_keys(
+        keys,
+        plan,
+        run_one or transcribe_one,
+        aside_reason=lambda name: key_state.set_aside().get(name, {}).get("reason"),
+    )
     logger.success(
         "Free daily run: {} read, {} left", len(report["done"]), report["left"]
     )
