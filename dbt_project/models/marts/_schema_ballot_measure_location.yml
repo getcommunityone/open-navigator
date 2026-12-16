@@ -1,0 +1,92 @@
+version: 2
+
+models:
+  - name: ballot_measure_location
+    description: >
+      public.ballot_measure_location (#2110) - one row per jurisdiction (a state or a county) whose
+      ballot-measure page passed the known-answer test: the page `ingestion.ballot_locations.validate`
+      chose (the candidate naming the most past measures) and its recall over those measures. Scopes
+      below the bar have no row ("not found", never guessed). Built from
+      stg_ballot_location__validation. See web_docs/docs/development/ballot-measure-locations.md.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "matched_cases <= cases and recall between 0 and 1"
+    columns:
+      - name: ballot_measure_location_id
+        description: "Primary key - md5(scope)."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: primary_key
+        data_tests:
+          - unique
+          - not_null
+      - name: scope
+        description: "The finder's scope: state:XX or county:XX:<name>."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - unique
+      - name: scope_level
+        description: "state or county."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['state', 'county']
+      - name: jurisdiction_id
+        description: "The state or county the location belongs to."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: foreign_key
+            to: ref('jurisdictions')
+            to_columns: [jurisdiction_id]
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: state_code
+        description: "2-letter state code."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: state
+        description: "Full state name."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: url
+        description: "The validated page where the jurisdiction posts ballot measures."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: recall
+        description: "Share of the past measures (cases) found on the pages checked, 0-1."
+        data_type: numeric
+        constraints:
+          - type: not_null
+      - name: cases
+        description: "Past measures checked (known answers)."
+        data_type: integer
+        constraints:
+          - type: not_null
+      - name: matched_cases
+        description: "Past measures found."
+        data_type: integer
+        constraints:
+          - type: not_null
+      - name: validated_at
+        description: "When the validation ran."
+        data_type: timestamp with time zone

@@ -36,6 +36,8 @@ on-run-start:
   - "{{ ensure_meeting_source_history_table() }}"
   # pasted Google News results; empty until someone saves a paste on /admin/news-refresh (#3199)
   - "{{ ensure_news_paste_tables() }}"
+  # ballot-measure location candidates and checks; empty until the loader runs (#2110)
+  - "{{ ensure_ballot_location_tables() }}"
 
 # Rebuild-proof the /search performance indexes. Models declare them in their dbt `indexes`
 # config (#938; built before the swap). If one still goes missing, its text-search leg
