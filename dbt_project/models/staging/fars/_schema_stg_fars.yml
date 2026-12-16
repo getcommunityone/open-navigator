@@ -1,0 +1,55 @@
+version: 2
+
+# #4022: deadly road crashes, from NHTSA's Fatality Analysis Reporting System. Mart: fatal_crash.
+
+models:
+  - name: stg_fars__accident
+    description: >
+      One row per deadly road crash in each year's newest FARS file, typed from bronze.bronze_fars_accident. Where,
+      when (month and year) and how many died; the day, the hour and the hospital times stay in bronze.
+    config:
+      tags: ['staging', 'traffic-safety']
+    columns:
+      - name: crash_year
+        description: "Calendar year of the crash."
+        data_type: integer
+        tests: [not_null]
+      - name: st_case
+        description: "NHTSA's case number, unique within a year."
+        data_type: integer
+        tests: [not_null]
+      - name: state_fips
+        description: "2-digit state FIPS code as the source gives it."
+        data_type: text
+        tests: [not_null]
+      - name: county_geoid
+        description: "5-digit county FIPS code as the source gives it; null when the source has no county."
+        data_type: text
+      - name: crash_month
+        description: "Month of the crash, 1 to 12; null when unknown."
+        data_type: integer
+      - name: deaths
+        description: "People who died in the crash within 30 days."
+        data_type: integer
+        tests: [not_null]
+      - name: people_outside_vehicles
+        description: "People in the crash who weren't in a moving vehicle (walking, biking and similar)."
+        data_type: integer
+      - name: city_name
+        description: "City as the source names it; null outside a city or when not reported."
+        data_type: text
+      - name: road_name
+        description: "Road the crash was on, as the source writes it."
+        data_type: text
+      - name: latitude
+        description: "WGS84 latitude; null when the source has no point."
+        data_type: double precision
+      - name: longitude
+        description: "WGS84 longitude; null when the source has no point."
+        data_type: double precision
+      - name: source_url
+        description: "The year's file at NHTSA."
+        data_type: text
+      - name: last_seen_at
+        description: "When this year's newest file was loaded."
+        data_type: timestamptz
