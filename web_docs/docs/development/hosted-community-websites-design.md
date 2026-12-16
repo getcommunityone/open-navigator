@@ -259,4 +259,7 @@ A takedown request hides a place's page at once. Claim and "From [government]" l
   reason is never logged. Anyone can ask; the review needs nothing more.
 - **Restore:** an admin sets `status = 'restored'` and `restored_at`. The admin screen belongs in agile-navigator and is
   not built here.
+- **Limits:** no sign-in is needed, so one address can send 3 requests at once and 5 an hour, and all addresses
+  together 20 an hour (per API process). Over that the answer is a 429 that points to the contact page, so nobody can
+  hide every page with a script.
 - Tests: `tests/test_api_community_site_takedown_3912.py`.

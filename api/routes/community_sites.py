@@ -28,7 +28,8 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Any, Literal
 
-from fastapi import APIRouter, HTTPException, Query
+from core_lib.http.ratelimit import RateLimitConfig, RateLimiter, Rule, resolve_client_ip
+from fastapi import APIRouter, HTTPException, Query, Request
 from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel, Field, field_validator
@@ -238,6 +239,30 @@ _RESOLVE_SQL = """
 """
 _takedown_table_ready = False
 
+# A takedown hides a page at once with no sign-in, so a script must not be able to hide every page. One person sends
+# one or two requests: each address gets a few an hour, and all addresses together a fixed number, per API process.
+_TAKEDOWN_PER_PERSON = Rule.parse("community-takedown-person", "5/hour burst 3")
+_TAKEDOWN_EVERYONE = Rule.parse("community-takedown-everyone", "20/hour burst 20")
+_takedown_limiter = RateLimiter(RateLimitConfig())
+
+
+def _check_takedown_limit(request: Request) -> None:
+    """429 over either limit, with where to write instead, so a real request is never a dead end."""
+    ip = getattr(request.state, "client_ip", None) or resolve_client_ip(
+        request.scope, _takedown_limiter.config.trusted_proxies
+    )
+    allowed, _, wait = _takedown_limiter.hit(ip, _TAKEDOWN_PER_PERSON)
+    if allowed:
+        allowed, _, wait = _takedown_limiter.hit("all", _TAKEDOWN_EVERYONE)
+        if not allowed:
+            logger.warning("community site takedowns are over the hourly limit for everyone")
+    if not allowed:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many takedown requests. Try again later, or write to us on the contact page.",
+            headers={"Retry-After": str(int(wait) + 1)},
+        )
+
 
 async def _ensure_takedown_table(conn: Any) -> None:
     """Create the takedown table once per process (idempotent DDL)."""
@@ -432,12 +457,13 @@ async def get_community_site(jurisdiction_id: str) -> CommunitySite:
 
 
 @router.post("/{jurisdiction_id}/takedown", response_model=TakedownOut)
-async def request_takedown(jurisdiction_id: str, body: TakedownIn) -> TakedownOut:
+async def request_takedown(jurisdiction_id: str, body: TakedownIn, request: Request) -> TakedownOut:
     """Hide a place's community page at once. Repeating the request changes nothing (``already_hidden`` true).
 
     ``jurisdiction_id`` is the jurisdiction_id or the Census geoid. 404 for an unknown place. Only the reason is
-    stored, and it is never logged.
+    stored, and it is never logged. 429 over the takedown limits.
     """
+    _check_takedown_limit(request)
     with tracer.start_as_current_span("community_site_takedown") as span:
         span.set_attribute("jurisdiction_id", jurisdiction_id)
         try:

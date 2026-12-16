@@ -42,6 +42,7 @@ class TakedownConn(Conn):
 @pytest.fixture()
 def conn(monkeypatch):
     monkeypatch.setattr(cs, "_takedown_table_ready", False)
+    monkeypatch.setattr(cs, "_takedown_limiter", cs.RateLimiter(cs.RateLimitConfig()))
     c = TakedownConn()
 
     async def pool():
@@ -78,6 +79,24 @@ def test_second_request_is_idempotent(client, conn):
     assert second.status_code == 200 and second.json()["already_hidden"] is True
     assert first.json()["already_hidden"] is False
     assert conn.hidden == {"town_5100003": "first"}
+
+
+def test_a_script_cannot_hide_every_page(client, conn):
+    """No sign-in is needed, so one address gets three at once, then a 429 that says where to write."""
+    url = "/api/community-sites/town_5100003/takedown"
+    codes = [client.post(url, json={"reason": "x"}).status_code for _ in range(4)]
+    assert codes == [200, 200, 200, 429]
+    over = client.post("/api/community-sites/cdp_5100001/takedown", json={"reason": "x"})
+    assert over.status_code == 429 and "contact page" in over.json()["detail"] and int(over.headers["Retry-After"]) > 0
+    assert "cdp_5100001" not in conn.hidden
+
+
+def test_many_addresses_together_have_a_limit_too(client, monkeypatch):
+    ips = iter(f"203.0.113.{i}" for i in range(50))
+    monkeypatch.setattr(cs, "resolve_client_ip", lambda scope, proxies: next(ips))
+    url = "/api/community-sites/town_5100003/takedown"
+    codes = [client.post(url, json={"reason": "x"}).status_code for _ in range(25)]
+    assert codes.count(200) == 20 and codes[-1] == 429
 
 
 def test_unknown_jurisdiction_is_404_and_stores_nothing(client, conn):
