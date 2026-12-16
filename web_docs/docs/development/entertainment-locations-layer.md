@@ -143,7 +143,7 @@ map's controls consistent.
 
 ## Still to build
 
-1. `venue_id` on the mart, matched to `public_venue`, and then a meeting count per place.
+1. `venue_id` on the mart, matched to `public_venue`, and then a meeting count per place ([#4135](https://github.com/getcommunityone/open-navigator/issues/4135)).
 2. The live site: the layer says "not loaded yet" there until the owner next publishes the warehouse.
 
 ## Refresh
