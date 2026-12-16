@@ -45,6 +45,7 @@ export default function Corrections() {
         </h2>
         <ul className="mt-2 list-disc space-y-1 pl-6">
           <li>A person reviews every request by hand. Nothing changes on the site until it is approved.</li>
+          <li>Once a hide or remove is approved, it shows the next time the page loads.</li>
           <li>We keep only what you write in the request, and you can delete your request.</li>
           <li>We never email, text or call you unless you ask us to.</li>
         </ul>

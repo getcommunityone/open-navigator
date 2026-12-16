@@ -4900,6 +4900,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/people/comments/claims": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Review Queue
+         * @description Speaker claims in one status for a moderator, oldest first (pending ones wait longest at the top).
+         */
+        get: operations["review_queue_api_people_comments_claims_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/people/comments/claims/{speaker_claim_id}": {
         parameters: {
             query?: never;
@@ -4915,6 +4935,28 @@ export interface paths {
          * @description Delete one of the user's own requests and everything they typed in it. Anyone else's id answers 404.
          */
         delete: operations["delete_comment_claim_api_people_comments_claims__speaker_claim_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/people/comments/claims/{speaker_claim_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Review Claim
+         * @description Approve or reject one request and stamp ``reviewed_at``. An approved hide or remove shows on the next page load
+         *     (:func:`approved_hide_remove`). A moderator may change an earlier decision; deciding the same way again changes
+         *     nothing.
+         */
+        post: operations["review_claim_api_people_comments_claims__speaker_claim_id__review_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -18418,6 +18460,14 @@ export interface components {
             /** Video Url */
             video_url?: string | null;
         };
+        /** SpeakerClaimDecisionIn */
+        SpeakerClaimDecisionIn: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "approve" | "reject";
+        };
         /** SpeakerClaimIn */
         SpeakerClaimIn: {
             /**
@@ -18451,6 +18501,43 @@ export interface components {
              * @enum {string}
              */
             requested_action: "claim" | "correct" | "hide" | "remove" | "feedback";
+            /** Speaker Claim Id */
+            speaker_claim_id: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "approved" | "rejected";
+        };
+        /** SpeakerClaimReviewOut */
+        SpeakerClaimReviewOut: {
+            /**
+             * Comment Source
+             * @enum {string}
+             */
+            comment_source: "public_comment" | "meeting_comment";
+            /** Confirms Meeting */
+            confirms_meeting: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Display Name */
+            display_name: string | null;
+            /** Gist */
+            gist: string | null;
+            /** Note */
+            note: string | null;
+            /** Public Comment Id */
+            public_comment_id: string;
+            /**
+             * Requested Action
+             * @enum {string}
+             */
+            requested_action: "claim" | "correct" | "hide" | "remove" | "feedback";
+            /** Reviewed At */
+            reviewed_at: string | null;
             /** Speaker Claim Id */
             speaker_claim_id: number;
             /**
@@ -30404,6 +30491,39 @@ export interface operations {
             };
         };
     };
+    review_queue_api_people_comments_claims_get: {
+        parameters: {
+            query?: {
+                /** @description Which requests to list */
+                status?: "pending" | "approved" | "rejected";
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpeakerClaimReviewOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     delete_comment_claim_api_people_comments_claims__speaker_claim_id__delete: {
         parameters: {
             query?: never;
@@ -30421,6 +30541,41 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_claim_api_people_comments_claims__speaker_claim_id__review_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                speaker_claim_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SpeakerClaimDecisionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpeakerClaimReviewOut"];
+                };
             };
             /** @description Validation Error */
             422: {
