@@ -69,12 +69,15 @@ Anyone with the address can open it. Sign-in and the admin checks work as on the
 make deploy-dev-site
 ```
 
-It builds the image, makes the database branch and the secrets, then shows Terraform's plan and waits for `yes` twice:
-first for the registry and the app's identity, then for the app, once its image is there. It is safe to run again, and
-no step deletes anything.
+It makes the database branch and the secrets, then shows Terraform's plan and waits for `yes` twice: first for the
+registry and the app's identity, then for the app, once its image is there. It is safe to run again, and no step deletes
+anything.
 
-**Send a new version only:** `python -m hosting.azure.dev_site build`, then `push`, then `ship`. `build` uses the last
-commit, not uncommitted work, so nothing private in the checkout can end up in the image.
+**The registry builds the image (#4011).** The owner's machine sends only the source and the map files. The finished
+image is 1.9 GB to send, and a push from that machine was cut off partway.
+
+**Send a new version only:** `python -m hosting.azure.dev_site build`, then `ship`. `build` uses the last commit, not
+uncommitted work, so nothing private in the checkout can end up in the image.
 
 **Google sign-in** works once the owner adds `<dev_site_url>/api/auth/callback/google` to the authorized redirect URIs of
 the site's Google OAuth client (https://console.cloud.google.com/apis/credentials).
@@ -129,6 +132,7 @@ unless the subscription's credit covers it).
 | Log Analytics, capped at 0.5 GB a day | up to about $35, usually far less |
 | Container Apps environment with no jobs | $0 |
 | Container registry, Basic: $0.1666 a day, 10 GB included, then $0.10 per GB a month | about $5 |
+| Building the dev site's image (#4011): the first 6,000 vCPU-seconds a month are free, then $0.0001 each | about $0 |
 | Dev site app (#3843): billed only while it runs; light use should fit the monthly free allowance | about $0 |
 | Dev site database: $0.111 per CU-hour at 0.5 CU, only while awake | about 6 cents per hour awake |
 
