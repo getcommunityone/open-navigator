@@ -12,6 +12,9 @@ PLAN = REPO / "web_docs" / "docs" / "development" / "bronze-rebuild-plan-2026-11
 PROJECT = REPO / "dbt_project" / "dbt_project.yml"
 SELECTORS = REPO / "dbt_project" / "selectors.yml"
 TAG = "protected_after_drop"
+# Models on the 2026-11-30 plan that were later removed from the project. #237 (owner, 2026-12-16): local_legislation
+# replaced the never-filled ordinance marts, so they and their staging models are gone.
+RETIRED = {"ordinances", "ordinance_amendments", "stg_ordinances", "stg_ordinance_amendments"}
 NIGHTLY_END_MODELS = {
     "meeting_browse",
     "event_decision",
@@ -51,7 +54,7 @@ def tagged_models() -> set[str]:
 def test_every_model_on_the_plan_is_tagged_and_nothing_else():
     names = plan_list()
     assert len(names) == len(set(names)) == 315
-    assert tagged_models() == set(names)
+    assert tagged_models() == set(names) - RETIRED
 
 
 def test_nightly_safe_is_the_nightly_selection_minus_the_tag():
