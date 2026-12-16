@@ -5,7 +5,7 @@ title: "feat(map): deadly crash locations on the Traffic safety map"
 author: jcbowyer
 reviewed_at: 2026-12-16
 reviewer: github-actions
-head_sha: ddac66d38c0347772a4e76f49d513cafc2f7332b
+head_sha: 2ffc11f4dce5fa95bd500ac6507b2c2e4398ce63
 verdict: approve
 ---
 
@@ -31,6 +31,7 @@ Automated review (#648) for PR #4083 on `feat/4022-deadly-crashes-layer`. Heuris
 - `dbt_project/models/staging/fars/_schema_stg_fars.yml`
 - `dbt_project/models/staging/fars/stg_fars__accident.sql`
 - `dbt_project/tests/assert_fatal_crash_point_in_its_state.sql`
+- `pull_requests/pr-4083-review.md`
 - `tests/test_api_deadly_crash_points.py`
 - `web_app/src/api/deadlyCrashes.ts`
 - `web_app/src/components/home/HomeShapeMap.tsx`
@@ -57,7 +58,7 @@ Automated review (#648) for PR #4083 on `feat/4022-deadly-crashes-layer`. Heuris
 
 ## CI Status
 
-See the PR checks on `ddac66d38c03`.
+See the PR checks on `2ffc11f4dce5`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
