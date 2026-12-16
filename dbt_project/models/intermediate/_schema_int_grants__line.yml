@@ -22,3 +22,35 @@ models:
         description: "is_same_charity_transfer on a 990-PF line; the lines `grant` leaves out (owner decision 2026-12-09)."
       - name: patient_assistance_rule_id
         description: "pattern_id of the patient_assistance_pattern row the line matched; null when none (or same-charity)."
+      - name: filing_key
+        description: "The filing the line came from (int_grants__filing)."
+        tests: [not_null]
+      - name: filing_hash
+        description: "int_grants__filing.content_hash when the line was read; a different hash means the filing changed."
+      - name: line_rule_version
+        description: "Version of the rules that classified the line (macro grant_line_rule_version)."
+
+  - name: int_grants__filing
+    description: >
+      One row per 990 or 990-PF filing that lists grants, with a hash of its lines (#4054). int_grants__line compares it
+      with the filings it holds, so a run reads only new and changed ones.
+    columns:
+      - name: filing_key
+        description: "md5 of grantor EIN, tax year, form and IRS e-file object id. Primary key."
+        tests: [unique, not_null]
+      - name: grantor_ein
+        description: "EIN of the filer."
+      - name: tax_year
+        description: "Tax year of the return (integer)."
+      - name: filing_form
+        description: "'990' or '990-PF'."
+      - name: filing_object_id
+        description: "IRS e-file object id from source_url; null when the URL has none."
+      - name: line_count
+        description: "Grant lines in bronze for the filing, duplicates included."
+      - name: content_hash
+        description: "Hash of the filing's lines, whatever order they were loaded in."
+        tests: [not_null]
+      - name: is_latest
+        description: "True for the one filing kept per grantor, tax year and form (#3791)."
+        tests: [not_null]
