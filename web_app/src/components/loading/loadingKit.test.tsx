@@ -12,7 +12,8 @@ import TableSkeleton from './TableSkeleton'
 import { createLoadingStore } from './loadingStore'
 import { busyProps, loadErrorText, loadingText } from './words'
 
-const text = (h: string) => h.replace(/<[^>]+>/g, '')
+/** The words between the tags. */
+const text = (h: string) => [...h.matchAll(/>([^<]*)</g)].map((m) => m[1]).join('')
 
 const COLS = [{ head: 'Stage' }, { head: 'Failed', align: 'right' as const }]
 const KIT: [string, React.ReactNode][] = [
