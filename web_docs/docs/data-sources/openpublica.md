@@ -81,7 +81,7 @@ the first time a page asks for it. Transcripts are never loaded to Neon.
 
 **Refresh.** Run `python -m ingestion.openpublica.load --governments` to pick up new governments. To pick up new
 meetings, run `python -m ingestion.openpublica.load --meetings --refresh-older-than 7`, then
-`dbt run -s stg_openpublica__governments stg_openpublica__meetings openpublica_jurisdiction_crosswalk meeting_openpublica`.
+`dbt seed -s openpublica_government_override && dbt run -s stg_openpublica__governments stg_openpublica__meetings openpublica_jurisdiction_crosswalk meeting_openpublica`.
 
 **Neon.** `meeting_openpublica` is served from the local warehouse only. In Neon materialize mode it publishes empty,
 because about 200 MB of summaries won't fit the 0.5 GB budget. Changing that is the owner's decision.
