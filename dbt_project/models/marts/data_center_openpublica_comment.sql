@@ -12,6 +12,9 @@
     PK : data_center_openpublica_comment_id (= openpublica_meeting_comment_id)
     FK : meeting_id -> meeting_openpublica
 
+    side (#4040): the comment's side on data centers where Claude read it against the data-centers questions
+    (int_openpublica_comment__data_center_side), else the side on the item (openpublica_side_on_centers).
+
     Privacy (AGENTS.md): no speaker and no comment text here; only what a count needs. Open Publica stays local: this
     model has no 'serving' tag, like openpublica_meeting_comment.
 */
@@ -30,10 +33,12 @@ picked as (
     select
         c.openpublica_meeting_comment_id,
         c.meeting_id,
-        c.side,
+        {{ openpublica_side_on_centers('c.side', 'ds') }} as side,
         (case when c.comment_text ~* '{{ dc_regex }}' then 'comment' else 'vote' end) as match_basis
     from {{ ref('openpublica_meeting_comment') }} as c
     left join {{ ref('openpublica_meeting_vote') }} as v on v.openpublica_meeting_vote_id = c.openpublica_meeting_vote_id
+    left join {{ ref('int_openpublica_comment__data_center_side') }} as ds
+        on ds.openpublica_meeting_comment_id = c.openpublica_meeting_comment_id
     where not coalesce(c.is_official, false)
       and (c.comment_text ~* '{{ dc_regex }}' or v.outcome_text ~* '{{ dc_regex }}')
 )
