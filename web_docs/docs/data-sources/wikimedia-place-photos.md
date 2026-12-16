@@ -50,7 +50,7 @@ It lands one row per place in `bronze.bronze_wikidata_place_image`:
 - Tests: `tests/test_api_place_photo_2327.py`.
 
 `PlacePhotoHeader` (`web_app/src/components/PlacePhotoHeader.tsx`, client `web_app/src/api/placePhoto.ts`) draws the
-photo with the credit line "Photo: <author>, <licence>, via Wikimedia Commons", the author linked to the Commons page and
+photo with the credit line "Photo: \<author\>, \<licence\>, via Wikimedia Commons", the author linked to the Commons page and
 the licence to its deed. The place card goes over the photo as `children`. With no photo it draws a plain background
 and no credit. Tests: `PlacePhotoHeader.test.tsx`. It isn't placed on a page yet.
 
