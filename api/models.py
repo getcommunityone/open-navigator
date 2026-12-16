@@ -415,6 +415,60 @@ class PersonProfileEdit(Base):
 
 
 # ============================================================================
+# SPEAKER CLAIMS ON QUOTED COMMENTS (#1064)
+# ============================================================================
+
+
+class SpeakerClaim(Base):
+    """A signed-in resident's request about a quoted public comment they made (#1064).
+
+    Grain: one row per request. ``public_comment_id`` is ``public.public_comment.public_comment_id`` carried as text,
+    not a FK, because dbt drops and rebuilds that relation (the same reason as ``person_claim.person_id``).
+    ``requested_action`` is claim (add a full name or organization), correct (fix the attribution), hide (show "A
+    resident"), remove (drop the quote; the recording link stays) or feedback. Every row starts ``pending`` for manual
+    review during the pilot; serving marts honour an approved hide or remove (a later slice). Nothing is enriched:
+    ``display_name``, ``gist`` and ``note`` hold only what the person typed, and the row is theirs to delete. App-owned
+    like ``user``: created by ``Base.metadata.create_all``.
+    """
+
+    __tablename__ = "speaker_claim"
+    __table_args__ = (
+        CheckConstraint(
+            "requested_action IN ('claim', 'correct', 'hide', 'remove', 'feedback')",
+            name="ck_speaker_claim_requested_action",
+        ),
+        CheckConstraint(
+            "status IN ('pending', 'approved', 'rejected')", name="ck_speaker_claim_status"
+        ),
+        CheckConstraint(
+            "comment_source IN ('public_comment', 'meeting_comment')", name="ck_speaker_claim_comment_source"
+        ),
+        Index("ix_speaker_claim_comment_user", "public_comment_id", "user_id"),
+    )
+
+    speaker_claim_id = Column(Integer, primary_key=True)
+    public_comment_id = Column(Text, nullable=False, index=True)
+    # Which served relation the id is from: public.public_comment, or public.meeting_comment (the id the data center
+    # quotes carry as data_center_comment_id).
+    comment_source = Column(String(16), nullable=False)
+    user_id = Column(
+        Integer, ForeignKey("user.user_id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    requested_action = Column(String(10), nullable=False)
+    status = Column(String(10), nullable=False, default="pending", server_default=text("'pending'"))
+    confirms_meeting = Column(Boolean, nullable=False, default=False, server_default=text("false"))
+    gist = Column(Text, nullable=True)  # what they remember saying, for manual verification
+    display_name = Column(Text, nullable=True)  # full name or organization, for claim and correct
+    note = Column(Text, nullable=True)  # correction details or feedback
+    reviewed_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    updated_at = Column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False)
+
+    def __repr__(self):
+        return f"<SpeakerClaim {self.speaker_claim_id} {self.requested_action} {self.status}>"
+
+
+# ============================================================================
 # EMAIL: WEEKLY EMAIL, ALERTS AND UNSUBSCRIBE (#3576)
 # ============================================================================
 # Migration packages/hosting/scripts/neon/migrations/120_email_and_alerts.sql creates the same tables with the same
@@ -532,6 +586,64 @@ class EmailUnsubscribeEvent(Base):
 
     def __repr__(self):
         return f"<EmailUnsubscribeEvent {self.email_unsubscribe_event_id} {self.scope} via {self.via}>"
+
+
+class UserPhone(Base):
+    """One reader's number for text alerts (#3783, migration 122).
+
+    ``confirmed_at`` is set only after the reader typed back the code we texted; no alert goes to an unconfirmed row.
+    The code itself is never stored, only its HMAC (``confirm_code_hash``). STOP or account deletion removes the row.
+    Never log ``phone_e164`` or a code.
+    """
+
+    __tablename__ = "user_phone"
+    __table_args__ = (
+        UniqueConstraint("phone_e164", name="uq_user_phone_phone_e164"),
+        CheckConstraint("confirm_attempts >= 0", name="ck_user_phone_confirm_attempts"),
+        CheckConstraint("codes_sent_count >= 0", name="ck_user_phone_codes_sent_count"),
+    )
+
+    user_id = Column(
+        Integer, ForeignKey("user.user_id", ondelete="CASCADE", name="fk_user_phone_user"), primary_key=True
+    )
+    phone_e164 = Column(Text, nullable=False)
+    consent_at = Column(DateTime(timezone=True), nullable=False)
+    consent_version = Column(Text, nullable=False)
+    confirmed_at = Column(DateTime(timezone=True), nullable=True)
+    confirm_code_hash = Column(Text, nullable=True)
+    confirm_code_expires_at = Column(DateTime(timezone=True), nullable=True)
+    confirm_code_sent_at = Column(DateTime(timezone=True), nullable=True)
+    confirm_attempts = Column(SmallInteger, nullable=False, default=0, server_default=text("0"))
+    # Codes texted on codes_sent_on (UTC), to any number: at most 5 a day per account.
+    codes_sent_on = Column(Date, nullable=True)
+    codes_sent_count = Column(SmallInteger, nullable=False, default=0, server_default=text("0"))
+
+    def __repr__(self):
+        # Never the number.
+        return f"<UserPhone user:{self.user_id} confirmed:{self.confirmed_at is not None}>"
+
+
+class TextSend(Base):
+    """One text alert to one reader for one day (#3783, migration 122). The unique key is the claim; holds no number."""
+
+    __tablename__ = "text_send"
+    __table_args__ = (
+        CheckConstraint("status IN ('sent', 'failed')", name="ck_text_send_status"),
+        UniqueConstraint("user_id", "period_key", name="uq_text_send_user_period"),
+    )
+
+    text_send_id = Column(BigInteger().with_variant(Integer, "sqlite"), Identity(), primary_key=True)
+    user_id = Column(
+        Integer, ForeignKey("user.user_id", ondelete="CASCADE", name="fk_text_send_user"), nullable=False
+    )
+    period_key = Column(Date, nullable=False)
+    status = Column(Text, nullable=False)
+    segments = Column(SmallInteger, nullable=True)
+    provider_message_id = Column(Text, nullable=True)
+    sent_at = Column(DateTime(timezone=True), nullable=False, default=_utcnow, server_default=func.now())
+
+    def __repr__(self):
+        return f"<TextSend {self.text_send_id} {self.period_key} {self.status}>"
 
 
 # ============================================================================

@@ -735,14 +735,26 @@ app.include_router(governing_body_routes.router, prefix="/api")
 from api.routes import homeless_resources as homeless_resources_routes
 
 app.include_router(homeless_resources_routes.router, prefix="/api")
+# The county a city is in (#1181): Search's "Include all of <County>".
+from api.routes import county_of_city as county_of_city_routes
+
+app.include_router(county_of_city_routes.router, prefix="/api")
 # Health centers near a ZIP (#2375).
 from api.routes import health_centers_nearby as health_centers_nearby_routes
 
 app.include_router(health_centers_nearby_routes.router, prefix="/api")
+# Where to check an ER or clinic's wait or open appointments: links only, with the 911 notice (#2897).
+from api.routes import care_links as care_links_routes
+
+app.include_router(care_links_routes.router, prefix="/api")
 # American Job Centers on the Jobs and workforce map (#2709)
 from api.routes import job_resources as job_resources_routes
 
 app.include_router(job_resources_routes.router, prefix="/api")
+# SBA business help offices (SBDC, SCORE, Women's Business Centers) on the Jobs and workforce map (#2837)
+from api.routes import business_help as business_help_routes
+
+app.include_router(business_help_routes.router, prefix="/api")
 # Job help near a place, from the American Job Centers (#2356, for find_help need=jobs)
 from api.routes import jobs_near as jobs_near_routes
 
@@ -808,6 +820,9 @@ app.include_router(data_requests_routes.router, prefix="/api")
 from api.routes import person_claims as person_claims_routes
 
 app.include_router(person_claims_routes.router, prefix="/api")
+from api.routes import speaker_claims as speaker_claims_routes
+
+app.include_router(speaker_claims_routes.router, prefix="/api")
 # Legislative items and their type/subtype facets (#2893). Router prefix is "/legislation".
 from api.routes import legislation as legislation_routes
 

@@ -111,9 +111,14 @@ What a public speaker says they are, from their own words, by code with no model
 - **Decision (cloud worker 8, 2026-12-15):** a named group the speaker speaks for is `advocacy_group` in the library;
   the nonprofit upgrade needs the warehouse, so it belongs to the loader. Statements the chair makes when calling a
   speaker are not used yet.
-- Still to build: the bronze loader (`bronze.bronze_meeting_speaker_capacity`), the `meeting_speaker_capacity` mart and
-  the `speaker_capacity` / `speaker_org_name` columns on `meeting_reading_side`.
-- Tests: `packages/llm/src/llm/mentions/tests/test_capacity.py`.
+- **Bronze (2026-12-16):** `python -m llm.mentions.capacity_load` (`--dir`, `--dry-run`) upserts every
+  `capacity.json` into `bronze.bronze_meeting_speaker_capacity`: one row per `video_id`, `transcript_id`,
+  `speaker_label`, `speaker_capacity` and `org_key` (the lower-cased group name, `''` when none; PK all five), with
+  `speaker_org_name`, `evidence_turn_id`, `start_seconds`, `rule`, `version` and `extracted_at`. No text column. A row
+  with a capacity outside `CAPACITIES` or no speaker is skipped. The mart picks the latest transcript per meeting.
+- Still to build: the `meeting_speaker_capacity` mart (with the nonprofit match and the dbt test that no sensitive value
+  is served) and the `speaker_capacity` / `speaker_org_name` columns on `meeting_reading_side`.
+- Tests: `packages/llm/src/llm/mentions/tests/test_capacity.py`, `test_capacity_load.py`.
 
 ## Setup
 

@@ -6,11 +6,96 @@ description: Design for a free, simple website for each Census community or smal
 # Free hosted websites for places with none (design)
 
 Issue [#2754](https://github.com/getcommunityone/open-navigator/issues/2754). This is the owner's idea of 2026-12-09,
-scoped further the same day. This page is a **design for a go / no-go decision**. Nothing here is built, and no
-government or person is contacted because of it.
+scoped further the same day. No government or person is contacted because of this page.
 
-**Status: waiting for the owner's go / no-go.** Written 15 Dec 2026 by a cloud session. The follow-up issues at the end
-are filed only after a go.
+**Status: go (owner, 2026-12-16).** Written 15 Dec 2026 by a cloud session; the decision and the eligibility rule below
+were added on 16 Dec 2026. The follow-up issues are listed at the end.
+
+## Owner decision (2026-12-16)
+
+> Go. Build the free hosted community site, but only for places the Census Bureau counts as a real place or
+> jurisdiction (census-designated places, incorporated places, county subdivisions such as towns and townships, and
+> counties) that have no `website_url`. Never for special districts (fire, water, school, library, utility districts
+> and similar) or other single-purpose bodies. The site says plainly it is not an official government site and links
+> to the governing body. Only real data, with empty states where we have none; AGENTS.md privacy rules apply.
+
+Recorded on [#2754](https://github.com/getcommunityone/open-navigator/issues/2754#issuecomment-7756877191).
+
+## Eligibility rule
+
+A place gets a hosted site when **all three** hold, read from `public.jurisdictions` (dbt model
+`dbt_project/models/marts/jurisdictions.sql`, schema `_schema_jurisdictions.yml`):
+
+1. **It is a Census place, county subdivision or county.** `jurisdiction_category` (the raw Census type the model keeps
+   for provenance) is one of:
+
+   | `jurisdiction_category` | Census source (in `int_jurisdictions`) | Shown as `jurisdiction_type` | What it covers |
+   |---|---|---|---|
+   | `municipality` | Gazetteer places, 7-character GEOID | `city` | Incorporated places (cities, towns, villages, boroughs) **and** census-designated places |
+   | `township` | Gazetteer county subdivisions, 10-character GEOID | `town` | Towns and townships |
+   | `county` | Gazetteer counties, 5-character GEOID | `county` | Counties and county equivalents (parishes, boroughs) |
+
+2. **A county subdivision must be a real government.** For `township` rows, `is_government` must be true (Census
+   FUNCSTAT A, B or C). This drops census county divisions, unorganized territories and other statistical county
+   subdivisions (FUNCSTAT S, N, I, F): they are lines drawn for counting, not towns. Places and counties don't need
+   this check: a census-designated place is a real place in the owner's list even though it has no government, and
+   every county is in.
+3. **No website on file.** `website_url` is null.
+
+The same rule in SQL:
+
+```sql
+WHERE nullif(btrim(website_url), '') IS NULL          -- a blank website is no website
+  AND governing_basis IS DISTINCT FROM 'consolidated_city'
+  AND (
+        jurisdiction_category IN ('municipality', 'county')
+     OR (jurisdiction_category = 'township' AND is_government)
+  )
+```
+
+**What it leaves out, and why:**
+
+- **Special districts and other single-purpose bodies** (fire, water, library, utility, transit, hospital, parks).
+  `public.jurisdictions` holds none: its quality filter keeps only `state`, `county`, `municipality`, `school_district`
+  and `township` rows, so they can't match. The rule names the three allowed categories rather than excluding the
+  others, so a special district added to the table later is still left out.
+- **School districts** (`jurisdiction_category = 'school_district'`), independent or dependent: single-purpose bodies.
+- **States** (`jurisdiction_category = 'state'`): not a local place, and every state has a website.
+- **The county row of a merged city-county** (Davidson County, Jefferson County KY): its `governing_basis` is
+  `consolidated_city` and it points at the city record, which is the government people search for and holds its
+  website (#2777). Added 2026-12-16 after review of the first slice.
+
+**Community or government.** An eligible place with `is_government = false` (a census-designated place) is a
+**community**: its banner links its `governing_jurisdiction_id` (the town, township or county that governs it,
+[#2753](community-governing-body.md)). When that is null, the banner says we don't know the governing body yet and
+links nothing. An eligible place with `is_government = true` is a **government**: the banner names the place itself.
+
+**Known limit.** `public.jurisdictions` doesn't carry the Census FUNCSTAT or LSAD, so the rule can't tell an inactive
+or fictitious Census place (FUNCSTAT I or F, a handful nationally) from a census-designated place: both read as
+`municipality` with `is_government = false`. A follow-up issue exposes those columns in the mart; until then such a
+place gets a community page, with the not-official banner like any other ([#3911](https://github.com/getcommunityone/open-navigator/issues/3911)).
+
+The API applies this rule in one place (`api/routes/community_sites.py`); the page and any candidate list read it from
+there.
+
+## First slice (built 2026-12-16)
+
+No dbt change; it reads existing `public` tables.
+
+- **`GET /api/community-sites/{id}`** (`id` is the `jurisdiction_id` or the Census geoid). Answers `place`, `kind`
+  (`community` or `government`), `eligible` and `ineligible_reason` (`not_a_census_place`, `statistical_subdivision`,
+  `consolidated_city`, `has_website`), `governing` (the body the banner links), `bodies` (the governing body's bodies
+  and current members, from `governing_body` and `body_membership`), `recent_meetings` (its last five, from
+  `meeting_body`, each with the body's name) and `sources` (tables, and when `jurisdictions` was published). An unknown
+  place is a 404. An ineligible place answers with the reason and no sections.
+- **`GET /api/community-sites?state_code=&limit=&offset=`**: eligible places by name, with `total`.
+- **Page `/community/:jurisdictionId`** (`web_app/src/pages/CommunitySite.tsx`): the not-official banner first,
+  naming and linking the governing body (its official website when we hold one, else its page on our site); then
+  "Who represents you", "Recent meetings" and the sources, each with an empty state ("No official on record. Contact
+  [body].", "No meetings on record yet."). The title reads "[place] — a CommunityOne page", never "official".
+
+Coming up, decisions, the weekly edition link, and state bills and ballot measures are not on the page yet: they join
+it as their own issues under this design.
 
 ## The question
 
@@ -23,8 +108,8 @@ Two kinds of place, with different rules:
 
 | Kind | What it is | Candidates | Can it get `.gov`? |
 |---|---|---|---|
-| **Census community** | A census-designated place or other place with no government (`jurisdictions.is_government = false`), governed by a town, township or county ([Communities and the government that runs them](community-governing-body.md), #2753) | `jurisdictions` where `is_government = false` and `website_url` is null | No: it isn't a government. The site stays ours, labelled not official |
-| **Small government** | An active city, town, township or county (`is_government = true`) with no website on file | `jurisdictions` where `is_government = true` and `website_url` is null | Yes, free through CISA's registrar ([get.gov](https://get.gov/domains/eligibility)), but only the government can request it |
+| **Census community** | A census-designated place or other place with no government (`jurisdictions.is_government = false`), governed by a town, township or county ([Communities and the government that runs them](community-governing-body.md), #2753) | Eligible places (rule below) with `is_government = false` | No: it isn't a government. The site stays ours, labelled not official |
+| **Small government** | An active city, town, township or county (`is_government = true`) with no website on file. Never a special or school district | Eligible places (rule below) with `is_government = true` | Yes, free through CISA's registrar ([get.gov](https://get.gov/domains/eligibility)), but only the government can request it |
 
 **Count before sizing.** The owner's count of 2026-12-09 is in the issue. Town websites aren't matched yet (#2577), so
 the "no website" count for towns is far too high. The candidate counts are measured again after #2577, and only then
@@ -59,9 +144,9 @@ as its own.
 - **Not a second product.** If the page needs something the app doesn't serve, the app gets it first. The hosted page
   never computes its own figures.
 
-**Address: decision for the owner at go.** The options are a path on our own site (`/p/<state>/<place-slug>`) or a
-subdomain per place. A path is simpler and needs no DNS per place. A subdomain looks more like a town website, but it
-must never look like a `.gov` site.
+**Address.** The first slice uses a path on our own site, `/community/<jurisdiction_id>`, because it needs no DNS per
+place and can be tested now. A subdomain per place is a later choice for the owner (follow-up issue below); it must
+never look like a `.gov` site.
 
 ## Not official, and the hand-off
 
@@ -138,11 +223,18 @@ Everything in [Privacy and data ethics](privacy-and-data-ethics.md) applies unch
 - **Wrong governing body.** A community shown under the wrong town misleads. Pages for communities wait on the
   reviewed governing-body rule (#2753, closed) and its known exceptions.
 
-## Follow-up issues (filed only after a go)
+## Follow-up issues
 
-1. Re-measure the candidates after #2577, by kind and state, and pick a pilot state.
-2. The page itself: route, sections, empty states and the not-official banner, with tests that every section links to
-   its record.
-3. Government claim and the "From [government]" links.
-4. The `.gov` help page (steps and the facts we can prepare), and the owner's outreach draft.
-5. The donation link, from the existing channel, with the rule that it changes nothing shown.
+Filed after the owner's go and linked on #2754:
+
+1. The first page: API route and web page from existing `public` tables, the not-official banner and empty states
+   (the first slice, no dbt change).
+2. Expose the Census FUNCSTAT and LSAD in `public.jurisdictions`, so the rule can drop inactive and fictitious places
+   ([#3911](https://github.com/getcommunityone/open-navigator/issues/3911)).
+3. Government claim, the "From [government]" links, and edits through the correction flow
+   ([#3912](https://github.com/getcommunityone/open-navigator/issues/3912)).
+4. Hosting and addresses: a subdomain per place or not, sitemap and social preview, and the `.gov` help page with the
+   owner's outreach draft ([#3913](https://github.com/getcommunityone/open-navigator/issues/3913)).
+5. Re-measure the candidates after #2577, by kind and state, and pick a pilot state
+   ([#3914](https://github.com/getcommunityone/open-navigator/issues/3914)). The donation link from the existing channel
+   waits for that pilot.

@@ -18,11 +18,20 @@ from typing import Any, Literal
 
 import asyncpg
 import httpx
+from core_lib.jurisdictions.state_fips import state_code_for_geoid
 from fastapi import APIRouter, HTTPException, Query
 from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel, Field
 
+from api.routes.official_contacts import _COUNTY_SQL as COUNTY_OFFICIALS_SQL
+from api.routes.official_contacts import _SQL as PLACE_OFFICIALS_SQL
+from api.routes.official_contacts import (
+    MAX_OFFICIALS,
+    OfficialContact,
+    _county_key,
+    shape,
+)
 from api.routes.search_postgres import get_db_pool
 
 router = APIRouter(prefix="/governing-body", tags=["jurisdictions"])
@@ -155,3 +164,72 @@ async def governing_body(
             unincorporated=None if basis is None else basis != "incorporated_place",
             basis=basis,
         )
+
+
+# ---------------------------------------------------------------------------------------------------------------- #245
+# Census names end in the kind of place ("Testville city", "Oak town"); contact_official names the government
+# ("Testville Government", "City of Testville"). These words are dropped from the end before matching.
+_PLACE_KIND_WORDS = {"city", "town", "village", "borough", "township", "municipality", "plantation", "charter"}
+
+
+def place_key(name: str) -> str:
+    """``"Tuscaloosa city"`` → ``"Tuscaloosa"``; ``"Oak Bluffs town"`` → ``"Oak Bluffs"`` (split on spaces, no regex on
+    outside input)."""
+    words = name.split()
+    while len(words) > 1 and words[-1].lower() in _PLACE_KIND_WORDS:
+        words = words[:-1]
+    return " ".join(words)
+
+
+class GoverningOfficials(BaseModel):
+    """The officials of the body that governs an address, and how to contact them (#245, CORE-4.2)."""
+
+    matched_address: str | None = None
+    governing: Body | None = None
+    basis: Basis | None = None
+    #: False when the officials table isn't published, or the body's state couldn't be told.
+    available: bool = True
+    officials: list[OfficialContact] = []
+    #: Plain words on what the list covers and leaves out.
+    note: str | None = None
+    source: str = CENSUS_SOURCE
+
+
+NOTE_ALL_SEATS = (
+    "All seated officials of this body with an official phone or email on record. Which council district your address "
+    "is in isn't looked up yet, so each official's district is shown as the record gives it."
+)
+
+
+@router.get("/officials", response_model=GoverningOfficials)
+async def governing_body_officials(
+    address: str = Query(..., min_length=5, max_length=200, description="A one-line US street address."),
+    limit: int = Query(10, ge=1, le=MAX_OFFICIALS),
+) -> GoverningOfficials:
+    """The seated officials of the body that governs this address, with their district and official contacts."""
+    resolved = await governing_body(address=address)
+    gov = resolved.governing
+    if gov is None or resolved.basis is None:
+        return GoverningOfficials(matched_address=resolved.matched_address)
+    state_code = gov.state_code or state_code_for_geoid(gov.geoid)
+    base = {"matched_address": resolved.matched_address, "governing": gov, "basis": resolved.basis}
+    if not state_code:
+        return GoverningOfficials(**base, available=False, note="The body's state could not be told from the record.")
+    if resolved.basis == "county":
+        sql, key = COUNTY_OFFICIALS_SQL, _county_key(gov.name)
+    else:
+        sql, key = PLACE_OFFICIALS_SQL, place_key(gov.name)
+    with tracer.start_as_current_span("governing-body.officials") as span:
+        span.set_attribute("governing_body.basis", resolved.basis)
+        span.set_attribute("governing_body.state", state_code)
+        try:
+            pool = await get_db_pool()
+            async with pool.acquire() as conn:
+                rows = list(await conn.fetch(sql, state_code, key, limit))
+        except asyncpg.exceptions.UndefinedTableError:
+            logger.warning("contact_official is not published yet")
+            return GoverningOfficials(**base, available=False, note="The officials list isn't published yet.")
+        officials = shape(rows)
+        span.set_attribute("governing_body.officials", len(officials))
+    note = NOTE_ALL_SEATS if officials else "We hold no officials with an official phone or email for this body yet."
+    return GoverningOfficials(**base, officials=officials, note=note)

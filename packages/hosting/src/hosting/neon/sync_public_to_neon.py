@@ -110,6 +110,8 @@ RUNTIME_OWNED = frozenset(
         # claims of a person page and the edits a claimant makes (#2416: written by the running app)
         "person_claim",
         "person_profile_edit",
+        # a resident's claim, correction, hide or removal request on their quoted comment (#1064)
+        "speaker_claim",
         # a signed-in user's alerts for decisions near their places (#2416: written by the running app)
         "proximity_alerts",
         # email settings, sends, alert matches and unsubscribe records (#3576: written by the app and the email jobs)
@@ -117,6 +119,9 @@ RUNTIME_OWNED = frozenset(
         "email_send",
         "alert_match",
         "email_unsubscribe_event",
+        # readers' phone numbers for text alerts and each day's text (#3783: written by the app and the text job)
+        "user_phone",
+        "text_send",
         # obituary partners (hashed API keys) and notices, private submitted text included (#3239: written by the app)
         "obituary_partner",
         "obituary",

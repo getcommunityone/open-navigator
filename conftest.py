@@ -29,6 +29,8 @@ def pytest_configure(config):
     import os
 
     os.environ.setdefault("SCRAPE_DIRECT_HOSTS_FILE", "off")
+    # Nor the saved Batch jobs summary (#3903).
+    os.environ.setdefault("BATCH_JOBS_SAVE_SUMMARY", "0")
 
 
 def _reset_batch_jobs_runtime_cache():

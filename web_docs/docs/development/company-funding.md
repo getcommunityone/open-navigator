@@ -111,8 +111,15 @@ amount ranking (a single $8.1B line). Both stay in bronze and staging; only the 
    medicine as filed, usually at drug prices, never ranked with cash grants. `state` filters on the recipient state as
    filed; most lines name patients rather than a place, so a state view carries `state_note` saying it is partial.
    `company_name` is null until a served table links each program to its drug company (it is never guessed from the
-   program's name). Not published yet: 200 with `available: false`. Still to build: that company link and the panel on
-   the Access to health care story.
+   program's name). Not published yet: 200 with `available: false`.
+
+   **Panel (#2945).** The Access to health care story's "What you can do" screen shows a Free medicine block
+   (`web_app/src/components/stance/FreeMedicinePanel.tsx`, helpers in `utils/freeMedicine.ts`): the first five programs,
+   each once at its latest tax year, with the medicine it reported giving, as filed, the tax year and a link to the return. Its ⓘ holds `how_valued`,
+   the `state_note` on a state and the source with its date. The scope label follows the filter the route applies: the
+   state, else National (the route has no city filter, so a town scope reads its state). A program with no company link
+   shows none; a missing amount reads "No amount filed"; no rows, a table not published yet, or a failed load each say
+   so in words. Still to build: the program → drug company link.
 
 The classification is the seed `patient_assistance_pattern` (pattern, field = grantee | purpose | grantor, and an optional
 `also_grantee` pattern). A line takes the lowest `pattern_id` it matches. Two choices keep it from catching ordinary

@@ -270,3 +270,24 @@ def test_a_false_no_item_fails_the_prefilter() -> None:
     assert not two["written_passed"] and two["false_no_item"] == 2
     # a false item_present only costs money: the cheap pass sends it on to the full questions
     assert vp.score_axis(items, {**perfect, "a0": "item_present"}, vp.PREFILTER_AXIS)["false_no_item"] == 0
+
+
+def test_budget_outcome_fixtures_meet_the_bars_and_cover_every_case() -> None:
+    """#1792 outcome axis: budget is the first topic with written outcome passages (2026-12-16)."""
+    ff = vp.load_topic("budget")
+    assert vp.check_fixtures(ff) == []
+    rows = vp.group(ff.items)
+    for prop in PROPOSITIONS["budget"]:
+        group = rows[(prop.slug, "outcome")]
+        labels = {r.expected_label for r in group}
+        assert labels <= set(prop.outcome_labels)
+        directional = sum(r.expected_label in vp.DIRECTIONAL["outcome"] for r in group)
+        negatives = sum(r.expected_label in vp.NEGATIVE["outcome"] for r in group)
+        assert directional >= vp.MIN_DIRECTIONAL
+        assert negatives >= vp.MIN_NEGATIVE
+        assert vp.required_cases(prop) <= {r.case for r in group}
+        # wrong-topic passages expect a label the wrong-topic check accepts
+        assert {r.expected_label for r in group if r.case == "wrong_topic"} <= vp.WRONG_TOPIC_OK
+        # every outcome a budget item can reach, except unclear, is exercised
+        assert {"adopted", "adopted_with_changes", "rejected", "referred_or_studied", "continued"} <= labels
+        assert {"discussed_no_action", "no_item"} <= labels
