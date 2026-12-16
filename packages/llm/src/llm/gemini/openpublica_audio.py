@@ -480,7 +480,7 @@ def download_and_extract(
     dest_dir: Path,
     *,
     size: int | None = None,
-    extract: Callable[[Path, Path], Path] = local_audio,
+    extract: Callable[[Path, Path], Path] | None = None,
 ) -> Path:
     """Download the recording file at ``url`` into ``dest_dir`` (:func:`_stream_to`, which resumes a dropped connection
     with Range), extract its audio locally (:func:`local_audio`) and delete the downloaded file (#3552). An mp3 is kept
@@ -498,7 +498,7 @@ def download_and_extract(
         _stream_to(client, url, src)
         if suffix == ".mp3":
             return src.rename(dest_dir / "audio.mp3")
-        return extract(src, dest_dir / "audio.mp3")
+        return (extract or local_audio)(src, dest_dir / "audio.mp3")
     finally:
         # the video (or a partial download) never stays on disk
         src.unlink(missing_ok=True)
@@ -523,7 +523,7 @@ def download_audio(
     *,
     fallback_url: str | None = None,
     client: httpx.Client | None = None,
-    extract: Callable[[Path, Path], Path] = local_audio,
+    extract: Callable[[Path, Path], Path] | None = None,
     max_bytes: int | None = None,
 ) -> Path:
     """Download the meeting's audio into ``dest_dir`` and return its path.
