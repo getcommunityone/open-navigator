@@ -32,7 +32,6 @@ interface Props {
   drill?: BarDrill
 }
 
-
 /**
  * "Who spoke" on a topic story (#1224): the public's position in the meetings the AI read, in the topic's own words
  * (utils/topicPositions, #1200). One bar per position, sized by its share of the meetings read; every count is a meeting
@@ -92,7 +91,8 @@ export default function TopicPositionsBreakdown({ counts, words, scopeLabel, lab
             </li>
           ))}
         </ul>
-        {drill && openBar && (
+        {/* The list shows only while its bar is drawn: a scope or Compare change that drops the bar closes it. */}
+        {drill && openBar && shown.some((r) => r.key === openBar) && (
           <KpiDrillSheet
             key={openBar}
             id={sheetId}
