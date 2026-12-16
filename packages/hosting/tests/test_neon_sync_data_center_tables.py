@@ -65,6 +65,25 @@ def test_makefile_pii_mirror_matches_runtime_owned() -> None:
     assert set(line.group(1).split()) == set(RUNTIME_OWNED)
 
 
+def _make_recipe(target: str) -> str:
+    """The recipe lines of one Makefile target (the tab-indented lines under ``target:``)."""
+    text = (Path(__file__).resolve().parents[3] / "Makefile").read_text()
+    m = re.search(rf"^{re.escape(target)}:[^\n]*\n((?:\t[^\n]*\n)+)", text, re.MULTILINE)
+    assert m is not None, f"no {target} target in the Makefile"
+    return m.group(1)
+
+
+def test_backup_neon_leaves_out_the_personal_app_tables() -> None:
+    # The live app writes accounts, contact messages and readers' answers into the Neon database, so a plain pg_dump of
+    # it holds personal data while saying "no PII" (#1775). Both shareable dumps leave the same list out by name.
+    for target in ("backup-neon", "backup-public"):
+        recipe = _make_recipe(target)
+        assert "for t in $(PII_EXCLUDE_TABLES); do excl=\"$$excl --exclude-table=public.$$t\"; done" in recipe, target
+        dump = next(line for line in recipe.splitlines() if "$(PG_DUMP)" in line)
+        assert "$$excl" in dump, f"{target} builds the exclude list but its pg_dump does not use it"
+    assert "no PII" not in _make_recipe("backup-neon")
+
+
 # --- size budget -------------------------------------------------------------
 
 from hosting.neon.sync_public_to_neon import (  # noqa: E402
