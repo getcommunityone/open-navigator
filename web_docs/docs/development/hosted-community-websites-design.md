@@ -304,3 +304,28 @@ Filed after the owner's go and linked on #2754:
 5. Re-measure the candidates after #2577, by kind and state, and pick a pilot state
    ([#3914](https://github.com/getcommunityone/open-navigator/issues/3914)). The donation link from the existing channel
    waits for that pilot.
+
+## Built: takedown (2026-12-16, #3912)
+
+A takedown request hides a place's page at once. Claim and "From [government]" links are not built yet.
+
+- **Table:** `public.community_site_takedown`, app-owned and created on first use (the `public.donation_action`
+  pattern). One row per request. Columns: `takedown_id` bigserial **primary key**; `jurisdiction_id` text not null,
+  checked against `public.jurisdictions` by the route before any row is written (no database foreign key:
+  `public.jurisdictions` is a view over `gold` in the default serving mode, and a view can't be a foreign-key target); `reason` text not null (1 to 500 characters);
+  `status` text (`hidden` or `restored`, default `hidden`); `requested_at` timestamptz; `restored_at` timestamptz null.
+  A unique partial index allows only one `hidden` row per jurisdiction, which makes a repeat request a no-op.
+- **Route:** `POST /api/community-sites/{jurisdiction_id}/takedown`, body `{"reason": "..."}`. The id may be the
+  `jurisdiction_id` or the Census geoid. Answers 200 `{jurisdiction_id, hidden: true, already_hidden, requested_at}`,
+  404 for an unknown place, 422 for a missing, blank or over-long reason.
+- **Effect:** `GET /api/community-sites/{id}` answers **410** with `{"detail": {"hidden": true, "message": ...}}` and
+  no page content, and the page drops out of `GET /api/community-sites`. Other pages are untouched. The UI on
+  `/community/:jurisdictionId` can show a plain "taken down" state on that 410.
+- **Data minimisation:** only the reason and the time are stored. No name, email or contact is collected, and the
+  reason is never logged. Anyone can ask; the review needs nothing more.
+- **Restore:** an admin sets `status = 'restored'` and `restored_at`. The admin screen belongs in agile-navigator and is
+  not built here.
+- **Limits:** no sign-in is needed, so one address can send 3 requests at once and 5 an hour, and all addresses
+  together 20 an hour (per API process). Over that the answer is a 429 that points to the contact page, so nobody can
+  hide every page with a script.
+- Tests: `tests/test_api_community_site_takedown_3912.py`.
