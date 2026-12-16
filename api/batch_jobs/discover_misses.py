@@ -1,8 +1,14 @@
 """Jurisdictions Discover hasn't found a YouTube channel for: the rows behind the Discover failed badge (#1592).
 
-A jurisdiction is a miss when its scraped bronze row has neither ``youtube_channel_id`` nor
-``youtube_channel_url``, the same test ``pipeline_stage_report`` uses for the Discover row. With no
-``q``/``entity``/``status`` filter, ``total`` equals that row's failed count for the same cohort and state.
+A jurisdiction is a miss when it is in the Discover denominator and has no channel, the same test
+``pipeline_stage_report`` uses for the Discover row. With no ``q``/``entity``/``status`` filter, ``total``
+equals that row's failed count for the same cohort and state.
+
+Since #3947 the denominator is the one #3072 gave the report: ``public.jurisdictions`` governments of four
+types (counties, cities, townships, school districts), where ``is_government`` is true or the place has a
+website or a known channel. A channel counts from the scraped bronze row (``youtube_channel_id`` or
+``youtube_channel_url``) or from ``intermediate.int_events_channels``. When ``public.jurisdictions`` is absent
+(a minimal database), the legacy two-table scraped query runs instead, as the report's own fallback does.
 
 Every value shown comes from the scraped row: no status or reason is inferred beyond what it records.
 """
@@ -11,7 +17,22 @@ from __future__ import annotations
 
 from typing import Any
 
-ENTITIES = ("counties", "municipalities")
+ENTITIES = ("counties", "cities", "townships", "school_districts")
+
+# Older links and the legacy scraped table name municipalities; they are the cities type (#3947).
+ENTITY_ALIASES = {"municipalities": "cities"}
+
+# public.jurisdictions.jurisdiction_type -> entity, as pipeline_stage_report maps them (#3072).
+_JTYPE_ENTITY = {"county": "counties", "city": "cities", "town": "townships", "school_district": "school_districts"}
+
+# Scraped bronze table per jurisdiction_type. Counties and cities are required (the report fails over to the
+# legacy query without them); townships and school districts join only when their table has channel columns.
+_SCRAPED_TABLES = (
+    ("county", "bronze_jurisdictions_counties_scraped", True),
+    ("city", "bronze_jurisdictions_municipalities_scraped", True),
+    ("town", "bronze_jurisdictions_townships_scraped", False),
+    ("school_district", "bronze_jurisdictions_school_districts_scraped", False),
+)
 
 STATUSES = (
     "never_searched",
@@ -46,7 +67,7 @@ WITH scraped AS (
      WHERE COALESCE(NULLIF(s.youtube_channel_id, ''), NULLIF(s.youtube_channel_url, '')) IS NULL
     UNION ALL
     SELECT s.usps, s.geoid, s.homepage_url, s.discovered_at, {checked_municipalities} AS channel_checked_at, s.payload,
-           'municipalities' AS entity
+           'cities' AS entity
       FROM bronze.bronze_jurisdictions_municipalities_scraped s
      WHERE COALESCE(NULLIF(s.youtube_channel_id, ''), NULLIF(s.youtube_channel_url, '')) IS NULL
 ),
@@ -103,11 +124,12 @@ _CHECKED = "s.channel_checked_at"
 _NO_CHECKED = "NULL::timestamptz"
 
 
-def build_sql(*, with_cohort: bool, checked: frozenset[str] = frozenset(ENTITIES)) -> str:
+def build_sql(*, with_cohort: bool, checked: frozenset[str] = frozenset(("counties", "municipalities"))) -> str:
     """``checked`` names the entities whose scraped table has ``channel_checked_at``.
 
     Discover adds that column on its first run (``scrapers.youtube.discover_progress``), so a rebuilt table can
-    lack it; a read-only page must not add it, so the date shows as unknown instead.
+    lack it; a read-only page must not add it, so the date shows as unknown instead. This is the legacy
+    two-table query, used only when ``public.jurisdictions`` is absent; it labels municipalities as cities.
     """
     return _BASE.format(
         checked_counties=_CHECKED if "counties" in checked else _NO_CHECKED,
@@ -128,7 +150,116 @@ def _entities_with_checked_column(conn: Any) -> frozenset[str]:
             """
         )
         names = {r[0] for r in cur.fetchall()}
-    return frozenset(e for e in ENTITIES if f"bronze_jurisdictions_{e}_scraped" in names)
+    return frozenset(e for e in ("counties", "municipalities") if f"bronze_jurisdictions_{e}_scraped" in names)
+
+
+_CLASSIFIED = """,
+classified AS (
+    SELECT b.*,
+        CASE
+            WHEN b.last_checked_at IS NULL AND b.checks_count = 0 THEN 'never_searched'
+            WHEN b.candidate_count > 0 THEN 'candidates_unaccepted'
+            WHEN b.last_error <> '' THEN 'site_error'
+            ELSE 'searched_no_match'
+        END AS status
+    FROM base b
+)
+"""
+
+
+def build_jurisdictions_sql(scraped_cols: dict[str, set[str]]) -> str:
+    """The #3072 denominator: ``public.jurisdictions`` governments of four types, less those with a channel.
+
+    ``scraped_cols`` maps each scraped bronze table name to the columns it has. A column a table lacks reads as
+    unknown (NULL); a township or school district table without both channel columns is left out, exactly as
+    ``pipeline_stage_report`` leaves it out, so the two counts agree. The join to the scraped rows is the
+    report's own (``jtype``, ``usps``, ``geoid``) so ``total`` equals the badge.
+    """
+    legs = []
+    for jtype, table, required in _SCRAPED_TABLES:
+        cols = scraped_cols.get(table, set())
+        if not required and not {"youtube_channel_id", "youtube_channel_url"}.issubset(cols):
+            continue
+
+        def col(name: str, cast: str) -> str:
+            return name if name in cols else f"NULL::{cast}"
+
+        legs.append(
+            f"""
+    SELECT '{jtype}'::text AS jtype, usps, geoid,
+           (COALESCE(NULLIF(youtube_channel_id, ''), NULLIF(youtube_channel_url, '')) IS NOT NULL) AS has_ch,
+           {col("homepage_url", "text")} AS homepage_url,
+           {col("discovered_at", "timestamptz")} AS discovered_at,
+           {col("channel_checked_at", "timestamptz")} AS channel_checked_at,
+           {col("payload", "jsonb")} AS payload
+      FROM bronze.{table}"""
+        )
+    entity_case = "CASE j.jurisdiction_type " + " ".join(
+        f"WHEN '{k}' THEN '{v}'" for k, v in _JTYPE_ENTITY.items()
+    ) + " END"
+    types = ", ".join(f"'{k}'" for k in _JTYPE_ENTITY)
+    union = "\n    UNION ALL".join(legs)
+    return f"""
+WITH scraped AS ({union}
+),
+known_ch AS (
+    SELECT DISTINCT jurisdiction_id FROM intermediate.int_events_channels WHERE jurisdiction_id IS NOT NULL
+),
+base AS (
+    SELECT
+        j.state_code,
+        j.geoid,
+        {entity_case} AS entity,
+        j.jurisdiction_id,
+        COALESCE(NULLIF(j.name, ''), s.payload->'jurisdiction'->>'name', '') AS name,
+        COALESCE(NULLIF(s.homepage_url, ''), NULLIF(j.website_url, ''), '') AS website_url,
+        s.channel_checked_at AS last_checked_at,
+        s.discovered_at,
+        CASE WHEN jsonb_typeof(s.payload->'youtube_channels') = 'array'
+             THEN jsonb_array_length(s.payload->'youtube_channels') ELSE 0 END AS candidate_count,
+        CASE WHEN jsonb_typeof(s.payload->'youtube_channel_checks') = 'array'
+             THEN jsonb_array_length(s.payload->'youtube_channel_checks') ELSE 0 END AS checks_count,
+        COALESCE(NULLIF(BTRIM(s.payload->>'homepage_rescan_error'), ''),
+                 NULLIF(BTRIM(s.payload->>'error'), ''), '') AS last_error
+    FROM public.jurisdictions j
+    LEFT JOIN scraped s ON s.jtype = j.jurisdiction_type AND s.usps = j.state_code AND s.geoid = j.geoid
+    LEFT JOIN known_ch c ON c.jurisdiction_id = j.jurisdiction_id
+    WHERE j.jurisdiction_type IN ({types})
+      AND COALESCE(j.state_code, '') <> ''
+      AND (COALESCE(j.is_government, false) OR NULLIF(j.website_url, '') IS NOT NULL
+           OR COALESCE(s.has_ch, false) OR c.jurisdiction_id IS NOT NULL)
+      AND NOT (COALESCE(s.has_ch, false) OR c.jurisdiction_id IS NOT NULL)
+      AND (%(jids)s::text[] IS NULL OR j.jurisdiction_id = ANY(%(jids)s))
+      AND (%(states)s::text[] IS NULL OR j.state_code = ANY(%(states)s))
+      AND (%(state)s::text IS NULL OR j.state_code = %(state)s)
+){_CLASSIFIED}"""
+
+
+def _scraped_columns(conn: Any) -> dict[str, set[str]]:
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT table_name, column_name FROM information_schema.columns
+             WHERE table_schema = 'bronze' AND table_name = ANY(%s)
+            """,
+            ([t for _, t, _ in _SCRAPED_TABLES],),
+        )
+        out: dict[str, set[str]] = {}
+        for t, c in cur.fetchall():
+            out.setdefault(str(t), set()).add(str(c))
+    return out
+
+
+def _has_jurisdictions_denominator(conn: Any) -> bool:
+    """True when the tables the #3072 query reads all exist (else the report also falls back)."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT to_regclass('public.jurisdictions') IS NOT NULL"
+            " AND to_regclass('intermediate.int_events_channels') IS NOT NULL"
+            " AND to_regclass('bronze.bronze_jurisdictions_counties_scraped') IS NOT NULL"
+            " AND to_regclass('bronze.bronze_jurisdictions_municipalities_scraped') IS NOT NULL"
+        )
+        return bool(cur.fetchone()[0])
 
 
 def _like_escape(text: str) -> str:
@@ -157,6 +288,7 @@ def discover_misses(
     from api.batch_jobs.batch_job_db import _stage_report_filters
 
     ent = (entity or "").strip().lower() or None
+    ent = ENTITY_ALIASES.get(ent, ent) if ent else None
     if ent is not None and ent not in ENTITIES:
         raise ValueError(f"Unknown entity {entity!r}; supported: {', '.join(ENTITIES)}")
     stat = (status or "").strip().lower() or None
@@ -202,7 +334,10 @@ def discover_misses(
         "limit": int(limit),
         "offset": int(offset),
     }
-    cte = build_sql(with_cohort=jids is not None, checked=_entities_with_checked_column(conn))
+    if _has_jurisdictions_denominator(conn):
+        cte = build_jurisdictions_sql(_scraped_columns(conn))
+    else:
+        cte = build_sql(with_cohort=jids is not None, checked=_entities_with_checked_column(conn))
     filt = """
         WHERE (%(entity)s::text IS NULL OR entity = %(entity)s)
           AND (%(status)s::text IS NULL OR status = %(status)s)

@@ -22,7 +22,7 @@ class _NoDb:
 
 @pytest.mark.parametrize(
     "kw",
-    [{"entity": "townships"}, {"status": "lost"}, {"sort": "payload; DROP TABLE x"}],
+    [{"entity": "parishes"}, {"status": "lost"}, {"sort": "payload; DROP TABLE x"}],
 )
 def test_bad_entity_status_or_sort_is_rejected_before_sql(kw):
     with pytest.raises(ValueError):
@@ -48,7 +48,7 @@ def test_missing_means_no_channel_id_or_url_on_both_scraped_tables():
 
 def test_missing_checked_column_reads_as_unknown_not_an_error():
     # A rebuilt scraped table has no channel_checked_at until Discover runs; the page must still load.
-    sql = dm.build_sql(with_cohort=False, checked=frozenset({"counties"}))
+    sql = dm.build_sql(with_cohort=False, checked=frozenset({"counties"}))  # legacy two-table path
     assert sql.count("s.channel_checked_at AS channel_checked_at") == 1
     assert sql.count("NULL::timestamptz AS channel_checked_at") == 1
     assert "s.channel_checked_at AS channel_checked_at" not in dm.build_sql(with_cohort=False, checked=frozenset())
@@ -130,3 +130,36 @@ def test_discover_misses_uses_pipeline_report_states_not_full_stage_report(monke
     out = dm.discover_misses(_NoDb(), cohort="priority", state=None)
     assert out["total"] == 0 and out["rows"] == []
     assert seen == [{"cohort": "priority", "_filters": (None, ["AL", "GA"])}]
+
+
+def test_four_government_types_and_municipalities_alias_3947():
+    assert dm.ENTITIES == ("counties", "cities", "townships", "school_districts")
+    assert dm.ENTITY_ALIASES["municipalities"] == "cities"
+
+
+def test_jurisdictions_sql_uses_the_report_denominator_3947():
+    full = {"youtube_channel_id", "youtube_channel_url", "homepage_url", "discovered_at", "channel_checked_at", "payload"}
+    sql = dm.build_jurisdictions_sql(
+        {
+            "bronze_jurisdictions_counties_scraped": full,
+            "bronze_jurisdictions_municipalities_scraped": full,
+            "bronze_jurisdictions_townships_scraped": full,
+            # No channel columns: the report leaves this table out, so the drilldown must too.
+            "bronze_jurisdictions_school_districts_scraped": {"usps", "geoid"},
+        }
+    )
+    assert "FROM public.jurisdictions j" in sql
+    assert "intermediate.int_events_channels" in sql
+    assert "bronze.bronze_jurisdictions_townships_scraped" in sql
+    assert "bronze_jurisdictions_school_districts_scraped" not in sql
+    assert "COALESCE(j.is_government, false)" in sql
+    for t in ("'county'", "'city'", "'town'", "'school_district'"):
+        assert t in sql
+
+
+def test_jurisdictions_sql_reads_missing_columns_as_unknown_3947():
+    sql = dm.build_jurisdictions_sql(
+        {"bronze_jurisdictions_counties_scraped": {"youtube_channel_id", "youtube_channel_url"}}
+    )
+    assert "NULL::timestamptz AS channel_checked_at" in sql
+    assert "NULL::jsonb AS payload" in sql
