@@ -88,5 +88,6 @@ describe('hosted community site (#2754)', () => {
     expect(html).not.toContain(NOT_OFFICIAL)
     expect(ineligibleLine({ ...community, ineligible_reason: 'not_a_census_place' })).toContain('Census places, towns, townships and counties')
     expect(ineligibleLine({ ...community, ineligible_reason: 'consolidated_city' })).toContain('merged city and county')
+    expect(ineligibleLine({ ...community, ineligible_reason: 'inactive_census_place' })).toContain('inactive or as a placeholder')
   })
 })

@@ -70,10 +70,12 @@ WHERE nullif(btrim(website_url), '') IS NULL          -- a blank website is no w
 [#2753](community-governing-body.md)). When that is null, the banner says we don't know the governing body yet and
 links nothing. An eligible place with `is_government = true` is a **government**: the banner names the place itself.
 
-**Known limit.** `public.jurisdictions` doesn't carry the Census FUNCSTAT or LSAD, so the rule can't tell an inactive
-or fictitious Census place (FUNCSTAT I or F, a handful nationally) from a census-designated place: both read as
-`municipality` with `is_government = false`. A follow-up issue exposes those columns in the mart; until then such a
-place gets a community page, with the not-official banner like any other ([#3911](https://github.com/getcommunityone/open-navigator/issues/3911)).
+**Inactive and fictitious places (#3911).** `public.jurisdictions` carries the Census `funcstat` and `lsad` (passed
+through from `int_jurisdictions`). A Census place with FUNCSTAT I (inactive) or F (fictitious) gets no hosted page: the
+API answers `eligible: false` with the reason `inactive_census_place`, and the place is left out of the list. A place
+with no FUNCSTAT recorded is judged by the rest of the rule. Until the warehouse is rebuilt with the new columns, the
+rule can't run (the PR waits on the owner's dbt rebuild,
+[#3911](https://github.com/getcommunityone/open-navigator/issues/3911)).
 
 The API applies this rule in one place (`api/routes/community_sites.py`); the page and any candidate list read it from
 there.

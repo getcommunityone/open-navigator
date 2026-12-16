@@ -5,7 +5,12 @@
  */
 import type { GoverningBody } from './governingBodies'
 
-export type IneligibleReason = 'not_a_census_place' | 'statistical_subdivision' | 'consolidated_city' | 'has_website'
+export type IneligibleReason =
+  | 'not_a_census_place'
+  | 'statistical_subdivision'
+  | 'consolidated_city'
+  | 'inactive_census_place'
+  | 'has_website'
 
 export interface SitePlace {
   jurisdiction_id: string
@@ -80,6 +85,9 @@ export function ineligibleLine(site: Pick<CommunitySite, 'ineligible_reason' | '
       return `${name} is part of a merged city and county government, which has its own page.`
     case 'statistical_subdivision':
       return `${name} is an area the Census draws for counting, not a town, so we don't host a page for it.`
+    case 'inactive_census_place':
+      // #3911: Census FUNCSTAT I (inactive) or F (fictitious).
+      return `The Census lists ${name} as inactive or as a placeholder, not a community, so we don't host a page for it.`
     default:
       return `We host pages only for Census places, towns, townships and counties. ${name} is not one of them.`
   }
