@@ -1075,6 +1075,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/batch-jobs/llm-budget": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Llm Budget Route
+         * @description Today's model spend against the daily budget, and this month's per model against its limit (admin, #3031).
+         *
+         *     Read from this machine's usage logs (``llm.usage.budget``), the same numbers the batch jobs' budget guard
+         *     checks before a paid call. ``daily_limit_usd`` 0 (the default) means paid jobs refuse to start. A call with no
+         *     sourced price is counted in ``unpriced_call_count``, never priced at a guess. ``month`` and ``day`` are UTC
+         *     ISO strings.
+         */
+        get: operations["llm_budget_route_api_batch_jobs_llm_budget_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/batch-jobs/sources": {
         parameters: {
             query?: never;
@@ -3635,6 +3660,26 @@ export interface paths {
          *     meetings whose body row names that jurisdiction. Empty ``bodies`` when the place has none.
          */
         get: operations["list_meeting_bodies_api_meetings_bodies_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/meetings/{meeting_id}/calendar.ics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Meeting Calendar
+         * @description The meeting as an ``.ics`` file, for "Add to calendar".
+         */
+        get: operations["meeting_calendar_api_meetings__meeting_id__calendar_ics_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6720,6 +6765,40 @@ export interface components {
         BrowseTopItems: {
             /** Items */
             items: components["schemas"]["BrowseTopItem"][];
+        };
+        /** BudgetLine */
+        BudgetLine: {
+            /** Call Count */
+            call_count: number;
+            /** Limit Usd */
+            limit_usd?: number | null;
+            /** Model */
+            model: string;
+            /** Spent Usd */
+            spent_usd: number;
+            /** Unpriced Call Count */
+            unpriced_call_count: number;
+        };
+        /** BudgetResponse */
+        BudgetResponse: {
+            /**
+             * Blocked By
+             * @default []
+             */
+            blocked_by: string[];
+            /** Daily Limit Usd */
+            daily_limit_usd: number;
+            /** Daily Spent Usd */
+            daily_spent_usd: number;
+            /** Day */
+            day: string;
+            /** Lines */
+            lines: components["schemas"]["BudgetLine"][];
+            /** Month */
+            month: string;
+            /** Paid Jobs Blocked */
+            paid_jobs_blocked: boolean;
+            total: components["schemas"]["BudgetLine"];
         };
         /** CacheVersionRequest */
         CacheVersionRequest: {
@@ -12695,6 +12774,11 @@ export interface components {
             checked_through?: string | null;
             /** Items */
             items: components["schemas"]["NewsItem"][];
+            /**
+             * Topic Tracked
+             * @description Whether news is tagged for this topic at all (#2674): true when any story, in any place, carries the topic; false when none ever has, so 0 means 'not tracked yet', not 'no news'. Null when no topic was asked or the news mart is not published.
+             */
+            topic_tracked?: boolean | null;
             /**
              * Total
              * @description Stories served in scope after the name gate (before the limit).
@@ -21071,6 +21155,26 @@ export interface operations {
             };
         };
     };
+    llm_budget_route_api_batch_jobs_llm_budget_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetResponse"];
+                };
+            };
+        };
+    };
     list_sources_api_batch_jobs_sources_get: {
         parameters: {
             query?: never;
@@ -25098,6 +25202,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MeetingBodiesResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    meeting_calendar_api_meetings__meeting_id__calendar_ics_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description topic_upcoming_id (32 hex) or event_meeting_id (digits) */
+                meeting_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One VEVENT for the meeting */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/calendar": unknown;
                 };
             };
             /** @description Validation Error */

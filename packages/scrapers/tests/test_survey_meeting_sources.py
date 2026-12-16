@@ -870,6 +870,15 @@ _POSITIVE_LINKS = [
     ("https://www.exampletown.com/commissions", "Commissions", "bodies"),
     ("https://www.exampletown.com/ordinances", "Town Ordinances", "legislation"),
     ("https://www.exampletown.com/resolutions", "Resolutions", "legislation"),
+    # How to take part in a meeting (#2278)
+    ("https://www.cityofexample.org/1234/Public-Comment", "Public Comment", "public_comment"),
+    ("https://www.cityofexample.org/FormCenter/Clerk-5/Request-to-Speak-22", "Request to Speak at a Council Meeting",
+     "public_comment"),
+    ("https://examplecity.granicusideas.com/meetings", "eComment", "public_comment"),
+    ("https://exampleville.org/government/how-to-participate", "How to Speak at a Meeting", "public_comment"),
+    ("https://exampleville.org/council/speaker-card", "Speaker Card", "public_comment"),
+    ("https://exampleville.org/clerk/public-comments/", "Comment", "public_comment"),
+    ("https://www.exampletown.com/addressing-council", "Addressing the Town Council", "public_comment"),
 ]
 
 _NEGATIVE_LINKS = [
@@ -895,6 +904,10 @@ _NEGATIVE_LINKS = [
     ("mailto:mayor@cityofexample.org", "Email the Mayor"),
     ("https://exampleville.org/2026/03/04/2026-town-council-members/", "Read More"),
     ("https://exampleville.org/greater-arts-council", "Greater Arts Council"),
+    # A public-comment link about one document or a past record is not how to speak (#2278)
+    ("https://www.cityofexample.org/news/public-comment-period-opens", "Public Comment Period Opens on Draft Plan"),
+    ("https://www.cityofexample.org/public-comments-received", "Public Comments Received"),
+    ("https://www.cityofexample.org/files/public-comment-rules.pdf", "Public Comment Rules"),
 ]
 
 
@@ -993,7 +1006,7 @@ def test_link_rows_match_the_bronze_contract_and_summary_counts_them():
     }]
     summary = sms.summarize([r], [])
     assert summary["page_links_by_kind"] == {
-        "officials": 1, "directory": 0, "bodies": 0, "legislation": 0, "code": 0}
+        "officials": 1, "directory": 0, "bodies": 0, "legislation": 0, "code": 0, "public_comment": 0}
     assert summary["governments_with_links_by_kind"]["officials"] == 1
     assert sms.link_counts_text([r]).startswith("officials 1, directory 0")
 
@@ -1052,8 +1065,12 @@ def test_write_rows_replaces_a_governments_links_in_the_same_transaction(monkeyp
     assert wh.write_rows([_meeting_row("a_1")], [link]) == 1
     sql = [s for s, _ in wh._conn.log]
     assert any("CREATE TABLE IF NOT EXISTS bronze.bronze_jurisdiction_page_link" in s
-               and "PRIMARY KEY (jurisdiction_id, kind, url)" in s
-               and "CHECK (kind IN ('officials', 'directory', 'bodies', 'legislation', 'code'))" in s for s in sql)
+               and "PRIMARY KEY (jurisdiction_id, kind, url)" in s for s in sql)
+    # the kind check is rebuilt from page_links.KINDS, so an older table takes a new kind (#2278)
+    drop = "ALTER TABLE bronze.bronze_jurisdiction_page_link DROP CONSTRAINT IF EXISTS bronze_jurisdiction_page_link_kind_chk"
+    add = ("ALTER TABLE bronze.bronze_jurisdiction_page_link ADD CONSTRAINT bronze_jurisdiction_page_link_kind_chk "
+           "CHECK (kind IN ('officials', 'directory', 'bodies', 'legislation', 'code', 'public_comment'))")
+    assert drop in sql and add in sql and sql.index(drop) < sql.index(add)
     assert [(s, p) for s, p in wh._conn.log if s.startswith(_LINK_REPLACE_SQL[:50])] == [
         (_LINK_REPLACE_SQL, (["a_1"],))]
     # meeting rows are replaced before the links; both are inserted before the one commit

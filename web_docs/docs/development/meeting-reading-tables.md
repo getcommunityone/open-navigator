@@ -67,6 +67,14 @@ python -m llm.claude.meeting_pass2 sides --video-id <id> --from-stored --cap-usd
   `sides_dropped`. Flags from both reads are kept. It adds `sides_recall`, `topic_speakers`, `side_speakers`,
   `sides_windows`, and `prompt_version` is `pass2-v3`. `cost_usd` is this pass only. Items, votes and the summary are
   not read again.
+- **Reason words (pass2-v4, #3581).** Since 15 December 2026 the sides pass writes `pass2-v4-<stamp>-report.json`.
+  The prompt asks for a quote that gives the speaker's reason, not only their position, and for an optional
+  `reason_words` per side: 5 to 30 consecutive words, exactly as said in the same turn, or null when the speaker gave no
+  reason. Code keeps `reason_words` only on a for, against or asked_question side whose turn holds those words whole and
+  in order; anything else becomes null with `reason_words_dropped` saying why, and the side itself stays. Reports from
+  `pass2-v3` and earlier have no `reason_words` and load as before. The prompt names no reason codes, so a change to the
+  side-reasons list never means reading a meeting again. Bronze keeps the field inside `report`; the dbt extraction to
+  `meeting_reading_side.reason_words` is the next step on #3581.
 - **Loading.** `llm.claude.load_pass2` loads it like any report. Its key is `(video_id, prompt_version, run_at)`, so
   the v1 and v2 reports sit side by side in bronze. The marts read one report per meeting: `stg_meeting_pass2.is_latest_passed` is the newest passed report for a `video_id` across prompt versions (#3260), so the v2 sides read replaces the v1 read and a meeting is never counted twice (a failed newer report does not win).
 
@@ -383,6 +391,18 @@ python -m llm.gemini.audio_extract batch --meetings m.json --out progress.json -
   characters, 6 items against 12), so a read from it can name fewer items. Members addressed only by "Mr." and a
   surname, or by a bare title, are left to Haiku. The known-answer test (#3410, PR #3411) is the reference for how close the
   role mix lands to a Gemini read.
+- **Thin text falls back to Gemini (#3413, first part, 15 Dec 2026).** Before a turn file is written, the batch
+  measures the OpenPublica text's words per minute: every segment's words over the span from the first segment's start
+  to the last one's end (`llm.openpublica.turns.words_per_minute`). Below the floor (`MIN_WORDS_PER_MINUTE`), the
+  meeting is not read from OpenPublica and no Haiku role call is made:
+  - with `--allow-gemini` it is transcribed with Gemini, and its progress row says `transcript_source: gemini`,
+    `fallback_reason: openpublica_text_thin`, `words_per_minute` and `min_words_per_minute`;
+  - without it the row is `skipped_openpublica_text_thin`, with the same fields.
+  - `--min-openpublica-wpm` sets the floor for one run (0 turns the check off).
+  - **The floor is provisional: 60 words a minute.** The issue sets it at about 85% of the rate measured on meetings
+    read by both sources. That measurement needs the batch cache and the warehouse and isn't done yet. Until it is, the
+    floor is set low on purpose, so it catches only clearly broken text and never sends a full transcript to Gemini.
+    When the both-source figures are measured, record them here and set the floor to 85% of the expected rate.
 
 ## How Pass 1 checks for dropouts (#3257)
 

@@ -330,9 +330,18 @@ though the state and county shapes were in the browser a second or two before.
 - **`/outcomes` runs its queries side by side.** The fifteen or so step queries are independent, so they run concurrently
   with `asyncio.gather`, each on its own pooled connection, at most `OUTCOMES_CONCURRENCY` (4) at once per request, so
   one request never takes the shared pool of 20. The response is unchanged.
-- **Still open on #3408:** `site-points` narrowed to the drilled state or clustered in SQL, `meeting-mentions` and
-  `topics/{id}/states` fetched only when their panel needs them, and the before/after table of bytes and cold time to
-  first byte for AL and GA (measured on the local site).
+- **A drilled state asks for its own sites (second slice).** The drilled shape map's data center sites come from
+  `site-points?state=XX` (`stateSitePointsQuery` in `web_app/src/components/stance/sitePointsQuery.ts`), not the whole
+  country (about 1.2 MB raw). When the national entry is already cached, as on a drill from the squares map, the state's
+  sites are cut from it and nothing is fetched (#2784 still holds). A state entry never fills the national one. No
+  clustering in SQL yet: one state's sites are at most a few hundred points.
+- **The national quote payloads wait for the national map.** On the data center story card, `meeting-mentions`
+  (3 passages per state) and the per-state speaker quotes feed only the national map's hover cards (a drilled map quotes
+  its counties, #2606), so they load only while the map shows the country. The card's `topics/{id}/states` read asks for
+  no passages (`quotes_per_state=0`): the map reads only each state's counts, and that is the entry the hero prefetch
+  already warms.
+- **Still open on #3408:** the before/after table of bytes and cold time to first byte for AL and GA (measured on the
+  local site).
 
 ## Decision (13 Dec 2026, #3497): the left column takes the best of two layouts
 

@@ -99,7 +99,12 @@ Within a step, the batch runner (#3121) fills each month up to the remaining Gem
 
 ## Follow-up issues
 
-- [#3119](https://github.com/getcommunityone/open-navigator/issues/3119): `archive_audio` route.
+- [#3119](https://github.com/getcommunityone/open-navigator/issues/3119): `archive_audio` route. The download, slicing,
+  upload and clean-up came with #3217 and #3552 (`--media-url`). One item is read with
+  `python -m llm.gemini.audio_extract transcribe --archive-item <identifier> ...` (the item's file list comes from
+  `archive.org/metadata/<identifier>`), and every Pass 1 result now records its `diarization_route` (`youtube_url`,
+  `archive_audio`, or null for a recording the table above doesn't name). Still open: the first paid run, which
+  measures audio tokens per second, and the Pass 0 comparison against the Open Publica transcript.
 - [#3120](https://github.com/getcommunityone/open-navigator/issues/3120): Open Publica YouTube mirrors through the
   standard route, and the `openpublica_text` route for meetings with no video.
 - [#3121](https://github.com/getcommunityone/open-navigator/issues/3121): Gemini batch submit and collect, filling each
