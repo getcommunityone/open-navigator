@@ -106,19 +106,20 @@ class DistrictCountyRow:
 
 
 def vintage_from_name(path: Path) -> str | None:
-    """``grf23_lea_county.xlsx`` -> ``"2023"``; a 4-digit year in the name wins. None when the name has neither."""
+    """``grf23_lea_county.xlsx`` -> ``"2023"``. The NCES ``grfYY`` prefix wins over any other 4-digit year in the
+    name (a download date, say). None when the name has neither."""
     name = path.name.lower()
-    m = re.search(r"(?<!\d)(20\d{2})(?!\d)", name)
-    if m:
-        return m.group(1)
     m = re.search(r"grf(\d{2})(?!\d)", name)
-    return f"20{m.group(1)}" if m else None
+    if m:
+        return f"20{m.group(1)}"
+    m = re.search(r"(?<!\d)(20\d{2})(?!\d)", name)
+    return m.group(1) if m else None
 
 
 def read_table(path: Path) -> pd.DataFrame:
     """The file as strings, whatever its format."""
     suffix = path.suffix.lower()
-    if suffix in (".xlsx", ".xls"):
+    if suffix == ".xlsx":  # openpyxl, in requirements.txt
         return pd.read_excel(path, dtype=str)
     if suffix == ".csv":
         return pd.read_csv(path, dtype=str, keep_default_na=False)
@@ -132,9 +133,15 @@ def read_table(path: Path) -> pd.DataFrame:
 
 
 def _pick(columns: dict[str, str], aliases: tuple[str, ...]) -> str | None:
+    """The column named by an alias, exactly or with a vintage suffix (``AREALAND23``, ``GEOID_COUNTY2023``)."""
     for alias in aliases:
         if alias in columns:
             return columns[alias]
+    for alias in aliases:
+        pattern = re.compile(rf"^{re.escape(alias)}_?(?:\d{{2}}|\d{{4}})$")
+        for name, original in columns.items():
+            if pattern.match(name):
+                return original
     return None
 
 
@@ -168,7 +175,8 @@ def parse(
 ) -> list[DistrictCountyRow]:
     """Rows for bronze, one per (district, county). Rows without a valid district or county code are dropped (logged).
 
-    A county column of 3 digits is combined with the state column; one of 5 digits is used as is. Several parts of
+    A county code of 3 digits or fewer is combined with the state column, and dropped when there is none; 4 or 5
+    digits are used as the full FIPS. Several parts of
     the same district in the same county (the file can split by other geographies) are summed.
     """
     columns = {str(c).strip().upper(): c for c in df.columns}
@@ -193,13 +201,15 @@ def parse(
     parts: dict[tuple[str, str], int | None] = {}
     dropped = 0
     for rec in df.to_dict("records"):
-        lea = _digits(rec.get(lea_col)).zfill(7) if _digits(rec.get(lea_col)) else ""
+        lea_digits = _digits(rec.get(lea_col))
+        lea = lea_digits.zfill(7) if lea_digits else ""
         county = _digits(rec.get(county_col))
-        if county and len(county) <= 3 and state_col is not None:
-            state = _digits(rec.get(state_col))
+        if county and len(county) <= 3:
+            # A county code inside its state: usable only with the state column, never padded into a wrong FIPS.
+            state = _digits(rec.get(state_col)) if state_col is not None else ""
             county = state.zfill(2) + county.zfill(3) if state else ""
         elif county:
-            county = county.zfill(5)
+            county = county.zfill(5)  # 4 digits: Excel dropped the leading zero
         if len(lea) != 7 or len(county) != 5:
             dropped += 1
             continue
@@ -214,6 +224,12 @@ def parse(
         logger.warning(
             "dropped {:,} rows without a 7-digit district id and a 5-digit county code",
             dropped,
+        )
+
+    if not parts:
+        raise LayoutError(
+            f"no usable rows: all {dropped:,} lacked a 7-digit district id and a 5-digit county code "
+            f"(columns used: {lea_col}, {county_col})"
         )
 
     totals: dict[str, int | None] = {}

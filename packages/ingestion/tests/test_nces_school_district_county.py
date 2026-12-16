@@ -73,6 +73,32 @@ def test_three_digit_county_is_combined_with_the_state(tmp_path: Path) -> None:
     ]
 
 
+def test_a_three_digit_county_without_a_state_is_dropped_not_padded() -> None:
+    df = pd.DataFrame(
+        {
+            "LEAID": ["2500001", "2500001"],
+            "COUNTY": ["017", "25021"],
+            "LANDAREA": ["1", "2"],
+        }
+    )
+    rows = parse(df, vintage_year="2023")
+    assert [r.county_geoid for r in rows] == ["25021"]
+
+
+def test_vintage_suffixed_headers_are_matched() -> None:
+    df = pd.DataFrame(
+        {"LEAID": ["2500001"], "GEOID_COUNTY23": ["25017"], "AREALAND23": ["40"]}
+    )
+    (row,) = parse(df, vintage_year="2023")
+    assert (row.county_geoid, row.land_area_m2) == ("25017", 40)
+
+
+def test_a_file_with_no_usable_rows_stops() -> None:
+    df = pd.DataFrame({"LEAID": ["2500001"], "COUNTY": ["Test County"]})
+    with pytest.raises(LayoutError, match="no usable rows"):
+        parse(df, vintage_year="2023")
+
+
 def test_excel_numbers_keep_their_codes() -> None:
     df = pd.DataFrame({"LEAID": [100005.0], "COUNTY": [1095.0], "LANDAREA": [12.4]})
     (row,) = parse(df, vintage_year="2023")
@@ -99,6 +125,7 @@ def test_a_missing_county_column_stops_with_the_columns_found() -> None:
     ("name", "year"),
     [
         ("grf23_lea_county.xlsx", "2023"),
+        ("grf23_lea_county_2024-01-05.xlsx", "2023"),
         ("EDGE_GEOCODE_2024_lea_county.txt", "2024"),
         ("relationship.csv", None),
     ],
