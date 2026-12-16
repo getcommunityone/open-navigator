@@ -1,0 +1,88 @@
+version: 2
+
+models:
+  - name: county_political_context
+    description: >
+      One row per county (#1260): the 2024 presidential vote shares and the USDA Rural-Urban Continuum Code 2023, for
+      the red vs blue and rural vs urban splits of data center comments (epic #1232). Only counties that match a county
+      row in jurisdictions. A missing result or code stays null; nothing is filled in. margin_pts is
+      (rep_share - dem_share) x 100: positive is a Republican lead.
+    config:
+      contract:
+        enforced: true
+    constraints:
+      - type: primary_key
+        columns: [county_fips]
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    columns:
+      - name: county_fips
+        data_type: text
+        description: "Primary key: the 5-digit county FIPS."
+        constraints:
+          - type: not_null
+        tests: [unique, not_null]
+      - name: jurisdiction_id
+        data_type: text
+        description: "The county's jurisdictions row (FK to jurisdictions). Unique."
+        constraints:
+          - type: not_null
+        tests:
+          - unique
+          - not_null
+          - relationships:
+              to: ref('jurisdictions')
+              field: jurisdiction_id
+      - name: state_code
+        data_type: text
+        description: "Two-letter state code."
+        constraints:
+          - type: not_null
+      - name: state
+        data_type: text
+        description: "Full state name."
+      - name: total_votes_2024
+        data_type: bigint
+        description: "All presidential votes cast in the county in 2024 (every candidate). Null with no 2024 result."
+      - name: dem_share
+        data_type: numeric(5, 4)
+        description: "Democratic candidate's share of the county's 2024 presidential votes, 0 to 1."
+        tests:
+          - dbt_utils.accepted_range:
+              min_value: 0
+              max_value: 1
+      - name: rep_share
+        data_type: numeric(5, 4)
+        description: "Republican candidate's share of the county's 2024 presidential votes, 0 to 1."
+        tests:
+          - dbt_utils.accepted_range:
+              min_value: 0
+              max_value: 1
+      - name: margin_pts
+        data_type: numeric(5, 1)
+        description: "(rep_share - dem_share) x 100. Positive is a Republican lead, negative a Democratic lead."
+        tests:
+          - dbt_utils.accepted_range:
+              min_value: -100
+              max_value: 100
+      - name: rucc_2023
+        data_type: integer
+        description: "USDA Rural-Urban Continuum Code 2023, 1 to 9."
+        tests:
+          - accepted_values:
+              values: [1, 2, 3, 4, 5, 6, 7, 8, 9]
+              quote: false
+      - name: rural_urban
+        data_type: text
+        description: "'urban' (RUCC 1 to 3, metro) or 'rural' (4 to 9, nonmetro)."
+        tests:
+          - accepted_values:
+              values: ['urban', 'rural']
+      - name: election_source_url
+        data_type: text
+        description: "Where the 2024 returns came from (MIT Election Lab)."
+      - name: rucc_source_url
+        data_type: text
+        description: "Where the RUCC code came from (USDA ERS)."

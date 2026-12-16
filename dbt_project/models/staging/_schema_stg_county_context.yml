@@ -1,0 +1,49 @@
+version: 2
+
+models:
+  - name: stg_mit__county_president
+    description: >
+      MIT Election Lab county presidential returns (#1260), one row per year x county FIPS x candidate x party. Uses
+      the source's TOTAL row where a county and candidate have one, else sums the vote modes. Rows without a 5-digit
+      county FIPS are dropped.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [year, county_fips, candidate, party]
+    columns:
+      - name: year
+        description: "Election year (integer)."
+        tests: [not_null]
+      - name: county_fips
+        description: "5-digit county FIPS (text)."
+        tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_match_regex:
+              regex: '^[0-9]{5}$'
+      - name: party_group
+        description: "DEMOCRAT, REPUBLICAN or OTHER."
+        tests:
+          - accepted_values:
+              values: ['DEMOCRAT', 'REPUBLICAN', 'OTHER']
+      - name: candidate_votes
+        description: "The candidate's votes in the county, every mode summed (or the TOTAL row)."
+        tests: [not_null]
+
+  - name: stg_usda__rucc
+    description: >
+      USDA ERS Rural-Urban Continuum Codes 2023 (#1260), one row per county FIPS, with the metro / nonmetro split as
+      rural_urban (1 to 3 urban, 4 to 9 rural).
+    columns:
+      - name: county_fips
+        description: "5-digit county FIPS (text). Unique."
+        tests: [unique, not_null]
+      - name: rucc_2023
+        description: "Rural-Urban Continuum Code 2023, 1 to 9 (integer); null when the source gives none."
+        tests:
+          - accepted_values:
+              values: [1, 2, 3, 4, 5, 6, 7, 8, 9]
+              quote: false
+      - name: rural_urban
+        description: "'urban' for RUCC 1 to 3 (metro), 'rural' for 4 to 9 (nonmetro)."
+        tests:
+          - accepted_values:
+              values: ['urban', 'rural']
