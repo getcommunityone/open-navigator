@@ -141,6 +141,9 @@ transcript's `content_tsv`.
   an old count.
 - **Speed.** Matching is one group-by over the phrase lexemes' positions, with no per-position lookups. A synthetic test
   of 1,000 dense transcripts × 5 topics ran in 32 seconds on a local Postgres 16.
+- **Several cores (#4055).** Cutting long transcripts into words runs on parallel workers. On the same 5,000 meetings the
+  query took 90 seconds instead of 180, and on 2,500 meetings it gave exactly the same counts (2026-12-16, read-only on the
+  local warehouse, with other jobs running). At that rate, a full recount of about 311,000 meetings would take about 1.6 hours.
 - **5,000 meetings a run.** Each dbt run counts at most `topic_mentions_max_videos` meetings that aren't counted yet,
   were re-scanned since, or were counted an older way (`count_version`). Runs of 20,000 and 10,000 with many long transcripts passed the 5 GB `temp_file_limit` (2026-12-16). The first count takes about 63 runs; after
   that a nightly run keeps up. Until a link has a row it isn't counted yet, which is not the same as zero mentions.
