@@ -183,7 +183,9 @@ numbers:** for each ER, urgent care and clinic we list, it shows where to check.
   - `clinic`: find care / schedule, then the portal's public page, then check-in, then phone;
   - no kind: every kind of link, wait pages first and phone last.
 - The route applies the 180-day rule again, so a stale row is never served.
-- Until the table is published, it answers 200 with `available: false`, the notice and no facilities.
+- Until the table is published, it answers 200 with `available: false`, the notice and no facilities. Any other
+  database failure answers the same way, with the error logged, so the notice is never missing.
+- The response adds `label`, `fallback`, `available`, `not_medical_advice` and `note` to the issue's contract.
 
 **Still to come on #2897**
 

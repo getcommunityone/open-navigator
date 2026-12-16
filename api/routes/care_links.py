@@ -15,7 +15,8 @@ login, no health detail, no care search tied to a person (AGENTS.md, "Privacy an
 
 A facility with no web link to check, but an official phone, gets the phone fallback, not an empty promise. A facility
 with neither is left out. Until ``facility_care_link`` is published, the route answers 200 with ``available: false``,
-the notice and no facilities: never a made-up link.
+the notice and no facilities: never a made-up link. Any other failure answers the same way (with the error logged), so
+the 911 notice is never missing.
 """
 
 from __future__ import annotations
@@ -24,7 +25,7 @@ from datetime import date
 from typing import Literal
 
 import asyncpg
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Query
 from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel, Field
@@ -151,10 +152,14 @@ async def care_links(
             return CareLinksResponse(
                 available=False, note="Wait-time and booking links aren't loaded yet. Call the facility to ask."
             )
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - the 911 notice must reach the reader whatever failed
+            # Any other failure still answers with the 911 notice: a reader asking about a wait must always get it.
             span.record_exception(exc)
+            span.set_attribute("care_links.available", False)
             logger.error("help care-links failed: {}", exc)
-            raise HTTPException(status_code=500, detail="Failed to load care links") from exc
+            return CareLinksResponse(
+                available=False, note="Wait-time and booking links couldn't be loaded just now. Call the facility to ask."
+            )
         facilities = build_facilities([dict(r) for r in rows], kind)
         span.set_attribute("care_links.facilities", len(facilities))
         note = None if facilities else "No facility here has wait-time or booking links on record yet."

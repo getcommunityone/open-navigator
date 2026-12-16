@@ -115,8 +115,12 @@ def test_unpublished_table_is_unavailable_not_made_up(monkeypatch) -> None:
     assert body["emergency_notice"] == cl.EMERGENCY_NOTICE
 
 
-def test_other_errors_are_500(monkeypatch) -> None:
-    assert _get(monkeypatch, _Conn(error=RuntimeError("boom")), {"jurisdiction_id": "j1"}).status_code == 500
+def test_other_errors_still_carry_the_911_notice(monkeypatch) -> None:
+    resp = _get(monkeypatch, _Conn(error=RuntimeError("boom")), {"jurisdiction_id": "j1"})
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["available"] is False and body["facilities"] == []
+    assert body["emergency_notice"] == cl.EMERGENCY_NOTICE and "couldn't be loaded" in body["note"]
 
 
 def test_bad_kind_and_missing_place_are_422(monkeypatch) -> None:
