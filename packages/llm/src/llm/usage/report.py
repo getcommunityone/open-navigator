@@ -5,6 +5,7 @@
     python -m llm.usage.report --by stage           # group calls by stage as well
     python -m llm.usage.report --json               # the same rows as JSON
     python -m llm.usage.report --month              # this month's spend per model against its limit (#3031)
+    python -m llm.usage.report --steps --since 2026-12-16   # the nightly summary: each step's meetings and cost (#3031)
 
 Model calls are grouped by day, model and API mode; GPU steps by day, step and
 GPU. ``cost_usd`` is the list price; ``billed_usd`` is what was billed (0 for calls on a free-tier Gemini key, #3412) and
@@ -29,6 +30,10 @@ CALL_COLUMNS = [
     "day", "model", "api_mode", "call_count", "failed_call_count", "retried_call_count",
     *TOKEN_COLUMNS, "avg_latency_seconds", "max_latency_seconds", "cost_usd", "billed_usd", "free_call_count",
 ]  # fmt: skip
+STEP_COLUMNS = [
+    "step", "call_count", "ok_call_count", "failed_call_count", "meeting_count", "unpriced_call_count", "billed_usd",
+]  # fmt: skip
+TOTAL_STEP = "TOTAL"
 MONTH_COLUMNS = ["month", "model", "call_count", "unpriced_call_count", "spent_usd", "limit_usd"]
 GPU_COLUMNS = [
     "day", "step_name", "gpu_name", "run_count", "wall_seconds", "gpu_hours",
@@ -98,6 +103,49 @@ def summarize_calls(
     return out
 
 
+def step_label(row: dict[str, Any]) -> str:
+    """The step a call is reported under: its launcher ``step``, else its prompt ``stage`` (the Open Publica rewrite
+    and Jev screen label only the stage), else ``unlabelled``."""
+    return str(row.get("step") or row.get("stage") or "unlabelled")
+
+
+def summarize_steps(
+    rows: Iterable[dict[str, Any]], prices: dict[str, Any], *, since: str = "", until: str = ""
+) -> list[dict[str, Any]]:
+    """One row per step, then a ``TOTAL`` row: calls, calls OK, failures, distinct meetings and what was billed (#3031).
+
+    ``meeting_count`` counts distinct ``video_id`` values over every call of the step, failed ones included, because a
+    meeting the step tried is one it worked on. ``billed_usd`` sums the successful calls that have a sourced price;
+    calls without one are counted in ``unpriced_call_count`` and add nothing, so no cost is assumed. ``until`` is the
+    last day included (``YYYY-MM-DD``).
+    """
+    groups: dict[str, list[dict[str, Any]]] = {}
+    for row in rows:
+        day = _day(row, "called_at")
+        if (since and day < since) or (until and day > until):
+            continue
+        groups.setdefault(step_label(row), []).append(row)
+
+    def _summary(label: str, members: list[dict[str, Any]]) -> dict[str, Any]:
+        ok_rows = [r for r in members if r.get("is_ok")]
+        billed = [_billed(r, prices) for r in ok_rows]
+        priced = [b for b in billed if b is not None]
+        return {
+            "step": label,
+            "call_count": len(members),
+            "ok_call_count": len(ok_rows),
+            "failed_call_count": len(members) - len(ok_rows),
+            "meeting_count": len({r["video_id"] for r in members if r.get("video_id")}),
+            "unpriced_call_count": len(billed) - len(priced),
+            "billed_usd": round(sum(priced), 4),
+        }
+
+    out = [_summary(label, groups[label]) for label in sorted(groups)]
+    if out:
+        out.append(_summary(TOTAL_STEP, [r for label in sorted(groups) for r in groups[label]]))
+    return out
+
+
 def summarize_gpu(
     rows: Iterable[dict[str, Any]], prices: dict[str, Any], *, since: str = ""
 ) -> list[dict[str, Any]]:
@@ -164,11 +212,17 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     parser.add_argument("--log-dir", default=None, help="Usage log directory (default: LLM_USAGE_LOG_DIR / LLM_USAGE_DIR)")
     parser.add_argument("--since", default="", help="First day to include, YYYY-MM-DD")
+    parser.add_argument("--until", default="", help="Last day to include, YYYY-MM-DD (with --steps)")
+    parser.add_argument(
+        "--steps",
+        action="store_true",
+        help="One row per batch step: calls, calls OK, failures, meetings and billed cost, then a total (#3031)",
+    )
     parser.add_argument(
         "--by",
         action="append",
         default=[],
-        choices=["stage", "jurisdiction_id", "run_id"],
+        choices=["stage", "step", "jurisdiction_id", "run_id"],
         help="Also group model calls by this label (repeatable)",
     )
     parser.add_argument("--prices", default=None, help="Prices file (default: the package's prices.yaml)")
@@ -195,6 +249,17 @@ def main() -> None:
         if any(r["unpriced_call_count"] for r in rows):
             print()
             print("Calls with no sourced price in prices.yaml are counted but add nothing to spent_usd.")
+        return
+    if args.steps:
+        steps = summarize_steps(read_rows(log_dir, "llm_calls"), prices, since=args.since, until=args.until)
+        if args.json:
+            print(json.dumps({"steps": steps}, indent=2))
+            return
+        print(f"Model spend by step ({log_dir})")
+        print(format_table(steps, STEP_COLUMNS))
+        if any(r["unpriced_call_count"] for r in steps):
+            print()
+            print("Calls with no sourced price in prices.yaml are counted but add nothing to billed_usd.")
         return
     calls = summarize_calls(
         read_rows(log_dir, "llm_calls"), prices, since=args.since, extra_keys=args.by
