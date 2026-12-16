@@ -1,0 +1,98 @@
+version: 2
+
+models:
+  - name: openpublica_comment_question_side
+    description: >
+      #3933: which side an Open Publica resident comment takes on a topic's own questions, read by Claude Haiku. One row
+      per comment and question (the newest prompt version), side 'none' included. A meeting we read in full is left out,
+      so it is counted once. No speaker, no text and no evidence: counts only. Counts are comments, not people. Local
+      only (no 'serving' tag), like openpublica_meeting_comment.
+    config:
+      materialized: table
+      contract:
+        enforced: true
+      tags: ['marts', 'openpublica', 'meeting_reading']
+      indexes:
+        - columns: [topic_id, proposition_slug]
+        - columns: [meeting_id]
+    constraints:
+      - type: primary_key
+        columns: [openpublica_comment_question_side_id]
+      - type: foreign_key
+        columns: [openpublica_meeting_comment_id]
+        to: ref('openpublica_meeting_comment')
+        to_columns: [openpublica_meeting_comment_id]
+      - type: foreign_key
+        columns: [proposition_slug]
+        to: ref('topic_question')
+        to_columns: [proposition_slug]
+      - type: foreign_key
+        columns: [meeting_id]
+        to: ref('meeting_openpublica')
+        to_columns: [meeting_id]
+    columns:
+      - name: openpublica_comment_question_side_id
+        description: "md5(openpublica_meeting_comment_id|proposition_slug). Primary key."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [unique, not_null]
+      - name: openpublica_meeting_comment_id
+        description: "The comment (FK to openpublica_meeting_comment)."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: proposition_slug
+        description: "The topic's question (FK to topic_question)."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: topic_id
+        description: "The topic the question is asked under."
+        data_type: integer
+        constraints:
+          - type: not_null
+      - name: meeting_id
+        description: "The Open Publica meeting."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: video_id
+        description: "The id topic_transcript_link knows the meeting by: our recording's when it is linked to the topic, else openpublica:<meeting_id>."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: jurisdiction_id
+        description: "Our jurisdiction for the meeting, when crosswalked."
+        data_type: text
+      - name: state_code
+        description: "2-letter state code."
+        data_type: text
+      - name: state
+        description: "Full state name."
+        data_type: text
+      - name: meeting_date
+        description: "Meeting date."
+        data_type: date
+      - name: speaker_kind
+        description: "resident, official_or_staff, applicant or unclear, as the model judged it. Only a resident has a side."
+        data_type: text
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['resident', 'official_or_staff', 'applicant', 'unclear']
+      - name: side
+        description: "for, against, mixed (the comment covers speakers on different sides) or none, on this question."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['for', 'against', 'mixed', 'none']
+      - name: prompt_version
+        description: "The prompt version that read the comment."
+        data_type: text
+      - name: classified_at
+        description: "When the comment was read."
+        data_type: timestamptz

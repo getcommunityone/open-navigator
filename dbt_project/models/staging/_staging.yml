@@ -1638,6 +1638,15 @@ sources:
         columns:
           - name: openpublica_meeting_comment_id
             description: "Primary key; FK to gold.openpublica_meeting_comment."
+      - name: bronze_openpublica_comment_question_side
+        description: |
+          Claude Haiku's reading of Open Publica resident comments against a topic's own questions (#3933): one row per
+          comment, question and prompt version, with speaker_kind, side and the comment's words that show it
+          (evidence). Written by `python -m llm.claude.openpublica_question_side` (paid; the table is created on its
+          first run). evidence is summary wording, never a quote, and stays in bronze.
+        columns:
+          - name: openpublica_meeting_comment_id
+            description: "Primary key with proposition_slug and prompt_version; FK to gold.openpublica_meeting_comment."
       - name: bronze_grants_gov_opportunity
         description: |
           Grants.gov federal grant opportunities — one row per prospective

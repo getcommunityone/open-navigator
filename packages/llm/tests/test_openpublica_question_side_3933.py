@@ -144,9 +144,9 @@ def test_over_budget_sends_nothing_and_writes_nothing():
 def test_the_cap_holds_the_worst_case():
     sent = []
     one = qs.usd(qs.DEFAULT_MODEL, qs.input_tokens(qs.build_system(QUESTIONS), TEXT), qs.MAX_OUTPUT_TOKENS)
-    out = qs.run(args(max_usd=one * 4.5), store=Store([TEXT] * 40), call=answering(reply(), sent), check_budget=allow)
+    out = qs.run(args(max_usd=one * 8.5), store=Store([TEXT] * 40), call=answering(reply(), sent), check_budget=allow)
     assert 0 < len(sent) < 40
-    assert out["spent_usd"] <= one * 4.5
+    assert out["spent_usd"] <= one * 8.5
     assert "--max-usd" in out["stopped"]
 
 
