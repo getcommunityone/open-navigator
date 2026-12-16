@@ -77,8 +77,9 @@ def insert_sql(table: str, columns: Sequence[str]) -> str:
 def load(log_dir: Path, *, database_url: str | None = None, dry_run: bool = False) -> dict[str, int]:
     """Load both logs. Returns rows read per log, and rows inserted unless ``dry_run``."""
     counts: dict[str, int] = {}
+    raw_rows = {prefix: list(read_rows(log_dir, prefix)) for prefix in TABLES}
     batches = {
-        prefix: to_tuples(read_rows(log_dir, prefix), columns)
+        prefix: to_tuples(raw_rows[prefix], columns)
         for prefix, (_, columns) in TABLES.items()
     }
     for prefix, values in batches.items():
@@ -124,6 +125,18 @@ def load(log_dir: Path, *, database_url: str | None = None, dry_run: bool = Fals
                         )
                     )
                 counts[f"{prefix}_inserted"] = inserted
+            try:
+                from core_lib.batch_job_run import record_gpu_rows, safe_error
+
+                cur.execute("SAVEPOINT batch_job_run_gpu")
+                try:
+                    record_gpu_rows(conn, raw_rows.get("gpu_runs") or [])
+                    cur.execute("RELEASE SAVEPOINT batch_job_run_gpu")
+                except Exception as exc:  # noqa: BLE001 - the bronze load still commits
+                    cur.execute("ROLLBACK TO SAVEPOINT batch_job_run_gpu")
+                    logger.warning("batch_job_run gpu copy skipped: {}", safe_error(exc))
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("batch_job_run gpu copy skipped: {}", exc)
         conn.commit()
     finally:
         conn.close()
