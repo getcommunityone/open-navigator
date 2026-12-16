@@ -1,5 +1,5 @@
 // #4022: deadly road crashes on the Traffic safety map.
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import LayerSwitch from './LayerSwitch'
@@ -9,6 +9,9 @@ import { LAYER_WORDS, TRAFFIC_SLUG, ownLayer, parseLayer, resolveLayer } from '.
 import { buildTopicMapProps, type TopicMapInput } from '../home/topicMapProps'
 import { cityWords, deadlyCrashPopupHtml } from '../../lib/deadlyCrashPopup'
 import type { CrashStates } from '../../api/deadlyCrashes'
+
+// The frame loads its map in the background. With no browser here, Leaflet fails after the test and turns the run red.
+vi.mock('./CrashClusterMap', () => ({ default: () => null }))
 
 const point = { fatal_crash_id: '2024-1', year: '2024', month: 3, deaths: 2, involved_nonmotorist: true, road_name: 'SR-85 <b>', city_name: 'FOREST PARK', county_name: 'Clayton County', state_code: 'GA', lat: 33.6, lon: -84.4 }
 const states: CrashStates = { available: true, crashes: 1200, deaths: 1300, first_year: '2020', last_year: '2024', provisional_year: '2024', attribution: 'NHTSA', source_url: 'https://www.nhtsa.gov', states: [{ state_code: 'GA', crashes: 700, deaths: 750, west: -85.6, south: 30.4, east: -80.8, north: 35 }] }
