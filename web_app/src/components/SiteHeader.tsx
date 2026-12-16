@@ -12,7 +12,7 @@ import { usePlacePick } from '../hooks/usePlacePick'
 import { DATABRICKS_APP_URL, DATABRICKS_WORKSPACE_URL } from '../utils/adminPaths'
 import { DATA_EXPLORER_MAP_BASE } from '../utils/dataExplorerPaths'
 import { DOCS_INTRO } from '../utils/docsLinks'
-import { carriedPlace, headerPlaceLabel, headerPlaceState, thisWeekHref } from '../utils/headerPlace'
+import { carriedPlace, headerPlaceLabel, headerPlaceState, newsletterArchiveHref, SUBSCRIPTIONS_PATH, thisWeekHref } from '../utils/headerPlace'
 import { askedStory, DEFAULT_STORY, scrollToTopForTopic, withStory } from '../utils/homeTopic'
 import { allTopicPills, headerRowPills, storyRow } from '../utils/hotTopics'
 import { useTopicStories } from '../hooks/useTopicStories'
@@ -420,6 +420,15 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
     </>
   )
 
+  /** The weekly newsletter's past issues and the email and alert switches (#4130, owner), signed in or out. */
+  const stayInformedSection = (style: CSSProperties, done: () => void) => (
+    <>
+      <div style={menuSectionLabel}>Stay informed</div>
+      <button type="button" style={style} onClick={() => { done(); navigate(newsletterArchiveHref(placeState)) }}>Past newsletters</button>
+      <button type="button" style={style} onClick={() => { done(); navigate(SUBSCRIPTIONS_PATH) }}>Newsletter and alerts</button>
+    </>
+  )
+
   /** The signed-in account's links in the account dropdown. */
   const accountLinks = (style: CSSProperties, done: () => void) =>
     user ? (
@@ -428,6 +437,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
         <button type="button" style={style} onClick={() => { done(); navigate('/settings?section=account&tab=profile') }}>Settings</button>
         <button type="button" style={style} onClick={() => { done(); navigate('/chat') }}>Chat & Contact</button>
         <a href={DOCS_INTRO} target="_blank" rel="noopener noreferrer" style={style} onClick={done}>Documentation ↗</a>
+        {stayInformedSection(style, done)}
         {dataExplorerSection(style, done)}
         {user.is_admin && (
           <>
@@ -612,6 +622,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
                     Chat & Contact
                   </button>
                   {soundItem}
+                  {stayInformedSection(menuBtn, () => setShowLoginMenu(false))}
                   {dataExplorerSection(menuBtn, () => setShowLoginMenu(false))}
                   <div style={{ fontSize: 12, fontWeight: 600, color: '#78716c', padding: '8px 8px 8px', borderTop: '1px solid #f5f5f4', marginTop: 4 }}>Sign in with:</div>
                   {providers.map((provider) => (

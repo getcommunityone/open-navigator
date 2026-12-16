@@ -264,7 +264,11 @@ recent earlier week with a meeting.
 
 - `/this-week/<jurisdiction_id>` shows the latest edition.
 - `/this-week/<jurisdiction_id>/<week_start>` shows a given week, with previous and next links and the archive.
+- `/this-week/<jurisdiction_id>/archive` lists every past week, newest first (#4130).
 - The place page and the header's place picker link to "This week".
+- The account menu, signed in or out, links to "Past newsletters" (the archive of the reader's place) and to
+  "Newsletter and alerts" (Settings → Following, where the weekly email and topic alerts are switched on or off; signed
+  out, that page offers the sign-in buttons and returns the reader to it) (#4130, owner, December 16, 2026).
 
 As built (#3514, 2026-12-13): `web_app/src/pages/ThisWeek.tsx` (tests in `ThisWeek.test.tsx`), data calls in
 `web_app/src/api/editions.ts`. `/this-week?state=&city=` resolves the header's place and redirects to

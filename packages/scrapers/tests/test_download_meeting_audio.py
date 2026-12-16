@@ -405,3 +405,86 @@ def test_default_bitrate_is_24_kbps_mono_on_every_scope():
     for scope in dma.SCOPES:
         assert dma.parse_args(["--scope", scope]).opus_bitrate == 24
     assert dma.parse_args(["--data-centers-2026", "--opus-bitrate", "16"]).opus_bitrate == 16
+
+
+# --- Open Publica meetings on archive.org (#4127) ---
+
+ARCHIVE = "https://archive.org/download/openpublica-x-abc/abc.mp4"
+
+
+def test_scope_sql_reads_open_publicas_own_link():
+    for scope in dma.SCOPES:
+        sql = dma.scope_sql(scope)
+        assert "public.meeting_openpublica" in sql
+        # An Open Publica id never becomes a YouTube watch link.
+        assert "NOT LIKE 'openpublica:%%'" in sql
+    assert "openpublica" in dma.SCOPES
+
+
+def test_pick_host_splits_archive_from_youtube_and_leaves_other_hosts_out():
+    youtube = _row()
+    archive = _row(video_id="openpublica:1", video_url=None, media_url=ARCHIVE)
+    portal = _row(video_id="openpublica:2", video_url=None, other_host=True)
+    rows = [youtube, archive, portal]
+    assert dma.pick_host(rows, "all") == ([youtube, archive], 1)
+    assert dma.pick_host(rows, "archive") == ([archive], 1)
+    assert dma.pick_host(rows, "youtube") == ([youtube], 1)
+
+
+def test_archive_audio_is_encoded_and_never_asks_youtube(tmp_path: Path, monkeypatch):
+    from llm.gemini import openpublica_audio
+
+    def fake_fetch(url, dest_dir, **kw):
+        assert url == ARCHIVE
+        src = dest_dir / "source.mp3"
+        src.write_bytes(b"mp3")
+        return src
+
+    def fake_encode(src, dest, kbps):
+        assert kbps == 24
+        dest.write_bytes(b"opus")
+
+    def no_ytdlp(*args):
+        raise AssertionError("yt-dlp must not run for an archive.org link")
+
+    monkeypatch.setattr(openpublica_audio, "download_audio", fake_fetch)
+    monkeypatch.setattr(dma, "encode_opus", fake_encode)
+    monkeypatch.setattr(dma, "ydl_options", no_ytdlp)
+    out = dma.download_audio(ARCHIVE, tmp_path / "openpublica:1", 24, None)
+    assert out == tmp_path / "openpublica:1.opus"
+    assert [p.name for p in tmp_path.iterdir()] == ["openpublica:1.opus"]
+
+
+def test_an_archive_refusal_counts_as_a_block(tmp_path: Path, monkeypatch):
+    from llm.gemini import openpublica_audio
+
+    def refuse(url, dest_dir, **kw):
+        raise openpublica_audio.DownloadRefused("403 from archive.org: stopping")
+
+    monkeypatch.setattr(openpublica_audio, "download_audio", refuse)
+    with pytest.raises(dma.Blocked):
+        dma.download_audio(ARCHIVE, tmp_path / "openpublica:1", 24, None)
+
+
+def test_a_recording_over_the_limit_is_left_for_later_not_failed(tmp_path: Path):
+    from llm.gemini.openpublica_audio import TooLarge
+
+    def too_large(url, out_stem, kbps, cookies):
+        raise TooLarge("5,180 MB is over the 300 MB limit")
+
+    p = dma.Plan(download=[_row(video_id="openpublica:1", media_url=ARCHIVE)])
+    stats = dma.run(
+        p, None, None, limit=None, kbps=24, cookies=None, sleep_seconds=0, max_blocks=3,
+        temp_root=tmp_path, downloader=too_large, sleeper=lambda s: None,
+    )  # fmt: skip
+    assert (stats.done, stats.failed, stats.too_large) == (0, 0, 1)
+
+
+def test_the_scope_read_ends_its_transaction_before_the_run():
+    """An open read blocked a dbt table swap for as long as the run lasted (2026-12-16)."""
+    from unittest.mock import MagicMock
+
+    conn = MagicMock()
+    conn.cursor.return_value.__enter__.return_value.fetchall.return_value = [{"video_id": "a"}]
+    assert dma.fetch_scope(conn, "data-centers", 2026) == [{"video_id": "a"}]
+    conn.rollback.assert_called_once_with()
