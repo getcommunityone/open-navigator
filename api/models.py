@@ -765,3 +765,52 @@ class ObituaryRemovalRequest(Base):
 
     def __repr__(self):
         return f"<ObituaryRemovalRequest {self.request_id} {self.status}>"
+
+
+# ============================================================================
+# ASK THE CITY (#4059)
+# ============================================================================
+# App-owned like contact_submission: created by Base.metadata.create_all, never copied by the serving sync. Neither table
+# holds who asked or who replied. Design: web_docs/docs/development/ask-the-city.md.
+
+
+class CityQuestionAsk(Base):
+    """When readers last opened a question for a place, so one city isn't asked again and again.
+
+    Grain: one row per place, topic and question. A date and a count only.
+    """
+
+    __tablename__ = "city_question_ask"
+
+    jurisdiction_id = Column(Text, primary_key=True)
+    topic_slug = Column(Text, primary_key=True)
+    question_key = Column(Text, primary_key=True)
+    last_asked_on = Column(Date, nullable=False)
+    ask_count = Column(Integer, nullable=False, default=1, server_default=text("1"))
+
+
+class CityQuestionReply(Base):
+    """A reply a reader got from a government, kept for the review queue (#4060) and never served.
+
+    Grain: one row per reply sent in. Emails and phone numbers are removed from ``reply_text`` before it is stored.
+    """
+
+    __tablename__ = "city_question_reply"
+    __table_args__ = (
+        CheckConstraint("status IN ('pending', 'owner', 'confirmed', 'rejected')", name="ck_city_question_reply_status"),
+        Index("ix_city_question_reply_place", "jurisdiction_id", "topic_slug", "status"),
+    )
+
+    city_question_reply_id = Column(Uuid, primary_key=True, default=uuid.uuid4)
+    jurisdiction_id = Column(Text, nullable=False)
+    topic_slug = Column(Text, nullable=False)
+    question_key = Column(Text, nullable=False)
+    reply_text = Column(Text, nullable=False)
+    source_url = Column(Text, nullable=True)
+    replied_on = Column(Date, nullable=True)
+    status = Column(Text, nullable=False, default="pending", server_default=text("'pending'"))
+    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc), server_default=func.now())
+    # Set by the review queue (#4060): who decided ("page_check", "agent" or "owner"), why, and when.
+    reviewed_by = Column(Text, nullable=True)
+    review_reason = Column(Text, nullable=True)
+    reviewed_at = Column(DateTime(timezone=True), nullable=True)

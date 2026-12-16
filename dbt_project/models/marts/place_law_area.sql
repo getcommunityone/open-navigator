@@ -78,7 +78,7 @@ source_map as (
 -- The newest number the government itself gave, per kind of area; everywhere counts the whole place (#4050).
 newest_count as (
     select distinct on (jurisdiction_id, topic_slug, area_kind) *
-    from {{ ref('place_license_count') }}
+    from {{ ref('stg_place_license_count') }}
     order by jurisdiction_id, topic_slug, area_kind, counted_on desc
 )
 

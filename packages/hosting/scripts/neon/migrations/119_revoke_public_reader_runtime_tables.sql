@@ -42,7 +42,10 @@ DECLARE
         'obituary_partner',
         'obituary',
         -- #3243: removal requests (the requester's email and reason).
-        'obituary_removal_request'
+        'obituary_removal_request',
+        -- #4059: ask the city: dates asked, and readers' unchecked replies.
+        'city_question_ask',
+        'city_question_reply'
     ];
     t text;
 BEGIN
