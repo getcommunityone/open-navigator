@@ -44,10 +44,25 @@ So nothing here can make a private resident an official. Staff lists are skipped
   `member_name_key`). Columns: `first_seen` date, `last_seen` date and `meeting_count`. FK `jurisdiction_id` →
   `jurisdictions`.
 
+## Loading (built 2026-12-16)
+
+`write_attendance` upserts one meeting's rows into `bronze.bronze_meeting_attendance` (it creates the table when it is
+missing), keeping `source_url` and `fetched_at` on every row. `members_for_meeting(minutes, transcript)` merges a
+meeting's two sources into one row per member: the minutes win, because they print the full name, and a roll-call
+surname that matches the last word of a minutes name is the same member, not a new row.
+
+The command reads only the files it is given, so it never touches the network (finding and fetching minutes follows
+the AGENTS.md scraping rules, separately). It is a dry run that prints JSON lines unless `--write` is passed:
+
+```bash
+python -m ingestion.meetings.attendance --meeting-id <id> --minutes minutes.txt --transcript transcript.txt
+python -m ingestion.meetings.attendance --meeting-id <id> --minutes minutes.txt --source-url <url> --write
+```
+
 ## Still to do
 
-- The loader that runs the extractor over minutes files and transcripts and writes the bronze table. This needs the
-  warehouse.
+- A batch run over the meetings whose minutes or transcripts are already saved, choosing each meeting's `meeting_id`.
+  This needs the warehouse and the saved files.
 - The `body_member_seen` mart in dbt, and `last_seen` on `contact_official` or `body_membership` ("seen at the [date]
   meeting").
 - A hand check on a sample of real minutes before the mart serves anything.

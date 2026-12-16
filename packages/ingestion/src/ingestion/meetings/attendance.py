@@ -17,12 +17,23 @@ Rows follow the contract for ``bronze.bronze_meeting_attendance`` (one row per m
 ``(meeting_id, member_name_key)``); the caller adds ``meeting_id``. (The issue first named it
 ``bronze_meeting_roll_call``; that name went to the roll-call votes of #3299 in ``ingestion.meetings.roll_call``.) Design:
 ``web_docs/docs/development/officials-seen-in-meetings.md``.
+
+``write_attendance`` lands one meeting's rows in bronze, and ``python -m ingestion.meetings.attendance --meeting-id ID
+--minutes FILE --transcript FILE [--write]`` runs the extractor over the files it is given (a dry run by default).
 """
 
 from __future__ import annotations
 
+import argparse
+import json
 import re
-from dataclasses import dataclass
+from collections.abc import Sequence
+from dataclasses import asdict, dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from loguru import logger
 
 EXTRACTOR_VERSION = "attendance_v1"
 
@@ -158,3 +169,139 @@ def from_transcript(text: str) -> list[RollCallMember]:
                 m.start(),
             )
     return list(out.values())
+
+
+# --- bronze writer and per-file loader ---------------------------------------------------------------------------
+
+TABLE = "bronze.bronze_meeting_attendance"
+
+DDL = f"""
+CREATE TABLE IF NOT EXISTS {TABLE} (
+    meeting_id        text        NOT NULL,
+    member_name_key   text        NOT NULL,
+    member_name       text        NOT NULL,
+    title             text        NOT NULL,
+    source            text        NOT NULL CHECK (source IN ('minutes', 'transcript')),
+    matched_text      text        NOT NULL,
+    char_offset       integer     NOT NULL,
+    extractor_version text        NOT NULL,
+    source_url        text,
+    fetched_at        timestamptz NOT NULL,
+    PRIMARY KEY (meeting_id, member_name_key)
+)
+"""
+
+UPSERT_SQL = f"""
+INSERT INTO {TABLE} (meeting_id, member_name_key, member_name, title, source, matched_text, char_offset,
+                     extractor_version, source_url, fetched_at)
+VALUES (%(meeting_id)s, %(member_name_key)s, %(member_name)s, %(title)s, %(source)s, %(matched_text)s,
+        %(char_offset)s, %(extractor_version)s, %(source_url)s, %(fetched_at)s)
+ON CONFLICT (meeting_id, member_name_key) DO UPDATE SET
+    member_name = EXCLUDED.member_name, title = EXCLUDED.title, source = EXCLUDED.source,
+    matched_text = EXCLUDED.matched_text, char_offset = EXCLUDED.char_offset,
+    extractor_version = EXCLUDED.extractor_version, source_url = EXCLUDED.source_url, fetched_at = EXCLUDED.fetched_at
+"""
+
+SOURCES = ("minutes", "transcript")
+
+
+def members_for_meeting(minutes: str | None = None, transcript: str | None = None) -> list[RollCallMember]:
+    """One row per member for one meeting, from its minutes and its transcript.
+
+    The minutes win when both name the same member: a minutes list prints the full name, a roll call often only the
+    surname. A roll-call surname that matches the last word of a minutes name is the same member, not a new row.
+    """
+    out: dict[str, RollCallMember] = {m.member_name_key: m for m in from_minutes(minutes or "")}
+    surnames = {key.rsplit(" ", 1)[-1] for key in out}
+    for m in from_transcript(transcript or ""):
+        if m.member_name_key in out or m.member_name_key in surnames:
+            continue
+        out[m.member_name_key] = m
+    return list(out.values())
+
+
+def write_attendance(
+    conn: Any,
+    *,
+    meeting_id: str,
+    members: Sequence[RollCallMember],
+    source_url: str | None,
+    fetched_at: datetime,
+    create: bool = True,
+) -> int:
+    """Upsert one meeting's members into ``bronze.bronze_meeting_attendance``. Returns the rows written."""
+    if not (meeting_id or "").strip():
+        raise ValueError("meeting_id is required")
+    cur = conn.cursor()
+    try:
+        if create:
+            cur.execute(DDL)
+        for m in members:
+            if m.source not in SOURCES:
+                raise ValueError(f"unknown source {m.source!r}")
+            cur.execute(
+                UPSERT_SQL,
+                {
+                    "meeting_id": meeting_id,
+                    "member_name_key": m.member_name_key,
+                    "member_name": m.member_name,
+                    "title": m.title,
+                    "source": m.source,
+                    "matched_text": m.matched_text,
+                    "char_offset": m.char_offset,
+                    "extractor_version": m.extractor_version,
+                    "source_url": source_url,
+                    "fetched_at": fetched_at,
+                },
+            )
+    finally:
+        cur.close()
+    conn.commit()
+    return len(members)
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Read one meeting's minutes and/or transcript files and print, or with ``--write`` store, who was present.
+
+    It reads only the files it is given (finding and fetching minutes is a separate step under the AGENTS.md scraping
+    rules), so it never touches the network. Without ``--write`` nothing is written: the rows are printed as JSON lines.
+    """
+    parser = argparse.ArgumentParser(prog="python -m ingestion.meetings.attendance", description=main.__doc__)
+    parser.add_argument("--meeting-id", required=True, help="The meeting's id in our tables (bronze PK part).")
+    parser.add_argument("--minutes", type=Path, help="A plain-text minutes file.")
+    parser.add_argument("--transcript", type=Path, help="A plain-text transcript file.")
+    parser.add_argument("--source-url", help="Where the minutes or transcript came from (kept on every row).")
+    parser.add_argument("--write", action="store_true", help="Upsert into bronze.bronze_meeting_attendance.")
+    parser.add_argument("--database-url", help="Local warehouse DSN (default OPEN_NAVIGATOR_DATABASE_URL).")
+    args = parser.parse_args(argv)
+    if not args.minutes and not args.transcript:
+        parser.error("give --minutes, --transcript or both")
+
+    def _read(path: Path | None) -> str | None:
+        return path.read_text(encoding="utf-8", errors="replace") if path else None
+
+    members = members_for_meeting(_read(args.minutes), _read(args.transcript))
+    if not args.write:
+        for m in members:
+            print(json.dumps({"meeting_id": args.meeting_id, **asdict(m)}, ensure_ascii=False))
+        logger.info("{} member(s) found for {} (dry run; pass --write to store)", len(members), args.meeting_id)
+        return 0
+
+    import psycopg2
+
+    from ingestion.youtube.speaker_intros import database_url
+
+    with psycopg2.connect(database_url(args.database_url)) as conn:
+        n = write_attendance(
+            conn,
+            meeting_id=args.meeting_id,
+            members=members,
+            source_url=args.source_url,
+            fetched_at=datetime.now(timezone.utc),
+        )
+    logger.success("Wrote {} member(s) for {} to {}", n, args.meeting_id, TABLE)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
