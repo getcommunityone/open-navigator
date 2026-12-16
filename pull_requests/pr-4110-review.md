@@ -4,61 +4,67 @@ branch: feat/4086-offered-sign-in
 title: "feat(auth): sign-in screens offer only the providers set up on the site"
 author: jcbowyer
 reviewed_at: 2026-12-16
-reviewer: github-actions
-head_sha: 3edb9621a64278e6eecdb3d627d93cad877c3888
-verdict: approve
+reviewer: subagent (general-purpose, read-only) and coordinator (cloud worker 1)
+verdict: approve-with-nits
 ---
 
 # PR Review: feat(auth): sign-in screens offer only the providers set up on the site
 
 ## Summary
-
-Automated review (#648) for PR #4110 on `feat/4086-offered-sign-in`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Adds `GET /api/auth/providers` (the providers whose client id and secret are both set, names only), a shared hook that
+narrows the six sign-in screens to those providers, a test that `dev_site.py` and `dev_site.tf` name the same
+secrets, and each provider's return address in `azure-services.md`. The reviewer confirmed the hook is called before
+every early return, the route can't collide with `/login/{provider}` or `/callback/{provider}`, `/api/auth` isn't
+cached, no setting's value leaves the server, and the docs match the code. No Azure or Key Vault change is made.
+Verdict: approve-with-nits.
 
 ## Scope of Change
-
-- `api/routes/auth.py`
-- `packages/hosting/tests/test_dev_site_3843.py`
-- `tests/test_auth_providers_4086.py`
-- `web_app/src/components/AdminLayout.tsx`
-- `web_app/src/components/ClaimProfile.tsx`
-- `web_app/src/components/FollowTargetButton.tsx`
-- `web_app/src/components/PersonalizeFeedModal.tsx`
-- `web_app/src/components/SiteHeader.tsx`
-- `web_app/src/components/stance/IsThisYou.tsx`
-- `web_app/src/hooks/useOfferedProviders.test.ts`
-- `web_app/src/hooks/useOfferedProviders.ts`
-- `web_app/src/lib/api.types.ts`
-- `web_docs/docs/development/azure-services.md`
+- Files changed: 13 (+ this review); areas: api, web_app, packages (hosting tests), web_docs
+- Commits: the feat commit; the bot's auto-review (replaced by this file); this review
+- Range reviewed: `2e033cffa..HEAD`
 
 ## CI Status
-
-See the PR checks on `3edb9621a642`.
+| Check | Status |
+|---|---|
+| Frontend Build, Documentation Build, Backend Tests, API Types | running at review time; local pytest (auth, oauth, dev site) 52 passed, vitest hook test passed, `tsc --noEmit` clean, API types regenerated |
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
+- Secrets: clean. The route returns provider names only; a test checks no value appears. The docs name secrets, never values.
+- Fabricated data: none.
+- Personal data: none.
+- Destructive data or infrastructure changes: none. No Terraform resource changes; the tf file is only read by a test.
 
 ## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+- One request per page, shared by every screen; a failed or slow answer keeps today's behaviour.
+- The secrets-consistency test turns an easy-to-miss mismatch (script writes a secret the app never reads) into a CI failure.
 
 ## Findings
-
 ### 🔴 Blocking (Critical)
-
 None.
+### 🟡 Should fix (Important, non-blocking)
+None.
+### 🔵 Nits / suggestions (Minor)
+- `packages/hosting/tests/test_dev_site_3843.py`: the block ends at the first `}`, so an interpolation in the secrets map would cut it short. It is five plain pairs today.
+- `api/routes/auth.py`: `configured_providers` treats a whitespace-only setting as unset; `oauth_login` only checks empty. Harmless (it only hides more).
+- IsThisYou and AdminLayout fetch the list even when no sign-in buttons show; it is one shared request.
+- Buttons the site can't start disappear once the answer arrives (a small layout shift), by design.
 
-### 🟡 Should fix (Important)
+## Repo-Rule Compliance
+| Rule | Pass? | Notes |
+|---|---|---|
+| Issue first | Pass | `feat/4086-...`, `Refs #4086` (owner steps remain) |
+| Conventional Commits | Pass | co-author trailer present |
+| Cloud infrastructure: only the owner changes it | Pass | nothing applied or changed; secrets wiring left to the owner with the apps |
+| Privacy | Pass | no setting values or user data served or logged |
+| Telemetry | Pass | the route is traced by the FastAPI instrumentation; it does no I/O |
+| Docs | Pass | `azure-services.md`, "Sign-in methods (#4086)" |
+| Tests | Pass | pytest for the route and the secrets match; vitest for the hook |
+| dbt, Naming, Keys, Calendar years, Scope label, Match evidence | n/a | not touched |
 
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
+## Test Coverage
+Route: order, missing id or secret, names-only response, every listed provider has a login config. Hook: order kept,
+unknown shows all, one shared request, failed or odd answer shows all. Not covered: a component-level render with the
+answer applied (no DOM in vitest; the hook's pure filter is tested).
 
 ## Verdict
-
-**approve**
+approve-with-nits
