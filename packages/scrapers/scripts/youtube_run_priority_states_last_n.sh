@@ -53,9 +53,18 @@ export PYTHONPATH="${ROOT}${PYTHONPATH:+:${PYTHONPATH}}"
 # Keep the caller’s limit before loading repository defaults.
 requested_pipeline_n="${N-}"
 if [[ -f "$ROOT/.env" ]]; then
+  # #3966: a pasted value with no NAME= in front ran as a command, which ended the job and printed the value in the
+  # log. Skip such a line and name only its number. Every value in .env must fit on one line.
+  env_name='^[[:space:]]*(export[[:space:]]+)?[A-Za-z_][A-Za-z0-9_]*='
+  env_skip='^[[:space:]]*(#|$)'
+  awk -v name="$env_name" -v skip="$env_skip" \
+    '$0 !~ name && $0 !~ skip { print "WARNING: .env line " NR " has no NAME= in front of it; skipped." }' \
+    "$ROOT/.env" >&2
   set -a
-  # shellcheck disable=SC1091
-  source "$ROOT/.env"
+  # stderr is dropped because bash would print the contents of a line it can't run (NAME=two words).
+  # shellcheck disable=SC1090
+  source <(grep -E "$env_name" "$ROOT/.env") 2>/dev/null \
+    || echo "WARNING: .env has a line bash could not read; some settings may be missing." >&2
   set +a
 fi
 # Webshare on by default when PROXY_USER_NAME / PROXY_PASSWORD are set (see transcript_api_client).
