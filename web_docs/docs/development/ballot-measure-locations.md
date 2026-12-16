@@ -101,10 +101,30 @@ no row ("not found"). A county scope joins to its county by state and name ("Jef
 **Decision (cloud worker 3, 2026-12-16):** the model keeps only scopes that passed, so `url` is never null. It isn't
 in `public` yet: it is published when "On the ballot" reads it.
 
+## Watch for upcoming measures
+
+`python -m ingestion.ballot_locations.watch` rechecks every location that passed the bar (`--scope` for one,
+`--dry-run` to list them and fetch nothing). It fetches the chosen page again through the same polite fetcher and
+lists the measures the page names that are **upcoming**:
+
+- a measure label ("Amendment 3", "Question 1", "Prop 50", "Measure A"), not the plural word ("ballot measures");
+- whose nearest written year, within 160 characters, is this year or later; that year is its `election_year`;
+- that isn't one of the scope's known past measures (the labelled validation cases).
+
+A label with no year near it, or a past year nearest it, is not listed: nothing is guessed. Each measure keeps its
+`url` and `passage` as evidence. The run writes `data/cache/ballot_locations/upcoming/<scope>.json` (`scope`,
+`location`, `checked_at`, `measures`); a measure keeps its `first_seen` from the earlier run, and `new` marks one the
+earlier run didn't list. A page that can't be read (403, 429, a robots rule, any status but 200) leaves the earlier
+file as it was, and the run exits 1.
+
+**Decision (cloud worker 1, 2026-12-16):** the year nearest the label decides, not any year on the page, so a past
+measure listed beside next year's calendar ("Amendment 1 (2024)") is not read as upcoming. The watch reads only the
+chosen page, not its PDFs or links.
+
 ## Not built yet
 
 - The seed list: each state's Secretary of State (or elections) site and each county's `website_url` from
   `jurisdictions`, and a first run of the finder for the 27 states with 2024 answers (owner's machine).
 - Scanned PDFs (no text layer) read as empty; reading them would need OCR.
-- Scheduled checks of passing locations for new measures, feeding "On the ballot".
+- A schedule for `watch`, landing its files in bronze, and "On the ballot" reading them (with the source link).
 - Results, per state, once the harness runs.
