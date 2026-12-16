@@ -250,6 +250,28 @@ Privacy, in this order (helpers in `dbt_project/macros/meeting_reading_turn_filt
    fails, or when the turn has no text. Official and staff turns may also hold the roster and heard official names.
    `GET /api/meeting/{id}/turns` keeps its shape: `text` carries the mask, and the meeting page shows it as written.
 
+### Residents who give an address (#4085)
+
+Owner, 2026-12-16: a check after the read flags a speaker who gives an address, so residents are tracked better. "I live
+in District 2" doesn't count. `int_meeting_turn_gave_address` (one row per turn of such a speaker) does it in SQL, with no
+model call:
+
+- **Counts:** "I live at 9999 Fox Run Trail", "resident of 9999 ...", or a name followed by an address.
+- **Doesn't count:** a district, town or neighbourhood, a street with no number, a property on the agenda, or an address
+  given for a business (a firm, a suite, "on behalf of").
+- **Role:** a speaker the read called official, staff or unknown becomes `public`, unless they give a title or public job,
+  or have a surname on the government's current roster.
+- **How far it reaches:** that person's stretch at the microphone, never the whole voice label, because a resident often
+  shares the chair's label. It ends after 5 minutes or when the chair is heard again.
+- **Where it's used:** `meeting_reading_side.speaker_group` (so their side counts as a resident's),
+  `meeting_reading_turn.speaker_role` (so their words get the stricter name rules) and the heard-name list.
+  `meeting_reading_side.speaker_gave_address` is in gold only. It is a floor: false means no address was caught.
+- **Privacy:** only the fact is kept, never the address.
+
+On 2026-12-16 it marked 484 voice labels already called public, and moved 37 others to public (28 called official, 3
+staff, 6 unknown). All 37 were read by hand. It confirmed 136 of 751 resident sides and added 3. OpenPublica transcripts
+get a similar rule when they're read (`llm.openpublica.turns.apply_role_rules`).
+
 Counts on the local warehouse, 2026-12-11 (271 meetings read): 154,829 turns in bronze; 5,462 left out (flagged, student,
 or a flagged speaker's); 149,367 served rows, of which 112,468 serve text and 36,899 are held back. Held back is
 conservative by design. Until #3187 "[Music]", "Today is Tuesday, April 28th." and "The time is now 9:41 AM." were held
