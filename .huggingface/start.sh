@@ -57,6 +57,21 @@ else
 fi
 echo "🚫 nginx blocklist: $(wc -l < /etc/nginx/ip-blocklist.conf) entries"
 
+# A dev copy of the site stays out of search engines (#3843): robots.txt turns every crawler away, and every block that
+# sets headers also sends X-Robots-Tag (a block's own add_header replaces the server's). The live site sets nothing.
+if [ "${SITE_NOINDEX:-}" = "1" ]; then
+    printf 'User-agent: *\nDisallow: /\n' > "${SITE_STATIC_ROOT:-/app/static/frontend}/robots.txt"
+    NGINX_CONF="${NGINX_CONF:-/etc/nginx/nginx.conf}"
+    if ! grep -q X-Robots-Tag "$NGINX_CONF"; then
+        NOINDEX_CONF=$(awk '
+            /[{}]/ { done = 0 }
+            /^[[:space:]]*add_header / && !done { print "            add_header X-Robots-Tag \"noindex, nofollow\" always;"; done = 1 }
+            { print }' "$NGINX_CONF")
+        printf '%s\n' "$NOINDEX_CONF" > "$NGINX_CONF"
+    fi
+    echo "🙈 SITE_NOINDEX=1: search engines are told not to index this copy"
+fi
+
 # Test nginx configuration
 echo "🔧 Testing nginx configuration..."
 nginx -t

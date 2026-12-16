@@ -102,6 +102,16 @@ describe('News card', () => {
     expect(c.num).toBe('0')
     expect(c.line).toBe('No news stories on data centers for Alabama yet.')
   })
+  it('says a topic news is not tagged for is not tracked yet, with no 0 (#2674)', () => {
+    const c = strip({ ...AL, seed: { news: { total: 0, items: [], checked_through: null, topic_tracked: false } } }).News
+    expect(c.num).toBe('\u2014')
+    expect(c.line).toBe('Not tracked for this topic yet.')
+  })
+  it('keeps the 0 when the topic is tracked but this place has no story (#2674)', () => {
+    const c = strip({ ...AL, seed: { news: { total: 0, items: [], checked_through: null, topic_tracked: true } } }).News
+    expect(c.num).toBe('0')
+    expect(c.line).toBe('No news stories on data centers for Alabama yet.')
+  })
   it('says it could not load', () => {
     expect(strip({ ...AL, seed: { news: FAIL } }).News.line).toBe(LOAD_ERR)
   })

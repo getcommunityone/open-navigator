@@ -309,6 +309,25 @@ def test_counties_of_a_state_with_the_default_question(get) -> None:
     assert areas_call == (7, "AL", "data-centers.p2-siting")
 
 
+def test_counts_from_open_publica_are_marked_for_the_area_and_the_total(get) -> None:
+    """#3933: the page credits Open Publica wherever its summaries are part of the counts, and only there."""
+    conn = _Conn(
+        areas=[
+            _area("01073", meetings_read=4, public_for=1, includes_openpublica=True),
+            _area("01001", meetings_read=2, includes_openpublica=False),
+        ],
+    )
+    d = get(conn, state="al").json()
+    assert [a["includes_openpublica"] for a in d["areas"]] == [True, False]
+    assert d["totals"]["includes_openpublica"] is True
+    assert d["unplaced"]["includes_openpublica"] is False
+
+
+def test_the_open_publica_mark_survives_a_serving_copy_without_the_column() -> None:
+    """A column named outright would make the whole route answer "unavailable" on an older copy."""
+    assert "to_jsonb(topic_place_reading) ->> 'speakers_source'" in tqr._AREAS_SQL
+
+
 def test_states_on_the_national_map_under_all(get) -> None:
     conn = _Conn(
         areas=[_area("AL", meetings_read=38, votes_passed=2, votes_failed=1)], found=120

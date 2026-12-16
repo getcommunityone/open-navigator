@@ -2,6 +2,7 @@
 // topics, and the order and labels the dumbbell draws. Pure, so every rule is unit-tested (topicsYoy.test.ts). Nothing
 // here invents a value: a topic the API marks as not comparable goes to "Too few meetings to compare" and is never given a change.
 import type { YoyResponse, YoyTopic } from '../api/topicsYoy'
+import { storyHref } from './storyPath'
 
 export type YoyMetric = 'share' | 'count'
 export type YoyTopicFilter = 'all' | 'candidates' | 'stories'
@@ -120,7 +121,7 @@ export function topicDestination(
   stateCode?: string | null,
   city?: string | null,
 ): string {
-  if (topic.has_story) return `/stories/${encodeURIComponent(topic.slug)}${scopeQuery(stateCode, city)}`
+  if (topic.has_story) return storyHref(topic.slug, null, scopeQuery(stateCode, city))
   const q = new URLSearchParams({ topic_id: String(topic.topic_id) })
   if (stateCode) {
     q.set('state', stateCode)

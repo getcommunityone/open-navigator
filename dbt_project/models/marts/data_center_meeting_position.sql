@@ -7,15 +7,15 @@
     A meeting has a row when any of these holds:
       * its recording has a passage in data_center_meeting_mention (the meeting's own words
         say a data center word);
-      * it has a decision whose headline or decision_statement says a data center word
-        (data_center_regex);
+      * it has a data center action under the same rule as the Decisions list (#945);
       * it has a public comment that int_data_center__public_comment counts.
     Only analysed meetings can have a row, so this is a subset of the recordings in
     data_center_meeting_mention. The meeting id is event_meeting's stable id.
 
     SPEAKERS: public speakers on a data center item only (the rule and its known misses are
-    in int_data_center__public_comment), each speaker once per meeting, by stance_bucket.
-    A speaker whose stance is unknown (null) is in none of the four counts. 0 means the
+    in int_data_center__public_comment), each speaker once per meeting, by the side on
+    data centers (data_center_side_on_centers, #3748), not the side on the agenda item.
+    A speaker whose side is unknown (null) is in none of the four counts. 0 means the
     meeting was analysed and no such speaker was found.
 
     VOTES: event_decision.vote_tally is JSONB {"yes": n, "no": n}; either value may be a
@@ -57,6 +57,9 @@ meetings as (
     where _rn = 1
       -- #3009: a recap, highlight reel, news conference or ceremony is not a meeting of a public body.
       and video_id not in (select video_id from {{ ref('int_not_a_meeting_recording') }})
+      -- #1992: event_meeting is append-only, so a superseded analysis of a recording can still sit
+      -- there. The grain is the preferred analysis of one recording, the same rule as dc_decisions.
+      and event_meeting_id in (select event_meeting_id from preferred)
 ),
 
 mention_videos as (
@@ -75,12 +78,12 @@ dc_decisions as (
              then (d.vote_tally ->> 'no')::numeric::integer end  as votes_no
     from (
         select distinct on (event_decision_id)
-            event_decision_id, analysis_id, headline, decision_statement, vote_tally
+            event_decision_id, analysis_id, headline, outcome, vote_tally
         from {{ ref('event_decision') }}
         order by event_decision_id, extracted_at desc
     ) as d
     inner join preferred as pa on pa.event_meeting_id = d.analysis_id
-    where coalesce(d.headline, '') || ' ' || coalesce(d.decision_statement, '') ~* '{{ dc_regex }}'
+    where {{ is_data_center_decision('d.headline', 'd.outcome') }}
 ),
 
 votes as (
@@ -96,12 +99,17 @@ votes as (
 speakers as (
     select
         event_meeting_id,
-        count(*) filter (where stance_bucket = 'for')::integer      as speakers_for,
-        count(*) filter (where stance_bucket = 'against')::integer  as speakers_against,
-        count(*) filter (where stance_bucket = 'question')::integer as speakers_question,
-        count(*) filter (where stance_bucket = 'neutral')::integer  as speakers_neutral
-    from {{ ref('int_data_center__public_comment') }}
-    where is_counted
+        count(*) filter (where side_on_data_centers = 'for')::integer      as speakers_for,
+        count(*) filter (where side_on_data_centers = 'against')::integer  as speakers_against,
+        count(*) filter (where side_on_data_centers = 'question')::integer as speakers_question,
+        count(*) filter (where side_on_data_centers = 'neutral')::integer  as speakers_neutral
+    from (
+        select
+            event_meeting_id,
+            {{ data_center_side_on_centers('stance_bucket', 'decision_headline', 'stance_evidence') }} as side_on_data_centers
+        from {{ ref('int_data_center__public_comment') }}
+        where is_counted
+    ) as sided
     group by event_meeting_id
 ),
 

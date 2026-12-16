@@ -166,10 +166,7 @@ def fetch_youtube_channel_videos_page(
     if not channel_url:
         return "", ""
     sess = session or requests.Session()
-    sess.headers.setdefault(
-        "User-Agent",
-        SHARED_USER_AGENT,
-    )
+    _identify(sess)
     sess.headers.setdefault("Accept-Language", "en-US,en;q=0.9")
     cookie_header = _cookie_header(cookies_file)
     if cookie_header:
@@ -185,29 +182,43 @@ def fetch_youtube_channel_videos_page(
     return "", ""
 
 
+class FeedRefused(RuntimeError):
+    """YouTube answered 403 or 429: stop asking, don't go on to the next channel (AGENTS.md, Scraping)."""
+
+
+def _identify(sess: requests.Session) -> None:
+    """Name open-navigator unless the caller already set its own agent.
+
+    A new ``requests.Session`` already carries ``python-requests/x``, so ``setdefault`` never applied.
+    """
+    if str(sess.headers.get("User-Agent") or "python-requests").startswith("python-requests"):
+        sess.headers["User-Agent"] = SHARED_USER_AGENT
+
+
 def fetch_latest_upload_date_from_rss(
     channel_id: str,
     *,
     session: requests.Session | None = None,
     timeout_s: float = 15,
+    raise_on_refusal: bool = False,
 ) -> Optional[str]:
     """
     Return ``YYYY-MM-DD`` for the newest video via the public channel RSS feed.
 
-    No YouTube Data API quota; uses ``/feeds/videos.xml?channel_id=UC…``.
+    No YouTube Data API quota; uses ``/feeds/videos.xml?channel_id=UC…``. A caller that loops over channels passes
+    ``raise_on_refusal`` so a 403 or 429 raises ``FeedRefused`` and ends the loop.
     """
     cid = (channel_id or "").strip()
     if not cid.startswith("UC"):
         return None
     sess = session or requests.Session()
-    sess.headers.setdefault(
-        "User-Agent",
-        SHARED_USER_AGENT,
-    )
+    _identify(sess)
     url = f"https://www.youtube.com/feeds/videos.xml?channel_id={cid}"
     require_vpn_for_url(url)  # YouTube only through the VPN (#488)
     try:
         resp = sess.get(url, timeout=timeout_s, allow_redirects=True)
+        if raise_on_refusal and resp.status_code in (403, 429):
+            raise FeedRefused(f"YouTube answered {resp.status_code}")
         if resp.status_code != 200 or not resp.text:
             return None
     except requests.RequestException:
@@ -252,10 +263,7 @@ def fetch_youtube_channel_page(
     if not channel_url:
         return "", ""
     sess = session or requests.Session()
-    sess.headers.setdefault(
-        "User-Agent",
-        SHARED_USER_AGENT,
-    )
+    _identify(sess)
     sess.headers.setdefault("Accept-Language", "en-US,en;q=0.9")
     cookie_header = _cookie_header(cookies_file)
     if cookie_header:

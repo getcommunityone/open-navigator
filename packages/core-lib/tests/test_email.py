@@ -249,6 +249,68 @@ def test_smtp_transport_uses_starttls_and_login(monkeypatch):
     ]
 
 
+def test_resend_needs_settings_only(monkeypatch):
+    """The 2027 move off Azure email (#3766): Resend's SMTP is reached by changing settings, not code.
+
+    Values from text-and-email-providers-decision.md ("Email: the move to Resend").
+    """
+    calls: list[str] = []
+
+    class FakeSMTP:
+        def __init__(self, host, port, timeout):
+            calls.append(f"connect {host}:{port}")
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            calls.append("quit")
+
+        def ehlo(self):
+            calls.append("ehlo")
+
+        def starttls(self, context):
+            calls.append("starttls")
+
+        def login(self, user, password):
+            calls.append(f"login {user}")
+
+        def send_message(self, mime, from_addr, to_addrs):
+            calls.append(f"send from {from_addr.rsplit('@', 1)[-1]}")
+
+    monkeypatch.setattr(smtplib, "SMTP", FakeSMTP)
+    settings = EmailSettings.from_env(
+        {
+            "EMAIL_TRANSPORT": "smtp",
+            "SMTP_HOST": "smtp.resend.com",
+            "SMTP_PORT": "587",
+            "SMTP_USER": "resend",
+            "SMTP_PASSWORD": "not-a-real-key",
+            "EMAIL_FROM": "CommunityOne Navigator <support@updates.communityone.com>",
+            "EMAIL_REPLY_TO": "support@communityone.com",
+            "EMAIL_POSTAL_ADDRESS": SETTINGS.postal_address,
+            "EMAIL_TOKEN_SECRET": SECRET,
+            "PUBLIC_SITE_URL": "https://www.communityone.com",
+        }
+    )
+    transport = get_transport(settings)
+    assert isinstance(transport, SmtpTransport)
+    result = send(_message(), settings=settings, transport=transport)
+    assert result.ok and result.transport == "smtp"
+    assert calls == [
+        "connect smtp.resend.com:587",
+        "ehlo",
+        "starttls",
+        "ehlo",
+        "login resend",
+        "send from updates.communityone.com",
+        "quit",
+    ]
+    mime = build_mime(_message(), settings)
+    assert mime["Reply-To"] == "support@communityone.com"
+    assert mime["List-Unsubscribe-Post"] == "List-Unsubscribe=One-Click"
+
+
 def test_list_unsubscribe_goes_out_as_a_plain_uri_on_the_wire():
     """Mail apps read the raw header: an RFC 2047 encoded word (=?utf-8?q?...) is not a URI (review of #3629)."""
     message = _message()

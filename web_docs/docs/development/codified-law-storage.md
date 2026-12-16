@@ -99,6 +99,13 @@ map legend and colours come from the same rows (ChartFrame rule). Short-term ren
 `allowed_with_permit`, `allowed_in_some_zones`, `owner_occupied_only`, `capped`, `allowed_no_rule` and
 `no_rule_found`. A new topic adds seed rows, not a table.
 
+**Built (2026-12-15):** `dbt_project/seeds/law_rule_type.csv`, with tests in `_schema_law_rule_type.yml`. The primary
+key is (`topic_slug`, `rule_type`), `sort_order` is unique within a topic, and `topic_slug` is an FK to
+`curated_topics.query_id`. The short-term rental rows run from most to least restrictive: banned, owner-occupied
+only, capped, some zones, permit, no special rule, then `no_rule_found`. `palette_key` is a colour role, one of
+`strict`, `limited`, `partial`, `permit`, `open` or `unknown`. Two rules may share a role (owner-occupied only and
+capped are both `limited`), and the frontend maps each role to a palette constant.
+
 ## What we fetch, for now
 
 Only the chapters a feature needs (today: short-term rentals, #3102), from the government's own site first and a code

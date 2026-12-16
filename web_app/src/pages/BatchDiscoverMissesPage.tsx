@@ -1,7 +1,12 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { fetchDiscoverMisses, type DiscoverMissRow } from '../api/batchJobs'
+import {
+  DISCOVER_MISS_ENTITIES,
+  fetchDiscoverMisses,
+  normalizeDiscoverMissEntity,
+  type DiscoverMissRow,
+} from '../api/batchJobs'
 import { formatAgoCompact } from '../utils/dateTime'
 
 // #1592: the page behind the red failed count on the Discover row of Batch Job Status: every jurisdiction
@@ -16,7 +21,23 @@ const COHORT_LABEL: Record<string, string> = {
 
 const ENTITY_LABEL: Record<string, string> = {
   counties: 'County',
-  municipalities: 'Municipality',
+  cities: 'City',
+  townships: 'Town or township',
+  school_districts: 'School district',
+}
+
+const ENTITY_CHIP: Record<string, string> = {
+  counties: 'Counties',
+  cities: 'Cities',
+  townships: 'Towns and townships',
+  school_districts: 'School districts',
+}
+
+const ENTITY_SEARCH_KIND: Record<string, string> = {
+  counties: 'County',
+  cities: 'City',
+  townships: 'Township',
+  school_districts: 'School District',
 }
 
 const STATUS_STYLE: Record<string, string> = {
@@ -44,8 +65,8 @@ const COLUMNS: { key: SortKey | null; label: string; title?: string }[] = [
 ]
 
 function youtubeSearchUrl(r: DiscoverMissRow): string {
-  const kind = r.entity === 'counties' ? 'County' : 'City'
-  const name = /county|city|town|village|borough/i.test(r.name) ? r.name : `${r.name} ${kind}`
+  const kind = ENTITY_SEARCH_KIND[r.entity] ?? 'City'
+  const name = /county|city|town|village|borough|school|district/i.test(r.name) ? r.name : `${r.name} ${kind}`
   return `https://www.youtube.com/results?search_type=channel&search_query=${encodeURIComponent(
     `${name} ${r.state_code} government meetings`,
   )}`
@@ -56,7 +77,7 @@ export default function BatchDiscoverMissesPage() {
   const cohortParam = params.get('cohort') || 'all'
   const cohort = cohortParam in COHORT_LABEL ? cohortParam : 'all'
   const state = (params.get('state') || '').toUpperCase()
-  const entity = params.get('entity') || ''
+  const entity = normalizeDiscoverMissEntity(params.get('entity'))
   const status = params.get('status') || ''
   const q = params.get('q') || ''
   const sortParam = params.get('sort') || ''
@@ -158,14 +179,14 @@ export default function BatchDiscoverMissesPage() {
             <button type="button" className={chip(!entity)} onClick={() => setParam('entity', '')}>
               All
             </button>
-            {(['counties', 'municipalities'] as const).map((e) => (
+            {DISCOVER_MISS_ENTITIES.map((e) => (
               <button
                 key={e}
                 type="button"
                 className={chip(entity === e)}
                 onClick={() => setParam('entity', entity === e ? '' : e)}
               >
-                {e === 'counties' ? 'Counties' : 'Municipalities'} · {(data.entity_counts[e] ?? 0).toLocaleString()}
+                {ENTITY_CHIP[e]} · {(data.entity_counts[e] ?? 0).toLocaleString()}
               </button>
             ))}
             <form

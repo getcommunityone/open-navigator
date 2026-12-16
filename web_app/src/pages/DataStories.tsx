@@ -227,7 +227,7 @@ function DataCenterRecord({ scope, label }: { scope: StoryScope; label: string }
         </div>
       ) : stats.length > 0 ? (
         <>
-          <StatRow stats={stats} label={countsLabel} />
+          <StatRow stats={stats} label={countsLabel} scope={scope} />
           {scope.stateName ? <p className="stance-note">{statsScopeNote(stats, scope)}</p> : null}
         </>
       ) : (

@@ -112,6 +112,17 @@ school district that crosses a county line shows in one county's roll-up only, b
 district boundaries. Closing that needs the NCES school district to county relationship file
 ([#3513](https://github.com/getcommunityone/open-navigator/issues/3513)).
 
+**The NCES loader (#3513, first slice, 2026-12-16).** `python -m ingestion.nces.school_district_county --file <path>`
+(`packages/ingestion/src/ingestion/nces/school_district_county.py`) loads the NCES EDGE school district to county
+relationship file, already downloaded under `data/cache/nces/relationship/`, into
+`bronze.bronze_nces_school_district_county`: one row per (`district_geoid`, `county_geoid`), PK both, with
+`land_area_m2`, `district_land_area_m2` (the sum of the district's parts), `vintage_year` (raw text) and `source_url`.
+It reads `.xlsx`, `.csv` and pipe- or tab-delimited text, matches headers by name, and stops with an error naming the
+columns found when the district id or county column is missing. `--dry-run` reports how many districts cross a county
+line without writing. Still to do: download the file and run the loader (local machine), the staging model, the
+`nces_relationship_file` source in `place_county` (keeping `district_point` only for districts the file lacks), the
+dbt test that every school district with recorded meetings has a county, and the new coverage in the table above.
+
 
 **`place_county`**: one row per (jurisdiction_id, county_jurisdiction_id). PK on both columns; both are FKs to
 `jurisdictions`. Columns: `relationship_source` (`cousub_code` or `census_relationship_file`) and
@@ -290,6 +301,30 @@ editions wins, then a city, a town, a county, a school district, the most populo
 
 The edition models are `full_refresh=false`, so the cleanup reaches stored editions only after the two tables are
 dropped by hand and rebuilt (the local database; production has none yet).
+
+## Serving on Neon (#3515)
+
+`publish_public_serving` serves both tables. In the default `view` mode that costs nothing: the views read gold. In
+`materialize` mode (the self-contained public layer sized for Neon, whose budget is under 500 MB for everything) the
+tables are copied, and the whole archive would not fit. Measured on the local build (2026-12-13):
+
+| Relation | Every week back to 2006 | Last 52 weeks |
+|---|---:|---:|
+| `weekly_edition` | 1,263,790 editions (about 141 MB) | not measured yet |
+| `weekly_edition_item` | 3,270,324 lines (about 1.4 GB) | 682,070 lines |
+
+So materialize mode keeps a window: only editions whose `week_start` is within the last 52 weeks, and only their
+lines (decision, cloud worker 1, 2026-12-15: a bounded window rather than slimming topic passages, because it keeps
+every served edition whole). The var `weekly_edition_serving_weeks` (default 52) changes it. Both tables use the same
+cut-off, so every served line keeps its edition, and the previous and next links, which the API computes from the
+served table, stay inside the window. The full archive stays in gold.
+
+The API needs no change for this: `GET /api/editions` lists only what `public.weekly_edition` holds, and an edition
+outside the window answers 404 "No edition for this place and week", as an unknown week always has; never a 500. The
+standalone tables get their own primary-key indexes and a `(jurisdiction_id, week_start, section, rank_in_section)`
+index for the edition page.
+
+Still to measure on a materialize-mode publish: the window's size in MB for both tables, recorded here and on #3515.
 
 ## Tests
 

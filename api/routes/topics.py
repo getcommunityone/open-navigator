@@ -512,11 +512,16 @@ _LEAN_V1_CTE = """    lean AS (
 
 def _lean_v4_cte(side: TopicSide, proposition: str) -> str:
     """The meeting's stance for ``side`` from the v4 readings (#2016, api/topic_readings.py) in place of the
-    topic_meeting_lean CTE. No five-position reading and no vote there, so those stay NULL."""
-    return f"""    {readings.v4_stance_ctes(side, readings.proposition_literal(proposition))},
+    topic_meeting_lean CTE. No five-position reading and no vote there, so those stay NULL.
+
+    #2625: push ``r.video_id IN (SELECT video_id FROM scoped)`` into ``v4_axis`` so single-place
+    lookups use the ``proposition_meeting_reading(video_id)`` index instead of aggregating every
+    meeting nationwide before filtering.
+    """
+    return f"""    {readings.v4_stance_ctes(side, readings.proposition_literal(proposition), extra_where="AND r.video_id IN (SELECT video_id FROM scoped)")},
     lean AS (
         SELECT s.video_id, s.stance AS public_stance, NULL::text AS public_position, NULL::text AS vote
-        FROM v4_stance s WHERE s.video_id IN (SELECT video_id FROM scoped)
+        FROM v4_stance s
     ),
 """
 

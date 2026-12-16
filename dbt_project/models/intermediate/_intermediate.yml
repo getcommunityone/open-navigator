@@ -152,7 +152,7 @@ models:
           - not_null
           - accepted_values:
               arguments:
-                values: ['gsa', 'uscm', 'league', 'nces_directory', 'naco', 'wikidata', 'override', 'state_directory', 'wikipedia', 'owner_lookup']
+                values: ['gsa', 'uscm', 'league', 'nces_directory', 'naco', 'wikidata', 'override', 'state_directory', 'wikipedia', 'owner_lookup', 'census_cog']
       - name: domain_name
         description: "Lowercase hostname when derivable from URL; for GSA rows the .gov domain"
       - name: website_url
@@ -749,3 +749,15 @@ models:
         description: "Count of CivicSearch transcript snippets on this meeting."
       - name: num_topics
         description: "Count of distinct CivicSearch topic ids on this meeting."
+
+  - name: int_jurisdiction_website_check_latest
+    description: >
+      One row per jurisdiction with at least one real website check (#2537): website_checked_at, website_status (the
+      latest check's HTTP status), checked_url, and latest_working_url / latest_working_at from its most recent working
+      check (null when none worked). Built from stg_jurisdiction_url_check.
+    columns:
+      - name: jurisdiction_id
+        description: "PK (tested unique and not null)."
+        tests: [not_null, unique]
+      - name: website_checked_at
+        tests: [not_null]

@@ -16,9 +16,11 @@ from api.routes import news as news_routes
 
 
 class _Conn:
-    def __init__(self, rows=None, error: Exception | None = None):
+    def __init__(self, rows=None, error: Exception | None = None, tracked: bool | None = None):
         self.rows = rows or []
         self.error = error
+        #: What the topic-coverage probe answers; by default, tracked when there are rows.
+        self.tracked = bool(self.rows) if tracked is None else tracked
         self.calls: list[tuple[str, tuple[Any, ...]]] = []
 
     async def fetch(self, sql: str, *params: Any):
@@ -30,6 +32,9 @@ class _Conn:
         return self.rows
 
     async def fetchval(self, sql: str, *params: Any):
+        if sql is news_routes.TOPIC_TRACKED_SQL:
+            self.calls.append((sql, params))
+            return self.tracked
         return datetime(2026, 12, 3, tzinfo=UTC) if self.rows else None
 
 
@@ -158,12 +163,27 @@ def test_feed_story_defaults_to_an_article_link(monkeypatch):
 
 def test_empty_result(monkeypatch):
     body = _get(monkeypatch, _Conn([]), {"topic": "data-centers"}).json()
-    assert body == {"items": [], "total": 0, "checked_through": None}
+    assert body == {"items": [], "total": 0, "checked_through": None, "topic_tracked": False}
+
+
+def test_topic_with_news_elsewhere_is_tracked_even_when_this_place_has_none(monkeypatch):
+    """#2674: 0 stories in Alabama, but the topic has stories elsewhere, so 0 means none here, not untracked."""
+    conn = _Conn([], tracked=True)
+    body = _get(monkeypatch, conn, {"topic": "Jobs-and-Workforce", "state": "AL"}).json()
+    assert body["total"] == 0 and body["topic_tracked"] is True
+    assert (news_routes.TOPIC_TRACKED_SQL, ("jobs-and-workforce",)) in conn.calls
+
+
+def test_no_topic_asked_has_no_coverage_flag(monkeypatch):
+    conn = _Conn([_row()])
+    body = _get(monkeypatch, conn, {}).json()
+    assert body["topic_tracked"] is None
+    assert all(sql is not news_routes.TOPIC_TRACKED_SQL for sql, _ in conn.calls)
 
 
 def test_missing_relation_is_an_empty_result(monkeypatch):
     body = _get(monkeypatch, _Conn(error=asyncpg.exceptions.UndefinedTableError("news_story"))).json()
-    assert body["items"] == [] and body["total"] == 0
+    assert body["items"] == [] and body["total"] == 0 and body["topic_tracked"] is None
 
 
 def test_limit_above_fifty_is_rejected(monkeypatch):

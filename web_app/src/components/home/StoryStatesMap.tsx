@@ -43,14 +43,14 @@ import { fetchShelterPoints } from '../../api/shelters'
 import { fetchJobResourcePoints } from '../../api/jobResources'
 import { CLUSTER_KEY, JOB_CLUSTER_KEY, JOB_STATE_BUBBLE_KEY, SHELTER_CLUSTER_KEY, SHELTER_STATE_BUBBLE_KEY, STATE_BUBBLE_KEY, drawableSites, featCentre, siteCredit, siteKey, stateSiteBubbles, toJobSite, toShelterSite } from '../stance/siteMarkers'
 import SiteCreditLine from '../stance/SiteCreditLine'
-import { SHELTER_PRIVACY_NOTE, layerNote, ownLayer, parseLayer, resolveLayer, type LayerChoice, type PickableLayer } from '../stance/mapLayer'
+import { SHELTER_PRIVACY_NOTE, layerNote, locationTopicSlug, ownLayer, parseLayer, resolveLayer, type LayerChoice, type PickableLayer } from '../stance/mapLayer'
 import CameraLayerFrame from '../stance/CameraLayerFrame'
 import type { TopicSurveyMap } from '../../api/topics'
 import HealthLayerFrame from '../stance/HealthLayerFrame'
 import SurveyMap from '../stance/SurveyMap'
 import LayerSwitch from '../stance/LayerSwitch'
 import SiteMarks, { StateSiteBubbles } from '../stance/SiteMarks'
-import SiteCard, { useSiteCard } from '../stance/SiteCard'
+import SiteCard, { useSiteCard, useTopicPlaceSites } from '../stance/SiteCard'
 import { isTouchOnly, prefersStillMedia } from '../../utils/touchOnly'
 import { useFingerPress } from '../../hooks/useFingerPress'
 import { isCurrentPage } from '../../utils/currentPage'
@@ -483,6 +483,8 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   const mapBoxRef = useRef<HTMLDivElement>(null)
   const [sound, toggleSound] = useCardSound()
   const siteCard = useSiteCard()
+  // #3979: above the loading returns. The national map stays mounted across topics, so a place card from the previous topic is left out.
+  const placeSites = useTopicPlaceSites(locationTopicSlug({ shelterLayer, jobLayer, siteLayer }), siteCard)
   // Leaving the map hides the card after a moment, so the mouse can cross to the card (in the home page's text column,
   // #1277) and click its link; entering the map or the card again keeps it.
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -962,9 +964,9 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
       {card}
     </div>
   )
-  const siteCardNode = siteCard.sites && (
+  const siteCardNode = placeSites && (
     <div className="map-hover-wrap" onMouseEnter={keepCard} onMouseLeave={hideSoon}>
-      <SiteCard sites={siteCard.sites} onClose={siteCard.close} />
+      <SiteCard sites={placeSites} onClose={siteCard.close} />
     </div>
   )
   const cardShown = siteCardNode || quoteCardShown

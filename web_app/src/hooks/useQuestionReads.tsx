@@ -7,7 +7,7 @@ import QuestionMenu from '../components/stance/QuestionMenu'
 import ReadsLayerMenu from '../components/stance/ReadsLayerMenu'
 import ReadsSummary from '../components/home/ReadsSummary'
 import ReadsMenus from '../components/home/ReadsMenus'
-import { sidedQuestions, activeSpoke, spokeWithin, writeSpoke, nationalSidesKpi, withQuestion, parseSpoke, readsBasis, readsHeadline, readsNationalPlace, sideWordsOf, readsStance, spokeQuotes, spokeStateQuotes, withSpokeControl, type SidesKpi, type SpokeSide } from '../components/home/questionReads'
+import { sidedQuestions, activeSpoke, spokeWithin, writeSpoke, nationalSidesKpi, withQuestion, parseSpoke, readsBasis, readsHeadline, readsNationalPlace, sideWordsOf, readsStance, drilledStateStance, withDrilledState, spokeQuotes, spokeStateQuotes, withSpokeControl, type SidesKpi, type SpokeSide } from '../components/home/questionReads'
 import { layerOptions, layerPaint, layerStance, parseReadsLayer, spokePaint, resolveReadsLayer, writeReadsLayer, type LayerPaint, type ReadsLayer } from '../components/home/compareLayers'
 import type { SideWords } from '../components/home/readingKey'
 import { BOX_COLORS } from '../components/home/storyColors'
@@ -38,6 +38,13 @@ export interface HomeReads {
   /** The national map's states, coloured from the reads; undefined while loading. */
   stance: StateStance[] | undefined
   loading: boolean
+  /**
+   * #3408: the drilled map's states: the drilled state's row from its own read (never the national read's), the other
+   * states from the national read once it is in. Equal to `stance` nationally.
+   */
+  shapeStance: StateStance[] | undefined
+  /** #3408: the drilled map waits for the state's own read only, never the national read. Equal to `loading` nationally. */
+  shapeLoading: boolean
   /** The shared reading props: the question shown (its words name the key's swatches) and that nothing is "not checked". */
   positionReading: { notChecked: false; divergence: null; neutral: 'exclude'; question: string | null; proposition: string | null; colourWords: null; sideWords: SideWords | null }
   /** The national map's controls: the Question menu and the plain-words headline with its ⓘ. */
@@ -197,6 +204,15 @@ export function useQuestionReads({ topic, subject, mapState, sp, setSp }: { topi
     </>
   )
   const stance = useMemo(() => (paint ? layerStance(nationalData, paint) : readsStance(nationalData, subject)), [nationalData, subject, paint])
+  // #3408: on a drilled state the Comments layer's state colour comes from the state's own read, so the drilled map never
+  // waits on (or flashes from) the national read. Votes and divergence keep their national paint for the state's row.
+  // The test is what the reader asked for (the layer and the spoke filter), never `paint`: paint is null until the national
+  // read is in, so testing it would draw a Comments colour first under Official votes and then switch (a flash).
+  const ownStateOnly = Boolean(mapState) && layer === 'public' && !askedSpoke
+  const shapeStance = useMemo(
+    () => (ownStateOnly ? withDrilledState(stance, drilledStateStance(stateData, mapState), mapState) : stance),
+    [ownStateOnly, mapState, stance, stateData],
+  )
   // #3179: the same question and colours as the map (a restrict question draws "for" red).
   const sides = useCallback(
     (code: string | null, name: string | null) => {
@@ -218,11 +234,14 @@ export function useQuestionReads({ topic, subject, mapState, sp, setSp }: { topi
     [nationalData, restrict, paint, nationalPlace, layer, comparable, spoke, onSpoke, sideWords, label],
   )
   const spokeCards = useSpokeQuotes(nationalData, spoke)
+  const loading = scoped.isLoading || surveyPending || (Boolean(question) && national.isLoading && !nationalData)
   // #3524: on Public comments the hover quotes lead with residents' sides from the reads.
   const sidesData = layer === 'public' && comparable ? (nationalData ?? null) : null
   return {
     stance,
-    loading: scoped.isLoading || surveyPending || (Boolean(question) && national.isLoading && !nationalData),
+    loading,
+    shapeStance,
+    shapeLoading: ownStateOnly ? scoped.isLoading || surveyPending : loading,
     positionReading: { notChecked: false, divergence: null, neutral: 'exclude', question: label, proposition: comparable ? question : null, colourWords: null, sideWords },
     control,
     shape: { data: stateData, subject, sideWords, menu, layer, spoke: askedSpoke, onSpoke },

@@ -169,12 +169,14 @@ def test_sitemap_app_lists_public_routes_and_live_stories(stories):
         f"{BASE}/browse-topics/all",
         f"{BASE}/browse-causes",
         f"{BASE}/data-explorer/map/us/2024/median_household_income",
-        f"{BASE}/stories/guns?state=AL",
-        f"{BASE}/stories/data-centers?state=VA",
+        f"{BASE}/stories/guns/alabama",
+        f"{BASE}/stories/data-centers/virginia",
     ):
         assert expected in locs, expected
     # A state below the meeting threshold stays out (thin page).
-    assert f"{BASE}/stories/guns?state=WY" not in locs
+    assert f"{BASE}/stories/guns/wyoming" not in locs
+    # #2216: the sitemap lists the path URLs, never the ?state= form.
+    assert not any("?state=" in loc for loc in locs)
     for loc in locs:
         path = urlparse(loc).path
         assert not path.startswith("/api"), loc
@@ -188,7 +190,7 @@ def test_sitemap_lastmod_is_the_newest_meeting(stories):
         for u in root.findall(f"{SM}url")
     }
     assert by_loc[f"{BASE}/stories/guns"] == "2026-11-19"
-    assert by_loc[f"{BASE}/stories/guns?state=AL"] == "2026-11-19"
+    assert by_loc[f"{BASE}/stories/guns/alabama"] == "2026-11-19"
     assert by_loc[f"{BASE}/stories/data-centers"] == "2026-11-23"
     for v in by_loc.values():
         assert v is None or re.fullmatch(r"\d{4}-\d{2}-\d{2}", v)
@@ -293,7 +295,8 @@ def test_state_story_page_names_the_state_and_keeps_only_state_in_canonical(
         ).text
     )
     assert h.title == "Gun control in Alabama — Data story | CommunityOne"
-    assert h.canonical == f"{BASE}/stories/guns?state=AL"
+    # #2216: ?state=AL keeps working, and its canonical is the path URL.
+    assert h.canonical == f"{BASE}/stories/guns/alabama"
     assert h.meta["description"].startswith("Alabama: ")
 
 
@@ -441,7 +444,7 @@ def test_story_page_has_breadcrumb_jsonld(stories, built_index):
         "Gun control",
         "Alabama",
     ]
-    assert crumbs[0]["itemListElement"][-1]["item"] == f"{BASE}/stories/guns?state=AL"
+    assert crumbs[0]["itemListElement"][-1]["item"] == f"{BASE}/stories/guns/alabama"
     # Every other JSON-LD block on the page still parses.
     for b in h.jsonld:
         _check_node(json.loads(b))
@@ -469,6 +472,39 @@ def test_state_without_meetings_is_noindex_with_the_story_as_canonical(
     )
     assert zz.title == "Gun control — Data story | CommunityOne"
     assert zz.canonical == f"{BASE}/stories/guns"
+
+
+def test_state_path_url_matches_the_query_form(stories, built_index):
+    # #2216: /stories/<slug>/<state-slug> has the same meta as ?state=XX, canonical to itself.
+    path = _head(
+        _get("/api/spa-shell", headers={"X-Original-URI": "/stories/guns/alabama"}).text
+    )
+    query = _head(
+        _get("/api/spa-shell", headers={"X-Original-URI": "/stories/guns?state=AL"}).text
+    )
+    assert path.title == query.title == "Gun control in Alabama — Data story | CommunityOne"
+    assert path.meta["description"] == query.meta["description"]
+    assert path.canonical == query.canonical == f"{BASE}/stories/guns/alabama"
+    assert path.meta["robots"] == "index, follow"
+
+
+def test_state_slugs_round_trip_and_bad_slugs_are_not_pages(stories):
+    assert seo.state_slug("NY") == "new-york"
+    assert seo.state_slug("DC") == "district-of-columbia"
+    assert all(seo.STATE_CODE_BY_SLUG[seo.state_slug(c)] == c for c in seo.STATE_NAMES)
+    multi = seo.route_meta("/stories/guns/new-york", {}, stories)
+    assert multi.title == "Gun control in New York — Data story | CommunityOne"
+    # A state with no meetings for the story: noindex, canonical to the story (as with ?state=GA).
+    assert multi.robots == "noindex, follow" and multi.canonical == f"{BASE}/stories/guns"
+    bad = seo.route_meta("/stories/guns/atlantis", {}, stories)
+    assert bad.title == "Gun control — Data story | CommunityOne"
+    assert bad.robots == "noindex, follow" and bad.canonical == f"{BASE}/stories/guns"
+    # An explicit ?state= wins over the path segment, as in the app (whose StoryRoute then moves it into the path).
+    both = seo.route_meta("/stories/guns/alabama", {"state": ["VA"]}, stories)
+    assert both.title == "Gun control in Virginia — Data story | CommunityOne"
+    # A ?state= that isn't a state leaves the path's.
+    junk = seo.route_meta("/stories/guns/alabama", {"state": ["ZZ"]}, stories)
+    assert junk.title == "Gun control in Alabama — Data story | CommunityOne"
 
 
 def test_state_names_come_from_the_shared_map(stories):
@@ -1030,7 +1066,48 @@ def test_failed_sitemap_refill_stores_nothing_and_the_next_request_retries():
 def test_sitemap_queries_keep_student_events_and_people_out():
     for k in ("meetings", "decisions", "bills"):
         assert "meeting_title" in seo_detail.SITEMAP_KINDS[k].base_sql, k
-    assert set(seo_detail.SITEMAP_KINDS) == {"meetings", "bodies", "decisions", "bills"}
+    assert set(seo_detail.SITEMAP_KINDS) == {"meetings", "bodies", "decisions", "bills", "community"}
+
+
+# --- Hosted community pages (#3913) ------------------------------------------------------------------------------
+
+_COMMUNITY_ROW = {
+    "jurisdiction_id": "geo_0100124",
+    "name": "Abbeville",
+    "display_name": "Abbeville",
+    "state_code": "AL",
+    "state": "Alabama",
+    "jurisdiction_category": "municipality",
+    "is_government": True,
+    "website_url": None,
+    "governing_basis": None,
+}
+
+
+def test_community_sitemap_lists_only_eligible_places():
+    sql = seo_detail.SITEMAP_KINDS["community"].base_sql
+    assert "FROM jurisdictions j" in sql and seo_detail.ELIGIBLE_WHERE.strip() in sql
+    urls = seo_detail.chunk_urls("community", [{"id": "geo_0100124", "lastmod": None}])
+    assert urls[0].loc.endswith("/community/geo_0100124")
+    assert seo_detail.parse_detail("/community/geo_0100124") == ("community", "geo_0100124")
+
+
+def test_community_meta_says_a_communityone_page_never_official():
+    m = seo_detail.community_meta(_COMMUNITY_ROW)
+    assert m.title == "A CommunityOne page about Abbeville, Alabama | CommunityOne"
+    assert m.description.startswith("A CommunityOne page about Abbeville, Alabama:")
+    assert m.description.endswith("Not a government website.")
+    assert m.canonical.endswith("/community/geo_0100124")
+    assert m.robots == "index, follow"
+    for text in (m.title, m.description, m.heading):
+        assert "official website" not in text.lower() and "official site" not in text.lower()
+
+
+def test_community_meta_noindex_for_a_place_with_its_own_website_or_a_district():
+    row = {**_COMMUNITY_ROW, "website_url": "https://www.cityofabbeville.example"}
+    assert seo_detail.community_meta(row).robots == "noindex, follow"
+    district = {**_COMMUNITY_ROW, "jurisdiction_category": "special_district"}
+    assert seo_detail.community_meta(district).robots == "noindex, follow"
 
 
 def test_student_event_decision_and_bill_are_noindex():
@@ -1309,3 +1386,35 @@ def test_sitemap_sections_reports_whether_every_kind_was_read(monkeypatch):
     monkeypatch.setattr(seo_detail, "_chunk_starts", whole)
     sections, complete = asyncio.run(_REAL_SITEMAP_SECTIONS())
     assert complete is True and len(sections) == len(seo_detail.SITEMAP_KINDS)
+
+
+# --- #1939: a city-scoped story previews with its city ----------------------------------------------------------------
+
+
+def test_city_scoped_story_previews_with_the_city(stories, built_index):
+    h = _head(
+        _get(
+            "/api/spa-shell",
+            headers={"X-Original-URI": "/stories/guns/alabama?city=Tuscaloosa&screen=overview"},
+        ).text
+    )
+    assert h.title == "Gun control in Tuscaloosa, Alabama — Data story | CommunityOne"
+    assert h.meta["og:title"] == h.title and h.meta["twitter:title"] == h.title
+    assert h.meta["description"].startswith("Tuscaloosa, Alabama: ")
+    # The page is the state's: canonical and index rules stay with it; the preview links the shared city scope.
+    assert h.canonical == f"{BASE}/stories/guns/alabama"
+    assert h.meta["robots"] == "noindex, follow"
+    assert h.meta["og:url"] == f"{BASE}/stories/guns/alabama?city=Tuscaloosa"
+    assert h.meta["twitter:url"] == h.meta["og:url"]
+
+
+def test_city_is_named_only_with_a_state_and_a_place_shaped_value(stories):
+    assert seo.route_meta("/stories/guns", {"city": ["Tuscaloosa"]}, stories).title == (
+        "Gun control — Data story | CommunityOne"
+    )
+    junk = seo.route_meta("/stories/guns/alabama", {"city": ["<script>x</script>"]}, stories)
+    assert junk.title == "Gun control in Alabama — Data story | CommunityOne"
+    assert junk.og_url == "" and junk.robots == "index, follow"
+    assert seo.city_label("  Coeur   d'Alene ", "ID") == "Coeur d'Alene, Idaho"
+    assert seo.city_label("x" * 41, "AL") is None
+    assert seo.city_label("Tuscaloosa", "ZZ") is None

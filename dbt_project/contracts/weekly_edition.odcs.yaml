@@ -10,7 +10,7 @@ dataProduct: open-navigator-public-api
 description:
   purpose: The columns, keys and quality rules the Open Navigator public API relies on in `public.weekly_edition`.
   usage: Read by the Open Navigator public API from the `public` schema, where the publish_public_serving dbt macro publishes it (by default as a view over gold).
-  limitations: 'Structure only: no row counts, freshness or service levels. Describes the relation as publish_public_serving builds it by default; with the public_serving_launch_scope var on, rows may be limited to the launch jurisdictions.'
+  limitations: 'Structure only: no row counts, freshness or service levels. Describes the relation as publish_public_serving builds it by default; with the public_serving_launch_scope var on, rows may be limited to the launch jurisdictions. Its materialize mode keeps these columns but fewer rows (the Neon serving scope).'
 tags:
 - open-navigator
 - public-api
@@ -19,7 +19,7 @@ schema:
   name: weekly_edition
   physicalName: public.weekly_edition
   logicalType: object
-  description: '"This week in <place>": one edition per government per week. Before the launch week (var weekly_edition_launch_week, default 2026-12-07) only the weeks with at least one recorded meeting get an edition; from the launch week to the last full week, every week does, quiet or not (#3518). A city, town or township, or school district gets a place edition; a county gets one county_rollup edition holding its own lines and its places'' lines. Counts come from int_weekly_edition__source. Append-only: a published edition is never rewritten (full_refresh=false). Served at GET /api/editions.'
+  description: '"This week in <place>": one edition per government per week. Before the launch week (var weekly_edition_launch_week, default 2026-12-07) only the weeks with at least one recorded meeting get an edition; from the launch week to the last full week, every week does, quiet or not (#3518). A city, town or township, or school district gets a place edition; a county gets one county_rollup edition holding its own lines and its places'' lines. Counts come from int_weekly_edition__source. Append-only: a published edition is never rewritten (full_refresh=false). Served at GET /api/editions. In materialize mode (the Neon-sized public layer) only the last 52 weeks are published (var weekly_edition_serving_weeks, #3515); the full archive stays in gold.'
   properties:
   - id: jurisdiction_id
     name: jurisdiction_id

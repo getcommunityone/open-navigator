@@ -55,6 +55,9 @@ select
     topic_id::integer                                                 as topic_id,
     topic_slug::text                                                  as topic_slug,
     master_org_id::text                                               as master_org_id,
+    -- #2364: the IRS EIN (from mdm_organization_nonprofit via topic_organization), for "Give to <organization>".
+    -- Only a 9-digit EIN is served; anything else is null.
+    (case when ein ~ '^[0-9]{9}$' then ein end)::text                 as ein,
     org_name::text                                                    as org_name,
     city::text                                                        as city,
     state_code::text                                                  as state_code,

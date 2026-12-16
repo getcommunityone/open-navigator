@@ -12,7 +12,7 @@ import { countyFillWithLocations } from './locationsLayer'
 import { fetchDataCenterSites } from '../../api/dataCenters'
 import { activeSiteCount } from '../../utils/homeSignals'
 import { HOME_CARD_QUERY } from '../../utils/homeWindow'
-import { dataCenterSitePointsQuery } from '../stance/sitePointsQuery'
+import { dataCenterSitePointsQuery, stateSitePointsQuery } from '../stance/sitePointsQuery'
 import { fetchTopicPlaces, type TopicCompare, type TopicDivergence, type TopicSurveyMap, type TopicNeutral, type TopicSide } from '../../api/topics'
 import { STATE_FIPS_TO_CODE } from '../../utils/stateFips'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
@@ -37,12 +37,13 @@ import CameraLayerFrame from '../stance/CameraLayerFrame'
 import HealthLayerFrame from '../stance/HealthLayerFrame'
 import SurveyMap from '../stance/SurveyMap'
 import SiteMarks, { StateSiteBubbles } from '../stance/SiteMarks'
-import SiteCard, { useSiteCard } from '../stance/SiteCard'
+import SiteCard, { useSiteCard, useTopicPlaceSites } from '../stance/SiteCard'
+import { isHelpSite } from '../../lib/helpSitePopup'
 import QuoteCard from '../stance/QuoteCard'
 import { MAP_CARD_EXCERPT_CHARS, resolveVideoId, startFromUrl } from '../stance/quoteCardUtils'
 import { useMapCardSlot } from '../stance/MapCardSlot'
 import { splitCountyKey, withNoSideMeetings } from '../stance/countyMapKey'
-import { layerNote, ownLayer, parseLayer, resolveLayer, type PickableLayer } from '../stance/mapLayer'
+import { layerNote, locationTopicSlug, ownLayer, parseLayer, resolveLayer, type PickableLayer } from '../stance/mapLayer'
 import { mergePositionPlaces, stateHasRecord } from '../stance/positionPlaces'
 import { JOB_CLUSTER_KEY, JOB_STATE_BUBBLE_KEY, SHELTER_CLUSTER_KEY, SHELTER_STATE_BUBBLE_KEY, STATE_BUBBLE_KEY, drawableSites, featCentre, noMapLocationLine, siteCredit, siteLayerKey, spreadBubbles, stateSiteBubbles, toJobSite, toShelterSite, type MapSite } from '../stance/siteMarkers'
 import { fetchShelterPoints } from '../../api/shelters'
@@ -298,8 +299,9 @@ export default function HomeShapeMap(p: Props) {
     retry: 1,
   })
   // #2784: the same query, and cached shape, as the national squares map, so a drill from the squares finds its sites.
+  // #3408: a drilled state asks for its own sites only; the national cache, when present, fills it with no fetch.
   const sitePoints = useQuery({
-    ...dataCenterSitePointsQuery(),
+    ...(mapState ? stateSitePointsQuery(qc, mapState) : dataCenterSitePointsQuery()),
     enabled: Boolean(p.siteLayer),
     select: (d) => drawableSites(d.items),
   })
@@ -756,9 +758,14 @@ export default function HomeShapeMap(p: Props) {
       {card}
     </div>
   )
-  const siteCardNode = siteCard.sites && (
+  // #3979: the map stays mounted across topics, so a shelter opened on Homelessness must not stay in the column.
+  const placeSites = useTopicPlaceSites(
+    p.topicSlug ?? locationTopicSlug({ shelterLayer: p.shelterLayer, jobLayer: p.jobLayer, siteLayer: p.siteLayer }),
+    siteCard,
+  )
+  const siteCardNode = placeSites && (
     <div className="map-hover-wrap" onMouseEnter={keepCard} onMouseLeave={hideSoon}>
-      <SiteCard sites={siteCard.sites} onClose={siteCard.close} aboveOpen={streetPick > 0} openSeq={streetPick} />
+      <SiteCard sites={placeSites} onClose={siteCard.close} aboveOpen={streetPick > 0} openSeq={streetPick} />
     </div>
   )
   const cardShown = siteCardNode || quoteCardShown
@@ -1086,7 +1093,9 @@ export default function HomeShapeMap(p: Props) {
             {nationalPlain && <StateSiteBubbles bubbles={siteBubbles} unit={12} nameOf={stateName} onEnter={touch ? undefined : (c) => enter({ kind: 'state', id: c })} onPick={(c) => pick('state', c)} />}
             {/* #2454: on a drilled state the marks are sized in screen pixels (about 7 px), as on the story map. */}
             {!nationalPlain && siteMarks.length > 0 && <SiteMarks onPick={(sites) => {
-                  siteCard.pick(sites)
+                  // A job center or shelter shows its details at its pin on the street map, not in the column's card.
+                  if (mapState && sites.length > 0 && sites.every(isHelpSite)) siteCard.close()
+                  else siteCard.pick(sites)
                   setStreetPick(0) // #2831: a state-map click drills to the street; the popup waits for a pin there
                   // #2563: on a drilled state a site opens the street drill on its building; elsewhere the camera comes in.
                   if (mapState && sites.length > 0) {

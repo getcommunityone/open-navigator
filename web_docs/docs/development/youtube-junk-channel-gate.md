@@ -37,6 +37,22 @@ has a unique index on `video_id`, so an anti-join is an index probe.
   `llm.gemini.browser_policy_analysis`, `llm.enrichment.analysis_load_gate`), but it tests `is_junk`
   only, not `is_government is false`. The promote step
   (`ingestion.youtube.promote_to_c1_event.load_youtube_rows`) has no channel gate.
+- The transcript job (`scrapers.youtube.backfill_jurisdiction_transcripts`, the captions step of the batch run)
+  leaves out videos of gated channels when it picks a place's videos, before the per-place cap, so a place whose
+  only channel is gated gets no caption fetches (#3788: ten Spanish-language personal videos stored under Alicia,
+  Arkansas took 9 minutes of a run). `--include-gated-channels` turns it off. A channel with no verdict is still
+  fetched, so a wrong channel is stopped only once the classifier (or a reviewer) flags it. To count the places in a
+  run whose stored channels are all gated:
+
+  ```sql
+  SELECT count(DISTINCT y.jurisdiction_id)
+  FROM bronze.bronze_event_youtube y
+  WHERE NOT EXISTS (
+    SELECT 1 FROM bronze.bronze_event_youtube y2
+    WHERE y2.jurisdiction_id = y.jurisdiction_id
+      AND NOT EXISTS (SELECT 1 FROM bronze.bronze_youtube_channel_classification c
+                      WHERE c.channel_id = y2.channel_id AND (c.is_junk IS TRUE OR c.is_government IS FALSE)));
+  ```
 - The test `assert_event_meeting_excludes_gated_youtube_channels` fails while any served meeting
   belongs to a gated channel.
 
