@@ -31,8 +31,24 @@
     subquery with an InitPlan on parallel workers, so leg 1 went serial. -#}
 {%- set scanned_through = "'1900-01-01'::timestamp" -%}
 {%- if execute and not full_scan -%}
-  {%- set hw = run_query("select coalesce(max(doc_created_at), '1900-01-01'::timestamp)::text from " ~ this) -%}
-  {%- set scanned_through = "'" ~ hw.columns[0].values()[0] ~ "'::timestamp" -%}
+  {#- #3925: guard against an empty scan log. When the previous run failed before keyword_topic_sync() wrote the
+      scan log (e.g. the 428-min failure on 2026-12-14), every topic appears changed on the next incremental run.
+      Leg 2 would then re-scan every old transcript against every topic phrase — identical work to a full scan but
+      doubled across two UNION ALL legs (leg 1 covers all new transcripts + leg 2 covers all old ones). Treat an
+      absent or empty scan log as a first build: full_scan=true (leg 1 only, all transcripts). -#}
+  {%- set _log_exists = run_query(
+      "select exists(select 1 from information_schema.tables "
+      "where table_schema = '" ~ this.schema ~ "' "
+      "and table_name = 'int_transcript_keyword_topic_scan')"
+    ).columns[0].values()[0] -%}
+  {%- if not _log_exists or run_query(
+      "select count(1) from " ~ this.schema ~ ".int_transcript_keyword_topic_scan"
+    ).columns[0].values()[0] == 0 -%}
+    {%- set full_scan = true -%}
+  {%- else -%}
+    {%- set hw = run_query("select coalesce(max(doc_created_at), '1900-01-01'::timestamp)::text from " ~ this) -%}
+    {%- set scanned_through = "'" ~ hw.columns[0].values()[0] ~ "'::timestamp" -%}
+  {%- endif -%}
 {%- endif -%}
 {#- #2660: topics whose hash differs from the one recorded at their last scan (the scan log), with no link carrying the
     current hash. -#}
