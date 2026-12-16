@@ -104,6 +104,7 @@ def test_comments_far_apart_get_separate_blocks() -> None:
 
 def test_clean_name_stops_at_non_name_words() -> None:
     assert clean_name("Lilly and I'm a lifelong") == "Lilly"
+    assert clean_name("Lilly. I am") == "Lilly"
     assert clean_name("SHAWN MILLER. I am") == "Shawn Miller"
     assert clean_name("Dr. Glenda Wright-McCollum, and") == "Glenda Wright-McCollum"
     assert clean_name("not Kip Klein") is None

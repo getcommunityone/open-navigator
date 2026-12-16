@@ -162,3 +162,42 @@ def test_quarter_share_is_null_when_recorded_denominator_missing(get) -> None:
     body = get(_Conn(rows)).json()
     q = body["mentions_per_meeting_by_quarter"][0]
     assert q["recorded_meetings"] is None and q["share"] is None
+
+
+def test_quarter_share_degrades_gracefully_when_recorded_meeting_quarter_absent(get) -> None:
+    class _MissingQuarterConn(_Conn):
+        async def fetch(self, sql: str, *params: Any):
+            if "FROM recorded_meeting_quarter" in sql:
+                raise asyncpg.UndefinedTableError('relation "recorded_meeting_quarter" does not exist')
+            return await super().fetch(sql, *params)
+
+    r = get(_MissingQuarterConn(ROWS))
+    assert r.status_code == 200
+    q = r.json()["mentions_per_meeting_by_quarter"][0]
+    assert q["recorded_meetings"] is None and q["share"] is None
+
+
+def test_quarter_share_degrades_gracefully_when_recorded_meeting_quarter_absent(get) -> None:
+    class _MissingRmqConn(_Conn):
+        async def fetch(self, sql: str, *params: Any):
+            if "FROM recorded_meeting_quarter" in sql:
+                raise asyncpg.UndefinedTableError('relation "recorded_meeting_quarter" does not exist')
+            return await super().fetch(sql, *params)
+
+    r = get(_MissingRmqConn(ROWS))
+    assert r.status_code == 200
+    q = r.json()["mentions_per_meeting_by_quarter"][0]
+    assert q["recorded_meetings"] is None and q["share"] is None
+
+
+def test_missing_recorded_meeting_quarter_table_degrades_gracefully(get) -> None:
+    class _MissingQuarterConn(_Conn):
+        async def fetch(self, sql: str, *params: Any):
+            if "FROM recorded_meeting_quarter" in sql:
+                raise asyncpg.UndefinedTableError('relation "recorded_meeting_quarter" does not exist')
+            return await super().fetch(sql, *params)
+
+    r = get(_MissingQuarterConn(ROWS))
+    assert r.status_code == 200
+    q = r.json()["mentions_per_meeting_by_quarter"][0]
+    assert q["recorded_meetings"] is None and q["share"] is None

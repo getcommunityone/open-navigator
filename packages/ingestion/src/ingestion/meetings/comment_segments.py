@@ -383,11 +383,11 @@ def clean_name(raw: str | None) -> str | None:
         return None
     orig_by_lower: dict[str, str] = {}
     sanitized: list[str] = []
-    for idx, w in enumerate(raw_words):
-        stripped = w.rstrip(".") if idx > 0 else w
+    for w in raw_words:
+        stripped = w.rstrip(".")
         clean_w = stripped.strip("'’-")
         if clean_w:
-            orig_by_lower.setdefault(clean_w.rstrip(".").lower(), clean_w.rstrip("."))
+            orig_by_lower.setdefault(clean_w.lower(), clean_w)
             sanitized.append(stripped)
     _, tokens = clean_name_tokens(" ".join(sanitized))
     if not tokens:

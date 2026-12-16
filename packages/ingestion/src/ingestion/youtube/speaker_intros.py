@@ -411,7 +411,7 @@ def find_intros(video_id: str, raw_text: str, segments: Any = None) -> list[Spea
                 name_tokens=tokens,
                 title_token=title,
                 matched_text=" ".join(m.group(0).split())[:200],
-                mentions_minor=bool(_MINOR_RE.search(window)),
+                mentions_minor=mentions_minor(window),
                 start_seconds=_seconds_at(seg_map, offset),
                 end_seconds=_end_seconds_at(seg_map, name_end),
             )
