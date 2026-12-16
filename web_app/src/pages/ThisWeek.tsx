@@ -373,7 +373,7 @@ function PastNewsletters({ jurisdictionId }: { jurisdictionId: string }) {
     <Shell>
       <header className="mb-6">
         <h1 className="text-3xl font-bold text-gray-900">Past newsletters · {place ?? 'this place'}</h1>
-        <p className="mt-2 text-gray-700">One for each week, newest first.</p>
+        <p className="mt-2 text-gray-700">Newest first.</p>
         <nav className="mt-3 flex flex-wrap gap-4 text-sm" aria-label="Newsletter">
           <Link to={`/this-week/${encodeURIComponent(jurisdictionId)}`} className="text-[#1d6b5f] hover:underline">
             Read the latest
@@ -383,7 +383,7 @@ function PastNewsletters({ jurisdictionId }: { jurisdictionId: string }) {
           </Link>
         </nav>
       </header>
-      <Archive jurisdictionId={jurisdictionId} editions={list.data.editions} title="Every week" />
+      <Archive jurisdictionId={jurisdictionId} editions={list.data.editions} title="All newsletters" />
     </Shell>
   )
 }

@@ -13,7 +13,7 @@ verdict: approve-with-nits
 
 ## Summary
 
-The account menu links to the past newsletters and to the email and alert switches, and the signed-out settings page offers sign-in. Read in full by the author agent and opened in a browser signed out. No API or data change. The signed-in menu is covered by a source test, not by a browser check.
+The account menu links to the past newsletters and to the email and alert switches, and the signed-out settings page offers sign-in. Read in full by the author agent and opened in a browser signed out, with the archive page and one past newsletter checked against real newsletters for Northport, Alabama. No API or data change. The signed-in menu is covered by a source test, not by a browser check.
 
 ## Scope of Change
 
