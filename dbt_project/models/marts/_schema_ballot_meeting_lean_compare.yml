@@ -1,0 +1,118 @@
+version: 2
+
+models:
+  - name: ballot_meeting_lean_compare
+    description: >
+      Where a state's meetings and its voters point different ways on a topic, for a person to review (#2173). One row
+      per (state_code, topic_id, ballot_measure_result_id) where a decided statewide measure linked to the topic meets
+      Jev's state-level public_presence readings for it. Gold only, not served; nothing is corrected from it.
+      disagrees assumes a yes vote goes the same way as "for" on the topic's propositions, which the reviewer checks.
+      Design: web_docs/docs/development/ballot-measures-data.md.
+    config:
+      contract:
+        enforced: true
+    constraints:
+      - type: primary_key
+        columns: [state_code, topic_id, ballot_measure_result_id]
+      - type: foreign_key
+        columns: [ballot_measure_result_id, topic_id]
+        to: ref('ballot_measure_topic_link')
+        to_columns: [ballot_measure_result_id, topic_id]
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [state_code, topic_id, ballot_measure_result_id]
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "not disagrees or meeting_lean in ('for', 'against')"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "meeting_lean is not null or meetings_enough_evidence < 5"
+    columns:
+      - name: state_code
+        description: "Two-letter state code. PK part."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+      - name: state
+        description: "Full state name."
+        data_type: text
+      - name: topic_id
+        description: "PK part. FK -> civicsearch_topic (through ballot_measure_topic_link)."
+        data_type: integer
+        constraints:
+          - type: not_null
+          - type: foreign_key
+            to: ref('civicsearch_topic')
+            to_columns: [topic_id]
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('civicsearch_topic')
+                field: topic_id
+      - name: ballot_measure_result_id
+        description: "PK part. FK -> ballot_measure_result."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: foreign_key
+            to: ref('ballot_measure_result')
+            to_columns: [ballot_measure_result_id]
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('ballot_measure_result')
+                field: ballot_measure_result_id
+      - name: election_year
+        description: "The measure's election year (integer in storage)."
+        data_type: integer
+      - name: measure_title
+        description: "The measure's title, from ballot_measure_result."
+        data_type: text
+      - name: matched_term
+        description: "The curated phrase that tied the measure to the topic (ballot_measure_topic_link), as evidence."
+        data_type: text
+      - name: propositions
+        description: "The topic's proposition slugs whose public_presence readings were summed, comma-separated."
+        data_type: text
+      - name: meeting_lean
+        description: >
+          for or against when one side has more meetings where only it spoke, else split; null below 5 meetings with
+          enough evidence (proposition_area_summary's floor), so a thin reading is never compared.
+        data_type: text
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['for', 'against', 'split']
+      - name: public_for
+        description: "Meetings in the state where only supporters of a topic proposition spoke (for_only_meetings, summed)."
+        data_type: integer
+      - name: public_against
+        description: "Meetings in the state where only opponents spoke (against_only_meetings, summed)."
+        data_type: integer
+      - name: meetings_enough_evidence
+        description: "Meetings with enough evidence on the topic's propositions in the state, summed."
+        data_type: integer
+      - name: publishable
+        description: "proposition_area_summary's publish flag for any of the propositions (false until validation passes)."
+        data_type: boolean
+        constraints:
+          - type: not_null
+      - name: passed
+        description: "Whether the measure passed."
+        data_type: boolean
+        constraints:
+          - type: not_null
+      - name: yes_share
+        description: "Share of votes for the measure."
+        data_type: numeric
+      - name: disagrees
+        description: >
+          True when the meetings lean for and the measure failed, or lean against and it passed. Listed for review only.
+        data_type: boolean
+        constraints:
+          - type: not_null
