@@ -32,8 +32,9 @@ government data, one file a year. How it is loaded: [Deadly crashes data](fatal-
 These are real deaths, and families may see the map (`AGENTS.md`, "Privacy and data ethics").
 
 - The loader opens only `accident.csv`, the crash-level file. The person, vehicle and toxicology files in the same zip
-  (age, sex, race, alcohol and drug results, injuries) are never read or stored.
-- The day, the hour and the hospital times stay in bronze. With the place, they would point to one person.
+  (age, sex, race, each person's alcohol and drug results, injuries) are never opened.
+- Bronze keeps every column of `accident.csv`, including the day, the hour, the hospital times and, for 2020, the count
+  of drinking drivers (`DRUNK_DR`). None of those is served: with the place, they could point to one person.
 - A crash is never joined to a news story or an obituary.
 - One crash serves only: the road, the city, the county, the month and year, how many people died, and whether someone
   outside a moving vehicle was involved. A test fixes that list (`tests/test_api_deadly_crash_points.py`).

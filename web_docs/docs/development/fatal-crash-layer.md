@@ -28,10 +28,10 @@ Analysis Reporting System", linked to the source.
 ## What is loaded, and what never is
 
 Only the crash-level file, `accident.csv`, is read: one row per crash. The person, vehicle and other files (age, sex,
-race, alcohol and drug results, injuries, hospital times) are never opened, so none of it can reach bronze or the site.
-Bronze keeps the crash row whole, as the source gives it. What is served is decided in dbt: the site never shows the
-exact day or hour, or any detail that would point to one person, and never links a crash to a news story or an
-obituary (AGENTS.md, Privacy and data ethics).
+race, each person's alcohol and drug results, injuries) are never opened, so none of it can reach bronze or the site.
+Bronze keeps the crash row whole, as the source gives it, hour and hospital times included. What is served is decided
+in dbt: the site never shows the exact day or hour, or any detail that would point to one person, and never links a
+crash to a news story or an obituary (AGENTS.md, Privacy and data ethics).
 
 ## The loader
 
@@ -48,5 +48,5 @@ load only. Tests: `packages/ingestion/tests/test_fars_load_4022.py` (zips built 
 ## What the layer leaves out
 
 Crashes with no coordinates (Arizona 54 and New York 48 in 2024 had the most), crashes where nobody died, and the
-fact that 2024 isn't final. These go behind the ⓘ. The counts make no rising or falling claim without a rate behind
-them (CLAUDE.md, Trends Are Shares).
+fact that 2024 isn't final. These go behind the ⓘ. The counts make no rising or falling
+claim: that would need a rate, such as deaths per mile driven.

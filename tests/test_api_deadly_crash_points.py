@@ -97,9 +97,7 @@ def test_a_group_is_a_count_and_one_crash_is_a_point(monkeypatch):
     p = d["points"][0]
     assert p["year"] == "2024" and p["month"] == 3 and p["deaths"] == 2
     assert p["road_name"] == "SR-85" and p["involved_nonmotorist"] is True
-    assert "NHTSA" in d["attribution"] and d["source_url"].startswith(
-        "https://www.nhtsa.gov"
-    )
+    assert "NHTSA" in d["attribution"] and d["source_url"] == dc.SOURCE_URL
     assert conn.calls[0][1][5] == "GA"
 
 
