@@ -139,9 +139,12 @@ Cost lives in two gold tables, priced in SQL from seeds that are generated from 
 |---|---|---|
 | `llm_model_price` (seed) | model key, API mode, rate window (`all`, `peak`, `off_peak`) | (`model_key`, `api_mode`, `rate_window`) |
 | `llm_price_peak_window` (seed) | model key, ISO weekday, UTC start | (`model_key`, `weekday`, `start_utc`) |
+| `llm_payment_source` (seed) | provider and first UTC day it applies | (`provider`, `from_date`) |
 | `llm_call_cost` (gold) | one model call | `llm_call_id` |
-| `llm_cost_daily` (gold) | day (UTC), provider, model, API mode, stage | all five |
+| `llm_cost_daily` (gold) | day (UTC), provider, model, API mode, stage, how it was paid | all six |
 
+- A database seeded before #4088 needs the new price column once, before the next `dbt seed`: `alter table
+  seeds.llm_model_price add column if not exists audio_input_usd_per_1m numeric(12,6)`.
 - Edit `prices.yaml`, then run `python -m llm.usage.price_seed --write` and `dbt seed --select llm_model_price
   llm_price_peak_window`. Without `--write` the command only checks and exits 1 when the CSVs are stale; a pytest
   does the same check.
@@ -150,8 +153,12 @@ Cost lives in two gold tables, priced in SQL from seeds that are generated from 
   when cached tokens are present. `cost_usd` is null when no price applies or a needed token count is null. It is
   never guessed. A pytest compares the seed logic with `call_cost_usd` on fixtures. Rows can differ from the Python
   report by 0.000001 because SQL rounds half up.
-- `llm_cost_daily.cost_usd` adds up only the priced calls: read it together with `unpriced_call_count`. A null
-  provider or stage shows as `(none)`.
+- An audio call (stage `audio_transcribe` or `audio_extract`) is priced at the model's audio input rate,
+  `audio_input_usd_per_1m`, when it has one (#4088). The log holds one input count, so the few prompt tokens are
+  priced as audio too: the cost errs slightly high.
+- `llm_cost_daily.cost_usd` (list price) and `billed_usd` add up only the priced calls: read them together with
+  `unpriced_call_count`, the calls that worked but have no price. Nearly every call that failed returned no
+  tokens, so it has no cost, and it is counted in `failed_call_count` instead. A null provider or stage shows as `(none)`.
 - Both are admin data in `gold`, not published to `public`.
 - The tables only see what is in `bronze.bronze_llm_call`. The batch-jobs wrapper
   (`youtube_run_priority_states_last_n.sh`) and the nightly-crawl runbook run `python -m llm.usage.load_bronze` at the
@@ -194,11 +201,30 @@ being found.
 reads `gold.llm_cost_daily` (see #2072) and returns:
 
 - **Totals** for today, the last 7 days and the last 30 days (UTC days, today counting as day 1). A total sums
-  priced cost only, and comes with the number of calls that had no price.
+  what was billed (0 on a free-tier key), split into credit, paid and not recorded. It comes with the number of
+  calls that had no price and the number that failed.
 - **Last loaded**: the newest `called_at` in `bronze.bronze_llm_call`, that is, when the usage logs were last
   loaded. If the logs are stale, so is every number in the panel.
-- **A table** of the last 7 days by day, stage and model, with calls and cost.
+- **A table** of the last 7 days by day, stage and model, with calls, cost and how it was paid.
 
 A cost that is unknown shows as "—", never $0, and a note says "N calls have no price on file". Money shows two
 decimals, or four below $0.01. If `gold.llm_cost_daily` does not exist yet, the endpoint returns an empty result
 and the panel shows dashes.
+
+### How a cost was paid (#4088)
+
+**Paid with** shows one of these:
+
+| Shown | Meaning |
+|---|---|
+| Free tier | The call used a Gemini key tagged `free`. It cost nothing. |
+| Credit | A credit covered it, for example one that comes with a plan. |
+| Paid | Money we added covered it. |
+| Not recorded | Nobody has confirmed which. |
+
+The provider's answer to a call doesn't say whether a credit covered it, so the panel never works it out. To record
+it, add a row to `dbt_project/seeds/llm_payment_source.csv`: the provider (`anthropic`, `gemini`, `typesafe` for Jev,
+`deepseek`), the first and last UTC day it covers (leave the last day empty if it still applies), `credit` or `paid`,
+and who confirmed it and when. Two ranges for one provider can't overlap; a dbt test checks that. A range covers every
+call in it that isn't on a free-tier key, including calls logged before keys were tagged, so add a Gemini range only
+when that is true. Then run `dbt seed --select llm_payment_source` and rebuild `llm_call_cost` and `llm_cost_daily`.

@@ -31,7 +31,7 @@ MODEL_PRICE_CSV = "llm_model_price.csv"
 PEAK_WINDOW_CSV = "llm_price_peak_window.csv"
 MODEL_PRICE_COLUMNS = (
     "model_key", "api_mode", "rate_window", "input_usd_per_1m", "cached_input_usd_per_1m",
-    "output_usd_per_1m", "source", "read_date", "valid_until",
+    "output_usd_per_1m", "source", "read_date", "valid_until", "audio_input_usd_per_1m",
 )  # fmt: skip
 PEAK_WINDOW_COLUMNS = ("model_key", "weekday", "start_utc", "end_utc")
 API_MODES = ("interactive", "batch")
@@ -58,7 +58,7 @@ def _rate_row(
         key, mode, window,
         _num(rates["input_usd_per_1m"]), _num(rates.get("cached_input_usd_per_1m")),
         _num(rates["output_usd_per_1m"]), str(entry["source"]), str(entry["read_date"]),
-        str(entry.get("valid_until") or ""),
+        str(entry.get("valid_until") or ""), _num(rates.get("audio_input_usd_per_1m")),
     ]  # fmt: skip
 
 
