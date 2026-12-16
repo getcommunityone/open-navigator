@@ -1661,7 +1661,7 @@ export default function BatchJobStatusPage() {
 
       {data?.from_saved ? (
         <p role="status" className="text-xs text-slate-600">
-          {savedSummaryNote(data.generated_at)}
+          {savedSummaryNote(data.generated_at, data.update_failed)}
         </p>
       ) : isFetching && data ? (
         <p className="text-xs text-slate-500">Refreshing batch summary…</p>

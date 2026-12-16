@@ -166,6 +166,8 @@ export type BatchJobsDashboardPayload = {
   detail?: 'summary' | 'full' | string
   /** True for the copy saved before the API restarted, while new counts run (#3903). */
   from_saved?: boolean
+  /** With from_saved: the last try at new counts failed. */
+  update_failed?: boolean
 }
 
 export type LaunchStepState = 'running' | 'exited' | 'vanished'

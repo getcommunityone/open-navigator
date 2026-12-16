@@ -239,7 +239,7 @@ The page polls `GET /api/batch-jobs/launch` every 4 seconds and gives up on a ca
 
 The summary's counts read every video and reading we hold, which takes 10 to 20 seconds when the database hasn't read them recently. The API keeps the result in memory, so a restart used to make the next person wait for all of it (21.8 seconds on 2026-12-15).
 
-- **Saved copy.** The last good summary for each cohort is written to `data/cache/batch_jobs/dashboard_summary_<cohort>.json`, at most once a minute. After a restart the first `GET /api/batch-jobs/` answers from it with `from_saved: true` while new counts run.
+- **Saved copy.** The last good summary for each cohort is written to `data/cache/batch_jobs/dashboard_summary_<cohort>.json`, at most once a minute. After a restart the first `GET /api/batch-jobs/` answers from it with `from_saved: true` while new counts run. If the last try failed, `update_failed` is true and the page says it couldn't update.
 - **The page says so.** It shows "Numbers from 5:20 PM. Updating…" until the stream brings the new counts.
 - **Never made up.** With no saved copy, or one that is damaged, in an old format or over a week old, the call waits for the real counts. A count that failed and came back empty is never saved.
 - **One count at a time.** The page's first request and its stream used to run the same counts at once. They now share one.

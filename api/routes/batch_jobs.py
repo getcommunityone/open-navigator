@@ -170,6 +170,8 @@ class BatchJobsDashboardResponse(BaseModel):
     detail: str = "full"
     # True when this is the copy saved before the API restarted and new counts are running (#3903).
     from_saved: bool = False
+    # True with from_saved when the last try at new counts failed.
+    update_failed: bool = False
 
 
 def _sanitize_dashboard_payload(payload: Dict[str, Any]) -> Dict[str, Any]:
@@ -377,6 +379,7 @@ _SAVED_VERSION = 1
 _SAVED_MAX_AGE_SECONDS = 7 * 24 * 3600
 _SAVE_EVERY_SECONDS = 60.0
 _saved_at: Dict[str, float] = {}
+_DASH_FAILED: set[Any] = set()  # requests whose last count failed
 
 
 def _saved_summary_path(kwargs: Dict[str, Any]) -> Optional[Path]:
@@ -441,6 +444,7 @@ def _start_dashboard_load(**kwargs: Any) -> "asyncio.Task[Dict[str, Any]]":
         try:
             payload = await _load_dashboard_async(**kwargs)
             _DASH_CACHE[key] = (loop.time(), payload)
+            _DASH_FAILED.discard(key)
             await asyncio.to_thread(_save_summary, kwargs, payload)
             return payload
         finally:
@@ -448,6 +452,7 @@ def _start_dashboard_load(**kwargs: Any) -> "asyncio.Task[Dict[str, Any]]":
 
     def _log_failure(done: "asyncio.Task[Dict[str, Any]]") -> None:
         if not done.cancelled() and done.exception() is not None:
+            _DASH_FAILED.add(key)
             logger.warning("batch-jobs summary load failed: {!r}", done.exception())
 
     task = loop.create_task(_compute())
@@ -472,7 +477,7 @@ async def _load_dashboard_cached(**kwargs: Any) -> Dict[str, Any]:
         return hit[1]  # stale-while-revalidate: serve stale, refresh in background
     saved = await asyncio.to_thread(_read_saved_summary, kwargs)
     if saved is not None:
-        return saved
+        return {**saved, "update_failed": key in _DASH_FAILED}
     # Cold cache: must wait for the first computation. Shield it so a client
     # timeout/disconnect doesn't cancel the work — it still caches for the retry.
     return await asyncio.shield(task)

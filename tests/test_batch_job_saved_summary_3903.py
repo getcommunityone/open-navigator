@@ -46,6 +46,7 @@ def saved(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     monkeypatch.setattr(bj, "_repo_root", lambda: tmp_path)
     for name in ("_DASH_CACHE", "_DASH_INFLIGHT", "_saved_at"):
         monkeypatch.setattr(bj, name, {})
+    monkeypatch.setattr(bj, "_DASH_FAILED", set())
     return tmp_path / "data" / "cache" / "batch_jobs" / "dashboard_summary_all.json"
 
 
@@ -108,6 +109,28 @@ def test_an_empty_count_does_not_replace_a_good_copy(saved: Path) -> None:
     bj._saved_at.clear()
     bj._save_summary(KW, _payload(0, rows=False))
     assert _done(json.loads(saved.read_text())["payload"]) == 5
+
+
+def test_after_a_failed_count_the_saved_numbers_say_so_until_one_works(monkeypatch, saved: Path) -> None:
+    bj._save_summary(KW, _payload(5))
+
+    async def broken(**_kw: Any) -> dict[str, Any]:
+        await asyncio.sleep(0.2)
+        raise OSError("database is down")
+
+    async def run() -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
+        monkeypatch.setattr(bj, "_load_dashboard_async", broken)
+        first = await bj._load_dashboard_cached(**KW)
+        await asyncio.sleep(0.4)
+        _counts(monkeypatch, 9, 0.2)
+        second = await bj._load_dashboard_cached(**KW)
+        await asyncio.sleep(0.4)
+        return first, second, await bj._load_dashboard_cached(**KW)
+
+    first, second, third = asyncio.run(run())
+    assert (first["from_saved"], first["update_failed"]) == (True, False)
+    assert (second["from_saved"], second["update_failed"]) == (True, True)
+    assert _done(third) == 9 and not third.get("from_saved")
 
 
 def test_the_page_and_its_stream_share_one_count(monkeypatch, saved: Path) -> None:
