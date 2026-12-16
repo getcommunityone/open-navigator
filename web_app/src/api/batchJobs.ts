@@ -823,7 +823,17 @@ export type DiscoverMissStatus =
   | 'site_error'
   | 'searched_no_match'
 
-export type DiscoverMissEntity = 'counties' | 'municipalities'
+/** The four government types Discover counts (#3072, #3947), in the order the page shows them. */
+export const DISCOVER_MISS_ENTITIES = ['counties', 'cities', 'townships', 'school_districts'] as const
+
+export type DiscoverMissEntity = (typeof DISCOVER_MISS_ENTITIES)[number]
+
+/** Older links say `municipalities`; that is the cities type (#3947). Unknown values read as no filter. */
+export function normalizeDiscoverMissEntity(value: string | null | undefined): DiscoverMissEntity | '' {
+  const v = (value || '').trim().toLowerCase()
+  const e = v === 'municipalities' ? 'cities' : v
+  return (DISCOVER_MISS_ENTITIES as readonly string[]).includes(e) ? (e as DiscoverMissEntity) : ''
+}
 
 export type DiscoverMissRow = {
   jurisdiction_id: string

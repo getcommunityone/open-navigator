@@ -25766,7 +25766,9 @@ export interface operations {
     };
     get_jurisdiction_meeting_documents_api_jurisdiction__jurisdiction_id__meeting_documents_get: {
         parameters: {
-            query?: never;
+            query?: {
+                jurisdiction_type?: string | null;
+            };
             header?: never;
             path: {
                 jurisdiction_id: string;

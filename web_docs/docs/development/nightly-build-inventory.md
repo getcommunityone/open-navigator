@@ -133,7 +133,7 @@ and everything upstream of it) and prints Markdown. It reads files only: no ware
 | `stg_platform_meeting_documents` | view | — | — | — |
 | `stg_policy_question` | view | — | — | `bronze.bronze_policy_question` |
 | `stg_question_instance` | view | — | — | `bronze.bronze_question_instance` |
-| `stg_scraped_meeting_documents` | view | — | — | `bronze.bronze_events_meetings_counties_scraped`, `bronze.bronze_events_meetings_municipalities_scraped` |
+| `stg_scraped_meeting_documents` | view | — | — | `bronze.bronze_events_meetings_counties_scraped`, `bronze.bronze_events_meetings_municipalities_scraped`, `bronze.bronze_events_meetings_school_districts_scraped` |
 | `stg_suiteone_meeting_documents` | view | — | — | `bronze.bronze_events_meetings_municipalities_scraped` |
 | `stg_wikidata__enrichment` | view | — | — | `bronze.bronze_jurisdiction_wikidata_enrichment` |
 | `stg_wikidata__jurisdiction_counties` | view | — | — | `bronze.bronze_jurisdictions_counties` |
