@@ -1,6 +1,6 @@
 """Refresh public data sources from the batch-jobs page (#1623).
 
-GET lists each registered source with live bronze row counts; POST previews (dry run) or launches a detached refresh
+GET lists each registered source with its bronze row counts and load dates (#4089); POST previews (dry run) or launches a detached refresh
 via ``python -m ingestion.sources.run_refresh``. Every gate is enforced here, server side (api/batch_jobs/source_refresh.py).
 """
 from __future__ import annotations
@@ -10,22 +10,24 @@ import json
 import os
 import subprocess
 import sys
-from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from loguru import logger
 from pydantic import BaseModel, Field
 
 from api.auth import require_admin
-from ingestion.sources.registry import load_registry, schedule_enabled_keys
+from ingestion.sources.registry import NO_LOADED_COLUMN, load_registry, schedule_enabled_keys
 
 _SR = Path(__file__).resolve().parents[1] / "batch_jobs" / "source_refresh.py"
 _spec = importlib.util.spec_from_file_location("api_batch_jobs_source_refresh", _SR)
 sr = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(sr)
+_ts_spec = importlib.util.spec_from_file_location("api_batch_jobs_source_table_stats", _SR.with_name("source_table_stats.py"))
+ts = importlib.util.module_from_spec(_ts_spec)
+_ts_spec.loader.exec_module(ts)
 
 router = APIRouter(prefix="/batch-jobs/sources", tags=["batch-jobs"], dependencies=[Depends(require_admin)])
 
@@ -37,6 +39,10 @@ class SourceRow(BaseModel):
     docs_url: str = ""
     bronze_tables: List[str]
     rows: Dict[str, Optional[int]]
+    # #4089: the newest load date in each table (YYYY-MM-DD); null when the table is missing or doesn't record one.
+    loaded: Dict[str, Optional[str]] = Field(default_factory=dict)
+    # #4089: false for a source that is only listed (no load command), so it can't be previewed or launched.
+    refreshable: bool = True
     last_refresh_at: Optional[str] = None
     last_state: Optional[str] = None
     running: bool = False
@@ -53,6 +59,8 @@ class SourcesResponse(BaseModel):
     sources: List[SourceRow] = Field(default_factory=list)
     disk_free_gb: Optional[float] = None
     launch_enabled: bool = False
+    # #4089: some tables changed and are being read again; ask again shortly for the new counts and dates.
+    pending: bool = False
 
 
 class RefreshResponse(BaseModel):
@@ -66,25 +74,15 @@ def _status_dir() -> Path:
     return Path(__file__).resolve().parents[2] / "data" / "cache" / "batch_jobs" / "sources"
 
 
-def _row_counts(tables: List[str]) -> Dict[str, Optional[int]]:
-    """Live count(*) per bronze table; None when the table is missing or the warehouse is unreachable."""
-    import psycopg2
-
-    out: Dict[str, Optional[int]] = {t: None for t in tables}
-    dsn = sr.local_dsn(os.environ)  # never the Neon-preferring resolver: counts must describe the local warehouse
-    if dsn is None:
-        return out
-    try:
-        with closing(psycopg2.connect(dsn, connect_timeout=3)) as conn, conn.cursor() as cur:
-            for t in tables:
-                cur.execute("SELECT to_regclass(%s)", [f"bronze.{t}"])
-                if cur.fetchone()[0] is None:
-                    continue
-                cur.execute(f'SELECT count(*) FROM bronze."{t}"')  # t comes from the registry, never the request
-                out[t] = int(cur.fetchone()[0])
-    except Exception as exc:  # noqa: BLE001 - counts degrade to null, never invented
-        logger.warning("source row counts unavailable: {}", exc)
-    return out
+def _table_stats(reg) -> Tuple[Dict[str, dict], bool]:
+    """Row count and newest load date per bronze table; both None when the table or the warehouse is missing."""
+    # never the Neon-preferring resolver: counts must describe the local warehouse
+    wanted: Dict[str, str] = {}
+    for s in reg.values():  # two sources may share a table (openstates, openstates_monthly): it is read once
+        column = "" if s.loaded_column == NO_LOADED_COLUMN else s.loaded_column
+        for t in s.bronze_tables:
+            wanted[t] = wanted.get(t) or column
+    return ts.table_stats(wanted, sr.local_dsn(os.environ), _status_dir().parent / "source_table_stats.json")
 
 
 def _latest(key: str) -> Optional[dict]:
@@ -143,6 +141,7 @@ def list_sources() -> SourcesResponse:
     dsn = sr.local_dsn(os.environ)
     enabled = sr.launch_enabled()
     scheduled_on = schedule_enabled_keys(os.environ)
+    stats, pending = _table_stats(reg)
     rows = []
     for s in reg.values():
         st = _latest(s.key) or {}
@@ -152,7 +151,9 @@ def list_sources() -> SourcesResponse:
             state = "interrupted"  # the process died without writing a final state
         rows.append(SourceRow(
             key=s.key, label=s.label, cost_class=s.cost_class, docs_url=s.docs_url,
-            bronze_tables=list(s.bronze_tables), rows=_row_counts(list(s.bronze_tables)),
+            bronze_tables=list(s.bronze_tables), refreshable=s.refreshable,
+            rows={t: stats[t]["rows"] for t in s.bronze_tables},
+            loaded={t: None if s.loaded_column == NO_LOADED_COLUMN else stats[t]["loaded"] for t in s.bronze_tables},
             last_refresh_at=st.get("finished_at") or st.get("started_at"), last_state=state,
             running=running_now,
             blocked_reason=sr.blocked_reason(s, enabled=enabled, free_gb=free, running_key=running, dsn=dsn),
@@ -160,7 +161,8 @@ def list_sources() -> SourcesResponse:
             schedule=s.schedule or None,
             schedule_enabled=bool(s.schedule) and s.key in scheduled_on,
         ))
-    return SourcesResponse(sources=rows, disk_free_gb=None if free is None else round(free, 1), launch_enabled=enabled)
+    return SourcesResponse(sources=rows, disk_free_gb=None if free is None else round(free, 1), launch_enabled=enabled,
+                           pending=pending)
 
 
 @router.post("/{key}/refresh", response_model=RefreshResponse)
@@ -171,6 +173,8 @@ def refresh_source(key: str, dry_run: bool = Query(True)) -> RefreshResponse:
         raise HTTPException(status_code=404, detail=f"unknown source {key!r}")
     # From here on use the registry's own key, never the path string (#2144, CodeQL #29).
     key = src.key
+    if not src.refreshable:  # nothing to preview or launch (#4089)
+        raise HTTPException(status_code=409, detail=sr.blocked_reason(src, enabled=True, free_gb=None, running_key=None, dsn=None))
     cmds = sr.commands(src, sys.executable)
     if dry_run:
         return RefreshResponse(dry_run=True, commands=cmds)
