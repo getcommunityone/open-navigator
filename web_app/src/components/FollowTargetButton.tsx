@@ -1,3 +1,4 @@
+import { useOfferedProviders } from '../hooks/useOfferedProviders'
 /**
  * Follow button for a place, a local leader or a topic (#3569), on the place page, the person page and People Finder.
  *
@@ -80,11 +81,13 @@ export function SignInToFollow({
   /** What signing in lets the reader do: follow (the default) or save a favorite place (#2895). */
   verb?: 'follow' | 'save'
 }) {
+  // #4086: only the sign-in methods set up on this site.
+  const offeredProviders = useOfferedProviders(SIGN_IN_PROVIDERS, (p) => p.id)
   return (
     <div role="dialog" aria-label={`Sign in to ${verb}`} className="rounded-lg border border-gray-200 bg-white p-3 shadow-sm">
       <p className="text-sm text-gray-700 mb-2">Sign in to {verb}{who}. You&apos;ll come back to this page.</p>
       <div className="flex flex-wrap gap-2">
-        {SIGN_IN_PROVIDERS.map((p) => (
+        {offeredProviders.map((p) => (
           <button
             key={p.id}
             type="button"

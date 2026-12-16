@@ -1079,6 +1079,26 @@ export interface paths {
         patch: operations["update_user_profile_api_auth_profile_patch"];
         trace?: never;
     };
+    "/api/auth/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sign In Providers
+         * @description #4086: which sign-in buttons to offer. A provider not set up on this site would only answer 503, so it is left out.
+         */
+        get: operations["sign_in_providers_api_auth_providers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/batch-jobs/": {
         parameters: {
             query?: never;
@@ -17873,6 +17893,14 @@ export interface components {
              */
             for: number;
         };
+        /**
+         * SignInProviders
+         * @description The sign-in methods this site can start (#4086): those whose client id and secret are both set here.
+         */
+        SignInProviders: {
+            /** Providers */
+            providers: string[];
+        };
         /** SiteList */
         SiteList: {
             /** Limit */
@@ -23996,6 +24024,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sign_in_providers_api_auth_providers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInProviders"];
                 };
             };
         };
