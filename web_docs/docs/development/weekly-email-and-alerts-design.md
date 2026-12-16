@@ -365,7 +365,8 @@ show the state without sending the number back.
     made plain so one character can't force a 70-character segment, then the time is dropped, then the title is
     shortened or dropped; the link is never changed, and an item whose link alone passes 3 segments is not texted.
   - **Once:** migration `124_alert_match_text_send.sql` adds `alert_match.text_send_id` (FK to `text_send`, ON DELETE
-    SET NULL; `AlertMatch.text_send_id` in `api/models.py`). The send sets it in its transaction, so a match is texted
+    SET NULL). The job reads and writes it with raw SQL; it is left off the `AlertMatch` ORM model until the owner
+    applies migration 124, so an unmigrated database never breaks an API read. The send sets it in its transaction, so a match is texted
     once; the other matches wait for the next day's text. `email_send_id` is separate, so an item can go out by email
     and by text.
   - **One a day:** `text_send (user_id, period_key)` is claimed in the transaction that sends. Any row for the day,
