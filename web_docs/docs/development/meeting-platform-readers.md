@@ -29,8 +29,8 @@ python -m scrapers.platforms.run --export-whisper-queue data/cache/platform_meet
 |---|---|
 | `scrapers.platforms.legistar` | `webapi.legistar.com/v1/<client>/events`, then `/events/<id>/eventitems` for the agenda items and minutes notes |
 | `scrapers.platforms.granicus` | `<host>/ViewPublisher.php?view_id=N`, its RSS, and the caption track a `MediaPlayer.php` page links |
-| `scrapers.platforms.public_portals` | CivicClerk, CivicPlus Agenda Center, eScribe, Swagit, CivicWeb, IQM2, PrimeGov, NovusAGENDA, Cablecast, Municode |
-| `scrapers.platforms.public_video` | a government's Vimeo user, showcase, channel, or video, from Vimeo's public JSON list |
+| `scrapers.platforms.public_portals` | CivicClerk, CivicPlus Agenda Center, eScribe, Swagit, CivicWeb, IQM2, PrimeGov, Cablecast, Municode. NovusAGENDA's listing parser remains for a saved page; the crawl does not open those hosts (#3237, 2026-12-15) |
+| `scrapers.platforms.public_video` | a government's Vimeo user, showcase, channel, or video, from Vimeo's public JSON list. A single clip whose `/api/v2/video/<id>.json` answers HTTP 404 is empty (the clip is not public), not an error (#3237) |
 | `scrapers.platforms.discover` | portals from `bronze_jurisdiction_meeting_source` (#460), then Legistar client slugs by URL pattern |
 | `scrapers.platforms.store` | idempotent upserts into the bronze tables below |
 

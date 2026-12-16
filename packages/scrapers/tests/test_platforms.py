@@ -649,6 +649,56 @@ def test_vimeo_archive_keeps_dated_videos_and_skips_junk():
     ]
 
 
+def test_vimeo_missing_clip_is_empty_and_bare_user_is_not_an_archive_3237():
+    """#3237: /api/v2/video/<id>.json HTTP 404 is a clip that is not public, not a reader failure.
+
+    https://vimeo.com/user with no id is the account page. The 11 Dec crawl requested
+    /api/v2/user/videos.json for it.
+    """
+    from scrapers.platforms.public_video import read_portal, vimeo_key
+
+    assert vimeo_key("https://vimeo.com/user") is None
+    assert vimeo_key("https://vimeo.com/user143987586") == "user143987586"
+    seen: list[str] = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        seen.append(str(req.url))
+        if req.url.path == "/robots.txt":
+            return httpx.Response(404, text="nope")
+        if req.url.path == "/api/v2/video/1197430098.json":
+            return httpx.Response(404, text="not found")
+        return httpx.Response(500, text="unexpected")
+
+    async def go():
+        async with polite(handler) as http:
+            return await read_portal(http, url="https://vimeo.com/1197430098")
+
+    result = run(go())
+    assert result.status == "empty"
+    assert result.detail == "video is not public"
+    assert any(u.endswith("/api/v2/video/1197430098.json") for u in seen)
+
+
+def test_novusagenda_is_dropped_from_the_crawl_3237():
+    """#3237: NovusAGENDA hosts refuse the connection, so the crawl neither reads nor probes them."""
+    from scrapers.platforms.public_portals import DROPPED, READABLE
+    from scrapers.platforms.run import READABLE_PLATFORMS, history_targets
+
+    assert "novusagenda" in DROPPED
+    assert "novusagenda" not in READABLE
+    assert "novusagenda" not in READABLE_PLATFORMS
+    row = {
+        "jurisdiction_id": "cape_coral",
+        "state_code": "FL",
+        "platform": "novusagenda",
+        "url": "https://capecoral.novusagenda.com/",
+        "data_center_site_id": None,
+    }
+    assert survey_targets([row]) == []
+    targets, by_portal, unread = history_targets([row], "FL")
+    assert targets == [] and by_portal == {} and unread == []
+
+
 def test_survey_targets_pair_legistar_with_granicus_host():
     rows = [
         {"jurisdiction_id": "dakota_27037", "state_code": "MN", "platform": "granicus", "url": "https://dakota.granicus.com/", "data_center_site_id": "s1"},
