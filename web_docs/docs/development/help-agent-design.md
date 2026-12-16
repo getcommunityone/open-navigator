@@ -130,6 +130,72 @@ me" would need its own issue and the owner's yes.
   [Homeless resources](../data-sources/homeless-resources.md).
 - `place_meeting_mention` (one row per place, meeting and passage; #2317).
 
+## Wait times and availability (#2897)
+
+People who need care ask "how long will I wait?" and "is anything open today?". **Phase 1 gives links, not live
+numbers:** for each ER, urgent care and clinic we list, it shows where to check.
+
+**The rules**
+
+- **The emergency notice comes first.** Every view that mentions a wait starts with: "In an emergency, call 911 or go
+  to the nearest emergency room. Don't wait on a website." It also says this isn't medical advice.
+- **Only links the facility or its health system publishes:**
+  - its posted ER or urgent-care wait page;
+  - its online check-in or "On My Way" page;
+  - its public "find care / schedule" page;
+  - its patient portal's *public* page;
+  - its official phone, labelled "Call to ask if they're running behind".
+- **Each link is checked by hand** against the facility's own site and carries the date it was checked. A link
+  checked more than 180 days ago, or a dead one, is dropped, not shown.
+- **A facility with no web link but an official phone gets the phone fallback.** That is "Call … and ask if they're
+  running behind", not an empty promise. A facility with neither isn't listed.
+- **Third-party estimates are "other estimates", never scraped.** That covers erwaittimes.org, WhoWaits and Zealthy.
+  They are listed only when their terms are recorded as allowing a link (AGENTS.md, Scraping).
+- **Never:**
+  - log in to a patient portal;
+  - store anything about a reader's health;
+  - tie a care search to a person.
+
+  The route logs and traces only the place and the kind asked about.
+- **Pilot:** Tuscaloosa County (DCH Health System and nearby urgent care).
+
+**Data**
+
+`facility_care_link` is a hand-checked seed, then a model:
+
+- **Grain:** one row per facility and `link_kind`.
+- **Primary key:** `facility_care_link_id`, a hash of the facility and the kind.
+- **Foreign keys:** `ccn` → `hospital` when present, and `jurisdiction_id` → `jurisdictions`.
+- **Columns:** `facility_name`, `link_kind` (`er_wait`, `urgent_wait`, `online_check_in`, `find_care_schedule`,
+  `patient_portal_public` or `phone`), `url_or_phone`, `publisher` (`facility`, `health_system` or `third_party`),
+  `checked_on` and `notes`.
+- **Excluded from serving:** stale rows, and third-party rows without recorded permission.
+
+**API (built, first part of #2897, 16 Dec 2026)**
+
+`GET /api/help/care-links?jurisdiction_id=&kind=er|urgent|clinic` returns `available`, `emergency_notice`,
+`not_medical_advice`, `facilities` (each with `facility_name`, `ccn`, `links` and `fallback`) and `note`.
+
+- Each link has `link_kind`, a plain `label`, `url_or_phone`, `publisher` and `checked_on`.
+- **Link order by kind:**
+  - `er`: the ER wait, then check-in, then phone;
+  - `urgent`: the urgent-care wait, then check-in, then phone;
+  - `clinic`: find care / schedule, then the portal's public page, then check-in, then phone;
+  - no kind: every kind of link, wait pages first and phone last.
+- The route applies the 180-day rule again, so a stale row is never served.
+- Until the table is published, it answers 200 with `available: false`, the notice and no facilities. Any other
+  database failure answers the same way, with the error logged, so the notice is never missing.
+- The response adds `label`, `fallback`, `available`, `not_medical_advice` and `note` to the issue's contract.
+
+**Still to come on #2897**
+
+- the hand-checked Tuscaloosa seed and its dbt model with the tests above;
+- the place page's help section;
+- the help agent's `get_service` returning the same links and notice.
+
+**Phase 2 (a separate issue):** a live wait number, shown only where the facility publishes it publicly and its terms
+allow reuse. It shows "as of" with the time, and is hidden once it is older than 30 minutes.
+
 ## Privacy
 
 These follow AGENTS.md, "Privacy and data ethics" and "Our users' data".
