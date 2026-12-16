@@ -2017,7 +2017,7 @@ async def _traced_subsearch(
 _SPELL_RETRY: contextvars.ContextVar[bool] = contextvars.ContextVar("search_spell_retry", default=False)
 
 
-def _as_typed_total(type_totals: Dict[str, int], results: List[Any]) -> int:
+def _as_typed_total(type_totals: dict[str, int], results: list[Any]) -> int:
     """Matches for the query as typed (#4141).
 
     The documents leg corrects its own spelling when it finds nothing; rows it found under a corrected spelling are
