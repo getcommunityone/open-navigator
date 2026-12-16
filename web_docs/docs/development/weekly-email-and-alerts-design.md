@@ -129,8 +129,8 @@ All signed-in routes use `require_auth` and send `Cache-Control: no-store`; none
 - `GET` and `PUT /api/me/email-prefs` `{alert_frequency, all_off}`.
 - `GET` and `POST /api/unsubscribe` (public, above).
 
-GA gets `subscribe` with `content_type=weekly_email` or `topic_alert` after the server confirms, and `unsubscribe`
-with the same values. Neither carries an id or an address.
+GA gets `subscribe_town_newsletter` or `set_alert` (`content_type=topic`) after the server confirms, and `unsubscribe` with
+`content_type` = `weekly_email` or `topic_alert`. None carries an id or an address. Names changed in #4121.
 
 ## Jobs
 
@@ -187,9 +187,9 @@ Both run on GitHub Actions (free), never on paid compute.
   click (`FollowTargetButton.tsx`). Once followed, the place page shows the switch "This week in [place] by email on
   Mondays: on/off" (`WeeklyEmailSwitch.tsx`), and Settings → Following shows the same switch for every followed place.
   The switch shows only the server's setting; while it is unknown, nothing is shown.
-- **GA.** A new place follow that the server says turned the email on fires `subscribe` twice: `content_type=place`
-  (as before) and `content_type=weekly_email` (no id). The switch fires `subscribe` or `unsubscribe` with
-  `content_type=weekly_email` when the server says it changed.
+- **GA.** A new place follow that the server says turned the email on fires `follow` (`content_type=place`) and
+  `subscribe_town_newsletter` (no id). The switch fires `subscribe_town_newsletter`, or `unsubscribe` with
+  `content_type=weekly_email`, when the server says it changed (#4121).
 - **Job** (`packages/core-lib/src/core_lib/notify/`): `weekly_email.py` (readers, the claim, pacing, the CLI),
   `editions.py` (the place paper's served fields) and `weekly_render.py` (HTML and plain text through
   `core_lib.email`). `--week` takes the Monday of the edition week and defaults to the last full week. Readers need a
@@ -252,9 +252,8 @@ Both run on GitHub Actions (free), never on paid compute.
 - **No place alerts.** The issue also named place alerts ("a new meeting record of the place"). This design gives a
   followed place its weekly email instead (Decisions 1 and 2), so there is no separate place alert and no GA
   `place_alert`.
-- **GA.** A new topic follow that the server says turned alerts on fires `subscribe` twice: `content_type=topic` (as
-  before) and `content_type=topic_alert` (no id). The topic switch fires `subscribe` or `unsubscribe` with
-  `topic_alert` when the server says it changed. Stopping all email in Settings fires `unsubscribe` with `all_email`.
+- **GA.** A new topic follow that the server says turned alerts on fires `follow` (`content_type=topic`) and
+  `set_alert` (`content_type=topic`, no id). The topic switch fires `set_alert`, or `unsubscribe` with `topic_alert`, when the server says it changed. Stopping all email in Settings fires `unsubscribe` with `all_email`.
 - **"Your topics this week"** in the Monday email (`alert_render.py`, `weekly_render.py`). For readers who keep alerts
   weekly: their matches no email has carried yet, still dated today or later, grouped by topic, up to 5 lines a topic
   soonest first, then "And N more on [topic]" linked to its story page. Only the listed lines are marked as sent; the

@@ -9,12 +9,28 @@
  */
 
 /**
- * Key events (conversions) are one name per action (owner, 2026-12-07): the reader acting for themselves, and the same
- * action sent on behalf of someone else (`share_*`, with `method` = text, voice_script, copy or native). `send_text` also
- * fires for every text sent, with `content_type` saying what was sent; it overlaps the `share_*` events, so never add them up.
- * The rest (`select_content`, `map_drill`, `share`) are engagement, not conversions.
+ * The key events (conversions) GA receives from the page (#4121, owner 2026-12-16). GA allows 30 per property, so there is one
+ * name per kind of conversion, and `content_type` says which one it was. `donation_completed` is the server's.
+ * `python -m hosting.analytics.key_events` reads this type and marks these names in GA, so keep one quoted name per line.
  */
-export type ConversionEvent =
+export type KeyEvent =
+  /** The reader acted for themselves; `content_type` is the `ConversionAction`. */
+  | 'take_action'
+  /** The same on behalf of someone else (`share_*`), with `method` = text, voice_script, copy or native. */
+  | 'share_action'
+  /** A place's weekly email was turned on. */
+  | 'subscribe_town_newsletter'
+  /** An alert was turned on; `content_type` is an `AlertKind`. */
+  | 'set_alert'
+  /** A new follow; `content_type` is a `FollowKind`. */
+  | 'follow'
+  | 'sign_up'
+
+/**
+ * What a reader can do, one code per action. `track()` takes the code and sends `take_action` or `share_action` with the code
+ * as `content_type`. A donation that follows an action carries the same code. Adding one here needs nothing in GA.
+ */
+export type ConversionAction =
   | MeetingConversion
   | 'call_representative'
   | 'email_representative'
@@ -25,20 +41,16 @@ export type ConversionEvent =
   | 'share_representative'
   | 'share_shelter'
   | 'share_health_center'
-  | 'send_text'
-  | 'sign_up'
-  | 'subscribe'
   /** #4059: the reader opened a question to a city in their email, phone or clipboard (`method`). */
   | 'ask_city'
   /** #4059: the API stored the city's reply a reader sent in. */
   | 'city_reply_sent'
 
-/**
- * `subscribe` (#3569): one key event for every subscription, so the GA key-event cap holds. `content_type` says what was
- * followed. Fired only after the API confirms a new follow (its answer says `created`), never on the click and never for
- * a follow that was already there. Later kinds (topic_alert, place_alert, weekly_email, meeting_reminder) reuse it.
- */
-export type SubscribeContentType = 'place' | 'leader' | 'topic'
+/** What can be followed (#3569). `follow` fires only after the API confirms a new follow, never on the click. */
+export type FollowKind = 'place' | 'leader' | 'topic'
+
+/** What an alert can be set on. Only `topic` exists today (#3578); `place` and `person` are for when those alerts do. */
+export type AlertKind = 'topic' | 'place' | 'person'
 
 /** Adding a meeting to a calendar, and sending it to someone, one pair per kind of meeting (#2325). */
 export type MeetingConversion =
@@ -87,7 +99,10 @@ export function meetingConversion(kind: MeetingKind, isShelter = false): { add: 
  * `weekly_email`, `topic_alert` or `all_email`; never an id, a token or an address.
  */
 export type AnalyticsEvent =
-  | ConversionEvent
+  | ConversionAction
+  | Exclude<KeyEvent, 'take_action' | 'share_action'>
+  /** Every text sent from an action. Not a key event: the same text is a `share_action` with `method=text`. */
+  | 'send_text'
   | 'map_drill'
   | 'select_content'
   | 'share'
@@ -157,6 +172,40 @@ export function cleanParams(params: AnalyticsParams = {}): AnalyticsParams {
   return out
 }
 
+const ACTIONS: Record<ConversionAction, true> = {
+  add_local_gov_meeting: true,
+  share_local_gov_meeting: true,
+  add_local_shelter_meeting: true,
+  share_local_shelter_meeting: true,
+  add_public_hearing: true,
+  share_public_hearing: true,
+  add_comment_deadline: true,
+  share_comment_deadline: true,
+  add_state_bill_action: true,
+  share_state_bill_action: true,
+  add_nonprofit_event: true,
+  share_nonprofit_event: true,
+  add_conference: true,
+  share_conference: true,
+  call_representative: true,
+  email_representative: true,
+  contact_shelter: true,
+  call_health_center: true,
+  add_to_home_screen: true,
+  add_ai_assistant: true,
+  share_representative: true,
+  share_shelter: true,
+  share_health_center: true,
+  ask_city: true,
+  city_reply_sent: true,
+}
+
+/** What GA receives for an event: an action goes out as its group, with the action as `content_type`. */
+export function gaEvent(name: AnalyticsEvent, params?: AnalyticsParams): [string, AnalyticsParams] {
+  if (!Object.prototype.hasOwnProperty.call(ACTIONS, name)) return [name, cleanParams(params)]
+  return [name.startsWith('share_') ? 'share_action' : 'take_action', cleanParams({ ...params, content_type: name })]
+}
+
 /** The rule `index.html` applies before it loads GA. */
 export function shouldLoadAnalytics(env: { hostname: string; doNotTrack: string | null | undefined; gpc: boolean | undefined }): boolean {
   const h = env.hostname
@@ -172,7 +221,8 @@ export function track(name: AnalyticsEvent, params?: AnalyticsParams): void {
   const w = window as unknown as { gtag?: Gtag; __gaOn?: boolean }
   if (!w.__gaOn || typeof w.gtag !== 'function') return
   try {
-    w.gtag('event', name, { ...cleanParams(params) })
+    const [event, sent] = gaEvent(name, params)
+    w.gtag('event', event, { ...sent })
   } catch {
     // Analytics never breaks the page.
   }

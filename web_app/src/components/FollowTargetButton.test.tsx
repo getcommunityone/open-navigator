@@ -164,7 +164,7 @@ describe('GA subscribe', () => {
   it('fires once the server confirms a new follow', () => {
     reportSubscribe(state(true), 'AL')
     expect(ga.events).toEqual([
-      { name: 'subscribe', params: { content_type: 'place', item_id: 'test_place_al', state_code: 'AL' } },
+      { name: 'follow', params: { content_type: 'place', item_id: 'test_place_al', state_code: 'AL' } },
     ])
   })
 
