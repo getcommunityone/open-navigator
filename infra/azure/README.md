@@ -114,6 +114,8 @@ az billing invoice-section list --account-name <ba> --profile-name <bp> -o table
 checks and plans on PRs and pushes to `main` touching `infra/azure/**`. **A merge never applies
 anything** (#3699): the workflow applies only when the owner starts it by hand with `apply` ticked.
 The owner normally applies from their own machine with `make deploy-infra`, because the state is there.
+Every plan is shown in plain words on the run page, the PR and the `terraform-plan` artifact
+([Terraform plan review](../../web_docs/docs/development/terraform-plan-review.md), #3754).
 It authenticates via **workload-identity federation** (OIDC), so there is no client secret in GitHub.
 Configure once:
 
