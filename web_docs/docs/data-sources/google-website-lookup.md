@@ -177,7 +177,15 @@ state-directory cache. A URL already saved there drops out of the next build. A 
 state directories. `build --kind league` (or `state_directory`) builds one kind only; the default builds both.
 Tests: `packages/scrapers/tests/test_save_page_queue_league_2767.py`.
 
+### The league downloader reads saved pages (fourth slice, 2026-12-16)
+
+`download_league_city_directories` reads a page from `leagueofcities/<ST>/saved_pages/` when a person saved that URL,
+and fetches it only when nobody did, so a saved homepage or directory page fills that state's directory on the next
+run. A saved page is read with status 200 and no request or pause. Links on it are still followed over the network
+under the usual rules, and a page that refuses us becomes a new task. The index's last line for a URL wins, and a line
+whose file is missing is ignored. (California's `my.calcities.org` grid has its own reader and doesn't use saved pages.)
+Tests: `packages/scrapers/tests/test_league_reads_saved_pages_2767.py`.
+
 ### Not built yet
 
-- The league downloader reads `saved_pages/` before fetching, so a saved page fills that state's directory.
 - After a save, the places the page's links matched, beside the link count.
