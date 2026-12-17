@@ -3,43 +3,21 @@ pr: 4248
 branch: feat/4239-how-it-works
 title: "feat(web_app): How it works gets its own pages"
 author: jcbowyer
-reviewed_at: 2026-12-17
-reviewer: github-actions
-head_sha: 18f938e45717527020686aa650561e284b474baa
-verdict: approve
+reviewed_at: 2026-12-16
+reviewer: coordinator
+head_sha: e8d95a068a5fbe50089e0c8604dbc109d0e4b48f
+verdict: approve-with-nits
 ---
 
 # PR Review: feat(web_app): How it works gets its own pages
 
 ## Summary
 
-Automated review (#648) for PR #4248 on `feat/4239-how-it-works`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
-
-## Scope of Change
-
-- `web_app/src/App.tsx`
-- `web_app/src/data/seo/routes.json`
-- `web_app/src/pages/About.tsx`
-- `web_app/src/pages/howitworks/HowItWorks.test.tsx`
-- `web_app/src/pages/howitworks/HowItWorks.tsx`
-- `web_app/src/pages/howitworks/HowItWorksGuide.tsx`
-- `web_app/src/pages/howitworks/guides.tsx`
-- `web_docs/docs/development/how-it-works-pages.md`
-- `web_docs/sidebars.ts`
-
-## CI Status
-
-See the PR checks on `18f938e45717`.
+Nine reader guides at their own addresses, plus the list that opens them. The text was read line by line against the code and the written rules: nothing promises a feature that isn't built, and no counts are shown. The About page's license claim is corrected to match LICENSE. Nothing blocking.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+All clean. The only figures are the counting rules (5 residents, 30%, 20 recorded meetings), tested against the constants in `readingKey.ts` and `topic_timeline.py`.
 
 ## Findings
 
@@ -47,14 +25,29 @@ See the PR checks on `18f938e45717`.
 
 None.
 
-### 🟡 Should fix (Important)
+### 🟡 Should fix (Important, non-blocking)
 
-None from automated heuristics.
+None.
 
-### 🔵 Nit (Minor)
+### 🔵 Nits / suggestions (Minor)
 
-None from automated heuristics.
+- The editorial standards restate decided rules. The owner may want to add a named contact or a response time, which no rule sets today.
+- A guide's title and summary are held in `guides.tsx` and in `routes.json`; a test checks they match.
+
+## Test Coverage
+
+New tests cover the list, every guide, the unknown address, the search-engine entries and the counting numbers. Run locally: page tests, `tsc`, eslint, docs build.
+
+## Scope of Change
+
+- 10 files changed, 838 insertions(+), 2 deletions(-)
+- Areas touched: web_app, web_docs
+- Range reviewed: `origin/main...e8d95a068`
+
+## CI Status
+
+The required checks must be green on the final commit before merge.
 
 ## Verdict
 
-**approve**
+approve-with-nits. Merge when the required checks are green.
