@@ -37,7 +37,7 @@ htmlbody {
   background-color: #ffffff !important;
 }
 
-/* Brand row — match web_app SiteHeader (C1 mark + Open Navigator / by CommunityOne). */
+/* Brand row — match web_app SiteHeader (C1 mark + CommunityOne / Navigator, #2350, #4244). */
 @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Source+Sans+3:wght@400;500;600;700&display=swap');
 
 .navbar {
@@ -80,9 +80,9 @@ htmlbody {
   line-height: 1.05;
 }
 
-/* The company under the product name, as in SiteHeader. */
+/* “Navigator” on the second line, as in SiteHeader (#4244). */
 .navbar__title::after {
-  content: 'by CommunityOne';
+  content: 'Navigator';
   display: block;
   font-family: 'Source Sans 3', system-ui, sans-serif;
   font-size: 0.72rem;

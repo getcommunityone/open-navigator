@@ -160,10 +160,10 @@ const config: Config = {
       respectPrefersColorScheme: false,
     },
     navbar: {
-      // Same name as the site's header; custom.css adds "by CommunityOne" under it.
-      title: 'Open Navigator',
+      // Brand text is restyled in custom.css: CommunityOne, with Navigator on the second line (#2350, #4244).
+      title: 'CommunityOne',
       logo: {
-        alt: 'Open Navigator by CommunityOne',
+        alt: 'CommunityOne Navigator',
         src: 'img/communityone_logo.svg',
         href: process.env.APP_URL || (process.env.NODE_ENV === 'development' ? 'http://localhost:5173' : 'https://www.communityone.com'),
         target: '_self',

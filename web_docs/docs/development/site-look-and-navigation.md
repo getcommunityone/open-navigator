@@ -421,8 +421,8 @@ one spoke against the question, and the whole national map drew empty.
 
 ## Decision (16 Dec 2026, #4238): the docs header matches the site's
 
-- The docs site's header carries the same name as the site, **Open Navigator, by CommunityOne**, and links back with
-  "Open the site".
+- The name is **CommunityOne**, with **Navigator** on the second line. The site's header moves to the same name in
+  [#4244](https://github.com/getcommunityone/open-navigator/issues/4244). "Open the site" links back.
 - It runs the full width of the page, so the logo sits over the left menu and the search box over the right edge.
 - Its left links are for readers: **Docs, Citizens, Policy, Data**. The Developers and Operations pages are for our own
   team. They are linked from the footer, at the same addresses, until they move to the private agile-navigator repository
