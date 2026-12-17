@@ -83,6 +83,7 @@ LEGS = {
         ["dm_day.c1_event_id = event_bill.c1_event_id", "latest_action_date"],
     ),
     "news": (search_postgres.news_matches, search.count_news, ["(s.story_at AT TIME ZONE 'UTC')::date"]),
+    "newsletters": (search_postgres.newsletter_matches, search.count_newsletters, ["(i.week_start + 0)"]),  # #4415
 }
 
 
