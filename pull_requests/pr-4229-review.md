@@ -3,66 +3,31 @@ pr: 4229
 branch: feat/4213-our-town-weekly
 title: "feat(web): call the weekly town newsletter Our Town Weekly everywhere"
 author: jcbowyer
-reviewed_at: 2026-12-17
-reviewer: github-actions
-head_sha: dc0ffdd18a23a5a0e9fae8a6f7aa450f13c4a39f
-verdict: approve
+reviewed_at: 2026-12-16
+reviewer: coordinator
+head_sha: 27a40181e3faa4f915b63d840d00c0bb02740a9f
+verdict: approve-with-nits
 ---
 
-# PR Review: feat(web): call the weekly town newsletter Our Town Weekly everywhere
+# PR Review: call the weekly town newsletter Our Town Weekly everywhere
 
 ## Summary
 
-Automated review (#648) for PR #4229 on `feat/4213-our-town-weekly`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Words only: the site, the weekly email and the unsubscribe page now use one name, with the place at the end. Addresses,
+API fields and tables are unchanged. Nothing blocking.
 
 ## Scope of Change
 
-- `api/routes/editions.py`
-- `api/routes/unsubscribe.py`
-- `packages/core-lib/src/core_lib/email/message.py`
-- `packages/core-lib/src/core_lib/notify/__init__.py`
-- `packages/core-lib/src/core_lib/notify/newsletter.py`
-- `packages/core-lib/src/core_lib/notify/weekly_email.py`
-- `packages/core-lib/src/core_lib/notify/weekly_render.py`
-- `packages/core-lib/tests/test_email.py`
-- `packages/core-lib/tests/test_weekly_email.py`
-- `tests/db/test_topic_alerts_db.py`
-- `tests/db/test_weekly_email_db.py`
-- `tests/test_unsubscribe_routes.py`
-- `web_app/src/App.tsx`
-- `web_app/src/api/editions.ts`
-- `web_app/src/components/EmailSwitch.tsx`
-- `web_app/src/components/FollowTargetButton.tsx`
-- `web_app/src/components/LocationPickerDialog.tsx`
-- `web_app/src/components/PlacePaper.test.tsx`
-- `web_app/src/components/PlacePaper.tsx`
-- `web_app/src/components/WeeklyEmailSwitch.test.tsx`
-- `web_app/src/components/WeeklyEmailSwitch.tsx`
-- `web_app/src/pages/ThisWeek.test.tsx`
-- `web_app/src/pages/ThisWeek.tsx`
-- `web_app/src/pages/Unsubscribe.test.tsx`
-- `web_app/src/pages/Unsubscribe.tsx`
-- `web_app/src/utils/newsletter.ts`
-- `web_docs/docs/development/azure-services.md`
-- `web_docs/docs/development/follows-and-subscriptions.md`
-- `web_docs/docs/development/site-map.md`
-- `web_docs/docs/development/top-navigation-decision.md`
-- `web_docs/docs/development/weekly-edition-design.md`
-- `web_docs/docs/development/weekly-email-and-alerts-design.md`
+- Files changed: 32 (+151 / -94)
+- Areas touched: web_app, packages/core-lib, api (one answer's wording), web_docs
 
 ## CI Status
 
-See the PR checks on `dc0ffdd18a23`.
+The required checks must be green on the final commit before merge.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+All clean. The one database address in the diff is a reformatted test line with an example host.
 
 ## Findings
 
@@ -70,14 +35,29 @@ See the PR checks on `dc0ffdd18a23`.
 
 None.
 
-### 🟡 Should fix (Important)
+### 🟡 Should fix (Important, non-blocking)
 
-None from automated heuristics.
+None.
 
-### 🔵 Nit (Minor)
+### 🔵 Nits / suggestions (Minor)
 
-None from automated heuristics.
+- The name is held twice, in `newsletter.ts` and `newsletter.py`. Each file points to the other; nothing checks they match.
+
+## Repo-Rule Compliance
+
+| Rule | Pass? | Notes |
+|---|---|---|
+| Issue first | yes | Closes #4213; the nickname line is #4212 |
+| Conventional Commits | yes | |
+| No fabricated data | yes | No nickname is shown until a checked one exists |
+| Scope label matches filter | yes | The page and tab titles still name the place and week |
+| Docs | yes | Weekly edition, email, follows, navigation and site map pages |
+| Shared libraries | yes | core-lib tests and the API's unsubscribe tests ran |
+
+## Test Coverage
+
+250 Python tests and 91 page tests passed locally, with the new title, subject, heading and stop-link wording asserted.
 
 ## Verdict
 
-**approve**
+approve-with-nits. Merge when the required checks are green.
