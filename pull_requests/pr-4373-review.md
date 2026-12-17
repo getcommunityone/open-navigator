@@ -4,39 +4,24 @@ branch: feat/4371-unknown-document-hosts
 title: "feat(scrapers): keep agenda links on document sites we don't recognize, and count them (#4371)"
 author: jcbowyer
 reviewed_at: 2026-12-17
-reviewer: github-actions
-head_sha: bb020be01b71eb6a686bf1be3759a4e84f79ba1f
-verdict: approve
+reviewer: python-packages-specialist subagent (read-only) and coordinator
+head_sha: b5c9da713
+verdict: approve-with-nits
 ---
 
 # PR Review: feat(scrapers): keep agenda links on document sites we don't recognize, and count them (#4371)
 
 ## Summary
 
-Automated review (#648) for PR #4373 on `feat/4371-unknown-document-hosts`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
-
-## Scope of Change
-
-- `packages/scrapers/src/scrapers/discovery/document_hosts.py`
-- `packages/scrapers/src/scrapers/discovery/page_links.py`
-- `packages/scrapers/src/scrapers/discovery/survey_meeting_sources.py`
-- `packages/scrapers/tests/test_document_hosts_4371.py`
-- `packages/scrapers/tests/test_survey_meeting_sources.py`
-- `web_docs/docs/development/data-center-meeting-sources.md`
+The survey keeps agenda links that go to an outside site with no reader, and a report counts those sites. No outside site is fetched. 35 tests in the new file and the survey tests pass offline.
 
 ## CI Status
 
-See the PR checks on `bb020be01b71`.
+Required checks are read on the final commit before merging.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+Clean. No served path changes what it shows about a person, and no data is deleted.
 
 ## Findings
 
@@ -44,14 +29,17 @@ See the PR checks on `bb020be01b71`.
 
 None.
 
-### 🟡 Should fix (Important)
+### 🟡 Should fix (Important), all fixed in this PR
 
-None from automated heuristics.
+1. News stories, pictures and language-switch links could count as agendas. They are now left out, with tests.
+2. Any link to a document store on an agendas page counted, forms included. Forms, applications and policies are now left out.
+3. A limited re-read could stall on sites that keep failing. The help text and docs say to use --batch, and the option now needs --types and a real date.
 
-### 🔵 Nit (Minor)
+### 🔵 Nit (Minor), left as they are
 
-None from automated heuristics.
+- A government's second domain that isn't .gov or .us is counted as an outside host. The report's example link makes it easy to spot.
+- The progress line doesn't count sites whose earlier result was kept.
 
 ## Verdict
 
-**approve**
+**approve-with-nits**
