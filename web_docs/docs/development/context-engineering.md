@@ -1,7 +1,7 @@
 ---
 sidebar_position: 6
 title: Context engineering
-description: The six principles for what an AI model in Open Navigator is allowed to see and must know, and where each one applies in this repository.
+description: The six principles for what an AI model in CommunityOne Navigator is allowed to see and must know, and where each one applies in this repository.
 ---
 
 # Context engineering
@@ -9,7 +9,7 @@ description: The six principles for what an AI model in Open Navigator is allowe
 Prompt engineering shapes the instruction: how the model should phrase its answer. Context engineering designs
 everything the model works from: what it must know to answer correctly, and whether it's allowed to know it.
 
-Open Navigator puts a lot in front of models. Gemini reads meeting transcripts and writes the decisions, quotes and
+CommunityOne Navigator puts a lot in front of models. Gemini reads meeting transcripts and writes the decisions, quotes and
 dollar amounts the site shows. Jev screens transcripts. Coding agents read this repository. In each case the context is
 an engineering asset: governed, versioned and tested, not whatever happens to land in the window.
 
@@ -36,7 +36,7 @@ conflicting definitions in it confuse the model.
 council meeting where the vote you care about takes ten minutes, the other 170 minutes are noise for that question.
 Noise isn't harmless: the model spreads its attention over all of it, so it's likelier to miss the part that matters
 or use the wrong one of two similar things, and every word is billed. More examples, and how we cut it down:
-[How Open Navigator uses AI](./ai-overview.md#what-noise-means).
+[How CommunityOne Navigator uses AI](./ai-overview.md#what-noise-means).
 
 - **Semantic chunking:** split documents at units of meaning (a caption segment, a Markdown section, a JSON object),
   not at an arbitrary character count.

@@ -462,7 +462,7 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
 @app.exception_handler(500)
 async def internal_server_error_handler(request: Request, exc: Exception):
     """Handle internal server errors with a generic message (hide details from users)."""
-    logger.error(f"Internal server error on {request.url.path}: {exc}")
+    logger.error(f"Internal server error on {redact_locations(request.url.path)}: {exc}")  # no ZIP (#4312)
     return error_response(
         request,
         status_code=500,

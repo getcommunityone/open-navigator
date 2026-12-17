@@ -1,4 +1,4 @@
-"""``GET /api/governing-body?address=`` (#244, CORE-4.1): which body governs an address, its city or its county.
+"""``POST /api/governing-body`` (#244, CORE-4.1): which body governs an address or a point, its city or its county.
 
 A resident who lobbies the wrong body loses weeks. Inside a city's or village's limits the city governs local matters;
 on unincorporated land the county does, or, in the states where towns and townships are governments, the town.
@@ -7,7 +7,9 @@ The point-in-polygon step is the U.S. Census Geocoder (``geographies/onelineaddr
 boundaries), so we hold no boundary files for it. Its layers give GEOIDs that match ``jurisdictions.geoid``:
 an incorporated place is 7 digits, a county subdivision 10, a county 5.
 
-The address is used for the lookup only: it is never stored or logged (AGENTS.md, Privacy: our users' data). A place
+The reader's address, or the point their device gave, arrives in the body, so it is in no link, log or browser history
+(#4312). It is used for this one answer: never stored, logged, put on a span or cached (AGENTS.md, Privacy: our users'
+data). There is no GET form, because a link would carry the address. A place
 Census matched but ``jurisdictions`` doesn't hold comes back with the Census name and a null ``jurisdiction_id``,
 never a guessed id.
 """
@@ -20,10 +22,10 @@ from typing import Any, Literal
 import asyncpg
 import httpx
 from core_lib.jurisdictions.state_fips import state_code_for_geoid
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Response
 from loguru import logger
 from opentelemetry import trace
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from api.routes.official_contacts import _COUNTY_SQL as COUNTY_OFFICIALS_SQL
 from api.routes.official_contacts import _SQL as PLACE_OFFICIALS_SQL
@@ -42,6 +44,7 @@ tracer = trace.get_tracer(__name__)
 logging.getLogger("httpx").setLevel(logging.WARNING)
 
 CENSUS_URL = "https://geocoding.geo.census.gov/geocoder/geographies/onelineaddress"
+CENSUS_POINT_URL = "https://geocoding.geo.census.gov/geocoder/geographies/coordinates"
 CENSUS_SOURCE = "U.S. Census Bureau Geocoder (current boundaries)"
 USER_AGENT = "open-navigator (civic data; https://github.com/getcommunityone/open-navigator)"
 LAYERS = ("Incorporated Places", "County Subdivisions", "Counties")
@@ -60,8 +63,26 @@ class Body(BaseModel):
     state_code: str | None = None
 
 
+class LookupRequest(BaseModel):
+    """A street address, or a point from the reader's device. One or the other."""
+
+    address: str | None = Field(None, min_length=5, max_length=200, description="A one-line US street address.")
+    latitude: float | None = Field(None, ge=-90, le=90)
+    longitude: float | None = Field(None, ge=-180, le=180)
+
+    @model_validator(mode="after")
+    def _one_question(self) -> LookupRequest:
+        if self.address is not None and len(self.address.strip()) < 5:
+            raise ValueError("Send a whole street address.")
+        point = self.latitude is not None and self.longitude is not None
+        half = (self.latitude is None) != (self.longitude is None)
+        if half or point == (self.address is not None):
+            raise ValueError("Send an address, or a latitude and longitude.")
+        return self
+
+
 class GoverningBody(BaseModel):
-    matched_address: str | None = Field(None, description="The address as Census matched it.")
+    matched_address: str | None = Field(None, description="The address as Census matched it; null for a point.")
     governing: Body | None = Field(None, description="The body that governs local matters at this address.")
     county: Body | None = Field(None, description="The county the address is in (it governs county matters either way).")
     unincorporated: bool | None = Field(None, description="True outside every incorporated place; null when not matched.")
@@ -96,18 +117,28 @@ def pick_bodies(geos: dict[str, Any]) -> tuple[Basis | None, dict[str, Any] | No
 
 async def census_match(address: str, layers: tuple[str, ...] = LAYERS) -> dict[str, Any] | None:
     """The first Census address match (``addressMatches[0]``), or None. One request, identified, with a timeout."""
+    matches = (await _census(CENSUS_URL, {"address": address}, layers)).get("addressMatches") or []
+    return matches[0] if matches else None
+
+
+async def census_point(latitude: float, longitude: float) -> dict[str, Any] | None:
+    """The Census areas a point is in, shaped like an address match, or None outside them all."""
+    geos = (await _census(CENSUS_POINT_URL, {"x": longitude, "y": latitude}, LAYERS)).get("geographies") or {}
+    return {"geographies": geos} if any(geos.values()) else None
+
+
+async def _census(url: str, where: dict[str, Any], layers: tuple[str, ...]) -> dict[str, Any]:
     params = {
-        "address": address,
+        **where,
         "benchmark": "Public_AR_Current",
         "vintage": "Current_Current",
         "layers": ",".join(layers),
         "format": "json",
     }
     async with httpx.AsyncClient(timeout=20, headers={"User-Agent": USER_AGENT}) as client:
-        resp = await client.get(CENSUS_URL, params=params)
+        resp = await client.get(url, params=params)
         resp.raise_for_status()
-        matches = ((resp.json() or {}).get("result") or {}).get("addressMatches") or []
-    return matches[0] if matches else None
+        return (resp.json() or {}).get("result") or {}
 
 
 _SQL = "SELECT jurisdiction_id, name, jurisdiction_type, geoid, state_code FROM jurisdictions WHERE geoid = ANY($1::text[])"
@@ -141,19 +172,24 @@ def to_body(row: dict[str, Any] | None, ours: dict[str, dict[str, Any]]) -> Body
     )
 
 
-@router.get("", response_model=GoverningBody)
-async def governing_body(
-    address: str = Query(..., min_length=5, max_length=200, description="A one-line US street address."),
-) -> GoverningBody:
-    """Whether the city, the town or the county governs this address, by Census boundaries."""
+@router.post("", response_model=GoverningBody)
+async def governing_body(body: LookupRequest, response: Response) -> GoverningBody:
+    """Whether the city, the town or the county governs here, by Census boundaries. Nothing the reader sends is kept."""
+    response.headers["Cache-Control"] = "no-store"
+    return await _resolve(body)
+
+
+async def _resolve(body: LookupRequest) -> GoverningBody:
     with tracer.start_as_current_span("governing-body.lookup") as span:
         try:
-            match = await census_match(address.strip())
-        except (httpx.HTTPError, ValueError) as exc:
-            # never log the address itself
+            if body.address is not None:
+                match = await census_match(body.address.strip())
+            else:
+                match = await census_point(body.latitude, body.longitude)
+        except (httpx.HTTPError, ValueError, AttributeError, TypeError) as exc:
+            # A web error's text holds the request's URL, and so the address: log and send only its type.
             logger.warning("governing body: Census geocoder unavailable ({})", type(exc).__name__)
-            span.record_exception(exc)
-            raise HTTPException(status_code=503, detail="The address lookup is unavailable right now.") from exc
+            raise HTTPException(status_code=503, detail="The address lookup is unavailable right now.") from None
         if not match:
             span.set_attribute("governing_body.matched", False)
             return GoverningBody()
@@ -205,13 +241,15 @@ NOTE_ALL_SEATS = (
 )
 
 
-@router.get("/officials", response_model=GoverningOfficials)
-async def governing_body_officials(
-    address: str = Query(..., min_length=5, max_length=200, description="A one-line US street address."),
-    limit: int = Query(10, ge=1, le=MAX_OFFICIALS),
-) -> GoverningOfficials:
-    """The seated officials of the body that governs this address, with their district and official contacts."""
-    resolved = await governing_body(address=address)
+class OfficialsRequest(LookupRequest):
+    limit: int = Field(10, ge=1, le=MAX_OFFICIALS)
+
+
+@router.post("/officials", response_model=GoverningOfficials)
+async def governing_body_officials(body: OfficialsRequest, response: Response) -> GoverningOfficials:
+    """The seated officials of the body that governs here, with their district and official contacts."""
+    response.headers["Cache-Control"] = "no-store"
+    resolved = await _resolve(body)
     gov = resolved.governing
     if gov is None or resolved.basis is None:
         return GoverningOfficials(matched_address=resolved.matched_address)
@@ -229,7 +267,7 @@ async def governing_body_officials(
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
-                rows = list(await conn.fetch(sql, state_code, key, limit))
+                rows = list(await conn.fetch(sql, state_code, key, body.limit))
         except asyncpg.exceptions.UndefinedTableError:
             logger.warning("contact_official is not published yet")
             return GoverningOfficials(**base, available=False, note="The officials list isn't published yet.")

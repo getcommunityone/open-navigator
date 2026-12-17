@@ -1,4 +1,4 @@
-# Databricks Apps runtime configuration for Open Navigator.
+# Databricks Apps runtime configuration for CommunityOne Navigator.
 #
 # Single-process deployment: FastAPI (api.main:app) serves the REST API AND the
 # built React/Vite frontend + Docusaurus docs as static files. There is no nginx

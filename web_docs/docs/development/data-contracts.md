@@ -181,7 +181,7 @@ to a catalog.
 
 ## Later: Ontos and DQX
 
-Both are Databricks Labs projects, which Databricks provides for exploration without formal support. Open Navigator
+Both are Databricks Labs projects, which Databricks provides for exploration without formal support. CommunityOne Navigator
 runs on Postgres, so neither is in use, and nothing here depends on them.
 
 - **[Ontos](https://github.com/databrickslabs/ontos)** ("a business catalog for Unity Catalog") reads ODCS v3.1.0 and

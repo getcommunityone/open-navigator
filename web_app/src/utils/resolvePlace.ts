@@ -7,6 +7,14 @@ import api from '../lib/api'
 import type { LocationData } from '../contexts/LocationContext'
 import { nominatimUsStateCode } from './stateMapping'
 
+/** Said instead of looking up a street address: only the town is needed, so the address is never sent (#4306). */
+export const NO_STREET_ADDRESS = 'Type just your ZIP code, or your city or county.'
+
+/** "123 Main St": a house number, then words. A ZIP alone, or a place with a number after its name, is not one. */
+export function looksLikeStreetAddress(text: string): boolean {
+  return /^\s*\d+[a-z]?(?:-\d+)?\s+(?=.*[a-z])\S/i.test(text)
+}
+
 // Build a real LocationData from a Nominatim geocode result (same parsing as
 // AddressLookup.processResult). Returns null when no US state resolves.
 export function locationFromGeocode(result: any): LocationData | null {
@@ -84,15 +92,15 @@ export async function resolveZipToChoices(zip: string): Promise<{ label: string;
   return buildZipChoices([...revResults, ...fwdResults])
 }
 
-// Resolve a free-text query (a city/county name, or a full street address) to
-// its distinct real place choices via the same /geocode/search proxy. Used by
-// the modal's "search by city or county" / "search by full address" modes. Real
-// geocoder results only — never a fabricated place.
+// Resolve a city or county name to its distinct real place choices via the same
+// /geocode/search proxy. Real geocoder results only, never a fabricated place.
+// A street address is never sent (#4306): callers check looksLikeStreetAddress
+// first to say why, and this stops it if one doesn't.
 export async function resolveQueryToChoices(
   query: string,
 ): Promise<{ label: string; loc: LocationData }[]> {
   const q = query.trim()
-  if (!q) return []
+  if (!q || looksLikeStreetAddress(q)) return []
   const res = await api.get(`/geocode/search`, { params: { q, limit: 5 } })
   const results = Array.isArray(res.data) ? res.data : [res.data]
   const choices: { label: string; loc: LocationData }[] = []
@@ -100,8 +108,7 @@ export async function resolveQueryToChoices(
   for (const r of results) {
     const loc = locationFromGeocode(r)
     if (!loc) continue
-    // One chip per distinct place — what matters for the tax bill is the
-    // city/county/state, not the exact street address.
+    // One chip per distinct place: what matters is the city, county and state.
     const key = `${loc.city}|${loc.county}|${loc.state}`
     if (seen.has(key)) continue
     seen.add(key)

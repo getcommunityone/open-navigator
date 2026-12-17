@@ -284,7 +284,7 @@ Use a **container image** with Chromium for HTML engines, or `Dockerfile.verapdf
 | `VERAPDF_FLAVOURS` | `ua1` | e.g. `ua1`, `ua2`, `1b`, `2b` |
 | `VERAPDF_WORKERS` | `4` | Parallel PDF download + validate |
 | `VERAPDF_MAX_BYTES` | `15728640` | Skip PDFs over 15 MiB |
-| `ACCESSIBILITY_USER_AGENT` | Open Navigator bot | HTTP User-Agent |
+| `ACCESSIBILITY_USER_AGENT` | `OpenNavigator-AccessibilityBot/1.0` | HTTP User-Agent |
 
 ---
 

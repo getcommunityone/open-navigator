@@ -3,7 +3,7 @@ description: Run the meeting crawl, dbt rebuild and Neon publish on this machine
 argument-hint: "[skip-youtube | publish-only] (default: everything)"
 ---
 
-Run Open Navigator's crawl, rebuild and publish **on this machine**, then report. This is meant for a Claude Code
+Run CommunityOne Navigator's crawl, rebuild and publish **on this machine**, then report. This is meant for a Claude Code
 session started in WSL from the repo root, often driven from the owner's phone through Remote Control
 (`claude remote-control --name "open-navigator WSL"`; see `web_docs/docs/development/nightly-crawl.md`). Argument:
 `$ARGUMENTS`.

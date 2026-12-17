@@ -386,7 +386,7 @@ export default function Settings() {
                               onChange={(e) => setUseAddressLookup(e.target.checked)}
                               className="rounded border-slate-300"
                             />
-                            Use address lookup to auto-fill location
+                            Fill this in from my ZIP code, city or county
                           </label>
                           {useAddressLookup && (
                             <div>

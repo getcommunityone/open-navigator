@@ -1,5 +1,5 @@
 -- ============================================================================
--- NEON DATABASE SCHEMA FOR OPEN NAVIGATOR
+-- NEON DATABASE SCHEMA FOR COMMUNITYONE NAVIGATOR
 -- Optimized for fast API queries on HuggingFace Spaces deployment
 -- ============================================================================
 

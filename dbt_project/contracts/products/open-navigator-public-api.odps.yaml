@@ -3,13 +3,13 @@
 apiVersion: v1.0.0
 kind: DataProduct
 id: open-navigator-public-api
-name: Open Navigator public API
+name: CommunityOne Navigator public API
 version: 1.0.0
 status: active
 domain: civic
 description:
-  purpose: The tables the Open Navigator public API serves from the `public` schema, each described by an ODCS data contract.
-  usage: Read through the Open Navigator public API. Each output port is one table; its contractId names the ODCS contract in dbt_project/contracts/ that gives its columns, keys and quality rules.
+  purpose: The tables the CommunityOne Navigator public API serves from the `public` schema, each described by an ODCS data contract.
+  usage: Read through the CommunityOne Navigator public API. Each output port is one table; its contractId names the ODCS contract in dbt_project/contracts/ that gives its columns, keys and quality rules.
   limitations: 'Lists the served tables that have an enforced dbt contract; the others are listed in web_docs/docs/development/data-contracts.md. Structure only: no row counts, freshness or service levels.'
 tags:
 - open-navigator

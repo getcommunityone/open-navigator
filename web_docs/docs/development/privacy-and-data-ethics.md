@@ -220,10 +220,20 @@ in served data stay "First L." unless the person claims their comment and choose
 
 ## Our users' data
 
-- **Minimize.** We collect only what a feature needs and say why. An address typed to look up local taxes is used for
-  the lookup and not stored ([Contact form privacy](./contact-form-privacy.md) is the model).
-- **A typed address finds the place and is dropped (#4258).** The browser keeps only the state, county, city and kind of
+- **Minimize.** We collect only what a feature needs and say why. Local taxes are looked up from a ZIP, city or
+  county ([Contact form privacy](./contact-form-privacy.md) is the model).
+- **Finding a town never asks for a street address (owner, 2026-12-17, #4306).** We don't ask for, or store, the address
+  of a reader who isn't donating. The home box, the town picker, Settings and the tax steps take a ZIP, a city or a
+  county, and an address typed there anyway is not sent to the geocoder. A donor's address is asked for by the payment
+  company, not by us.
+- **What a reader types finds the place and is dropped (#4258).** The browser keeps only the state, county, city and kind of
   place (`savedPlace`). The geocoder's query is masked in the access log and in traces.
+- **Two pages do ask for an address (owner, 2026-12-17, #4312):** `/who-governs` and `/near-home`, because a ZIP or a town
+  can't say which side of the city limits a home is on, or what is within a mile of it. Both say we don't keep it.
+- **An address or a location finds who governs it and is dropped (#4312).** `POST /api/governing-body` takes it in the
+  request body, sends it to the U.S. Census Geocoder, answers once and keeps nothing. `/who-governs` says so before the
+  box. An error's text can hold the address (the Census link is in it), so only the error's type is logged or traced;
+  `tests/test_api_governing_body_244.py` fails if an address or a point reaches a log or a span.
 - **A home address finds what is near it and is dropped (#4216).** `POST /api/near-home` takes the address in the request
   body, sends it to the U.S. Census Geocoder, answers once and keeps nothing: not the address, its point or its block
   group. Distances are rounded to a tenth of a mile, and a decision is listed without the address it is about. If a

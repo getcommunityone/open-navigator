@@ -1,4 +1,4 @@
-# Open Navigator — Winning Demo Storyboard
+# CommunityOne Navigator — Winning Demo Storyboard
 
 > Source of truth for `record-demo.mjs`. Each scene below maps 1:1 to a `scene()` call
 > in the recorder. Narration lines are what a presenter says; on-screen captions are the
@@ -9,7 +9,7 @@ demos — lead with the hook and the one thing nobody else has (match evidence +
 no fabricated numbers).
 
 **Through-line (from the README):** *"CommunityOne: One Map for Every Community."* Public
-power is scattered and invisible. Open Navigator turns 279k+ real civic records — meetings,
+power is scattered and invisible. CommunityOne Navigator turns 279k+ real civic records — meetings,
 decisions, money, people — into one searchable map where every claim is backed by a real,
 highlighted source.
 
@@ -18,7 +18,7 @@ highlighted source.
 ## Scene 1 — Hook (Home hero) · ~14s
 - **Route:** `/`
 - **On-screen caption:** `One map for every community` / `279,000+ real civic records — meetings, money, decisions, people`
-- **Narration:** "Public power is hard to see. Meetings, budgets, and decisions are scattered across thousands of sites. Open Navigator pulls it into one map — and everything you'll see is a real record, never a made-up number."
+- **Narration:** "Public power is hard to see. Meetings, budgets, and decisions are scattered across thousands of sites. CommunityOne Navigator pulls it into one map — and everything you'll see is a real record, never a made-up number."
 - **Action:** land on hero, slow scroll through the homepage value props.
 
 ## Scene 2 — Scale you can search (Unified Search, empty) · ~12s
@@ -59,8 +59,8 @@ highlighted source.
 
 ## Scene 8 — Close (Home) · ~12s
 - **Route:** `/`
-- **Caption:** `Open Navigator` / `One map for every community · communityone.com`
-- **Narration:** "Residents, leaders, and funders — connected to what's really happening, on one map, all of it real. Open Navigator. communityone.com."
+- **Caption:** `CommunityOne Navigator` / `One map for every community · communityone.com`
+- **Narration:** "Residents, leaders, and funders — connected to what's really happening, on one map, all of it real. CommunityOne Navigator. communityone.com."
 - **Action:** return home, settle on the hero, hold.
 
 ---

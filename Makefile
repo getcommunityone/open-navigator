@@ -5,7 +5,7 @@
 AZURE_TF_DIR ?= infra/azure
 
 help:
-	@echo "🦷 Open Navigator - Makefile Commands"
+	@echo "🦷 CommunityOne Navigator - Makefile Commands"
 	@echo "===================================================="
 	@echo ""
 	@echo "🚀 Quick Start:"

@@ -3422,13 +3422,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        get?: never;
+        put?: never;
         /**
          * Governing Body
-         * @description Whether the city, the town or the county governs this address, by Census boundaries.
+         * @description Whether the city, the town or the county governs here, by Census boundaries. Nothing the reader sends is kept.
          */
-        get: operations["governing_body_api_governing_body_get"];
-        put?: never;
-        post?: never;
+        post: operations["governing_body_api_governing_body_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3442,13 +3442,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        get?: never;
+        put?: never;
         /**
          * Governing Body Officials
-         * @description The seated officials of the body that governs this address, with their district and official contacts.
+         * @description The seated officials of the body that governs here, with their district and official contacts.
          */
-        get: operations["governing_body_officials_api_governing_body_officials_get"];
-        put?: never;
-        post?: never;
+        post: operations["governing_body_officials_api_governing_body_officials_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -12607,7 +12607,7 @@ export interface components {
             governing?: components["schemas"]["api__routes__governing_body__Body"] | null;
             /**
              * Matched Address
-             * @description The address as Census matched it.
+             * @description The address as Census matched it; null for a point.
              */
             matched_address?: string | null;
             /**
@@ -14303,6 +14303,21 @@ export interface components {
             /** Total Batches */
             total_batches: number;
         };
+        /**
+         * LookupRequest
+         * @description A street address, or a point from the reader's device. One or the other.
+         */
+        LookupRequest: {
+            /**
+             * Address
+             * @description A one-line US street address.
+             */
+            address?: string | null;
+            /** Latitude */
+            latitude?: number | null;
+            /** Longitude */
+            longitude?: number | null;
+        };
         /** LookupSummary */
         LookupSummary: {
             /**
@@ -15475,6 +15490,23 @@ export interface components {
             officials: components["schemas"]["OfficialContact"][];
             /** State Code */
             state_code: string;
+        };
+        /** OfficialsRequest */
+        OfficialsRequest: {
+            /**
+             * Address
+             * @description A one-line US street address.
+             */
+            address?: string | null;
+            /** Latitude */
+            latitude?: number | null;
+            /**
+             * Limit
+             * @default 10
+             */
+            limit: number;
+            /** Longitude */
+            longitude?: number | null;
         };
         /** OpenPublicaMeetingCard */
         OpenPublicaMeetingCard: {
@@ -28739,17 +28771,18 @@ export interface operations {
             };
         };
     };
-    governing_body_api_governing_body_get: {
+    governing_body_api_governing_body_post: {
         parameters: {
-            query: {
-                /** @description A one-line US street address. */
-                address: string;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LookupRequest"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -28771,18 +28804,18 @@ export interface operations {
             };
         };
     };
-    governing_body_officials_api_governing_body_officials_get: {
+    governing_body_officials_api_governing_body_officials_post: {
         parameters: {
-            query: {
-                /** @description A one-line US street address. */
-                address: string;
-                limit?: number;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OfficialsRequest"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

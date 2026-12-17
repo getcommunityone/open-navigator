@@ -1,4 +1,4 @@
-# Runtime requirements for the Open Navigator web app on Databricks Apps.
+# Runtime requirements for the CommunityOne Navigator web app on Databricks Apps.
 #
 # SCOPE: serving only. Installs just what `api.main:app` needs to (a) start up and
 # (b) serve requests against Neon prod Postgres + the built static SPA/docs.

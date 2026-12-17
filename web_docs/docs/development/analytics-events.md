@@ -22,6 +22,13 @@ measured as conversions. Every event goes through `track()` in `web_app/src/lib/
 Google Signals and ad personalisation are off. To check events, add `?ga_debug=1` to any page, on any host, and watch
 **Admin → DebugView** in GA.
 
+### Sign-in pages wait (#4306)
+
+A finished sign-in comes back with the session token in the address, and GA sends the address it finds. So on that one
+page `index.html` holds the GA script back (`window.__gaStart`) until the app has taken the token out of the address bar,
+then loads it (`startHeldAnalytics()`). The `sign_up` or `login` event waits in the queue and goes out with the clean
+address. Check it with `node web_app/e2e/sign-in-analytics.check.mjs`.
+
 ## What is never sent
 
 `track()` accepts only the event names and parameter keys below. Each value is a short code: a topic slug, a two-letter

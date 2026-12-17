@@ -1,7 +1,7 @@
 ---
 sidebar_position: 36
 title: Ranking agenda items by local concern
-description: How Open Navigator measures what residents object to in their own meetings and ranks data center agenda items by it (DC-4.3).
+description: How CommunityOne Navigator measures what residents object to in their own meetings and ranks data center agenda items by it (DC-4.3).
 ---
 
 # Ranking agenda items by local concern

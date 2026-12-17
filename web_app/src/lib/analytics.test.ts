@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import { cleanParams, gaEvent, shouldLoadAnalytics, track } from './analytics'
 
@@ -37,6 +38,40 @@ describe('sign-in events (#2595)', () => {
     expect(authEventFromSearch('?auth=login&auth_method=google')).toBeNull()
     expect(authEventFromSearch('?token=t&auth=signup&auth_method=google')).toBeNull()
     expect(authEventFromSearch('?token=t&auth=login&auth_method=me@x.com')).toBeNull()
+  })
+})
+
+describe('a finished sign-in is counted once, and GA never sees its token (#4306)', () => {
+  it('sends sign_up for a new account and login for an existing one, with only the provider', async () => {
+    const { trackAuthReturn } = await import('./analytics')
+    const sent: unknown[][] = []
+    vi.stubGlobal('window', { __gaOn: true, gtag: (...a: unknown[]) => sent.push(a) })
+    expect(trackAuthReturn('?token=secret&auth=sign_up&auth_method=google')).toBe('sign_up')
+    expect(trackAuthReturn('?token=secret&auth=login&auth_method=google')).toBe('login')
+    expect(trackAuthReturn('?error=denied')).toBeNull()
+    expect(sent).toEqual([['event', 'sign_up', { method: 'google' }], ['event', 'login', { method: 'google' }]])
+    vi.unstubAllGlobals()
+  })
+  /** Runs index.html's own GA script on an address, and says whether GA loaded or is held. */
+  const loadAt = (search: string, pathname = '/') => {
+    const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8')
+    const script = /<script>\s*(\(function \(\) \{\s*var id = 'G-[\s\S]*?\}\)\(\);)/.exec(html)![1]!
+    const loaded: unknown[] = []
+    const win: Record<string, unknown> = {}
+    const doc = { createElement: () => ({}), head: { appendChild: (s: unknown) => loaded.push(s) } }
+    new Function('window', 'document', 'location', 'navigator', script)(win, doc, { hostname: 'www.communityone.com', search, pathname }, {})
+    return { win, loaded }
+  }
+  it('holds GA on the sign-in return until the address is clean, and starts it once', async () => {
+    const { startHeldAnalytics } = await import('./analytics')
+    expect(loadAt('').loaded).toHaveLength(1)
+    const { win, loaded } = loadAt('?state=AL&token=secret&auth=login&auth_method=google')
+    expect(loaded).toHaveLength(0)
+    vi.stubGlobal('window', win)
+    startHeldAnalytics()
+    startHeldAnalytics()
+    expect(loaded).toHaveLength(1)
+    vi.unstubAllGlobals()
   })
 })
 

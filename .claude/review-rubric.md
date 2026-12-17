@@ -33,6 +33,17 @@ only, mandatory scans), with this repository's rules from `CLAUDE.md` and `AGENT
        `open-navigator`, is not this;
      - code that emails or messages people who didn't ask;
      - user identities logged next to emails, tokens, exact locations or chat text.
+   - **Nonprofit and neutral** (`AGENTS.md`, #4310). Each of these is 🔴 Blocking:
+     - words, a rating or a ranking for or against a candidate or party;
+     - words that say legislation or a ballot measure should pass or fail, ask readers to support or oppose it, or fill
+       in a position in a call, email or comment;
+     - a place of worship ranked, rated or recommended, or a faith guessed from a name;
+     - any way to give to a religious or political organization, or to one whose kind we can't tell;
+     - a worship service, religious class, fundraiser or campaign event listed for a place of worship;
+     - a give link to an organization not matched to its own EIN on the IRS list, or a new way to give without the
+       owner's yes;
+     - a new or changed page about legislation, ballot measures, candidates, places of worship or giving to others
+       without the "For information and research only" line.
    - **Destructive or bulky data changes:** anything deleting `data/cache/`, large raw files committed (logs, parquet
      dumps, caches), or warehouse tables changed outside dbt. 🔴 Blocking for deletions, 🟡 for bulk.
 3. **Reviewer.** A read-only reviewer reads the range with this rubric, `AGENTS.md` and `CLAUDE.md` as the

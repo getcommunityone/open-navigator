@@ -115,11 +115,14 @@ back to page 1.
 
 ## Home's "Find my town" box
 
-A first visit to home opens with one box for an address, a city or a ZIP (`web_app/src/components/home/FindMyTown.tsx`,
-rules in `web_app/src/utils/findMyTown.ts`).
+A first visit to home opens with one box for a ZIP code (`web_app/src/components/home/FindMyTown.tsx`,
+rules in `web_app/src/utils/findMyTown.ts`). "Don't know your ZIP? Search by city or county" turns it into a name box.
 
-- It looks a place up only when the button is pressed, never while the reader types. OpenStreetMap's geocoder gets the text
-  once; we keep the town and drop the text (#4258). The line under the box says so.
+- **It never asks for a street address (owner, 2026-12-17, [#4306](https://github.com/getcommunityone/open-navigator/issues/4306)).**
+  The town is all we need. The town picker, Settings and the tax steps follow the same rule. A typed "123 Main St" is not
+  looked up: the box asks for the ZIP, city or county instead (`looksLikeStreetAddress` in `resolvePlace.ts`).
+- It looks a place up only when the button is pressed, never while the reader types. We keep the town and drop the text
+  (#4258).
 - A named city ("Tuscaloosa, AL") opens its page at once. A name that fits several places lists them.
 - A ZIP split between places asks which one is home, with each place's real share (`/api/lookup/zip`, #2927). A ZIP
   with one town opens it. A ZIP the table doesn't hold (PO boxes only) gets the geocoder's cities that we have a page for,
