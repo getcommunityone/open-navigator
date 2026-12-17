@@ -13,11 +13,15 @@ these routes only walk a person through it. Nothing here fetches a page.
     POST /api/admin/website-lookup/save-page/tasks/{task_id}/reopen
 
 The pasted page goes to the cache file (data/cache/state_directories/<ST>/), never to the table or the log.
+
+After a save, ``matched_places`` lists the cities, towns and counties of the task's state that the page's links name
+without doubt (``ingestion.state_directories.saved_page_matches``, the Python mirror of the dbt match), so the person
+sees what the page will fill. It is computed for that answer only and not stored; null when it couldn't be worked out.
 """
 
 from __future__ import annotations
 
-from contextlib import closing
+from contextlib import closing, suppress
 from datetime import datetime
 from typing import Any
 
@@ -76,9 +80,20 @@ class SavePageProgress(BaseModel):
     total: int = 0
 
 
+class MatchedPlaceOut(BaseModel):
+    jurisdiction_id: str
+    name: str
+    link_url: str
+
+
 class SavePageView(BaseModel):
     task: SavePageTask | None = None
     progress: SavePageProgress
+    matched_places: list[MatchedPlaceOut] | None = Field(
+        None,
+        description="After a save only: the places in the task's state that the page's links name. Null otherwise, or "
+        "when the match couldn't run.",
+    )
 
 
 class SubmitPageIn(BaseModel):
@@ -119,6 +134,33 @@ def _with_store(fn):
 
 def _view(store, task) -> SavePageView:
     return SavePageView(task=_task_out(task) if task else None, progress=SavePageProgress(**store.progress()))
+
+
+_PLACES_SQL = (
+    "SELECT jurisdiction_id, name, jurisdiction_type FROM jurisdictions "
+    "WHERE state_code = %s AND jurisdiction_type IN ('city', 'town', 'county') AND name IS NOT NULL"
+)
+
+
+def matched_places(conn, task, html: str) -> list[MatchedPlaceOut] | None:
+    """The places the saved page's links name (#2767), or None when there is no state or the match can't run."""
+    if conn is None or not task.state_code:
+        return None
+    try:
+        from ingestion.state_directories.saved_page_matches import Place, match_places
+
+        with conn.cursor() as cur:
+            cur.execute(_PLACES_SQL, (task.state_code,))
+            places = [Place(str(r[0]), str(r[1]), str(r[2])) for r in cur.fetchall()]
+        return [
+            MatchedPlaceOut(jurisdiction_id=m.jurisdiction_id, name=m.name, link_url=m.link_url)
+            for m in match_places(html, task.url, task.state_code, places)
+        ]
+    except Exception as e:  # noqa: BLE001 - the save stands; only the summary is missing
+        logger.warning("save-a-page task {}: place match unavailable ({})", task.task_id, type(e).__name__)
+        with suppress(Exception):
+            conn.rollback()
+        return None
 
 
 def _get_or_404(store, task_id: int):
@@ -163,8 +205,15 @@ async def save_page_submit(task_id: int, body: SubmitPageIn):
             except ValueError as e:  # BotCheckPage is a ValueError too: empty, too long, or a bot-check page
                 raise HTTPException(status_code=422, detail=str(e)) from e
             s.save(done)
-            logger.info("save-a-page task {} saved ({} links)", task_id, done.links_found)
-            return _view(s, done)
+            matches = matched_places(getattr(s, "conn", None), done, body.html)
+            logger.info(
+                "save-a-page task {} saved ({} links, {} places)",
+                task_id,
+                done.links_found,
+                "?" if matches is None else len(matches),
+            )
+            span.set_attribute("save_page.places_matched", -1 if matches is None else len(matches))
+            return _view(s, done).model_copy(update={"matched_places": matches})
 
         return await _with_store(go)
 

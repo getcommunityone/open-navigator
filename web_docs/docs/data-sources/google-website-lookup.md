@@ -186,6 +186,27 @@ under the usual rules, and a page that refuses us becomes a new task. The index'
 whose file is missing is ignored. (California's `my.calcities.org` grid has its own reader and doesn't use saved pages.)
 Tests: `packages/scrapers/tests/test_league_reads_saved_pages_2767.py`.
 
+### The places a saved page names (fifth slice, 2026-12-17)
+
+After a save, the queue shows the places the page's links name, under the link count: "Its links name 12 places in
+PA:", then each place's name, linked to the website the page gives for it. If no link matches, it says "Its links name
+no city, town or county in PA we could match."
+
+- **The match:** `ingestion.state_directories.saved_page_matches.match_places`, the Python mirror of
+  `int_state_directory_jurisdiction_url.sql`. It takes the page's off-site links and drops social media, document files
+  and anchors shorter than 3 or longer than 60 characters. It then matches the normalized anchor
+  (`names.normalize_name`) to a city, town or county of the task's state, read from `jurisdictions`, honouring the
+  kind word (county, city, township). A link counts only when it is unambiguous: exactly one city or county, or with
+  none, exactly one town. The portal-host rule needs the whole state, so the warehouse match applies it on the next
+  `ingestion.state_directories.links` load and dbt build. That match stays the authority.
+- **The API:** `POST .../save-page/tasks/{id}/submit` returns `matched_places: [{jurisdiction_id, name, link_url}]`.
+  It is null on every other answer, and when the match can't run (no state, or no `jurisdictions`). A failed match
+  never undoes the save.
+- **Decision (cloud worker 2, 2026-12-17):** the places are worked out for the answer to the save and not stored, so
+  `bronze_saved_page_task` keeps its contract. A later look at the task shows the link count alone.
+- **Tests:** `packages/ingestion/tests/test_state_directories_saved_page_matches_2767.py`,
+  `tests/test_api_save_page_queue_2767.py` and `SavePageQueue.test.tsx`.
+
 ### Not built yet
 
-- After a save, the places the page's links matched, beside the link count.
+- Running `save_page_queue build` on the owner's machine, where the cache is, and saving the pages.
