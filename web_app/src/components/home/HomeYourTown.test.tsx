@@ -1,0 +1,38 @@
+// #4278: home offers the town's weekly email, and only where there is one.
+import { renderToStaticMarkup } from 'react-dom/server'
+import { MemoryRouter } from 'react-router-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { describe, expect, it, vi } from 'vitest'
+
+vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ isAuthenticated: false, isLoading: false, login: () => {} }) }))
+
+import HomeYourTown from './HomeYourTown'
+
+const place = { jurisdiction_id: 't_1', name: 'Testville', state_code: 'AL', jurisdiction_type: 'city' }
+const draw = (found: typeof place | null, editions: object[]) => {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  qc.setQueryData(['newsletter', 'status'], { available: true })
+  qc.setQueryData(['place', 'by-name', 'AL', 'Testville'], found)
+  qc.setQueryData(['editions', 'list', 't_1'], { editions })
+  return renderToStaticMarkup(
+    <MemoryRouter>
+      <QueryClientProvider client={qc}>
+        <HomeYourTown town={{ stateCode: 'AL', name: 'Testville' }} />
+      </QueryClientProvider>
+    </MemoryRouter>,
+  )
+}
+const edition = { jurisdiction_id: 't_1', week_start: '2026-12-07', week_end: '2026-12-13', item_count: 3 }
+
+describe('Our Town Weekly on home (#4278)', () => {
+  it('a town with an edition: one address field, and a way to read it first', () => {
+    const html = draw(place, [edition])
+    expect(html).toContain('Get Testville’s week by email')
+    expect(html.match(/type="email"/g)).toHaveLength(1)
+    expect(html).toContain('href="/this-week/t_1"')
+  })
+  it('no edition, or no page for the town: no box', () => {
+    expect(draw(place, [])).not.toContain('home-weekly')
+    expect(draw(null, [edition])).not.toContain('home-weekly')
+  })
+})

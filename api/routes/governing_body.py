@@ -14,6 +14,7 @@ never a guessed id.
 
 from __future__ import annotations
 
+import logging
 from typing import Any, Literal
 
 import asyncpg
@@ -36,6 +37,9 @@ from api.routes.search_postgres import get_db_pool
 
 router = APIRouter(prefix="/governing-body", tags=["jurisdictions"])
 tracer = trace.get_tracer(__name__)
+
+# httpx writes each request's whole URL at INFO, and the Census URL holds the reader's address (#4216).
+logging.getLogger("httpx").setLevel(logging.WARNING)
 
 CENSUS_URL = "https://geocoding.geo.census.gov/geocoder/geographies/onelineaddress"
 CENSUS_SOURCE = "U.S. Census Bureau Geocoder (current boundaries)"
@@ -90,13 +94,13 @@ def pick_bodies(geos: dict[str, Any]) -> tuple[Basis | None, dict[str, Any] | No
     return None, None, None
 
 
-async def census_match(address: str) -> dict[str, Any] | None:
+async def census_match(address: str, layers: tuple[str, ...] = LAYERS) -> dict[str, Any] | None:
     """The first Census address match (``addressMatches[0]``), or None. One request, identified, with a timeout."""
     params = {
         "address": address,
         "benchmark": "Public_AR_Current",
         "vintage": "Current_Current",
-        "layers": ",".join(LAYERS),
+        "layers": ",".join(layers),
         "format": "json",
     }
     async with httpx.AsyncClient(timeout=20, headers={"User-Agent": USER_AGENT}) as client:

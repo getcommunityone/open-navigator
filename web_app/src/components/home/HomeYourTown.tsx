@@ -1,12 +1,13 @@
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { fetchEdition, fetchEditionList } from '../../api/editions'
-import { fetchPlace } from '../../api/places'
+import { fetchPlace, type PlaceIdentity } from '../../api/places'
 import { ComingUp, TopStories } from '../../pages/town/TownFrontPage'
 import { comingUp, frontWeeks, localIsoDate, topStories } from '../../utils/townFront'
 import { OPEN_FIND_TOWN_EVENT } from '../../utils/nextSteps'
 import { townPath } from '../../utils/townPaths'
 import LoadError from '../loading/LoadError'
+import NewsletterSignup from '../NewsletterSignup'
 import PanelSkeleton from '../loading/PanelSkeleton'
 import type { HomeTown } from './HomeHero'
 
@@ -91,6 +92,20 @@ export default function HomeYourTown({ town }: { town: HomeTown }) {
           <ComingUp lines={upcoming.slice(0, 4)} today={today} place={place.data} rollup={rollup} />
         </div>
       )}
+      {place.data && (list.data?.editions.length ?? 0) > 0 && <HomeWeekly place={place.data} />}
     </div>
+  )
+}
+
+/** The town's weekly email, offered once the reader has seen what it holds (#4278). Only for a town that has an edition. */
+export function HomeWeekly({ place }: { place: Pick<PlaceIdentity, 'jurisdiction_id' | 'name'> }) {
+  return (
+    <section className="mt-8 border-t border-gray-300 pt-5" aria-labelledby="home-weekly-h" data-testid="home-weekly">
+      <h2 id="home-weekly-h" className="text-xl font-bold text-gray-900">
+        Get {place.name}’s week by email
+      </h2>
+      <p className="mb-3 mt-1 text-gray-700">The week’s main local decisions and upcoming meetings, every Monday.</p>
+      <NewsletterSignup jurisdictionId={place.jurisdiction_id} placeName={place.name} quiet />
+    </section>
   )
 }

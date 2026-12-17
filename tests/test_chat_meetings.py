@@ -466,3 +466,147 @@ def test_daily_cap_per_visitor(monkeypatch) -> None:
         chat._check_rate_limit("user:7")
     assert "Daily" in e.value.detail
     chat._check_rate_limit("user:8")  # someone else is unaffected
+
+
+# --- #4283: "how many videos are on this site?" is answered from our totals, not from five meetings ---------------
+
+
+class _CountConn(_Conn):
+    """Answers the totals queries; ``places`` are the rows a place name finds."""
+
+    def __init__(self, totals=None, places=(), counts=(0, 0), fail=False):
+        super().__init__(rows=[])
+        self.totals, self.places, self.counts, self.fail = totals, [_Row(p) for p in places], list(counts), fail
+
+    async def fetch(self, sql, *params):
+        self.calls.append((sql, params))
+        return self.places if "min(jurisdiction_name)" in sql else []
+
+    async def fetchrow(self, sql, *params):
+        self.calls.append((sql, params))
+        if self.fail:
+            raise RuntimeError("no such table")
+        return _Row(self.totals)
+
+    async def fetchval(self, sql, *params):
+        self.calls.append((sql, params))
+        return "Tuscaloosa County" if "SELECT county " in sql else self.counts.pop(0)
+
+
+_TOTALS = dict(meetings=343338, governments=2781, states=51, includes_dc=True)
+
+
+@pytest.fixture(autouse=True)
+def _fresh_counts():
+    from api.chat_site_counts import clear_site_count_cache
+
+    clear_site_count_cache()
+    yield
+    clear_site_count_cache()
+
+
+def _no_model(*_a, **_k):
+    raise AssertionError("a count needs no model call")
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "how many videos are there on this site",
+        "How many transcripts do you have?",
+        "What's the total number of recorded meetings?",
+        "how many recordings are on the site in the US",
+    ],
+)
+def test_a_count_of_the_site_uses_our_totals_and_no_model(post, monkeypatch, question):
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)  # nothing to pay for, so no key is needed
+    data = post(_CountConn(_TOTALS), {"question": question}, llm=_no_model).json()
+    assert data["mode"] == "site_count" and data["found"] is True and data["citations"] == [] and data["usage"] is None
+    assert data["answer"] == (
+        "We hold **343,338 recorded meetings**, each with a transcript, "
+        "from at least 2,781 local governments in 50 states and DC."
+    )
+
+
+def test_the_count_names_the_place_filter_in_effect(post):
+    conn = _CountConn(dict(meetings=550, governments=1, states=1, includes_dc=False))
+    data = post(conn, {"question": "how many videos are there", "state": "AL", "city": "Tuscaloosa"}, llm=_no_model).json()
+    assert data["answer"] == "We hold **550 recorded meetings** for Tuscaloosa, Alabama, each with a transcript."
+    assert conn.calls[-1][1] == ("AL", "Tuscaloosa")
+
+
+def test_the_county_filter_counts_the_county(post):
+    conn = _CountConn(dict(meetings=900, governments=4, states=1, includes_dc=False))
+    data = post(conn, {"question": "how many meetings", "state": "AL", "county_fips": "01125"}, llm=_no_model).json()
+    assert data["answer"] == "We hold **900 recorded meetings** for Tuscaloosa County, Alabama, each with a transcript."
+
+
+def test_summaries_are_counted_by_who_wrote_them(post):
+    data = post(_CountConn(counts=(7627, 64581)), {"question": "how many summaries are there"}, llm=_no_model).json()
+    assert data["answer"] == (
+        "**7,627 meetings have** our own AI summary, and **64,581 have** one from Open Publica. Some meetings have both."
+    )
+
+
+def test_a_place_named_in_the_question_is_the_scope(post):
+    conn = _CountConn(
+        dict(meetings=42, governments=1, states=1, includes_dc=False), places=[{"state_code": "AL", "name": "Athens"}]
+    )
+    data = post(conn, {"question": "how many videos are there for athens, Alabama?"}, llm=_no_model).json()
+    assert "for Athens, Alabama" in data["answer"]
+
+
+def test_a_shared_place_name_asks_for_the_state(post):
+    conn = _CountConn(places=[{"state_code": s, "name": "Athens"} for s in ("AL", "GA", "OH")])
+    data = post(conn, {"question": "how many meetings in Athens"}, llm=_no_model).json()
+    assert data["answer"] == "We record more than one place called Athens. Add the state and ask again."
+
+
+def test_a_total_we_cannot_read_is_never_a_zero_or_a_guess(post):
+    from api.chat_site_counts import CANT_COUNT
+
+    data = post(_CountConn(fail=True), {"question": "how many videos are on this site"}, llm=_no_model).json()
+    assert data["answer"] == CANT_COUNT and data["found"] is False
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "how many meetings discussed fluoride",
+        "how many people spoke about data centers",
+        "how many videos were added today",
+        "how many cities have banned data centers",
+        "what did councils say about water",
+        "number of votes against the budget",
+    ],
+)
+def test_a_count_about_a_topic_still_goes_to_the_model(post, question):
+    class Both(_CountConn):
+        async def fetch(self, sql, *params):
+            return [] if "min(jurisdiction_name)" in sql else [_Row(_meeting_row())]
+
+    data = post(Both(_TOTALS), {"question": question}).json()
+    assert data["mode"] == "summaries"
+
+
+def test_the_model_is_told_it_cannot_give_a_total():
+    assert "you can't count that from a few meetings" in chat._SYSTEM_SUMMARIES
+    assert chat.CHAT_PROMPT_VERSION == "2026-12-17.1"
+
+
+@pytest.mark.parametrize(
+    "question, kind, state, rest",
+    [
+        ("how many towns are in Alabama", "governments", "AL", ""),
+        ("how many Alabama meetings do you have", "recordings", "AL", ""),
+        ("how many videos in West Virginia", "recordings", "WV", ""),
+        ("how many videos for St. Louis, MO", "recordings", "MO", "St. Louis"),
+        ("how many videos are there for me", "recordings", None, ""),
+        ("how many decisions have summaries", "summaries", None, ""),
+    ],
+)
+def test_reading_the_count_question(question, kind, state, rest):
+    from api.chat_site_counts import parse_count_question
+
+    q = parse_count_question(question)
+    assert (q.kind, q.state_code, q.rest) == (kind, state, rest)

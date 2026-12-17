@@ -1,0 +1,280 @@
+"""``POST /api/near-home`` (#4216, MAP-5.1): what our records hold within a mile of a home.
+
+The reader's address, or their 5-digit ZIP code, arrives in the body, so it is in no URL, log or browser history. The
+U.S. Census Geocoder turns an address into a point and a block group. The address and the point are used for this one
+answer: never stored, logged, put on a span or cached (AGENTS.md, "Our users' data").
+
+Only a record with a real point of its own is measured. A data center site placed at its town, a decision about a whole
+road or a whole town, and a meeting (which has no point at all) are left out, and ``left_out`` says so. A shelter that
+keeps its location private is never returned. A ZIP code is an area with no point, so a ZIP answer lists what has that
+ZIP in its address and gives no distance.
+"""
+
+from __future__ import annotations
+
+import math
+import re
+from typing import Any, Literal
+
+import asyncpg
+import httpx
+from core_lib.privacy import is_school_board
+from fastapi import APIRouter, HTTPException, Response
+from loguru import logger
+from opentelemetry import trace
+from pydantic import BaseModel, Field
+
+from api.privacy_redaction import ensure_officials, redact_text
+from api.routes.governing_body import (
+    LAYERS,
+    Body,
+    census_match,
+    lookup,
+    pick_bodies,
+    to_body,
+)
+from api.routes.search_postgres import get_db_pool
+
+router = APIRouter(prefix="/near-home", tags=["near-home"])
+tracer = trace.get_tracer(__name__)
+
+BLOCK_GROUPS = "Census Block Groups"
+RADIUS_MILES = 1.0
+#: How many of each kind are listed: decisions newest first, places nearest first. ``counts`` holds how many there are.
+PER_KIND = 5
+MILES_PER_DEGREE = 69.0
+#: "35401" or "35401-1234"; only the first five digits are used.
+_ZIP_RE = re.compile(r"^(\d{5})(?:-?\d{4})?$")
+_HTTP_RE = re.compile(r"^https?://\S+$", re.IGNORECASE)
+_DOMAIN_RE = re.compile(r"^[a-z0-9-]+(\.[a-z0-9-]+)+(/\S*)?$", re.IGNORECASE)
+_ZIP_SQL = "SELECT 1 FROM zip_centroid WHERE zip = $1"
+
+Kind = Literal["decision", "data_center", "health", "food", "shelter", "jobs"]
+Scope = Literal["mile", "zip"]
+
+
+class NearHomeRequest(BaseModel):
+    address: str = Field(
+        ..., min_length=5, max_length=200, description="A one-line US street address, or a 5-digit ZIP code."
+    )
+
+
+class NearItem(BaseModel):
+    kind: Kind
+    id: str
+    name: str
+    detail: str | None = Field(None, description="The listing's own street address, or a decision's government and outcome.")
+    phone: str | None = None
+    day: str | None = Field(None, description="A decision's meeting date, YYYY-MM-DD.")
+    distance_miles: float | None = Field(None, description="Straight line, rounded to a tenth. Null in a ZIP answer.")
+    source_url: str | None = None
+
+
+class NearHome(BaseModel):
+    matched: bool = Field(..., description="False when Census can't place the address, or the ZIP isn't on record.")
+    scope: Scope = "mile"
+    radius_miles: float | None = None
+    matched_address: str | None = Field(None, description="The address as Census read it, for the reader to check.")
+    block_group_geoid: str | None = Field(None, description="The Census block group (12 digits): a few blocks, never the home.")
+    governing: Body | None = Field(None, description="The city, town or county that governs the address.")
+    county: Body | None = None
+    counts: dict[Kind, int] = {}
+    items: list[NearItem] = []
+    unavailable: list[Kind] = Field([], description="Kinds that couldn't be read just now. Not the same as none.")
+    left_out: str | None = None
+
+
+LEFT_OUT_MILE = (
+    "Only records with an exact location are here. Meetings have none, and most data center sites are known only by "
+    "town, so they are left out. Shelters that keep their location private are never shown."
+)
+LEFT_OUT_ZIP = (
+    "A ZIP code is an area, so these are places with your ZIP code in their address, not places within a mile. Enter "
+    "a street address to see what is within a mile, with local decisions."
+)
+
+# {dist} is the distance in miles from $1 (latitude), $2 (longitude); {near} keeps rows in the box $3..$6 around it.
+_NEAR = "{t}.latitude BETWEEN $3 AND $4 AND {t}.longitude BETWEEN $5 AND $6"
+_DIST = (
+    "(3958.8 * 2 * asin(least(1.0, sqrt(power(sin(radians({t}.latitude - $1::float8) / 2), 2) + cos(radians($1::float8)) "
+    "* cos(radians({t}.latitude)) * power(sin(radians({t}.longitude - $2::float8) / 2), 2)))))"
+)
+_ADDRESS = "nullif(concat_ws(', ', nullif({t}.{col}, ''), nullif({t}.city, ''), nullif({t}.state_code, '')), '')"
+
+# kind -> SELECT id, name, detail, phone, day, source_url, with {dist} and {where}. One row per record.
+_FROM: dict[Kind, str] = {
+    "health": (
+        "SELECT h.care_location_id AS id, h.name, " + _ADDRESS.format(t="h", col="address") + " AS detail, h.phone, "
+        "NULL::text AS day, coalesce(h.website_url, h.source_url) AS source_url, {dist} AS miles FROM care_location h WHERE {where}"
+    ),
+    "food": (
+        "SELECT h.resource_id AS id, h.name, " + _ADDRESS.format(t="h", col="address") + " AS detail, h.phone, "
+        "NULL::text AS day, coalesce(h.website_url, h.source_url) AS source_url, {dist} AS miles FROM homeless_resource h "
+        "WHERE {where} AND NOT h.location_withheld AND h.resource_type IN "
+        "('food_pantry', 'foodbank', 'soup_kitchen', 'community_fridge', 'emergency_food') "
+        # Feed America files hospices, dialysis centers and apartment blocks under food pantries, many placed at their ZIP
+        # code's center. Its rows with a directory page of their own are the real pantries (#4281).
+        "AND (h.source <> 'feedam' OR h.website_url IS NOT NULL)"
+    ),
+    "shelter": (
+        "SELECT h.resource_id AS id, h.name, " + _ADDRESS.format(t="h", col="address") + " AS detail, h.phone, "
+        "NULL::text AS day, coalesce(h.website_url, h.source_url) AS source_url, {dist} AS miles FROM homeless_resource h "
+        "WHERE {where} AND NOT h.location_withheld AND h.resource_type = 'shelter'"
+    ),
+    "jobs": (
+        "SELECT h.resource_id AS id, h.name, " + _ADDRESS.format(t="h", col="address_line1") + " AS detail, h.phone, "
+        "NULL::text AS day, h.website_url AS source_url, {dist} AS miles FROM job_resource h WHERE {where}"
+    ),
+}
+_MILE_ONLY: dict[Kind, str] = {
+    # A decision's own place: an address, a building, a park or a crossing. A road, a neighborhood or a whole town is no
+    # point. The place's address isn't returned: it can be someone's home.
+    "decision": (
+        "SELECT DISTINCT ON (d.event_decision_id) d.event_decision_id AS id, d.headline AS name, "
+        "nullif(concat_ws(' · ', nullif(d.jurisdiction_name, ''), nullif(d.outcome, '')), '') AS detail, NULL::text AS phone, "
+        "CASE WHEN m.meeting_date ~ '^[0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}}' THEN left(m.meeting_date, 10) END AS day, "
+        "NULL::text AS source_url, d.state_code, d.jurisdiction_name, h.jurisdiction_type, {dist} AS miles "
+        "FROM event_place_geocoded h "
+        "JOIN event_decision_place p ON p.place_id = h.place_id "
+        "JOIN event_decision d ON d.event_decision_id = p.event_decision_id "
+        "LEFT JOIN event_meeting m ON m.c1_event_id = d.c1_event_id "
+        "WHERE {where} AND nullif(d.headline, '') IS NOT NULL "
+        "AND h.place_type IN ('street_address', 'facility', 'park', 'campus', 'intersection') "
+        "ORDER BY d.event_decision_id, miles"
+    ),
+    "data_center": (
+        "SELECT h.data_center_site_id AS id, h.site_name AS name, "
+        "nullif(concat_ws(' · ', nullif(h.operator, ''), nullif(h.status, '')), '') AS detail, NULL::text AS phone, "
+        "NULL::text AS day, h.source_url, {dist} AS miles FROM data_center_site h "
+        "WHERE {where} AND h.is_listed AND h.coordinate_precision IN ('exact', 'address')"
+    ),
+}
+
+
+def web_link(value: str | None) -> str | None:
+    """A source's web address as a link. Some lists write "NOT AVAILABLE" or leave out "https://"."""
+    text = (value or "").strip()
+    if _HTTP_RE.match(text):
+        return text
+    return f"https://{text}" if _DOMAIN_RE.match(text) else None
+
+
+def decision_name(row: Any) -> str:
+    """A decision's headline as its own page shows it: private names shortened, street addresses masked (#1468)."""
+    place = row["jurisdiction_name"]
+    school = is_school_board(place, row["jurisdiction_type"])
+    return redact_text(row["name"], row["state_code"], place, school) or "Local decision"
+
+
+def mile_sql(kind: Kind) -> str:
+    """``PER_KIND`` of a kind within the radius ($7), each row with the whole count: decisions newest first, places nearest."""
+    inner = {**_FROM, **_MILE_ONLY}[kind].format(dist=_DIST.format(t="h"), where=_NEAR.format(t="h"))
+    order = "day DESC NULLS LAST, miles" if kind == "decision" else "miles"
+    return (
+        f"SELECT *, count(*) OVER () AS total FROM ({inner}) near WHERE miles <= $7::float8 "
+        f"ORDER BY {order}, name, id LIMIT {PER_KIND}"
+    )
+
+
+def zip_sql(kind: Kind) -> str:
+    inner = _FROM[kind].format(dist="NULL::float8", where="left(h.zip, 5) = $1")
+    return f"SELECT *, count(*) OVER () AS total FROM ({inner}) near ORDER BY name, id LIMIT {PER_KIND}"
+
+
+def box(lat: float, lon: float, miles: float) -> tuple[float, float, float, float]:
+    """(south, north, west, east) around a point, a little wider than the circle."""
+    dlat = miles / MILES_PER_DEGREE * 1.02
+    dlon = dlat / max(math.cos(math.radians(lat)), 0.01)
+    return lat - dlat, lat + dlat, lon - dlon, lon + dlon
+
+
+async def _collect(answer: NearHome, kinds: list[Kind], sql_of: Any, args: tuple[Any, ...]) -> None:
+    """Fill the answer kind by kind. One that can't be read is named in ``unavailable``, never shown as none."""
+    try:
+        pool = await get_db_pool()
+    except (asyncpg.PostgresError, OSError, RuntimeError) as e:
+        logger.warning("near home: the database could not be reached ({})", type(e).__name__)
+        answer.unavailable.extend(kinds)
+        return
+    if "decision" in kinds:
+        await ensure_officials()
+    async with pool.acquire() as conn:
+        for kind in kinds:
+            try:
+                rows = await conn.fetch(sql_of(kind), *args)
+            except (asyncpg.PostgresError, OSError) as e:
+                # The error text could quote a value, so only its type is logged.
+                logger.warning("near home: {} could not be read ({})", kind, type(e).__name__)
+                answer.unavailable.append(kind)
+                continue
+            answer.counts[kind] = int(rows[0]["total"]) if rows else 0
+            answer.items.extend(
+                NearItem(
+                    kind=kind,
+                    id=str(r["id"]),
+                    name=decision_name(r) if kind == "decision" else r["name"] or "Unnamed",
+                    detail=r["detail"],
+                    phone=r["phone"],
+                    day=r["day"],
+                    distance_miles=None if r["miles"] is None else round(float(r["miles"]), 1),
+                    source_url=web_link(r["source_url"]),
+                )
+                for r in rows
+            )
+
+
+async def zip_on_record(zip_code: str) -> bool:
+    """Is this a ZIP code area we hold? True when that can't be read, so an outage never reads as a wrong ZIP."""
+    try:
+        pool = await get_db_pool()
+        async with pool.acquire() as conn:
+            return await conn.fetchval(_ZIP_SQL, zip_code) is not None
+    except (asyncpg.PostgresError, OSError, RuntimeError) as e:
+        logger.warning("near home: the ZIP list could not be read ({})", type(e).__name__)
+        return True
+
+
+@router.post("", response_model=NearHome)
+async def near_home(body: NearHomeRequest, response: Response) -> NearHome:
+    """Records within a mile of an address, or with a ZIP code in their address. Nothing the reader sends is kept."""
+    response.headers["Cache-Control"] = "no-store"
+    text = body.address.strip()
+    with tracer.start_as_current_span("near-home") as span:
+        # Never the address, the ZIP, the point or the block group.
+        if zip_match := _ZIP_RE.match(text):
+            zip_code = zip_match.group(1)
+            span.set_attribute("near_home.scope", "zip")
+            if not await zip_on_record(zip_code):
+                return NearHome(matched=False, scope="zip")
+            answer = NearHome(matched=True, scope="zip", left_out=LEFT_OUT_ZIP)
+            await _collect(answer, list(_FROM), zip_sql, (zip_code,))
+            return answer
+
+        span.set_attribute("near_home.scope", "mile")
+        try:
+            match = await census_match(text, (*LAYERS, BLOCK_GROUPS))
+            point = (match or {}).get("coordinates") or {}
+            lat, lon = (float(point["y"]), float(point["x"])) if point else (None, None)
+        except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
+            # A web error's text holds the request's URL, and so the address: log and send only its type.
+            logger.warning("near home: the Census lookup failed ({})", type(exc).__name__)
+            raise HTTPException(status_code=503, detail="The address lookup is unavailable right now.") from None
+        span.set_attribute("near_home.matched", lat is not None)
+        if match is None or lat is None or lon is None:
+            return NearHome(matched=False)
+
+        geos = match.get("geographies") or {}
+        _basis, gov, county = pick_bodies(geos)
+        ours = await lookup([str(r["GEOID"]) for r in (gov, county) if r])
+        block = next((g for g in geos.get(BLOCK_GROUPS) or [] if g.get("GEOID")), None)
+        answer = NearHome(
+            matched=True,
+            radius_miles=RADIUS_MILES,
+            matched_address=match.get("matchedAddress"),
+            block_group_geoid=str(block["GEOID"]) if block else None,
+            governing=to_body(gov, ours),
+            county=to_body(county, ours),
+            left_out=LEFT_OUT_MILE,
+        )
+        await _collect(answer, [*_MILE_ONLY, *_FROM], mile_sql, (lat, lon, *box(lat, lon, RADIUS_MILES), RADIUS_MILES))
+        return answer

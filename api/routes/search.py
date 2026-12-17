@@ -2497,9 +2497,13 @@ async def unified_search(
         gathered, counted = await asyncio.gather(_run_searches(), _run_counts())
 
         failed_searches: set[str] = set()
+        # #4162: the types whose LIST timed out, so the page can say "took too long, try again", not "no results".
+        timed_out_types: set[str] = set()
         for label, outcome in zip(labels, gathered):
             if isinstance(outcome, Exception):
                 failed_searches.add(label)
+                if isinstance(outcome, (asyncio.TimeoutError, TimeoutError)):
+                    timed_out_types.add(label)
                 logger.error(f"❌ {label} search failed: {_format_exc(outcome, timeout_s=SUBSEARCH_TIMEOUT_S)}")
                 continue
             await ensure_officials()
@@ -2674,6 +2678,8 @@ async def unified_search(
             "corrected_from": None,
             "total_results": total_results,
             "type_totals": type_totals,  # Add per-type totals
+            # #4162: types asked for whose list timed out (their rows are missing, not zero). Empty when none did.
+            "timed_out_types": sorted(timed_out_types),
             "results": grouped_results,
             "pagination": {
                 "page": page if offset == 0 or offset == (page - 1) * limit else (offset // limit) + 1,

@@ -27,6 +27,14 @@ Each `/api/search` type runs one row query, plus one count query when it has one
   place, and any count that failed or timed out. For just those types the site makes one more `limit=1` call without
   `counts_only`, the form the old call used, so the tabs and their numbers stay the same. The nonprod site measured
   the change on 2026-12-16: 1.96 s for the old call, 0.17 s with `counts_only`. Code: `web_app/src/lib/searchTabCounts.ts`.
+- **A count that didn't come back keeps its tab (#4162).** If neither call totals a type that was asked for (its
+  count took too long), its tab stays, with "—" for its number, as the **Search in** picker shows it. A real count of 0
+  still hides the tab, and a zero grand total with such a type is not "No results found". When the active tab's list
+  timed out, the API names the type in `timed_out_types` and the page says "This search took too long" with a
+  **Try again** button, never "No results found". Code: `web_app/src/lib/searchTabState.ts`; tests:
+  `web_app/src/lib/searchTabState.test.ts` and `tests/test_api_search_timed_out_types_4162.py`.
+- **The headline never counts what is missing (#4267).** With a type left uncounted it says "At least 1,200 results", or
+  just "Results" when nothing else was found, never "0 results" (`totalLabel`).
 - **Typing preview.** Four types instead of nine. The dropdown's footer now reads "See all results", without a
   number: the total of four types would not match the total the full search shows.
 

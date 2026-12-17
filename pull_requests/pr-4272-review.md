@@ -29,6 +29,10 @@ it off, an empty search offers a wider place, and result types sit under plain h
   (read by hand: a type left out would lose its tab). The type check passes.
 - **Browser:** production build at 320, 390, 768 and 1280 px: chips, Back, paging, tabs, quick taps, a copied address,
   nothing found, no sideways scroll.
+- **Merged with #4274 (a tab whose count timed out).** Its helpers now decide the tabs on this page. "Nothing found" stays
+  away while a count is missing. Found while checking: the headline said "0 results" beside the kept tab, so `totalLabel`
+  now says "At least N results" or "Results". Browser, with the API's answers changed to a timeout: the tab stays with
+  "—", the page says it took too long, and Try again brings the rows. 1,601 web tests pass after the merge.
 
 ## Findings
 

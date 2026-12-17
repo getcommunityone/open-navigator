@@ -160,9 +160,6 @@ models:
         stg_llm__gpu_run: {+tags: [protected_after_drop]}
       meetings:
         stg_meeting_comment_segment: {+tags: [protected_after_drop]}
-      ordinances:
-        stg_ordinance_amendments: {+tags: [protected_after_drop]}
-        stg_ordinances: {+tags: [protected_after_drop]}
       policy_questions:
         stg_question_instance: {+tags: [protected_after_drop]}
       +materialized: view
@@ -392,8 +389,6 @@ models:
       meeting_video_kind: {+tags: [protected_after_drop]}
       nonprofit_sector_revenue: {+tags: [protected_after_drop]}
       opioid_settlement_spending: {+tags: [protected_after_drop]}
-      ordinance_amendments: {+tags: [protected_after_drop]}
-      ordinances: {+tags: [protected_after_drop]}
       organization_event: {+tags: [protected_after_drop]}
       organization_nonprofit_compensation: {+tags: [protected_after_drop]}
       organizations_nonprofits: {+tags: [protected_after_drop]}
