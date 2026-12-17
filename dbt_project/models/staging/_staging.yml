@@ -2906,6 +2906,28 @@ sources:
           - name: score
           - name: extracted_at
           - name: loaded_at
+      - name: bronze_meeting_reference
+        description: >
+          Organizations and outside leaders a meeting talks about (llm.mentions.referenced, #4321). PK (meeting_key,
+          reference_kind, reference_norm); meeting_key is 'openpublica:<meeting_id>'. Full names: never served directly.
+        loaded_at_field: loaded_at
+        columns:
+          - name: meeting_key
+          - name: reference_kind
+          - name: reference_norm
+          - name: heard_name
+          - name: name
+          - name: type_code
+          - name: title
+          - name: organization_name
+          - name: meeting_role
+          - name: quote
+          - name: start_seconds
+          - name: reference_source
+          - name: confidence
+          - name: prompt_version
+          - name: is_current
+          - name: loaded_at
       - name: bronze_meeting_speaker_capacity
         description: >
           The capacity a speaker states in a meeting transcript ("I'm a resident", "I own a bakery"), found by code
