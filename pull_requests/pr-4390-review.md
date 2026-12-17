@@ -4,71 +4,43 @@ branch: feat/4226-money-and-talk
 title: "feat(places): money and talk on a town's Government tab, from its own budget and decisions (#4226)"
 author: jcbowyer
 reviewed_at: 2026-12-17
-reviewer: github-actions
-head_sha: a9e3d35056d20fb7ae3624a52ff882c733827b0c
-verdict: approve
+reviewer: coordinator
+head_sha: 914bf3d52b5b1b4405599abea00dd6858aef1f71
+verdict: approve-with-nits
 ---
 
 # PR Review: feat(places): money and talk on a town's Government tab, from its own budget and decisions (#4226)
 
 ## Summary
+Adds `place_money_and_talk` (dbt seed and mart), `GET /api/money-and-talk/place`, a Money and talk chart on a town's Government tab, and a redirect from `/money-and-talk` to that tab.
 
-Automated review (#648) for PR #4390 on `feat/4226-money-and-talk`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+## Scans
+- Secrets: none in the diff.
+- Fabricated data: none. Both sides come from the warehouse: the Census budget and the decisions read from meetings. With either missing, the API answers `available: false` and nothing is drawn. Test figures stay in tests.
+- Personal data: none. The mart holds government-level counts and dollars only.
+- Destructive data changes: none. A new table and a seed; no existing table is changed or dropped. `dbt_project.yml` adds the new mart to `protected_after_drop`.
+
+## Findings
+- 🟢 Nit: the decision shares add up to less than 100 because subjects with no budget line count in the total. The caption says so.
+- 🟢 Nit: the budget is one fiscal year (mostly 2023), while the decisions run from 2020 to now. The caption names both.
+- 🟢 Nit: the old `/money-and-talk` page also had state and national views, a trend and a race. These are gone with the page; the API that fed them stays for the home page.
+
+## Test Coverage
+- API: available with categories and the month span; not available with no rows; a failed read is not available, not an error; bad, blank and missing ids are 422.
+- Front end: the takeaway title in both forms (same subject, different subjects); the chart draws both shares, the key, the fiscal year and the span; nothing drawn without data.
+- dbt: the seed's tests (unique, not null, each theme in `policy_theme_cofog`, each category accepted); the mart's PK, not-null and FK tests.
+- Checked in a browser at Tuscaloosa, through the old address.
 
 ## Scope of Change
 
-- `api/routes/money_and_talk.py`
-- `dbt_project/contracts/place_money_and_talk.odcs.yaml`
-- `dbt_project/contracts/products/open-navigator-public-api.odps.yaml`
-- `dbt_project/dbt_project.yml`
-- `dbt_project/macros/publish_public_serving.sql`
-- `dbt_project/models/marts/_schema_place_money_and_talk.yml`
-- `dbt_project/models/marts/place_money_and_talk.sql`
-- `dbt_project/seeds/_schema_budget_category_theme.yml`
-- `dbt_project/seeds/budget_category_theme.csv`
-- `tests/test_api_money_and_talk_place.py`
-- `web_app/src/App.tsx`
-- `web_app/src/api/moneyTalk.ts`
-- `web_app/src/components/loading/loadingKit.guard.test.ts`
-- `web_app/src/components/place/PlaceMoneyAndTalk.tsx`
-- `web_app/src/lib/api.types.ts`
-- `web_app/src/pages/MoneyTalk.tsx`
-- `web_app/src/pages/town/TownSections.tsx`
-- `web_app/src/pages/town/YourTown.tsx`
-- `web_app/src/pages/town/town.test.tsx`
-- `web_docs/docs/development/code-walkthrough.md`
-- `web_docs/docs/development/site-map.md`
-- `web_docs/docs/development/your-town-pages.md`
-- `web_docs/docs/intro.md`
+- 24 files changed, 869 insertions(+), 580 deletions(-)
+- Areas touched: api, dbt_project, tests, web_app, web_docs
+- Range reviewed: `origin/main...914bf3d52`
 
 ## CI Status
 
-See the PR checks on `a9e3d35056d2`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
-
-## Findings
-
-### 🔴 Blocking (Critical)
-
-None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
+The required checks must be green on the final commit before merge.
 
 ## Verdict
 
-**approve**
+approve-with-nits. Merge when the required checks are green.
