@@ -72,7 +72,7 @@ for (const [dev, opts] of [['pixel7', devices['Pixel 7']], ['desk', { viewport: 
 // 2. Deep links.
 const desk = await browser.newContext({ viewport: { width: 1440, height: 900 } })
 console.log('\ndeep links')
-for (const [screen, label] of [['meetings', 'Said in meetings'], ['concerns', 'Concerns'], ['voices', 'Who spoke up']]) {
+for (const [screen, label] of [['meetings', 'Said in meetings'], ['concerns', 'Concerns'], ['voices', 'Public comments']]) {
   const page = await desk.newPage()
   await page.goto(`${base}/stories/data-centers?state=AL&screen=${screen}`, { waitUntil: 'networkidle', timeout: 120_000 })
   await page.waitForFunction(() => document.querySelector('[data-testid="stance-current"]')?.textContent, null, { timeout: 120_000 })
@@ -145,7 +145,7 @@ for (const [dev, opts] of [['pixel7', devices['Pixel 7']], ['iphone13', devices[
   await swipe(page, -160, 8)
   await settle(page)
   s = await state(page)
-  check(s.label === 'Who spoke up', `swipe left -> next (${s.label})`)
+  check(s.label === 'Public comments', `swipe left -> next (${s.label})`)
   check(Boolean(s.back) && s.back.name === 'Back: Overview' && s.back.w >= 44 && s.back.h >= 44, `Back in the bar: ${JSON.stringify(s.back)}`)
   await shot(page, `${dev}-bar-back`)
   await swipe(page, -160, 8)
@@ -157,7 +157,7 @@ for (const [dev, opts] of [['pixel7', devices['Pixel 7']], ['iphone13', devices[
   await swipe(page, 170, 6)
   await settle(page)
   s = await state(page)
-  check(s.label === 'Who spoke up', `swipe right -> back (from ${after2} to ${s.label})`)
+  check(s.label === 'Public comments', `swipe right -> back (from ${after2} to ${s.label})`)
   await page.locator('.story-bottombar-back').click()
   await settle(page)
   s = await state(page)

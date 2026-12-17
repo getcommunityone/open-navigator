@@ -1,3 +1,4 @@
+import { PLAIN_NAMES } from '../utils/plainNames'
 import { Link } from 'react-router-dom';
 import { HomeIcon, MagnifyingGlassIcon, DocumentTextIcon, MapIcon } from '@heroicons/react/24/outline';
 
@@ -79,7 +80,7 @@ export default function NotFound() {
             >
               <DocumentTextIcon className="h-6 w-6 text-gray-500 group-hover:text-blue-600 mr-3" />
               <div className="text-left">
-                <div className="font-semibold text-gray-900 group-hover:text-blue-600">Data Explorer</div>
+                <div className="font-semibold text-gray-900 group-hover:text-blue-600">{PLAIN_NAMES.explore}</div>
                 <div className="text-sm text-gray-500">Explore the numbers</div>
               </div>
             </Link>

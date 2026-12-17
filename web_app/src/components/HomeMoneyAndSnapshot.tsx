@@ -29,6 +29,7 @@ import api from '../lib/api'
 import { fetchPolicyQuestions } from '../api/policyQuestions'
 import MoneyGameModal from './MoneyGameModal'
 import WhereTheMoneyGoes from './WhereTheMoneyGoes'
+import { PLAIN_NAMES } from '../utils/plainNames'
 
 const FONT = { fontFamily: "'DM Sans', sans-serif" } as const
 const SERIF = { fontFamily: "'Fraunces', serif" } as const
@@ -174,12 +175,12 @@ export function CityAtAGlance(props: HomeScopeProps) {
   const spendValue =
     spending && !spending.placeholder && spending.head_amount ? spending.head_amount : null
 
-  // Contested + analyzed — match by activity-tile label.
+  // Matched on the activity's `query`, not its wording: "decisions analyzed" once picked up the disputed count,
+  // because both labels say "decisions" (#4257).
   const activity = lenses?.activity ?? []
-  const findActivity = (test: (l: string) => boolean): LensActivity | undefined =>
-    activity.find((a) => test(a.label.toLowerCase()))
-  const contested = findActivity((l) => l.includes('contest'))
-  const analyzed = findActivity((l) => l.includes('decision') || l.includes('analyz'))
+  const findActivity = (query: string): LensActivity | undefined => activity.find((a) => a.query === query)
+  const contested = findActivity('contested')
+  const analyzed = findActivity('decisions')
 
   // Next vote to watch — first card of the "Watch Next" lens (the closest real
   // proxy; there is no upcoming-events endpoint, so we never fabricate a date).
@@ -197,7 +198,7 @@ export function CityAtAGlance(props: HomeScopeProps) {
     {
       key: 'contested',
       Icon: ScaleIcon,
-      label: 'Contested decisions',
+      label: PLAIN_NAMES.disputed,
       value: contested ? contested.value : null,
       sub: 'split votes & debate',
     },
@@ -356,7 +357,7 @@ export function MoneyHook({
               className="shrink-0 rounded-xl bg-[#1a6b6b] px-5 py-3 text-[15px] font-semibold text-white transition-colors hover:bg-[#155757]"
               style={FONT}
             >
-              Show me my money
+              {PLAIN_NAMES.taxes}
             </button>
           </div>
           <div className="mt-3 flex flex-col gap-1 text-[12px] sm:flex-row sm:items-center sm:justify-between">

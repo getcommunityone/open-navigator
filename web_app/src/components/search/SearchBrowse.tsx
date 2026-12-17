@@ -204,7 +204,7 @@ export default function SearchBrowse({ stateCode, city }: { stateCode?: string; 
             order: directoryCounts?.byType[BROWSE_CARD_ENTITY_TYPE.questions]?.order ?? Number.MAX_SAFE_INTEGER,
             to: '/policy-questions',
             seeAllLabel: 'questions',
-            desc: 'Open policy questions across jurisdictions.',
+            desc: 'Questions local governments are deciding.',
             header: '📌 Pinned questions',
             items: (browseTopItems?.question ?? [])
               .filter((q) => !!q.entity_name)

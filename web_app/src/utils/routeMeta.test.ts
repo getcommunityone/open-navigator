@@ -105,9 +105,9 @@ describe('routeMeta (#1430)', () => {
     expect(paths).toContain('/browse-topics/all')
   })
 
-  it('any Data Explorer map shares the explorer title with its own canonical', () => {
+  it('any community data map shares the explorer title with its own canonical', () => {
     const m = routeMeta('/data-explorer/map/us/2023/poverty_rate')
-    expect(m.title).toBe('Data Explorer | CommunityOne')
+    expect(m.title).toBe('Explore community data | CommunityOne')
     expect(m.canonical).toBe(`${BASE}/data-explorer/map/us/2023/poverty_rate`)
   })
 

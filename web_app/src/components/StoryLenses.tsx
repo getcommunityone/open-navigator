@@ -6,6 +6,7 @@ import MeetingThumbnail from './MeetingThumbnail'
 import { inferThumbnailKind, type ThumbnailKind } from '../lib/youtubeThumbnail'
 import { type Speaker, parseSpeaker } from '../lib/speakers'
 import { highlightSnippet } from '../lib/highlight'
+import { PLAIN_NAMES } from '../utils/plainNames'
 
 // The story cards and their carousel, shared by Search, Browse Topics, the decision lists and the place page. The
 // personalized "near you" feed that used to be this file's main component was on no page any more and was removed (#4211).
@@ -28,18 +29,18 @@ export interface Lens {
   label: string
   desc: string
   clr: string
-  /** Advisory shown above the grid (Raised Eyebrows). */
+  /** Advisory shown above the grid (the `flags` lens). */
   note?: string
 }
 
 export const LENSES: Lens[] = [
-  { id: 'contested', em: '\u{1F525}', label: 'Contested', desc: 'Split votes and heated debates', clr: '#e0603a' },
-  { id: 'money', em: '\u{1F4B2}', label: 'Money Moves', desc: 'Contracts, spending, and big budgets', clr: '#2a8576' },
+  { id: 'contested', em: '\u{1F525}', label: PLAIN_NAMES.disputed, desc: 'Split votes and heated debates', clr: '#e0603a' },
+  { id: 'money', em: '\u{1F4B2}', label: PLAIN_NAMES.spending, desc: 'Contracts, spending, and big budgets', clr: '#2a8576' },
   {
     id: 'flags',
-    em: '\u{1F928}',
-    label: 'Raised Eyebrows',
-    desc: 'Decisions that make you go hmm…',
+    em: '\u{1F50E}',
+    label: PLAIN_NAMES.closerLook,
+    desc: 'Unusual records, such as sole-source contracts and late additions',
     clr: '#7a5cd0',
     note:
       'Flagged items are unverified anomalies pulled from public records. They are prompts to look closer, not findings of wrongdoing. Manual human review is recommended before any action.',

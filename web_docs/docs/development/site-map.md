@@ -52,8 +52,8 @@ Last, after the reader gets something useful: ⬜ ask for a yearly gift.
 | **1. Clean up** | Quality reports admin only, made-up events removed, every state in search, working Places filters | Done in the code December 16, 2026; not on communityone.com yet |
 | **Next. An action on every path** | Subscribe, donate, contact a leader or follow on every record page, and each one counted | The buttons and the Google tracking exist; most record pages don't use them |
 | **2. Three doors** | Data stories opens /stories; Your town gets its own page; home introduces all three | Done in the code December 17, 2026 (#4138); not on communityone.com yet |
-| **3. Your town front page** | Photo banner, masthead, place paper, meetings, government and Get help here on one page | Nearly every part exists, on separate pages |
-| **4. Money and meetings move in** | Show me my money and Money Moves get addresses under Your town | Both work today |
+| **3. Your town front page** | Photo banner, masthead, place paper, meetings, government and Find local help on one page | Nearly every part exists, on separate pages |
+| **4. Money and meetings move in** | Where your taxes go and Government spending get addresses under Your town | Both work today |
 | **5. Newsletters and alerts** | Weekly newsletter with signup and an archive page, alert settings, and Profile menu links. No newsletter customization yet | Planned in #4130; email and editions are built |
 | **6. Publish five more stories** | Traffic safety, homelessness, entertainment, jobs, health care | Built; needs a data check and release |
 | **7. How it works** | Guides, editorial standards and FAQ | Corrections and About exist |
@@ -91,7 +91,7 @@ Explore the issues shaping communities.
   - ✅ Coming up
   - ✅ Nonprofits
   - ✅ What happened
-  - ✅ Who spoke up
+  - ✅ Public comments
   - ✅ Sites
   - ✅ Over time
   - ✅ Projects
@@ -171,7 +171,7 @@ Local news, government and community.
   - ⬜ Around T-Town
   - 🟡 Upcoming events: one venue is collected so far (#3362)
   - ✅ Upcoming public meetings: "Coming up" in the place paper
-  - ✅ Show me my money: on the home page today
+  - ✅ Where your taxes go: on the home page today
   - 🟡 Related data stories: on home, not on the place page
   - ✅ Our Town Weekly signup: an email address and one press, no account (#4251). It shows once email is set up on the server; until then it comes with following the place
 - 🟡 **Local news**: headlines and links, not our own reporting
@@ -185,25 +185,25 @@ Local news, government and community.
 - 🟡 **Schools**: school districts have place pages and weekly editions, but no section
 - ⬜ **Public safety**
 - 🟡 **Community**
-  - ✅ Get help here *(added)*: shelter, food, health care, women, pets allowed
+  - ✅ Find local help *(added)*: shelter, food, health care, women, pets allowed
   - ⬜ Obituaries `/obituaries/submit` *(added)*: the form is built but closed, and the page says so, until there is a page to read them (#3244)
   - ✅ Page for a community with no website `/community/…` *(added)*: linked from the front page and Government section of a place with no website on record (#4255)
 - 🟡 **Events** `/events`: no events calendar yet; links to places and topics with real meetings
 - ⬜ **Public notices**
 - ✅ **Meetings**
-  - ✅ What's New
-  - ✅ Contested
-  - ✅ Raised Eyebrows: keeps "Manual human review recommended"
+  - ✅ Latest meetings
+  - ✅ Disputed decisions
+  - ✅ Meetings worth a closer look: keeps "Manual human review recommended"
   - ✅ Agendas and minutes, by year *(added)*
   - ✅ AI summary beside the official minutes *(added)*
   - ✅ Meetings from Open Publica *(added)*
   - 🟡 Moving Fast and Watch Next *(added)*: in the old home page's code
-- ✅ **Money Moves** *(added)*
+- ✅ **Government spending** *(added)*
   - ✅ Government budget *(added)*
   - ✅ Public spending *(added)*
   - ✅ Grants *(added)*
   - ✅ Nonprofit economy *(added)*
-- ✅ **Show me my money**: opens as a pop-up, with a link to the town's own money page, which has an address to share (#4254)
+- ✅ **Where your taxes go**: opens as a pop-up, with a link to the town's own money page, which has an address to share (#4254)
   - ✅ Where's home?
   - ✅ Your bill
   - ✅ The guessing game
@@ -222,7 +222,7 @@ Local news, government and community.
 |---|---|---|
 | **Time** | Past month, past 3 months, past year, all time | ✅ |
 
-**Money, in Show me my money**
+**Money, in Where your taxes go**
 
 | Filter | Choices | Status |
 |---|---|---|
@@ -240,7 +240,7 @@ Local news, government and community.
 
 | Filter | Choices | Status |
 |---|---|---|
-| **Get help here** | Shelter, food, health care, women, pets allowed | ✅ |
+| **Find local help** | Shelter, food, health care, women, pets allowed | ✅ |
 
 **Events**
 
@@ -273,7 +273,7 @@ Search and browse the records.
 - ✅ **Browse**
   - ✅ Topics `/browse-topics`
   - ✅ All topics, this year against last `/browse-topics/all` *(added)*
-  - ✅ Where towns stand `/where-towns-stand` *(added)*
+  - ✅ Compare communities `/where-towns-stand` *(added)*
   - ✅ Causes `/browse-causes`
   - ✅ Questions `/policy-questions`
   - ✅ Places `/jurisdictions`
@@ -376,7 +376,7 @@ Search and browse the records.
 | **Show** | All major topics, not yet a story, live stories | ✅ |
 | **Measure** | Share of meetings, meeting count | ✅ |
 | **Sort** | Biggest rise, most discussed, most heated | ✅ |
-| **Where towns stand** | Place size (large, mid-size, small), state, topic | ✅ Follow the topic; a picked place offers its weekly email (#4252) |
+| **Compare communities** | Place size (large, mid-size, small), state, topic | ✅ Follow the topic; a picked place offers its weekly email (#4252) |
 
 **Questions and decisions**
 
@@ -420,8 +420,8 @@ On every page, and the front door.
     - ✅ Meeting pop-up *(added)*: Summary, Transcript, Watch video
     - ✅ Nonprofit grants for the topic *(added)*
   - ✅ From the meetings: latest, disputed, worth a closer look
-  - ✅ Show me my money banner
-  - ✅ Money Moves *(added)*
+  - ✅ Where your taxes go banner
+  - ✅ Government spending *(added)*
   - ✅ How we know *(added)*: links to How it works and the sources
 - ✅ **Footer** *(added)*
   - ✅ Explore links *(added)*
@@ -452,7 +452,7 @@ Account, newsletters and alerts.
 - ✅ **My account**
   - ✅ Personal information
   - ✅ My locations
-  - 🟡 Saved content: saved places, and meetings pinned in the Data Explorer
+  - 🟡 Saved content: saved places, and meetings pinned in Explore community data
   - ✅ Followed topics
   - ✅ Followed places, leaders, charities and tags *(added)*
   - ✅ Claim your own profile *(added)*: from a person's page
@@ -470,11 +470,11 @@ Account, newsletters and alerts.
     - 🟡 Government meetings: in the weekly email
     - ⬜ Public notices
     - ✅ Data story topics
-    - ⬜ Policy questions
+    - ⬜ Issues being decided
   - ✅ Alert delivery: in the weekly email, or daily
   - 🟡 Text alerts *(added)*: built; appears once texting is switched on
   - ✅ Unsubscribe without signing in `/unsubscribe` *(added)*
-- ✅ **Data Explorer**
+- ✅ **Explore community data**
 - ✅ **Chat and contact** `/chat`
 - ✅ **Documentation** *(added)*
 - ✅ **Account settings** `/settings`
@@ -489,7 +489,7 @@ Account, newsletters and alerts.
 |---|---|---|
 | **Alerts** | Followed topics; in the weekly email or a daily one; each can be turned off | ✅ |
 
-### Data Explorer
+### Explore community data
 
 Census maps and comparisons.
 
@@ -504,9 +504,9 @@ Census maps and comparisons.
   - ✅ Go further *(added)*
 - ✅ **Scorecard** `/data-explorer/scorecard`
 
-#### Filters in Data Explorer
+#### Filters in Explore community data
 
-**Data Explorer**
+**Explore community data**
 
 | Filter | Choices | Status |
 |---|---|---|
@@ -650,10 +650,10 @@ Today most paths stop at a record. "Has it today" says whether the action is the
 | **Nonprofit** ✅ | All nonprofits → Category → Organization page | Donate | 🟡 "Give to [name]" through Every.org, for a nonprofit with a 9-digit EIN, once giving is switched on |
 | **Place** ✅ | All places → State → Place page → Board or council → Official | Subscribe, follow, call or email the official | ✅ Place, official and board pages have it (the board page: contact the officials of a city or town, and follow the place) |
 | **Search** ✅ | Search → Result type → Filters → Record | The action that fits the record | ✅ Each record page ends in its action, where the record has what it needs (#4252) |
-| **Where towns stand** ✅ | Topic → Place size → Place → What was said there | Ask the city, contact a leader | ⬜ No action |
+| **Compare communities** ✅ | Topic → Place size → Place → What was said there | Ask the city, contact a leader | ⬜ No action |
 | **Money** ✅ | Home location → Your bill → Guess by government → Grandkids forecast. A pop-up, so no step can be linked to. Give it an address when it moves. | Contact a leader, subscribe | ⬜ No action |
 | **Newsletter** ✅ | Place → Year → Week → Decision → Moment in the meeting | Subscribe | ✅ An address box on the edition and the archive (#4251) |
-| **Data Explorer map** ✅ | United States → State → County → ZIP codes, or cities and towns → Address | Subscribe to the place's newsletter | ✅ "Get its weekly email" on a chosen place (#4252) |
+| **Community data map** ✅ | United States → State → County → ZIP codes, or cities and towns → Address | Subscribe to the place's newsletter | ✅ "Get its weekly email" on a chosen place (#4252) |
 | **Your town news** ⬜ | Place → Section → Story → Meeting or decision it reports. Linking news to meetings is planned (#3038). | Subscribe, contact a leader | ⬜ Not built |
 | **Your town events** 🟡 | Place → Date → Event → Venue. Arts and entertainment events sit under Entertainment, public meetings under Meetings and school events under Education. Where the rest go is still open. | Add to calendar, subscribe | ⬜ No page yet; one venue is collected |
 
@@ -672,7 +672,7 @@ No path needs the whole record scrolled: the action sits in a bar at the bottom 
 | **Person** | Name, then Call or Email | 1 |
 | **Newsletter** | The edition | The sign-up is below the stories |
 | **Search** | Results | 2: the record, then its bar |
-| **Data Explorer map** | The map, with the place's details in a sheet opened by Details | 2 |
+| **Community data map** | The map, with the place's details in a sheet opened by Details | 2 |
 
 ## Decisions
 
@@ -691,13 +691,13 @@ Each old address gets a home in the new map, or a redirect. Decided December 16,
 | Page | What it is now | Recommendation |
 |---|---|---|
 | `/events` | Says there is no events calendar yet and links to real meetings. The made-up events are gone | Replace with Your town events |
-| `/services` | "Coming soon" page | ✅ Opens Find help on Explore, until Get help here has an address without a place |
+| `/services` | "Coming soon" page | ✅ Opens Find help on Explore, until Find local help has an address without a place |
 | `/hackathons` | "Coming soon" page | Move to the docs in agile-navigator |
 | `/home-original` | The previous home page | ✅ Retired; opens the home page |
 | `/opensource` | Open source and contributing | Move to the docs in agile-navigator |
 | `/design-lab` | Design experiments | ✅ Retired; opens the home page |
 | `/nonprofits-hf` | Second nonprofit list | ✅ Opens Nonprofits |
-| `/dashboard`, `/analytics`, `/heatmap` | Early overview pages | ✅ Open the Data Explorer |
+| `/dashboard`, `/analytics`, `/heatmap` | Early overview pages | ✅ Open Explore community data |
 | `/policy-map`, `/opportunities`, `/advocacy-topics` | State policy and advocacy pages | ✅ `/opportunities` opens the state bills map; the other two stay |
 | `/documents` | Older minutes search | ✅ Opens Search with Meeting documents chosen |
 | `/fact-checking`, `/debate-grader` | Early tools | ✅ Open Explore, which is Take action |

@@ -69,7 +69,7 @@ const edition = (sections: Partial<Record<'decisions' | 'meetings' | 'next_week'
 describe('addresses and tabs', () => {
   it('names the tabs in the site map order, each with its own address', () => {
     const tabs = townTabs('testville_0100001')
-    expect(tabs.map((t) => t.label)).toEqual(['Front Page', 'Government', 'Community', 'Meetings', 'Show me my money', 'Our Town Weekly'])
+    expect(tabs.map((t) => t.label)).toEqual(['Front Page', 'Government', 'Community', 'Meetings', 'Where your taxes go', 'Our Town Weekly'])
     expect(new Set(tabs.map((t) => t.to)).size).toBe(tabs.length)
     expect(townTabs('testville_0100001', false).map((t) => t.label)).not.toContain('Our Town Weekly')
     expect(townPath('testville_0100001', 'meetings')).toBe('/jurisdiction/testville_0100001/meetings')
