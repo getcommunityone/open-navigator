@@ -120,7 +120,7 @@ index is the next step if a few seconds is still too slow.
 "Chat & Contact" opens `/chat`. It lives in the **profile menu** (signed-in) and the **site footer**, not the
 primary header nav (#952). The top of the chat panel says the chat answers from meeting records and offers a
 "Contact us" email link for reaching a person. The link's address is `CONTACT_EMAIL` in
-`web_app/src/utils/contact.ts`, which the older `/support` page also uses; that page stays for existing links.
+`web_app/src/utils/contact.ts`. `/support` opens `/chat` and keeps its query (#4211). The old Support page's Get involved cards (idea, volunteer, donate) are on About.
 
 ## Closing the chat (#879)
 

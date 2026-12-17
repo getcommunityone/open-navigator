@@ -2,10 +2,11 @@ import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { fetchEdition, fetchEditionList } from '../api/editions'
 import type { EditionDetail, EditionLine } from '../api/editions'
+import { NEWSLETTER_NAME, newsletterTitle } from '../utils/newsletter'
 import { dayLabel, lineHref, weekLabel } from '../pages/ThisWeek'
 
 /**
- * The place paper (#3555): the launch version of the weekly edition, a small local-newspaper box at the top of a
+ * The place paper (#3555), shown to readers as "Our Town Weekly" (#4213): the launch version of the weekly edition, a small local-newspaper box at the top of a
  * place page (design: web_docs/docs/development/weekly-edition-design.md, "Pages").
  *
  *   masthead   "[Place] · week of [dates]", the latest week with recorded meetings
@@ -76,7 +77,7 @@ function Box({ children, testId }: { children: React.ReactNode; testId: string }
     <section
       className="mb-6 rounded-lg border-2 border-gray-800 bg-white p-5 font-serif"
       data-testid={testId}
-      aria-label="Place paper"
+      aria-label={NEWSLETTER_NAME}
     >
       {children}
     </section>
@@ -95,7 +96,8 @@ export function PlacePaperView({
   return (
     <Box testId="place-paper">
       <p className="border-b border-gray-300 pb-2 text-sm font-semibold text-gray-700" data-testid="place-paper-masthead">
-        {edition.display_name} · week of {weekLabel(edition.week_start)}
+        {newsletterTitle(edition.display_name)}
+        <span className="block font-normal text-gray-600">Week of {weekLabel(edition.week_start)}</span>
       </p>
       <h3 className="mt-3 text-2xl font-bold leading-snug text-gray-900" data-testid="place-paper-headline">
         {paperHeadline(edition)}
@@ -161,14 +163,14 @@ export default function PlacePaper({
   if (list.isLoading || (meetingWeek && edition.isLoading)) {
     return (
       <Box testId="place-paper-loading">
-        <p className="text-sm text-gray-500">Loading this week’s paper…</p>
+        <p className="text-sm text-gray-500">Loading {NEWSLETTER_NAME}…</p>
       </Box>
     )
   }
   if (list.isError || edition.isError) {
     return (
       <Box testId="place-paper-error">
-        <p className="text-sm text-gray-600">We couldn’t load the place paper. Please try again.</p>
+        <p className="text-sm text-gray-600">We couldn’t load {NEWSLETTER_NAME}. Please try again.</p>
       </Box>
     )
   }

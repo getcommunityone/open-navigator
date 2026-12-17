@@ -33,7 +33,7 @@ out: the owner steps below come first.
 
 1. **One email a week per reader, not one per place.** It holds every place the reader gets, then their topic alerts.
 2. **On by default, said out loud.** Following a place turns its weekly email on. The follow button says so before the
-   click: "Follow · you'll get This week in [place] by email on Mondays". The reader can turn it off on the place page,
+   click: "Follow · you'll get Our Town Weekly for [place] by email on Mondays". The reader can turn it off on the place page,
    in Settings → Following, or from any email.
 3. **Follows made before this ships stay off.** Those readers never saw that line, and AGENTS.md says never email a
    person who hasn't asked. Settings → Following shows them the switch.
@@ -93,7 +93,7 @@ A token is an HMAC-SHA256 signature, made with `EMAIL_TOKEN_SECRET`, over the us
 `all`) and the place or topic key. It holds no email address and never expires: CAN-SPAM requires that an unsubscribe
 link work for at least 30 days, and a link that stops working is worse.
 
-- `GET /api/unsubscribe?token=` answers what the token would stop ("Stop This week in Tuscaloosa?") for the page
+- `GET /api/unsubscribe?token=` answers what the token would stop ("Stop Our Town Weekly for Tuscaloosa?") for the page
   `/unsubscribe?token=`, which has one button. Public, no sign-in, `Cache-Control: no-store`.
 - `POST /api/unsubscribe` with the token does it at once. Mail apps' one-click button calls this.
 - Stopping takes effect before the next send and is recorded in `email_unsubscribe_event`.
@@ -183,8 +183,8 @@ Both run on GitHub Actions (free), never on paid compute.
   doesn't follow that target; turning it off records `email_unsubscribe_event` with `via='settings'` only when it
   changed something. All send `Cache-Control: no-store`; none is on the response cache allowlist. The follow routes now
   need migration 120 on the API database.
-- **Web.** The place follow button reads "Follow · you'll get This week in [place] by email on Mondays" before the
-  click (`FollowTargetButton.tsx`). Once followed, the place page shows the switch "This week in [place] by email on
+- **Web.** The place follow button reads "Follow · you'll get Our Town Weekly for [place] by email on Mondays" before the
+  click (`FollowTargetButton.tsx`). Once followed, the place page shows the switch "Our Town Weekly for [place] by email on
   Mondays: on/off" (`WeeklyEmailSwitch.tsx`), and Settings → Following shows the same switch for every followed place.
   The switch shows only the server's setting; while it is unknown, nothing is shown.
 - **GA.** A new place follow that the server says turned the email on fires `follow` (`content_type=place`) and

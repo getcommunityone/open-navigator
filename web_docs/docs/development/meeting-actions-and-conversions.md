@@ -155,7 +155,7 @@ visit → meeting or topic viewed → action `opened` → action completed (`let
 The funnel chart reads the mart through an admin route and shows real counts or an empty state, never sample numbers
 (CLAUDE.md). It goes in a `ChartFrame` with a takeaway title and a legend. **Open question for the owner:** the issue
 places the chart on "the admin analytics page". Admin pages now belong in agile-navigator (#3248), but it cannot read
-this warehouse, and today's `/analytics` page here is public. The choice is a route under `/admin` here, under the
+this warehouse, and the old `/analytics` page here is retired (it redirects to the Data Explorer, #4211). The choice is a route under `/admin` here, under the
 #3473 exception (it reads `open_navigator`), or a mirror of the mart that agile-navigator can read.
 
 **Decision (owner, 2026-12-15):** mirror. `conversion_event_daily` is mirrored to a table agile-navigator can read,

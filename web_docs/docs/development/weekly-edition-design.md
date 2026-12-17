@@ -1,9 +1,14 @@
 ---
 title: Weekly edition for every place
-description: Design for a weekly "This week in [place]" edition built only from our own records, the base for the weekly email and for partner embeds.
+description: Design for Our Town Weekly, a weekly edition for every place, built only from our own records, the base for the weekly email and for partner embeds.
 ---
 
 # Weekly edition for every place
+
+**Name (owner, 2026-12-16, #4213):** readers see **Our Town Weekly**, with the place at the end: "Our Town Weekly · Tuscaloosa,
+Alabama". Inside a sentence it is "Our Town Weekly for Tuscaloosa, Alabama". The addresses stay `/this-week/…`. The words live
+in `web_app/src/utils/newsletter.ts` and `packages/core-lib/src/core_lib/notify/newsletter.py`. "Weekly edition" and "place
+paper" are names for the parts in the code and on this page, not words readers see. A nickname line under the title is #4212.
 
 **Issue:** [#3476](https://github.com/getcommunityone/open-navigator/issues/3476) (Jira story CIV-6.2)
 **Status:** approved (owner delegated review, 2026-12-13).
@@ -22,7 +27,7 @@ These are three projects, built in this order, each with its own design and issu
 
 | # | Project | Builds on |
 |---|---|---|
-| 1 | **Weekly edition** (this page): a public "This week in [place]" page for every government, every week, with an archive | our meeting, decision and agenda records |
+| 1 | **Weekly edition** (this page): a public "Our Town Weekly · [place]" page for every government, every week, with an archive | our meeting, decision and agenda records |
 | 2 | **Sign-up, email and alerts** ([design](weekly-email-and-alerts-design.md)): residents sign up for their place; the weekly edition email is on by default; alerts for followed topics and places; one-click unsubscribe | project 1, Jira story CIV-6.2 |
 | 3 | **Embed and build on**: an embed snippet for the edition, maps and topic feeds; partner API keys with clear limits | projects 1 and 2 |
 
@@ -46,7 +51,7 @@ These are three projects, built in this order, each with its own design and issu
 
 ## What an edition contains
 
-**Header:** "This week in Sherborn, Massachusetts · 7–13 December 2026", the number of meetings recorded and
+**Header:** "Our Town Weekly · Sherborn, Massachusetts", with "7–13 December 2026" under it, the number of meetings recorded and
 decisions found, and how many meetings are still being analysed ("2 meetings are still being analysed").
 
 **Sections, in this order:**

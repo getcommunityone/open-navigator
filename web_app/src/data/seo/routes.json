@@ -183,33 +183,9 @@
       "sitemap": false
     },
     {
-      "path": "/documents",
-      "title": "Documents",
-      "description": "Meeting minutes, agendas and other local government documents.",
-      "sitemap": false
-    },
-    {
-      "path": "/opportunities",
-      "title": "Policy opportunities",
-      "description": "Policy opportunities found in local government meetings.",
-      "sitemap": false
-    },
-    {
       "path": "/policy-map",
       "title": "Policy map",
       "description": "A map of legislative and policy activity.",
-      "sitemap": false
-    },
-    {
-      "path": "/heatmap",
-      "title": "Heatmap",
-      "description": "Where policy activity is concentrated across the U.S.",
-      "sitemap": false
-    },
-    {
-      "path": "/support",
-      "title": "Contact",
-      "description": "Get in touch with CommunityOne.",
       "sitemap": false
     },
     {
@@ -229,29 +205,9 @@
       "title": "Advocacy topics",
       "description": "Advocacy topics tracked across local governments.",
       "sitemap": false
-    },
-    {
-      "path": "/fact-checking",
-      "title": "Fact checking",
-      "description": "Check claims against public records.",
-      "sitemap": false
-    },
-    {
-      "path": "/nonprofits-hf",
-      "title": "Nonprofits (dataset)",
-      "description": "Nonprofit organizations from the published dataset.",
-      "sitemap": false
     }
   ],
   "private": [
-    {
-      "prefix": "/dashboard",
-      "title": "Dashboard"
-    },
-    {
-      "prefix": "/analytics",
-      "title": "Analytics"
-    },
     {
       "prefix": "/profile",
       "title": "My profile"
@@ -275,18 +231,6 @@
     {
       "prefix": "/build",
       "title": "Build"
-    },
-    {
-      "prefix": "/debate-grader",
-      "title": "Debate grader"
-    },
-    {
-      "prefix": "/services",
-      "title": "Services"
-    },
-    {
-      "prefix": "/home-original",
-      "title": "Previous home page"
     }
   ],
   "sameAs": [

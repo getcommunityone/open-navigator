@@ -1,6 +1,6 @@
 """Weekly editions (#3514): ``GET /api/editions`` and ``GET /api/editions/{jurisdiction_id}/{week_start}``.
 
-"This week in <place>", one edition per government per week, read from the served dbt models ``weekly_edition`` and
+Our Town Weekly (#4213), one edition per government per week, read from the served dbt models ``weekly_edition`` and
 ``weekly_edition_item`` (#3511; design: web_docs/docs/development/weekly-edition-design.md). Every line is copied from a
 record and links to it; nothing here writes text or fills a gap. A place with no editions answers 200 with an empty list
 and a ``reason``; an unknown week answers 404 (CLAUDE.md, No Fabricated Data). ``week_start`` is always an ISO date

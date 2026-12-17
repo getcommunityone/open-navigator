@@ -68,8 +68,8 @@ it to. None of these routes is on the response cache allowlist in `api/main.py`.
   in a place you follow" before the click. Once the reader follows, the switch "Alerts for [topic] by email: on/off"
   (`TopicAlertSwitch.tsx`) shows under it, and "Follow a place to get alerts for this topic" when the reader follows no
   place.
-- **Weekly email (#3577):** on the place page, the button reads "Follow · you'll get This week in [place] by email on
-  Mondays" before the click. Once the reader follows, the switch "This week in [place] by email on Mondays: on/off"
+- **Weekly email (#3577):** on the place page, the button reads "Follow · you'll get Our Town Weekly for [place] by email on
+  Mondays" before the click. Once the reader follows, the switch "Our Town Weekly for [place] by email on Mondays: on/off"
   (`WeeklyEmailSwitch.tsx`) shows under it. The switch shows only the server's setting, and nothing while it loads.
 - **Counts:** the count beside the button is the server's number. While it loads, or when it can't be loaded, nothing is
   shown. People Finder cards show no count. The old random follower count (`Math.random() * 500`) is gone (CLAUDE.md "No
