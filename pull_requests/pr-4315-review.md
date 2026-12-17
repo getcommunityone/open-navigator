@@ -4,8 +4,7 @@ branch: chore/4300-brand-name-sweep
 title: "chore(brand): say CommunityOne Navigator everywhere and guard against the old name"
 author: jcbowyer
 reviewed_at: 2026-12-17
-reviewer: github-actions
-head_sha: 7f0c6891e2a9b17ea5960f948d621bf74a57747a
+reviewer: coordinator (the authoring agent; no separate reviewer)
 verdict: approve-with-nits
 ---
 
@@ -13,65 +12,38 @@ verdict: approve-with-nits
 
 ## Summary
 
-Automated review (#648) for PR #4315 on `chore/4300-brand-name-sweep`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Replaces the written name "Open Navigator" with "CommunityOne Navigator" in docs, data contracts, code text and root
+files, and adds a test that fails when the old name comes back. No package, path, repository name or crawler user agent
+changes. The logo is unchanged. Nothing blocking was found.
 
 ## Scope of Change
 
-- `.claude/commands/nightly-crawl.md`
-- `.env.example`
-- `.github/copilot-instructions.md`
-- `.huggingface/README.md`
-- `CITATIONS.md`
-- `CLAUDE.md`
-- `CONTRIBUTING.md`
-- `Makefile`
-- `README_HF.md`
-- `__init__.py`
-- `apps/open-navigator-web/README.md`
-- `apps/open-navigator-web/app.yaml`
-- `apps/open-navigator-web/build.sh`
-- `apps/open-navigator-web/databricks.yml`
-- `apps/open-navigator-web/requirements.txt`
-- `apps/rag-chat-app/client/src/pages/AnalyticsPage.tsx`
-- `apps/rag-chat-app/client/src/pages/Layout.tsx`
-- `dbt_project/README.md`
-- `dbt_project/contracts/alpr_camera.odcs.yaml`
-- `dbt_project/contracts/alpr_local_group.odcs.yaml`
-- `dbt_project/contracts/area_concern.odcs.yaml`
-- `dbt_project/contracts/ballot_measure_data_center.odcs.yaml`
-- `dbt_project/contracts/ballot_measure_result.odcs.yaml`
-- `dbt_project/contracts/ballot_measure_topic_link.odcs.yaml`
-- `dbt_project/contracts/bills.odcs.yaml`
-- `dbt_project/contracts/body_membership.odcs.yaml`
-- `dbt_project/contracts/body_recent_speaker.odcs.yaml`
-- `dbt_project/contracts/browse_directory_summary.odcs.yaml`
-- `dbt_project/contracts/browse_entity_place_transcript_count.odcs.yaml`
-- `dbt_project/contracts/browse_entity_state_transcript_count.odcs.yaml`
-- `dbt_project/contracts/browse_transcript_count.odcs.yaml`
-- `dbt_project/contracts/business.odcs.yaml`
-- `dbt_project/contracts/business_mention.odcs.yaml`
-- `dbt_project/contracts/canonical_argument.odcs.yaml`
-- `dbt_project/contracts/care_location.odcs.yaml`
-- `dbt_project/contracts/cdbg_activity_summary.odcs.yaml`
-- `dbt_project/contracts/cdbg_allocation.odcs.yaml`
-- `dbt_project/contracts/civicsearch_topic.odcs.yaml`
-- `dbt_project/contracts/company_grant.odcs.yaml`
-- `dbt_project/contracts/conference.odcs.yaml`
-- …and 264 more
+-  304 files changed, 671 insertions(+), 557 deletions(-)
+- Areas touched: web_docs / dbt_project (contracts) / packages / web_app / apps / scripts / root files
+- Range reviewed: `982fe6029..608ce046c`
 
 ## CI Status
 
-See the PR checks on `7f0c6891e2a9`.
+| Check | Status on 7f0c6891e |
+|---|---|
+| Frontend Build | pass |
+| Documentation Build | pass |
+| Backend Tests | pass |
+| API Types | pass |
+| Docker Build Test | pass |
+| PR conventions | pass |
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
+- Secrets: clean (pre-commit secret scan and the CI scan)
+- Fabricated data: clean, no figures change
+- Personal data: clean
+- Destructive data changes: clean, the only file added outside reviews is a test and none are deleted
 
 ## Strengths
 
-- Automated scans found no secret/credential patterns in added lines.
+- The exceptions list gives a reason per file, and a second test fails when an exception is no longer needed.
+- The contract text changes in the generator, so regenerating won't bring the old name back.
 
 ## Findings
 
@@ -79,14 +51,33 @@ See the PR checks on `7f0c6891e2a9`.
 
 None.
 
-### 🟡 Should fix (Important)
+### 🟡 Should fix (Important, non-blocking)
 
-None from automated heuristics.
+None.
 
-### 🔵 Nit (Minor)
+### 🔵 Nits / suggestions (Minor)
 
-None from automated heuristics.
+- `scripts/media/generate_topic_images.py`: the subtitle drawn on topic images is longer now. Images weren't
+  regenerated, so check the fit the next time it runs.
+- `web_docs/docs/legal/data-deletion.md` still says "Open Navigator", to match the Facebook login app. Rename the app
+  first, then the page.
+
+## Repo-Rule Compliance
+
+| Rule | Pass? | Notes |
+|---|---|---|
+| Issue first | Yes | #4300, four parts, story MAP-16.4 |
+| Conventional Commits | Yes | |
+| New Python in `packages/` | Yes | Only text edits in `scripts/` |
+| Docs | Yes | `brand-name.md` updated |
+| Tests | Yes | `tests/test_brand_name.py` |
+| Agent rules | Yes | `CLAUDE.md` changes its heading only, at the owner's request |
+
+## Test Coverage
+
+Run locally: core-lib, SEO and brand tests (378 passed, 1 skipped); header and contact tests (10 passed);
+`python -m models.odcs --check` (current and valid). The scrapers and datamodels suites didn't finish locally; CI ran them.
 
 ## Verdict
 
-**approve-with-nits**
+**approve-with-nits**: nothing must change first.
