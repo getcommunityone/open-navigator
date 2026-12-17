@@ -736,7 +736,9 @@ async def chat_meetings(body: ChatMeetingsRequest, request: Request) -> ChatMeet
         )
         if totals is not None:
             span.set_attribute("chat.mode", "site_count")
-            return ChatMeetingsResponse(answer=totals, citations=[], found=totals != CANT_COUNT, mode="site_count")
+            return await redact_response(
+                ChatMeetingsResponse(answer=totals, citations=[], found=totals != CANT_COUNT, mode="site_count"), TEXT_FIELDS
+            )
 
         meetings, match = await search_meetings_with_match(
             query=question,
