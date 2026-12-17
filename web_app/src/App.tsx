@@ -7,7 +7,6 @@ import { tracer } from './instrumentation'
 import Layout from './components/Layout'
 import SkipLink from './components/SkipLink'
 import ScrollToTop from './components/ScrollToTop'
-import Home from './pages/Home'
 import HomeV9 from './pages/HomeV9'
 import PolicyQuestionsPage from './pages/PolicyQuestionsPage'
 import PolicyQuestionPage from './pages/PolicyQuestionPage'
@@ -15,27 +14,19 @@ import BrowseTopics from './pages/BrowseTopics'
 import BrowseCauses from './pages/BrowseCauses'
 import DataCenters from './pages/DataCenters'
 import MoneyTalk from './pages/MoneyTalk'
-import Dashboard from './pages/Dashboard'
-import Analytics from './pages/Analytics'
-import Heatmap from './pages/Heatmap'
-import Documents from './pages/Documents'
-import Opportunities from './pages/Opportunities'
 import Nonprofits from './pages/Nonprofits'
 import Efile990Viewer from './pages/Efile990Viewer'
-import NonprofitsHF from './pages/NonprofitsHF'
 import Settings from './pages/Settings'
 import PeopleFinder from './pages/PeopleFinder'
 import PersonDetail from './pages/PersonDetail'
-import DebateFinder from './pages/DebateGrader'
 import KeepQueryRedirect from './components/KeepQueryRedirect'
+import { OLD_PAGE_REDIRECTS } from './data/oldPageRedirects'
 import { ADMIN_JURISDICTION_QUALITY, ADMIN_STORY_QUALITY } from './utils/adminPaths'
 import Profile from './pages/Profile'
 import FeedSetup from './pages/FeedSetup'
 import Explore from './pages/Explore'
 import Events from './pages/Events'
-import Services from './pages/Services'
 import Developers from './pages/Developers'
-import Support from './pages/Support'
 import JurisdictionMappingQualityPage from './pages/JurisdictionMappingQualityPage'
 import StoryQualityPage from './pages/StoryQualityPage'
 import LighthouseReportPage from './pages/LighthouseReportPage'
@@ -54,7 +45,6 @@ import OpenSource from './pages/OpenSource'
 import About from './pages/About'
 import Corrections from './pages/Corrections'
 import AdvocacyTopics from './pages/AdvocacyTopics'
-import FactChecking from './pages/FactChecking'
 import UnifiedSearch from './pages/UnifiedSearch'
 import MeetingChat from './pages/MeetingChat'
 import JurisdictionsSearch from './pages/JurisdictionsSearch'
@@ -198,8 +188,6 @@ const BrowseAllTopics = lazy(() => import('./pages/BrowseAllTopics'))
 const WhereTownsStand = lazy(() => import('./pages/WhereTownsStand'))
 const OrganizationPage = lazy(() => import('./pages/OrganizationPage'))
 const DataStories = lazy(() => import('./pages/DataStories'))
-const DesignLabCompare = lazy(() => import('./pages/design-lab/DesignLabCompare'))
-const DesignLabRoute = lazy(() => import('./pages/design-lab/DesignLabRoute'))
 
 /**
  * The Data Center Challenge is retired (#981): its statements are asked in the story itself. `/challenge`,
@@ -251,8 +239,6 @@ function App() {
       <Routes>
       {/* v9 prototype homepage (single-column; has its own header) */}
       <Route path="/" element={<HomeV9 />} />
-      {/* Previous homepage, kept reachable for comparison/rollback */}
-      <Route path="/home-original" element={<Home />} />
 
       {/* All other pages with sidebar layout */}
       <Route path="/" element={<Layout />}>
@@ -260,11 +246,8 @@ function App() {
         <Route path="search" element={<UnifiedSearch />} />
         <Route path="chat" element={<MeetingChat />} />
         <Route path="jurisdictions" element={<JurisdictionsSearch />} />
-        <Route path="dashboard" element={<Dashboard />} />
-        <Route path="analytics" element={<Analytics />} />
         <Route path="people" element={<PeopleFinder />} />
         <Route path="person/:id" element={<PersonDetail />} />
-        <Route path="heatmap" element={<Heatmap />} />
         <Route path="policy-map" element={<PolicyMap />} />
         <Route path="decisions-map" element={<DecisionsMapPage />} />
         {/* Does the city, the town or the county govern an address (#244)? */}
@@ -404,20 +387,14 @@ function App() {
           element={<MeetingCompare />}
         />
         <Route path="bills/:id" element={<EventBillDetail />} />
-        <Route path="documents" element={<Documents />} />
-        <Route path="opportunities" element={<Opportunities />} />
         <Route path="nonprofits" element={<Nonprofits />} />
-        <Route path="nonprofits-hf" element={<NonprofitsHF />} />
-        <Route path="debate-grader" element={<DebateFinder />} />
         <Route path="profile" element={<Profile />} />
         <Route path="feed-setup" element={<FeedSetup />} />
         <Route path="settings" element={<Settings />} />
         {/* Stop links in every email (#3576): what the link stops, one button, then a confirmation. No sign-in. */}
         <Route path="unsubscribe" element={<Unsubscribe />} />
         <Route path="events" element={<Events />} />
-        <Route path="services" element={<Services />} />
         <Route path="developers" element={<Developers />} />
-        <Route path="support" element={<Support />} />
         <Route
           path="build/jurisdiction-mapping-quality"
           element={<KeepQueryRedirect to={ADMIN_JURISDICTION_QUALITY} />}
@@ -427,12 +404,14 @@ function App() {
         <Route path="about" element={<About />} />
         <Route path="corrections" element={<Corrections />} />
         <Route path="advocacy-topics" element={<AdvocacyTopics />} />
-        <Route path="fact-checking" element={<FactChecking />} />
       </Route>
       
+      {/* Old addresses that now open another page, each keeping its query (#4211) */}
+      {OLD_PAGE_REDIRECTS.map(({ from, to, params, rename, hash }) => (
+        <Route key={from} path={from} element={<KeepQueryRedirect to={to} params={params} rename={rename} hash={hash} />} />
+      ))}
+
       {/* 404 Page - Catch all unmatched routes */}
-        <Route path="/design-lab" element={<DesignLabCompare />} />
-        <Route path="/design-lab/:model/:concept" element={<DesignLabRoute />} />
       <Route path="*" element={<NotFound />} />
       </Routes>
       </BoxFlightProvider>

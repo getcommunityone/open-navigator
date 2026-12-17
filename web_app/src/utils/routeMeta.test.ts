@@ -93,7 +93,7 @@ describe('routeMeta (#1430)', () => {
   })
 
   it('marks private and account pages noindex', () => {
-    for (const p of ['/dashboard', '/profile', '/settings', '/admin/batch-jobs', '/feed-setup']) {
+    for (const p of ['/profile', '/settings', '/admin/batch-jobs', '/feed-setup']) {
       expect(routeMeta(p).robots).toBe('noindex, nofollow')
     }
   })

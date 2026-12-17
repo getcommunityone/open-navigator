@@ -124,3 +124,19 @@ and puts the default title back when the page unmounts. Home keeps the default t
 
 The story route takes the topic's name from the story registry or the topic catalog. It does not use the story's
 conclusion headline, because that is computed inside the story page.
+
+## Old addresses that redirect (#4211)
+
+These addresses no longer have a page. Each redirects and keeps the old link's `state`, `city`, `q` and other query
+parameters. The table is `web_app/src/data/oldPageRedirects.ts`, and `oldPageRedirects.test.tsx` checks every row.
+
+| Old address | Opens |
+|-------------|-------|
+| `/documents` | `/search?types=meeting_documents` (old `search=` becomes `q=`) |
+| `/services` | `/explore#explore-find-help` (Get help here needs a place id, so there is no place-free address) |
+| `/nonprofits-hf` | `/nonprofits` |
+| `/support` | `/chat` |
+| `/home-original`, `/design-lab` and its sub-routes | `/` |
+| `/dashboard`, `/analytics`, `/heatmap` | `/data-explorer` |
+| `/opportunities` | `/policy-map` (State bills) |
+| `/fact-checking`, `/debate-grader` | `/explore` |

@@ -139,4 +139,4 @@ guard test, which only ever gets shorter.
 | 6 | Meeting and document viewers |
 | 7 | Admin pages that stay in this repo (the others move to agile-navigator first) |
 | 8 | Data explorer tables |
-| 9 | Legacy routes (`/home-original`, dashboard, heatmap and others): the owner decides whether to move or retire them |
+| 9 | Legacy routes (`/home-original`, dashboard, heatmap and others): retired in #4211, each old address redirects (`web_app/src/data/oldPageRedirects.ts`) |
