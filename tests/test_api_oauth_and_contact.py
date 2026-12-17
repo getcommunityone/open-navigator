@@ -49,6 +49,9 @@ class _FakeQuery:
     def first(self) -> Any:
         return self._user
 
+    def delete(self, **kwargs: Any) -> int:  # the related-rows clean-up (locations, newsletter sign-ups)
+        return 0
+
 
 class _FakeSession:
     def __init__(self, user: Any = None, fail_commit: bool = False) -> None:
@@ -63,6 +66,11 @@ class _FakeSession:
 
     def delete(self, obj: Any) -> None:
         self.deleted.append(obj)
+
+    def begin_nested(self):  # a savepoint (#4251: the newsletter sign-up clean-up)
+        from contextlib import nullcontext
+
+        return nullcontext()
 
     def commit(self) -> None:
         if self._fail_commit:

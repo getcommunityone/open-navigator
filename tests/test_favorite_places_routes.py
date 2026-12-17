@@ -22,7 +22,7 @@ from sqlalchemy.pool import StaticPool
 
 from api.auth import get_current_user
 from api.database import get_db
-from api.models import Base, User, UserLocation
+from api.models import Base, NewsletterSignup, User, UserLocation
 from api.routes import data_deletion, favorite_places
 from api.routes.favorite_places import LIMIT_MESSAGE, MAX_FAVORITE_PLACES
 
@@ -32,7 +32,7 @@ JURISDICTIONS = [(f"place_{i}__01{i:05d}", f"Place {i}", "AL", "Alabama") for i 
 @pytest.fixture()
 def session():
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
-    Base.metadata.create_all(engine, tables=[User.__table__, UserLocation.__table__])
+    Base.metadata.create_all(engine, tables=[User.__table__, UserLocation.__table__, NewsletterSignup.__table__])
     db = sessionmaker(bind=engine)()
     db.execute(
         text(
@@ -226,3 +226,28 @@ def test_the_plain_name_is_stored_not_the_display_name(session):
     app = _app(session)
     r = _call(app, "POST", "/api/me/places", json={"jurisdiction_id": "tuscaloosa_county__01125"})
     assert r.json()["name"] == "Tuscaloosa"
+
+
+def test_account_deletion_removes_a_pending_newsletter_signup(session, monkeypatch):
+    # #4251: the address's pending email-only sign-up goes with the account; another address's stays.
+    from datetime import UTC, datetime
+
+    monkeypatch.setenv("FACEBOOK_APP_SECRET", "test-secret")
+    now = datetime.now(UTC)
+    for n, email in enumerate(("reader-2@example.test", "someone-else@example.test")):
+        session.add(
+            NewsletterSignup(
+                email=email, jurisdiction_id="p", token_hash=f"h{n}", consent_version="v",
+                consented_at=now, confirm_sent_at=now,
+            )
+        )
+    session.commit()
+    r = _call(
+        _app(session),
+        "POST",
+        "/api/data-deletion/facebook",
+        data={"signed_request": _signed({"algorithm": "HMAC-SHA256", "user_id": "fb2"}, "test-secret")},
+    )
+    assert r.status_code == 200
+    session.expire_all()
+    assert [s.email for s in session.query(NewsletterSignup)] == ["someone-else@example.test"]

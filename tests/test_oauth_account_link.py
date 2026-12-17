@@ -129,3 +129,19 @@ def test_oauth_state_expiration_and_naive_timestamps(db):
     )
     assert user.last_login is not None
     assert user.last_login.tzinfo is None
+
+
+def test_signin_links_to_an_email_only_newsletter_account_whatever_the_case(db):
+    # #4251: confirming an email-only newsletter sign-up makes a verified account with a lower-case address and no
+    # provider. A later OAuth sign-in with the same address (any case) finds that account instead of making a second.
+    from api.models import User
+
+    made = User(email="reader@x.com", is_verified=True, is_active=True)
+    db.add(made)
+    db.commit()
+    again = get_or_create_user(
+        db, email="Reader@X.com", provider="google", oauth_id="g9", email_verified=True
+    )
+    assert again.user_id == made.user_id
+    assert again.oauth_provider == "google" and again.oauth_id == "g9"
+    assert db.query(User).count() == 1

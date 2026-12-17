@@ -14,6 +14,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import RedirectResponse
 from loguru import logger
 from pydantic import BaseModel
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from api.auth import create_access_token, generate_state_token, is_admin_email
@@ -167,7 +168,8 @@ def get_or_create_user(
         return user
 
     # Try to find by email
-    user = db.query(User).filter(User.email == email).first()
+    # Case-insensitive: an email-only newsletter sign-up (#4251) stores the address in lower case.
+    user = db.query(User).filter(func.lower(User.email) == (email or '').lower()).first()
 
     if user:
         # Merging a new OAuth identity into a pre-existing account (matched only
