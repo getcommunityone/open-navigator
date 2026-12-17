@@ -35,6 +35,8 @@
 
     OPENPUBLICA ON A TOPIC'S OWN QUESTIONS (#3933): `openpublica_comment_question_side` (an Open Publica resident comment
     read against the topic's questions) is counted at each question's row and, once per side, at the topic's `'all'` row.
+    Data centers are the exception at `'all'` (#4133): that row counts only `data_center_openpublica_comment.side`, where a
+    comment whose answers disagree has no side (#4040), so it matches the data center map.
     Each comment is one speaker (a 'mixed' comment has one on each side). A meeting whose comments were read that way is a
     meeting read, when it is on the topic by the same rule as any other: the keyword linker ties it, or a side was found.
 
@@ -192,7 +194,11 @@ openpublica_row as (
     from openpublica_question where side in ('for', 'against')
     union
     select topic_id, 'all'::text, jurisdiction_id, video_id, speaker_label, side
-    from openpublica_question where side in ('for', 'against')
+    from openpublica_question
+    where side in ('for', 'against')
+      -- #4133: data centers' 'all' side is the one #4040 decided (no side when a comment's answers disagree),
+      -- and openpublica_side above already carries it
+      and topic_id not in (select topic_id from dc_topic)
 ),
 
 openpublica_meeting as (
