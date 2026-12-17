@@ -280,7 +280,7 @@ Search and browse the records.
   - ✅ Places `/jurisdictions`
   - ✅ Decisions map `/decisions-map` *(added)*
   - ✅ Public comment by decision `/decision-stance` *(added)*
-  - ✅ Nonprofits `/nonprofits` *(added)*: a search by city or state (`?state=GA&city=Athens`), first 25 results, no keyword or category (#4353)
+  - ✅ Nonprofits `/nonprofits` *(added)*: a search by city or state (`?state=GA&city=Athens`), first 25 results, no keyword or category (#4353). A result we hold links to its page here, where its record and any give button are; others keep only their website (#4409)
   - ✅ People `/people` *(added)*: officials only, each with the government they serve (#4353)
 - ✅ **Result types**
   - ✅ Meetings

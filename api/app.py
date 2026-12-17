@@ -408,7 +408,12 @@ async def search_nonprofits(
                     filtered_results.append(org)
             
             results = filtered_results
-        
+
+        # #4409: say which results have a page here, where the record and the give button are.
+        from api.routes.organizations import with_org_pages
+
+        results = await with_org_pages(results)
+
         return {
             "location": location,
             "keyword": keyword,
