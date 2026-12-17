@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { answeredTown, distinctTowns, knownZipTowns, namedCity, placeOnly, townLabelOf, typedState, typedZip } from './findMyTown'
+import { answeredTown, distinctTowns, inTypedState, knownZipTowns, namedCity, placeOnly, townLabelOf, typedState, typedZip } from './findMyTown'
 import { homeTown } from '../components/home/HomeHero'
 import { townDoor, whichPlace } from '../components/home/FindMyTown'
 
@@ -50,6 +50,19 @@ describe('the places offered', () => {
     expect(whichPlace([county], '00000')).toContain('We don\u2019t know which city ZIP code 00000 is in')
     expect(whichPlace([county, { label: 'Testville, AL', loc: loc('Testville', '') }], '00000')).toContain('Which one is home?')
     expect(whichPlace([county])).toBe('Which one is yours?')
+  })
+  it('keeps to the state the reader typed', () => {
+    const towns = distinctTowns([
+      { label: 'a', loc: loc('Lexington', 'Middlesex County', 'MA') },
+      { label: 'b', loc: loc('Lexington', 'Fayette County', 'KY') },
+      { label: 'c', loc: loc('Lexington', '', 'NY') },
+    ])
+    const states = (text: string) => inTypedState(text, towns).map((t) => t.loc.state)
+    expect(states('Lexington, MA')).toEqual(['MA'])
+    expect(states('Lexington, Kentucky 40507')).toEqual(['KY'])
+    expect(states('Lexington, New York')).toEqual(['NY'])
+    expect(states('Lexington')).toEqual(['MA', 'KY', 'NY'])
+    expect(states('Lexington, AL')).toEqual(['MA', 'KY', 'NY'])
   })
   it('waits for the answer of a split ZIP, then names the town and its record', () => {
     const lookup = {

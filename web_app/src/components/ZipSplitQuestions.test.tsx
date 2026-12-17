@@ -37,7 +37,7 @@ describe('ZIP split question (#2927)', () => {
     expect(h).toContain('62% of ZIP 35401')
     expect(h).toContain('38% of ZIP 35401')
     expect(h).toContain('Yes, Tuscaloosa')
-    expect(h).toContain('No, outside a city, in Tuscaloosa County')
+    expect(h).toContain('No, outside the city, in Tuscaloosa County')
     expect(locationFromAnswer(base, { name: 'Other County (unincorporated)', jurisdiction_id: 'c2' }, null)).toMatchObject({
       city: '', county: 'Other County', granularity: 'county', jurisdiction_id: 'c2',
     })

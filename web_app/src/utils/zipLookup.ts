@@ -119,7 +119,7 @@ export function countyOf(name: string): string {
 export function choiceLabel(layer: string, c: ZipChoice, all: ZipChoice[]): string {
   if (layer !== 'place') return c.name
   const yesNo = all.length === 2 && all.some((x) => isUnincorporated(x.name)) && !all.every((x) => isUnincorporated(x.name))
-  if (isUnincorporated(c.name)) return `${yesNo ? 'No, outside' : 'Outside'} a city, in ${countyOf(c.name)}`
+  if (isUnincorporated(c.name)) return `${yesNo ? 'No, outside the' : 'Outside a'} city, in ${countyOf(c.name)}`
   return yesNo ? `Yes, ${c.name}` : c.label || c.name
 }
 

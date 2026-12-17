@@ -49,6 +49,17 @@ export function distinctTowns(choices: TownChoice[]): TownChoice[] {
   return [...seen.values()]
 }
 
+/** "Lexington, MA" is in Massachusetts: the geocoder also sends Kentucky's, which goes. Unchanged when no state was typed. */
+export function inTypedState(text: string, towns: TownChoice[]): TownChoice[] {
+  const last = (text.includes(',') ? text.split(',').pop()! : '').replace(/\d{5}(-\d{4})?/, '')
+  const state = typedState(last) ?? stateOfCityName(last)
+  const there = towns.filter((t) => t.loc.state === state)
+  return there.length > 0 ? there : towns
+}
+
+/** After a comma, "New York" and "Washington" can only be the state. */
+const stateOfCityName = (name: string): string | null => (ALSO_CITIES.includes(name.trim().toLowerCase()) ? stateNameToCode(name.trim()) : null)
+
 /**
  * The one city whose name the reader typed ("Tuscaloosa, AL"), so its county isn't offered beside it. Null when the name
  * alone fits cities in several states, or when they typed a county.
@@ -68,7 +79,7 @@ export async function findTown(text: string): Promise<TownAnswer> {
   if (state) return { kind: 'found', loc: { state, county: '', city: '', granularity: 'state' } }
   const zip = typedZip(text)
   if (!zip) {
-    const towns = distinctTowns(await resolveQueryToChoices(text))
+    const towns = inTypedState(text, distinctTowns(await resolveQueryToChoices(text)))
     if (towns.length === 0) return { kind: 'none' }
     const town = towns.length === 1 ? towns[0]! : namedCity(text, towns)
     return town ? { kind: 'found', loc: town.loc } : { kind: 'choose', choices: towns }

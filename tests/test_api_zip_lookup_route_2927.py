@@ -107,6 +107,7 @@ def test_partial_city_zip_asks_place_and_resolves_county(call) -> None:
             "layer": "county",
             "jurisdiction_id": "tuscaloosa_01125",
             "name": "Tuscaloosa County",
+            "state_code": None,
         }
     ]
     assert len(body["questions"]) == 1
