@@ -31,6 +31,7 @@ from opentelemetry import trace
 from pydantic import BaseModel
 
 from api.meeting_type import meeting_type_label
+from api.place_scope import clean_place_id, place_by_id, place_meeting_ids_sql
 from api.routes.search_postgres import get_db_pool, normalize_state_input
 from api.privacy_redaction import SNIPPET_FIELDS, redact_response
 
@@ -483,6 +484,7 @@ def _build_scope(
     city: Optional[str],
     window_days: Optional[int],
     q: Optional[str] = None,
+    jurisdiction_id: Optional[str] = None,
 ) -> tuple[str, List[Any]]:
     """
     Build the shared scope predicate (state / city / window / free-text) and its
@@ -502,6 +504,13 @@ def _build_scope(
     clauses: List[str] = []
     params: List[Any] = []
     idx = 1
+
+    if jurisdiction_id:
+        # #4204: one government, by id; its state and city are already decided by it.
+        clauses.append(f"jurisdiction_id = ${idx}")
+        params.append(jurisdiction_id)
+        idx += 1
+        state_code = city = None
 
     if state_code:
         clauses.append(f"state_code = ${idx}")
@@ -541,6 +550,7 @@ async def _resolve_auto_window(
     city: Optional[str],
     min_items: int,
     q: Optional[str] = None,
+    jurisdiction_id: Optional[str] = None,
 ) -> str:
     """
     Pick the narrowest window whose total decisions in scope reaches `min_items`.
@@ -555,7 +565,7 @@ async def _resolve_auto_window(
     naturally widens to the grain that actually contains matches (a rare term falls
     through to "all" rather than resolving to an empty recent window).
     """
-    loc_sql, loc_params = _build_scope(state_code, city, None, q)
+    loc_sql, loc_params = _build_scope(state_code, city, None, q, jurisdiction_id)
     sql = f"""
         SELECT
             COUNT(*) FILTER (WHERE occurred_at >= current_date - 31)   AS w_month,
@@ -606,6 +616,9 @@ async def get_lenses(
                     "(title / summary / jurisdiction / outcome / theme / city). "
                     "Filters real rows only — lenses with no match come back empty.",
     ),
+    jurisdiction_id: Optional[str] = Query(
+        None, description="One government, by its exact id (#4204); state and city are then ignored.",
+    ),
 ) -> LensesResponse:
     """
     Homepage Story-Lenses, scoped by state / city / time window.
@@ -632,8 +645,16 @@ async def get_lenses(
         )
     state_code = normalize_state_input(state)
     q = q.strip() if q and q.strip() else None
+    try:
+        place_id = clean_place_id(jurisdiction_id)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from None
+    place_label: Optional[str] = None
+    if place_id:
+        state_code = city = None
 
     with tracer.start_as_current_span("lenses") as span:
+        span.set_attribute("lenses.jurisdiction_id", place_id or "")
         span.set_attribute("lenses.state_code", state_code or "")
         span.set_attribute("lenses.city", city or "")
         span.set_attribute("lenses.window_requested", requested_window)
@@ -643,15 +664,20 @@ async def get_lenses(
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
+                if place_id:
+                    place = await place_by_id(conn, place_id)
+                    if place is not None:
+                        place_id = place["jurisdiction_id"]
+                        place_label = ", ".join(v for v in (place["name"], place["state_code"]) if v)
                 # Resolve 'auto' to a concrete grain before building any scope.
                 if requested_window == "auto":
-                    window = await _resolve_auto_window(conn, state_code, city, min_items, q)
+                    window = await _resolve_auto_window(conn, state_code, city, min_items, q, place_id)
                 else:
                     window = requested_window
                 window_days = _WINDOW_DAYS[window]
                 span.set_attribute("lenses.window", window)
 
-                scope_sql, scope_params = _build_scope(state_code, city, window_days, q)
+                scope_sql, scope_params = _build_scope(state_code, city, window_days, q, place_id)
                 # The LIMIT placeholder is one past the scope params (same per lens).
                 limit_idx = len(scope_params) + 1
 
@@ -708,6 +734,10 @@ async def get_lenses(
                     flag_clauses: List[str] = []
                     flag_params: List[Any] = []
                     fidx = 1
+                    if place_id:
+                        flag_clauses.append(f"fi.analysis_id IN ({place_meeting_ids_sql(f'${fidx}')})")
+                        flag_params.append(place_id)
+                        fidx += 1
                     if state_code:
                         flag_clauses.append(f"fi.state_code = ${fidx}")
                         flag_params.append(state_code)
@@ -762,6 +792,10 @@ async def get_lenses(
                     gap_clauses: List[str] = []
                     gap_params: List[Any] = []
                     gidx = 1
+                    if place_id:
+                        gap_clauses.append(f"m.event_meeting_id IN ({place_meeting_ids_sql(f'${gidx}')})")
+                        gap_params.append(place_id)
+                        gidx += 1
                     if state_code:
                         gap_clauses.append(f"m.state_code = ${gidx}")
                         gap_params.append(state_code)
@@ -872,7 +906,9 @@ async def get_lenses(
         ]
 
         # location_label for the UI header.
-        if city and city.strip() and state_code:
+        if place_id:
+            location_label = place_label or place_id
+        elif city and city.strip() and state_code:
             location_label = f"{city.strip()}, {state_code}"
         elif state_code:
             location_label = state_code

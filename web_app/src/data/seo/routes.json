@@ -67,6 +67,14 @@
       "priority": "0.8"
     },
     {
+      "path": "/your-town",
+      "title": "Your town",
+      "description": "Your town's front page: its latest meetings, who governs it, where its money goes and where to get help.",
+      "sitemap": true,
+      "changefreq": "weekly",
+      "priority": "0.8"
+    },
+    {
       "path": "/jurisdictions",
       "title": "Places",
       "description": "Browse cities, counties, school districts and states, and open the meetings and decisions for each.",

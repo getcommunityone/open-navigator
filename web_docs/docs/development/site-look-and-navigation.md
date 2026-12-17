@@ -26,7 +26,7 @@ place control and page titles are described in [Site navigation](../guides/site-
 | Tab | Home section | Detail pages it opens |
 | --- | --- | --- |
 | Data Stories | `#data-stories` (the story card, its real counts) | `/stories/data-centers`, the challenge, `/stories` (All data stories) |
-| Places | none: opens `/jurisdictions` (with the carried `?state=&city=`) | `/jurisdiction/:id/meetings` |
+| Places | none: opens `/jurisdictions` (with the carried `?state=&city=`) | `/jurisdiction/:id`, the town's front page and its tabs ([Your town pages](./your-town-pages.md)) |
 | Search | `#search` (the hero search) | `/search` from a search, a trending question or a browse pill |
 | How It Works | `#how-it-works` | the steps' own links |
 

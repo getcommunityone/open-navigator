@@ -17,7 +17,7 @@ A follow is one row in `public.social_follows`, the table that already holds use
 
 | `target_type` | `target_uid` holds | Example page |
 |---|---|---|
-| `place` | `jurisdictions.jurisdiction_id` | `/jurisdiction/:jurisdictionId/meetings` |
+| `place` | `jurisdictions.jurisdiction_id` | `/jurisdiction/:jurisdictionId` |
 | `leader` | `person_government.person_id`, the official's own id (the one `/person/:id` and the leader search results use) | `/person/:id` |
 | `topic` | the curated topic slug (`curated_topics.csv` `query_id`), for example `data-centers` | `/stories/:storyId` |
 
@@ -59,7 +59,7 @@ it to. None of these routes is on the response cache allowlist in `api/main.py`.
 
 `web_app/src/components/FollowTargetButton.tsx`, with the data hook in `web_app/src/lib/follows.ts`.
 
-- **Where it appears:** the place page (`/jurisdiction/:jurisdictionId/meetings`, under the place's name), the person
+- **Where it appears:** every page of a place (`/jurisdiction/:jurisdictionId`, under its name; [Your town pages](./your-town-pages.md)), the person
   page (`/person/:id`, under the name), every People Finder card (`/people`), and the Overview of every story page
   (`/stories/:storyId`, a topic follow with no count, #3578). Settings → Following lists followed places, topics and
   leaders, each with Unfollow, each place with its weekly email switch (#3577) and each topic with its alerts switch,

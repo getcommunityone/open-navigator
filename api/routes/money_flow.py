@@ -20,11 +20,12 @@ from typing import Any, Dict, List, Optional
 from urllib.parse import quote
 
 import asyncpg
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, HTTPException, Query
 from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel
 
+from api.place_scope import COUNTY_OF_SQL, clean_place_id, place_by_id, place_meeting_ids_sql
 from api.routes.search_postgres import get_db_pool, normalize_state_input
 from api.routes.local_finance import (
     _CITY_SQL,
@@ -125,6 +126,9 @@ class FlowNode(BaseModel):
     # side of the Sankey is clickable (a grantor node drills to that grantor's
     # grants just as a grantee node drills to the grantee's). None = not clickable.
     url: Optional[str] = None
+    # The node's own total, when more than one link feeds it (#4204): a category several governments pay for. None = the
+    # one feeding link's label is the total.
+    value_label: Optional[str] = None
 
 
 class FlowLink(BaseModel):
@@ -169,6 +173,7 @@ _SPENDING_SQL = """
       AND ($3::text IS NULL OR title ILIKE $3)
       AND ($4::int  IS NULL OR (occurred_at IS NOT NULL
                                 AND occurred_at >= (now() - make_interval(days => $4))))
+      AND ($6::text IS NULL OR jurisdiction_id = $6)
     ORDER BY abs(net_dollar_impact) DESC
     LIMIT $5
 """
@@ -179,7 +184,7 @@ _SPENDING_SQL = """
 # zero-value "agreement" placeholders. item_date is the award/payment/effective date
 # (NULL until the analysis prompt populates it) — the window filter is NULL-tolerant
 # so undated contracts are never silently hidden.
-_CONTRACTS_SQL = """
+_CONTRACTS_SQL = f"""
     SELECT event_financial_item_id, event_description, amount, amount_type,
            funding_source, item_date, item_date_type
     FROM event_financial_item
@@ -188,6 +193,7 @@ _CONTRACTS_SQL = """
       AND ($2::text IS NULL OR state_code = $2)
       AND ($3::text IS NULL OR jurisdiction_name ILIKE $3)
       AND ($4::int  IS NULL OR item_date IS NULL OR item_date >= (current_date - $4::int))
+      AND ($5::text IS NULL OR analysis_id IN ({place_meeting_ids_sql('$5')}))
     ORDER BY amount DESC
     LIMIT 10
 """
@@ -201,14 +207,16 @@ async def _spending(
     scope_label: str,
     q: Optional[str] = None,
     window: Optional[str] = None,
+    jurisdiction_id: Optional[str] = None,
 ) -> FlowLens:
     lens = FlowLens(accent=_ACCENT["spending"])
     q_like = _like(q)
-    city_like = f"%{city}%" if city else None
+    # #4204: one government is matched by its id, never by part of its name.
+    city_like = f"%{city}%" if city and not jurisdiction_id else None
     limit = 10 if q_like else 6
     days = _window_days(window)
     try:
-        rows = await conn.fetch(_SPENDING_SQL, state_code, city_like, q_like, days, limit)
+        rows = await conn.fetch(_SPENDING_SQL, state_code, city_like, q_like, days, limit, jurisdiction_id)
     except Exception as exc:  # noqa: BLE001
         logger.warning("money-flow spending failed: {}", exc)
         return lens
@@ -238,7 +246,7 @@ async def _spending(
     # swamping the default view with noise-prone mega-amounts.
     if q_like:
         try:
-            crows = await conn.fetch(_CONTRACTS_SQL, q_like, state_code, city_like, days)
+            crows = await conn.fetch(_CONTRACTS_SQL, q_like, state_code, city_like, days, jurisdiction_id)
         except Exception as exc:  # noqa: BLE001
             logger.warning("money-flow contracts failed: {}", exc)
             crows = []
@@ -407,9 +415,16 @@ def _economy_scope_keys(state_code: Optional[str], city: Optional[str]) -> List[
     return keys
 
 
-async def _economy(conn, *, state_code: Optional[str], city: Optional[str], scope_label: str) -> FlowLens:
+async def _economy(
+    conn, *, state_code: Optional[str], city: Optional[str], scope_label: str, own_grain_only: bool = False
+) -> FlowLens:
+    """``own_grain_only`` (a page about one town, #4204) never falls back to the state or the nation."""
     lens = FlowLens(accent=_ACCENT["economy"])
     candidates = _economy_scope_keys(state_code, city)
+    if own_grain_only:
+        candidates = [k for k in candidates if k.startswith("city:")]
+        if not candidates:
+            return lens
     try:
         rows = await _fetch_served(conn, "nonprofit_sector_revenue", _ECONOMY_SQL, candidates)
     except Exception as exc:  # noqa: BLE001
@@ -477,31 +492,33 @@ def _whole_dollars(value: float) -> str:
 
 
 async def _government(
-    conn, *, state_code: Optional[str], city: Optional[str], county: Optional[str]
+    conn, *, state_code: Optional[str], city: Optional[str], county: Optional[str], own_layer_only: bool = False
 ) -> FlowLens:
+    """``own_layer_only`` (a page about one government, #4204) shows nothing unless that government has its own budget."""
     lens = FlowLens(accent=_GOV_ACCENT)
     if not state_code:
         return lens
 
     try:
-        city_row = await conn.fetchrow(_CITY_SQL, state_code, city) if city else None
+        # The shared local_finance queries take a fiscal year last; None is the newest year on file (#4204).
+        city_row = await conn.fetchrow(_CITY_SQL, state_code, city, None) if city else None
         county_row = (
-            await conn.fetchrow(_COUNTY_SQL, state_code, _strip_county(county))
+            await conn.fetchrow(_COUNTY_SQL, state_code, _strip_county(county), None)
             if county
             else None
         )
-        state_row = await conn.fetchrow(_STATE_SQL, state_code)
+        state_row = await conn.fetchrow(_STATE_SQL, state_code, None)
 
         # School district: the city school district for a city resident, else the
         # county school district. Borrow the city/county population for per-capita.
         school_row = None
         school_pop: Optional[int] = None
         if city:
-            school_row = await conn.fetchrow(_SCHOOL_SQL, state_code, f"{city} City")
+            school_row = await conn.fetchrow(_SCHOOL_SQL, state_code, f"{city} City", None)
             school_pop = city_row["population"] if city_row else None
         if school_row is None and county:
             school_row = await conn.fetchrow(
-                _SCHOOL_SQL, state_code, f"{_strip_county(county)} County"
+                _SCHOOL_SQL, state_code, f"{_strip_county(county)} County", None
             )
             school_pop = county_row["population"] if county_row else None
 
@@ -519,6 +536,8 @@ async def _government(
         logger.warning("money-flow government failed: {}", exc)
         return lens
 
+    if own_layer_only and (city_row if city else county_row) is None:
+        return lens
     if not layers:
         return lens
 
@@ -577,6 +596,10 @@ async def _government(
     if not links:
         return lens
 
+    # A category's label is what every government spends on it together, not the first one's share (#4204).
+    for index in cat_node.values():
+        nodes[index].value_label = _whole_dollars(sum(link.value for link in links if link.target == index)) + "/yr"
+
     lens.nodes = nodes
     lens.links = links
     lens.placeholder = False
@@ -593,8 +616,17 @@ async def get_money_flow(
     county: Optional[str] = Query(None, description="County name (for the government-budget lens)"),
     q: Optional[str] = Query(None, description="Free-text filter on spending/contract/grant descriptions"),
     window: Optional[str] = Query(None, description="Date window: month|quarter|year|fiveyear|all|auto"),
+    jurisdiction_id: Optional[str] = Query(
+        None,
+        description="One government, by its exact id (#4204); state, city and county then come from it. Grants carry a "
+        "state, not a town, so that lens is empty; the nonprofit lens shows only a city's own figure.",
+    ),
 ) -> MoneyFlowResponse:
     state_code = normalize_state_input(state)
+    try:
+        place_id = clean_place_id(jurisdiction_id)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from None
     if state_code and city:
         scope_label = f"{city}, {state_code}"
     elif city:
@@ -612,14 +644,43 @@ async def get_money_flow(
         span.set_attribute("money_flow.window", window or "")
         pool = await get_db_pool()
         async with pool.acquire() as conn:
+            if place_id:
+                place = await place_by_id(conn, place_id)
+                if place is None:
+                    raise HTTPException(status_code=404, detail="No place matches")
+                place_id, state_code = place["jurisdiction_id"], place["state_code"]
+                is_county = place["jurisdiction_type"] == "county"
+                is_city = place["jurisdiction_type"] in ("city", "town")
+                city = place["name"] if is_city else None
+                county = place["name"] if is_county else None
+                if is_city:
+                    county = place["county_name"]
+                    if not county and place["geoid"]:
+                        counties = await _fetch_served(
+                            conn, "jurisdiction_county_crosswalk", COUNTY_OF_SQL, place["geoid"]
+                        )
+                        county = counties[0]["county_name"] if counties and len(counties) == 1 else None
+                location_label = scope_label = ", ".join(v for v in (place["name"], state_code) if v)
             spending = await _spending(
-                conn, state_code=state_code, city=city, scope_label=scope_label, q=q, window=window
+                conn,
+                state_code=state_code,
+                city=city,
+                scope_label=scope_label,
+                q=q,
+                window=window,
+                jurisdiction_id=place_id,
             )
-            grants = await _grants(conn, state_code=state_code, q=q)
-            economy = await _economy(conn, state_code=state_code, city=city, scope_label=scope_label)
-            government = await _government(
-                conn, state_code=state_code, city=city, county=county
+            # A grant row names a state, never a town: nothing to show for one place (#4204).
+            grants = FlowLens(accent=_ACCENT["grants"]) if place_id else await _grants(conn, state_code=state_code, q=q)
+            economy = await _economy(
+                conn, state_code=state_code, city=city, scope_label=scope_label, own_grain_only=bool(place_id)
             )
+            if place_id and not (is_city or is_county):
+                government = FlowLens(accent=_GOV_ACCENT)
+            else:
+                government = await _government(
+                    conn, state_code=state_code, city=city, county=county, own_layer_only=bool(place_id)
+                )
 
     return MoneyFlowResponse(
         location_label=location_label,

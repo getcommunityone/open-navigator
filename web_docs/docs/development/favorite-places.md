@@ -11,7 +11,7 @@ parent's town, and then switch between them in one click instead of searching fo
 
 ## What the reader sees
 
-- **Save:** a star button labelled "Save" sits beside Follow on the place page (`/jurisdiction/:id/meetings`). It's also
+- **Save:** a star button labelled "Save" sits beside Follow on every page of the place ([Your town pages](./your-town-pages.md)). It's also
   in the header's place picker, for the place the header shows. Once the place is saved the button says "Saved". On
   hover or focus it says "Remove", and a click removes the place.
 - **Switch:** the header's place picker lists "Your saved places" first, above the address search. Choosing one rescopes

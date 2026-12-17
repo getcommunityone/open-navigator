@@ -272,11 +272,14 @@ recent earlier week with a meeting.
 
 As built (#3514, 2026-12-13): `web_app/src/pages/ThisWeek.tsx` (tests in `ThisWeek.test.tsx`), data calls in
 `web_app/src/api/editions.ts`. `/this-week?state=&city=` resolves the header's place and redirects to
-`/this-week/<jurisdiction_id>`. The place page is the jurisdiction meetings page (`MeetingDocuments.tsx`); the picker
+`/this-week/<jurisdiction_id>`. The edition is the Our Town Weekly tab of the place's pages ([Your town pages](./your-town-pages.md)); the picker
 link is built by `thisWeekHref` in `web_app/src/utils/headerPlace.ts`. A county roll-up groups its lines under each
 government's name.
 
 ### Place paper (launch, #3555, 2026-12-14)
+
+Replaced on 2026-12-16 (#4204): the town's front page, `/jurisdiction/:jurisdictionId`, now leads with the same edition as
+top stories and Coming up, and no page shows `PlacePaper.tsx`. See [Your town pages](./your-town-pages.md). The box as it was:
 
 The owner asked for "a super simple place summary in local newspaper format on launch", under each place. The place
 page (`/jurisdiction/:jurisdictionId/meetings`, `MeetingDocuments.tsx`) opens with a small box,

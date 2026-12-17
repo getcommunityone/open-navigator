@@ -78,7 +78,14 @@ import OpenPublicaMeeting from './pages/OpenPublicaMeeting'
 import MeetingByVideo from './pages/MeetingByVideo'
 import BodyDetail from './pages/BodyDetail'
 import CommunitySite from './pages/CommunitySite'
-import MeetingDocuments from './pages/MeetingDocuments'
+// Your town pages (#4204): one frame, each tab its own address.
+const TownLayout = lazy(() => import('./pages/town/TownLayout'))
+const TownFrontPage = lazy(() => import('./pages/town/TownFrontPage'))
+const TownMeetings = lazy(() => import('./pages/town/TownSections').then((m) => ({ default: m.TownMeetings })))
+const TownGovernment = lazy(() => import('./pages/town/TownSections').then((m) => ({ default: m.TownGovernment })))
+const TownMoney = lazy(() => import('./pages/town/TownSections').then((m) => ({ default: m.TownMoney })))
+const TownCommunity = lazy(() => import('./pages/town/TownSections').then((m) => ({ default: m.TownCommunity })))
+const YourTown = lazy(() => import('./pages/town/YourTown'))
 import ThisWeek from './pages/ThisWeek'
 import Unsubscribe from './pages/Unsubscribe'
 import MeetingCompare from './pages/MeetingCompare'
@@ -394,11 +401,20 @@ function App() {
         <Route path="meetings/video/:videoId" element={<MeetingByVideo />} />
         <Route path="bodies/:bodyId" element={<BodyDetail />} />
         <Route path="community/:jurisdictionId" element={<CommunitySite />} />
-        <Route path="jurisdiction/:jurisdictionId/meetings" element={<MeetingDocuments />} />
+        <Route path="your-town" element={<LazyRouteBoundary name="Your town"><YourTown /></LazyRouteBoundary>} />
+        <Route path="jurisdiction/:jurisdictionId" element={<LazyRouteBoundary name="Your town"><TownLayout /></LazyRouteBoundary>}>
+          <Route index element={<TownFrontPage />} />
+          <Route path="meetings" element={<TownMeetings />} />
+          <Route path="government" element={<TownGovernment />} />
+          <Route path="money" element={<TownMoney />} />
+          <Route path="community" element={<TownCommunity />} />
+        </Route>
         {/* Weekly edition, "This week in <place>" (#3514): latest, a given week, or the header's saved place. */}
         <Route path="this-week" element={<ThisWeek />} />
-        <Route path="this-week/:jurisdictionId" element={<ThisWeek />} />
-        <Route path="this-week/:jurisdictionId/:weekStart" element={<ThisWeek />} />
+        <Route element={<LazyRouteBoundary name="Your town"><TownLayout /></LazyRouteBoundary>}>
+          <Route path="this-week/:jurisdictionId" element={<ThisWeek />} />
+          <Route path="this-week/:jurisdictionId/:weekStart" element={<ThisWeek />} />
+        </Route>
         <Route
           path="jurisdiction/:jurisdictionId/meetings/:eventMeetingId/compare"
           element={<MeetingCompare />}

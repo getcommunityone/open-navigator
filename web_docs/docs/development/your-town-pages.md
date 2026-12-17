@@ -1,0 +1,101 @@
+---
+title: Your town pages
+description: The addresses, tabs and sections of a town's pages, what feeds each one, and when a section or a tab is left out.
+sidebar_label: Your town pages
+---
+
+# Your town pages
+
+A city, town or county has a front page and a page per section, laid out like a local newspaper
+([#4204](https://github.com/getcommunityone/open-navigator/issues/4204)). Each tab is a link to a page with its own address,
+so a page can be shared, bookmarked and reached with the Back button. The whole site's plan is the
+[Site map](./site-map.md); this page covers how these pages work.
+
+## Addresses
+
+| Address | Page |
+|---|---|
+| `/your-town` | Opens the reader's saved place, or the one in `?state=&city=`. With neither, "Pick your town" opens the header's place picker. |
+| `/jurisdiction/:id` | Front Page |
+| `/jurisdiction/:id/government` | Government |
+| `/jurisdiction/:id/community` | Community |
+| `/jurisdiction/:id/meetings` | Meetings |
+| `/jurisdiction/:id/money` | Show me my money |
+| `/this-week/:id` | Our Town Weekly, the same address as before |
+
+`:id` is a `jurisdiction_id` or a census geoid. `/jurisdiction/:id/meetings/:eventMeetingId/compare` is unchanged. A link with
+`?help=` to the Meetings page, from when "Get help here" was there, goes to Community.
+
+## The frame
+
+`TownLayout` (`web_app/src/pages/town/TownLayout.tsx`) draws the same top on every page: State / County / City, the town's
+photo with its credit, the date, the name, the tabs, then Our Town Weekly, Get alerts, Save and Follow. It looks the place up
+once, with `GET /api/places/lookup`, and each page reads that place from it.
+
+- No photo on record: no banner. Nothing stands in for it.
+- A city in more than one county: no county in the breadcrumb.
+- A town with no weekly edition: no Our Town Weekly tab or link.
+
+## What feeds each page
+
+| Page | Section | Source | Left out when |
+|---|---|---|---|
+| Front Page | Top stories | The newest weekly edition with meetings: its decisions, then its meetings | The town has no edition with meetings |
+| | Coming up | Agenda items of the newest edition, dated today or later | None are left |
+| | Latest meetings | `GET /api/meetings?jurisdiction_id=` | None recorded |
+| | Money, Government and Community teasers, data stories | Links | Never |
+| Government | Who governs, Officials heard most recently | `GET /api/jurisdictions/{id}/bodies` ([Governing bodies](./governing-bodies.md)) | Says when none is on file |
+| | Local laws | `GET /api/legislation?jurisdiction_id=` | None on file |
+| | Contact your officials | `GET /api/officials/contacts`, or `county-contacts` for a county | No official contact on record |
+| Community | Get help here | `GET /api/homeless-resources` | Says when none is found |
+| Meetings | What's New, Contested, Raised Eyebrows | `GET /api/meetings` and `GET /api/lenses`, both with `jurisdiction_id` | Says so when the town has no recorded meeting |
+| | Agendas and minutes, one line per year | `GET /api/jurisdiction/{id}/meeting-documents` | Says when none is on file |
+| Show me my money | Your bill, the guessing game, the grandkids | The same steps as the home page's money window, starting at this town | Says when we hold no tax and budget figures |
+| | Money Moves | `GET /api/money-flow?jurisdiction_id=` | Says when the town has no budget figures |
+
+A county's front page draws on its roll-up edition, so its stories come from the cities and towns in it, and each one names
+its government.
+
+## One place means one government
+
+The home page and search match a place by part of its name, which is right for a search. A page about one government can't: a
+city and its county can share a name. `GET /api/meetings`, `/api/lenses` and `/api/money-flow` take `jurisdiction_id` for an
+exact match (`api/place_scope.py`). `meeting_browse` has no place id of its own, so a meeting belongs to a town when its
+recording does (`meeting_body_type`) or a decision read from it does (`item_interestingness`). A meeting whose place isn't known
+by id is left out, not guessed.
+
+Money Moves follows the same rule:
+
+- **Grants** carry a state, not a town, so they are left out.
+- **Nonprofit economy** shows only when the city has its own figure, never the state's.
+- **Government budget** shows only when the town or county has its own budget on file. Each category's label is what all the
+  resident's governments spend on it together.
+- **Public spending** is left out, because its total counts projects that were denied and private ones
+  ([#4217](https://github.com/getcommunityone/open-navigator/issues/4217)).
+
+## What each page ends in
+
+Every page ends in one action, and Follow is at the top of all of them. Each one is a control the site already had, with the
+event it already sends ([Analytics events](./analytics-events.md)).
+
+| Page | Action |
+|---|---|
+| Front Page | Follow the town for Our Town Weekly, sent on Mondays |
+| Government | Call or email an official at their official address; the reader's own phone or mail app opens it |
+| Community | Give, through Every.org. Hidden until giving is turned on for the site |
+| Meetings, Show me my money | Follow the town |
+
+## Tabs that wait for records
+
+A tab is added when we hold records for it, so none opens an empty page.
+
+| Tab | Waiting on |
+|---|---|
+| Local News | Stories: the best-covered place had 8 on 2026-12-16 ([#4219](https://github.com/getcommunityone/open-navigator/issues/4219)) |
+| Schools | A link from a town to the school districts that serve it ([#4221](https://github.com/getcommunityone/open-navigator/issues/4221)) |
+| Events | An API for `venue_event`, which holds one venue's concerts. Entertainment events only: public meetings stay under Meetings, and school events go under Schools ([#4223](https://github.com/getcommunityone/open-navigator/issues/4223)) |
+| Public Safety, Public Notices | A source ([#4225](https://github.com/getcommunityone/open-navigator/issues/4225)) |
+
+`/events` and `/money-and-talk` ([#4226](https://github.com/getcommunityone/open-navigator/issues/4226)) work as before until
+they move in. To add a tab: add it to `townTabs` in `web_app/src/utils/townPaths.ts` in the site map's order, a route beside the
+others in `App.tsx`, and a row in the tables on this page.
