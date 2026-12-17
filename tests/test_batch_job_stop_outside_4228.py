@@ -76,6 +76,16 @@ def test_a_job_still_finishing_is_not_reported_as_stopped(log: Path, monkeypatch
         proc.wait()
 
 
+def test_a_child_started_while_stopping_is_stopped_too(log: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    seen = iter([{101, 102}, {103}, set()])
+    killed: list[int] = []
+    monkeypatch.setattr(bj, "_outside_logs", lambda: {"catalog": log})
+    monkeypatch.setattr(bj, "_log_writer_pids", lambda paths: {paths[0]: next(seen)})
+    monkeypatch.setattr(bj.os, "kill", lambda pid, _sig: killed.append(pid))
+    assert bj._stop_outside_step("catalog", signal.SIGTERM) == ([101, 102, 103], True)
+    assert killed == [101, 102, 103]
+
+
 @needs_proc
 @pytest.mark.parametrize("kw", [{}, {"step": "catalog"}])
 def test_stop_all_or_another_step_leaves_an_outside_job_alone(log: Path, kw: dict) -> None:

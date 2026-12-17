@@ -1018,25 +1018,28 @@ def _stop_outside_step(step: str, sig: int) -> "tuple[List[int], bool]":
     def writers() -> set[int]:
         return _log_writer_pids([log]).get(log, set()) - own
 
-    pids = sorted(writers())
-    for pid in pids:
-        logger.info("signalling outside job step={} pid={} sig={}", step, pid, signal.Signals(sig).name)
-        try:
-            os.kill(pid, sig)
-        except OSError as exc:
-            logger.warning("could not signal outside job step={} pid={}: {}", step, pid, exc)
-    if not pids:
-        return [], True
+    # Lowest pid first, so a driver script usually ends before the child it waits on and can't start the next one. A
+    # child that still slips in is signalled on a later pass.
+    signalled: List[int] = []
     deadline = time.monotonic() + _OUTSIDE_STOP_WAIT_SECONDS
-    while writers():
+    while live := writers():
+        for pid in sorted(live - set(signalled)):
+            logger.info("signalling outside job step={} pid={} sig={}", step, pid, signal.Signals(sig).name)
+            signalled.append(pid)
+            try:
+                os.kill(pid, sig)
+            except OSError as exc:
+                logger.warning("could not signal outside job step={} pid={}: {}", step, pid, exc)
         if time.monotonic() >= deadline:
-            return pids, False
+            return signalled, False
         time.sleep(0.25)
+    if not signalled:
+        return [], True
     try:
         log.with_suffix(".exit").write_text("143\nstopped from this page\n", encoding="utf-8")
     except OSError as exc:
         logger.warning("could not write the exit record for step={}: {}", step, exc)
-    return pids, True
+    return signalled, True
 
 
 _SEARCH_STOPPED_RE = re.compile(r"YouTube API search stopped until (.+?): every key is out")
