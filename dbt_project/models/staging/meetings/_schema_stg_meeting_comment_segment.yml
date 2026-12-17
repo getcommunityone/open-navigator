@@ -5,6 +5,32 @@ models:
     description: "Typed view over bronze_meeting_comment_segment (#1233). One row per segmented comment."
     columns:
       - name: comment_segment_id
+        description: "Primary key: md5 of video_id, start_seconds and end_seconds."
         tests: [unique, not_null]
       - name: video_id
+        description: "YouTube video id of the meeting recording."
         tests: [not_null]
+      - name: comment_index
+        description: "Order of the comment in the meeting, from 0."
+      - name: block_index
+        description: "Comment period the comment belongs to, from 0; a new block starts after a gap of more than 180 seconds between comments."
+      - name: start_seconds
+        description: "Where the comment starts in the recording, in seconds."
+      - name: end_seconds
+        description: "Where the comment ends in the recording, in seconds."
+      - name: comment_text
+        description: "Caption words of the comment, with any home address or street of residence replaced by '[address removed]'."
+      - name: word_count
+        description: "Number of caption words in the comment."
+      - name: intro_text
+        description: "First words of the speaker's introduction (up to 40), addresses removed; null when none."
+      - name: intro_name
+        description: "Speaker's name as heard in the introduction; null when none or when a minor may be named. Never served: marts show only 'First L.'."
+      - name: boundary_basis
+        description: "How the comment started and ended, as '<start>><end>' (for example 'self_intro>closing')."
+      - name: in_public_comment_section
+        description: "True when the comment falls inside the meeting's public comment section."
+      - name: segmenter_version
+        description: "Version of the segmenter (ingestion.meetings.comment_segments) that found the comment."
+      - name: loaded_at
+        description: "When the row was landed."

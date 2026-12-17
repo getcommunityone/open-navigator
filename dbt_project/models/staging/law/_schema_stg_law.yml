@@ -48,3 +48,13 @@ models:
       - name: source_url
         description: Where the number comes from.
         data_tests: [not_null]
+      - name: jurisdiction_id
+        description: "The government (jurisdiction) that gave the number."
+      - name: topic_slug
+        description: "Topic the licenses are for (for example short-term rentals), as a slug."
+      - name: area_kind
+        description: "Kind of area counted; 'everywhere' means the whole place."
+      - name: counted_on
+        description: "Date the count is as of."
+      - name: what_counted
+        description: "What the number counts, in plain words."
