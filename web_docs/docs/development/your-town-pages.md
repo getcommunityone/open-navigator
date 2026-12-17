@@ -48,7 +48,7 @@ once, with `GET /api/places/lookup`, and each page reads that place from it.
 | | Local laws | `GET /api/legislation?jurisdiction_id=` | None on file |
 | | Contact your officials | `GET /api/officials/contacts`, or `county-contacts` for a county | No official contact on record |
 | Community | Find local help | `GET /api/homeless-resources` | Says when none is found |
-| Meetings | Latest decisions, Disputed decisions, Meetings worth a closer look | `GET /api/meetings` and `GET /api/lenses`, both with `jurisdiction_id` | Says so when the town has no recorded meeting |
+| Meetings | Latest meetings, Disputed decisions, Meetings worth a closer look | `GET /api/meetings` and `GET /api/lenses`, both with `jurisdiction_id` | Says so when the town has no recorded meeting |
 | | Agendas and minutes, one line per year | `GET /api/jurisdiction/{id}/meeting-documents` | Says when none is on file |
 | Where your taxes go | Your bill, the guessing game, the grandkids | The same steps as the home page's money window, starting at this town | Says when we hold no tax and budget figures |
 | | Government spending | `GET /api/money-flow?jurisdiction_id=` | Says when the town has no budget figures |

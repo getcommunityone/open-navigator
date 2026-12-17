@@ -42,7 +42,7 @@ there. Addresses, API fields, lens ids and analytics event names keep the old wo
 | Where your taxes go | Show me my money |
 | Meetings worth a closer look | Raised Eyebrows |
 | Disputed decisions | Contested |
-| Latest decisions | What's New |
+| Latest meetings | What's New |
 | Compare communities | Where towns stand |
 | Public comments | Who spoke up |
 | Issues being decided | Policy questions |

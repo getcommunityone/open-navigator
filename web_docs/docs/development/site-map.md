@@ -191,7 +191,7 @@ Local news, government and community.
 - 🟡 **Events** `/events`: no events calendar yet; links to places and topics with real meetings
 - ⬜ **Public notices**
 - ✅ **Meetings**
-  - ✅ Latest decisions
+  - ✅ Latest meetings
   - ✅ Disputed decisions
   - ✅ Meetings worth a closer look: keeps "Manual human review recommended"
   - ✅ Agendas and minutes, by year *(added)*

@@ -105,7 +105,7 @@ export const GUIDES: Guide[] = [
               <strong>Government:</strong> who governs the place, its officials and its local laws.
             </li>
             <li>
-              <strong>Meetings:</strong> the latest decisions, the disputed ones, and agendas and minutes by year.
+              <strong>Meetings:</strong> the latest meetings, the disputed decisions, and agendas and minutes by year.
             </li>
             <li>
               <strong>Community:</strong> shelter, food and health care nearby.

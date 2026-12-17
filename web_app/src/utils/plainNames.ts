@@ -11,8 +11,8 @@ export const PLAIN_NAMES = {
   closerLook: 'Meetings worth a closer look',
   /** Was Contested (lens `contested`). */
   disputed: 'Disputed decisions',
-  /** Was What's New. */
-  latest: 'Latest decisions',
+  /** Was What's New. It lists meetings, some with no decision yet, so it isn't called decisions. */
+  latest: 'Latest meetings',
   /** Was Where towns stand. */
   compare: 'Compare communities',
   /** Was Who spoke up. */
