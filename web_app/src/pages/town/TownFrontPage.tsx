@@ -6,11 +6,13 @@ import type { PlaceIdentity } from '../../api/places'
 import LoadError from '../../components/loading/LoadError'
 import PanelSkeleton from '../../components/loading/PanelSkeleton'
 import MeetingThumbnail from '../../components/MeetingThumbnail'
+import StoryPicture from '../../components/StoryPicture'
 import CommunityPageLink from '../../components/place/CommunityPageLink'
 import TownFollow from '../../components/place/TownFollow'
 import { WhatsNewSection } from '../../components/place/MeetingHighlights'
 import { useTopicStories } from '../../hooks/useTopicStories'
 import { storyHref } from '../../utils/storyPath'
+import { storyPicture } from '../../utils/storyPictures'
 import { comingUp, frontWeeks, localIsoDate, storyLink, topStories, videoIdOf } from '../../utils/townFront'
 import { townPath } from '../../utils/townPaths'
 import { useDocumentTitle } from '../../utils/useDocumentTitle'
@@ -47,7 +49,7 @@ function byline(line: EditionLine, rollup: boolean): string {
 export function TopStories({ edition, place, video = true }: {
   edition: EditionDetail
   place: Pick<PlaceIdentity, 'name'>
-  /** Draw the lead story's video picture; home leaves it out to stay short (#4138). */
+  /** Draw the lead story's video still across the top; home puts its drawing beside it instead, to stay short (#4138). */
   video?: boolean
 }) {
   const [lead, ...rest] = topStories(edition)
@@ -67,19 +69,27 @@ export function TopStories({ edition, place, video = true }: {
           <MeetingThumbnail videoId={leadVideo} alt={lead.title ?? undefined} place={lead.from_name ?? place.name} date={lead.occurred_on} />
         </div>
       )}
-      <h3 className="text-2xl font-bold leading-snug text-gray-900 sm:text-3xl">
-        <StoryTitle line={lead} className="hover:underline" />
-      </h3>
-      {lead.summary && <p className="mt-2 text-gray-800">{lead.summary.replace(/<\/?mark>/g, '')}</p>}
-      <p className="mt-2 text-sm text-gray-600">{byline(lead, rollup)}</p>
+      <div className={leadVideo ? '' : 'gap-6 sm:flex sm:items-start'}>
+        {!leadVideo && <StoryPicture name={storyPicture(lead)} className="mb-3 w-full rounded-lg sm:mb-0 sm:w-2/5 sm:max-w-[400px] sm:shrink-0" />}
+        <div className="min-w-0">
+          <h3 className="text-2xl font-bold leading-snug text-gray-900 sm:text-3xl">
+            <StoryTitle line={lead} className="hover:underline" />
+          </h3>
+          {lead.summary && <p className="mt-2 text-gray-800">{lead.summary.replace(/<\/?mark>/g, '')}</p>}
+          <p className="mt-2 text-sm text-gray-600">{byline(lead, rollup)}</p>
+        </div>
+      </div>
       {rest.length > 0 && (
         <ul className="mt-5 grid gap-5 border-t border-gray-300 pt-4 sm:grid-cols-2">
           {rest.map((l) => (
-            <li key={l.weekly_edition_item_id}>
-              <h3 className="text-lg font-bold leading-snug text-gray-900">
-                <StoryTitle line={l} className="hover:underline" />
-              </h3>
-              <p className="mt-1 text-sm text-gray-600">{byline(l, rollup)}</p>
+            <li key={l.weekly_edition_item_id} className="flex items-start gap-3">
+              <StoryPicture name={storyPicture(l)} className="w-28 shrink-0 rounded" />
+              <div className="min-w-0">
+                <h3 className="text-lg font-bold leading-snug text-gray-900">
+                  <StoryTitle line={l} className="hover:underline" />
+                </h3>
+                <p className="mt-1 text-sm text-gray-600">{byline(l, rollup)}</p>
+              </div>
             </li>
           ))}
         </ul>
