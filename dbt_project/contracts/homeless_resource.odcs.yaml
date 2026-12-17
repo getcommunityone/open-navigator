@@ -261,13 +261,14 @@ schema:
     name: placed_by
     logicalType: string
     physicalType: text
-    description: point (point-in-polygon), city_name (no coordinates; the only city of that name in the state), or null (not placed).
+    description: 'point (point-in-polygon), zip_center (the source gave the middle of the ZIP code, so no coordinates are served, #4281), city_name (no coordinates; the only city of that name in the state), or null (not placed).'
     quality:
     - type: library
       metric: invalidValues
       arguments:
         validValues:
         - point
+        - zip_center
         - city_name
       mustBe: 0
       dimension: conformity
