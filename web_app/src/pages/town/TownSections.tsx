@@ -179,7 +179,7 @@ export function TownGovernment() {
         <p className="mt-2 text-gray-700">
           Not sure who makes the decisions where you live?{' '}
           <Link to="/who-governs" className="font-semibold text-teal-800 underline">
-            Look up your address
+            Look it up by ZIP code
           </Link>
         </p>
         <CommunityPageLink jurisdictionId={place.jurisdiction_id} placeName={place.name} />

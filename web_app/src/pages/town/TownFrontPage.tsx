@@ -136,8 +136,8 @@ export function SectionTeasers({ place }: { place: Pick<PlaceIdentity, 'jurisdic
   const teasers = [
     { to: townPath(place.jurisdiction_id, 'government'), title: 'Government', line: 'Who governs, who was heard from lately, and the local laws on file.' },
     { to: townPath(place.jurisdiction_id, 'community'), title: 'Community', line: 'Shelter, food, health care and other help nearby.' },
-    { to: '/near-home', title: 'Near my home', line: 'Decisions, food, shelter and health care within a mile of your address.' },
-    { to: '/who-governs', title: 'Who governs my address', line: 'Whether the city or the county makes the decisions where you live.' },
+    { to: '/near-home', title: 'Near my home', line: 'Decisions, food, shelter and health care near you, or in your ZIP code.' },
+    { to: '/who-governs', title: 'Who governs where I live', line: 'Whether the city or the county makes the decisions where you live.' },
   ]
   return (
     <section className={rule} aria-label="More from this town">

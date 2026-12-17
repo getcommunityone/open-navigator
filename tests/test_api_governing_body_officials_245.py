@@ -1,4 +1,4 @@
-"""POST /api/governing-body/officials (#245): the officials of the body that governs an address. Fakes only.
+"""POST /api/governing-body/officials (#245): the officials of the body that governs a point. Fakes only.
 
 Census-shaped rows and officials below are test-only stand-ins (made-up names, GEOIDs and contacts).
 """
@@ -66,7 +66,7 @@ class FakePool:
 def _get(monkeypatch, match, *, rows=(), ours=None, missing=False):
     calls: list = []
 
-    async def fake_match(address: str):
+    async def fake_point(latitude: float, longitude: float):
         return match
 
     async def fake_lookup(geoids):
@@ -75,7 +75,7 @@ def _get(monkeypatch, match, *, rows=(), ours=None, missing=False):
     async def fake_pool():
         return FakePool(list(rows), calls, missing)
 
-    monkeypatch.setattr(gb, "census_match", fake_match)
+    monkeypatch.setattr(gb, "census_point", fake_point)
     monkeypatch.setattr(gb, "lookup", fake_lookup)
     monkeypatch.setattr(gb, "get_db_pool", fake_pool)
     app = FastAPI()
@@ -87,7 +87,7 @@ def _get(monkeypatch, match, *, rows=(), ours=None, missing=False):
         ) as c:
             return await c.post(
                 "/api/governing-body/officials",
-                json={"address": "1 Main St, Testville, AL"},
+                json={"latitude": 33.1, "longitude": -87.6},
             )
 
     return asyncio.run(go()), calls
@@ -100,10 +100,7 @@ def test_place_key_drops_the_kind_of_place() -> None:
 
 
 def test_city_limits_list_the_city_officials(monkeypatch) -> None:
-    match = {
-        "matchedAddress": "1 MAIN ST",
-        "geographies": {"Incorporated Places": [PLACE], "Counties": [COUNTY]},
-    }
+    match = {"Incorporated Places": [PLACE], "Counties": [COUNTY]}
     rows = [
         _row(),
         _row(
@@ -127,11 +124,11 @@ def test_city_limits_list_the_city_officials(monkeypatch) -> None:
     assert "office IN ('government', 'executive')" in sql
     # The state comes from the GEOID when we don't hold the body; the Census "city" word is dropped.
     assert args[:2] == ("AL", "Testville")
-    assert "district your address" in body["note"]
+    assert "district your home" in body["note"]
 
 
 def test_unincorporated_land_lists_the_county_officers(monkeypatch) -> None:
-    match = {"matchedAddress": "9 RURAL RD", "geographies": {"Counties": [COUNTY]}}
+    match = {"Counties": [COUNTY]}
     rows = [
         _row(
             full_name="Chris Commissioner",
@@ -149,7 +146,7 @@ def test_unincorporated_land_lists_the_county_officers(monkeypatch) -> None:
 
 
 def test_our_state_code_wins_over_the_geoid(monkeypatch) -> None:
-    match = {"geographies": {"Incorporated Places": [PLACE], "Counties": [COUNTY]}}
+    match = {"Incorporated Places": [PLACE], "Counties": [COUNTY]}
     ours = {
         "0199001": {
             "jurisdiction_id": "testville_0199001",
@@ -164,7 +161,7 @@ def test_our_state_code_wins_over_the_geoid(monkeypatch) -> None:
 
 
 def test_no_officials_says_so_and_invents_none(monkeypatch) -> None:
-    match = {"geographies": {"Incorporated Places": [PLACE], "Counties": [COUNTY]}}
+    match = {"Incorporated Places": [PLACE], "Counties": [COUNTY]}
     body = _get(monkeypatch, match, rows=[])[0].json()
     assert body["officials"] == []
     assert body["available"] is True
@@ -172,13 +169,13 @@ def test_no_officials_says_so_and_invents_none(monkeypatch) -> None:
 
 
 def test_unpublished_table_is_unavailable(monkeypatch) -> None:
-    match = {"geographies": {"Incorporated Places": [PLACE], "Counties": [COUNTY]}}
+    match = {"Incorporated Places": [PLACE], "Counties": [COUNTY]}
     body = _get(monkeypatch, match, missing=True)[0].json()
     assert body["available"] is False
     assert body["officials"] == []
 
 
-def test_unmatched_address_returns_nothing(monkeypatch) -> None:
+def test_unmatched_point_returns_nothing(monkeypatch) -> None:
     res, calls = _get(monkeypatch, None)
     body = res.json()
     assert body["governing"] is None and body["officials"] == []
@@ -187,12 +184,7 @@ def test_unmatched_address_returns_nothing(monkeypatch) -> None:
 
 def test_unknown_state_is_unavailable(monkeypatch) -> None:
     odd = {"GEOID": "9900100", "NAME": "Nowhere city", "FUNCSTAT": "A"}
-    match = {
-        "geographies": {
-            "Incorporated Places": [odd],
-            "Counties": [{"GEOID": "99001", "NAME": "X County"}],
-        }
-    }
+    match = {"Incorporated Places": [odd], "Counties": [{"GEOID": "99001", "NAME": "X County"}]}
     res, calls = _get(monkeypatch, match)
     assert res.json()["available"] is False
     assert calls == []

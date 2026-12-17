@@ -4689,7 +4689,7 @@ export interface paths {
         put?: never;
         /**
          * Near Home
-         * @description Records within a mile of an address, or with a ZIP code in their address. Nothing the reader sends is kept.
+         * @description Records within a mile of a point, or with a ZIP code in their address. Nothing the reader sends is kept.
          */
         post: operations["near_home_api_near_home_post"];
         delete?: never;
@@ -12546,15 +12546,10 @@ export interface components {
         GoverningBody: {
             /** Basis */
             basis?: ("incorporated_place" | "town_or_township" | "county") | null;
-            /** @description The county the address is in (it governs county matters either way). */
+            /** @description The county the point is in (it governs county matters either way). */
             county?: components["schemas"]["api__routes__governing_body__Body"] | null;
-            /** @description The body that governs local matters at this address. */
+            /** @description The body that governs local matters at this point. */
             governing?: components["schemas"]["api__routes__governing_body__Body"] | null;
-            /**
-             * Matched Address
-             * @description The address as Census matched it; null for a point.
-             */
-            matched_address?: string | null;
             /**
              * Source
              * @default U.S. Census Bureau Geocoder (current boundaries)
@@ -12586,7 +12581,7 @@ export interface components {
         };
         /**
          * GoverningOfficials
-         * @description The officials of the body that governs an address, and how to contact them (#245, CORE-4.2).
+         * @description The officials of the body that governs a point, and how to contact them (#245, CORE-4.2).
          */
         GoverningOfficials: {
             /**
@@ -12597,8 +12592,6 @@ export interface components {
             /** Basis */
             basis?: ("incorporated_place" | "town_or_township" | "county") | null;
             governing?: components["schemas"]["api__routes__governing_body__Body"] | null;
-            /** Matched Address */
-            matched_address?: string | null;
             /** Note */
             note?: string | null;
             /**
@@ -14250,18 +14243,13 @@ export interface components {
         };
         /**
          * LookupRequest
-         * @description A street address, or a point from the reader's device. One or the other.
+         * @description A point from the reader's device. Anything else, such as an address, is refused.
          */
         LookupRequest: {
-            /**
-             * Address
-             * @description A one-line US street address.
-             */
-            address?: string | null;
             /** Latitude */
-            latitude?: number | null;
+            latitude: number;
             /** Longitude */
-            longitude?: number | null;
+            longitude: number;
         };
         /** LookupSummary */
         LookupSummary: {
@@ -15023,7 +15011,7 @@ export interface components {
                 [key: string]: number;
             };
             county?: components["schemas"]["api__routes__governing_body__Body"] | null;
-            /** @description The city, town or county that governs the address. */
+            /** @description The city, town or county that governs there. */
             governing?: components["schemas"]["api__routes__governing_body__Body"] | null;
             /**
              * Items
@@ -15034,14 +15022,9 @@ export interface components {
             left_out?: string | null;
             /**
              * Matched
-             * @description False when Census can't place the address, or the ZIP isn't on record.
+             * @description False when the point is in no Census area, or the ZIP isn't on record.
              */
             matched: boolean;
-            /**
-             * Matched Address
-             * @description The address as Census read it, for the reader to check.
-             */
-            matched_address?: string | null;
             /** Radius Miles */
             radius_miles?: number | null;
             /**
@@ -15057,13 +15040,20 @@ export interface components {
              */
             unavailable: ("decision" | "data_center" | "health" | "food" | "shelter" | "jobs")[];
         };
-        /** NearHomeRequest */
+        /**
+         * NearHomeRequest
+         * @description A ZIP code, or a point from the reader's device. One or the other, and nothing else.
+         */
         NearHomeRequest: {
+            /** Latitude */
+            latitude?: number | null;
+            /** Longitude */
+            longitude?: number | null;
             /**
-             * Address
-             * @description A one-line US street address, or a 5-digit ZIP code.
+             * Zip
+             * @description A 5-digit ZIP code.
              */
-            address: string;
+            zip?: string | null;
         };
         /** NearItem */
         NearItem: {
@@ -15426,20 +15416,15 @@ export interface components {
         };
         /** OfficialsRequest */
         OfficialsRequest: {
-            /**
-             * Address
-             * @description A one-line US street address.
-             */
-            address?: string | null;
             /** Latitude */
-            latitude?: number | null;
+            latitude: number;
             /**
              * Limit
              * @default 10
              */
             limit: number;
             /** Longitude */
-            longitude?: number | null;
+            longitude: number;
         };
         /** OpenPublicaMeetingCard */
         OpenPublicaMeetingCard: {
