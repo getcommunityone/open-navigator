@@ -73,7 +73,10 @@ describe('addresses and tabs', () => {
     const tabs = townTabs('testville_0100001')
     expect(tabs.map((t) => t.label)).toEqual(['Front Page', 'Government', 'Community', 'Meetings', 'Where your taxes go', 'Our Town Weekly'])
     expect(new Set(tabs.map((t) => t.to)).size).toBe(tabs.length)
-    expect(townTabs('testville_0100001', false).map((t) => t.label)).not.toContain('Our Town Weekly')
+    expect(townTabs('testville_0100001', { weekly: false }).map((t) => t.label)).not.toContain('Our Town Weekly')
+    // #4223: the Events tab is there only when the town has upcoming events.
+    expect(tabs.map((t) => t.label)).not.toContain('Events')
+    expect(townTabs('testville_0100001', { events: true }).map((t) => t.label).slice(2, 5)).toEqual(['Community', 'Events', 'Meetings'])
     expect(townPath('testville_0100001', 'meetings')).toBe('/jurisdiction/testville_0100001/meetings')
   })
 

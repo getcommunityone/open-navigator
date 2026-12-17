@@ -7,7 +7,7 @@ description: The public-venue registry, the rules the crawler follows, and how t
 # Venue event calendars
 
 Issue [#3380](https://github.com/getcommunityone/open-navigator/issues/3380). A place page can say what is on at
-its amphitheater, park or civic center by reading the venue's own calendar. Display is wired in #3362, not here.
+its amphitheater, park or civic center by reading the venue's own calendar. The shows reach the site through [Local events](./local-events.md).
 
 ## The registry
 

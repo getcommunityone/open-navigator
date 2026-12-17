@@ -169,7 +169,7 @@ Local news, government and community.
   - 🟡 Latest local news: saved news stories appear in search and data stories
   - ✅ Latest meetings
   - ⬜ Around T-Town
-  - 🟡 Upcoming events: one venue is collected so far (#3362)
+  - 🟡 Upcoming events: a tab and a front page block, shown when a town has some (#4223); few calendars are read so far (#4329)
   - ✅ Upcoming public meetings: "Coming up" in the place paper
   - ✅ Where your taxes go: on the home page today
   - 🟡 Related data stories: on home, not on the place page
@@ -188,7 +188,7 @@ Local news, government and community.
   - ✅ Find local help *(added)*: shelter, food, health care, women, pets allowed
   - ⬜ Obituaries `/obituaries/submit` *(added)*: the form is built but closed, and the page says so, until there is a page to read them (#3244)
   - ✅ Page for a community with no website `/community/…` *(added)*: linked from the front page and Government section of a place with no website on record (#4255)
-- 🟡 **Events** `/events`: no events calendar yet; links to places and topics with real meetings
+- 🟡 **Events** `/events`: upcoming events from the calendars we read (#4223), then topics with real public meetings
 - ⬜ **Public notices**
 - ✅ **Meetings**
   - ✅ Latest meetings
@@ -690,7 +690,7 @@ Each old address gets a home in the new map, or a redirect. Decided December 16,
 
 | Page | What it is now | Recommendation |
 |---|---|---|
-| `/events` | Says there is no events calendar yet and links to real meetings. The made-up events are gone | Replace with Your town events |
+| `/events` | Lists the upcoming events we hold for a town, a state or everywhere (#4223) | Read more calendars (#4329) |
 | `/services` | "Coming soon" page | ✅ Opens Find help on Explore, until Find local help has an address without a place |
 | `/hackathons` | "Coming soon" page | Move to the docs in agile-navigator |
 | `/home-original` | The previous home page | ✅ Retired; opens the home page |

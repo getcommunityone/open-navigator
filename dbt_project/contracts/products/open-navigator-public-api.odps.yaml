@@ -660,6 +660,11 @@ outputPorts:
   contractId: open-navigator-public-organization_event
   type: table
   description: Upcoming events nonprofits publish on their own websites (schema.org Event or iCal), one row per event (#1347).
+- name: local_event
+  version: 1.0.0
+  contractId: open-navigator-public-local_event
+  type: table
+  description: 'Things to go to in a place (#4223, contract from #4329): shows at public venues and events nonprofits publish on their own sites, one row per host, date and title.'
 - name: organization_meeting_mention
   version: 1.0.0
   contractId: open-navigator-public-organization_meeting_mention
