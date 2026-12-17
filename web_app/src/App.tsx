@@ -76,6 +76,9 @@ const TownGovernment = lazy(() => import('./pages/town/TownSections').then((m) =
 const TownMoney = lazy(() => import('./pages/town/TownSections').then((m) => ({ default: m.TownMoney })))
 const TownCommunity = lazy(() => import('./pages/town/TownSections').then((m) => ({ default: m.TownCommunity })))
 const YourTown = lazy(() => import('./pages/town/YourTown'))
+// How it works (#4239): the guides, each at its own address.
+const HowItWorks = lazy(() => import('./pages/howitworks/HowItWorks'))
+const HowItWorksGuide = lazy(() => import('./pages/howitworks/HowItWorksGuide'))
 import ThisWeek from './pages/ThisWeek'
 import Unsubscribe from './pages/Unsubscribe'
 import MeetingCompare from './pages/MeetingCompare'
@@ -419,6 +422,8 @@ function App() {
         <Route path="opensource" element={<OpenSource />} />
         <Route path="about" element={<About />} />
         <Route path="corrections" element={<Corrections />} />
+        <Route path="how-it-works" element={<LazyRouteBoundary name="How it works"><HowItWorks /></LazyRouteBoundary>} />
+        <Route path="how-it-works/:guide" element={<LazyRouteBoundary name="How it works"><HowItWorksGuide /></LazyRouteBoundary>} />
         <Route path="advocacy-topics" element={<AdvocacyTopics />} />
       </Route>
       

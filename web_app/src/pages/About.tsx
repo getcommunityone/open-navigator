@@ -46,7 +46,7 @@ export default function About() {
         <p className="mt-3 leading-relaxed">
           CommunityOne Navigator, our open-source app, follows the cities, counties and school districts across the
           U.S.: what their meetings discussed, what they decided, and the nonprofits working in each community. The
-          code is public under the Apache 2.0 license.
+          code is public under the MIT license.
         </p>
       </section>
 
