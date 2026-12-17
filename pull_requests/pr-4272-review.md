@@ -4,67 +4,39 @@ branch: feat/4267-search-filters-kept
 title: "feat(search): keep every filter, offer a way on when nothing is found, and group result types"
 author: jcbowyer
 reviewed_at: 2026-12-17
-reviewer: github-actions
-head_sha: ed0db2e84aa4e1b44189597052ac90015cbd493c
-verdict: approve
+reviewer: claude (agent, same session that wrote the change)
+verdict: approve-with-nits
 ---
 
-# PR Review: feat(search): keep every filter, offer a way on when nothing is found, and group result types
+# PR Review: search keeps every filter
 
 ## Summary
 
-Automated review (#648) for PR #4272 on `feat/4267-search-filters-kept`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+The search page's address is now the only place its filters live. Every control changes it through `patchSearch`, so a
+filter one control doesn't know about survives a change made by another. Each filter in force shows as a chip that takes
+it off, an empty search offers a wider place, and result types sit under plain headings.
 
-## Scope of Change
+## What was checked
 
-- `web_app/e2e/home-link.check.mjs`
-- `web_app/src/components/PhoneNav.tsx`
-- `web_app/src/components/SiteHeader.tsx`
-- `web_app/src/components/search/FilterChips.tsx`
-- `web_app/src/components/search/NothingFound.test.tsx`
-- `web_app/src/components/search/NothingFound.tsx`
-- `web_app/src/components/search/SearchStart.tsx`
-- `web_app/src/components/search/TickBox.tsx`
-- `web_app/src/pages/UnifiedSearch.tsx`
-- `web_app/src/pages/UnifiedSearchStateFilter.test.tsx`
-- `web_app/src/utils/headerPlace.test.ts`
-- `web_app/src/utils/headerPlace.ts`
-- `web_app/src/utils/resultGroups.test.ts`
-- `web_app/src/utils/resultGroups.ts`
-- `web_app/src/utils/searchUrl.test.ts`
-- `web_app/src/utils/searchUrl.ts`
-- `web_docs/docs/development/meeting-body-filter.md`
-- `web_docs/docs/guides/site-navigation.md`
-- `web_docs/docs/guides/unified-search.md`
-
-## CI Status
-
-See the PR checks on `ed0db2e84aa4`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+- **Two quick taps.** `change` starts from `window.location.search`, not from the last render, so the second tap doesn't
+  undo the first.
+- **Old links.** `types=contacts`, `leader`, `people` and `person` still work, and so does `jurisdiction_details`.
+  `types=none` is new: an address with no `types` already means every type.
+- **Scope label rule.** The state and city are the first chips. "Nothing found" names the same place the search used.
+- **No invented figures.** Tab counts show only when the API returned one. The Local laws tab no longer stands under the
+  last tab's rows and numbers.
+- **Tests:** the new helpers and components have tests, and one checks that every result type is in one group. The type
+  check passes.
+- **Browser:** production build at 320, 390, 768 and 1280 px: chips, Back, paging, tabs, quick taps, a copied address,
+  nothing found, no sideways scroll.
 
 ## Findings
 
-### 🔴 Blocking (Critical)
+### Blocking
 
 None.
 
-### 🟡 Should fix (Important)
+### Nits
 
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+- "Clear all" also takes off the place. The place is one of the chips beside it, so it does what it says.
+- A nationwide transcript search is still slow on the local API (#4139, #4162). This change doesn't touch it.
