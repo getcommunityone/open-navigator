@@ -7,7 +7,7 @@ export function townPath(jurisdictionId: string, section?: TownSection): string 
   return section ? `${base}/${section}` : base
 }
 
-export type TownSection = 'meetings' | 'government' | 'money' | 'community' | 'events'
+export type TownSection = 'meetings' | 'government' | 'money' | 'community' | 'events' | 'news'
 
 export interface TownTab {
   key: 'front' | TownSection | 'weekly'
@@ -18,12 +18,13 @@ export interface TownTab {
 }
 
 /**
- * The tabs a town shows. Events shows only when the town has upcoming ones (#4223). The site map also names Local
- * News, Schools, Public Safety and Public Notices: each is added here once we hold records for it, so no tab opens an empty page.
+ * The tabs a town shows. Local News shows only when we hold a story about the town (#4219), and Events only when it has
+ * upcoming ones (#4223). The site map also names Schools, Public Safety and Public Notices: each is added here once we hold records for it, so no tab opens an empty page.
  */
-export function townTabs(jurisdictionId: string, { weekly = true, events = false }: { weekly?: boolean; events?: boolean } = {}): TownTab[] {
+export function townTabs(jurisdictionId: string, { weekly = true, events = false, news = false }: { weekly?: boolean; events?: boolean; news?: boolean } = {}): TownTab[] {
   const tabs: TownTab[] = [
     { key: 'front', label: 'Front Page', to: townPath(jurisdictionId), end: true },
+    { key: 'news', label: 'Local News', to: townPath(jurisdictionId, 'news') },
     { key: 'government', label: 'Government', to: townPath(jurisdictionId, 'government') },
     { key: 'community', label: 'Community', to: townPath(jurisdictionId, 'community') },
     { key: 'events', label: 'Events', to: townPath(jurisdictionId, 'events') },
@@ -31,7 +32,7 @@ export function townTabs(jurisdictionId: string, { weekly = true, events = false
     { key: 'money', label: PLAIN_NAMES.taxes, to: townPath(jurisdictionId, 'money') },
     { key: 'weekly', label: 'Our Town Weekly', to: `/this-week/${encodeURIComponent(jurisdictionId)}` },
   ]
-  return tabs.filter((t) => (t.key !== 'weekly' || weekly) && (t.key !== 'events' || events))
+  return tabs.filter((t) => (t.key !== 'weekly' || weekly) && (t.key !== 'events' || events) && (t.key !== 'news' || news))
 }
 
 export interface Crumb {

@@ -23,6 +23,7 @@ from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel, Field
 
+from api.place_scope import clean_place_id
 from api.privacy_redaction import ensure_officials, officials_for, redact_text
 from api.routes.search_postgres import get_db_pool
 
@@ -147,9 +148,16 @@ def apply_gates(rows: Iterable[Any]) -> tuple[list[dict[str, Any]], int]:
     return kept, withheld
 
 
-def build_news_query(topic: str | None, state_code: str | None, city: str | None) -> tuple[str, list]:
-    """SQL and params: candidate stories in scope, newest first, capped. The place name comes from ``jurisdictions``."""
+def build_news_query(
+    topic: str | None, state_code: str | None, city: str | None, jurisdiction_id: str | None = None
+) -> tuple[str, list]:
+    """SQL and params: candidate stories in scope, newest first, capped. The place name comes from ``jurisdictions``.
+    ``jurisdiction_id`` is one government exactly (#4219), where ``city`` matches any place of that name."""
     params: list = [topic, state_code, (normalize_place_name(city) or None) if city else None, CANDIDATE_CAP]
+    exact = ""
+    if jurisdiction_id:
+        params.append(jurisdiction_id)
+        exact = "      AND s.jurisdiction_id = $5::text\n"
     sql = """
     SELECT s.news_story_id, s.news_item_id, s.topic_slug, s.title, s.match_text, s.url, s.url_kind, s.source,
            s.publisher, s.story_at, s.story_at_precision, s.state_code, j.name AS jurisdiction_name
@@ -158,7 +166,7 @@ def build_news_query(topic: str | None, state_code: str | None, city: str | None
     WHERE ($1::text IS NULL OR s.topic_slug = $1::text)
       AND ($2::text IS NULL OR s.state_code = $2::text)
       AND ($3::text IS NULL OR (j.name IS NOT NULL AND """ + place_name_sql("j.name", "$3::text") + """))
-    ORDER BY s.story_at DESC NULLS LAST, s.news_story_id
+""" + exact + """    ORDER BY s.story_at DESC NULLS LAST, s.news_story_id
     LIMIT $4::int
     """
     return sql, params
@@ -169,6 +177,7 @@ async def news(
     topic: str | None = Query(None, description="Curated topic slug (curated_topics.query_id)."),
     state: str | None = Query(None, description="Optional 2-letter state code."),
     city: str | None = Query(None, description="Optional city; case-insensitive match on the place name."),
+    jurisdiction_id: str | None = Query(None, description="One government exactly, by its id (#4219)."),
     limit: int = Query(10, ge=1, le=50),
 ) -> NewsResponse:
     """Local-government news headlines for a topic and place, newest first, each with the topic word marked.
@@ -179,10 +188,14 @@ async def news(
     topic_clean = topic.strip().lower() if topic and topic.strip() else None
     state_code = state.strip().upper() if state and state.strip() else None
     city_clean = city.strip() if city and city.strip() else None
+    try:
+        place_id = clean_place_id(jurisdiction_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     with tracer.start_as_current_span("news.list") as span:
         span.set_attribute("news.topic", topic_clean or "")
-        span.set_attribute("news.scope_level", "city" if city_clean else ("state" if state_code else "national"))
-        sql, params = build_news_query(topic_clean, state_code, city_clean)
+        span.set_attribute("news.scope_level", "place" if place_id else "city" if city_clean else ("state" if state_code else "national"))
+        sql, params = build_news_query(topic_clean, state_code, city_clean, place_id)
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
