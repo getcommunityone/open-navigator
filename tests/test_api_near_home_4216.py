@@ -152,9 +152,10 @@ def test_a_kind_that_cannot_be_read_is_not_shown_as_none(monkeypatch) -> None:
     assert body["counts"]["jobs"] == 1
 
 
-def test_a_zip_is_never_called_within_a_mile(monkeypatch) -> None:
+@pytest.mark.parametrize("typed", [" 99999 ", "99999-1234"])
+def test_a_zip_is_never_called_within_a_mile(monkeypatch, typed) -> None:
     conn = Conn({"care_location": [row("c1", miles=None)]})
-    body = ask(monkeypatch, conn, address=" 99999 ").json()
+    body = ask(monkeypatch, conn, address=typed).json()
     assert body["matched"] and body["scope"] == "zip" and body["radius_miles"] is None
     assert body["items"][0]["distance_miles"] is None and "decision" not in body["counts"]
     assert all(args == ("99999",) for _, args in conn.calls)

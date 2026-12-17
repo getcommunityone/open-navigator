@@ -169,7 +169,7 @@ export default function NearHomePage() {
             placeholder="Street, city, state and ZIP"
             aria-describedby="near-home-privacy"
             maxLength={200}
-            className="min-h-[44px] w-full flex-1 rounded-md border-gray-400 text-base text-gray-900"
+            className="min-h-[44px] w-full flex-1 rounded-md border border-gray-400 px-3 text-base text-gray-900"
           />
           <button
             type="submit"

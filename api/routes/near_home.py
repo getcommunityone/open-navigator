@@ -43,7 +43,8 @@ RADIUS_MILES = 1.0
 #: How many of each kind are listed: decisions newest first, places nearest first. ``counts`` holds how many there are.
 PER_KIND = 5
 MILES_PER_DEGREE = 69.0
-_ZIP_RE = re.compile(r"^\d{5}$")
+#: "35401" or "35401-1234"; only the first five digits are used.
+_ZIP_RE = re.compile(r"^(\d{5})(?:-?\d{4})?$")
 _HTTP_RE = re.compile(r"^https?://\S+$", re.IGNORECASE)
 _DOMAIN_RE = re.compile(r"^[a-z0-9-]+(\.[a-z0-9-]+)+(/\S*)?$", re.IGNORECASE)
 _ZIP_SQL = "SELECT 1 FROM zip_centroid WHERE zip = $1"
@@ -240,12 +241,13 @@ async def near_home(body: NearHomeRequest, response: Response) -> NearHome:
     text = body.address.strip()
     with tracer.start_as_current_span("near-home") as span:
         # Never the address, the ZIP, the point or the block group.
-        if _ZIP_RE.match(text):
+        if zip_match := _ZIP_RE.match(text):
+            zip_code = zip_match.group(1)
             span.set_attribute("near_home.scope", "zip")
-            if not await zip_on_record(text):
+            if not await zip_on_record(zip_code):
                 return NearHome(matched=False, scope="zip")
             answer = NearHome(matched=True, scope="zip", left_out=LEFT_OUT_ZIP)
-            await _collect(answer, list(_FROM), zip_sql, (text,))
+            await _collect(answer, list(_FROM), zip_sql, (zip_code,))
             return answer
 
         span.set_attribute("near_home.scope", "mile")
