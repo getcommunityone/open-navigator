@@ -561,6 +561,10 @@ app.include_router(unsubscribe_routes.router, prefix="/api")
 # #3578: the signed-in reader's email settings (alert frequency, stop all); never cached (no-store, not on the allowlist).
 app.include_router(email_prefs_routes.router, prefix="/api")
 app.include_router(phone_routes.router, prefix="/api")
+# #4251: Our Town Weekly with only an email address (double opt-in); public, never cached (no-store).
+from api.routes import newsletter as newsletter_routes
+
+app.include_router(newsletter_routes.router, prefix="/api")
 from api.routes import twilio_incoming as twilio_incoming_routes
 
 app.include_router(twilio_incoming_routes.router, prefix="/api")
