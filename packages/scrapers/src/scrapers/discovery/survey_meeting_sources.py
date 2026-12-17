@@ -47,7 +47,7 @@ import os
 import re
 from collections import Counter
 from dataclasses import asdict, dataclass, field
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 import time
 from typing import Any, Awaitable, Callable, Iterable, Optional, Protocol, Sequence, TypeVar
@@ -1586,9 +1586,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--retry-failed", action="store_true",
                    help="with --types, read again governments whose site was unreachable or missing last time "
                    "(never blocked ones)")
-    p.add_argument("--reread-none-before", metavar="YYYY-MM-DD",
+    p.add_argument("--reread-none-before", metavar="YYYY-MM-DD", type=lambda v: date.fromisoformat(v).isoformat(),
                    help="with --types, read again only governments whose site answered before this date and gave no meeting "
-                   "source; a site that fails this time keeps its earlier rows (#4371)")
+                   "source; a site that fails this time keeps its earlier rows, so use --batch rather than --limit to run it in parts (#4371)")
     p.add_argument("--youtube-search", type=int, default=0, metavar="N",
                    help="at most N YouTube Data API channel searches (100 units each; default 0)")
     p.add_argument("--apply", action="store_true", help=f"write {TABLE} (dry run by default)")
@@ -1607,6 +1607,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     args = build_parser().parse_args(argv)
     if not args.data_center_sites and not args.jurisdiction_id and not args.types:
         build_parser().error("give --data-center-sites, --jurisdiction-id or --types")
+    if args.reread_none_before and not args.types:
+        build_parser().error("--reread-none-before needs --types")
     if args.types and set(parse_csv(args.types)) - set(SELECTABLE_TYPES):
         build_parser().error(f"--types must be some of {', '.join(SELECTABLE_TYPES)}")
     try:

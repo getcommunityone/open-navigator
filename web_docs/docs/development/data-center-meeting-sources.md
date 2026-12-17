@@ -231,7 +231,8 @@ crawl of ~36,000 sites. No extra page is read, and no model is called: the kind 
 | `meeting_documents` | agendas, minutes or packets on an outside site we have no reader for (#4371) | PowerDMS, Google Drive, GMD Solutions |
 
 - **Not saved:** news, jobs, "contact us" forms, paying a bill, applications, calendars, agendas and minutes on the government's own site or
-  a known meeting platform (already meeting sources), meeting videos, social media, and PDF or image files.
+  a known meeting platform (already meeting sources), meeting videos, social media, and PDF or image files (an agenda PDF on an
+  outside site is kept, as `meeting_documents`).
 - **At most 10 links per kind per government**, the government's own site first and shorter paths first. `code`
   links are usually off-site (Municode, American Legal), so they are not pushed behind same-site links.
 - **Table `bronze.bronze_jurisdiction_page_link`**, one row per government x kind x url: `jurisdiction_id`,
@@ -270,7 +271,7 @@ python -m scrapers.discovery.document_hosts --types county --csv data/cache/data
 ```
 
 With `--reread-none-before`, a site that fails this time keeps its earlier rows, and a run that stops can be started again
-with the same date.
+with the same date. Use `--batch` to run it in parts, not `--limit`: a site that keeps failing would stay at the front.
 
 **A site on this list isn't cleared to read.** Check its robots.txt and terms first (`AGENTS.md`, Scraping). PowerDMS is the
 first example: its robots.txt allows the public pages, but its API terms forbid undocumented APIs and permanent copies, so

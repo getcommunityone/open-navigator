@@ -96,6 +96,10 @@ _NOT_A_DOCUMENT_HOST = (
     "google.com", "translate.goog", "addtoany.com", "sharethis.com", "adobe.com", "bing.com", "reddit.com",
 )
 _NOT_A_DOCUMENT_PATH = re.compile(r"/(?:security|login|signin|sign-in|share|sharer|sharing|intent|submit)(?:[/.?]|$)", re.IGNORECASE)
+_IMAGE_EXTENSIONS = (".jpg", ".jpeg", ".png", ".gif", ".svg", ".mp3", ".mp4", ".ics")
+_NEWS_PATH = re.compile(r"/(?:19|20)\d\d/\d\d/(?:\d\d/)?[^/.]+(?:\.html?)?/?$|/news/|/article[s_]?/", re.IGNORECASE)
+_NEWS_HOSTS = ("patch.com", "al.com", "substack.com", "newsbreak.com", "msn.com")
+_FORM_TEXT = re.compile(r"\b(?:forms?|apply|applications?|register|registration|submit|polic(?:y|ies)|survey)\b", re.IGNORECASE)
 
 _DATED_POST = re.compile(r"^/(?:19|20)\d\d/\d\d/")
 # A language switch (?oc_lang=es, ?lang=fr, Google Translate) repeats a page in another language.
@@ -202,10 +206,18 @@ def classify_link(url: str, text: str) -> str | None:
 
 
 def is_outside_meeting_document(url: str, text: str, page_url: str, site_url: str) -> bool:
-    """``url`` is an agenda, minutes or packet link on an outside host we have no meeting platform for (#4371)."""
+    """``url`` is an agenda, minutes or packet link on an outside host we have no meeting platform for (#4371).
+
+    A PDF or Word file counts (it is the agenda itself); a picture, a news story and a language switch don't.
+    """
     if not url.lower().startswith(("http://", "https://")) or same_site(url, site_url) or same_site(url, page_url):
         return False
     host = _host(url)
+    parts = urlsplit(url)
+    if parts.path.lower().endswith(_IMAGE_EXTENSIONS) or _NEWS_PATH.search(parts.path) or _host_in(host, _NEWS_HOSTS):
+        return False
+    if _LANG_QUERY.search(parts.query) or _LANG_TEXT.search(text):
+        return False
     vault = _host_in(host, _DOCUMENT_VAULT_HOSTS)
     if not host or _host_in(host, _SOCIAL_HOSTS) or _host_in(host, _CODE_HOSTS) or classify_url(url):
         return False
@@ -216,7 +228,9 @@ def is_outside_meeting_document(url: str, text: str, page_url: str, site_url: st
     words = _MINUTES_AS_TIME.sub(" ", text)
     if _MEETING_DOCUMENT.search(words) or _MEETING_DOCUMENT.search(_slug(url)):
         return True
-    return vault and _MEETING_DOCUMENT.search(_slug(page_url)) is not None
+    if not vault or "/forms/" in parts.path or _FORM_TEXT.search(text):
+        return False
+    return _MEETING_DOCUMENT.search(_slug(page_url)) is not None
 
 
 def extract_page_links(html: str, page_url: str, site_url: str) -> list[PageLink]:

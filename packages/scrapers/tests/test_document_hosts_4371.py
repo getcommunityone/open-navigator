@@ -21,6 +21,7 @@ def _kinds(html: str, page: str) -> dict[str, str]:
     ("https://cap.gmdsolutions.com/connect.aspx?c=44", "Agendas/Minutes", SITE),
     ("https://example.squarespace.com/minutes", "Read more", SITE),
     ("https://files.example-cdn.net/a/b.pdf", "November 10 Meeting Packet", SITE),
+    ("https://files.example-cdn.net/wp-content/uploads/2026/11/packet.pdf", "November 10 Meeting Packet", SITE),
 ])
 def test_outside_agenda_links_are_kept(url, text, page):
     assert _kinds(f'<a href="{url}">{text}</a>', page) == {url: "meeting_documents"}
@@ -37,6 +38,12 @@ def test_outside_agenda_links_are_kept(url, text, page):
     ("https://www.co.example.il.us/archive-of-meeting-minutes", "Meeting Minutes", SITE),  # its second address
     ("https://visitexample.com/trails", "A trail 10 minutes from town", SITE),
     ("https://vendor-ads.com/", "Click here", AGENDAS),
+    ("https://www.al.com/news/2026/03/commission-approves-budget.html", "Commission agenda: what to know", SITE),
+    ("https://localpaper.com/2026/03/council-minutes-show-split-vote.html", "Council minutes show split vote", SITE),
+    ("https://example-cdn.net/es?lang=es", "Agenda en español", SITE),
+    ("https://example-cdn.net/agenda.jpg", "Agenda", SITE),
+    ("https://docs.google.com/forms/d/x", "Click here", AGENDAS),
+    ("https://www.dropbox.com/s/x/request.pdf", "Public Records Request Form", AGENDAS),
 ])
 def test_other_outside_links_are_not(url, text, page):
     assert "meeting_documents" not in _kinds(f'<a href="{url}">{text}</a>', page).values()
@@ -118,3 +125,14 @@ def test_reread_keeps_the_earlier_result_when_a_site_fails_this_time(monkeypatch
         ["--types", "county", "--reread-none-before", "2026-12-17", "--apply", "--no-browser", "--report-dir", str(tmp_path)])
     asyncio.run(sms.run(args, Wh()))
     assert saved == ["good_01001"]
+
+
+@pytest.mark.parametrize("argv", [
+    ["--jurisdiction-id", "a_01001", "--reread-none-before", "2026-12-17"],
+    ["--types", "county", "--reread-none-before", "yesterday"],
+])
+def test_reread_needs_types_and_a_real_date(argv):
+    from scrapers.discovery import survey_meeting_sources as sms
+
+    with pytest.raises(SystemExit):
+        sms.main(argv)
