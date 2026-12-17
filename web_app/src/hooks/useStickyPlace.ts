@@ -57,6 +57,30 @@ function writeSeen(seen: Record<string, number>): void {
   }
 }
 
+/**
+ * When this tab first showed a history entry. React Router calls the first entry of every page load `default`, so a link,
+ * bookmark or typed address (`loadType` "navigate") opened after a pick would look like a page from before it, and its
+ * place would be swapped for the reader's town (#4273). It counts as new. A reload or the browser's Back doesn't.
+ */
+export function entrySeenAt(o: {
+  seen: Record<string, number>
+  key: string
+  now: number
+  /** The first entry this page load shows. */
+  first: boolean
+  loadType: string | undefined
+}): number {
+  return o.first && o.loadType === 'navigate' ? o.now : o.seen[o.key] ?? o.now
+}
+
+function loadType(): string | undefined {
+  const [entry] = typeof performance === 'undefined' ? [] : performance.getEntriesByType('navigation')
+  return (entry as PerformanceNavigationTiming | undefined)?.type
+}
+
+/** The first entry is looked at once per page load; after that, coming back to it is the reader pressing Back. */
+let firstEntry = true
+
 /** Keeps the header's picked place when the reader goes Back to a page from before the pick (#2426). Mounted once, in Layout. */
 export function useStickyPlace(): void {
   const loc = useLocation()
@@ -66,8 +90,9 @@ export function useStickyPlace(): void {
   useEffect(() => {
     const seen = readSeen()
     const now = Date.now()
-    const seenAt = seen[loc.key] ?? now
-    if (!(loc.key in seen)) writeSeen({ ...seen, [loc.key]: now })
+    const seenAt = entrySeenAt({ seen, key: loc.key, now, first: firstEntry, loadType: loadType() })
+    firstEntry = false
+    if (seen[loc.key] !== seenAt) writeSeen({ ...seen, [loc.key]: seenAt })
     if (navType !== 'POP') return
     let pickedAt = 0
     try {

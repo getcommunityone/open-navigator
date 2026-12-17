@@ -52,8 +52,8 @@
     },
     {
       "path": "/policy-questions",
-      "title": "Policy questions",
-      "description": "The policy questions that keep coming up in local government meetings, with the decisions that answered them.",
+      "title": "Issues being decided",
+      "description": "The questions local governments keep deciding in their meetings, with the decisions that answered them.",
       "sitemap": true,
       "changefreq": "weekly",
       "priority": "0.7"
@@ -124,7 +124,7 @@
     },
     {
       "path": "/data-explorer/map/us/2024/median_household_income",
-      "title": "Data Explorer",
+      "title": "Explore community data",
       "description": "Map census measures such as median household income for every state, county and place in the U.S.",
       "sitemap": true,
       "changefreq": "monthly",
@@ -132,7 +132,7 @@
     },
     {
       "path": "/data-explorer/scorecard",
-      "title": "Data Explorer scorecard",
+      "title": "Community data scorecard",
       "description": "A scorecard of census measures for a state or place, side by side with the nation.",
       "sitemap": true,
       "changefreq": "monthly",

@@ -1,4 +1,5 @@
 // The addresses and sections of the Your town pages (#4204), in the owner's site map order (section 4).
+import { PLAIN_NAMES } from './plainNames'
 
 /** A town's page: its front page, or one of its sections. */
 export function townPath(jurisdictionId: string, section?: TownSection): string {
@@ -26,7 +27,7 @@ export function townTabs(jurisdictionId: string, hasWeekly = true): TownTab[] {
     { key: 'government', label: 'Government', to: townPath(jurisdictionId, 'government') },
     { key: 'community', label: 'Community', to: townPath(jurisdictionId, 'community') },
     { key: 'meetings', label: 'Meetings', to: townPath(jurisdictionId, 'meetings') },
-    { key: 'money', label: 'Show me my money', to: townPath(jurisdictionId, 'money') },
+    { key: 'money', label: PLAIN_NAMES.taxes, to: townPath(jurisdictionId, 'money') },
     { key: 'weekly', label: 'Our Town Weekly', to: `/this-week/${encodeURIComponent(jurisdictionId)}` },
   ]
   return hasWeekly ? tabs : tabs.filter((t) => t.key !== 'weekly')

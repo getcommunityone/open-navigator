@@ -36,6 +36,7 @@ import {
   type ChartKey,
   decisionsSentence,
 } from './stanceGame'
+import { PLAIN_NAMES } from './plainNames'
 
 /** The place a story shows. `city` is only ever set together with a state. */
 export interface StoryScope {
@@ -80,7 +81,7 @@ export const DATA_CENTER_STORY: StoryScreen[] = [
   { id: 'nonprofits', eyebrow: 'Nonprofits', chart: null, kind: 'nonprofits' },
   // What happened next (#1314): the chain from the meetings to what followed.
   { id: 'outcomes', eyebrow: 'What happened', chart: null, kind: 'outcomes' },
-  { id: 'voices', eyebrow: 'Who spoke up', chart: 'positions', kind: 'chart' },
+  { id: 'voices', eyebrow: PLAIN_NAMES.comments, chart: 'positions', kind: 'chart' },
   { id: 'sites', eyebrow: recordName('sites'), chart: 'sites', kind: 'chart', kicker: 'For context' },
   // Data centers over time (#1348): sites by the year of their earliest real date, animated, with proposed sites ahead.
   { id: 'over-time', eyebrow: 'Over time', chart: null, kind: 'timeline', kicker: 'For context' },
@@ -480,7 +481,7 @@ export function speakersHeadline(c: { for: number; against: number; total: numbe
 }
 
 function positionsText(res: DataCenterPositionsResponse, scope: StoryScope): ScreenText {
-  const title = 'Who spoke up about data centers'
+  const title = `${PLAIN_NAMES.comments} about data centers`
   if (!positionsLoaded(res)) return { headline: title, context: POSITIONS_NOT_LOADED, empty: false, failed: false }
   const c = speakerCounts(res)
   const t = res.totals
@@ -974,7 +975,7 @@ function screenTextRaw(
   if (st === 'loading') return { headline: neutral, context: 'Loading…', empty: false, failed: false }
   // The table behind "Who spoke up" may not be in the database yet: that is a quiet line, not an error.
   if (key === 'positions' && (st === 'error' || !positionsLoaded(data[key] as DataCenterPositionsResponse | null | undefined))) {
-    return { headline: 'Who spoke up about data centers', context: POSITIONS_NOT_LOADED, empty: false, failed: false }
+    return { headline: `${PLAIN_NAMES.comments} about data centers`, context: POSITIONS_NOT_LOADED, empty: false, failed: false }
   }
   // Same for the decisions table (#933): not loaded is not "no data here", and broadening can't help.
   if (key === 'decisions' && st === 'ready' && (data[key] as DataCenterDecisionsResponse | null | undefined)?.available === false) {

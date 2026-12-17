@@ -91,7 +91,9 @@ with the same `content_type`. The `content_type` breakdown starts only when the 
 | `select_content` | Starting a story (`content_type=story_start`), opening a state's story from the map (`story_from_map`), or following a way in from "What you can do" (`meeting_source`, `government`, `nonprofit`). | `content_type`, `item_id`, `topic`, `state_code` |
 | `share` | Sharing a story through the share sheet, or copying its link. | `method`, `content_type` |
 | `login` | An existing reader signs in, including linking another provider to their account (#2595). Only completed sign-ins count, so a failed or cancelled one sends nothing. | `method` (the sign-in provider) |
-| `map_drill` | The map drilled into a state, or back out to the country. | `level`, `state_code` |
+| `map_drill` | The map drilled into a state, opened on a county (`level` is `county`; the county itself isn't sent, #4254), or back out to the country. | `level`, `state_code` |
+| `story_started` | A data story was opened (#4256). Once per story; changing its place or screen is the same story. | `topic` |
+| `story_completed` | Its "What you can do" screen stayed open for a second (#4256). Once per story. | `topic` |
 | `donate_start` | Opening a donate link after an action (#2348): Zeffy or PayPal for CommunityOne (#4224), Every.org for another nonprofit. | `content_type` (the action event), `method` (`communityone` or `nonprofit`), `topic`, `state_code` |
 | `newsletter_signup_started` | A signed-out reader sent their address for a town's weekly email (#4251). No address and no place is sent. `subscribe_town_newsletter` follows only if they confirm, so the gap between the two is how many never press the link. |
 | `action_shown` | A page's main action, or the weekly email box, stayed on the reader's screen for a second (#4253). Once per record. | `record_type`, `action_type`, `method` (`block` on the page, `bar` at the bottom of a phone) |

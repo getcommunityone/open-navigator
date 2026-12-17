@@ -104,7 +104,7 @@ in `web_app/src/utils/officialScripts.ts`, and the events are in `web_app/src/ut
 
 ## Help listings: Call and Send to someone (#2367)
 
-Each listing under "Get help here" on a place page (`homeless_resource`, #2314) has the same two controls as an official:
+Each listing under "Find local help" on a place page (`homeless_resource`, #2314) has the same two controls as an official:
 `HelpActions.tsx`, with words from `utils/helpScripts.ts`.
 
 | Control | What it does | Event |

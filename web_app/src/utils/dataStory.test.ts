@@ -251,7 +251,7 @@ describe('who spoke up', () => {
   it('comes right after the overview, Coming up (#1302) and What happened (#1314), and reads the positions data', () => {
     expect(DATA_CENTER_STORY.indexOf(voices)).toBe(4)
     expect(voices.chart).toBe('positions')
-    expect(voices.eyebrow).toBe('Who spoke up')
+    expect(voices.eyebrow).toBe('Public comments')
     expect(STORY_CHARTS).toContain('positions')
   })
   it('states the five figures the response gives, in plain labels', () => {

@@ -147,7 +147,7 @@ export default function BrowseTopics() {
   // Full catalog filtered by the flyout keyword search.
   const listTitle = selectedTopic
     ? `Decisions on ${selectedTopic.name}${placeLabel ? ` in ${placeLabel}` : ''}`
-    : `Most contested decisions${placeLabel ? ` in ${placeLabel}` : ''}`
+    : `Most disputed decisions${placeLabel ? ` in ${placeLabel}` : ''}`
 
   return (
     <div className="min-h-screen page-bg py-8">

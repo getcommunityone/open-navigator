@@ -63,7 +63,7 @@ export default function PositionsBlock({ data, status, scope, labelledBy, quotes
   if (status === 'loading') {
     return (
       <p className="folio-muted" role="status">
-        Loading who spoke up…
+        Loading public comments…
       </p>
     )
   }

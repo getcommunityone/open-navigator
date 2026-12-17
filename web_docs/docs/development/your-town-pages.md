@@ -20,7 +20,7 @@ so a page can be shared, bookmarked and reached with the Back button. The whole 
 | `/jurisdiction/:id/government` | Government |
 | `/jurisdiction/:id/community` | Community |
 | `/jurisdiction/:id/meetings` | Meetings |
-| `/jurisdiction/:id/money` | Show me my money |
+| `/jurisdiction/:id/money` | Where your taxes go |
 | `/this-week/:id` | Our Town Weekly, the same address as before |
 
 `:id` is a `jurisdiction_id` or a census geoid. `/jurisdiction/:id/meetings/:eventMeetingId/compare` is unchanged. A link with
@@ -47,11 +47,11 @@ once, with `GET /api/places/lookup`, and each page reads that place from it.
 | Government | Who governs, Officials heard most recently | `GET /api/jurisdictions/{id}/bodies` ([Governing bodies](./governing-bodies.md)) | Says when none is on file |
 | | Local laws | `GET /api/legislation?jurisdiction_id=` | None on file |
 | | Contact your officials | `GET /api/officials/contacts`, or `county-contacts` for a county | No official contact on record |
-| Community | Get help here | `GET /api/homeless-resources` | Says when none is found |
-| Meetings | What's New, Contested, Raised Eyebrows | `GET /api/meetings` and `GET /api/lenses`, both with `jurisdiction_id` | Says so when the town has no recorded meeting |
+| Community | Find local help | `GET /api/homeless-resources` | Says when none is found |
+| Meetings | Latest meetings, Disputed decisions, Meetings worth a closer look | `GET /api/meetings` and `GET /api/lenses`, both with `jurisdiction_id` | Says so when the town has no recorded meeting |
 | | Agendas and minutes, one line per year | `GET /api/jurisdiction/{id}/meeting-documents` | Says when none is on file |
-| Show me my money | Your bill, the guessing game, the grandkids | The same steps as the home page's money window, starting at this town | Says when we hold no tax and budget figures |
-| | Money Moves | `GET /api/money-flow?jurisdiction_id=` | Says when the town has no budget figures |
+| Where your taxes go | Your bill, the guessing game, the grandkids | The same steps as the home page's money window, starting at this town | Says when we hold no tax and budget figures |
+| | Government spending | `GET /api/money-flow?jurisdiction_id=` | Says when the town has no budget figures |
 
 A county's front page draws on its roll-up edition, so its stories come from the cities and towns in it, and each one names
 its government.
@@ -66,9 +66,9 @@ by id is left out, not guessed.
 
 Officials, tax rates and nonprofits are kept by place name, with no id. When a town has a city of the same name in its state
 (Dunkirk, New York, has both), those records are the city's. The lookup says so (`shares_city_name`), and the town's pages
-leave out its officials and nonprofits, and start Show me my money by asking where home is.
+leave out its officials and nonprofits, and start Where your taxes go by asking where home is.
 
-Money Moves follows the same rule:
+Government spending follows the same rule:
 
 - **Grants** carry a state, not a town, so they are left out.
 - **Nonprofit economy** shows only when the city has its own figure, never the state's.
@@ -87,7 +87,7 @@ event it already sends ([Analytics events](./analytics-events.md)).
 | Front Page | Follow the town for Our Town Weekly, sent on Mondays |
 | Government | Call or email an official at their official address; the reader's own phone or mail app opens it |
 | Community | Give, with the site's one give control ([Donations](./donations.md)) |
-| Meetings, Show me my money | Follow the town |
+| Meetings, Where your taxes go | Follow the town |
 
 ## Tabs that wait for records
 

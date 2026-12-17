@@ -28,6 +28,8 @@ interface Props {
   extra?: ReactNode
   /** The strip of progress pips along the bar's lower edge. */
   progress?: ReactNode
+  /** #4256: the story's shortcuts, one row above the progress. */
+  shortcuts?: ReactNode
   placeOpen: boolean
   onPlaceOpenChange: (open: boolean) => void
   onApply: (stateCode: string | null, city: string | null) => void
@@ -87,6 +89,7 @@ export default function ScopeBar(p: Props) {
       {p.extra}
       {p.close && <StoryShare title={p.shareTitle ?? p.title} text={p.shareText} />}
       {p.close}
+      {p.shortcuts}
       {p.progress}
       {!p.heading && <PlaceControl stateCode={p.stateCode} city={p.city} open={p.placeOpen} onOpenChange={p.onPlaceOpenChange} onApply={p.onApply} />}
     </header>

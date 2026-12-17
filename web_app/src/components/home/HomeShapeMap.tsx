@@ -3,6 +3,7 @@ import { calloutPlacement, calloutKpis } from './calloutPlacement'
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
+import { useMapCounty } from '../../hooks/useMapDrill'
 import { HOME_CARD_PHONE_QUERY } from './HomeStoryCardBody'
 import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
@@ -265,7 +266,10 @@ export default function HomeShapeMap(p: Props) {
     window.addEventListener('resize', onResize)
     return () => window.removeEventListener('resize', onResize)
   }, [])
-  const [hover, setHover] = useState<Hover | null>(null)
+  // #4254: the county the address opens. While nothing is pointed at, the map, its figures and the numbers card speak for it.
+  const openCounty = useMapCounty(mapState)
+  const [pointed, setHover] = useState<Hover | null>(null)
+  const hover = useMemo<Hover | null>(() => pointed ?? (openCounty.county ? { kind: 'county', id: openCounty.county } : null), [pointed, openCounty.county])
   const siteCard = useSiteCard()
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const keepCard = () => {
@@ -536,7 +540,10 @@ export default function HomeShapeMap(p: Props) {
     if (kind === 'state') {
       if (mapState === id) return
       drill(id)
-    } else setHover({ kind, id })
+    } else {
+      setHover({ kind, id })
+      openCounty.open(id)
+    }
   }
   const enter = (h: Hover) => {
     if (touch) return
@@ -553,13 +560,14 @@ export default function HomeShapeMap(p: Props) {
   }, [mapState, countyLevel, stateFeats, countyFeats])
   const keyNav = useMapKeyboard<string>({
     keys: order,
-    active: hover?.id ?? null,
+    active: pointed?.id ?? null,
     setActive: (id) => setHover(id ? { kind: countyLevel ? 'county' : 'state', id } : null),
     initial: p.highlight,
     noun: countyLevel ? 'county' : 'state',
     describe: (id) => (countyLevel ? describeCounty(id) : `${stateName(id)}: ${stateLine(id)}`),
     onActivate: (id) => {
       if (!mapState) drill(id)
+      else if (countyLevel) openCounty.open(id)
     },
   })
 
@@ -647,7 +655,8 @@ export default function HomeShapeMap(p: Props) {
   // #2593: the hovered county's own best passage, fetched for that county (its places' top meetings on this reading), after
   // a short pause so a sweep across the map asks only for the county the pointer rests on; cached per county and reading.
   // #3399: on a phone with the page's slot a tapped county opens the bottom sheet, so it asks for the county's passages too.
-  const hoverCounty = (!touch || slot) && hover?.kind === 'county' ? hover.id : null
+  // #4254: a county opened by the address is named and outlined with its figures; only the pointer or a tap brings its quotes.
+  const hoverCounty = (!touch || slot) && pointed?.kind === 'county' ? pointed.id : null
   const [passageCounty, setPassageCounty] = useState<string | null>(null)
   // #3221: the card sits beside where the pointer rested on the county: the pointer's last position, and the position it
   // had when the county was rested on (kept while that county stays the card's).
@@ -672,6 +681,15 @@ export default function HomeShapeMap(p: Props) {
     return () => clearTimeout(t)
   }, [hoverCounty, inSlot])
   useEffect(() => setPassageCounty(null), [mapState])
+  // #4254: a link to a county lands on the map that shows it, not on the top of the page above it. Once, and only for a reader
+  // who hasn't scrolled; a county opened by a click never moves the page.
+  const linkedCounty = useRef(openCounty.county)
+  useEffect(() => {
+    const map = placesReady && linkedCounty.current ? svgRef.current?.closest('[data-home-map]') : null
+    if (!map) return
+    linkedCounty.current = null
+    if (window.scrollY < 8) map.scrollIntoView({ block: 'start' })
+  }, [placesReady, svgReady, p.stanceLoading])
   const passageNames = passageCounty ? countyPlaceNames(placed.byCounty.get(passageCounty) ?? []) : []
   const countyPassageQ = useQuery({
     queryKey: ['topic-story', topicId, 'county-passages', shownState ?? '', passageCounty ?? '', p.side, p.proposition ?? '', passageNames.join('|')],

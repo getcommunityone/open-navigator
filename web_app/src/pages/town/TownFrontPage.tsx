@@ -6,6 +6,7 @@ import type { PlaceIdentity } from '../../api/places'
 import LoadError from '../../components/loading/LoadError'
 import PanelSkeleton from '../../components/loading/PanelSkeleton'
 import MeetingThumbnail from '../../components/MeetingThumbnail'
+import CommunityPageLink from '../../components/place/CommunityPageLink'
 import TownFollow from '../../components/place/TownFollow'
 import { WhatsNewSection } from '../../components/place/MeetingHighlights'
 import { useTopicStories } from '../../hooks/useTopicStories'
@@ -15,6 +16,7 @@ import { townPath } from '../../utils/townPaths'
 import { useDocumentTitle } from '../../utils/useDocumentTitle'
 import { dayLabel, weekLabel } from '../ThisWeek'
 import { townLabel, useTown } from './TownLayout'
+import { PLAIN_NAMES } from '../../utils/plainNames'
 
 /**
  * A town's front page (#4204), in the order of the owner's site map (4.1): top stories with what's coming up beside them,
@@ -123,21 +125,22 @@ function MoneyBanner({ place }: { place: PlaceIdentity }) {
           to={townPath(place.jurisdiction_id, 'money')}
           className="shrink-0 rounded-full bg-[#0f766e] px-6 py-3 text-center font-bold text-white hover:bg-[#115e59]"
         >
-          Show me my money →
+          {PLAIN_NAMES.taxes} →
         </Link>
       </div>
     </section>
   )
 }
 
-function SectionTeasers({ place }: { place: PlaceIdentity }) {
+export function SectionTeasers({ place }: { place: Pick<PlaceIdentity, 'jurisdiction_id' | 'name'> }) {
   const teasers = [
     { to: townPath(place.jurisdiction_id, 'government'), title: 'Government', line: 'Who governs, who was heard from lately, and the local laws on file.' },
     { to: townPath(place.jurisdiction_id, 'community'), title: 'Community', line: 'Shelter, food, health care and other help nearby.' },
+    { to: '/who-governs', title: 'Who governs my address', line: 'Whether the city or the county makes the decisions where you live.' },
   ]
   return (
     <section className={rule} aria-label="More from this town">
-      <ul className="grid gap-6 sm:grid-cols-2">
+      <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
         {teasers.map((t) => (
           <li key={t.title}>
             <h2 className="text-xl font-bold text-gray-900">
@@ -149,6 +152,7 @@ function SectionTeasers({ place }: { place: PlaceIdentity }) {
           </li>
         ))}
       </ul>
+      <CommunityPageLink jurisdictionId={place.jurisdiction_id} placeName={place.name} />
     </section>
   )
 }

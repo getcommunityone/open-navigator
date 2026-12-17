@@ -23,6 +23,7 @@ import LocationPickerDialog from './LocationPickerDialog'
 import PhoneNav from './PhoneNav'
 import { OPEN_FIND_TOWN_EVENT } from '../utils/nextSteps'
 import { storyHref } from '../utils/storyPath'
+import { PLAIN_NAMES } from '../utils/plainNames'
 
 const DATA_EXPLORER_ENTRY = `${DATA_EXPLORER_MAP_BASE}/us/2024/median_household_income`
 /** Between PHONE_BREAKPOINT and this width the place toggle takes its own row under the brand, links and account (#1566). */
@@ -353,7 +354,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
         }}
         onClick={() => { done(); navigate(DATA_EXPLORER_ENTRY) }}
       >
-        Data explorer
+        {PLAIN_NAMES.explore}
       </button>
     </>
   )

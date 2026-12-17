@@ -5,6 +5,7 @@ import {
   DATA_EXPLORER_MATRIX,
   DATA_EXPLORER_SCORECARD,
 } from '../utils/dataExplorerPaths'
+import { PLAIN_NAMES } from '../utils/plainNames'
 
 function tabCls({ isActive }: { isActive: boolean }) {
   return [
@@ -25,13 +26,13 @@ export default function DataExplorerLayout() {
         {/* One row (owner, 2026-12-04): the title and the tabs side by side, the description for screen readers only, so the
             header does not take the top of the screen and push the map down. */}
         <header className="shrink-0 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-slate-300/80 bg-white px-2 py-1 shadow-sm sm:px-3">
-          <h1 className="sr-only sm:not-sr-only shrink-0 text-base font-semibold leading-tight text-slate-900">Data explorer</h1>
+          <h1 className="sr-only sm:not-sr-only shrink-0 text-base font-semibold leading-tight text-slate-900">{PLAIN_NAMES.explore}</h1>
           <p className="sr-only">
             American Community Survey (ACS) 5-year estimates: a map, a comparison of states and a scorecard.
           </p>
           <nav
             className="-mx-1 flex min-w-0 flex-1 gap-0.5 overflow-x-auto px-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
-            aria-label="Data explorer views"
+            aria-label="Community data views"
             style={{ WebkitOverflowScrolling: 'touch' }}
           >
             <NavLink

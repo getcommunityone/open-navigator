@@ -10,7 +10,7 @@ describe('SiteHeader profile menu Data explorer section (#672)', () => {
   it('keeps Data explorer out of the main header navItems', () => {
     const navMatch = src.match(/const navItems:[\s\S]*?\n {2}\]/)
     expect(navMatch).not.toBeNull()
-    expect(navMatch![0]).not.toMatch(/data[\s-]?explorer/i)
+    expect(navMatch![0]).not.toMatch(/data[\s-]?explorer|PLAIN_NAMES\.explore/i)
   })
 
   it('renders Data explorer under a separated section with active highlight and DATA_EXPLORER_ENTRY', () => {
@@ -20,7 +20,7 @@ describe('SiteHeader profile menu Data explorer section (#672)', () => {
     expect(body).toContain('style={menuSectionLabel}')
     expect(body).toContain("aria-current={onDataExplorer ? 'page' : undefined}")
     expect(body).toContain('navigate(DATA_EXPLORER_ENTRY)')
-    expect(body).toContain('Data explorer')
+    expect(body).toContain('PLAIN_NAMES.explore')
     expect(body).not.toContain('Explore Now')
   })
 

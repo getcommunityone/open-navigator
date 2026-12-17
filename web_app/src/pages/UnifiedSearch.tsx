@@ -2431,7 +2431,7 @@ function UnifiedSearchInner() {
                     ))}
                   </select>
                   <p className="mt-1 text-xs text-gray-500">
-                    Limits decisions to those deciding this policy question.
+                    Limits decisions to those deciding this question.
                   </p>
                 </div>
               </div>

@@ -280,7 +280,7 @@ function App() {
         <Route
           path="where-towns-stand"
           element={
-            <LazyRouteBoundary name="Where towns stand">
+            <LazyRouteBoundary name="Compare communities">
               <WhereTownsStand />
             </LazyRouteBoundary>
           }

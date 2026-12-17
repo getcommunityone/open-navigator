@@ -91,6 +91,8 @@ No dbt change; it reads existing `public` tables.
   `meeting_body`, each with the body's name) and `sources` (tables, and when `jurisdictions` was published). An unknown
   place is a 404. An ineligible place answers with the reason and no sections.
 - **`GET /api/community-sites?state_code=&limit=&offset=`**: eligible places by name, with `total`.
+- **Ways in (#4255):** a place's front page and its Government section link to its page when the API says it is eligible
+  (`components/place/CommunityPageLink.tsx`). A place with a website, or whose page was taken down, shows no link.
 - **Page `/community/:jurisdictionId`** (`web_app/src/pages/CommunitySite.tsx`): the not-official banner first,
   naming and linking the governing body (its official website when we hold one, else its page on our site); then
   "Who represents you", "Recent meetings" and the sources, each with an empty state ("No official on record. Contact

@@ -23,12 +23,34 @@ the site: [Site look and navigation](../development/site-look-and-navigation.md)
 - **How it works** and **Impact** are in the footer. Impact opens `/about#impact`.
 - Old links to sections that left home still work: `/#search`, `/#how-it-works` and `/#impact` open the new pages
   (`movedHomeSection` in `web_app/src/utils/homeSections.ts`). `/#data-stories` and `/#places` are still on home.
-- **Data explorer** lives in its own separated **Explore** section inside the profile/account dropdown (signed in or out, opening `/data-explorer/map/us/2024/median_household_income` and highlighting with `aria-current="page"` under `/data-explorer`), rather than in the main header nav ([#672](https://github.com/getcommunityone/open-navigator/issues/672)).
+- **Explore community data** (the Data explorer) lives in its own separated **Explore** section inside the profile/account dropdown (signed in or out, opening `/data-explorer/map/us/2024/median_household_income` and highlighting with `aria-current="page"` under `/data-explorer`), rather than in the main header nav ([#672](https://github.com/getcommunityone/open-navigator/issues/672)).
 - Every link carries the place in the address (`?state=&city=`), so the destination keeps the reader's scope
   (CLAUDE.md, scope label rule).
 - Which link is lit is governed by pure functions in `web_app/src/utils/navActive.ts`, tested in `navActive.test.ts`:
   `activeNavKey(pathname)` for the main nav and `isDataExplorerPath(pathname)` for Data explorer in the
   profile/account menu. The lit item has `aria-current="page"`.
+
+## Section names
+
+Every section has one plain name, kept in `web_app/src/utils/plainNames.ts`
+([#4257](https://github.com/getcommunityone/open-navigator/issues/4257)). A page, its links and its title read the name from
+there. Addresses, API fields, lens ids and analytics event names keep the old words, so old links still work.
+
+| Name now | Name before |
+| --- | --- |
+| Government spending | Money Moves |
+| Where your taxes go | Show me my money |
+| Meetings worth a closer look | Raised Eyebrows |
+| Disputed decisions | Contested |
+| Latest meetings | What's New |
+| Compare communities | Where towns stand |
+| Public comments | Who spoke up |
+| Issues being decided | Policy questions |
+| Find local help | Get help here |
+| Explore community data | Data Explorer |
+
+A name never suggests wrongdoing. "Meetings worth a closer look" lists unusual records, such as sole-source contracts, and
+says a person should check them.
 
 ## Place control
 
@@ -173,7 +195,7 @@ parameters. The table is `web_app/src/data/oldPageRedirects.ts`, and `oldPageRed
 | Old address | Opens |
 |-------------|-------|
 | `/documents` | `/search?types=meeting_documents` (old `search=` becomes `q=`) |
-| `/services` | `/explore#explore-find-help` (Get help here needs a place id, so there is no place-free address) |
+| `/services` | `/explore#explore-find-help` (Find local help needs a place id, so there is no place-free address) |
 | `/nonprofits-hf` | `/nonprofits` |
 | `/support` | `/chat` |
 | `/home-original`, `/design-lab` and its sub-routes | `/` |

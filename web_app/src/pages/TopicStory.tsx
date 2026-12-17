@@ -56,7 +56,7 @@ import TopicCountyMap from '../components/stance/TopicCountyMap'
 import { ENTERTAINMENT_SLUG, HEALTH_SLUG, JOBS_SLUG, SHELTERS_SLUG, TRAFFIC_SLUG } from '../components/stance/mapLayer'
 import MapDrillBar from '../components/stance/MapDrillBar'
 import { useMapDrill } from '../hooks/useMapDrill'
-import { MAP_STATE_PARAM } from '../utils/mapDrill'
+import { MAP_COUNTY_PARAM, MAP_STATE_PARAM } from '../utils/mapDrill'
 import type { MapPassage } from '../components/stance/StoryDotMap'
 import { overviewLead } from '../utils/overviewLead'
 import TimelineChart, { useScopeCityLabel } from '../components/stance/TimelineChart'
@@ -70,6 +70,7 @@ import { useStoryBoxTransition } from '../components/stance/useStoryBoxTransitio
 import ScopeBar from '../components/stance/ScopeBar'
 import ScopeNote from '../components/stance/ScopeNote'
 import { StoryBottomBar } from '../components/stance/StoryProgress'
+import StoryShortcuts, { useStoryEvents } from '../components/stance/StoryShortcuts'
 import SentenceHeading from '../components/stance/SentenceHeading'
 import StoryScreenFrame from '../components/stance/StoryScreenFrame'
 import TopicPositionsBreakdown from '../components/stance/TopicPositionsBreakdown'
@@ -319,6 +320,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
           n.set('screen', 'overview')
           // #2332: a new story place resets the map's own drill, so the map follows the place chosen.
           n.delete(MAP_STATE_PARAM)
+          n.delete(MAP_COUNTY_PARAM)
           return n
         },
         { replace: true },
@@ -491,6 +493,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
     dialogOpen: placeOpen,
     reduced,
   })
+  useStoryEvents(def.slug, screens[active]?.id)
   const boxFlight = useBoxFlight()
   useStoryBoxTransition(rootRef, active, reduced)
   useIdleNudge({ rootRef, screen: `[data-panel="${active}"]`, resetKey: active, entranceMs: NUDGE_ENTRANCE_MS })
@@ -1123,6 +1126,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
         stateName={stateName}
         city={city}
         current={screens[active]?.eyebrow ?? ''}
+        shortcuts={<StoryShortcuts screens={screens} active={active} onJump={goTo} stateCode={stateCode} city={city} onApply={applyPlace} onAskPlace={() => setPlaceOpen(true)} />}
         progress={wide ? <ProgressPips count={n} active={active} labels={labels} onJump={goTo} /> : undefined}
         placeOpen={placeOpen}
         onPlaceOpenChange={setPlaceOpen}
