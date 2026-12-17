@@ -46,10 +46,11 @@ def test_partly_inside_city_limits_asks_one_question_for_place_only() -> None:
         {
             "layer": "place",
             "choices": [
-                {"jurisdiction_id": "tuscaloosa_0177256", "name": "Tuscaloosa", "population_share": 0.62},
+                {"jurisdiction_id": "tuscaloosa_0177256", "name": "Tuscaloosa", "label": "Tuscaloosa", "population_share": 0.62},
                 {
                     "jurisdiction_id": "tuscaloosa_01125",
                     "name": "Tuscaloosa County (unincorporated)",
+                    "label": "Tuscaloosa County (unincorporated)",
                     "population_share": 0.38,
                 },
             ],

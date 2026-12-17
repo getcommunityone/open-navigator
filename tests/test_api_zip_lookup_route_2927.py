@@ -136,6 +136,25 @@ def test_whole_zip_resolves_without_a_question(call) -> None:
     assert [x["name"] for x in body["resolved"]] == ["Tuscaloosa", "Tuscaloosa County"]
 
 
+def test_a_town_is_told_from_the_city_that_shares_its_name(call) -> None:
+    rows = [
+        {**_row("place", "a", "Twinville charter", 0.5, jtype="town"), "state_code": "MI"},
+        {**_row("place", "b", "Twinville", 0.2), "state_code": "MI"},
+        {**_row("place", "c", "Twinville", 0.2, jtype="town"), "state_code": "NY"},
+        {**_row("place", "d", "Twin plantation", 0.1, jtype="town"), "state_code": "ME"},
+    ]
+    r, _ = call(rows, "35405")
+    choices = r.json()["questions"][0]["choices"]
+    assert [c["label"] for c in choices] == [
+        "Twinville charter township", "Twinville", "Twinville (town)", "Twin plantation",
+    ]
+
+
+def test_a_merged_city_is_called_by_its_everyday_name(call) -> None:
+    r, _ = call([_row("place", "m", "Metroville (Metro Metroville and Test County)", 1.0)], "35405")
+    assert r.json()["resolved"][0]["name"] == "Metroville"
+
+
 def test_row_without_a_name_is_left_out_not_invented(call) -> None:
     rows = [
         _row("place", "tuscaloosa_0177256", "Tuscaloosa", 0.97),
