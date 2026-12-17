@@ -53,10 +53,18 @@ LOCAL_DB_URL = (
 )
 NEON_DB_URL = os.getenv('NEON_DATABASE_URL')
 
-if not NEON_DB_URL:
-    logger.error("❌ NEON_DATABASE_URL not found in environment")
-    logger.error("   Set it in .env file to your Neon cloud database URL")
-    sys.exit(1)
+def hosted_copy_names(named: list[str] | None, catalog: list[str]) -> tuple[list[str], list[str]]:
+    """Tables to copy to the hosted database, and any excluded names that were asked for.
+
+    ``NEON_EXCLUDED_BRONZE_TABLES`` is never copied, including when ``bronze_addresses``
+    is named (#4351). The local bronze table stays whole.
+    """
+    if named is None:
+        return [name for name in catalog if name not in NEON_EXCLUDED_BRONZE_TABLES], []
+    cleaned = [name.replace("bronze.", "") for name in named]
+    skipped = [name for name in cleaned if name in NEON_EXCLUDED_BRONZE_TABLES]
+    chosen = [name for name in cleaned if name not in NEON_EXCLUDED_BRONZE_TABLES]
+    return chosen, skipped
 
 
 # Bronze tables that must NEVER be bulk-synced to Neon.
@@ -69,14 +77,14 @@ if not NEON_DB_URL:
 #   - bronze_event_youtube_transcript (~8.3 GB): transcript cue data is now
 #     served from public.event_documents.segments, so the raw bronze copy is
 #     not needed on Neon.
-#   - bronze_addresses (~1.0 GB): backs the parcel/property search feature
-#     (api/routes/addresses.py), which is dropped on free-tier Neon.
+#   - bronze_addresses (~1.0 GB): parcel rows include private homeowners'
+#     names. The address routes are gone (#4351). The local table stays
+#     whole; it is never copied to the hosted database, even when named.
 #   - bronze_locations (~504 MB): backs the HiFLD infrastructure maps
 #     (api/routes/locations.py), which is dropped on free-tier Neon.
 #
-# This deny-list only filters the `--all` (and `--list`) bulk path. Naming a
-# table explicitly on the command line still syncs it, so the local/dev
-# workflow can override when intentionally targeting one of these.
+# This deny-list applies to `--all`, `--list`, and a table named on the
+# command line. An explicit name does not publish a homeowner (#4351).
 NEON_EXCLUDED_BRONZE_TABLES = frozenset({
     'bronze_event_youtube_transcript',
     'bronze_addresses',
@@ -295,6 +303,10 @@ def sync_table(
 
 def main():
     """Main entry point."""
+    if not NEON_DB_URL:
+        logger.error("NEON_DATABASE_URL not found in environment")
+        logger.error("Set it in .env to the hosted database URL")
+        return 1
     parser = argparse.ArgumentParser(
         description="Sync bronze tables from local to Neon",
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -369,7 +381,15 @@ Examples:
                 ', '.join(sorted(NEON_EXCLUDED_BRONZE_TABLES)),
             )
         elif args.tables:
-            tables_to_sync = args.tables
+            tables_to_sync, skipped = hosted_copy_names(args.tables, [])
+            if skipped:
+                logger.warning(
+                    "Not copied to the hosted database (private or out of scope): {}",
+                    ", ".join(skipped),
+                )
+            if not tables_to_sync:
+                logger.error("Every named table is excluded from the hosted database.")
+                return 1
             logger.info(f"🔄 Syncing {len(tables_to_sync)} selected tables")
         else:
             parser.print_help()

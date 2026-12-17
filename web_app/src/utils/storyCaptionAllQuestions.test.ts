@@ -34,16 +34,24 @@ function facts(lean: { against: number; for: number; split: number; silent: numb
 }
 const title = (slug: string, f: TopicCaptionFacts) => captionText(pickCaption(slug, f, nat), CAPTION_COPY[slug].topic)
 
-// Teal 64, red 7: under All questions for Flock, 64 meetings backed limits or removal (against the cameras).
 const colour = { against: 7, for: 64, split: 13, silent: 483 }
+const wanted = (t: string) => expect(t).toMatch(/loves|wants/)
+const opposed = (t: string) => {
+  expect(t).not.toMatch(/loves|wants/)
+  expect(t).toMatch(/hates|opposes/)
+}
 
 describe('All questions headline uses the topic\'s own sides (#2839)', () => {
-  it('Flock: a teal majority (limits and removal) is against the cameras, never "loves"', () => {
+  it('Flock: red is against the cameras (#3534), so a red majority is never "loves" (#4365)', () => {
     for (const slug of ['flock', 'license-plate-readers']) {
-      const t = title(slug, facts(colour, { proposition: ALL_QUESTIONS }))
-      expect(t).not.toMatch(/loves|wants/)
-      expect(t).toMatch(/hates|opposes/)
+      const f = facts({ against: 70, for: 7, split: 13, silent: 502 }, { proposition: ALL_QUESTIONS })
+      opposed(title(slug, f))
+      expect(pickCaption(slug, f, nat).basis).toContain('70 against the cameras')
+      wanted(title(slug, facts(colour, { proposition: ALL_QUESTIONS })))
     }
+  })
+  it('short-term rentals: teal is the rules side, so a teal majority wants limits', () => {
+    expect(title('short-term-rentals', facts({ against: 47, for: 98, split: 42, silent: 1531 }, { proposition: ALL_QUESTIONS }))).toBe('America mostly wants limits on short-term rentals.')
   })
   it('Flock on one question is unchanged: for there is for that question', () => {
     const t = title('flock', facts(colour, { proposition: 'license-plate-readers.p1-procure' }))
@@ -61,7 +69,7 @@ describe('All questions headline uses the topic\'s own sides (#2839)', () => {
       official_against_meetings: 104,
       wider: [{ level: 'national', state_code: null, state: null, lean_meetings: 10, public_against_meetings: 1, public_against_states: 1, public_for_meetings: 9, disagreement_meetings: 0 }],
     })
-    const s = topicSidesFromColour('flock', f)
+    const s = topicSidesFromColour('short-term-rentals', f)
     expect([s.public_for_meetings, s.public_against_meetings]).toEqual([7, 64])
     expect([s.official_for_meetings, s.official_against_meetings]).toEqual([104, 18])
     expect([s.wider![0].public_for_meetings, s.wider![0].public_against_meetings]).toEqual([1, 9])
@@ -69,10 +77,20 @@ describe('All questions headline uses the topic\'s own sides (#2839)', () => {
     expect(s.public_against_states).toBeNull()
     expect(s.wider![0].public_against_states).toBeNull()
     expect(topicSidesFromColour('data-centers', f)).toBe(f)
-    expect(topicSidesFromColour('flock', { ...f, proposition: 'license-plate-readers.p2-limits' }).public_for_meetings).toBe(64)
+    expect(topicSidesFromColour('flock', f)).toBe(f)
+    expect(topicSidesFromColour('short-term-rentals', { ...f, proposition: 'short-term-rentals.p3-moratorium-cap' }).public_for_meetings).toBe(64)
   })
-  it('every topic that merges by colour says which side teal is', () => {
+  it('every topic that merges by colour has a side, and it is the one its colours give', () => {
     const topics = new Set(Object.keys(PROPOSITION_DIRECTION).map((slug) => slug.split('.')[0]))
-    for (const t of topics) expect(ALL_QUESTIONS_TEAL_SIDE[t], t).toBeDefined()
+    for (const t of topics) expect(ALL_QUESTIONS_TEAL_SIDE[t!], t).toBeDefined()
+    expect(ALL_QUESTIONS_TEAL_SIDE).toEqual({
+      'data-centers': 'for',
+      'homelessness-and-shelters': 'for',
+      'homeless-encampments': 'against',
+      'license-plate-readers': 'for',
+      flock: 'for',
+      'short-term-rentals': 'against',
+      'traffic-safety': 'for',
+    })
   })
 })
