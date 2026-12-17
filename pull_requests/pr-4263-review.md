@@ -5,7 +5,7 @@ title: "feat(web_app): one main action per record page, always in reach on a pho
 author: jcbowyer
 reviewed_at: 2026-12-17
 reviewer: github-actions
-head_sha: eae1d0ec47bad108bf1acb524724d6d4711b44c3
+head_sha: 0e1ec45fae6e32a26222ebaef1ee20a368c0fcb5
 verdict: approve
 ---
 
@@ -18,6 +18,7 @@ Automated review (#648) for PR #4263 on `feat/4252-one-main-action`. Heuristic r
 
 ## Scope of Change
 
+- `pull_requests/pr-4263-review.md`
 - `web_app/src/components/PinnedMeetingsButton.tsx`
 - `web_app/src/components/actions/MeetingActions.css`
 - `web_app/src/components/actions/MeetingActions.tsx`
@@ -40,7 +41,7 @@ Automated review (#648) for PR #4263 on `feat/4252-one-main-action`. Heuristic r
 
 ## CI Status
 
-See the PR checks on `eae1d0ec47ba`.
+See the PR checks on `0e1ec45fae6e`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
