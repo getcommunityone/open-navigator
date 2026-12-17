@@ -181,6 +181,20 @@ def test_reject_and_change_of_mind(call, db_session) -> None:
     assert call("POST", review, user_id=ADMIN, json={"decision": "approve"}).json()["status"] == "approved"
 
 
+def test_an_approved_hide_stays_once_the_account_is_gone(call, db_session) -> None:
+    """#4294: the person deleted their account and can't ask again. A request still waiting can be decided."""
+    approved, waiting = _ask(call, HIDE), _ask(call, {"requested_action": "remove"})
+    review = "/api/people/comments/claims/{}/review"
+    call("POST", review.format(approved), user_id=ADMIN, json={"decision": "approve"})
+    for cid in (approved, waiting):
+        db_session.get(SpeakerClaim, cid).user_id = None
+    db_session.commit()
+
+    assert call("POST", review.format(approved), user_id=ADMIN, json={"decision": "reject"}).status_code == 409
+    assert db_session.get(SpeakerClaim, approved).status == "approved"
+    assert call("POST", review.format(waiting), user_id=ADMIN, json={"decision": "reject"}).json()["status"] == "rejected"
+
+
 def test_unknown_request_and_bad_decision(call) -> None:
     assert call(
         "POST", "/api/people/comments/claims/999/review", user_id=ADMIN, json={"decision": "approve"}

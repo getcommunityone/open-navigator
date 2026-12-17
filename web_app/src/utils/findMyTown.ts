@@ -1,4 +1,4 @@
-// The home page's one box for an address, a city or a ZIP (#4138). Pure steps, so the rules are tested without a browser.
+// The home page's one box for a ZIP, a city or a county (#4138), never a street address (#4306). Pure steps, so the rules are tested without a browser.
 import type { LocationData } from '../contexts/LocationContext'
 import { stateNameToCode, STATE_CODE_TO_NAME } from './stateMapping'
 import { resolveQueryToChoices, resolveZipToChoices } from './resolvePlace'

@@ -52,6 +52,9 @@ class _FakeQuery:
     def delete(self, **kwargs: Any) -> int:  # the related-rows clean-up (locations, newsletter sign-ups)
         return 0
 
+    def update(self, *args: Any, **kwargs: Any) -> int:  # contact messages lose the address (#4294)
+        return 0
+
 
 class _FakeSession:
     def __init__(self, user: Any = None, fail_commit: bool = False) -> None:

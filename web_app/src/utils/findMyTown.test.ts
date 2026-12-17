@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { looksLikeStreetAddress, resolveQueryToChoices } from './resolvePlace'
 import { answeredTown, distinctTowns, inTypedState, knownZipTowns, namedCity, placeOnly, townLabelOf, typedState, typedZip } from './findMyTown'
 import { homeTown } from '../components/home/HomeHero'
 import { townDoor, whichPlace } from '../components/home/FindMyTown'
@@ -112,5 +114,21 @@ describe('where a place opens', () => {
     expect(homeTown(new URLSearchParams('state=GA&city=Tuscaloosa'), withId)?.id).toBeUndefined()
     expect(homeTown(new URLSearchParams(), null)).toBeNull()
     expect(homeTown(new URLSearchParams(), { state: 'AL' })).toBeNull()
+  })
+})
+
+describe('finding a town never asks for a street address (#4306)', () => {
+  it('knows a street address from a town or a ZIP', () => {
+    for (const t of ['123 Main St', '12345 Oak Ave, Tuscaloosa, AL', '12B Elm Street', ' 7 Rue']) expect(looksLikeStreetAddress(t), t).toBe(true)
+    for (const t of ['35401', '35401-1234', 'Tuscaloosa, AL 35401', 'Tuscaloosa County', 'Ward 3', '']) expect(looksLikeStreetAddress(t), t).toBe(false)
+  })
+  it('never sends one to the geocoder', async () => {
+    expect(await resolveQueryToChoices('123 Main St, Tuscaloosa')).toEqual([])
+  })
+  it('is not offered in any of the boxes', () => {
+    for (const f of ['home/FindMyTown', 'AddressLookup', 'LocationPickerDialog', 'MoneyGameModal']) {
+      const src = readFileSync(new URL(`../components/${f}.tsx`, import.meta.url), 'utf8')
+      expect(src, f).not.toMatch(/full address|enter (your|a new|an) address|street address instead|123 Main/i)
+    }
   })
 })

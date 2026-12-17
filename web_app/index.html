@@ -64,7 +64,11 @@
         var s = document.createElement('script');
         s.async = true;
         s.src = 'https://www.googletagmanager.com/gtag/js?id=' + id;
-        document.head.appendChild(s);
+        // #4306: a sign-in returns with its session token in the address, and GA sends the address it finds. Hold GA back
+        // until the app has taken the token out (startHeldAnalytics in src/lib/analytics.ts); queued events go out then.
+        var load = function () { document.head.appendChild(s); };
+        if (/[?&]token=/.test(location.search) && /[?&]auth=/.test(location.search)) window.__gaStart = load;
+        else load();
         window.gtag('js', new Date());
         // #3576: an unsubscribe link carries a token in its query. No automatic page_view there, so the token never
         // reaches GA; the page moves the token out of the address bar before anything else is sent.
