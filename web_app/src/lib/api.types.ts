@@ -4621,6 +4621,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/newsletter/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm
+         * @description Press-the-link step: make or find the account and turn that one place's weekly email on.
+         */
+        post: operations["confirm_api_newsletter_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/newsletter/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Status
+         * @description Whether this server can send real email, so the page knows to show the address box.
+         */
+        get: operations["status_api_newsletter_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/newsletter/subscribe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Subscribe
+         * @description Start a sign-up: store a pending row and mail one confirmation link. Same answer in every case.
+         */
+        post: operations["subscribe_api_newsletter_subscribe_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/nonprofits": {
         parameters: {
             query?: never;
@@ -14772,6 +14832,47 @@ export interface components {
              * @description Stories served in scope after the name gate (before the limit).
              */
             total: number;
+        };
+        /** NewsletterAccepted */
+        NewsletterAccepted: {
+            /**
+             * Status
+             * @default check_email
+             */
+            status: string;
+        };
+        /** NewsletterConfirmIn */
+        NewsletterConfirmIn: {
+            /** Token */
+            token: string;
+        };
+        /** NewsletterConfirmed */
+        NewsletterConfirmed: {
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /** Name */
+            name: string;
+            /** Status */
+            status: string;
+        };
+        /** NewsletterStatus */
+        NewsletterStatus: {
+            /** Available */
+            available: boolean;
+        };
+        /** NewsletterSubscribeIn */
+        NewsletterSubscribeIn: {
+            /** Consent Version */
+            consent_version: string;
+            /** Email */
+            email: string;
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /**
+             * Website
+             * @default
+             */
+            website: string;
         };
         /** NextStep */
         NextStep: {
@@ -30177,6 +30278,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NewsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_api_newsletter_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewsletterConfirmIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsletterConfirmed"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    status_api_newsletter_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsletterStatus"];
+                };
+            };
+        };
+    };
+    subscribe_api_newsletter_subscribe_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewsletterSubscribeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsletterAccepted"];
                 };
             };
             /** @description Validation Error */

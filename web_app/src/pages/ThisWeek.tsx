@@ -1,10 +1,10 @@
+import NewsletterSignup from '../components/NewsletterSignup'
 import { Fragment } from 'react'
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { fetchEdition, fetchEditionList } from '../api/editions'
 import type { EditionDetail, EditionLine, EditionSectionKey, EditionSummary } from '../api/editions'
 import { highlightSnippet } from '../lib/highlight'
-import { SUBSCRIPTIONS_PATH } from '../utils/headerPlace'
 import { NEWSLETTER_NAME, newsletterTitle } from '../utils/newsletter'
 import { OPEN_FIND_TOWN_EVENT } from '../utils/nextSteps'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
@@ -256,6 +256,16 @@ function Message({ children, testId }: { children: React.ReactNode; testId?: str
   )
 }
 
+/** Get this town's weekly email, on the edition itself and on its archive (#4251). */
+function GetByEmail({ jurisdictionId, place }: { jurisdictionId: string; place: string }) {
+  return (
+    <section className="mb-6 rounded-lg border border-gray-200 bg-white p-5" aria-labelledby="get-by-email" data-testid="get-by-email">
+      <h2 id="get-by-email" className="mb-3 text-lg font-bold text-gray-900">Get {NEWSLETTER_NAME} · {place} every Monday</h2>
+      <NewsletterSignup jurisdictionId={jurisdictionId} placeName={place} showEditionLink={false} />
+    </section>
+  )
+}
+
 export function EditionView({ edition, archive }: { edition: EditionDetail; archive: EditionSummary[] }) {
   const id = edition.jurisdiction_id
   const rollup = edition.edition_kind === 'county_rollup'
@@ -331,6 +341,8 @@ export function EditionView({ edition, archive }: { edition: EditionDetail; arch
         </>
       )}
 
+      {/* #4251: the reader has just read one, so this is where to ask. */}
+      <GetByEmail jurisdictionId={id} place={shortPlace} />
       <Archive jurisdictionId={id} editions={archive} current={edition.week_start} />
     </Shell>
   )
@@ -376,11 +388,9 @@ function PastNewsletters({ jurisdictionId }: { jurisdictionId: string }) {
           <Link to={`/this-week/${encodeURIComponent(jurisdictionId)}`} className="text-[#1d6b5f] hover:underline">
             Read the latest
           </Link>
-          <Link to={SUBSCRIPTIONS_PATH} className="text-[#1d6b5f] hover:underline">
-            Get it by email
-          </Link>
         </nav>
       </header>
+      <GetByEmail jurisdictionId={jurisdictionId} place={(place ?? 'this place').split(',')[0] ?? 'this place'} />
       <Archive jurisdictionId={jurisdictionId} editions={list.data.editions} title="All newsletters" />
     </Shell>
   )

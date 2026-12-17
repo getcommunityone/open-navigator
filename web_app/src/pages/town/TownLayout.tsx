@@ -5,6 +5,7 @@ import { BellIcon, EnvelopeIcon } from '@heroicons/react/24/outline'
 import { fetchEditionList } from '../../api/editions'
 import { fetchPlace, type PlaceIdentity } from '../../api/places'
 import { fetchPlacePhoto, type PlacePhoto } from '../../api/placePhoto'
+import { GET_WEEKLY_HASH } from '../../components/place/townWeekly'
 import FollowTargetButton from '../../components/FollowTargetButton'
 import PlacePhotoHeader from '../../components/PlacePhotoHeader'
 import SaveFavoritePlaceButton from '../../components/SaveFavoritePlaceButton'
@@ -104,17 +105,20 @@ export function TownMasthead({ place, photo, front, weekly = true, today = new D
       </nav>
 
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-gray-300 py-3" data-testid="town-actions">
-        {weekly && (
-          <Link to={`/this-week/${encodeURIComponent(id)}`} className="inline-flex items-center gap-1.5 text-sm font-semibold text-gray-900 hover:underline">
-            <EnvelopeIcon className="h-4 w-4" aria-hidden="true" /> Our Town Weekly
-          </Link>
-        )}
+        {/* #4251: the town pages' one main action. It opens the address box at the end of the front page; the edition itself
+            is the Our Town Weekly tab. */}
+        <Link
+          to={`/jurisdiction/${encodeURIComponent(id)}${GET_WEEKLY_HASH}`}
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[#354F52] px-4 py-2 text-sm font-semibold text-white hover:bg-[#2b4043]"
+        >
+          <EnvelopeIcon className="h-4 w-4" aria-hidden="true" /> Get Our Town Weekly
+        </Link>
         <Link to={SUBSCRIPTIONS_PATH} className="inline-flex items-center gap-1.5 text-sm font-semibold text-gray-900 hover:underline">
           <BellIcon className="h-4 w-4" aria-hidden="true" /> Get alerts
         </Link>
         <div className="flex flex-wrap items-start gap-3 sm:ml-auto">
           <SaveFavoritePlaceButton target={{ jurisdiction_id: id }} name={place.name} compact />
-          <FollowTargetButton targetType="place" targetId={id} name={place.name} compact emailSwitch={false} />
+          <FollowTargetButton targetType="place" targetId={id} name={place.name} compact emailSwitch={false} quiet />
         </div>
       </div>
     </div>

@@ -137,6 +137,8 @@ RUNTIME_OWNED = frozenset(
         # readers' phone numbers for text alerts and each day's text (#3783: written by the app and the text job)
         "user_phone",
         "text_send",
+        # pending email-only sign-ups for Our Town Weekly, with the reader's address (#4251: written by the app)
+        "newsletter_signup",
         # obituary partners (hashed API keys) and notices, private submitted text included (#3239: written by the app)
         "obituary_partner",
         "obituary",

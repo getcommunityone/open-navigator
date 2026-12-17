@@ -48,6 +48,8 @@ export interface FollowTargetButtonProps {
   /** A place or a topic: show the email line before following and the switch after (#3577, #3578). Lists that show
    * their own switch turn it off. */
   emailSwitch?: boolean
+  /** Outlined instead of filled before following: another action on the page leads (#4252). */
+  quiet?: boolean
 }
 
 /** What a place's follow button says before the click (#3577): following it brings the weekly email. */
@@ -119,6 +121,7 @@ export default function FollowTargetButton({
   compact = false,
   following: knownFollowing,
   emailSwitch = true,
+  quiet = false,
 }: FollowTargetButtonProps) {
   // #4086: only the sign-in methods set up on this site.
   const offeredProviders = useOfferedProviders(SIGN_IN_PROVIDERS, (p) => p.id)
@@ -155,7 +158,9 @@ export default function FollowTargetButton({
     ? hover
       ? 'bg-red-50 border-red-300 text-red-700'
       : 'bg-white border-gray-300 text-gray-700'
-    : 'bg-[#354F52] border-[#354F52] text-white hover:bg-[#2b4043]'
+    : quiet
+      ? 'bg-white border-[#354F52] text-[#354F52] hover:bg-gray-50'
+      : 'bg-[#354F52] border-[#354F52] text-white hover:bg-[#2b4043]'
 
   return (
     <div className="inline-flex flex-col items-start gap-2">

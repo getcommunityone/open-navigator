@@ -888,3 +888,35 @@ class CityQuestionReply(Base):
     reviewed_by = Column(Text, nullable=True)
     review_reason = Column(Text, nullable=True)
     reviewed_at = Column(DateTime(timezone=True), nullable=True)
+
+
+class NewsletterSignup(Base):
+    """A pending email-only sign-up for one place's Our Town Weekly (#4251, migration 130).
+
+    Grain: one row per (email, place) that has been asked to confirm and hasn't. Confirming (POST /api/newsletter/confirm)
+    makes or finds the account, turns that place's weekly email on in ``social_follows`` and deletes this row; unconfirmed
+    rows are deleted after 7 days. ``email`` is lower-case. Only the SHA-256 of the confirm token is stored. There is no
+    foreign key on ``jurisdiction_id``: like ``social_follows.target_uid`` and ``city_question_*`` it is a text key into
+    the dbt-built ``jurisdictions`` mart, which has no enforced key. Never log ``email`` or the token.
+    """
+
+    __tablename__ = "newsletter_signup"
+    __table_args__ = (
+        UniqueConstraint("email", "jurisdiction_id", name="uq_newsletter_signup_email_place"),
+        UniqueConstraint("token_hash", name="uq_newsletter_signup_token_hash"),
+        CheckConstraint("send_count >= 0", name="ck_newsletter_signup_send_count"),
+        Index("ix_newsletter_signup_confirm_sent_at", "confirm_sent_at"),
+    )
+
+    newsletter_signup_id = Column(BigInteger().with_variant(Integer, "sqlite"), primary_key=True, autoincrement=True)
+    email = Column(Text, nullable=False)
+    jurisdiction_id = Column(Text, nullable=False)
+    token_hash = Column(Text, nullable=False)
+    consent_version = Column(Text, nullable=False)
+    consented_at = Column(DateTime(timezone=True), nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=_utcnow, server_default=func.now())
+    confirm_sent_at = Column(DateTime(timezone=True), nullable=False)
+    send_count = Column(SmallInteger, nullable=False, default=1, server_default=text("1"))
+
+    def __repr__(self):
+        return f"<NewsletterSignup {self.newsletter_signup_id} sent:{self.send_count}>"

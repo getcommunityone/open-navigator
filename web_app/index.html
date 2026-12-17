@@ -73,7 +73,7 @@
           allow_ad_personalization_signals: false,
           debug_mode: debug || undefined
         };
-        if (/^\/unsubscribe\/?$/.test(location.pathname)) config.send_page_view = false;
+        if (/^\/(unsubscribe|newsletter\/confirm)\/?$/.test(location.pathname)) config.send_page_view = false;
         window.gtag('config', id, config);
       })();
     </script>
