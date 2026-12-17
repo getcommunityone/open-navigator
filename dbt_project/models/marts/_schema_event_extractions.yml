@@ -54,34 +54,49 @@ models:
         config:
           severity: warn
   - name: c1_event_id
+    description: "Canonical OCD event id (civic_event.id, a string) of the analyzed meeting. Null when the analysis has no matching civic_event row."
     data_type: varchar(50)
   - name: state_code
+    description: "Two-letter state code of the meeting's place, from civic_event.state. Null when the analysis has no matching civic_event row."
     data_type: varchar(2)
   - name: state
+    description: "Full state name derived from state_code (state_code_to_name macro)."
     data_type: text
   - name: jurisdiction_name
+    description: "Name of the jurisdiction that held the meeting, from civic_event.jurisdiction_name."
     data_type: varchar(200)
   - name: jurisdiction_type
+    description: "Type of the jurisdiction that held the meeting, from civic_event.jurisdiction_type."
     data_type: varchar(50)
   - name: city
+    description: "City of the meeting, from civic_event.city."
     data_type: varchar(100)
   - name: meeting_id
+    description: "Meeting identifier the AI wrote in the analysis (meeting.meeting_id), a free-form string that may end in the meeting date as YYYY-MM-DD."
     data_type: text
   - name: body_name
+    description: "Name of the meeting body as the AI read it from the recording (meeting.body_name), for example a city council or planning commission."
     data_type: text
   - name: meeting_date
+    description: "Meeting date as text YYYY-MM-DD. The AI's meeting.meeting_date when it is a valid date in 1990-2035, else a date at the end of meeting_id, else null (coerce_plausible_meeting_date macro)."
     data_type: text
   - name: event_date
+    description: "Top-level event_date of the analysis JSON, kept as the AI wrote it (text, not checked)."
     data_type: text
   - name: jurisdiction
+    description: "Government the AI named for the recording (meeting.jurisdiction), free text. Set to null when it is a leftover demo label naming a place other than the meeting's warehouse place (#593)."
     data_type: text
   - name: meeting_summary
+    description: "One or two sentence summary of the whole meeting's outcome, written by the AI (meeting.meeting_summary)."
     data_type: text
   - name: agenda_summary
+    description: "Short list of the meeting's major agenda topics (about 25 words), written by the AI (meeting.agenda_summary). May be null."
     data_type: text
   - name: session_info
+    description: "JSON object from the AI about multi-session meetings: is_multi_session (boolean), session_number and total_sessions (integers or null)."
     data_type: jsonb
   - name: source_ai_model
+    description: "Name of the AI model that wrote the analysis this row was extracted from (bronze_events_analysis_ai.ai_model)."
     data_type: varchar(100)
   - name: extracted_at
     data_type: timestamp
@@ -89,6 +104,7 @@ models:
     data_tests:
     - not_null
   - name: video_id
+    description: "YouTube video id of the recording that was analyzed. One row per video_id (#2691)."
     data_type: varchar(64)
 - name: event_person
   description: AI-extracted people mentioned in analyzed events. One row per (analysis, person); partitioned
@@ -130,6 +146,32 @@ models:
     description: "Partition key \u2014 when the AI extraction was produced."
     data_tests:
     - not_null
+  - name: legacy_event_id
+    description: "Integer id of the canonical event the AI analysis was run on (bronze_events_analysis_ai.event_id, which equals civic_event.legacy_id)."
+  - name: state_code
+    description: "Two-letter state code of the meeting's place, from civic_event.state. Null when the analysis has no matching civic_event row."
+  - name: state
+    description: "Full state name derived from state_code (state_code_to_name macro)."
+  - name: jurisdiction_name
+    description: "Name of the jurisdiction that held the meeting, from civic_event.jurisdiction_name."
+  - name: jurisdiction_type
+    description: "Type of the jurisdiction that held the meeting, from civic_event.jurisdiction_type."
+  - name: city
+    description: "City of the meeting, from civic_event.city."
+  - name: source_ai_model
+    description: "Name of the AI model that wrote the analysis this row was extracted from (bronze_events_analysis_ai.ai_model)."
+  - name: person_id
+    description: "Slug the AI gave the person within the analysis (people[].person_id). Not a canonical person id."
+  - name: full_name
+    description: "Person's full name as the AI read it from the recording. Not shortened in this table."
+  - name: display_name
+    description: "Name to show: full_name, else the appeared_as label when no name was given."
+  - name: role
+    description: "The person's role as the AI read it from the meeting. Free text."
+  - name: is_lobbyist
+    description: "True when the AI flagged the person as a lobbyist; false when it did not or the field was absent."
+  - name: appeared_as
+    description: "How the person took part, as the AI labelled it (older prompt values: Decision Maker, Staff, Department Head, Legal Counsel, Public Commenter, Advocate, Lobbyist, Expert Witness, Referenced Only). Free text."
 - name: event_decision
   data_tests:
   - dbt_utils.recency:
@@ -176,6 +218,7 @@ models:
         config:
           severity: warn
   - name: legacy_event_id
+    description: "Integer id of the canonical event the AI analysis was run on (bronze_events_analysis_ai.event_id, which equals civic_event.legacy_id)."
     data_type: integer
   - name: c1_event_id
     data_type: varchar(50)
@@ -188,52 +231,76 @@ models:
         config:
           severity: warn
   - name: state_code
+    description: "Two-letter state code of the meeting's place, from civic_event.state. Null when the analysis has no matching civic_event row."
     data_type: varchar(2)
   - name: state
+    description: "Full state name derived from state_code (state_code_to_name macro)."
     data_type: text
   - name: jurisdiction_name
+    description: "Name of the jurisdiction that held the meeting, from civic_event.jurisdiction_name."
     data_type: varchar(200)
   - name: jurisdiction_type
+    description: "Type of the jurisdiction that held the meeting, from civic_event.jurisdiction_type."
     data_type: varchar(50)
   - name: city
+    description: "City of the meeting, from civic_event.city."
     data_type: varchar(100)
   - name: decision_id
+    description: "Id of the contested decision within its analysis (sequential D001, D002, ...). Unique only together with the analysis."
     data_type: text
   - name: subject_id
+    description: "Slug of the subject the decision is about (subjects[].subject_id in the same analysis)."
     data_type: text
   - name: primary_place_id
+    description: "place_id of the main site for this decision (see event_place.place_id in the same analysis). Null when no single site."
     data_type: text
   - name: place_refs
+    description: "JSON array of place_id slugs for every site tied to this decision."
     data_type: jsonb
   - name: legislation_refs
+    description: "JSON array of leg_id slugs (see event_bill.leg_id) this decision refers to."
     data_type: jsonb
   - name: financial_item_refs
+    description: "JSON array of financial_item_id values (see event_financial_item.financial_item_id) this decision refers to."
     data_type: jsonb
   - name: headline
+    description: "Short headline for the decision written by the AI."
     data_type: text
   - name: decision_statement
+    description: "Plain statement of what was decided, written by the AI."
     data_type: text
   - name: primary_theme
+    description: "One theme label from the fixed list in prompts/policy_analysis_part_1.md (for example 'Zoning and Land Use' or 'Fiscal and Budget Management'), or null when the transcript gives no signal."
     data_type: text
   - name: outcome
+    description: "Outcome of the decision as the AI read it (for example Approved or Adopted). Free text."
     data_type: text
   - name: vote_tally
+    description: "JSON object with the recorded vote: yes and no counts (numbers or null)."
     data_type: jsonb
   - name: human_element
+    description: "JSON block from the AI on the people side of the debate: personal_stories, humor_and_light_moments and emotional_tone of supporters and opponents."
     data_type: jsonb
   - name: competing_views
+    description: "JSON block from the AI with the dominant_view and counter_views, each with view_label, problem_diagnosis, causal_story, proposed_remedy, held_by (person ids) and held_by_organizations (org ids)."
     data_type: jsonb
   - name: smart_brevity
+    description: "JSON block of short plain-language summaries for residents: one_big_thing, why_it_matters, big_picture, by_the_numbers, whats_next, for_it_summary, against_it_summary."
     data_type: jsonb
   - name: diagram_timeline
+    description: "Mermaid timeline diagram (text) of the issue's history and next steps, written by the AI."
     data_type: text
   - name: diagram_timeline_lines
+    description: "Optional JSON array of plain-text helper lines for the timeline diagram."
     data_type: jsonb
   - name: diagram_mindmap
+    description: "Mermaid mindmap diagram (text) of the decision's proposal, arguments, stakeholders and outcome, written by the AI."
     data_type: text
   - name: diagram_mindmap_lines
+    description: "Optional JSON array of plain-text helper lines for the mindmap diagram."
     data_type: jsonb
   - name: source_ai_model
+    description: "Name of the AI model that wrote the analysis this row was extracted from (bronze_events_analysis_ai.ai_model)."
     data_type: varchar(100)
   - name: extracted_at
     data_type: timestamp
@@ -294,6 +361,48 @@ models:
     description: "Partition key \u2014 when the AI extraction was produced."
     data_tests:
     - not_null
+  - name: legacy_event_id
+    description: "Integer id of the canonical event the AI analysis was run on (bronze_events_analysis_ai.event_id, which equals civic_event.legacy_id)."
+  - name: state_code
+    description: "Two-letter state code of the meeting's place, from civic_event.state. Null when the analysis has no matching civic_event row."
+  - name: state
+    description: "Full state name derived from state_code (state_code_to_name macro)."
+  - name: jurisdiction_name
+    description: "Name of the jurisdiction that held the meeting, from civic_event.jurisdiction_name."
+  - name: jurisdiction_type
+    description: "Type of the jurisdiction that held the meeting, from civic_event.jurisdiction_type."
+  - name: city
+    description: "City of the meeting, from civic_event.city."
+  - name: source_ai_model
+    description: "Name of the AI model that wrote the analysis this row was extracted from (bronze_events_analysis_ai.ai_model)."
+  - name: place_id
+    description: "Slug the AI gave the place within the analysis (places[].place_id, pattern place_{location}_{jurisdiction})."
+  - name: raw_text
+    description: "The words the transcript used for the place, as the AI quoted them."
+  - name: normalized_address
+    description: "One-line, geocoder-friendly address the AI built for the place."
+  - name: place_type
+    description: "Kind of place as the AI labelled it; the prompt asks for street_address, intersection, subdivision, facility, bridge, campus, neighborhood, corridor, jurisdiction_wide or other, but other values occur."
+  - name: street_address
+    description: "Street address part of the place when the AI could parse one. Null otherwise."
+  - name: place_city
+    description: "City of the place itself as the AI parsed it (places[].city), which can differ from the meeting's city."
+  - name: place_state_code
+    description: "State of the place itself as the AI parsed it (places[].state); asked for as a 2-letter code but not checked."
+  - name: geocode_query
+    description: "Text to send to a geocoder for this place; usually the same as normalized_address."
+  - name: latitude
+    description: "Latitude the AI wrote for the place (decimal degrees). The prompt asks the model to leave it null, so it is normally empty; see event_place_geocoded for cached geocodes."
+  - name: longitude
+    description: "Longitude the AI wrote for the place (decimal degrees). The prompt asks the model to leave it null, so it is normally empty; see event_place_geocoded for cached geocodes."
+  - name: geocode_status
+    description: "Geocode status as the AI wrote it (pending, ok, not_found or skipped; default pending). Not updated by the geocoder."
+  - name: linked_decision_ids
+    description: "JSON array of decision ids (D001, ...) in the same analysis that refer to this place."
+  - name: linked_item_ids
+    description: "JSON array of uncontested item ids (U001, ...) in the same analysis that refer to this place."
+  - name: mention_count
+    description: "Approximate number of times the place was discussed, as the AI counted it."
 - name: event_financial_item
   description: AI-extracted dollar amounts/items. One row per (analysis, financial_item); partitioned
     by extracted_at.
@@ -337,6 +446,7 @@ models:
         config:
           severity: warn
   - name: legacy_event_id
+    description: "Integer id of the canonical event the AI analysis was run on (bronze_events_analysis_ai.event_id, which equals civic_event.legacy_id)."
     data_type: integer
   - name: c1_event_id
     data_type: varchar(50)
@@ -349,14 +459,19 @@ models:
         config:
           severity: warn
   - name: state_code
+    description: "Two-letter state code of the meeting's place, from civic_event.state. Null when the analysis has no matching civic_event row."
     data_type: varchar(2)
   - name: state
+    description: "Full state name derived from state_code (state_code_to_name macro)."
     data_type: text
   - name: jurisdiction_name
+    description: "Name of the jurisdiction that held the meeting, from civic_event.jurisdiction_name."
     data_type: varchar(200)
   - name: jurisdiction_type
+    description: "Type of the jurisdiction that held the meeting, from civic_event.jurisdiction_type."
     data_type: varchar(50)
   - name: city
+    description: "City of the meeting, from civic_event.city."
     data_type: varchar(100)
   - name: financial_item_id
     data_type: text
@@ -364,16 +479,22 @@ models:
       \ ONLY WITHIN analysis_id \u2014 never join on it alone (it collides across analyses); always pair\
       \ with analysis_id."
   - name: event_description
+    description: "Short headline from the AI describing what the money is for."
     data_type: text
   - name: amount
+    description: "Dollar amount the AI read from the meeting, in plain units of currency (cents kept). Null when no single figure was stated or the text could not be parsed as a number (parse_money_amount macro)."
     data_type: numeric
   - name: amount_type
+    description: "Kind of amount as the AI labelled it. Free text."
     data_type: text
   - name: currency
+    description: "Currency code of amount; 'USD' unless the AI stated another."
     data_type: text
   - name: funding_source
+    description: "Where the money comes from, as said in the meeting. Null when not stated."
     data_type: text
   - name: source_ai_model
+    description: "Name of the AI model that wrote the analysis this row was extracted from (bronze_events_analysis_ai.ai_model)."
     data_type: varchar(100)
   - name: extracted_at
     data_type: timestamp
@@ -383,8 +504,10 @@ models:
     constraints:
     - type: not_null
   - name: item_date
+    description: "Date the money is tied to (award, payment, effective date and so on), only when the AI wrote a strict YYYY-MM-DD date; otherwise null."
     data_type: date
   - name: item_date_type
+    description: "What item_date stands for, as the AI labelled it (for example award, contract, payment, due, effective, budget_year). Null when item_date is null."
     data_type: text
   constraints:
   - type: primary_key
@@ -427,6 +550,7 @@ models:
         config:
           severity: warn
   - name: legacy_event_id
+    description: "Integer id of the canonical event the AI analysis was run on (bronze_events_analysis_ai.event_id, which equals civic_event.legacy_id)."
     data_type: integer
   - name: c1_event_id
     data_type: varchar(50)
@@ -439,22 +563,31 @@ models:
         config:
           severity: warn
   - name: state_code
+    description: "Two-letter state code of the meeting's place, from civic_event.state. Null when the analysis has no matching civic_event row."
     data_type: varchar(2)
   - name: state
+    description: "Full state name derived from state_code (state_code_to_name macro)."
     data_type: text
   - name: jurisdiction_name
+    description: "Name of the jurisdiction that held the meeting, from civic_event.jurisdiction_name."
     data_type: varchar(200)
   - name: jurisdiction_type
+    description: "Type of the jurisdiction that held the meeting, from civic_event.jurisdiction_type."
     data_type: varchar(50)
   - name: city
+    description: "City of the meeting, from civic_event.city."
     data_type: varchar(100)
   - name: decision_id
+    description: "Id of the contested decision this topic row belongs to (D001, D002, ...); matches event_decision.decision_id in the same analysis."
     data_type: text
   - name: primary_theme
+    description: "One theme label from the fixed list in prompts/policy_analysis_part_1.md (for example 'Zoning and Land Use'), or null when the transcript gives no signal."
     data_type: text
   - name: headline
+    description: "The decision's headline, written by the AI (same text as event_decision.headline)."
     data_type: text
   - name: source_ai_model
+    description: "Name of the AI model that wrote the analysis this row was extracted from (bronze_events_analysis_ai.ai_model)."
     data_type: varchar(100)
   - name: extracted_at
     data_type: timestamp
@@ -487,7 +620,7 @@ models:
     data_tests:
     - not_null
   - name: first_seen_analysis_id
-    description: "FK -> event_meeting.event_meeting_id \u2014 the earliest meeting the org was seen in."
+    description: "FK -> event_meeting.event_meeting_id \u2014 the lowest (MIN) bronze analysis id the organization appears under; ids are not ordered by meeting date, so this is not necessarily the earliest meeting."
     data_tests:
     - relationships:
         arguments:
@@ -496,8 +629,7 @@ models:
         config:
           severity: warn
   - name: last_seen_analysis_id
-    description: "FK -> event_meeting.event_meeting_id \u2014 the most recent meeting the org was seen\
-      \ in."
+    description: "FK -> event_meeting.event_meeting_id \u2014 the highest (MAX) bronze analysis id the organization appears under; ids are not ordered by meeting date, so this is not necessarily the latest meeting."
     data_tests:
     - relationships:
         arguments:
@@ -518,6 +650,44 @@ models:
     description: "Partition key \u2014 when the AI extraction was produced."
     data_tests:
     - not_null
+  - name: org_id
+    description: "Slug the AI gave the organization in its most recent analysis (organizations[].org_id)."
+  - name: org_name
+    description: "Organization name as written in its most recent analysis."
+  - name: org_name_normalized
+    description: "Lower-case name with punctuation removed and a trailing commission, council, board, department, authority or agency dropped; with state_code it forms the grain."
+  - name: state_code
+    description: "Two-letter state code taken from the end of org_id (pattern _xx); null when org_id does not end that way. This is the organization's own state, not a meeting's."
+  - name: state
+    description: "Full state name derived from state_code (state_code_to_name macro)."
+  - name: org_type
+    description: "Kind of organization as the AI labelled it (for example Government Body, Nonprofit 501c3, Private Company, Advocacy Group). Free text; value from the most recent analysis."
+  - name: org_subtype
+    description: "Finer kind of organization as the AI labelled it, when given."
+  - name: is_lobbyist_entity
+    description: "True when the AI flagged the organization as a lobbying entity; false when it did not or the field was absent."
+  - name: lobbying_clients
+    description: "JSON array of clients the AI listed for a lobbying entity."
+  - name: party_affiliation
+    description: "Political party the AI recorded for the organization, when it has one."
+  - name: ein
+    description: "IRS employer identification number the AI recorded. Not checked against IRS data."
+  - name: wikidata_qid
+    description: "Wikidata item id (Q-number) the AI recorded. Not checked."
+  - name: ntee_major_group
+    description: "NTEE major group code the AI assigned (a cause-area letter, for example E for health care)."
+  - name: ntee_category_label
+    description: "Label of the NTEE category the AI assigned."
+  - name: ntee_code
+    description: "NTEE code the AI assigned to the organization. Null when not determinable."
+  - name: role_in_meeting
+    description: "Short headline from the AI on the organization's part in the meeting."
+  - name: financial_interest
+    description: "What the organization stood to gain or lose, as the AI described it."
+  - name: first_c1_event_id
+    description: "Canonical OCD event id (civic_event.id) for first_seen_analysis_id. Null when unmatched or the meeting video was gated as junk (#1771)."
+  - name: source_ai_model
+    description: "AI model of the organization's most recent analysis."
 - name: event_bill
   description: AI-referenced legislation/bills (year is a calendar-year string). One row per (analysis,
     leg ref); partitioned by extracted_at.
@@ -554,6 +724,7 @@ models:
         config:
           severity: warn
   - name: legacy_event_id
+    description: "Integer id of the canonical event the AI analysis was run on (bronze_events_analysis_ai.event_id, which equals civic_event.legacy_id)."
     data_type: integer
   - name: c1_event_id
     data_type: varchar(50)
@@ -566,28 +737,40 @@ models:
         config:
           severity: warn
   - name: state_code
+    description: "Two-letter state code of the meeting's place, from civic_event.state. Null when the analysis has no matching civic_event row."
     data_type: varchar(2)
   - name: state
+    description: "Full state name derived from state_code (state_code_to_name macro)."
     data_type: text
   - name: jurisdiction_name
+    description: "Name of the jurisdiction that held the meeting, from civic_event.jurisdiction_name."
     data_type: varchar(200)
   - name: jurisdiction_type
+    description: "Type of the jurisdiction that held the meeting, from civic_event.jurisdiction_type."
     data_type: varchar(50)
   - name: city
+    description: "City of the meeting, from civic_event.city."
     data_type: varchar(100)
   - name: leg_id
+    description: "Slug the AI gave the piece of legislation (legislation[].leg_id, pattern leg_type_number_year_jurisdiction). Unique within one analysis."
     data_type: text
   - name: leg_type
+    description: "Kind of legislation as the AI labelled it. Free text."
     data_type: text
   - name: official_number
+    description: "Official number of the legislation as said in the meeting. Null when not stated."
     data_type: text
   - name: title
+    description: "Title of the legislation as the AI read it. Null when not stated."
     data_type: text
   - name: status
+    description: "Status of the legislation as the AI read it from the meeting. Free text."
     data_type: text
   - name: relevance
+    description: "One-line headline from the AI on why this legislation mattered in the meeting."
     data_type: text
   - name: source_ai_model
+    description: "Name of the AI model that wrote the analysis this row was extracted from (bronze_events_analysis_ai.ai_model)."
     data_type: varchar(100)
   - name: extracted_at
     data_type: timestamp

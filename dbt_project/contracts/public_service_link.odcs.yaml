@@ -140,8 +140,10 @@ schema:
     name: state_code
     logicalType: string
     physicalType: text
+    description: 2-letter state code of the row, from the public_service_link_curated seed.
     required: true
   - id: state
     name: state
     logicalType: string
     physicalType: text
+    description: Full state name, derived from state_code.

@@ -99,6 +99,13 @@ button.
 **Decision (cloud worker 2, 2026-12-16):** the button shows on every quote with a comment id, not only Tuscaloosa's.
 Every request is reviewed by hand during the pilot, so a wider door changes nothing on the site by itself.
 
+**Passage-speaker names (#1281).** A hide or remove whose id is a `meeting_passage_speaker_id` or a
+`meeting_speaker_intro_id` is stored with `comment_source` `passage_speaker`. That clears `speaker_display_name` and
+`speaker_role` at once, while the request is pending or after it is approved. A rejected request does not. The quote
+stays, with no name. This covers the topic story map (`GET /api/topics/{id}/states`), the data-center mention cards
+(`GET /api/data-centers/meeting-mentions`), the meetings list for a place, and "What was said". A hide or remove on a
+quoted comment (`public_comment` or `meeting_comment`) still waits for approval.
+
 ### Built so far: an approved hide or remove is served (#1064, fourth slice)
 
 `GET /api/data-centers/positions`, which serves the quotes that carry **Is this you?**, looks up the approved `hide`
@@ -128,8 +135,28 @@ we keep only what the person writes and they can delete it, and that we never co
 the site has today and gives no time for a change to show, because serving an approved hide or remove is not built yet.
 Tests: `Corrections.test.tsx`.
 
-**Not built yet** (later slices of #1064): the review screen for moderators, and the serving marts honouring an approved
-hide or remove within a day (then the page can say how soon a change shows).
+### Built so far: the moderator API (#1064, fourth slice)
+
+The review screen lives in agile-navigator (AGENTS.md, "Admin pages live in agile-navigator"); this repo keeps the
+`speaker_claim` table and serves the two calls the screen needs, both admin only (`require_admin`: a signed-in user
+with `is_admin` whose email is in `ADMIN_EMAILS`; 401 signed out, 403 otherwise):
+
+- `GET /api/people/comments/claims?status=pending&limit=50` lists requests in one status (`pending`, `approved`,
+  `rejected`), oldest first, with what the person typed (`gist`, `display_name`, `note`), `confirms_meeting`,
+  `comment_source`, `created_at` and `reviewed_at`. The moderator needs what was typed to check it against the
+  recording. The person's account (user id, email) is never returned.
+- `POST /api/people/comments/claims/{speaker_claim_id}/review` with `{"decision": "approve" | "reject"}` sets `status`
+  and stamps `reviewed_at`, and answers the updated request. A moderator may change an earlier decision; the same
+  decision again changes nothing. An approved hide or remove shows on the next page load (serving above). Unknown id:
+  404.
+
+The Corrections page now says an approved hide or remove shows the next time the page loads. Tests:
+`tests/test_api_speaker_claims_review_1064.py`, `Corrections.test.tsx`.
+
+**Decision (cloud worker 3, 2026-12-16, round 8):** the moderator sees what the person typed but not who they are; a
+moderator may reverse a decision (a wrong approval of a hide is undone by rejecting it).
+
+**Not built yet:** the review screen itself, in agile-navigator, calling these two routes.
 
 ## What an official can do (#1062)
 

@@ -13,11 +13,44 @@ models:
           combination_of_columns: [event_document_id, prompt_version]
     columns:
       - name: event_document_id
+        description: "The text transcript document (event document id) the digest read."
         tests: [not_null]
       - name: prompt_version
+        description: "Version of the digest prompt used."
         tests: [not_null]
       - name: is_latest
+        description: "True for the newest ok digest of the event document across prompt versions: the one the marts read."
         tests: [not_null]
+      - name: video_id
+        description: "YouTube video id of the meeting, when the transcript has one."
+      - name: model
+        description: "Claude model that wrote the digest."
+      - name: batch_id
+        description: "Message batch the digest was sent in."
+      - name: summary
+        description: "Plain summary of the meeting from the digest."
+      - name: is_public_meeting
+        description: "The digest's answer to whether the transcript is a public government meeting."
+      - name: body_heard
+        description: "Name of the meeting body as heard in the transcript; null when not given."
+      - name: decisions
+        description: "JSONB list of decisions from the digest ('[]' when none)."
+      - name: topics
+        description: "JSONB list of topics from the digest ('[]' when none)."
+      - name: statements
+        description: "JSONB list of FOR or AGAINST statements ('[]' when none); one row each in stg_meeting_digest_statement."
+      - name: checks
+        description: "JSONB results of the code checks run on the digest ('{}' when none)."
+      - name: truncated
+        description: "True when the transcript was cut to fit the prompt."
+      - name: input_tokens
+        description: "Input tokens the API reported for the call."
+      - name: output_tokens
+        description: "Output tokens the API reported for the call."
+      - name: cost_usd
+        description: "Cost of the call in US dollars at batch rates."
+      - name: read_at
+        description: "When the digest was stored (bronze created_at)."
   - name: stg_meeting_digest_statement
     description: >
       One FOR or AGAINST statement of a meeting digest (#3556). One row per (event_document_id, prompt_version,
@@ -27,6 +60,32 @@ models:
           combination_of_columns: [event_document_id, prompt_version, ordinal]
     columns:
       - name: proposition_slug
+        description: "Topic question (proposition) the statement takes a side on."
         tests: [not_null]
       - name: side
+        description: "for or against."
         tests: [not_null, {accepted_values: {values: ['for', 'against']}}]
+      - name: event_document_id
+        description: "The text transcript document the digest read."
+      - name: prompt_version
+        description: "Version of the digest prompt used."
+      - name: is_latest
+        description: "Copied from stg_meeting_digest: true for the digest the marts read."
+      - name: ordinal
+        description: "Place of the statement in the digest's statements list, from 1."
+      - name: topic_query_id
+        description: "Curated topic the statement belongs to; null when not given."
+      - name: quote
+        description: "The speaker's words, checked to be verbatim in the transcript."
+      - name: speaker_display
+        description: "Speaker as the digest shows them: residents as 'First L.' or 'a resident' (privacy guard)."
+      - name: speaker_role
+        description: "Speaker's role as given (for example resident, council member); null when none."
+      - name: reason_slug
+        description: "Reason the speaker gave, as a slug from the question's reason list; null when none."
+      - name: start_seconds
+        description: "Second of the recording where the statement starts, rounded."
+      - name: cause
+        description: "The speaker's cause, one short plain sentence (#3595, prompt version 2 and later); null when none."
+      - name: moral_evaluation
+        description: "The speaker's judgment, one short plain sentence (#3595, prompt version 2 and later); null when none."

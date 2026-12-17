@@ -32,10 +32,13 @@ models:
           - unique
           - not_null
       - name: nces_id
+        description: "NCES school district id (largest value among contributing crosswalk edges). Set only by the nces_id_exact match, from organization_location.source_id; NULL otherwise."
         data_type: varchar
       - name: fips_code
+        description: "FIPS code. Always NULL today: no crosswalk strategy in int_master__crosswalk fills it."
         data_type: varchar
       - name: geoid
+        description: "Census GEOID of the jurisdiction (largest value among contributing edges). Set by the geoid_exact match from the jurisdiction table; NULL otherwise."
         data_type: varchar
       - name: canonical_name
         description: "Canonical jurisdiction name (natural-key component)."
@@ -51,8 +54,10 @@ models:
         description: "Full state name."
         data_type: varchar
       - name: county
+        description: "County name (largest value among contributing edges). Set by the geoid_exact match from the jurisdiction table; NULL otherwise."
         data_type: varchar
       - name: city
+        description: "City name (largest value among contributing edges), from whichever source the crosswalk edge came from (organization_location, wikidata or the jurisdiction table)."
         data_type: varchar
       - name: primary_type
         description: "COALESCE(jurisdiction_type, organization_type) (natural-key component)."
@@ -66,6 +71,7 @@ models:
         description: ">=3 sources -> 1.0; 2 -> 0.75; else 0.5."
         data_type: decimal(3,2)
       - name: dbt_loaded_at
+        description: "Timestamp when dbt built this row (current_timestamp at model run)."
         data_type: timestamp with time zone
         constraints:
           - type: not_null

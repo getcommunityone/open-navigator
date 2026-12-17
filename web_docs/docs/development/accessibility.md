@@ -12,7 +12,7 @@ what changes. This page covers the patterns the app uses and how to run the chec
 
 - **Skip link.** `SkipLink` (`web_app/src/components/SkipLink.tsx`) is the first tab stop on every page. It
   stays off screen until it has focus, then moves focus to the page's `<main id="main-content">` (or the page's
-  `<main>` when that id is absent). `Layout`, `HomeV9`, the previous home page at `/home-original`, and the
+  `<main>` when that id is absent). `Layout`, `HomeV9` and the
   not-found page each render one `<main>`. Pages inside `Layout` must not add a second one; use a `<div>`.
 - **Focus ring.** `index.css` gives every interactive element a 2px teal `:focus-visible` outline. The rule is
   wrapped in `:where()`, so its specificity is zero and a component's own focus style still wins. Don't remove an

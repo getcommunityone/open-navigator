@@ -7,7 +7,9 @@ models:
     description: >
       One row per (video_id, passage_index) whose own text says a data center word. A passage
       is a ~3-minute window of timed cues (segments, else caption_text_timed), or a
-      2,500-character window of raw_text when the transcript has no timing.
+      2,500-character window of raw_text when the transcript has no timing. Read from
+      stg_event_youtube_transcript__data_center (YouTube meeting transcripts that say a data
+      center word); caption pause notes are dropped. Feeds the data center meeting passages.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [video_id, passage_index]
@@ -67,7 +69,38 @@ models:
       curated seed projects plus every other Epoch AI site. data_center_project builds on it.
     columns:
       - name: project_id
+        description: "Primary key: md5('curated|' || project_key) for a curated project, or md5('epoch|' || data_center_site_id) for an Epoch AI site."
         tests: [unique, not_null]
+      - name: project_key
+        description: "The data_center_projects seed's project_key, or 'epoch:' || data_center_site_id."
+      - name: project_source
+        description: "curated (data_center_projects seed) or epoch (an Epoch AI site no curated project already holds)."
+      - name: project_name
+        description: "Project or campus name as the source gives it (the seed's project_name, or the Epoch site name)."
+      - name: data_center_site_id
+        description: "The Epoch AI site (data_center_site) when the project is one; null for a curated project with no matching site name."
+      - name: area
+        description: "Address or area as the source states it (the seed's area, or the Epoch site's street address)."
+      - name: city
+        description: "City or town, as a curated source states it; null for Epoch sites."
+      - name: county
+        description: "County, as a curated source states it; null for Epoch sites."
+      - name: state_code
+        description: "2-letter state code (upper case)."
+      - name: status
+        description: "announced, planned, under_construction, operating, cancelled, or the Epoch site's status; null when no source says."
+      - name: announced_on
+        description: "Announcement date (ISO date) the seed gives, kept only when announced_source_url is set; null for Epoch sites."
+      - name: announced_source_url
+        description: "Source that dates the announcement (curated only)."
+      - name: announced_source_excerpt
+        description: "Verbatim passage from announced_source_url that dates the announcement (curated only)."
+      - name: source_kind
+        description: "company_announcement, news_article or dataset_row (always dataset_row for Epoch sites)."
+      - name: source_url
+        description: "Where the excerpt comes from (the seed's source_url, or the Epoch site's source_url)."
+      - name: source_excerpt
+        description: "Verbatim text from source_url; for an Epoch site, the site name, owner, project and address joined with ' | '."
 
   - name: int_data_center_project__figure
     description: >
@@ -75,7 +108,24 @@ models:
       verbatim excerpt, plus Epoch AI's IT power for a project that is an Epoch site.
     columns:
       - name: project_figure_id
+        description: "Primary key: md5(project_id | metric | source_url | value)."
         tests: [unique, not_null]
+      - name: project_id
+        description: "The project (int_data_center_project__base.project_id)."
+      - name: metric
+        description: "investment_usd, it_mw (IT power / critical IT load), utility_mw, acres, square_feet or jobs."
+      - name: value
+        description: "The number the excerpt states, counted in unit."
+      - name: unit
+        description: "How value is counted: usd (US dollars), mw (megawatts), acres, sq_ft (square feet) or jobs."
+      - name: source_kind
+        description: "company_announcement, news_article or dataset_row (dataset_row for Epoch AI's IT power)."
+      - name: source_url
+        description: "Where the excerpt comes from."
+      - name: source_excerpt
+        description: "Verbatim text from source_url that states the figure; for Epoch, 'site | IT power (MW), date: value'."
+      - name: published_on
+        description: "The source's date (ISO date) when given; for Epoch, the date of the timeline row the IT power comes from."
 
   - name: int_data_center_project__jurisdiction
     description: >
@@ -83,7 +133,17 @@ models:
       and county, and an Epoch site's governments (int_data_center_site__jurisdiction).
     columns:
       - name: project_jurisdiction_id
+        description: "Primary key: md5(project_id | jurisdiction_id)."
         tests: [unique, not_null]
+      - name: project_id
+        description: "The project (int_data_center_project__base.project_id)."
+      - name: jurisdiction_id
+        description: "The government (jurisdictions)."
+      - name: basis
+        description: >
+          Strongest way the government is linked, best first: stated_city (a curated project's city, by name and
+          state), meeting_source_survey or address_city (from int_data_center_site__jurisdiction), stated_county (a
+          curated project's county, or the county holding its stated city), address_county.
 
   - name: int_data_center_news_item__match
     description: >
@@ -92,8 +152,46 @@ models:
       (confirmed, unconfirmed, not_event). Deterministic text matching only.
     columns:
       - name: news_item_id
+        description: "Primary key: the news item (md5(source | url), from stg_data_center_news_item)."
         tests: [unique, not_null]
+      - name: source
+        description: "Where the item was found: gdelt, google_news, company_feed, rss, newsapi, guardian, brave or youtube_search."
+      - name: url
+        description: "The article, press release or video."
+      - name: title
+        description: "Its title, verbatim."
+      - name: publisher
+        description: "The publisher (domain, outlet, company or YouTube channel); null when not given."
+      - name: published_on
+        description: "Publication date (ISO date, UTC)."
+      - name: snippet
+        description: "The item's verbatim snippet; null when none."
+      - name: body
+        description: "Title and snippet joined: the only text the item carries, and the text matched here."
+      - name: kinds
+        description: "Array of meeting words the item names (town_hall, community_meeting, open_house, information_session, public_meeting); for a YouTube video, from its title only."
+      - name: event_kind
+        description: "The first meeting word in body: town_hall, community_meeting, open_house, information_session or public_meeting; null when none."
+      - name: master_org_id
+        description: "The host company (mdm_organization_data_center) the item names, or whose own press release it is; null when none."
+      - name: project_id
+        description: "The curated project (data_center_project) the item names, by project name or by its stated city plus one of its companies; null when none."
+      - name: jurisdiction_id
+        description: "The matched project's government (data_center_project.jurisdiction_id)."
+      - name: state_code
+        description: "The matched project's 2-letter state code."
+      - name: city
+        description: "The matched project's stated city."
+      - name: event_date
+        description: "Meeting date (ISO date), only when stated after the meeting word in the same sentence; null otherwise."
+      - name: event_date_basis
+        description: "stated (date with a year) or stated_month_day (year taken from the publication date); null when no date."
+      - name: recording_url
+        description: "A YouTube or Facebook video link in the snippet, or the item's own url when it is a YouTube recording (source_role recording); null otherwise."
+      - name: source_role
+        description: "article (news, press release, web page), recording (a YouTube video of the meeting itself) or news_coverage (a TV or radio news channel's video)."
       - name: status
+        description: "confirmed (says data center and a meeting word, host and project matched), unconfirmed (host or project missing; kept for review) or not_event."
         tests:
           - accepted_values:
               arguments:
@@ -105,12 +203,80 @@ models:
       the event it reports (community_event_id = md5(event_key)).
     columns:
       - name: news_item_id
+        description: "Primary key: the news item (int_data_center_news_item__match), status confirmed or unconfirmed only."
         tests: [unique, not_null]
+      - name: source
+        description: "Copied from int_data_center_news_item__match: where the item was found."
+      - name: url
+        description: "Copied from int_data_center_news_item__match: the article, press release or video."
+      - name: title
+        description: "Copied from int_data_center_news_item__match: its title, verbatim."
+      - name: publisher
+        description: "Copied from int_data_center_news_item__match: the publisher."
+      - name: published_on
+        description: "Copied from int_data_center_news_item__match: publication date (ISO date)."
+      - name: snippet
+        description: "Copied from int_data_center_news_item__match: the verbatim snippet."
+      - name: body
+        description: "Copied from int_data_center_news_item__match: title and snippet joined."
+      - name: kinds
+        description: "Copied from int_data_center_news_item__match: array of meeting words named."
+      - name: event_kind
+        description: "Copied from int_data_center_news_item__match: the first meeting word."
+      - name: master_org_id
+        description: "Copied from int_data_center_news_item__match: the host company."
+      - name: project_id
+        description: "Copied from int_data_center_news_item__match: the curated project."
+      - name: jurisdiction_id
+        description: "Copied from int_data_center_news_item__match: the project's government."
+      - name: state_code
+        description: "Copied from int_data_center_news_item__match: the project's 2-letter state code."
+      - name: city
+        description: "Copied from int_data_center_news_item__match: the project's stated city."
+      - name: event_date
+        description: "Copied from int_data_center_news_item__match: the stated meeting date (ISO date), or null."
+      - name: event_date_basis
+        description: "Copied from int_data_center_news_item__match: stated or stated_month_day."
+      - name: recording_url
+        description: "Copied from int_data_center_news_item__match: a video link for the meeting, or null."
+      - name: source_role
+        description: "Copied from int_data_center_news_item__match: article, recording or news_coverage."
+      - name: status
+        description: "confirmed or unconfirmed (not_event items are left out)."
+      - name: event_key
+        description: >
+          The event the item reports. Unconfirmed: 'unconfirmed|' || news_item_id (its own event). Confirmed:
+          'confirmed|host|project|kind|date', where date is the stated event_date, else the date another confirmed
+          item for the same host, project and kind states within 30 days of publication, else 'month:YYYY-MM' of
+          publication.
+      - name: community_event_id
+        description: "md5(event_key): the data_center_community_event this item reports."
 
   - name: int_data_center_community_event__recording
     description: >
       One row per (community_event_id, video_url) recording candidate from the YouTube
-      search (#532); empty until the search has run.
+      search (#532); empty until the search has run. Read from
+      bronze_data_center_event_recording_candidate (python -m ingestion.data_centers.recording_candidates),
+      newest search kept. Candidates for review only; none is attached to an event.
+    columns:
+      - name: recording_candidate_id
+        description: "Primary key: md5(community_event_id | video_url)."
+      - name: community_event_id
+        description: "The event searched for (int_data_center_community_event__item.community_event_id)."
+      - name: video_url
+        description: "The video found."
+      - name: title
+        description: "The video's title."
+      - name: channel
+        description: "The video's channel."
+      - name: published_on
+        description: "The video's upload date (ISO date)."
+      - name: query
+        description: "The search query that found it."
+      - name: match_reason
+        description: "Why it is a candidate (names matched, date window)."
+      - name: searched_at
+        description: "When the search found it (timestamp with time zone); the newest search is kept per video."
 
   - name: int_data_center__public_comment
     description: >
@@ -123,13 +289,32 @@ models:
       in a meeting.
     columns:
       - name: public_comment_id
+        description: "Primary key; the public_comment row (md5 of the bronze key)."
         tests: [unique, not_null]
+      - name: event_meeting_id
+        description: "The meeting the comment was made in (event_meeting.event_meeting_id)."
+      - name: event_decision_id
+        description: "The contested decision the comment is about (event_decision); null for uncontested items and general public comment."
+      - name: decision_headline
+        description: "Headline of the comment's item, from event_decision (newest extraction) or else event_uncontested_item; shown for display, whether or not it says a data center word."
+      - name: speaker_id
+        description: "The speaker's slug from the extraction (public_comment.speaker_id)."
+      - name: stance_bucket
+        description: "for, against, question or neutral (public_comment); null when the stance is missing or not recognised."
+      - name: stance_evidence
+        description: "The speaker's own words showing the stance, verbatim from the transcript (25 words or fewer); null when none."
+      - name: speaker_role
+        description: "The capacity the speaker gave for themselves (public_comment.speaker_role), such as Resident or Business owner."
+      - name: timestamp_start_seconds
+        description: "Seconds into the recording where the comment starts (from the analysis); null when untimed."
       - name: match_basis
+        description: "Why the comment counts, first that applies: data_center_decision, data_center_item, own_words or same_item (see the model)."
         tests:
           - not_null
           - accepted_values:
               values: ['data_center_decision', 'data_center_item', 'own_words', 'same_item']
       - name: is_counted
+        description: "TRUE for the one row that stands for a speaker in a meeting (known stance first, then earliest in the recording, then public_comment_id)."
         tests: [not_null]
 
   - name: int_data_center__public_comment_moment

@@ -88,6 +88,7 @@ schema:
     name: event_title
     logicalType: string
     physicalType: text
+    description: Meeting title as filed (meeting_openpublica.title).
   - id: event_date
     name: event_date
     logicalType: date
@@ -119,6 +120,7 @@ schema:
     name: jurisdiction_name
     logicalType: string
     physicalType: text
+    description: Our jurisdiction's name, or Open Publica's place name when unmatched (meeting_openpublica.jurisdiction_name).
   - id: video_url
     name: video_url
     logicalType: string

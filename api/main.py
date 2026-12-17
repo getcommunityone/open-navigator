@@ -166,7 +166,8 @@ response_cache_config = ResponseCacheConfig.from_env(
         "/api/short-term-rentals",
         # #3540, audit plan 3a: every route under each prefix reads only served marts and is the same for every
         # visitor until the next publish (each checked by a second reader). A trailing slash keeps a prefix off a
-        # neighbour: "/api/decision/" not /api/decisions, "/api/jurisdiction/" not /api/jurisdiction-mapping/*.
+        # neighbour: "/api/decision/" not /api/decisions, "/api/jurisdiction/" not /api/jurisdiction-mapping/*
+        # (admins only, #4146: never cached here).
         "/api/legislation",
         "/api/benchmark/",
         "/api/editions",
@@ -182,14 +183,13 @@ response_cache_config = ResponseCacheConfig.from_env(
         "/api/event-bill/",
         "/api/job-resources/",
         "/api/jurisdiction/",
+        "/api/places/",
         "/api/meeting/by-video/",
         "/api/meetings/bodies",
         "/api/alpr-cameras/states",
         "/api/alpr-cameras/counties",
         "/api/health/center-",
         "/api/openpublica/meetings/by-video/",
-        "/api/jurisdiction-mapping/unmapped",
-        "/api/jurisdiction-mapping/missing-youtube-channel",
     ),
     # #3540, audit plan 3b: exact paths, where a prefix would also catch a route that must never be cached
     # (/api/stats/search and /api/search take free text; /api/homeless-resources takes the visitor's lat/lon).
@@ -260,8 +260,13 @@ from api.routes.public_obituaries import PUBLIC_PREFIXES
 
 app.add_middleware(PublicCORSMiddleware, prefixes=PUBLIC_PREFIXES)
 
+# #4146: an admin-only data file is a 404 on every static path, even when an old copy is still on disk.
+from api.admin_only_files import AdminOnlyFilesMiddleware
+
+app.add_middleware(AdminOnlyFilesMiddleware)
+
 # Compress responses (notably the large /data JSON marts — county_metrics is
-# ~2.6MB, jurisdiction_mapping_quality ~6.6MB; both compress ~5-10x).
+# ~2.6MB; it compresses ~5-10x).
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 # Request logging middleware
@@ -346,8 +351,8 @@ if os.path.exists(static_dir):
     app.mount("/static", StaticFiles(directory=static_dir), name="static")
     # Serve the whole public /data tree the way Vite does in dev. Besides the
     # census-map marts this covers the per-state ZCTA (ZIP) tiles under
-    # /data/zctas (the lowest drilldown tier) and the jurisdiction-quality
-    # snapshot — mounting only /data/census-map left those paths 404ing.
+    # /data/zctas (the lowest drilldown tier) — mounting only /data/census-map
+    # left those paths 404ing.
     data_dir = Path(static_dir) / "data"
     if data_dir.is_dir():
         app.mount("/data", CachedStaticFiles(directory=data_dir), name="public_data")
@@ -674,6 +679,7 @@ app.include_router(data_center_drill_routes.router, prefix="/api")
 # Data center sites over time and recording coverage (#1348).
 from api.routes import data_center_sites_timeline as data_center_sites_timeline_routes
 from api.routes import recorded_coverage as recorded_coverage_routes
+from api.routes import places as places_routes  # Your town pages (#4204)
 from api.routes import editions as editions_routes  # weekly editions (#3514)
 
 app.include_router(data_center_sites_timeline_routes.router, prefix="/api")
@@ -747,6 +753,7 @@ app.include_router(recorded_coverage_routes.router, prefix="/api")
 from api.routes import version as version_routes
 
 app.include_router(version_routes.router, prefix="/api")
+app.include_router(places_routes.router, prefix="/api")  # #4204
 app.include_router(editions_routes.router, prefix="/api")
 # Data-center job-application links (#248): public list + admin screen.
 from api.routes import application_links as application_links_routes

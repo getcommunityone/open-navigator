@@ -28,68 +28,100 @@ models:
         tests:
           - unique
       - name: event_title
+        description: "Meeting title as published by the source (CDP event title, or the LocalView/YouTube video title). Never empty: CDP rows without a title are dropped."
         data_type: text
       - name: event_description
+        description: "Free-text description of the meeting from the source (CDP event description, or the YouTube video description for LocalView rows). Null when the source gave none."
         data_type: text
       - name: event_date
+        description: "Calendar date the meeting took place. Never null for CDP rows (rows without a date are dropped)."
         data_type: date
       - name: event_time
+        description: "Local start time of the meeting from CDP. Always null for LocalView rows, which carry only a date."
         data_type: time without time zone
       - name: event_datetime
+        description: "Start date and time of the meeting (no time zone) from CDP's event_datetime. Always null for LocalView rows."
         data_type: timestamp without time zone
       - name: body_name
+        description: "Name of the meeting body, such as a city council or planning commission. For CDP rows this is the CDP body name; for LocalView rows it is LocalView's meeting_type label."
         data_type: text
       - name: body_description
+        description: "Description of the meeting body from CDP. Always null for LocalView rows."
         data_type: text
       - name: jurisdiction_id
+        description: "Canonical jurisdiction id of the place that held the meeting (see jurisdictions.jurisdiction_id). For LocalView rows a hand-reviewed YouTube attribution override (int_youtube__attribution_override) wins over LocalView's resolved place; an override with no place leaves this null."
         data_type: text
       - name: channel_id
+        description: "YouTube channel id that published the meeting video, when known."
         data_type: text
       - name: jurisdiction_name
+        description: "Name of the place that held the meeting. For LocalView rows: the attribution override's name, else the canonical jurisdiction name, else the place name as LocalView scraped it."
         data_type: text
       - name: jurisdiction_type
+        description: "Type of the place, using the API's level values (city, town, county, state, school_district) for LocalView rows resolved to a canonical jurisdiction; for CDP rows, the value CDP supplied."
         data_type: text
       - name: state_code
+        description: "Two-letter US state code (upper case) of the place that held the meeting."
         data_type: text
       - name: state
+        description: "Full US state name of the place that held the meeting."
         data_type: text
       - name: city
+        description: "City name. For CDP rows the city CDP supplied; for LocalView rows the attribution override's city, else the place name as LocalView scraped it."
         data_type: text
       - name: location
+        description: "Meeting venue from CDP (for example a chamber or address). Always null for LocalView rows."
         data_type: text
       - name: location_description
+        description: "Extra detail about the venue from CDP. Always null for LocalView rows."
         data_type: text
       - name: meeting_type
+        description: "Kind of meeting as labelled by the source (for example regular or special session for CDP, or LocalView's meeting-type label)."
         data_type: text
       - name: status
+        description: "Meeting status from CDP (for example scheduled or cancelled). Always null for LocalView rows."
         data_type: text
       - name: agenda_url
+        description: "Link to the meeting agenda (CDP agenda_uri). Always null for LocalView rows."
         data_type: text
       - name: minutes_url
+        description: "Link to the meeting minutes (CDP minutes_uri). Always null for LocalView rows."
         data_type: text
       - name: video_url
+        description: "Link to the meeting video (CDP session video_uri, or the YouTube URL for LocalView rows). Unique across the table and used to deduplicate CDP and LocalView rows."
         data_type: text
       - name: session_content_hash
+        description: "CDP session content hash that identifies the video session's content. Always null for LocalView rows."
         data_type: text
       - name: view_count
+        description: "YouTube view count of the meeting video at the time the source captured it. Null when unknown."
         data_type: bigint
       - name: duration_minutes
+        description: "Length of the meeting video in minutes."
         data_type: double precision
       - name: like_count
+        description: "YouTube like count of the meeting video at the time the source captured it. Null when unknown."
         data_type: bigint
       - name: language
+        description: "Language code of the meeting (lower case) from CDP. Always null for LocalView rows."
         data_type: text
       - name: channel_type
+        description: "Kind of YouTube channel that published the video, as labelled by the source (for example an official government channel). Meaning of each value is set upstream in bronze_events_cdp / bronze_events_localview."
         data_type: text
       - name: channel_url
+        description: "Link to the publishing YouTube channel from CDP. Always null for LocalView rows."
         data_type: text
       - name: source
+        description: "Where the row came from, lower case: the CDP feed's source value (for example youtube or legistar) or 'localview'."
         data_type: text
       - name: datasource_id
+        description: "Id of the record in its source system. For LocalView rows this is the YouTube video id."
         data_type: text
       - name: external_source_id
+        description: "CDP external_source_id: the meeting's id in the system CDP scraped it from. Always null for LocalView rows."
         data_type: text
       - name: last_updated
+        description: "Time this table was last rebuilt (the dbt run's timestamp), not when the meeting changed."
         data_type: timestamp with time zone
 
   - name: mdm_bridge_event_source
@@ -140,6 +172,7 @@ models:
         description: "Dedup key used to resolve the master event."
       - name: video_url
         data_type: text
+        description: "Meeting video link from the source row (CDP or LocalView). For LocalView rows it is also the match_key; NULL for CDP rows without a video."
 
   - name: mdm_bridge_event_analysis
     description: >

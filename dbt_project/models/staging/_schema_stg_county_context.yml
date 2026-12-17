@@ -27,6 +27,16 @@ models:
       - name: candidate_votes
         description: "The candidate's votes in the county, every mode summed (or the TOTAL row)."
         tests: [not_null]
+      - name: state_code
+        description: "Two-letter state code (the source's state_po), upper case."
+      - name: county_name
+        description: "County name as MIT Election Lab gives it, upper case; Kansas City, Missouri rows are named JACKSON."
+      - name: candidate
+        description: "Presidential candidate's name as the source writes it."
+      - name: party
+        description: "Party as the source writes it, upper case (for example DEMOCRAT, REPUBLICAN, LIBERTARIAN)."
+      - name: source_url
+        description: "Where the MIT Election Lab file was downloaded from."
 
   - name: stg_usda__rucc
     description: >
@@ -47,6 +57,16 @@ models:
         tests:
           - accepted_values:
               values: ['urban', 'rural']
+      - name: state_code
+        description: "Two-letter state code, upper case."
+      - name: county_name
+        description: "County name as USDA ERS lists it."
+      - name: population_2020
+        description: "County population in the 2020 Census, as the RUCC file gives it."
+      - name: rucc_description
+        description: "USDA ERS wording for the county's code (for example 'Metro - Counties in metro areas of 1 million population or more')."
+      - name: source_url
+        description: "Where the USDA ERS file was downloaded from."
 
 unit_tests:
   - name: stg_mit_county_president_counts_each_vote_once

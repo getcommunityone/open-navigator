@@ -13,6 +13,12 @@ output "dev_site_url" {
   description = "The dev copy of the public site (#3843)."
   value       = local.dev_site_url
 }
+output "dev_site_ship_client_id" {
+  description = "Client id of the identity the dev-site ship workflow signs in as (#4177): the nonprod environment's DEV_SITE_SHIP_CLIENT_ID."
+  value       = azurerm_user_assigned_identity.dev_site_ship.client_id
+}
+output "tenant_id" { value = data.azurerm_client_config.current.tenant_id }
+output "subscription_id" { value = data.azurerm_client_config.current.subscription_id }
 output "email_sender_address" { value = "support@${var.custom_email_domain}" }
 output "email_smtp_client_id" { value = azuread_application.email_smtp.client_id }
 output "email_smtp_username" {

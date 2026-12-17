@@ -1,0 +1,149 @@
+# Ship a branch to the dev site (#4177).
+#
+# Builds the chosen branch, tag or commit, puts it on the dev site (ca-opennav-nonprod-eastus-001, #3843) and waits
+# until the site reports the new version. It does what `python -m hosting.azure.dev_site build` and `ship` do on the
+# owner's computer, so a branch can be shipped from a phone (the GitHub app: Actions, "Ship a branch to the dev site",
+# Run workflow) or by an agent.
+#
+# Sign-in: GitHub's OIDC token, exchanged for the identity id-opennav-ship-nonprod-eastus-001 through a federated
+# credential (infra/azure/services/dev_site_ship.tf). No password or client secret is stored anywhere. The identity can
+# push images and change the dev site's container app, nothing else. Only jobs in the GitHub environment `nonprod` can
+# sign in as it.
+#
+# One-time set-up by the owner (web_docs/docs/development/azure-services.md, "Ship from GitHub"): apply the Terraform,
+# then create the environment `nonprod` with the variables DEV_SITE_SHIP_CLIENT_ID, AZURE_TENANT_ID and
+# AZURE_SUBSCRIPTION_ID.
+#
+# The live site is never touched: it is the Hugging Face Space, deployed from the owner's machine (#1189).
+
+name: Ship a branch to the dev site
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Branch, tag or commit to ship"
+        required: true
+        default: main
+        type: string
+
+permissions:
+  contents: read
+  id-token: write # the OIDC token Azure exchanges for the ship identity
+
+# One ship at a time; a second run waits for the first.
+concurrency:
+  group: dev-site-ship
+  cancel-in-progress: false
+
+env:
+  REGISTRY: cropennavprodeus001
+  LOGIN_SERVER: cropennavprodeus001.azurecr.io
+  REPOSITORY: open-navigator
+  APP: ca-opennav-nonprod-eastus-001
+  RESOURCE_GROUP: rg-opennav-services-prod-eastus-001
+
+jobs:
+  ship:
+    name: Build and ship
+    runs-on: ubuntu-latest
+    environment: nonprod
+    timeout-minutes: 90
+    steps:
+      - name: Check the one-time set-up
+        env:
+          CLIENT_ID: ${{ vars.DEV_SITE_SHIP_CLIENT_ID }}
+          TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+          SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+        run: |
+          if [ -z "$CLIENT_ID" ] || [ -z "$TENANT_ID" ] || [ -z "$SUBSCRIPTION_ID" ]; then
+            echo "::error::The GitHub environment 'nonprod' needs DEV_SITE_SHIP_CLIENT_ID, AZURE_TENANT_ID and AZURE_SUBSCRIPTION_ID. Set-up: web_docs/docs/development/azure-services.md, 'Ship from GitHub' (#4177)."
+            exit 1
+          fi
+
+      - name: Check out ${{ inputs.ref }}
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          lfs: false
+
+      - name: Name the image after the commit
+        id: tag
+        # The same 9-character tag hosting.azure.dev_site uses.
+        run: echo "tag=$(git rev-parse --short=9 HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Sign in to Azure (OIDC, no stored secret)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.DEV_SITE_SHIP_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Sign in to the registry
+        run: az acr login --name "$REGISTRY"
+
+      - name: Make room on the runner
+        # The image is about 1.9 GB, and the map files come from a second copy of it.
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+
+      - name: Copy the map files from the image the dev site runs now
+        # The census map files aren't in git (#1189); a runner has none. The running dev image has them, so copy them
+        # in. Nothing under web_app/public/data is tracked, so no file from this branch is overwritten.
+        run: |
+          running=$(az containerapp show -n "$APP" -g "$RESOURCE_GROUP" --query "properties.template.containers[0].image" -o tsv)
+          echo "The dev site runs $running"
+          mkdir -p web_app/public/data
+          if docker pull --quiet "$running"; then
+            cid=$(docker create "$running")
+            docker cp "$cid:/app/web_app/public/data/." web_app/public/data/ || true
+            docker rm "$cid" > /dev/null
+            docker image rm "$running" > /dev/null
+          fi
+          if [ -d web_app/public/data/census-map ]; then
+            echo "Map files copied: $(du -sh web_app/public/data | cut -f1)"
+          else
+            echo "::warning::The running image has no census map files, so the census maps on the dev site will be gray."
+          fi
+
+      - name: Build and push the image
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          DOCKER_BUILDKIT=1 docker build -f Dockerfile.huggingface \
+            --build-arg APP_VERSION="dev-$TAG" --build-arg APP_COMMIT="$TAG" \
+            -t "$LOGIN_SERVER/$REPOSITORY:$TAG" -t "$LOGIN_SERVER/$REPOSITORY:dev" .
+          docker push "$LOGIN_SERVER/$REPOSITORY:$TAG"
+          docker push "$LOGIN_SERVER/$REPOSITORY:dev"
+
+      - name: Put the image on the dev site
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          az containerapp update -n "$APP" -g "$RESOURCE_GROUP" --image "$LOGIN_SERVER/$REPOSITORY:$TAG" \
+            --query properties.latestRevisionName -o tsv
+
+      - name: Wait until the dev site reports the new version
+        # The app scales to zero, so the first request starts it. /api/health never touches the database.
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+          REF: ${{ inputs.ref }}
+        run: |
+          fqdn=$(az containerapp show -n "$APP" -g "$RESOURCE_GROUP" --query properties.configuration.ingress.fqdn -o tsv)
+          url="https://$fqdn"
+          want="dev-$TAG"
+          for i in $(seq 1 60); do
+            got=$(curl -s --max-time 20 "$url/api/health" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("version",""))' 2>/dev/null || true)
+            if [ "$got" = "$want" ]; then
+              echo "The dev site runs $want: $url"
+              {
+                echo "### Shipped \`$REF\` ($TAG) to the dev site"
+                echo ""
+                echo "$url"
+              } >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            echo "Waiting for $want (the site reports '${got:-no answer}'), try $i of 60"
+            sleep 15
+          done
+          echo "::error::The dev site didn't report $want within 15 minutes. Check the container app's revisions and logs."
+          exit 1

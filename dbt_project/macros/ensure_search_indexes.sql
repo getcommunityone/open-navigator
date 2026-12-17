@@ -53,7 +53,9 @@
     {'rel': 'gold.jurisdictions',     'name': 'jurisdictions_search_fts_idx',        'def': "using gin (to_tsvector('english', coalesce(search_text, display_name)))", 'match': "USING gin (to_tsvector('english'::regconfig, COALESCE(search_text, (display_name)::text)))"},
     {'rel': 'gold.topic_transcript_link',       'name': 'topic_transcript_link_topic_date_desc_idx', 'def': '(topic_id, event_date desc nulls last, video_id)', 'match': 'USING btree (topic_id, event_date DESC NULLS LAST, video_id)'},
     {'rel': 'gold.data_center_meeting_mention', 'name': 'dc_meeting_mention_video_id_idx',           'def': '(video_id)', 'match': 'USING btree (video_id)'},
-    {'rel': 'gold.data_center_meeting_mention', 'name': 'dc_meeting_mention_date_desc_idx',          'def': '(meeting_date desc nulls last, video_id)', 'match': 'USING btree (meeting_date DESC NULLS LAST, video_id)'}
+    {'rel': 'gold.data_center_meeting_mention', 'name': 'dc_meeting_mention_date_desc_idx',          'def': '(meeting_date desc nulls last, video_id)', 'match': 'USING btree (meeting_date DESC NULLS LAST, video_id)'},
+    {'rel': 'gold.data_center_meeting_mention', 'name': 'dc_meeting_mention_evidence_fts_idx',       'def': "using gin (to_tsvector('english', evidence))", 'match': "USING gin (to_tsvector('english'::regconfig, evidence))"},
+    {'rel': 'gold.event_meeting_document',      'name': 'event_meeting_document_served_fts_idx',     'def': "using gin (to_tsvector('english', coalesce(" ~ meeting_document_served_content_sql() ~ ", '') || ' ' || coalesce(meeting_title, '') || ' ' || coalesce(body_name, '')))", 'match': "data[[:space:]-]*cent(er|re)|hyperscale|server farm"}
 ] -%}
 
 {%- do run_query("create extension if not exists pg_trgm") -%}

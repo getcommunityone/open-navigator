@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import routesData from '../data/seo/routes.json'
 import { docsUrl } from '../utils/docsLinks'
 import { CONTACT_EMAIL, contactMailto } from '../utils/contact'
+import GetInvolved from '../components/GetInvolved'
 import SponsorsSection from '../components/SponsorsSection'
 
 // #1605: the public page Google asks for, naming who owns and operates communityone.com. Every fact here is one
@@ -119,6 +120,8 @@ export default function About() {
           </div>
         </dl>
       </section>
+
+      <GetInvolved />
 
       <SponsorsSection />
 

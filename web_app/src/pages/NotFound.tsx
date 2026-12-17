@@ -74,13 +74,13 @@ export default function NotFound() {
             </Link>
 
             <Link
-              to="/dashboard"
+              to="/data-explorer"
               className="flex items-center p-4 border-2 border-gray-200 rounded-lg hover:border-blue-500 hover:bg-blue-50 transition-all group"
             >
               <DocumentTextIcon className="h-6 w-6 text-gray-400 group-hover:text-blue-600 mr-3" />
               <div className="text-left">
-                <div className="font-semibold text-gray-900 group-hover:text-blue-600">Dashboard</div>
-                <div className="text-sm text-gray-500">View your data</div>
+                <div className="font-semibold text-gray-900 group-hover:text-blue-600">Data Explorer</div>
+                <div className="text-sm text-gray-500">Explore the numbers</div>
               </div>
             </Link>
           </div>
@@ -98,7 +98,7 @@ export default function NotFound() {
             </a>{' '}
             or{' '}
             <Link
-              to="/support"
+              to="/chat"
               className="text-blue-600 hover:text-blue-800 font-semibold"
             >
               contact support

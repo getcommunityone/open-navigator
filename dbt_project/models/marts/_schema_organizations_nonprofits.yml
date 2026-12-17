@@ -1,0 +1,177 @@
+version: 2
+
+models:
+  - name: organizations_nonprofits
+    description: >
+      Every IRS-registered nonprofit with NCCS and Census ZIP-area details added. One row per EIN from the IRS
+      Exempt Organizations Business Master File (bronze_organizations_nonprofits_irs, loaded by ingestion.irs.bmf),
+      left-joined to the newest NCCS Unified BMF year for that EIN (bronze_organizations_nonprofits_nccs_history via
+      the nccs_latest_per_ein macro), to Census ZIP Code Tabulation Areas (bronze_jurisdictions_postal_codes) and to
+      the HUD ZIP-to-county crosswalk (bronze_jurisdictions_zip_county). Where IRS and NCCS both carry a field, the
+      IRS value is used. IRS BMF codes are passed through as the IRS publishes them; their meanings are in the IRS
+      EO-BMF data dictionary.
+    columns:
+      - name: ein
+        description: "Employer Identification Number, from the IRS BMF; the table's key."
+      - name: irs_id
+        description: "Row id of the IRS record in bronze_organizations_nonprofits_irs (loader serial, not an IRS value)."
+      - name: org_name
+        description: "Organization's legal name as the IRS BMF lists it."
+      - name: ico
+        description: "IRS BMF 'in care of' name: the person or office mail is addressed to, as filed."
+      - name: street
+        description: "Street address from the IRS BMF."
+      - name: city
+        description: "City from the IRS BMF address."
+      - name: state_code
+        description: "2-letter state code from the IRS BMF address."
+      - name: zip_code
+        description: "ZIP code from the IRS BMF address, as filed (may be ZIP+4)."
+      - name: country
+        description: "Country from the IRS BMF record; meaning beyond that is not documented upstream."
+      - name: ntee_cd
+        description: "NTEE (National Taxonomy of Exempt Entities) classification code from the IRS BMF, e.g. 'E20'."
+      - name: subsection
+        description: "IRS 501(c) subsection code from the BMF (e.g. '03' for 501(c)(3))."
+      - name: affiliation
+        description: "IRS BMF affiliation code (whether the org is independent, a central org or part of a group)."
+      - name: classification
+        description: "IRS BMF classification code (finer type within the subsection)."
+      - name: ruling
+        description: "IRS BMF ruling date: when tax-exempt status was granted, as the IRS gives it (YYYYMM text)."
+      - name: deductibility
+        description: "IRS BMF deductibility code: whether gifts to the org are tax-deductible."
+      - name: foundation
+        description: "IRS BMF foundation code (private foundation or public charity type)."
+      - name: activity
+        description: "IRS BMF activity codes, as filed (an older classification than NTEE)."
+      - name: organization
+        description: "IRS BMF organization code (corporation, trust, association and so on)."
+      - name: status
+        description: "IRS BMF exempt-organization status code."
+      - name: irs_asset_amt
+        description: "Total assets in USD from the IRS BMF (its latest return on file)."
+      - name: irs_income_amt
+        description: "Total income in USD from the IRS BMF (its latest return on file)."
+      - name: irs_revenue_amt
+        description: "Revenue in USD from the IRS BMF (its latest return on file)."
+      - name: asset_cd
+        description: "IRS BMF asset-size code (a band for irs_asset_amt)."
+      - name: income_cd
+        description: "IRS BMF income-size code (a band for irs_income_amt)."
+      - name: group_exemption
+        description: "IRS BMF group exemption number, when the org is covered by a group ruling."
+      - name: filing_req_cd
+        description: "IRS BMF Form 990 filing requirement code."
+      - name: pf_filing_req_cd
+        description: "IRS BMF Form 990-PF (private foundation) filing requirement code."
+      - name: tax_period
+        description: "IRS BMF tax period of the latest return on file (YYYYMM)."
+      - name: acct_pd
+        description: "IRS BMF accounting period: the month the org's fiscal year ends."
+      - name: sort_name
+        description: "IRS BMF sort name (a secondary name, often a chapter or local name)."
+      - name: latitude
+        description: "Latitude geocoded by NCCS from the org's address; null when NCCS has no match."
+      - name: longitude
+        description: "Longitude geocoded by NCCS from the org's address; null when NCCS has no match."
+      - name: geocoder_score
+        description: "NCCS geocoder match score for latitude/longitude, as NCCS gives it."
+      - name: geocoder_match
+        description: "NCCS geocoder match type, as NCCS gives it."
+      - name: census_cbsa_fips
+        description: "Census Core Based Statistical Area (metro or micro area) FIPS code, from NCCS."
+      - name: census_cbsa_name
+        description: "Census Core Based Statistical Area name, from NCCS."
+      - name: census_block_fips
+        description: "Census block FIPS code of the geocoded address, from NCCS."
+      - name: census_urban_area
+        description: "Census urban area of the geocoded address, from NCCS."
+      - name: census_state_abbr
+        description: "2-letter state of the geocoded address, from NCCS."
+      - name: census_county_name
+        description: "County name of the geocoded address, from NCCS (may be mis-geocoded across states)."
+      - name: ntee_nccs
+        description: "NTEE code as NCCS assigns it."
+      - name: nteev2
+        description: "NTEE version 2 code, from NCCS."
+      - name: nccs_level_1
+        description: "Level 1 of the NCCS classification hierarchy, from NCCS."
+      - name: nccs_level_2
+        description: "Level 2 of the NCCS classification hierarchy, from NCCS."
+      - name: nccs_level_3
+        description: "Level 3 of the NCCS classification hierarchy, from NCCS."
+      - name: f990_total_revenue_recent
+        description: "Total revenue in USD from the most recent Form 990 NCCS has."
+      - name: f990_total_income_recent
+        description: "Total income in USD from the most recent Form 990 NCCS has."
+      - name: f990_total_assets_recent
+        description: "Total assets in USD from the most recent Form 990 NCCS has."
+      - name: f990_total_expenses_recent
+        description: "Total expenses in USD from the most recent Form 990 NCCS has."
+      - name: org_name_current
+        description: "Most recent organization name, from NCCS."
+      - name: org_name_secondary
+        description: "Secondary organization name, from NCCS (org_name_sec)."
+      - name: org_person_in_care_of
+        description: "'In care of' name, from NCCS (org_pers_ico)."
+      - name: org_ruling_date
+        description: "Date tax-exempt status was granted, from NCCS."
+      - name: org_ruling_year
+        description: "Year tax-exempt status was granted, from NCCS."
+      - name: org_fiscal_year
+        description: "Fiscal year of the NCCS record, from NCCS."
+      - name: org_fiscal_period
+        description: "Fiscal period of the NCCS record, from NCCS."
+      - name: org_year_first
+        description: "First year the org appears in the NCCS files."
+      - name: org_year_last
+        description: "Latest year the org appears in the NCCS files; this table takes the newest such year per EIN."
+      - name: org_year_count
+        description: "Number of years the org appears in the NCCS files."
+      - name: f990_org_addr_street
+        description: "Street address from the org's Form 990, from NCCS."
+      - name: f990_org_addr_city
+        description: "City from the org's Form 990 address, from NCCS."
+      - name: f990_org_addr_state
+        description: "State from the org's Form 990 address, from NCCS."
+      - name: f990_org_addr_zip
+        description: "ZIP code from the org's Form 990 address, from NCCS."
+      - name: org_addr_full
+        description: "Full one-line address NCCS used for geocoding."
+      - name: org_addr_match
+        description: "Address NCCS's geocoder matched, as NCCS gives it."
+      - name: zcta_5
+        description: "Census ZIP Code Tabulation Area matched on the first 5 digits of the IRS ZIP, else of the NCCS Form 990 ZIP; null when neither matches."
+      - name: zcta_latitude
+        description: "Latitude of the ZCTA's internal point (Census)."
+      - name: zcta_longitude
+        description: "Longitude of the ZCTA's internal point (Census)."
+      - name: zcta_land_area_sqmi
+        description: "Land area of the ZCTA in square miles (Census)."
+      - name: zcta_water_area_sqmi
+        description: "Water area of the ZCTA in square miles (Census)."
+      - name: place_geoid
+        description: "Census place GEOID for the ZIP. Always null today: the ZIP-to-place table is not loaded."
+      - name: zcta_place_name
+        description: "Census place name for the ZIP. Always null today: the ZIP-to-place table is not loaded."
+      - name: county_fips
+        description: "5-digit county FIPS code for the ZIP (IRS ZIP first, else NCCS), from the HUD ZIP-to-county crosswalk: the county with the largest share of the ZIP's addresses (tot_ratio)."
+      - name: zcta_county_name
+        description: "County name for the ZIP. Always null today: the crosswalk step sets no name."
+      - name: best_latitude
+        description: "Best available latitude: the NCCS geocode, else the IRS ZIP's ZCTA point, else the NCCS ZIP's ZCTA point."
+      - name: best_longitude
+        description: "Best available longitude, in the same order as best_latitude."
+      - name: has_nccs_data
+        description: "True when an NCCS record was found for the EIN."
+      - name: has_geocoding
+        description: "True when NCCS gives both latitude and longitude."
+      - name: has_zcta_match
+        description: "True when zcta_5 is set (the IRS or NCCS ZIP matched a Census ZCTA)."
+      - name: irs_loaded_at
+        description: "When the IRS BMF row was loaded into bronze."
+      - name: nccs_loaded_at
+        description: "When the NCCS row was loaded into bronze; null without NCCS data."
+      - name: last_updated
+        description: "The later of irs_loaded_at and nccs_loaded_at."

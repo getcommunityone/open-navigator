@@ -17,7 +17,7 @@
 //
 // Editorial UI copy (signal descriptions, topic labels, "why people use it") is
 // kept verbatim from the prototype — that's interface text, not data figures.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, Link, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import api from '../lib/api'
@@ -31,21 +31,15 @@ import { useDocumentTitle } from '../utils/useDocumentTitle'
 import SiteHeader from '../components/SiteHeader'
 import AuthErrorBanner from '../components/AuthErrorBanner'
 import SiteFooter from '../components/SiteFooter'
-import { LensCarousel } from '../components/StoryLenses'
-import MeetingThumbnail from '../components/MeetingThumbnail'
-import { inferThumbnailKind } from '../lib/youtubeThumbnail'
-import { fetchMeetings, type MeetingCard } from '../api/meetings'
-import { NOT_ANALYZED, meetingHref, meetingToCard } from '../utils/whatsNewCard'
-import { AI_SUMMARY_LABEL, AI_SUMMARY_TOOLTIP, pickHeadline } from '../components/HeadlineSummary'
-import { highlightSnippet } from '../lib/highlight'
+import MeetingHighlights from '../components/place/MeetingHighlights'
+import { useMeetingHighlights } from '../hooks/useMeetingHighlights'
 import { useTopicStories } from '../hooks/useTopicStories'
 import HomeDataStories from '../components/home/HomeDataStories'
 import { STATE_CODES } from '../lib/usStates'
 import { stateName } from '../utils/routeMeta'
-import { HOME_CARD_QUERY, cardState, fetchWidening, widenedNote } from '../utils/homeWindow'
-import { lensRuleLine } from '../utils/lensRule'
 import {
-  NON_ORG_SEARCH_CATEGORY_TYPES,
+  QUICK_SEARCH_CATEGORY_TYPES,
+  TEXT_SEARCH_CATEGORY_TYPES,
   SEARCH_CATEGORIES,
   categoryCountDisplay,
   countForCategory,
@@ -252,62 +246,10 @@ html { scroll-behavior: smooth; }
 }
 `
 
-// Per-lens editorial styling, keyed by the API's lens id. Labels/descriptions
-// are UI copy; the cards & counts under them are real.
-const SIGNAL_META: Record<
-  string,
-  { name: string; icon: string; color: string; bg: string; desc: string }
-> = {
-  contested: { name: 'Contested', icon: '🔥', color: '#c2410c', bg: '#fff7ed', desc: 'Split votes and heated debate among officials or residents' },
-  money: { name: 'Money Moves', icon: '💵', color: '#047857', bg: '#ecfdf5', desc: 'Contracts, grants, and budget changes pulled from the record' },
-  flags: { name: 'Raised Eyebrows', icon: '🤨', color: '#7c3aed', bg: '#f5f3ff', desc: 'Unusual patterns — sole-source contracts, reversals, late additions. Manual human review recommended.' },
-  soon: { name: 'Moving Fast', icon: '⚡', color: '#b45309', bg: '#fffbeb', desc: 'Items moving quicker than the usual process' },
-  next: { name: 'Watch Next', icon: '👀', color: '#1d4ed8', bg: '#eff6ff', desc: 'Upcoming votes worth keeping on your radar' },
-}
-const WHEN: { label: string; window: string }[] = [
-  { label: 'Past month', window: 'month' },
-  { label: 'Past 3 months', window: 'quarter' },
-  { label: 'Past year', window: 'year' },
-  { label: 'All time', window: 'all' },
-]
-
 // Map a real /api/meetings card into the shared LensCarousel card shape so the
 // Left-side search scope: the shared category list (lib/searchCategories, #1221).
 // `types` is handed to /search as ?types= and an organization sub-type row adds
 // ?org_type=; 'All' sends no types param so the search spans everything.
-
-// ---- /api/lenses response (the subset we render) ----
-interface LensActivity {
-  icon: string
-  value: string
-  label: string
-  query?: string
-}
-interface LensCard {
-  headline: string
-  jurisdiction: string
-  date?: string
-  url?: string
-  // The same /api/lenses cards also carry per-card stat chips ("5–4 Vote",
-  // "1 Opposing views") and a state code — rendered by the LensCarousel.
-  stats: { value: string; label: string; tone?: 'plain' | 'green' | 'amber' | 'red' | 'blue' | 'purple' }[]
-  badge?: string
-  state_code?: string
-  state?: string
-}
-interface LensBlock {
-  id: string
-  label: string
-  placeholder: boolean
-  cards: LensCard[]
-}
-interface LensesResp {
-  lenses: LensBlock[]
-  activity: LensActivity[]
-  /** The window the cards cover: the requested one, or what `auto` resolved to (#1045). */
-  window?: string
-  location_label?: string
-}
 
 // One row of the hero search typeahead — a real /api/search result.
 interface SearchSuggestion {
@@ -376,41 +318,6 @@ const SUGGEST_ICON: Record<string, string> = {
 }
 
 // ── Small pieces ──────────────────────────────────────────────────────────
-function Chip({
-  active,
-  children,
-  onClick,
-  style,
-}: {
-  active?: boolean
-  children: React.ReactNode
-  onClick?: () => void
-  style?: React.CSSProperties
-}) {
-  return (
-    <button
-      onClick={onClick}
-      className="font-body"
-      style={{
-        padding: '8px 16px',
-        borderRadius: 999,
-        border: `1px solid ${active ? TEAL : '#d6d3d1'}`,
-        background: active ? TEAL : '#fff',
-        color: active ? '#fff' : '#1c1917',
-        boxShadow: active ? 'none' : '0 1px 2px rgba(28,25,23,0.05)',
-        fontSize: 14.5,
-        fontWeight: 600,
-        cursor: 'pointer',
-        whiteSpace: 'nowrap',
-        transition: 'all 120ms ease',
-        ...style,
-      }}
-    >
-      {children}
-    </button>
-  )
-}
-
 // ── Money hook (compact banner; opens the REAL modal) ───────────────────────
 // The "How much of your money is on the line?" teal banner. The CTA simply opens
 // the real <MoneyGameModal>; the modal itself owns location — if we already know
@@ -701,10 +608,6 @@ export default function HomeV9() {
     const t = setTimeout(() => setDebouncedQuery(query.trim()), 220)
     return () => clearTimeout(t)
   }, [query])
-  // null until the reader picks a window: the lenses ask for `auto`, the narrowest window that has decisions for the
-  // place, and the chip for the window the API resolved to is highlighted (#1045), so an Alabama reader whose newest
-  // analysed decision is months old isn't greeted by an empty "Past month".
-  const [pickedWhen, setWhen] = useState<(typeof WHEN)[number] | null>(null)
   const [showStrategicPlan, setShowStrategicPlan] = useState(false)
 
   // When arriving from another page via `/#how-it-works` (shared header nav),
@@ -763,63 +666,9 @@ export default function HomeV9() {
   }, [])
 
   // ── Real data ──
-  // A window with no contested or flagged cards widens on its own (month -> 3 months -> year -> all time, #1877); the
-  // reply carries the window it covers, and `widenedFrom` says what was asked first so the card can say so.
-  const {
-    data: lensesData,
-    isPending: lensesPending,
-    isError: lensesError,
-    refetch: refetchLenses,
-  } = useQuery<LensesResp & { widenedFrom?: string }>({
-    queryKey: ['home-v9-lenses', national, stateCode, city, pickedWhen?.window ?? 'auto'],
-    queryFn: async () => {
-      const start = pickedWhen?.window ?? 'auto'
-      const r = await fetchWidening<LensesResp>(
-        start,
-        (window) => {
-          const params: Record<string, string> = { window }
-          if (!national && stateCode) params.state = stateCode
-          if (!national && city) params.city = city
-          return api.get('/lenses', { params }).then((res) => res.data)
-        },
-        (d) =>
-          ['contested', 'flags'].every((id) => {
-            const l = d.lenses?.find((x) => x.id === id)
-            return !l || l.placeholder || l.cards.length === 0
-          }),
-      )
-      return { ...r.data, window: r.data.window ?? r.window, widenedFrom: r.widened ? r.requested : undefined }
-    },
-    staleTime: 5 * 60 * 1000,
-    ...HOME_CARD_QUERY,
-  })
-  // The window the shown cards cover: the reader's pick, else what `auto` resolved to.
-  const when: { label: string; window: string } = pickedWhen ??
-    WHEN.find((w) => w.window === lensesData?.window) ??
-    (lensesData?.window === 'fiveyear'
-      ? { label: 'Past 5 years', window: 'fiveyear' }
-      : { label: 'Recent', window: lensesData?.window ?? 'auto' })
-
-  // ── Recent meetings (REAL /api/meetings, sort=recent) ──
-  // Fallback content for the Contested / Raised Eyebrows lenses: when this place
-  // has analyzed transcripts but no lens activity yet (no contested votes or
-  // flagged patterns surfaced), we'd otherwise show two empty "No activity"
-  // cards. Instead we show the most recent meetings here — a real, useful
-  // signal — and hide the empty lens sections. Always a small page; only
-  // actually rendered when both lenses come back empty.
-  const { data: recentMeetingsData } = useQuery<MeetingCard[]>({
-    queryKey: ['home-v9-recent-meetings', national, stateCode, city],
-    queryFn: () =>
-      fetchMeetings({
-        state: national ? undefined : stateCode || undefined,
-        city: national ? undefined : city || undefined,
-        sort: 'recent',
-        limit: 6,
-      }).then((r) => r.items),
-    staleTime: 5 * 60 * 1000,
-    ...HOME_CARD_QUERY,
-  })
-  const recentMeetings = recentMeetingsData ?? []
+  // What's New, Contested and Raised Eyebrows, shared with the Your town pages (#4204).
+  const highlights = useMeetingHighlights({ national, stateCode, city })
+  const { when } = highlights
 
   // Browse-card badges are a genuine distinct-transcript count per category,
   // served pre-sorted (transcript_count desc, place pinned far right) by /api/browse/summary.
@@ -915,30 +764,40 @@ export default function HomeV9() {
     staleTime: 60 * 1000,
     placeholderData: (prev) => prev,
   })
-  const { data: catCountsData, isFetching: catCountsFetching } = useQuery<Record<string, number>>({
-    queryKey: ['home-v9-cat-counts', debouncedQuery, national, stateCode, city],
-    queryFn: async () => {
-      // Organizations (and its sub-types) come from orgFacetData above, so skip
-      // 'organizations' here to avoid scanning the 4.2M-row org table twice (#2124).
-      const params: Record<string, string> = {
-        types: NON_ORG_SEARCH_CATEGORY_TYPES.join(','),
-        limit: '1',
-        // #1225: counts only. The row legs (meetings, documents) were the ~20 s part on a common word; a type with no
-        // count query comes back absent, so its row shows no badge rather than a total from a capped row fetch.
-        counts_only: 'true',
-      }
-      if (debouncedQuery.length >= 2) params.q = debouncedQuery
-      if (!national && stateCode) params.state = stateCode
-      if (!national && city) params.city = city
-      const res = await api.get('/search/', { params }).then((r) => r.data).catch(() => null)
-      const totals = { ...(res?.type_totals ?? {}) } as Record<string, number>
-      delete totals.organizations // owned by orgFacetData; never fall back to unrequested 0
-      return totals
-    },
+  // Organizations (and its sub-types) come from orgFacetData above, so they are never asked for here: that would scan
+  // the 4.2M-row org table twice (#2124).
+  const fetchCategoryCounts = async (types: string[]): Promise<Record<string, number>> => {
+    const params: Record<string, string> = {
+      types: types.join(','),
+      limit: '1',
+      // #1225: counts only. The row legs (meetings, documents) were the ~20 s part on a common word; a type with no
+      // count query comes back absent, so its row shows no badge rather than a total from a capped row fetch.
+      counts_only: 'true',
+    }
+    if (debouncedQuery.length >= 2) params.q = debouncedQuery
+    if (!national && stateCode) params.state = stateCode
+    if (!national && city) params.city = city
+    const res = await api.get('/search/', { params }).then((r) => r.data).catch(() => null)
+    // Keep only what this call asked for: the API answers 0 for types it wasn't asked to count.
+    const totals = (res?.type_totals ?? {}) as Record<string, number>
+    return Object.fromEntries(types.filter((t) => totals[t] != null).map((t) => [t, totals[t]]))
+  }
+  // Two calls (#4140): the API answers when its slowest count is done, so the transcript counts go on their own.
+  const { data: quickCounts, isFetching: quickCountsFetching } = useQuery<Record<string, number>>({
+    queryKey: ['home-v9-cat-counts', 'quick', debouncedQuery, national, stateCode, city],
+    queryFn: () => fetchCategoryCounts(QUICK_SEARCH_CATEGORY_TYPES),
     enabled: catOpen,
     staleTime: 60 * 1000,
     placeholderData: (prev) => prev, // keep last counts while the next query loads
   })
+  const { data: textCounts, isFetching: textCountsFetching } = useQuery<Record<string, number>>({
+    queryKey: ['home-v9-cat-counts', 'text', debouncedQuery, national, stateCode, city],
+    queryFn: () => fetchCategoryCounts(TEXT_SEARCH_CATEGORY_TYPES),
+    enabled: catOpen,
+    staleTime: 60 * 1000,
+    placeholderData: (prev) => prev,
+  })
+  const catCountsData = { ...quickCounts, ...textCounts }
   // Each row maps 1:1 to its type_totals key (c.types); undefined when the API
   // didn't count that type (→ no badge). 'All' intentionally shows NO count: its
   // only honest value would be the sum across every type, but those catalogs sit
@@ -984,12 +843,6 @@ export default function HomeV9() {
   const showSuggest = suggestOpen && query.trim().length >= 2
 
   // ── Derived (all real) ──
-  const lenses = lensesData?.lenses ?? []
-  const lensById = useMemo(() => {
-    const m: Record<string, LensBlock> = {}
-    for (const l of lenses) m[l.id] = l
-    return m
-  }, [lenses])
 
   const runSearch = (q?: string) => {
     const term = (q ?? query).trim()
@@ -1045,236 +898,7 @@ export default function HomeV9() {
         <h2 className="font-display" style={{ fontSize: 26, fontWeight: 700, margin: '30px 0 0', color: '#1c1917' }} data-testid="places-heading">
           {national || !stateCode ? 'National' : city ? `${city}, ${stateCode}` : (stateName(stateCode) ?? stateCode)}
         </h2>
-        {(() => {
-          const contestedLens = lensById['contested']
-          const flagsLens = lensById['flags']
-          const contestedCards =
-            contestedLens && !contestedLens.placeholder ? contestedLens.cards.slice(0, 6) : []
-          const flagsCards = flagsLens && !flagsLens.placeholder ? flagsLens.cards.slice(0, 6) : []
-          // Only treat "empty" as real once the lenses query has resolved, so we
-          // don't flash the meetings fallback while the lenses are still loading.
-          const lensesEmpty = !!lensesData && contestedCards.length === 0 && flagsCards.length === 0
-          const showRecentFallback = lensesEmpty && recentMeetings.length > 0
-
-          // The single shared time-window selector — rendered in whichever
-          // section heads the block so Money Moves below always has its control.
-          const whenSelector = (
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginLeft: 'auto' }}>
-              {WHEN.map((w) => (
-                <Chip key={w.label} active={!!lensesData && when.window === w.window} onClick={() => setWhen(w)}>
-                  {w.label}
-                </Chip>
-              ))}
-            </div>
-          )
-
-          if (showRecentFallback) {
-            const fmtMeetingDate = (iso: string | null): string => {
-              if (!iso) return ''
-              const d = new Date(`${iso}T00:00:00`)
-              return Number.isNaN(d.getTime())
-                ? ''
-                : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-            }
-            return (
-              <section style={{ marginTop: 30 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-                  <div style={{ width: 44, height: 44, borderRadius: 12, background: '#eff6ff', display: 'grid', placeItems: 'center', fontSize: 21 }}>
-                    🗓️
-                  </div>
-                  <div style={{ flex: 1, minWidth: 200 }}>
-                    <h2 className="font-display" style={{ fontSize: 22, fontWeight: 700, margin: 0, color: '#2563eb' }}>
-                      Recent meetings
-                    </h2>
-                    <div style={{ fontSize: 14, color: '#78716c' }}>The latest meetings, analyzed or not yet · 📍 {placeLabel}</div>
-                  </div>
-                  {whenSelector}
-                </div>
-
-                <div style={{ marginTop: 16, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 14 }}>
-                  {recentMeetings.map((m) => {
-                    const place = [m.city || m.jurisdiction || '', m.state_code].filter(Boolean).join(', ')
-                    const date = fmtMeetingDate(m.date)
-                    const analyzed = m.analyzed !== false
-                    // #2095: a light AI summary fills in where there is no full analysis.
-                    const light = analyzed ? null : pickHeadline(false, m)
-                    const href = meetingHref(m)
-                    const open = () => {
-                      if (!href) return
-                      if (/^https?:\/\//.test(href)) window.open(href, '_blank', 'noopener,noreferrer')
-                      else navigate(href, { state: { fromHome: true } })
-                    }
-                    return (
-                      <button
-                        key={m.meeting_id ?? `video-${m.video_id}`}
-                        onClick={open}
-                        style={{ display: 'flex', flexDirection: 'column', textAlign: 'left', background: '#fff', border: '1px solid #e7e5e4', borderRadius: 14, padding: 0, overflow: 'hidden', cursor: 'pointer', fontFamily: 'inherit' }}
-                      >
-                        {m.video_id && (
-                          <MeetingThumbnail
-                            videoId={m.video_id}
-                            alt={m.title ?? undefined}
-                            place={place}
-                            date={m.date}
-                            kind={inferThumbnailKind(m.title)}
-                          />
-                        )}
-                        <div style={{ padding: '14px 16px' }}>
-                          {!analyzed && (
-                            <span title={light ? AI_SUMMARY_TOOLTIP : undefined} style={{ display: 'inline-block', marginBottom: 6, fontSize: 10.5, fontWeight: 600, letterSpacing: '0.01em', color: '#57534e', background: '#f5f5f4', borderRadius: 999, padding: '2px 9px' }}>
-                              {light ? AI_SUMMARY_LABEL : NOT_ANALYZED}
-                            </span>
-                          )}
-                          <div className="clamp2" style={{ fontSize: 15, fontWeight: 700, color: INK, lineHeight: 1.3 }}>
-                            {light ? light.title : m.title || 'Untitled meeting'}
-                          </div>
-                          {light && (
-                            <div className="clamp3" style={{ marginTop: 6, fontSize: 13, color: '#44403c', lineHeight: 1.4 }}>
-                              {light.summary}
-                            </div>
-                          )}
-                          <div style={{ marginTop: 6, fontSize: 12.5, color: '#78716c', display: 'flex', flexWrap: 'wrap', gap: '2px 10px' }}>
-                            {place && <span>📍 {place}</span>}
-                            {date && <span>{date}</span>}
-                          </div>
-                          {!analyzed && !light && m.evidence && (
-                            <div style={{ marginTop: 8 }}>
-                              {m.evidence_label && (
-                                <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.01em', color: '#5f6b66' }}>
-                                  Mentions · {m.evidence_label}
-                                </div>
-                              )}
-                              <div className="clamp2" style={{ marginTop: 2, fontSize: 13, color: '#56635e', lineHeight: 1.35 }}>
-                                {highlightSnippet(m.evidence)}
-                              </div>
-                            </div>
-                          )}
-                          {analyzed && m.decision_count > 0 && (
-                            <div style={{ marginTop: 8 }}>
-                              <span style={{ display: 'inline-block', fontSize: 11.5, fontWeight: 600, color: TEAL_DARK, background: '#ecfdf5', borderRadius: 999, padding: '2px 9px' }}>
-                                {m.decision_count} {m.decision_count === 1 ? 'decision' : 'decisions'}
-                              </span>
-                            </div>
-                          )}
-                        </div>
-                      </button>
-                    )
-                  })}
-                </div>
-              </section>
-            )
-          }
-
-          const renderLens = (id: 'contested' | 'flags', withSelector: boolean) => {
-            const meta = SIGNAL_META[id]
-            const cards = id === 'contested' ? contestedCards : flagsCards
-            const lensState = cardState({ isPending: lensesPending, isError: lensesError, hasData: !!lensesData, empty: cards.length === 0 })
-            const note = widenedNote(lensesData?.widenedFrom ?? '', lensesData?.window, !!lensesData?.widenedFrom)
-            return (
-              <section style={{ marginTop: 30 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-                  <div style={{ width: 44, height: 44, borderRadius: 12, background: meta.bg, display: 'grid', placeItems: 'center', fontSize: 21 }}>
-                    {meta.icon}
-                  </div>
-                  <div style={{ flex: 1, minWidth: 200 }}>
-                    <h2 className="font-display" style={{ fontSize: 22, fontWeight: 700, margin: 0, color: meta.color }}>
-                      {meta.name}
-                    </h2>
-                    <div style={{ fontSize: 14, color: '#78716c' }}>{meta.desc} · 📍 {placeLabel}</div>
-                  </div>
-                  {withSelector && whenSelector}
-                </div>
-
-                <div style={{ marginTop: 16 }}>
-                  {cards.length > 0 && (
-                    <p style={{ margin: '0 0 10px', fontSize: 13, color: '#78716c' }} data-testid="window-note">{lensRuleLine(id, note)}</p>
-                  )}
-                  {id === 'flags' && cards.length > 0 && (
-                    <div
-                      style={{
-                        marginBottom: 10,
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 6,
-                        borderRadius: 999,
-                        border: '1px solid #ddd6fe',
-                        background: '#f5f3ff',
-                        color: '#5b21b6',
-                        fontSize: 11.5,
-                        fontWeight: 600,
-                        padding: '5px 10px',
-                      }}
-                    >
-                      Manual human review recommended
-                    </div>
-                  )}
-                  {cards.length > 0 ? (
-                    <LensCarousel
-                      cards={cards}
-                      lens={{ id, em: meta.icon, label: meta.name, clr: meta.color }}
-                      unscoped={national}
-                    />
-                  ) : lensState === 'loading' ? (
-                    <div className="animate-pulse" role="status" aria-busy="true" style={{ background: '#f5f5f4', border: '1px solid #e7e5e4', borderRadius: 14, height: 120 }}>
-                      <span className="sr-only">Loading {meta.name}…</span>
-                    </div>
-                  ) : lensState === 'error' ? (
-                    <div role="alert" style={{ background: '#fff', border: '1px solid #e7e5e4', borderRadius: 14, padding: '28px 16px', textAlign: 'center', color: '#78716c', fontSize: 14 }}>
-                      {meta.name} could not be loaded right now.{' '}
-                      <button type="button" onClick={() => void refetchLenses()} style={{ fontWeight: 600, color: TEAL_DARK, textDecoration: 'underline', background: 'none', border: 0, cursor: 'pointer', font: 'inherit' }}>
-                        Try again
-                      </button>
-                    </div>
-                  ) : (
-                    <div style={{ background: '#fff', border: '1px solid #e7e5e4', borderRadius: 14, padding: '28px 16px', textAlign: 'center', color: '#78716c', fontSize: 14 }}>
-                      No {meta.name} activity in {placeLabel} in any time window yet.
-                    </div>
-                  )}
-                </div>
-              </section>
-            )
-          }
-
-          // "What's New" — the most recent meetings in this place, rendered in
-          // the same tiles the topic lenses use, regardless of whether each
-          // meeting produced a decision. Sits at the top of the block in the
-          // normal case; in the empty-lenses fallback the "Recent meetings" grid
-          // above already covers these, so we don't double up.
-          const whatsNewCards = recentMeetings.map(meetingToCard)
-          const whatsNewSection =
-            whatsNewCards.length > 0 ? (
-              <section style={{ marginTop: 30 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-                  <div style={{ width: 44, height: 44, borderRadius: 12, background: '#eff6ff', display: 'grid', placeItems: 'center', fontSize: 21 }}>
-                    🗓️
-                  </div>
-                  <div style={{ flex: 1, minWidth: 200 }}>
-                    <h2 className="font-display" style={{ fontSize: 22, fontWeight: 700, margin: 0, color: '#2563eb' }}>
-                      What&rsquo;s New
-                    </h2>
-                    <div style={{ fontSize: 14, color: '#78716c' }}>
-                      The most recent meetings, including ones not yet analyzed · 📍 {placeLabel}
-                    </div>
-                  </div>
-                </div>
-                <div style={{ marginTop: 16 }}>
-                  <LensCarousel
-                    cards={whatsNewCards}
-                    lens={{ id: 'whats-new', em: '🗓️', label: "What's New", clr: '#2563eb' }}
-                    unscoped={national}
-                  />
-                </div>
-              </section>
-            ) : null
-
-          return (
-            <>
-              {whatsNewSection}
-              {renderLens('contested', true)}
-              {renderLens('flags', false)}
-            </>
-          )
-        })()}
+        <MeetingHighlights data={highlights} placeLabel={placeLabel} national={national} />
         </section>
 
         {/* ── Money Moves — compact one-line summary (REAL /api/money-flow
@@ -1621,7 +1245,12 @@ export default function HomeV9() {
                 {SEARCH_CATEGORIES.map((c) => {
                   const selected = c.id === cat.id
                   const n = countForCat(c)
-                  const isCountFetching = c.types === 'organizations' ? orgFacetFetching : catCountsFetching
+                  const isCountFetching =
+                    c.types === 'organizations'
+                      ? orgFacetFetching
+                      : TEXT_SEARCH_CATEGORY_TYPES.includes(c.types)
+                        ? textCountsFetching
+                        : quickCountsFetching
                   const countState = categoryCountDisplay(c, n, isCountFetching)
                   return (
                     <button

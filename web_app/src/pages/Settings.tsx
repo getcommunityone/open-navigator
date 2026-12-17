@@ -21,18 +21,18 @@ import {
 } from '@heroicons/react/24/outline'
 import { tracedFetch } from '../lib/api'
 import {
-  DATA_EXPLORER_JURISDICTION_QUALITY,
   DATA_EXPLORER_MAP_BASE,
   DATA_EXPLORER_SCORECARD,
-  DATA_EXPLORER_STORY_QUALITY,
 } from '../utils/dataExplorerPaths'
 import {
   ADMIN_APPLICATION_LINKS,
   ADMIN_BASE,
   ADMIN_BATCH_JOBS,
+  ADMIN_JURISDICTION_QUALITY,
   ADMIN_LIGHTHOUSE_REPORT,
   ADMIN_MEETING_KINDS,
   ADMIN_READ_REVIEW,
+  ADMIN_STORY_QUALITY,
 } from '../utils/adminPaths'
 
 type Section = 'account' | 'site' | 'admin'
@@ -465,7 +465,7 @@ export default function Settings() {
                     <h2 className="text-base font-semibold text-slate-900">Site</h2>
                   </div>
                   <p className="text-sm text-slate-500 mb-2">
-                    Maps, scorecards, and data-quality tools for the public site
+                    Maps and scorecards for the public site
                   </p>
                   <StorySoundSetting />
                   {linkCard(
@@ -477,16 +477,6 @@ export default function Settings() {
                     'Data explorer — scorecard',
                     'Trends and benchmarks',
                     DATA_EXPLORER_SCORECARD,
-                  )}
-                  {linkCard(
-                    'Jurisdiction data quality',
-                    'Website / mapping coverage by entity',
-                    DATA_EXPLORER_JURISDICTION_QUALITY,
-                  )}
-                  {linkCard(
-                    'Story quality',
-                    'Story screens left out because the record is missing or all one clear outcome',
-                    DATA_EXPLORER_STORY_QUALITY,
                   )}
                 </div>
               )}
@@ -525,6 +515,16 @@ export default function Settings() {
                     'Read review',
                     'Check the Claude meeting reads, one item at a time',
                     ADMIN_READ_REVIEW,
+                  )}
+                  {linkCard(
+                    'Data quality',
+                    'Websites and YouTube channels on record, by kind of government',
+                    ADMIN_JURISDICTION_QUALITY,
+                  )}
+                  {linkCard(
+                    'Story quality',
+                    'Story screens left out because the record is missing or all one clear outcome',
+                    ADMIN_STORY_QUALITY,
                   )}
                   <div className="pt-2">
                     <div className="flex items-center gap-2 text-xs font-semibold text-slate-400 mb-2">

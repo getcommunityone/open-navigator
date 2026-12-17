@@ -12,11 +12,14 @@ in the [`Makefile`](https://github.com/getcommunityone/open-navigator/blob/main/
 [quickstart](../quickstart.md#database-backups) covers the one-time Drive setup. Tracking issue:
 [#1775](https://github.com/getcommunityone/open-navigator/issues/1775).
 
+How big everything is, and where each kind of data should live:
+[Data size and storage](../development/data-size-and-storage.md).
+
 ## What each command copies
 
 | Command | Copies | Personal data in the file? | Where it goes |
 | --- | --- | --- | --- |
-| `make backup VERSION=<label>` | The whole local warehouse (`open_navigator` and `openstates`) | Yes: the **local** copies of the app tables | `open-navigator-backups/` (the Drive folder link) |
+| `make backup VERSION=<label>` | The whole local warehouse (`open_navigator` and `openstates`) | Yes: the **local** copies of the app tables | `open-navigator-backups/` (a Drive folder only the owner can open) |
 | `make backup-public VERSION=<label>` | The local `public` schema, leaving out `PII_EXCLUDE_TABLES` | No | `open-navigator-backups/` |
 | `make backup-neon VERSION=<label>` | The live Neon database, leaving out `PII_EXCLUDE_TABLES` (since 16 December 2026) | No | `open-navigator-backups/` |
 
@@ -29,6 +32,13 @@ claims and edits, alert and email records, obituary partners and notices, and th
 equal to `RUNTIME_OWNED` in `packages/hosting/src/hosting/neon/sync_public_to_neon.py`, and another fails if
 `backup-neon` or `backup-public` stops leaving the list out
 (`packages/hosting/tests/test_neon_sync_data_center_tables.py`).
+
+## Who can open the folder
+
+Only the owner. `open-navigator-backups` on Google Drive holds full warehouse copies, which include accounts and other app
+tables. Never turn on "Anyone with the link" for it or for a folder above it: every file inside opens with it. To give
+someone data, [share one `make backup-neon` file](../quickstart.md#share-a-snapshot-with-a-collaborator) with their email
+address.
 
 ## How long it is kept
 

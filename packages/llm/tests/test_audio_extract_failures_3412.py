@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from types import SimpleNamespace
 
 import httpx
@@ -55,9 +56,11 @@ MINUTE_429 = json.dumps(
 def _isolated(tmp_path, monkeypatch):
     monkeypatch.setenv("GEMINI_KEY_STATE_FILE", str(tmp_path / "key_state.json"))
     monkeypatch.setenv("LLM_USAGE_LOG_DIR", str(tmp_path / "usage"))
-    for i in range(1, 11):
-        monkeypatch.delenv(f"GEMINI_API_KEY_{i}", raising=False)
-        monkeypatch.delenv(f"GEMINI_KEY_TIER_{i}", raising=False)
+    # Every numbered key, not only 1..10: a key past 10 stays in the pool and a failed
+    # assertion would print its value (#3592, #4093).
+    for name in list(os.environ):
+        if name.startswith(("GEMINI_API_KEY", "GEMINI_KEY_TIER")):
+            monkeypatch.delenv(name, raising=False)
     keys.reset_for_tests()
     yield
     keys.reset_for_tests()
@@ -499,12 +502,12 @@ def test_the_cli_loads_a_key_from_dotenv(tmp_path, monkeypatch):
     argv = ["batch", "--meetings", "m.json", "--out", "o.json", "--cap-usd", "1"]
     try:
         assert ae.main(argv) == 0
-        assert [(k.name, k.value, k.tier) for k in keys.ordered_keys()] == [
-            ("GEMINI_API_KEY_5", "from-dotenv", "free")
-        ]
+        loaded = list(keys.ordered_keys())
+        assert [(k.name, k.tier) for k in loaded] == [("GEMINI_API_KEY_5", "free")]
+        # The value is checked without putting it in the assertion text (#4093).
+        if not loaded or loaded[0].value != "from-dotenv":
+            raise AssertionError("dotenv key value did not match; value omitted")
     finally:
-        import os
-
         for name in ("GEMINI_API_KEY_5", "GEMINI_KEY_TIER_5"):
             os.environ.pop(name, None)
 

@@ -54,18 +54,22 @@ schema:
     name: jurisdiction_name
     logicalType: string
     physicalType: text
+    description: Name of the government whose meeting it is, from int_recorded_meeting.
   - id: state_code
     name: state_code
     logicalType: string
     physicalType: text
+    description: 2-letter state code, from int_recorded_meeting.
   - id: state
     name: state
     logicalType: string
     physicalType: text
+    description: Full state name, from int_recorded_meeting.
   - id: meeting_date
     name: meeting_date
     logicalType: date
     physicalType: date
+    description: Date of the meeting, from int_recorded_meeting (meetings with no date or a future date are left out there).
   - id: body_type
     name: body_type
     logicalType: string

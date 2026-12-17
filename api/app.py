@@ -46,8 +46,13 @@ app.add_middleware(
 )
 
 # Compress responses (notably the large /data JSON marts — county_metrics is
-# ~2.6MB, jurisdiction_mapping_quality ~6.6MB; both compress ~5-10x).
+# ~2.6MB; it compresses ~5-10x).
 app.add_middleware(GZipMiddleware, minimum_size=1000)
+
+# #4146: an admin-only data file is a 404 on every static path, even when an old copy is still on disk.
+from api.admin_only_files import AdminOnlyFilesMiddleware
+
+app.add_middleware(AdminOnlyFilesMiddleware)
 
 # Initialize components
 orchestrator = OrchestratorAgent()
@@ -711,6 +716,7 @@ app.include_router(data_center_drill_routes.router, prefix="/api")
 # Data center sites over time and recording coverage (#1348).
 from api.routes import data_center_sites_timeline as data_center_sites_timeline_routes
 from api.routes import recorded_coverage as recorded_coverage_routes
+from api.routes import places as places_routes  # Your town pages (#4204)
 from api.routes import editions as editions_routes  # weekly editions (#3514)
 
 app.include_router(data_center_sites_timeline_routes.router, prefix="/api")
@@ -793,6 +799,7 @@ app.include_router(recorded_coverage_routes.router, prefix="/api")
 from api.routes import version as version_routes
 
 app.include_router(version_routes.router, prefix="/api")
+app.include_router(places_routes.router, prefix="/api")  # #4204
 app.include_router(editions_routes.router, prefix="/api")
 # Data-center job-application links (#248): public list + admin screen.
 from api.routes import application_links as application_links_routes
@@ -858,8 +865,8 @@ if static_dir.exists():
 
     # Public /data tree, served the same paths as Vite dev. Covers the ACS
     # map/scorecard marts (/data/census-map), the per-state ZCTA (ZIP) tiles
-    # (/data/zctas — the lowest drilldown tier), and the jurisdiction-quality
-    # snapshot. Mounting only /data/census-map left the others 404ing.
+    # (/data/zctas — the lowest drilldown tier). Mounting only
+    # /data/census-map left the others 404ing.
     web_app_public = Path(__file__).parent.parent / "web_app" / "public"
     data_dir = web_app_public / "data"
     if data_dir.is_dir():

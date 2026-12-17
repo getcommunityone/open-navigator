@@ -1950,6 +1950,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/community-sites/{jurisdiction_id}/statement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Community Site Statement
+         * @description Set the government's own description and links ("From [government]"); a verified claim only.
+         */
+        put: operations["put_community_site_statement_api_community_sites__jurisdiction_id__statement_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/community-sites/{jurisdiction_id}/takedown": {
         parameters: {
             query?: never;
@@ -3693,6 +3713,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/jurisdiction-mapping/quality-snapshot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Quality Snapshot
+         * @description The last saved website quality snapshot (JSON), or 404 when this server holds none.
+         *
+         *     ``python -m ingestion.jurisdictions.mapping.export_quality_json`` writes it.
+         */
+        get: operations["get_quality_snapshot_api_jurisdiction_mapping_quality_snapshot_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/jurisdiction-mapping/unmapped": {
         parameters: {
             query?: never;
@@ -4878,6 +4920,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/people/comments/claims": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Review Queue
+         * @description Speaker claims in one status for a moderator, oldest first (pending ones wait longest at the top).
+         */
+        get: operations["review_queue_api_people_comments_claims_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/people/comments/claims/{speaker_claim_id}": {
         parameters: {
             query?: never;
@@ -4893,6 +4955,28 @@ export interface paths {
          * @description Delete one of the user's own requests and everything they typed in it. Anyone else's id answers 404.
          */
         delete: operations["delete_comment_claim_api_people_comments_claims__speaker_claim_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/people/comments/claims/{speaker_claim_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Review Claim
+         * @description Approve or reject one request and stamp ``reviewed_at``. An approved hide or remove shows on the next page load
+         *     (:func:`approved_hide_remove`). A moderator may change an earlier decision; deciding the same way again changes
+         *     nothing.
+         */
+        post: operations["review_claim_api_people_comments_claims__speaker_claim_id__review_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -4939,6 +5023,30 @@ export interface paths {
          *     non-official MDM persons.
          */
         get: operations["get_person_api_person__person_uid__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/places/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lookup Place
+         * @description One place's identity, by id or by state and city.
+         *
+         *     Example:
+         *         GET /api/places/lookup?jurisdiction_id=tuscaloosa_0177256
+         *         GET /api/places/lookup?state=AL&city=Tuscaloosa
+         */
+        get: operations["lookup_place_api_places_lookup_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8866,6 +8974,7 @@ export interface components {
             bodies: components["schemas"]["api__routes__governing_bodies__Body"][];
             /** Eligible */
             eligible: boolean;
+            from_government?: components["schemas"]["GovernmentStatement"] | null;
             governing?: components["schemas"]["GoverningLink"] | null;
             /** Ineligible Reason */
             ineligible_reason?: ("not_a_census_place" | "statistical_subdivision" | "consolidated_city" | "inactive_census_place" | "has_website") | null;
@@ -11780,6 +11889,8 @@ export interface components {
             name: string;
             /** Url */
             url?: string | null;
+            /** Value Label */
+            value_label?: string | null;
         };
         /** FollowCount */
         FollowCount: {
@@ -12162,6 +12273,24 @@ export interface components {
              * @default U.S. Census Bureau Geocoder (current boundaries)
              */
             source: string;
+        };
+        /**
+         * GovernmentStatement
+         * @description 'From [government]' (#3912): the government's own short description and links, written under a verified
+         *     claim and shown apart from the record, never over it.
+         */
+        GovernmentStatement: {
+            /** Description */
+            description?: string | null;
+            /** Government Name */
+            government_name: string;
+            /**
+             * Links
+             * @default []
+             */
+            links: components["schemas"]["StatementLink"][];
+            /** Updated At */
+            updated_at?: string | null;
         };
         /** GrandkidOutlookResponse */
         GrandkidOutlookResponse: {
@@ -13807,6 +13936,15 @@ export interface components {
              * @default 0
              */
             verified: number;
+        };
+        /** MatchedPlaceOut */
+        MatchedPlaceOut: {
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /** Link Url */
+            link_url: string;
+            /** Name */
+            name: string;
         };
         /**
          * MeetingBill
@@ -15634,6 +15772,43 @@ export interface components {
             name: string;
             /** Postal Code */
             postal_code?: string | null;
+            /** State */
+            state?: string | null;
+            /** State Code */
+            state_code?: string | null;
+        };
+        /** PlaceIdentity */
+        PlaceIdentity: {
+            /**
+             * County Geoid
+             * @description That county's 5-digit geoid; its own page is /jurisdiction/{county_geoid}.
+             */
+            county_geoid?: string | null;
+            /**
+             * County Name
+             * @description The county a city or town is in; null when it lies in more than one or isn't known.
+             */
+            county_name?: string | null;
+            /** Geoid */
+            geoid?: string | null;
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /**
+             * Jurisdiction Type
+             * @description city, town, county, school_district or state.
+             */
+            jurisdiction_type: string;
+            /**
+             * Name
+             * @description The government's name, e.g. 'Tuscaloosa' or 'Tuscaloosa County'.
+             */
+            name: string;
+            /**
+             * Shares City Name
+             * @description A town with a city of the same name in its state: records kept by name alone (officials, tax rates) are the city's, so the town's page leaves them out.
+             * @default false
+             */
+            shares_city_name: boolean;
             /** State */
             state?: string | null;
             /** State Code */
@@ -17888,6 +18063,11 @@ export interface components {
         };
         /** SavePageView */
         SavePageView: {
+            /**
+             * Matched Places
+             * @description After a save only: the places in the task's state that the page's links name. Null otherwise, or when the match couldn't run.
+             */
+            matched_places?: components["schemas"]["MatchedPlaceOut"][] | null;
             progress: components["schemas"]["SavePageProgress"];
             task?: components["schemas"]["SavePageTask"] | null;
         };
@@ -18396,6 +18576,14 @@ export interface components {
             /** Video Url */
             video_url?: string | null;
         };
+        /** SpeakerClaimDecisionIn */
+        SpeakerClaimDecisionIn: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "approve" | "reject";
+        };
         /** SpeakerClaimIn */
         SpeakerClaimIn: {
             /**
@@ -18429,6 +18617,43 @@ export interface components {
              * @enum {string}
              */
             requested_action: "claim" | "correct" | "hide" | "remove" | "feedback";
+            /** Speaker Claim Id */
+            speaker_claim_id: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "approved" | "rejected";
+        };
+        /** SpeakerClaimReviewOut */
+        SpeakerClaimReviewOut: {
+            /**
+             * Comment Source
+             * @enum {string}
+             */
+            comment_source: "public_comment" | "meeting_comment";
+            /** Confirms Meeting */
+            confirms_meeting: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Display Name */
+            display_name: string | null;
+            /** Gist */
+            gist: string | null;
+            /** Note */
+            note: string | null;
+            /** Public Comment Id */
+            public_comment_id: string;
+            /**
+             * Requested Action
+             * @enum {string}
+             */
+            requested_action: "claim" | "correct" | "hide" | "remove" | "feedback";
+            /** Reviewed At */
+            reviewed_at: string | null;
             /** Speaker Claim Id */
             speaker_claim_id: number;
             /**
@@ -18814,6 +19039,26 @@ export interface components {
              * @description 2-letter state code (the primary key of state_unemployment_help).
              */
             state_code: string;
+        };
+        /**
+         * StatementIn
+         * @description The government's own words for its page. Plain text; links are https only.
+         */
+        StatementIn: {
+            /** Description */
+            description?: string | null;
+            /** Links */
+            links?: components["schemas"]["StatementLink"][];
+        };
+        /**
+         * StatementLink
+         * @description One of the government's own links: plain label, https address.
+         */
+        StatementLink: {
+            /** Label */
+            label: string;
+            /** Url */
+            url: string;
         };
         /** StatementResults */
         StatementResults: {
@@ -25591,6 +25836,41 @@ export interface operations {
             };
         };
     };
+    put_community_site_statement_api_community_sites__jurisdiction_id__statement_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jurisdiction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatementIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GovernmentStatement"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     request_takedown_api_community_sites__jurisdiction_id__takedown_post: {
         parameters: {
             query?: never;
@@ -28363,6 +28643,24 @@ export interface operations {
             };
         };
     };
+    get_quality_snapshot_api_jurisdiction_mapping_quality_snapshot_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     list_unmapped_jurisdictions_api_jurisdiction_mapping_unmapped_get: {
         parameters: {
             query: {
@@ -28773,6 +29071,8 @@ export interface operations {
                 limit_per_lens?: number;
                 /** @description Free-text filter (ILIKE) over each card's display text (title / summary / jurisdiction / outcome / theme / city). Filters real rows only — lenses with no match come back empty. */
                 q?: string | null;
+                /** @description One government, by its exact id (#4204); state and city are then ignored. */
+                jurisdiction_id?: string | null;
             };
             header?: never;
             path?: never;
@@ -29574,6 +29874,8 @@ export interface operations {
                 state?: string | null;
                 /** @description City name (ILIKE on city / jurisdiction_name). */
                 city?: string | null;
+                /** @description One government, by its exact id (#4204); state and city are then ignored. */
+                jurisdiction_id?: string | null;
                 /** @description Free-text filter (ILIKE) over meeting title / jurisdiction. */
                 q?: string | null;
                 /** @description Governing body type that held the meeting (public.meeting_body_type), e.g. planning_zoning. */
@@ -29760,6 +30062,8 @@ export interface operations {
                 q?: string | null;
                 /** @description Date window: month|quarter|year|fiveyear|all|auto */
                 window?: string | null;
+                /** @description One government, by its exact id (#4204); state, city and county then come from it. Grants carry a state, not a town, so that lens is empty; the nonprofit lens shows only a city's own figure. */
+                jurisdiction_id?: string | null;
             };
             header?: never;
             path?: never;
@@ -30369,6 +30673,39 @@ export interface operations {
             };
         };
     };
+    review_queue_api_people_comments_claims_get: {
+        parameters: {
+            query?: {
+                /** @description Which requests to list */
+                status?: "pending" | "approved" | "rejected";
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpeakerClaimReviewOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     delete_comment_claim_api_people_comments_claims__speaker_claim_id__delete: {
         parameters: {
             query?: never;
@@ -30386,6 +30723,41 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_claim_api_people_comments_claims__speaker_claim_id__review_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                speaker_claim_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SpeakerClaimDecisionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpeakerClaimReviewOut"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -30482,6 +30854,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PersonDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    lookup_place_api_places_lookup_get: {
+        parameters: {
+            query?: {
+                /** @description A jurisdiction_id, or a census geoid. */
+                jurisdiction_id?: string | null;
+                /** @description 2-letter state code, with city. */
+                state?: string | null;
+                /** @description Place name within the state (the header's saved place). */
+                city?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceIdentity"];
                 };
             };
             /** @description Validation Error */
@@ -30827,6 +31235,10 @@ export interface operations {
                 district_function?: string | null;
                 /** @description A county's jurisdiction_id. Narrows the jurisdictions results to special districts listed in that county (by the county of the district's mailing address, #2927). filters.district_county_name echoes the county's name from the matched districts. */
                 district_county?: string | null;
+                /** @description Keep jurisdictions with at least this many people (#4145). Places with no population on record, which include every town and special district, are left out. Jurisdictions only. */
+                min_population?: number | null;
+                /** @description Keep jurisdictions with a website on record (#4145). Jurisdictions only. */
+                has_website?: boolean;
                 /** @description Filter organizations by NTEE code */
                 ntee_code?: string | null;
                 /** @description Comma-separated organization sub-types (OR'd), applied to the organizations type: nonprofit, foundation (private foundations, IRS foundation_code 02/03/04), church (places of worship), government, company (businesses + companies), healthcare, education, political. Omit for every searchable org type. */

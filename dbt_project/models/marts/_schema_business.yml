@@ -73,8 +73,10 @@ models:
         constraints:
           - type: not_null
       - name: first_mentioned_date
+        description: 'Date of the earliest meeting or decision that names the business (min mention_date in business_mention).'
         data_type: date
       - name: last_mentioned_date
+        description: 'Date of the most recent meeting or decision that names the business (max mention_date in business_mention).'
         data_type: date
 
   - name: business_mention
@@ -118,6 +120,7 @@ models:
           - accepted_values:
               values: ['meeting', 'decision']
       - name: source_record_id
+        description: 'ID of the record that names the business: the recording''s video_id when source_kind_code = meeting, the event_decision_id when it is decision.'
         data_type: text
         constraints:
           - type: not_null
@@ -128,10 +131,13 @@ models:
         description: 'The meeting date or decision date.'
         data_type: date
       - name: state_code
+        description: '2-letter state code of the meeting or decision that names the business (where the mention shows), not necessarily where the business is based.'
         data_type: text
       - name: jurisdiction_name
+        description: 'Name of the jurisdiction (city, county, etc.) that held the meeting or made the decision.'
         data_type: text
       - name: city
+        description: 'City of the meeting or decision that names the business, when known.'
         data_type: text
       - name: quote_text
         description: 'Verbatim text of the record that names the business, cut to about 300 characters.'

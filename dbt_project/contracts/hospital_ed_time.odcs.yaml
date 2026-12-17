@@ -92,6 +92,7 @@ schema:
     name: city
     logicalType: string
     physicalType: text
+    description: Hospital's city as CMS Care Compare lists it.
   - id: state_code
     name: state_code
     logicalType: string
@@ -106,6 +107,7 @@ schema:
     name: zip_code
     logicalType: string
     physicalType: text
+    description: Hospital's ZIP code as CMS Care Compare lists it; its first 5 digits are used to match care_location_id.
   - id: minutes
     name: minutes
     logicalType: integer

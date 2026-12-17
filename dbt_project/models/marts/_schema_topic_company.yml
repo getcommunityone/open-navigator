@@ -40,6 +40,7 @@ models:
         constraints:
           - type: not_null
       - name: company_name
+        description: "The company's display name, from the organization master satellite, the data_center_operators seed or the topic_companies seed."
         data_type: text
         constraints:
           - type: not_null
@@ -93,18 +94,25 @@ models:
           - accepted_values:
               values: ['meeting', 'decision']
       - name: video_id
+        description: "The meeting video the mention is in (or, for a decision, the first video of its meeting); null for a decision whose meeting has no video."
         data_type: text
       - name: event_decision_id
+        description: "The decision the company is named in (event_decision); null for a meeting mention."
         data_type: text
       - name: title
+        description: "Meeting title for a meeting mention, or the decision headline for a decision mention."
         data_type: text
       - name: event_date
+        description: "Date of the meeting (for a decision, the date of its meeting when known)."
         data_type: date
       - name: jurisdiction_name
+        description: "Name of the place (city, county, school district and so on) whose meeting or decision it is."
         data_type: text
       - name: state_code
+        description: "2-letter state code."
         data_type: text
       - name: state
+        description: "Full state name."
         data_type: text
       - name: url
         description: 'The recording (at the moment, for data center passages) or the decision page.'

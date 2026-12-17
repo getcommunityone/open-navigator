@@ -1,9 +1,11 @@
 import { useState, useRef, useEffect } from 'react'
 import { PlacesHandoff } from '../components/search/PlacesHandoff'
+import { SpellingCorrection } from '../components/search/SpellingCorrection'
 import { placesHandoffMode } from '../lib/placesBrowseUrl'
 import { Link, useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import { useQuery, keepPreviousData } from '@tanstack/react-query'
 import api from '../lib/api'
+import { fetchTabCounts, PREVIEW_TYPES } from '../lib/searchTabCounts'
 import { fetchTopics, type TopicSummary } from '../api/topics'
 import { fetchMeetingBodies } from '../api/meetings'
 import { BodyFilterView } from '../components/BodyFilter'
@@ -100,6 +102,9 @@ interface SearchResult {
 
 interface SearchResponse {
   query: string
+  // #4141: the spelling searched when the typed query matched nothing (null when searched as typed).
+  corrected_query?: string | null
+  corrected_from?: string | null
   total_results: number
   type_totals?: {
     leaders?: number
@@ -736,7 +741,8 @@ function UnifiedSearchInner() {
       
       const params: any = {
         q: debouncedQuery,
-        types: 'meetings,decisions,causes,leaders,persons,organizations,bills,topics,questions',
+        // #4139: at most four types per pause in typing (was nine), so a preview sends at most eight queries.
+        types: PREVIEW_TYPES.join(','),
         limit: 3
       }
       
@@ -820,11 +826,18 @@ function UnifiedSearchInner() {
     queryKey: ['search-tab-counts', activeQuery, [...selectedTypes].sort().join(','), selectedState, selectedCity, sortBy, nteeCategory, orgTypesKey, selectedTopicId, selectedCauseId, selectedQuestionId, selectedDocType, selectedEin, includeFullText, selectedBody],
     queryFn: async () => {
       if (!searchEnabled) return null
-      const params: Record<string, unknown> = { ...buildSearchParams(), types: selectedTypes.join(','), limit: 1, page: 1 }
+      // #4139: counts only (no row searches or snippets); fetchTabCounts asks for the few types the API can't count
+      // that way with the old limit=1 call, so the tabs and their real totals are unchanged.
       // Real per-sub-type org counts for the Filters' organization-type list (#1221).
-      if (selectedTypes.includes('organizations')) params.facets = 'org_type'
-      const response = await api.get('/search/', { params })
-      return response.data
+      const extra: Record<string, unknown> = selectedTypes.includes('organizations') ? { facets: 'org_type' } : {}
+      const data = await fetchTabCounts(
+        async (params) => (await api.get('/search/', { params })).data,
+        buildSearchParams(),
+        selectedTypes,
+        extra,
+      )
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- same untyped response the old api.get returned
+      return data as any
     },
     enabled: !!searchEnabled,
     placeholderData: keepPreviousData,
@@ -2287,7 +2300,7 @@ function UnifiedSearchInner() {
                     onClick={() => handleSearch()}
                     className="text-sm text-primary-600 hover:text-primary-700 font-medium"
                   >
-                    See all {previewResults.total_results} results →
+                    See all results →
                   </button>
                 </div>
                   </>
@@ -2914,10 +2927,16 @@ function UnifiedSearchInner() {
                     active tab's current page (pagination is per-tab). */}
                 <div className="mb-6">
                   <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+                  <div>
                   <h2 className="text-xl font-semibold text-gray-900">
                     {(tabCountsData?.total_results ?? searchResults.total_results).toLocaleString()} results
                     {searchResults.query ? ` for "${searchResults.query}"` : ''}
                   </h2>
+                  <SpellingCorrection
+                    correctedQuery={searchResults.corrected_query}
+                    correctedFrom={searchResults.corrected_from}
+                  />
+                  </div>
                   {/* Visible sort (#1009): the Filters panel's select is the same state. */}
                   <label className="inline-flex items-center gap-2 text-sm text-gray-700">
                     <span>Sort</span>
