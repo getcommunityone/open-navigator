@@ -7,12 +7,20 @@ models:
       event_decision_id). Assembles votes, money, competing views, public comment,
       recency, geocoded point, and cross-session occurrence/reversal. Normalization
       happens downstream in int_civic__item_signal_norms.
+      Sources: event_decision (latest extraction per decision), event_meeting,
+      int_civic__decision_place, jurisdictions (population), policy_theme_cofog,
+      bronze_public_participation_from_ai, event_decision_place and event_place_geocoded.
+      Signals with no source today are typed NULL stubs, never invented.
     columns:
       - name: event_decision_id
         description: "Grain key -> event_decision.event_decision_id (latest extraction)."
         tests:
           - unique
           - not_null
+      - name: decision_id
+        description: "The decision's id within its analysis, as the AI extraction gave it (event_decision.decision_id)."
+      - name: meeting_id
+        description: "The decision's meeting: event_decision.analysis_id, an event_meeting.event_meeting_id."
       - name: jurisdiction_id
         description: "The decision's government, from int_civic__decision_place (meeting first, name match last; #3472)."
       - name: jurisdiction_source
@@ -21,24 +29,90 @@ models:
           - accepted_values:
               arguments:
                 values: ['meeting_video', 'meeting', 'name_match']
+      - name: jurisdiction_name
+        description: "Place label the AI extraction gave the decision (event_decision.jurisdiction_name); free text, not resolved."
+      - name: state_code
+        description: "2-letter state code: the resolved government's state, else the decision's own, else the meeting's (int_civic__decision_place)."
+      - name: state
+        description: "Full state name for state_code."
+      - name: city
+        description: "City label from the AI extraction (event_decision.city); free text."
+      - name: population
+        description: "Population of the resolved government (jurisdictions.population); NULL when unresolved or unknown."
       - name: occurred_at
         description: "Meeting date (from event_meeting.meeting_date), falling back to event_date then extracted_at."
         tests:
           - not_null
+      - name: scheduled_for
+        description: "Date an upcoming item is scheduled for. Always NULL today: no upcoming-agenda source exists (documented stub)."
       - name: size_tier
         description: "Jurisdiction population quartile (1-4); 0 when population unresolved. Peer-window partition."
         tests:
           - not_null
+      - name: subject_id
+        description: "Subject id from the AI extraction (event_decision.subject_id); unique only within one analysis."
+      - name: subject_key
+        description: "Best-effort cross-session key: the normalized subject_id, else the headline lower-cased with non-alphanumerics collapsed to spaces."
+      - name: title
+        description: "Decision headline (event_decision.headline)."
+      - name: summary
+        description: "Decision statement text (event_decision.decision_statement)."
+      - name: primary_theme
+        description: "Primary policy theme the AI assigned (event_decision.primary_theme)."
+      - name: cofog_code
+        description: "COFOG (UN Classification of the Functions of Government) code for primary_theme, from seed policy_theme_cofog; NULL when unmapped."
+      - name: outcome
+        description: "Outcome text from the AI extraction (event_decision.outcome)."
+      - name: outcome_polarity
+        description: "1 when outcome reads as approved/adopted/passed, -1 when denied/rejected/tabled/deferred, 0 otherwise or NULL outcome (macro civic_outcome_polarity)."
+      - name: votes_yes
+        description: "Yes votes from event_decision.vote_tally->'yes' when it is an integer; else NULL."
+      - name: votes_no
+        description: "No votes from event_decision.vote_tally->'no' when it is an integer; else NULL."
+      - name: votes_abstain
+        description: "Abstentions. Always NULL: vote_tally only carries yes and no (documented stub)."
+      - name: total_votes
+        description: "votes_yes + votes_no + votes_abstain, with NULLs counted as 0."
+      - name: competing_views_count
+        description: "Number of entries in competing_views counter_views plus additional_views arrays; 0 when none."
+      - name: has_competing_views
+        description: "TRUE when competing_views_count > 0."
+      - name: public_comment_speaker_count
+        description: "Distinct public-comment speakers at the decision's meeting (bronze_public_participation_from_ai); 0 when none extracted."
+      - name: public_comment_duration_sec
+        description: "Total public-comment speaking time at the meeting, in seconds; NULL when no timed segments."
       - name: net_dollar_impact
         description: >
           Largest plausible fiscal |amount| among the decision's financial_item_refs
           after dropping non-monetary units, macroeconomic projections, hyperbole,
           amounts contradicting decision text, and uncorroborated >= $1B figures (#1622).
           Nullable: NULL when absent or gated out.
+      - name: financial_item_count
+        description: "Number of plausible fiscal items attached to the decision after the unit and hyperbole filters; 0 when none."
       - name: money_metric
         description: "ln(1 + coalesce(net_dollar_impact, 0)), log-compressed value percentile-ranked downstream."
         tests:
           - not_null
+      - name: is_new_or_increased_fee_tax
+        description: "TRUE when the decision adds or raises a fee or tax. Always NULL today: no source (documented stub)."
+      - name: is_consent_agenda
+        description: "TRUE when the item was on a consent agenda. Always NULL today: no source (documented stub)."
+      - name: debate_duration_sec
+        description: "Length of debate on the item, in seconds. Always NULL today: no source (documented stub)."
+      - name: primary_latitude
+        description: "Latitude (WGS84 degrees) of the decision's primary geocoded place (event_decision_place + event_place_geocoded); NULL when none. For proximity only, not scored."
+      - name: primary_longitude
+        description: "Longitude (WGS84 degrees) of the decision's primary geocoded place; NULL when none."
+      - name: appearance_idx
+        description: "1-based order of this decision among decisions with the same state_code and subject_key, by occurred_at. 1 = first appearance."
+      - name: is_reversal
+        description: "TRUE when a later appearance's outcome_polarity has the opposite sign to the previous appearance's (both non-zero)."
+      - name: is_revisit
+        description: "TRUE when appearance_idx > 1 (the subject came up before in the same state)."
+      - name: source_ai_model
+        description: "AI model that produced the extraction (event_decision.source_ai_model)."
+      - name: extracted_at
+        description: "When the AI extraction was produced (event_decision.extracted_at); latest per decision is kept."
 
   - name: int_civic__decision_place
     description: >
@@ -110,6 +184,10 @@ models:
           - relationships:
               to: ref('int_civic__item_signals')
               field: event_decision_id
+      - name: money_pct
+        description: "Raw percentile (0-1) of money_metric among decisions of the same size_tier in the trailing peer window (var civic_peer_window_days, default 365 days); ties count half; 0 when missing."
+      - name: engagement_pct
+        description: "Raw percentile (0-1) of public-comment engagement (speaker count, duration as tiebreak) in the same peer window; 0 when missing."
       - name: conflict
         description: "Vote closeness blended with competing-views presence; [0,1]."
         tests: &component_range
@@ -118,7 +196,7 @@ models:
               min_value: 0
               max_value: 1
       - name: money
-        description: "Percentile of log money within size_tier + trailing window; [0,1]."
+        description: "money_pct when net_dollar_impact > 0, else 0 (plus a fee/tax bonus only when var civic_enable_fee_tax_bonus is on); [0,1]."
         tests: *component_range
       - name: novelty
         description: "1/appearance_idx — first appearance of a subject for a body = 1.0; [0,1]."
@@ -133,5 +211,5 @@ models:
         description: "Forward items only: max(0, 1 - days_until/horizon); 0 today (no source); [0,1]."
         tests: *component_range
       - name: buried
-        description: "money_pct * (1 - discussion_pct) for low-discussion high-impact items; [0,1]."
+        description: "money_pct * (1 - engagement_pct) when the item has money and at least one public-comment speaker (engagement is the only discussion proxy today); else 0, unless var civic_enable_buried_no_discussion is on; [0,1]."
         tests: *component_range

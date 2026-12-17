@@ -29,8 +29,9 @@
          in bronze).
     speaker_meeting_label (#3396) is the meeting-wide label (S1, S2 ...) the text-cue stitch gave the slice-local
     speaker_label, by names heard and roles only (never voice); null without a speaker map. speaker_label stays for audit.
-    speaker_role is the role Pass 2 gave the speaker (official, staff, public, or unknown for anything else). No trait is
-    inferred.
+    speaker_role is the role Pass 2 gave the speaker (official, staff, public, or unknown for anything else), except that
+    a speaker who gives a home address, with no title and not on the roster, is public (#4085,
+    int_meeting_turn_gave_address). No trait is inferred.
 
     SOURCE: video_id and video_url point to the recording; transcript_id and loaded_at say which transcript and when it
     reached bronze (AGENTS.md, context).
@@ -56,7 +57,9 @@ turn as (
         lead(t.start_seconds) over (partition by t.video_id order by t.turn_no) as next_start,
         coalesce(nullif(trim(t.speaker_label), ''), '?')                        as speaker_label,
         t.speaker_meeting_label,
-        {{ mr_turn_role('t.role') }}                                            as speaker_role,
+        coalesce(ga.role, {{ mr_turn_role('t.role') }})                         as speaker_role,
+        -- the read called them an official: their voice label may be the chair's, so only their own turns follow them
+        coalesce(ga.role_read in ('official', 'staff') and ga.role = 'public', false) as role_corrected,
         nullif(trim(t.speaker_name), '')                                        as heard_name,
         t.turn_text,
         t.loaded_at,
@@ -66,6 +69,7 @@ turn as (
         )                                                                       as run_no
     from {{ ref('stg_meeting_pass2_turn') }} as t
     join latest as l on l.video_id = t.video_id and l.transcript_id = t.transcript_id
+    left join {{ ref('int_meeting_turn_gave_address') }} as ga on ga.video_id = t.video_id and ga.turn_id = t.turn_id
 ),
 
 flag as (
@@ -75,7 +79,7 @@ flag as (
 ),
 
 flagged_turn as (
-    select t.video_id, t.turn_id, t.speaker_label, t.run_no, t.speaker_role
+    select t.video_id, t.turn_id, t.speaker_label, t.run_no, t.speaker_role, t.role_corrected
     from turn as t
     join flag as f on f.video_id = t.video_id and f.turn_id = t.turn_id
 ),
@@ -94,7 +98,11 @@ kept as (
         select 1 from flagged_turn as f
         where f.video_id = t.video_id
           and f.speaker_label = t.speaker_label
-          and (f.run_no = t.run_no or f.speaker_role not in ('official', 'staff'))
+          and (
+                f.run_no = t.run_no
+                -- a resident found under the chair's label (#4085) takes out their own turns, not the chair's
+                or (f.speaker_role not in ('official', 'staff') and (not f.role_corrected or t.role_corrected))
+          )
     )
 ),
 

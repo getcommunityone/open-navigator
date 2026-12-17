@@ -44,7 +44,7 @@ models:
               arguments:
                 values: ['town_or_township', 'county', 'consolidated_city', 'same_area_city', 'none']
       - name: county_jurisdiction_id
-        description: "The active county holding most of its area, whichever body governs. Null where there is none."
+        description: "The active county holding most of its area (for a county subdivision, the county in the first five digits of its GEOID), whichever body governs. Null on county rows and where there is none."
         tests:
           - relationships:
               arguments:

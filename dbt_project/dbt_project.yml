@@ -36,6 +36,8 @@ on-run-start:
   - "{{ ensure_meeting_source_history_table() }}"
   # pasted Google News results; empty until someone saves a paste on /admin/news-refresh (#3199)
   - "{{ ensure_news_paste_tables() }}"
+  # ballot-measure location candidates and checks; empty until the loader runs (#2110)
+  - "{{ ensure_ballot_location_tables() }}"
 
 # Rebuild-proof the /search performance indexes. Models declare them in their dbt `indexes`
 # config (#938; built before the swap). If one still goes missing, its text-search leg
@@ -458,6 +460,15 @@ seeds:
         source: text
         read_date: date
         valid_until: date
+        audio_input_usd_per_1m: numeric(12,6)
+    llm_payment_source:
+      # #4088: how each provider was paid, by date, confirmed by the owner.
+      +column_types:
+        provider: text
+        from_date: date
+        to_date: date
+        paid_with: text
+        source: text
     legislative_item_status_map:
       # #2892: raw status text -> shared status list, per source; bills use ordered regexes (lowest priority first).
       +column_types:

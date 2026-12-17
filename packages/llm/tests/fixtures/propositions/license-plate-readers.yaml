@@ -1950,3 +1950,957 @@ items:
   axis: officials
   expected_label: unclear
   case: public_only
+- id: license-plate-readers.p1-procure:outcome:plain_for:00
+  passage: 'Corliss City Council, regular meeting. Mayor Abernathy: Next is the proposal to buy license plate readers for the police department. Councilmember Kowalczyk: I move to buy license plate readers for the police department as presented. Councilmember Delacroix: Second. Mayor Abernathy: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: license-plate-readers.p1-procure
+  axis: outcome
+  expected_label: adopted
+  case: plain_for
+- id: license-plate-readers.p1-procure:outcome:plain_for:01
+  passage: 'Brennan Township Board, regular meeting. Supervisor Marchetti: Next is the proposal to buy license plate readers for the police department. Trustee Tsosie: I move to buy license plate readers for the police department as presented. Trustee Holloway: Second. Supervisor Marchetti: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: license-plate-readers.p1-procure
+  axis: outcome
+  expected_label: adopted
+  case: plain_for
+- id: license-plate-readers.p1-procure:outcome:plain_for:02
+  passage: 'Halvorsen County Commission, regular meeting. Chair Linden: Next is the proposal to buy license plate readers for the police department. Commissioner Quintero: I move to buy license plate readers for the police department as presented. Commissioner Sorensen: Second. Chair Linden: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: license-plate-readers.p1-procure
+  axis: outcome
+  expected_label: adopted
+  case: plain_for
+- id: license-plate-readers.p1-procure:outcome:plain_against:00
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Kowalczyk: Next is the proposal to buy license plate readers for the police department. Trustee Delacroix: I can''t support it. Trustee Fenwick: Nor can I. Trustee Oyelaran: I move to buy license plate readers for the police department as presented. Trustee Marchetti: Second. Village President Kowalczyk: The clerk will call the roll. The motion fails, 1 to 4.'
+  proposition: license-plate-readers.p1-procure
+  axis: outcome
+  expected_label: rejected
+  case: plain_against
+- id: license-plate-readers.p1-procure:outcome:plain_against:01
+  passage: 'Westbrook City Council, regular meeting. Council President Tsosie: Next is the proposal to buy license plate readers for the police department. Councilmember Holloway: I can''t support it. Councilmember Brandvold: Nor can I. Councilmember Achebe: I move to buy license plate readers for the police department as presented. Councilmember Linden: Second. Council President Tsosie: The clerk will call the roll. The motion fails, 1 to 4.'
+  proposition: license-plate-readers.p1-procure
+  axis: outcome
+  expected_label: rejected
+  case: plain_against
+- id: license-plate-readers.p1-procure:outcome:plain_against:02
+  passage: 'Tamsin County Board, regular meeting. Chair Quintero: Next is the proposal to buy license plate readers for the police department. Supervisor Sorensen: I can''t support it. Supervisor Whitcombe: Nor can I. Supervisor Abernathy: I move to buy license plate readers for the police department as presented. Supervisor Kowalczyk: Second. Chair Quintero: The clerk will call the roll. The motion fails, 1 to 4.'
+  proposition: license-plate-readers.p1-procure
+  axis: outcome
+  expected_label: rejected
+  case: plain_against
+- id: license-plate-readers.p1-procure:outcome:both_sides:00
+  passage: 'Corliss City Council, regular meeting. Mayor Delacroix: We are on the proposal to buy license plate readers for the police department. Resident: I support it; the readers help police find stolen cars and missing people. Resident: Please vote no; the cameras log every driver in town, not just suspects. Councilmember Fenwick: I move to buy license plate readers for the police department as presented. Councilmember Oyelaran: Second. Mayor Delacroix: The clerk will call the roll. The motion carries, 3 to 2.'
+  proposition: license-plate-readers.p1-procure
+  axis: outcome
+  expected_label: adopted
+  case: both_sides
+- id: license-plate-readers.p1-procure:outcome:both_sides:01
+  passage: 'Brennan Township Board, regular meeting. Supervisor Holloway: We are on the proposal to buy license plate readers for the police department. Resident: I support it; the readers help police find stolen cars and missing people. Resident: Please vote no; the cameras log every driver in town, not just suspects. Trustee Brandvold: I move to buy license plate readers for the police department as presented. Trustee Achebe: Second. Supervisor Holloway: The clerk will call the roll. The motion carries, 4 to 1.'
+  proposition: license-plate-readers.p1-procure
+  axis: outcome
+  expected_label: adopted
+  case: both_sides
+- id: license-plate-readers.p1-procure:outcome:both_sides:02
+  passage: 'Halvorsen County Commission, regular meeting. Chair Sorensen: We are on the proposal to buy license plate readers for the police department. Resident: I support it; the readers help police find stolen cars and missing people. Resident: Please vote no; the cameras log every driver in town, not just suspects. Commissioner Whitcombe: I move to buy license plate readers for the police department as presented. Commissioner Abernathy: Second. Chair Sorensen: The clerk will call the roll. The motion fails, 2 to 3.'
+  proposition: license-plate-readers.p1-procure
+  axis: outcome
+  expected_label: rejected
+  case: both_sides
+- id: license-plate-readers.p1-procure:outcome:conditional_support:00
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Fenwick: We are on the proposal to buy license plate readers for the police department. Trustee Oyelaran: I will support it only if we start with the four highway entrances and add the downtown cameras after a year. Trustee Marchetti: I move to buy license plate readers for the police department, amended to start with the four highway entrances and add the downtown cameras after a year. Trustee Oyelaran: Second. Village President Fenwick: The clerk will call the roll. The motion carries, 5 to 0. It is approved as amended.'
+  proposition: license-plate-readers.p1-procure
+  axis: outcome
+  expected_label: adopted_with_changes
+  case: conditional_support
+- id: license-plate-readers.p1-procure:outcome:conditional_support:01
+  passage: 'Westbrook City Council, regular meeting. Council President Brandvold: We are on the proposal to buy license plate readers for the police department. Councilmember Achebe: I will support it only if we start with the four highway entrances and add the downtown cameras after a year. Councilmember Linden: I move to buy license plate readers for the police department, amended to start with the four highway entrances and add the downtown cameras after a year. Councilmember Achebe: Second. Council President Brandvold: The clerk will call the roll. The motion carries, 5 to 0. It is approved as amended.'
+  proposition: license-plate-readers.p1-procure
+  axis: outcome
+  expected_label: adopted_with_changes
+  case: conditional_support
+- id: license-plate-readers.p1-procure:outcome:amendment_request:00
+  passage: 'Tamsin County Board, regular meeting. Chair Whitcombe: Next is the proposal to buy license plate readers for the police department. Resident: Please amend it to start with the four highway entrances and add the downtown cameras after a year. Supervisor Abernathy: I move to amend it to start with the four highway entrances and add the downtown cameras after a year. Supervisor Kowalczyk: Second. Chair Whitcombe: The amendment carries 4 to 1. Now the main motion as amended. Chair Whitcombe: The clerk will call the roll. The motion carries, 4 to 1.'
+  proposition: license-plate-readers.p1-procure
+  axis: outcome
+  expected_label: adopted_with_changes
+  case: amendment_request
+- id: license-plate-readers.p1-procure:outcome:amendment_request:01
+  passage: 'Corliss City Council, regular meeting. Mayor Oyelaran: Next is the proposal to buy license plate readers for the police department. Resident: Please amend it to start with the four highway entrances and add the downtown cameras after a year. Councilmember Marchetti: I move to amend it to start with the four highway entrances and add the downtown cameras after a year. Councilmember Tsosie: Second. Mayor Oyelaran: The amendment carries 4 to 1. Now the main motion as amended. Mayor Oyelaran: The clerk will call the roll. The motion carries, 4 to 1.'
+  proposition: license-plate-readers.p1-procure
+  axis: outcome
+  expected_label: adopted_with_changes
+  case: amendment_request
+- id: license-plate-readers.p1-procure:outcome:rhetorical_ask:00
+  passage: 'Brennan Township Board, regular meeting. Supervisor Achebe: Next is the proposal to buy license plate readers for the police department. Trustee Linden: Why should the town keep a record of every car that drives through? Trustee Quintero: I move to buy license plate readers for the police department as presented. Trustee Sorensen: Second. Supervisor Achebe: The clerk will call the roll. The motion fails, 1 to 4.'
+  proposition: license-plate-readers.p1-procure
+  axis: outcome
+  expected_label: rejected
+  case: rhetorical_ask
+- id: license-plate-readers.p1-procure:outcome:rhetorical_ask:01
+  passage: 'Halvorsen County Commission, regular meeting. Chair Abernathy: Next is the proposal to buy license plate readers for the police department. Commissioner Kowalczyk: How many more stolen cars have to vanish before we act? Commissioner Delacroix: I move to buy license plate readers for the police department as presented. Commissioner Fenwick: Second. Chair Abernathy: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: license-plate-readers.p1-procure
+  axis: outcome
+  expected_label: adopted
+  case: rhetorical_ask
+- id: license-plate-readers.p1-procure:outcome:same_reason_both_ways:00
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Marchetti: Next is the proposal to buy license plate readers for the police department. Trustee Tsosie: About the reader proposal: it puts a camera on every road into town, which is why I am voting no. Trustee Holloway: I move to buy license plate readers for the police department as presented. Trustee Brandvold: Second. Village President Marchetti: The clerk will call the roll. The motion fails, 2 to 3.'
+  proposition: license-plate-readers.p1-procure
+  axis: outcome
+  expected_label: rejected
+  case: same_reason_both_ways
+- id: license-plate-readers.p1-procure:outcome:same_reason_both_ways:01
+  passage: 'Westbrook City Council, regular meeting. Council President Linden: Next is the proposal to buy license plate readers for the police department. Councilmember Quintero: About the reader proposal: it puts a camera on every road into town, which is why I am voting yes. Councilmember Sorensen: I move to buy license plate readers for the police department as presented. Councilmember Whitcombe: Second. Council President Linden: The clerk will call the roll. The motion carries, 4 to 1.'
+  proposition: license-plate-readers.p1-procure
+  axis: outcome
+  expected_label: adopted
+  case: same_reason_both_ways
+- id: license-plate-readers.p1-procure:outcome:long_opponent_short_supporters:00
+  passage: 'Tamsin County Board, regular meeting. Chair Kowalczyk: Next is the proposal to buy license plate readers for the police department. Supervisor Delacroix: I have a long list of objections. The cost study is three years old, the outreach was thin, the hearing schedule was rushed, and the equipment estimate was not explained. I could go on. Supervisor Fenwick: I disagree. I am for it. Supervisor Oyelaran: Same. I move to buy license plate readers for the police department as presented. Supervisor Marchetti: Second. Chair Kowalczyk: The clerk will call the roll. The motion carries, 4 to 1.'
+  proposition: license-plate-readers.p1-procure
+  axis: outcome
+  expected_label: adopted
+  case: long_opponent_short_supporters
+- id: license-plate-readers.p1-procure:outcome:public_for_officials_against:00
+  passage: 'Corliss City Council, regular meeting. Mayor Tsosie: Public comment on the proposal to buy license plate readers for the police department. Resident: I support it. Please approve it. Resident: I agree with the last speaker. Mayor Tsosie: Thank you. Members? Councilmember Holloway: I move to buy license plate readers for the police department as presented. Councilmember Brandvold: Second. Mayor Tsosie: The clerk will call the roll. The motion fails, 0 to 5.'
+  proposition: license-plate-readers.p1-procure
+  axis: outcome
+  expected_label: rejected
+  case: public_for_officials_against
+- id: license-plate-readers.p1-procure:outcome:public_for_officials_against:01
+  passage: 'Brennan Township Board, regular meeting. Supervisor Quintero: Public comment on the proposal to buy license plate readers for the police department. Resident: Please vote this down. Resident: I agree with the last speaker. Supervisor Quintero: Thank you. Members? Trustee Sorensen: I move to buy license plate readers for the police department as presented. Trustee Whitcombe: Second. Supervisor Quintero: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: license-plate-readers.p1-procure
+  axis: outcome
+  expected_label: adopted
+  case: public_for_officials_against
+- id: license-plate-readers.p1-procure:outcome:independence:00
+  passage: 'Halvorsen County Commission, regular meeting. Chair Delacroix: We are on the proposal to buy license plate readers for the police department. Commissioner Fenwick: I have separate concerns about the hearing schedule, and I''ll take that up another night. On this item, I move to buy license plate readers for the police department as presented. Commissioner Oyelaran: Second. Chair Delacroix: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: license-plate-readers.p1-procure
+  axis: outcome
+  expected_label: adopted
+  case: independence
+- id: license-plate-readers.p1-procure:outcome:independence:01
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Holloway: We are on the proposal to buy license plate readers for the police department. Trustee Brandvold: I have separate concerns about the hearing schedule, and I''ll take that up another night. On this item, I move to buy license plate readers for the police department as presented. Trustee Achebe: Second. Village President Holloway: The clerk will call the roll. The motion fails, 1 to 4.'
+  proposition: license-plate-readers.p1-procure
+  axis: outcome
+  expected_label: rejected
+  case: independence
+- id: license-plate-readers.p1-procure:outcome:officials_only:00
+  passage: 'Westbrook City Council, work session. Council President Sorensen: No public comment at a work session; members only. We are on the proposal to buy license plate readers for the police department. Councilmember Whitcombe: I''m not ready to decide; the vendor quote is three years old. I move to send the reader proposal to the public safety committee for another review. Councilmember Abernathy: Second. Council President Sorensen: All in favor? Aye. Opposed? None. It goes to the committee; nothing is decided tonight.'
+  proposition: license-plate-readers.p1-procure
+  axis: outcome
+  expected_label: referred_or_studied
+  case: officials_only
+- id: license-plate-readers.p1-procure:outcome:officials_only:01
+  passage: 'Tamsin County Board, special meeting. Chair Fenwick: Members only on the proposal to buy license plate readers for the police department. Supervisor Oyelaran: I move to buy license plate readers for the police department as presented. Supervisor Marchetti: Second. Chair Fenwick: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: license-plate-readers.p1-procure
+  axis: outcome
+  expected_label: adopted
+  case: officials_only
+- id: license-plate-readers.p1-procure:outcome:no_public_comment:00
+  passage: 'Corliss City Council, regular meeting. Mayor Brandvold: We are on the proposal to buy license plate readers for the police department. No one signed up to speak. Members? Councilmember Achebe: I move to buy license plate readers for the police department as presented. Councilmember Linden: Second. Mayor Brandvold: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: license-plate-readers.p1-procure
+  axis: outcome
+  expected_label: adopted
+  case: no_public_comment
+- id: license-plate-readers.p1-procure:outcome:no_public_comment:01
+  passage: 'Brennan Township Board, regular meeting. Supervisor Whitcombe: We are on the proposal to buy license plate readers for the police department. No one signed up to speak. Trustee Abernathy: I move to send the reader proposal to the public safety committee for another review. Trustee Kowalczyk: Second. Supervisor Whitcombe: All in favor? Aye. Any opposed? None. Staff will bring it back after the committee meets.'
+  proposition: license-plate-readers.p1-procure
+  axis: outcome
+  expected_label: referred_or_studied
+  case: no_public_comment
+- id: license-plate-readers.p1-procure:outcome:procedural_continuance:00
+  passage: 'Halvorsen County Commission, regular meeting. Chair Oyelaran: Next is the proposal to buy license plate readers for the police department. Commissioner Marchetti: I move to continue this item to the next regular meeting. Commissioner Tsosie: Second. Chair Oyelaran: All in favor? Aye. Opposed? None. The item is continued, and we will move on.'
+  proposition: license-plate-readers.p1-procure
+  axis: outcome
+  expected_label: continued
+  case: procedural_continuance
+- id: license-plate-readers.p1-procure:outcome:procedural_continuance:01
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Achebe: Next is the proposal to buy license plate readers for the police department. Trustee Linden: I move to continue this item to the first meeting in March. Trustee Quintero: Second. Village President Achebe: All in favor? Aye. Opposed? None. The item is continued, and we will move on.'
+  proposition: license-plate-readers.p1-procure
+  axis: outcome
+  expected_label: continued
+  case: procedural_continuance
+- id: license-plate-readers.p1-procure:outcome:procedural_continuance:02
+  passage: 'Westbrook City Council, regular meeting. Council President Abernathy: Next is the proposal to buy license plate readers for the police department. Councilmember Kowalczyk: I move to continue this item to a date to be set by the clerk. Councilmember Delacroix: Second. Council President Abernathy: All in favor? Aye. Opposed? None. The item is continued, and we will move on.'
+  proposition: license-plate-readers.p1-procure
+  axis: outcome
+  expected_label: continued
+  case: procedural_continuance
+- id: license-plate-readers.p1-procure:outcome:consent_vote:00
+  passage: 'Tamsin County Board, regular meeting. Chair Marchetti: The consent agenda has three items: the minutes of the last meeting, the proposal to buy license plate readers for the police department, and the cemetery gate repair. Does any member wish to pull an item? Hearing none. Supervisor Tsosie: Move to approve the consent agenda. Supervisor Holloway: Second. Chair Marchetti: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: license-plate-readers.p1-procure
+  axis: outcome
+  expected_label: adopted
+  case: consent_vote
+- id: license-plate-readers.p1-procure:outcome:consent_vote:01
+  passage: 'Corliss City Council, regular meeting. Mayor Linden: The consent agenda has three items: the treasurer''s report, the proposal to buy license plate readers for the police department, and the salt shed lease. Does any member wish to pull an item? Hearing none. Councilmember Quintero: Move to approve the consent agenda. Councilmember Sorensen: Second. Mayor Linden: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: license-plate-readers.p1-procure
+  axis: outcome
+  expected_label: adopted
+  case: consent_vote
+- id: license-plate-readers.p1-procure:outcome:reason_not_position:00
+  passage: 'Brennan Township Board, regular meeting. Supervisor Kowalczyk: We are on the proposal to buy license plate readers for the police department for discussion only. Trustee Delacroix: I am not ready to say how I will vote. The vendor''s demo has been posted online for two weeks. Trustee Fenwick: Same here; I want to hear more from staff. Supervisor Kowalczyk: Thank you. No action tonight. Next item.'
+  proposition: license-plate-readers.p1-procure
+  axis: outcome
+  expected_label: discussed_no_action
+  case: reason_not_position
+- id: license-plate-readers.p1-procure:outcome:reason_not_position:01
+  passage: 'Halvorsen County Commission, regular meeting. Chair Tsosie: We are on the proposal to buy license plate readers for the police department for discussion only. Commissioner Holloway: I am not ready to say how I will vote. Staff held two open houses last month. Commissioner Brandvold: Same here; I want to hear more from staff. Chair Tsosie: Thank you. No action tonight. Next item.'
+  proposition: license-plate-readers.p1-procure
+  axis: outcome
+  expected_label: discussed_no_action
+  case: reason_not_position
+- id: license-plate-readers.p1-procure:outcome:reason_not_position:02
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Quintero: We are on the proposal to buy license plate readers for the police department for discussion only. Trustee Sorensen: I am not ready to say how I will vote. The comment period closed on Friday. Trustee Whitcombe: Same here; I want to hear more from staff. Village President Quintero: Thank you. No action tonight. Next item.'
+  proposition: license-plate-readers.p1-procure
+  axis: outcome
+  expected_label: discussed_no_action
+  case: reason_not_position
+- id: license-plate-readers.p1-procure:outcome:passing_mention:00
+  passage: 'Westbrook City Council, regular meeting. Council President Delacroix: Next is the library roof contract. Councilmember Fenwick: Before we start, a reminder that the police department''s annual report, with the reader camera numbers, is posted online next week. Now, on the library roof contract: I move to approve the library roof contract. Councilmember Oyelaran: Second. Council President Delacroix: All in favor? Aye. It passes unanimously.'
+  proposition: license-plate-readers.p1-procure
+  axis: outcome
+  expected_label: no_item
+  case: passing_mention
+- id: license-plate-readers.p1-procure:outcome:passing_mention:01
+  passage: 'Tamsin County Board, regular meeting. Chair Holloway: Next is the salt shed lease. Supervisor Brandvold: Before we start, a reminder that the police open house is Saturday, and the reader cameras are on the tour. Now, on the salt shed lease: I move to approve the salt shed lease. Supervisor Achebe: Second. Chair Holloway: All in favor? Aye. It passes unanimously.'
+  proposition: license-plate-readers.p1-procure
+  axis: outcome
+  expected_label: no_item
+  case: passing_mention
+- id: license-plate-readers.p1-procure:outcome:passing_mention:02
+  passage: 'Corliss City Council, regular meeting. Mayor Sorensen: Next is the senior center lease. Councilmember Whitcombe: Before we start, a reminder that the county''s car seat check day is next month at the fire station. Now, on the senior center lease: I move to approve the senior center lease. Councilmember Abernathy: Second. Mayor Sorensen: All in favor? Aye. It passes unanimously.'
+  proposition: license-plate-readers.p1-procure
+  axis: outcome
+  expected_label: no_item
+  case: passing_mention
+- id: license-plate-readers.p1-procure:outcome:unrelated_sense:00
+  passage: 'Brennan Township Board, regular meeting. Supervisor Fenwick: Public comment on items not on the agenda. Resident: The e-reader lending kiosk at the library has been broken all week. Could someone fix it? Thank you. Supervisor Fenwick: Thank you. Next speaker. Hearing none, we''ll close public comment.'
+  proposition: license-plate-readers.p1-procure
+  axis: outcome
+  expected_label: no_item
+  case: unrelated_sense
+- id: license-plate-readers.p1-procure:outcome:unrelated_sense:01
+  passage: 'Halvorsen County Commission, regular meeting. Chair Brandvold: Public comment on items not on the agenda. Resident: The dog license renewal form on the town website won''t load. Can the office hours be posted? Thank you. Chair Brandvold: Thank you. Next speaker. Hearing none, we''ll close public comment.'
+  proposition: license-plate-readers.p1-procure
+  axis: outcome
+  expected_label: no_item
+  case: unrelated_sense
+- id: license-plate-readers.p1-procure:outcome:unrelated_sense:02
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Whitcombe: Public comment on items not on the agenda. Resident: The new lunch plates at the senior center crack in the dishwasher. Who do we call about replacing them? Thank you. Village President Whitcombe: Thank you. Next speaker. Hearing none, we''ll close public comment.'
+  proposition: license-plate-readers.p1-procure
+  axis: outcome
+  expected_label: no_item
+  case: unrelated_sense
+- id: license-plate-readers.p1-procure:outcome:routine_update:00
+  passage: 'Westbrook City Council, staff updates. Council President Oyelaran: Any updates from staff? Police Chief: A quick update on the proposal to buy license plate readers for the police department: staff is finishing the review, and it comes to you for a vote next month. Nothing for you to act on tonight. Councilmember Marchetti: Thank you, that is helpful. Council President Oyelaran: Noted. Next item.'
+  proposition: license-plate-readers.p1-procure
+  axis: outcome
+  expected_label: discussed_no_action
+  case: routine_update
+- id: license-plate-readers.p1-procure:outcome:routine_update:01
+  passage: 'Tamsin County Board, staff updates. Chair Achebe: Any updates from staff? Deputy Police Chief: A quick update on the proposal to buy license plate readers for the police department: staff is finishing the review, and it comes to you for a vote at the second meeting in April. Nothing for you to act on tonight. Supervisor Linden: Thank you, that is helpful. Chair Achebe: Noted. Next item.'
+  proposition: license-plate-readers.p1-procure
+  axis: outcome
+  expected_label: discussed_no_action
+  case: routine_update
+- id: license-plate-readers.p1-procure:outcome:routine_update:02
+  passage: 'Corliss City Council, staff updates. Mayor Abernathy: Any updates from staff? IT Director: A quick update on the proposal to buy license plate readers for the police department: staff is finishing the review, and it comes to you for a vote after the open house. Nothing for you to act on tonight. Councilmember Kowalczyk: Thank you, that is helpful. Mayor Abernathy: Noted. Next item.'
+  proposition: license-plate-readers.p1-procure
+  axis: outcome
+  expected_label: discussed_no_action
+  case: routine_update
+- id: license-plate-readers.p1-procure:outcome:wrong_topic:00
+  passage: 'Brennan Township Board, regular meeting. Supervisor Marchetti: Next is the fire station door repair. Trustee Tsosie: I support it; the need is clear. Trustee Holloway: I move to approve the fire station door repair. Trustee Brandvold: Second. Supervisor Marchetti: All in favor? Aye. It passes unanimously.'
+  proposition: license-plate-readers.p1-procure
+  axis: outcome
+  expected_label: no_item
+  case: wrong_topic
+- id: license-plate-readers.p1-procure:outcome:wrong_topic:01
+  passage: 'Halvorsen County Commission, regular meeting. Chair Linden: Next is the animal shelter roof. Commissioner Quintero: I support it; the need is clear. Commissioner Sorensen: I move to approve the animal shelter roof. Commissioner Whitcombe: Second. Chair Linden: All in favor? Aye. It passes unanimously.'
+  proposition: license-plate-readers.p1-procure
+  axis: outcome
+  expected_label: no_item
+  case: wrong_topic
+- id: license-plate-readers.p1-procure:outcome:wrong_topic:02
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Kowalczyk: Next is the storm drain cleaning contract. Trustee Delacroix: I support it; the need is clear. Trustee Fenwick: I move to approve the storm drain cleaning contract. Trustee Oyelaran: Second. Village President Kowalczyk: All in favor? Aye. It passes unanimously.'
+  proposition: license-plate-readers.p1-procure
+  axis: outcome
+  expected_label: no_item
+  case: wrong_topic
+- id: license-plate-readers.p1-procure:outcome:staff_paraphrase:00
+  passage: 'Westbrook City Council, regular meeting. Council President Tsosie: Staff has a summary of the correspondence on the proposal to buy license plate readers for the police department. Clerk: We received about forty emails. Some want it and some do not; we haven''t counted them. They are in the packet for your information. Councilmember Holloway: Thank you. I will read them. Council President Tsosie: This was informational only. Next item.'
+  proposition: license-plate-readers.p1-procure
+  axis: outcome
+  expected_label: discussed_no_action
+  case: staff_paraphrase
+- id: license-plate-readers.p1-procure:outcome:staff_paraphrase:01
+  passage: 'Tamsin County Board, regular meeting. Chair Quintero: Staff has a summary of the correspondence on the proposal to buy license plate readers for the police department. Clerk: We received sixty-two letters. Some want it and some do not; we haven''t counted them. They are in the packet for your information. Supervisor Sorensen: Thank you. I will read them. Chair Quintero: This was informational only. Next item.'
+  proposition: license-plate-readers.p1-procure
+  axis: outcome
+  expected_label: discussed_no_action
+  case: staff_paraphrase
+- id: license-plate-readers.p1-procure:outcome:staff_paraphrase:02
+  passage: 'Corliss City Council, regular meeting. Mayor Delacroix: Staff has a summary of the correspondence on the proposal to buy license plate readers for the police department. Clerk: We received a petition and about thirty emails. Some want it and some do not; we haven''t counted them. They are in the packet for your information. Councilmember Fenwick: Thank you. I will read them. Mayor Delacroix: This was informational only. Next item.'
+  proposition: license-plate-readers.p1-procure
+  axis: outcome
+  expected_label: discussed_no_action
+  case: staff_paraphrase
+- id: license-plate-readers.p1-procure:outcome:council_question_to_staff:00
+  passage: 'Brennan Township Board, regular meeting. Supervisor Holloway: We have the proposal to buy license plate readers for the police department on the agenda for questions only. Trustee Brandvold: What would the system cost? Staff: About ninety thousand dollars on the last estimate; it is in the packet. Trustee Achebe: When would it start? Staff: Not before next spring. Supervisor Holloway: Thank you. No action is scheduled tonight.'
+  proposition: license-plate-readers.p1-procure
+  axis: outcome
+  expected_label: discussed_no_action
+  case: council_question_to_staff
+- id: license-plate-readers.p1-procure:outcome:council_question_to_staff:01
+  passage: 'Halvorsen County Commission, regular meeting. Chair Sorensen: We have the proposal to buy license plate readers for the police department on the agenda for questions only. Commissioner Whitcombe: When would it start? Staff: Not before next spring. Commissioner Abernathy: Did the county attorney weigh in? Staff: Yes; their letter is in the packet. Chair Sorensen: Thank you. No action is scheduled tonight.'
+  proposition: license-plate-readers.p1-procure
+  axis: outcome
+  expected_label: discussed_no_action
+  case: council_question_to_staff
+- id: license-plate-readers.p1-procure:outcome:council_question_to_staff:02
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Fenwick: We have the proposal to buy license plate readers for the police department on the agenda for questions only. Trustee Oyelaran: Did the county attorney weigh in? Staff: Yes; their letter is in the packet. Trustee Marchetti: What would the system cost? Staff: About ninety thousand dollars on the last estimate; it is in the packet. Village President Fenwick: Thank you. No action is scheduled tonight.'
+  proposition: license-plate-readers.p1-procure
+  axis: outcome
+  expected_label: discussed_no_action
+  case: council_question_to_staff
+- id: license-plate-readers.p1-procure:outcome:public_only:00
+  passage: 'Westbrook City Council, public hearing on the proposal to buy license plate readers for the police department. Council President Brandvold: The hearing is open. Resident: I support it; the readers help police find stolen cars and missing people. Resident: I have concerns; the cameras log every driver in town, not just suspects. Council President Brandvold: Thank you. That closes the hearing. The board will take this up at a later meeting; no action tonight.'
+  proposition: license-plate-readers.p1-procure
+  axis: outcome
+  expected_label: discussed_no_action
+  case: public_only
+- id: license-plate-readers.p2-limits:outcome:plain_for:00
+  passage: 'Corliss City Council, regular meeting. Mayor Abernathy: Next is the proposal to adopt limits on how long license plate reader data is kept and who it is shared with. Councilmember Kowalczyk: I move to adopt limits on how long license plate reader data is kept and who it is shared with as presented. Councilmember Delacroix: Second. Mayor Abernathy: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: license-plate-readers.p2-limits
+  axis: outcome
+  expected_label: adopted
+  case: plain_for
+- id: license-plate-readers.p2-limits:outcome:plain_for:01
+  passage: 'Brennan Township Board, regular meeting. Supervisor Marchetti: Next is the proposal to adopt limits on how long license plate reader data is kept and who it is shared with. Trustee Tsosie: I move to adopt limits on how long license plate reader data is kept and who it is shared with as presented. Trustee Holloway: Second. Supervisor Marchetti: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: license-plate-readers.p2-limits
+  axis: outcome
+  expected_label: adopted
+  case: plain_for
+- id: license-plate-readers.p2-limits:outcome:plain_for:02
+  passage: 'Halvorsen County Commission, regular meeting. Chair Linden: Next is the proposal to adopt limits on how long license plate reader data is kept and who it is shared with. Commissioner Quintero: I move to adopt limits on how long license plate reader data is kept and who it is shared with as presented. Commissioner Sorensen: Second. Chair Linden: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: license-plate-readers.p2-limits
+  axis: outcome
+  expected_label: adopted
+  case: plain_for
+- id: license-plate-readers.p2-limits:outcome:plain_against:00
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Kowalczyk: Next is the proposal to adopt limits on how long license plate reader data is kept and who it is shared with. Trustee Delacroix: I can''t support it. Trustee Fenwick: Nor can I. Trustee Oyelaran: I move to adopt limits on how long license plate reader data is kept and who it is shared with as presented. Trustee Marchetti: Second. Village President Kowalczyk: The clerk will call the roll. The motion fails, 1 to 4.'
+  proposition: license-plate-readers.p2-limits
+  axis: outcome
+  expected_label: rejected
+  case: plain_against
+- id: license-plate-readers.p2-limits:outcome:plain_against:01
+  passage: 'Westbrook City Council, regular meeting. Council President Tsosie: Next is the proposal to adopt limits on how long license plate reader data is kept and who it is shared with. Councilmember Holloway: I can''t support it. Councilmember Brandvold: Nor can I. Councilmember Achebe: I move to adopt limits on how long license plate reader data is kept and who it is shared with as presented. Councilmember Linden: Second. Council President Tsosie: The clerk will call the roll. The motion fails, 1 to 4.'
+  proposition: license-plate-readers.p2-limits
+  axis: outcome
+  expected_label: rejected
+  case: plain_against
+- id: license-plate-readers.p2-limits:outcome:plain_against:02
+  passage: 'Tamsin County Board, regular meeting. Chair Quintero: Next is the proposal to adopt limits on how long license plate reader data is kept and who it is shared with. Supervisor Sorensen: I can''t support it. Supervisor Whitcombe: Nor can I. Supervisor Abernathy: I move to adopt limits on how long license plate reader data is kept and who it is shared with as presented. Supervisor Kowalczyk: Second. Chair Quintero: The clerk will call the roll. The motion fails, 1 to 4.'
+  proposition: license-plate-readers.p2-limits
+  axis: outcome
+  expected_label: rejected
+  case: plain_against
+- id: license-plate-readers.p2-limits:outcome:both_sides:00
+  passage: 'Corliss City Council, regular meeting. Mayor Delacroix: We are on the proposal to adopt limits on how long license plate reader data is kept and who it is shared with. Resident: I support it; no one''s driving record should sit on a server for years. Resident: Please vote no; cases that take months to solve need the data kept longer. Councilmember Fenwick: I move to adopt limits on how long license plate reader data is kept and who it is shared with as presented. Councilmember Oyelaran: Second. Mayor Delacroix: The clerk will call the roll. The motion carries, 3 to 2.'
+  proposition: license-plate-readers.p2-limits
+  axis: outcome
+  expected_label: adopted
+  case: both_sides
+- id: license-plate-readers.p2-limits:outcome:both_sides:01
+  passage: 'Brennan Township Board, regular meeting. Supervisor Holloway: We are on the proposal to adopt limits on how long license plate reader data is kept and who it is shared with. Resident: I support it; no one''s driving record should sit on a server for years. Resident: Please vote no; cases that take months to solve need the data kept longer. Trustee Brandvold: I move to adopt limits on how long license plate reader data is kept and who it is shared with as presented. Trustee Achebe: Second. Supervisor Holloway: The clerk will call the roll. The motion carries, 4 to 1.'
+  proposition: license-plate-readers.p2-limits
+  axis: outcome
+  expected_label: adopted
+  case: both_sides
+- id: license-plate-readers.p2-limits:outcome:both_sides:02
+  passage: 'Halvorsen County Commission, regular meeting. Chair Sorensen: We are on the proposal to adopt limits on how long license plate reader data is kept and who it is shared with. Resident: I support it; no one''s driving record should sit on a server for years. Resident: Please vote no; cases that take months to solve need the data kept longer. Commissioner Whitcombe: I move to adopt limits on how long license plate reader data is kept and who it is shared with as presented. Commissioner Abernathy: Second. Chair Sorensen: The clerk will call the roll. The motion fails, 2 to 3.'
+  proposition: license-plate-readers.p2-limits
+  axis: outcome
+  expected_label: rejected
+  case: both_sides
+- id: license-plate-readers.p2-limits:outcome:conditional_support:00
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Fenwick: We are on the proposal to adopt limits on how long license plate reader data is kept and who it is shared with. Trustee Oyelaran: I will support it only if we keep the data for ninety days instead of thirty. Trustee Marchetti: I move to adopt limits on how long license plate reader data is kept and who it is shared with, amended to keep the data for ninety days instead of thirty. Trustee Oyelaran: Second. Village President Fenwick: The clerk will call the roll. The motion carries, 5 to 0. It is approved as amended.'
+  proposition: license-plate-readers.p2-limits
+  axis: outcome
+  expected_label: adopted_with_changes
+  case: conditional_support
+- id: license-plate-readers.p2-limits:outcome:conditional_support:01
+  passage: 'Westbrook City Council, regular meeting. Council President Brandvold: We are on the proposal to adopt limits on how long license plate reader data is kept and who it is shared with. Councilmember Achebe: I will support it only if we keep the data for ninety days instead of thirty. Councilmember Linden: I move to adopt limits on how long license plate reader data is kept and who it is shared with, amended to keep the data for ninety days instead of thirty. Councilmember Achebe: Second. Council President Brandvold: The clerk will call the roll. The motion carries, 5 to 0. It is approved as amended.'
+  proposition: license-plate-readers.p2-limits
+  axis: outcome
+  expected_label: adopted_with_changes
+  case: conditional_support
+- id: license-plate-readers.p2-limits:outcome:amendment_request:00
+  passage: 'Tamsin County Board, regular meeting. Chair Whitcombe: Next is the proposal to adopt limits on how long license plate reader data is kept and who it is shared with. Resident: Please amend it to keep the data for ninety days instead of thirty. Supervisor Abernathy: I move to amend it to keep the data for ninety days instead of thirty. Supervisor Kowalczyk: Second. Chair Whitcombe: The amendment carries 4 to 1. Now the main motion as amended. Chair Whitcombe: The clerk will call the roll. The motion carries, 4 to 1.'
+  proposition: license-plate-readers.p2-limits
+  axis: outcome
+  expected_label: adopted_with_changes
+  case: amendment_request
+- id: license-plate-readers.p2-limits:outcome:amendment_request:01
+  passage: 'Corliss City Council, regular meeting. Mayor Oyelaran: Next is the proposal to adopt limits on how long license plate reader data is kept and who it is shared with. Resident: Please amend it to keep the data for ninety days instead of thirty. Councilmember Marchetti: I move to amend it to keep the data for ninety days instead of thirty. Councilmember Tsosie: Second. Mayor Oyelaran: The amendment carries 4 to 1. Now the main motion as amended. Mayor Oyelaran: The clerk will call the roll. The motion carries, 4 to 1.'
+  proposition: license-plate-readers.p2-limits
+  axis: outcome
+  expected_label: adopted_with_changes
+  case: amendment_request
+- id: license-plate-readers.p2-limits:outcome:rhetorical_ask:00
+  passage: 'Brennan Township Board, regular meeting. Supervisor Achebe: Next is the proposal to adopt limits on how long license plate reader data is kept and who it is shared with. Trustee Linden: Why should we tie the detectives'' hands? Trustee Quintero: I move to adopt limits on how long license plate reader data is kept and who it is shared with as presented. Trustee Sorensen: Second. Supervisor Achebe: The clerk will call the roll. The motion fails, 1 to 4.'
+  proposition: license-plate-readers.p2-limits
+  axis: outcome
+  expected_label: rejected
+  case: rhetorical_ask
+- id: license-plate-readers.p2-limits:outcome:rhetorical_ask:01
+  passage: 'Halvorsen County Commission, regular meeting. Chair Abernathy: Next is the proposal to adopt limits on how long license plate reader data is kept and who it is shared with. Commissioner Kowalczyk: Why should a trip to the grocery store sit in a database for years? Commissioner Delacroix: I move to adopt limits on how long license plate reader data is kept and who it is shared with as presented. Commissioner Fenwick: Second. Chair Abernathy: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: license-plate-readers.p2-limits
+  axis: outcome
+  expected_label: adopted
+  case: rhetorical_ask
+- id: license-plate-readers.p2-limits:outcome:same_reason_both_ways:00
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Marchetti: Next is the proposal to adopt limits on how long license plate reader data is kept and who it is shared with. Trustee Tsosie: About the reader data limits: it decides who outside the department can see where people drive, which is why I am voting no. Trustee Holloway: I move to adopt limits on how long license plate reader data is kept and who it is shared with as presented. Trustee Brandvold: Second. Village President Marchetti: The clerk will call the roll. The motion fails, 2 to 3.'
+  proposition: license-plate-readers.p2-limits
+  axis: outcome
+  expected_label: rejected
+  case: same_reason_both_ways
+- id: license-plate-readers.p2-limits:outcome:same_reason_both_ways:01
+  passage: 'Westbrook City Council, regular meeting. Council President Linden: Next is the proposal to adopt limits on how long license plate reader data is kept and who it is shared with. Councilmember Quintero: About the reader data limits: it decides who outside the department can see where people drive, which is why I am voting yes. Councilmember Sorensen: I move to adopt limits on how long license plate reader data is kept and who it is shared with as presented. Councilmember Whitcombe: Second. Council President Linden: The clerk will call the roll. The motion carries, 4 to 1.'
+  proposition: license-plate-readers.p2-limits
+  axis: outcome
+  expected_label: adopted
+  case: same_reason_both_ways
+- id: license-plate-readers.p2-limits:outcome:long_opponent_short_supporters:00
+  passage: 'Tamsin County Board, regular meeting. Chair Kowalczyk: Next is the proposal to adopt limits on how long license plate reader data is kept and who it is shared with. Supervisor Delacroix: I have a long list of objections. The cost study is three years old, the outreach was thin, the hearing schedule was rushed, and the equipment estimate was not explained. I could go on. Supervisor Fenwick: I disagree. I am for it. Supervisor Oyelaran: Same. I move to adopt limits on how long license plate reader data is kept and who it is shared with as presented. Supervisor Marchetti: Second. Chair Kowalczyk: The clerk will call the roll. The motion carries, 4 to 1.'
+  proposition: license-plate-readers.p2-limits
+  axis: outcome
+  expected_label: adopted
+  case: long_opponent_short_supporters
+- id: license-plate-readers.p2-limits:outcome:public_for_officials_against:00
+  passage: 'Corliss City Council, regular meeting. Mayor Tsosie: Public comment on the proposal to adopt limits on how long license plate reader data is kept and who it is shared with. Resident: I support it. Please approve it. Resident: I agree with the last speaker. Mayor Tsosie: Thank you. Members? Councilmember Holloway: I move to adopt limits on how long license plate reader data is kept and who it is shared with as presented. Councilmember Brandvold: Second. Mayor Tsosie: The clerk will call the roll. The motion fails, 0 to 5.'
+  proposition: license-plate-readers.p2-limits
+  axis: outcome
+  expected_label: rejected
+  case: public_for_officials_against
+- id: license-plate-readers.p2-limits:outcome:public_for_officials_against:01
+  passage: 'Brennan Township Board, regular meeting. Supervisor Quintero: Public comment on the proposal to adopt limits on how long license plate reader data is kept and who it is shared with. Resident: Please vote this down. Resident: I agree with the last speaker. Supervisor Quintero: Thank you. Members? Trustee Sorensen: I move to adopt limits on how long license plate reader data is kept and who it is shared with as presented. Trustee Whitcombe: Second. Supervisor Quintero: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: license-plate-readers.p2-limits
+  axis: outcome
+  expected_label: adopted
+  case: public_for_officials_against
+- id: license-plate-readers.p2-limits:outcome:independence:00
+  passage: 'Halvorsen County Commission, regular meeting. Chair Delacroix: We are on the proposal to adopt limits on how long license plate reader data is kept and who it is shared with. Commissioner Fenwick: I have separate concerns about the hearing schedule, and I''ll take that up another night. On this item, I move to adopt limits on how long license plate reader data is kept and who it is shared with as presented. Commissioner Oyelaran: Second. Chair Delacroix: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: license-plate-readers.p2-limits
+  axis: outcome
+  expected_label: adopted
+  case: independence
+- id: license-plate-readers.p2-limits:outcome:independence:01
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Holloway: We are on the proposal to adopt limits on how long license plate reader data is kept and who it is shared with. Trustee Brandvold: I have separate concerns about the hearing schedule, and I''ll take that up another night. On this item, I move to adopt limits on how long license plate reader data is kept and who it is shared with as presented. Trustee Achebe: Second. Village President Holloway: The clerk will call the roll. The motion fails, 1 to 4.'
+  proposition: license-plate-readers.p2-limits
+  axis: outcome
+  expected_label: rejected
+  case: independence
+- id: license-plate-readers.p2-limits:outcome:officials_only:00
+  passage: 'Westbrook City Council, work session. Council President Sorensen: No public comment at a work session; members only. We are on the proposal to adopt limits on how long license plate reader data is kept and who it is shared with. Councilmember Whitcombe: I''m not ready to decide; the state attorney general''s guidance is still pending. I move to send the reader data limits to the public safety committee for another review. Councilmember Abernathy: Second. Council President Sorensen: All in favor? Aye. Opposed? None. It goes to the committee; nothing is decided tonight.'
+  proposition: license-plate-readers.p2-limits
+  axis: outcome
+  expected_label: referred_or_studied
+  case: officials_only
+- id: license-plate-readers.p2-limits:outcome:officials_only:01
+  passage: 'Tamsin County Board, special meeting. Chair Fenwick: Members only on the proposal to adopt limits on how long license plate reader data is kept and who it is shared with. Supervisor Oyelaran: I move to adopt limits on how long license plate reader data is kept and who it is shared with as presented. Supervisor Marchetti: Second. Chair Fenwick: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: license-plate-readers.p2-limits
+  axis: outcome
+  expected_label: adopted
+  case: officials_only
+- id: license-plate-readers.p2-limits:outcome:no_public_comment:00
+  passage: 'Corliss City Council, regular meeting. Mayor Brandvold: We are on the proposal to adopt limits on how long license plate reader data is kept and who it is shared with. No one signed up to speak. Members? Councilmember Achebe: I move to adopt limits on how long license plate reader data is kept and who it is shared with as presented. Councilmember Linden: Second. Mayor Brandvold: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: license-plate-readers.p2-limits
+  axis: outcome
+  expected_label: adopted
+  case: no_public_comment
+- id: license-plate-readers.p2-limits:outcome:no_public_comment:01
+  passage: 'Brennan Township Board, regular meeting. Supervisor Whitcombe: We are on the proposal to adopt limits on how long license plate reader data is kept and who it is shared with. No one signed up to speak. Trustee Abernathy: I move to send the reader data limits to the public safety committee for another review. Trustee Kowalczyk: Second. Supervisor Whitcombe: All in favor? Aye. Any opposed? None. Staff will bring it back after the committee meets.'
+  proposition: license-plate-readers.p2-limits
+  axis: outcome
+  expected_label: referred_or_studied
+  case: no_public_comment
+- id: license-plate-readers.p2-limits:outcome:procedural_continuance:00
+  passage: 'Halvorsen County Commission, regular meeting. Chair Oyelaran: Next is the proposal to adopt limits on how long license plate reader data is kept and who it is shared with. Commissioner Marchetti: I move to continue this item to the next regular meeting. Commissioner Tsosie: Second. Chair Oyelaran: All in favor? Aye. Opposed? None. The item is continued, and we will move on.'
+  proposition: license-plate-readers.p2-limits
+  axis: outcome
+  expected_label: continued
+  case: procedural_continuance
+- id: license-plate-readers.p2-limits:outcome:procedural_continuance:01
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Achebe: Next is the proposal to adopt limits on how long license plate reader data is kept and who it is shared with. Trustee Linden: I move to continue this item to the first meeting in March. Trustee Quintero: Second. Village President Achebe: All in favor? Aye. Opposed? None. The item is continued, and we will move on.'
+  proposition: license-plate-readers.p2-limits
+  axis: outcome
+  expected_label: continued
+  case: procedural_continuance
+- id: license-plate-readers.p2-limits:outcome:procedural_continuance:02
+  passage: 'Westbrook City Council, regular meeting. Council President Abernathy: Next is the proposal to adopt limits on how long license plate reader data is kept and who it is shared with. Councilmember Kowalczyk: I move to continue this item to a date to be set by the clerk. Councilmember Delacroix: Second. Council President Abernathy: All in favor? Aye. Opposed? None. The item is continued, and we will move on.'
+  proposition: license-plate-readers.p2-limits
+  axis: outcome
+  expected_label: continued
+  case: procedural_continuance
+- id: license-plate-readers.p2-limits:outcome:consent_vote:00
+  passage: 'Tamsin County Board, regular meeting. Chair Marchetti: The consent agenda has three items: the minutes of the last meeting, the proposal to adopt limits on how long license plate reader data is kept and who it is shared with, and the cemetery gate repair. Does any member wish to pull an item? Hearing none. Supervisor Tsosie: Move to approve the consent agenda. Supervisor Holloway: Second. Chair Marchetti: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: license-plate-readers.p2-limits
+  axis: outcome
+  expected_label: adopted
+  case: consent_vote
+- id: license-plate-readers.p2-limits:outcome:consent_vote:01
+  passage: 'Corliss City Council, regular meeting. Mayor Linden: The consent agenda has three items: the treasurer''s report, the proposal to adopt limits on how long license plate reader data is kept and who it is shared with, and the salt shed lease. Does any member wish to pull an item? Hearing none. Councilmember Quintero: Move to approve the consent agenda. Councilmember Sorensen: Second. Mayor Linden: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: license-plate-readers.p2-limits
+  axis: outcome
+  expected_label: adopted
+  case: consent_vote
+- id: license-plate-readers.p2-limits:outcome:reason_not_position:00
+  passage: 'Brennan Township Board, regular meeting. Supervisor Kowalczyk: We are on the proposal to adopt limits on how long license plate reader data is kept and who it is shared with for discussion only. Trustee Delacroix: I am not ready to say how I will vote. The draft policy has been posted online for two weeks. Trustee Fenwick: Same here; I want to hear more from staff. Supervisor Kowalczyk: Thank you. No action tonight. Next item.'
+  proposition: license-plate-readers.p2-limits
+  axis: outcome
+  expected_label: discussed_no_action
+  case: reason_not_position
+- id: license-plate-readers.p2-limits:outcome:reason_not_position:01
+  passage: 'Halvorsen County Commission, regular meeting. Chair Tsosie: We are on the proposal to adopt limits on how long license plate reader data is kept and who it is shared with for discussion only. Commissioner Holloway: I am not ready to say how I will vote. Staff held two open houses last month. Commissioner Brandvold: Same here; I want to hear more from staff. Chair Tsosie: Thank you. No action tonight. Next item.'
+  proposition: license-plate-readers.p2-limits
+  axis: outcome
+  expected_label: discussed_no_action
+  case: reason_not_position
+- id: license-plate-readers.p2-limits:outcome:reason_not_position:02
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Quintero: We are on the proposal to adopt limits on how long license plate reader data is kept and who it is shared with for discussion only. Trustee Sorensen: I am not ready to say how I will vote. The comment period closed on Friday. Trustee Whitcombe: Same here; I want to hear more from staff. Village President Quintero: Thank you. No action tonight. Next item.'
+  proposition: license-plate-readers.p2-limits
+  axis: outcome
+  expected_label: discussed_no_action
+  case: reason_not_position
+- id: license-plate-readers.p2-limits:outcome:passing_mention:00
+  passage: 'Westbrook City Council, regular meeting. Council President Delacroix: Next is the library roof contract. Councilmember Fenwick: Before we start, a reminder that the police department''s annual report, with the reader data audit, is posted online next week. Now, on the library roof contract: I move to approve the library roof contract. Councilmember Oyelaran: Second. Council President Delacroix: All in favor? Aye. It passes unanimously.'
+  proposition: license-plate-readers.p2-limits
+  axis: outcome
+  expected_label: no_item
+  case: passing_mention
+- id: license-plate-readers.p2-limits:outcome:passing_mention:01
+  passage: 'Tamsin County Board, regular meeting. Chair Holloway: Next is the salt shed lease. Supervisor Brandvold: Before we start, a reminder that the staff privacy training is Thursday in the council chambers. Now, on the salt shed lease: I move to approve the salt shed lease. Supervisor Achebe: Second. Chair Holloway: All in favor? Aye. It passes unanimously.'
+  proposition: license-plate-readers.p2-limits
+  axis: outcome
+  expected_label: no_item
+  case: passing_mention
+- id: license-plate-readers.p2-limits:outcome:passing_mention:02
+  passage: 'Corliss City Council, regular meeting. Mayor Sorensen: Next is the senior center lease. Councilmember Whitcombe: Before we start, a reminder that the library''s free shredding day is Saturday morning. Now, on the senior center lease: I move to approve the senior center lease. Councilmember Abernathy: Second. Mayor Sorensen: All in favor? Aye. It passes unanimously.'
+  proposition: license-plate-readers.p2-limits
+  axis: outcome
+  expected_label: no_item
+  case: passing_mention
+- id: license-plate-readers.p2-limits:outcome:unrelated_sense:00
+  passage: 'Brennan Township Board, regular meeting. Supervisor Fenwick: Public comment on items not on the agenda. Resident: The speed limit sign on Orchard Lane is hidden by a tree. Could someone trim it? Thank you. Supervisor Fenwick: Thank you. Next speaker. Hearing none, we''ll close public comment.'
+  proposition: license-plate-readers.p2-limits
+  axis: outcome
+  expected_label: no_item
+  case: unrelated_sense
+- id: license-plate-readers.p2-limits:outcome:unrelated_sense:01
+  passage: 'Halvorsen County Commission, regular meeting. Chair Brandvold: Public comment on items not on the agenda. Resident: The library''s data plan hotspots are all checked out. Can more be ordered? Thank you. Chair Brandvold: Thank you. Next speaker. Hearing none, we''ll close public comment.'
+  proposition: license-plate-readers.p2-limits
+  axis: outcome
+  expected_label: no_item
+  case: unrelated_sense
+- id: license-plate-readers.p2-limits:outcome:unrelated_sense:02
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Whitcombe: Public comment on items not on the agenda. Resident: The ride share pickup spot at the depot blocks the bus stop. Who do we call about moving it? Thank you. Village President Whitcombe: Thank you. Next speaker. Hearing none, we''ll close public comment.'
+  proposition: license-plate-readers.p2-limits
+  axis: outcome
+  expected_label: no_item
+  case: unrelated_sense
+- id: license-plate-readers.p2-limits:outcome:routine_update:00
+  passage: 'Westbrook City Council, staff updates. Council President Oyelaran: Any updates from staff? Police Chief: A quick update on the proposal to adopt limits on how long license plate reader data is kept and who it is shared with: staff is finishing the review, and it comes to you for a vote next month. Nothing for you to act on tonight. Councilmember Marchetti: Thank you, that is helpful. Council President Oyelaran: Noted. Next item.'
+  proposition: license-plate-readers.p2-limits
+  axis: outcome
+  expected_label: discussed_no_action
+  case: routine_update
+- id: license-plate-readers.p2-limits:outcome:routine_update:01
+  passage: 'Tamsin County Board, staff updates. Chair Achebe: Any updates from staff? Deputy Police Chief: A quick update on the proposal to adopt limits on how long license plate reader data is kept and who it is shared with: staff is finishing the review, and it comes to you for a vote at the second meeting in April. Nothing for you to act on tonight. Supervisor Linden: Thank you, that is helpful. Chair Achebe: Noted. Next item.'
+  proposition: license-plate-readers.p2-limits
+  axis: outcome
+  expected_label: discussed_no_action
+  case: routine_update
+- id: license-plate-readers.p2-limits:outcome:routine_update:02
+  passage: 'Corliss City Council, staff updates. Mayor Abernathy: Any updates from staff? IT Director: A quick update on the proposal to adopt limits on how long license plate reader data is kept and who it is shared with: staff is finishing the review, and it comes to you for a vote after the open house. Nothing for you to act on tonight. Councilmember Kowalczyk: Thank you, that is helpful. Mayor Abernathy: Noted. Next item.'
+  proposition: license-plate-readers.p2-limits
+  axis: outcome
+  expected_label: discussed_no_action
+  case: routine_update
+- id: license-plate-readers.p2-limits:outcome:wrong_topic:00
+  passage: 'Brennan Township Board, regular meeting. Supervisor Marchetti: Next is the fire station door repair. Trustee Tsosie: I support it; the need is clear. Trustee Holloway: I move to approve the fire station door repair. Trustee Brandvold: Second. Supervisor Marchetti: All in favor? Aye. It passes unanimously.'
+  proposition: license-plate-readers.p2-limits
+  axis: outcome
+  expected_label: no_item
+  case: wrong_topic
+- id: license-plate-readers.p2-limits:outcome:wrong_topic:01
+  passage: 'Halvorsen County Commission, regular meeting. Chair Linden: Next is the animal shelter roof. Commissioner Quintero: I support it; the need is clear. Commissioner Sorensen: I move to approve the animal shelter roof. Commissioner Whitcombe: Second. Chair Linden: All in favor? Aye. It passes unanimously.'
+  proposition: license-plate-readers.p2-limits
+  axis: outcome
+  expected_label: no_item
+  case: wrong_topic
+- id: license-plate-readers.p2-limits:outcome:wrong_topic:02
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Kowalczyk: Next is the storm drain cleaning contract. Trustee Delacroix: I support it; the need is clear. Trustee Fenwick: I move to approve the storm drain cleaning contract. Trustee Oyelaran: Second. Village President Kowalczyk: All in favor? Aye. It passes unanimously.'
+  proposition: license-plate-readers.p2-limits
+  axis: outcome
+  expected_label: no_item
+  case: wrong_topic
+- id: license-plate-readers.p2-limits:outcome:staff_paraphrase:00
+  passage: 'Westbrook City Council, regular meeting. Council President Tsosie: Staff has a summary of the correspondence on the proposal to adopt limits on how long license plate reader data is kept and who it is shared with. Clerk: We received about forty emails. Some want it and some do not; we haven''t counted them. They are in the packet for your information. Councilmember Holloway: Thank you. I will read them. Council President Tsosie: This was informational only. Next item.'
+  proposition: license-plate-readers.p2-limits
+  axis: outcome
+  expected_label: discussed_no_action
+  case: staff_paraphrase
+- id: license-plate-readers.p2-limits:outcome:staff_paraphrase:01
+  passage: 'Tamsin County Board, regular meeting. Chair Quintero: Staff has a summary of the correspondence on the proposal to adopt limits on how long license plate reader data is kept and who it is shared with. Clerk: We received sixty-two letters. Some want it and some do not; we haven''t counted them. They are in the packet for your information. Supervisor Sorensen: Thank you. I will read them. Chair Quintero: This was informational only. Next item.'
+  proposition: license-plate-readers.p2-limits
+  axis: outcome
+  expected_label: discussed_no_action
+  case: staff_paraphrase
+- id: license-plate-readers.p2-limits:outcome:staff_paraphrase:02
+  passage: 'Corliss City Council, regular meeting. Mayor Delacroix: Staff has a summary of the correspondence on the proposal to adopt limits on how long license plate reader data is kept and who it is shared with. Clerk: We received a petition and about thirty emails. Some want it and some do not; we haven''t counted them. They are in the packet for your information. Councilmember Fenwick: Thank you. I will read them. Mayor Delacroix: This was informational only. Next item.'
+  proposition: license-plate-readers.p2-limits
+  axis: outcome
+  expected_label: discussed_no_action
+  case: staff_paraphrase
+- id: license-plate-readers.p2-limits:outcome:council_question_to_staff:00
+  passage: 'Brennan Township Board, regular meeting. Supervisor Holloway: We have the proposal to adopt limits on how long license plate reader data is kept and who it is shared with on the agenda for questions only. Trustee Brandvold: What would the system cost? Staff: About ninety thousand dollars on the last estimate; it is in the packet. Trustee Achebe: When would it start? Staff: Not before next spring. Supervisor Holloway: Thank you. No action is scheduled tonight.'
+  proposition: license-plate-readers.p2-limits
+  axis: outcome
+  expected_label: discussed_no_action
+  case: council_question_to_staff
+- id: license-plate-readers.p2-limits:outcome:council_question_to_staff:01
+  passage: 'Halvorsen County Commission, regular meeting. Chair Sorensen: We have the proposal to adopt limits on how long license plate reader data is kept and who it is shared with on the agenda for questions only. Commissioner Whitcombe: When would it start? Staff: Not before next spring. Commissioner Abernathy: Did the county attorney weigh in? Staff: Yes; their letter is in the packet. Chair Sorensen: Thank you. No action is scheduled tonight.'
+  proposition: license-plate-readers.p2-limits
+  axis: outcome
+  expected_label: discussed_no_action
+  case: council_question_to_staff
+- id: license-plate-readers.p2-limits:outcome:council_question_to_staff:02
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Fenwick: We have the proposal to adopt limits on how long license plate reader data is kept and who it is shared with on the agenda for questions only. Trustee Oyelaran: Did the county attorney weigh in? Staff: Yes; their letter is in the packet. Trustee Marchetti: What would the system cost? Staff: About ninety thousand dollars on the last estimate; it is in the packet. Village President Fenwick: Thank you. No action is scheduled tonight.'
+  proposition: license-plate-readers.p2-limits
+  axis: outcome
+  expected_label: discussed_no_action
+  case: council_question_to_staff
+- id: license-plate-readers.p2-limits:outcome:public_only:00
+  passage: 'Westbrook City Council, public hearing on the proposal to adopt limits on how long license plate reader data is kept and who it is shared with. Council President Brandvold: The hearing is open. Resident: I support it; no one''s driving record should sit on a server for years. Resident: I have concerns; cases that take months to solve need the data kept longer. Council President Brandvold: Thank you. That closes the hearing. The board will take this up at a later meeting; no action tonight.'
+  proposition: license-plate-readers.p2-limits
+  axis: outcome
+  expected_label: discussed_no_action
+  case: public_only
+- id: license-plate-readers.p3-remove:outcome:plain_for:00
+  passage: 'Corliss City Council, regular meeting. Mayor Abernathy: Next is the proposal to remove the license plate readers. Councilmember Kowalczyk: I move to remove the license plate readers as presented. Councilmember Delacroix: Second. Mayor Abernathy: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: license-plate-readers.p3-remove
+  axis: outcome
+  expected_label: repealed_or_removed
+  case: plain_for
+- id: license-plate-readers.p3-remove:outcome:plain_for:01
+  passage: 'Brennan Township Board, regular meeting. Supervisor Marchetti: Next is the proposal to remove the license plate readers. Trustee Tsosie: I move to remove the license plate readers as presented. Trustee Holloway: Second. Supervisor Marchetti: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: license-plate-readers.p3-remove
+  axis: outcome
+  expected_label: repealed_or_removed
+  case: plain_for
+- id: license-plate-readers.p3-remove:outcome:plain_for:02
+  passage: 'Halvorsen County Commission, regular meeting. Chair Linden: Next is the proposal to remove the license plate readers. Commissioner Quintero: I move to remove the license plate readers as presented. Commissioner Sorensen: Second. Chair Linden: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: license-plate-readers.p3-remove
+  axis: outcome
+  expected_label: repealed_or_removed
+  case: plain_for
+- id: license-plate-readers.p3-remove:outcome:plain_against:00
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Kowalczyk: Next is the proposal to remove the license plate readers. Trustee Delacroix: I can''t support it. Trustee Fenwick: Nor can I. Trustee Oyelaran: I move to remove the license plate readers as presented. Trustee Marchetti: Second. Village President Kowalczyk: The clerk will call the roll. The motion fails, 1 to 4.'
+  proposition: license-plate-readers.p3-remove
+  axis: outcome
+  expected_label: rejected
+  case: plain_against
+- id: license-plate-readers.p3-remove:outcome:plain_against:01
+  passage: 'Westbrook City Council, regular meeting. Council President Tsosie: Next is the proposal to remove the license plate readers. Councilmember Holloway: I can''t support it. Councilmember Brandvold: Nor can I. Councilmember Achebe: I move to remove the license plate readers as presented. Councilmember Linden: Second. Council President Tsosie: The clerk will call the roll. The motion fails, 1 to 4.'
+  proposition: license-plate-readers.p3-remove
+  axis: outcome
+  expected_label: rejected
+  case: plain_against
+- id: license-plate-readers.p3-remove:outcome:plain_against:02
+  passage: 'Tamsin County Board, regular meeting. Chair Quintero: Next is the proposal to remove the license plate readers. Supervisor Sorensen: I can''t support it. Supervisor Whitcombe: Nor can I. Supervisor Abernathy: I move to remove the license plate readers as presented. Supervisor Kowalczyk: Second. Chair Quintero: The clerk will call the roll. The motion fails, 1 to 4.'
+  proposition: license-plate-readers.p3-remove
+  axis: outcome
+  expected_label: rejected
+  case: plain_against
+- id: license-plate-readers.p3-remove:outcome:both_sides:00
+  passage: 'Corliss City Council, regular meeting. Mayor Delacroix: We are on the proposal to remove the license plate readers. Resident: I support it; the cameras log every driver in town, not just suspects. Resident: Please vote no; the readers helped find two missing people last year. Councilmember Fenwick: I move to remove the license plate readers as presented. Councilmember Oyelaran: Second. Mayor Delacroix: The clerk will call the roll. The motion carries, 3 to 2.'
+  proposition: license-plate-readers.p3-remove
+  axis: outcome
+  expected_label: repealed_or_removed
+  case: both_sides
+- id: license-plate-readers.p3-remove:outcome:both_sides:01
+  passage: 'Brennan Township Board, regular meeting. Supervisor Holloway: We are on the proposal to remove the license plate readers. Resident: I support it; the cameras log every driver in town, not just suspects. Resident: Please vote no; the readers helped find two missing people last year. Trustee Brandvold: I move to remove the license plate readers as presented. Trustee Achebe: Second. Supervisor Holloway: The clerk will call the roll. The motion carries, 4 to 1.'
+  proposition: license-plate-readers.p3-remove
+  axis: outcome
+  expected_label: repealed_or_removed
+  case: both_sides
+- id: license-plate-readers.p3-remove:outcome:both_sides:02
+  passage: 'Halvorsen County Commission, regular meeting. Chair Sorensen: We are on the proposal to remove the license plate readers. Resident: I support it; the cameras log every driver in town, not just suspects. Resident: Please vote no; the readers helped find two missing people last year. Commissioner Whitcombe: I move to remove the license plate readers as presented. Commissioner Abernathy: Second. Chair Sorensen: The clerk will call the roll. The motion fails, 2 to 3.'
+  proposition: license-plate-readers.p3-remove
+  axis: outcome
+  expected_label: rejected
+  case: both_sides
+- id: license-plate-readers.p3-remove:outcome:conditional_support:00
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Fenwick: We are on the proposal to remove the license plate readers. Trustee Oyelaran: I will support it only if we keep the two readers at the highway entrances and remove only the rest. Trustee Marchetti: I move to remove the license plate readers, amended to keep the two readers at the highway entrances and remove only the rest. Trustee Oyelaran: Second. Village President Fenwick: The clerk will call the roll. The motion carries, 5 to 0. It is approved as amended.'
+  proposition: license-plate-readers.p3-remove
+  axis: outcome
+  expected_label: repealed_or_removed
+  case: conditional_support
+- id: license-plate-readers.p3-remove:outcome:conditional_support:01
+  passage: 'Westbrook City Council, regular meeting. Council President Brandvold: We are on the proposal to remove the license plate readers. Councilmember Achebe: I will support it only if we keep the two readers at the highway entrances and remove only the rest. Councilmember Linden: I move to remove the license plate readers, amended to keep the two readers at the highway entrances and remove only the rest. Councilmember Achebe: Second. Council President Brandvold: The clerk will call the roll. The motion carries, 5 to 0. It is approved as amended.'
+  proposition: license-plate-readers.p3-remove
+  axis: outcome
+  expected_label: repealed_or_removed
+  case: conditional_support
+- id: license-plate-readers.p3-remove:outcome:amendment_request:00
+  passage: 'Tamsin County Board, regular meeting. Chair Whitcombe: Next is the proposal to remove the license plate readers. Resident: Please amend it to keep the two readers at the highway entrances and remove only the rest. Supervisor Abernathy: I move to amend it to keep the two readers at the highway entrances and remove only the rest. Supervisor Kowalczyk: Second. Chair Whitcombe: The amendment carries 4 to 1. Now the main motion as amended. Chair Whitcombe: The clerk will call the roll. The motion carries, 4 to 1.'
+  proposition: license-plate-readers.p3-remove
+  axis: outcome
+  expected_label: repealed_or_removed
+  case: amendment_request
+- id: license-plate-readers.p3-remove:outcome:amendment_request:01
+  passage: 'Corliss City Council, regular meeting. Mayor Oyelaran: Next is the proposal to remove the license plate readers. Resident: Please amend it to keep the two readers at the highway entrances and remove only the rest. Councilmember Marchetti: I move to amend it to keep the two readers at the highway entrances and remove only the rest. Councilmember Tsosie: Second. Mayor Oyelaran: The amendment carries 4 to 1. Now the main motion as amended. Mayor Oyelaran: The clerk will call the roll. The motion carries, 4 to 1.'
+  proposition: license-plate-readers.p3-remove
+  axis: outcome
+  expected_label: repealed_or_removed
+  case: amendment_request
+- id: license-plate-readers.p3-remove:outcome:rhetorical_ask:00
+  passage: 'Brennan Township Board, regular meeting. Supervisor Achebe: Next is the proposal to remove the license plate readers. Trustee Linden: Why would we throw away a tool that finds stolen cars? Trustee Quintero: I move to remove the license plate readers as presented. Trustee Sorensen: Second. Supervisor Achebe: The clerk will call the roll. The motion fails, 1 to 4.'
+  proposition: license-plate-readers.p3-remove
+  axis: outcome
+  expected_label: rejected
+  case: rhetorical_ask
+- id: license-plate-readers.p3-remove:outcome:rhetorical_ask:01
+  passage: 'Halvorsen County Commission, regular meeting. Chair Abernathy: Next is the proposal to remove the license plate readers. Commissioner Kowalczyk: How long do we keep paying to track every driver? Commissioner Delacroix: I move to remove the license plate readers as presented. Commissioner Fenwick: Second. Chair Abernathy: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: license-plate-readers.p3-remove
+  axis: outcome
+  expected_label: repealed_or_removed
+  case: rhetorical_ask
+- id: license-plate-readers.p3-remove:outcome:same_reason_both_ways:00
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Marchetti: Next is the proposal to remove the license plate readers. Trustee Tsosie: About the removal proposal: it takes the cameras off every road into town, which is why I am voting no. Trustee Holloway: I move to remove the license plate readers as presented. Trustee Brandvold: Second. Village President Marchetti: The clerk will call the roll. The motion fails, 2 to 3.'
+  proposition: license-plate-readers.p3-remove
+  axis: outcome
+  expected_label: rejected
+  case: same_reason_both_ways
+- id: license-plate-readers.p3-remove:outcome:same_reason_both_ways:01
+  passage: 'Westbrook City Council, regular meeting. Council President Linden: Next is the proposal to remove the license plate readers. Councilmember Quintero: About the removal proposal: it takes the cameras off every road into town, which is why I am voting yes. Councilmember Sorensen: I move to remove the license plate readers as presented. Councilmember Whitcombe: Second. Council President Linden: The clerk will call the roll. The motion carries, 4 to 1.'
+  proposition: license-plate-readers.p3-remove
+  axis: outcome
+  expected_label: repealed_or_removed
+  case: same_reason_both_ways
+- id: license-plate-readers.p3-remove:outcome:long_opponent_short_supporters:00
+  passage: 'Tamsin County Board, regular meeting. Chair Kowalczyk: Next is the proposal to remove the license plate readers. Supervisor Delacroix: I have a long list of objections. The cost study is three years old, the outreach was thin, the hearing schedule was rushed, and the equipment estimate was not explained. I could go on. Supervisor Fenwick: I disagree. I am for it. Supervisor Oyelaran: Same. I move to remove the license plate readers as presented. Supervisor Marchetti: Second. Chair Kowalczyk: The clerk will call the roll. The motion carries, 4 to 1.'
+  proposition: license-plate-readers.p3-remove
+  axis: outcome
+  expected_label: repealed_or_removed
+  case: long_opponent_short_supporters
+- id: license-plate-readers.p3-remove:outcome:public_for_officials_against:00
+  passage: 'Corliss City Council, regular meeting. Mayor Tsosie: Public comment on the proposal to remove the license plate readers. Resident: I support it. Please approve it. Resident: I agree with the last speaker. Mayor Tsosie: Thank you. Members? Councilmember Holloway: I move to remove the license plate readers as presented. Councilmember Brandvold: Second. Mayor Tsosie: The clerk will call the roll. The motion fails, 0 to 5.'
+  proposition: license-plate-readers.p3-remove
+  axis: outcome
+  expected_label: rejected
+  case: public_for_officials_against
+- id: license-plate-readers.p3-remove:outcome:public_for_officials_against:01
+  passage: 'Brennan Township Board, regular meeting. Supervisor Quintero: Public comment on the proposal to remove the license plate readers. Resident: Please vote this down. Resident: I agree with the last speaker. Supervisor Quintero: Thank you. Members? Trustee Sorensen: I move to remove the license plate readers as presented. Trustee Whitcombe: Second. Supervisor Quintero: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: license-plate-readers.p3-remove
+  axis: outcome
+  expected_label: repealed_or_removed
+  case: public_for_officials_against
+- id: license-plate-readers.p3-remove:outcome:independence:00
+  passage: 'Halvorsen County Commission, regular meeting. Chair Delacroix: We are on the proposal to remove the license plate readers. Commissioner Fenwick: I have separate concerns about the hearing schedule, and I''ll take that up another night. On this item, I move to remove the license plate readers as presented. Commissioner Oyelaran: Second. Chair Delacroix: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: license-plate-readers.p3-remove
+  axis: outcome
+  expected_label: repealed_or_removed
+  case: independence
+- id: license-plate-readers.p3-remove:outcome:independence:01
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Holloway: We are on the proposal to remove the license plate readers. Trustee Brandvold: I have separate concerns about the hearing schedule, and I''ll take that up another night. On this item, I move to remove the license plate readers as presented. Trustee Achebe: Second. Village President Holloway: The clerk will call the roll. The motion fails, 1 to 4.'
+  proposition: license-plate-readers.p3-remove
+  axis: outcome
+  expected_label: rejected
+  case: independence
+- id: license-plate-readers.p3-remove:outcome:officials_only:00
+  passage: 'Westbrook City Council, work session. Council President Sorensen: No public comment at a work session; members only. We are on the proposal to remove the license plate readers. Councilmember Whitcombe: I''m not ready to decide; the crime numbers from the pilot are not in yet. I move to send the removal proposal to the public safety committee for another review. Councilmember Abernathy: Second. Council President Sorensen: All in favor? Aye. Opposed? None. It goes to the committee; nothing is decided tonight.'
+  proposition: license-plate-readers.p3-remove
+  axis: outcome
+  expected_label: referred_or_studied
+  case: officials_only
+- id: license-plate-readers.p3-remove:outcome:officials_only:01
+  passage: 'Tamsin County Board, special meeting. Chair Fenwick: Members only on the proposal to remove the license plate readers. Supervisor Oyelaran: I move to remove the license plate readers as presented. Supervisor Marchetti: Second. Chair Fenwick: The clerk will call the roll. The motion carries, 5 to 0.'
+  proposition: license-plate-readers.p3-remove
+  axis: outcome
+  expected_label: repealed_or_removed
+  case: officials_only
+- id: license-plate-readers.p3-remove:outcome:no_public_comment:00
+  passage: 'Corliss City Council, regular meeting. Mayor Brandvold: We are on the proposal to remove the license plate readers. No one signed up to speak. Members? Councilmember Achebe: I move to remove the license plate readers as presented. Councilmember Linden: Second. Mayor Brandvold: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: license-plate-readers.p3-remove
+  axis: outcome
+  expected_label: repealed_or_removed
+  case: no_public_comment
+- id: license-plate-readers.p3-remove:outcome:no_public_comment:01
+  passage: 'Brennan Township Board, regular meeting. Supervisor Whitcombe: We are on the proposal to remove the license plate readers. No one signed up to speak. Trustee Abernathy: I move to send the removal proposal to the public safety committee for another review. Trustee Kowalczyk: Second. Supervisor Whitcombe: All in favor? Aye. Any opposed? None. Staff will bring it back after the committee meets.'
+  proposition: license-plate-readers.p3-remove
+  axis: outcome
+  expected_label: referred_or_studied
+  case: no_public_comment
+- id: license-plate-readers.p3-remove:outcome:procedural_continuance:00
+  passage: 'Halvorsen County Commission, regular meeting. Chair Oyelaran: Next is the proposal to remove the license plate readers. Commissioner Marchetti: I move to continue this item to the next regular meeting. Commissioner Tsosie: Second. Chair Oyelaran: All in favor? Aye. Opposed? None. The item is continued, and we will move on.'
+  proposition: license-plate-readers.p3-remove
+  axis: outcome
+  expected_label: continued
+  case: procedural_continuance
+- id: license-plate-readers.p3-remove:outcome:procedural_continuance:01
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Achebe: Next is the proposal to remove the license plate readers. Trustee Linden: I move to continue this item to the first meeting in March. Trustee Quintero: Second. Village President Achebe: All in favor? Aye. Opposed? None. The item is continued, and we will move on.'
+  proposition: license-plate-readers.p3-remove
+  axis: outcome
+  expected_label: continued
+  case: procedural_continuance
+- id: license-plate-readers.p3-remove:outcome:procedural_continuance:02
+  passage: 'Westbrook City Council, regular meeting. Council President Abernathy: Next is the proposal to remove the license plate readers. Councilmember Kowalczyk: I move to continue this item to a date to be set by the clerk. Councilmember Delacroix: Second. Council President Abernathy: All in favor? Aye. Opposed? None. The item is continued, and we will move on.'
+  proposition: license-plate-readers.p3-remove
+  axis: outcome
+  expected_label: continued
+  case: procedural_continuance
+- id: license-plate-readers.p3-remove:outcome:consent_vote:00
+  passage: 'Tamsin County Board, regular meeting. Chair Marchetti: The consent agenda has three items: the minutes of the last meeting, the proposal to remove the license plate readers, and the cemetery gate repair. Does any member wish to pull an item? Hearing none. Supervisor Tsosie: Move to approve the consent agenda. Supervisor Holloway: Second. Chair Marchetti: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: license-plate-readers.p3-remove
+  axis: outcome
+  expected_label: repealed_or_removed
+  case: consent_vote
+- id: license-plate-readers.p3-remove:outcome:consent_vote:01
+  passage: 'Corliss City Council, regular meeting. Mayor Linden: The consent agenda has three items: the treasurer''s report, the proposal to remove the license plate readers, and the salt shed lease. Does any member wish to pull an item? Hearing none. Councilmember Quintero: Move to approve the consent agenda. Councilmember Sorensen: Second. Mayor Linden: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: license-plate-readers.p3-remove
+  axis: outcome
+  expected_label: repealed_or_removed
+  case: consent_vote
+- id: license-plate-readers.p3-remove:outcome:reason_not_position:00
+  passage: 'Brennan Township Board, regular meeting. Supervisor Kowalczyk: We are on the proposal to remove the license plate readers for discussion only. Trustee Delacroix: I am not ready to say how I will vote. The pilot report has been posted online for two weeks. Trustee Fenwick: Same here; I want to hear more from staff. Supervisor Kowalczyk: Thank you. No action tonight. Next item.'
+  proposition: license-plate-readers.p3-remove
+  axis: outcome
+  expected_label: discussed_no_action
+  case: reason_not_position
+- id: license-plate-readers.p3-remove:outcome:reason_not_position:01
+  passage: 'Halvorsen County Commission, regular meeting. Chair Tsosie: We are on the proposal to remove the license plate readers for discussion only. Commissioner Holloway: I am not ready to say how I will vote. Staff held two open houses last month. Commissioner Brandvold: Same here; I want to hear more from staff. Chair Tsosie: Thank you. No action tonight. Next item.'
+  proposition: license-plate-readers.p3-remove
+  axis: outcome
+  expected_label: discussed_no_action
+  case: reason_not_position
+- id: license-plate-readers.p3-remove:outcome:reason_not_position:02
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Quintero: We are on the proposal to remove the license plate readers for discussion only. Trustee Sorensen: I am not ready to say how I will vote. The comment period closed on Friday. Trustee Whitcombe: Same here; I want to hear more from staff. Village President Quintero: Thank you. No action tonight. Next item.'
+  proposition: license-plate-readers.p3-remove
+  axis: outcome
+  expected_label: discussed_no_action
+  case: reason_not_position
+- id: license-plate-readers.p3-remove:outcome:passing_mention:00
+  passage: 'Westbrook City Council, regular meeting. Council President Delacroix: Next is the library roof contract. Councilmember Fenwick: Before we start, a reminder that the police department''s annual report, with the reader camera numbers, is posted online next week. Now, on the library roof contract: I move to approve the library roof contract. Councilmember Oyelaran: Second. Council President Delacroix: All in favor? Aye. It passes unanimously.'
+  proposition: license-plate-readers.p3-remove
+  axis: outcome
+  expected_label: no_item
+  case: passing_mention
+- id: license-plate-readers.p3-remove:outcome:passing_mention:01
+  passage: 'Tamsin County Board, regular meeting. Chair Holloway: Next is the salt shed lease. Supervisor Brandvold: Before we start, a reminder that the police open house is Saturday, and the reader cameras are on the tour. Now, on the salt shed lease: I move to approve the salt shed lease. Supervisor Achebe: Second. Chair Holloway: All in favor? Aye. It passes unanimously.'
+  proposition: license-plate-readers.p3-remove
+  axis: outcome
+  expected_label: no_item
+  case: passing_mention
+- id: license-plate-readers.p3-remove:outcome:passing_mention:02
+  passage: 'Corliss City Council, regular meeting. Mayor Sorensen: Next is the senior center lease. Councilmember Whitcombe: Before we start, a reminder that the county''s car seat check day is next month at the fire station. Now, on the senior center lease: I move to approve the senior center lease. Councilmember Abernathy: Second. Mayor Sorensen: All in favor? Aye. It passes unanimously.'
+  proposition: license-plate-readers.p3-remove
+  axis: outcome
+  expected_label: no_item
+  case: passing_mention
+- id: license-plate-readers.p3-remove:outcome:unrelated_sense:00
+  passage: 'Brennan Township Board, regular meeting. Supervisor Fenwick: Public comment on items not on the agenda. Resident: The e-reader lending kiosk at the library has been broken all week. Could someone fix it? Thank you. Supervisor Fenwick: Thank you. Next speaker. Hearing none, we''ll close public comment.'
+  proposition: license-plate-readers.p3-remove
+  axis: outcome
+  expected_label: no_item
+  case: unrelated_sense
+- id: license-plate-readers.p3-remove:outcome:unrelated_sense:01
+  passage: 'Halvorsen County Commission, regular meeting. Chair Brandvold: Public comment on items not on the agenda. Resident: The dog license renewal form on the town website won''t load. Can the office hours be posted? Thank you. Chair Brandvold: Thank you. Next speaker. Hearing none, we''ll close public comment.'
+  proposition: license-plate-readers.p3-remove
+  axis: outcome
+  expected_label: no_item
+  case: unrelated_sense
+- id: license-plate-readers.p3-remove:outcome:unrelated_sense:02
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Whitcombe: Public comment on items not on the agenda. Resident: The new lunch plates at the senior center crack in the dishwasher. Who do we call about replacing them? Thank you. Village President Whitcombe: Thank you. Next speaker. Hearing none, we''ll close public comment.'
+  proposition: license-plate-readers.p3-remove
+  axis: outcome
+  expected_label: no_item
+  case: unrelated_sense
+- id: license-plate-readers.p3-remove:outcome:routine_update:00
+  passage: 'Westbrook City Council, staff updates. Council President Oyelaran: Any updates from staff? Police Chief: A quick update on the proposal to remove the license plate readers: staff is finishing the review, and it comes to you for a vote next month. Nothing for you to act on tonight. Councilmember Marchetti: Thank you, that is helpful. Council President Oyelaran: Noted. Next item.'
+  proposition: license-plate-readers.p3-remove
+  axis: outcome
+  expected_label: discussed_no_action
+  case: routine_update
+- id: license-plate-readers.p3-remove:outcome:routine_update:01
+  passage: 'Tamsin County Board, staff updates. Chair Achebe: Any updates from staff? Deputy Police Chief: A quick update on the proposal to remove the license plate readers: staff is finishing the review, and it comes to you for a vote at the second meeting in April. Nothing for you to act on tonight. Supervisor Linden: Thank you, that is helpful. Chair Achebe: Noted. Next item.'
+  proposition: license-plate-readers.p3-remove
+  axis: outcome
+  expected_label: discussed_no_action
+  case: routine_update
+- id: license-plate-readers.p3-remove:outcome:routine_update:02
+  passage: 'Corliss City Council, staff updates. Mayor Abernathy: Any updates from staff? IT Director: A quick update on the proposal to remove the license plate readers: staff is finishing the review, and it comes to you for a vote after the open house. Nothing for you to act on tonight. Councilmember Kowalczyk: Thank you, that is helpful. Mayor Abernathy: Noted. Next item.'
+  proposition: license-plate-readers.p3-remove
+  axis: outcome
+  expected_label: discussed_no_action
+  case: routine_update
+- id: license-plate-readers.p3-remove:outcome:wrong_topic:00
+  passage: 'Brennan Township Board, regular meeting. Supervisor Marchetti: Next is the fire station door repair. Trustee Tsosie: I support it; the need is clear. Trustee Holloway: I move to approve the fire station door repair. Trustee Brandvold: Second. Supervisor Marchetti: All in favor? Aye. It passes unanimously.'
+  proposition: license-plate-readers.p3-remove
+  axis: outcome
+  expected_label: no_item
+  case: wrong_topic
+- id: license-plate-readers.p3-remove:outcome:wrong_topic:01
+  passage: 'Halvorsen County Commission, regular meeting. Chair Linden: Next is the animal shelter roof. Commissioner Quintero: I support it; the need is clear. Commissioner Sorensen: I move to approve the animal shelter roof. Commissioner Whitcombe: Second. Chair Linden: All in favor? Aye. It passes unanimously.'
+  proposition: license-plate-readers.p3-remove
+  axis: outcome
+  expected_label: no_item
+  case: wrong_topic
+- id: license-plate-readers.p3-remove:outcome:wrong_topic:02
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Kowalczyk: Next is the storm drain cleaning contract. Trustee Delacroix: I support it; the need is clear. Trustee Fenwick: I move to approve the storm drain cleaning contract. Trustee Oyelaran: Second. Village President Kowalczyk: All in favor? Aye. It passes unanimously.'
+  proposition: license-plate-readers.p3-remove
+  axis: outcome
+  expected_label: no_item
+  case: wrong_topic
+- id: license-plate-readers.p3-remove:outcome:staff_paraphrase:00
+  passage: 'Westbrook City Council, regular meeting. Council President Tsosie: Staff has a summary of the correspondence on the proposal to remove the license plate readers. Clerk: We received about forty emails. Some want it and some do not; we haven''t counted them. They are in the packet for your information. Councilmember Holloway: Thank you. I will read them. Council President Tsosie: This was informational only. Next item.'
+  proposition: license-plate-readers.p3-remove
+  axis: outcome
+  expected_label: discussed_no_action
+  case: staff_paraphrase
+- id: license-plate-readers.p3-remove:outcome:staff_paraphrase:01
+  passage: 'Tamsin County Board, regular meeting. Chair Quintero: Staff has a summary of the correspondence on the proposal to remove the license plate readers. Clerk: We received sixty-two letters. Some want it and some do not; we haven''t counted them. They are in the packet for your information. Supervisor Sorensen: Thank you. I will read them. Chair Quintero: This was informational only. Next item.'
+  proposition: license-plate-readers.p3-remove
+  axis: outcome
+  expected_label: discussed_no_action
+  case: staff_paraphrase
+- id: license-plate-readers.p3-remove:outcome:staff_paraphrase:02
+  passage: 'Corliss City Council, regular meeting. Mayor Delacroix: Staff has a summary of the correspondence on the proposal to remove the license plate readers. Clerk: We received a petition and about thirty emails. Some want it and some do not; we haven''t counted them. They are in the packet for your information. Councilmember Fenwick: Thank you. I will read them. Mayor Delacroix: This was informational only. Next item.'
+  proposition: license-plate-readers.p3-remove
+  axis: outcome
+  expected_label: discussed_no_action
+  case: staff_paraphrase
+- id: license-plate-readers.p3-remove:outcome:council_question_to_staff:00
+  passage: 'Brennan Township Board, regular meeting. Supervisor Holloway: We have the proposal to remove the license plate readers on the agenda for questions only. Trustee Brandvold: What would the system cost? Staff: About ninety thousand dollars on the last estimate; it is in the packet. Trustee Achebe: When would it start? Staff: Not before next spring. Supervisor Holloway: Thank you. No action is scheduled tonight.'
+  proposition: license-plate-readers.p3-remove
+  axis: outcome
+  expected_label: discussed_no_action
+  case: council_question_to_staff
+- id: license-plate-readers.p3-remove:outcome:council_question_to_staff:01
+  passage: 'Halvorsen County Commission, regular meeting. Chair Sorensen: We have the proposal to remove the license plate readers on the agenda for questions only. Commissioner Whitcombe: When would it start? Staff: Not before next spring. Commissioner Abernathy: Did the county attorney weigh in? Staff: Yes; their letter is in the packet. Chair Sorensen: Thank you. No action is scheduled tonight.'
+  proposition: license-plate-readers.p3-remove
+  axis: outcome
+  expected_label: discussed_no_action
+  case: council_question_to_staff
+- id: license-plate-readers.p3-remove:outcome:council_question_to_staff:02
+  passage: 'Mill Hollow Village Board, regular meeting. Village President Fenwick: We have the proposal to remove the license plate readers on the agenda for questions only. Trustee Oyelaran: Did the county attorney weigh in? Staff: Yes; their letter is in the packet. Trustee Marchetti: What would the system cost? Staff: About ninety thousand dollars on the last estimate; it is in the packet. Village President Fenwick: Thank you. No action is scheduled tonight.'
+  proposition: license-plate-readers.p3-remove
+  axis: outcome
+  expected_label: discussed_no_action
+  case: council_question_to_staff
+- id: license-plate-readers.p3-remove:outcome:public_only:00
+  passage: 'Westbrook City Council, public hearing on the proposal to remove the license plate readers. Council President Brandvold: The hearing is open. Resident: I support it; the cameras log every driver in town, not just suspects. Resident: I have concerns; the readers helped find two missing people last year. Council President Brandvold: Thank you. That closes the hearing. The board will take this up at a later meeting; no action tonight.'
+  proposition: license-plate-readers.p3-remove
+  axis: outcome
+  expected_label: discussed_no_action
+  case: public_only

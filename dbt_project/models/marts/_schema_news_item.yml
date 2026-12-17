@@ -21,41 +21,53 @@ models:
           - type: primary_key
         tests: [unique, not_null]
       - name: source
+        description: "The loader that landed the first-seen row for this URL: 'gdelt_gkg' (GDELT's GKG feed) or 'news_sitemap' (a Google News sitemap). sources lists every loader that found it."
         data_type: text
       - name: sources
         description: "Every source that found this URL."
         data_type: text[]
       - name: media_type
+        description: "Kind of item. 'article' for every row today; the column is there for podcasts later."
         data_type: text
       - name: outlet_key
         description: "The outlet's key. No foreign key yet: news_outlet is not built."
         data_type: text
       - name: url
+        description: "The story's link, the canonical URL that rows from every source are collapsed on. Unique."
         data_type: text
         tests: [unique, not_null]
       - name: title
+        description: "The headline as the feed gives it, spaces trimmed; null when the feed gives none."
         data_type: text
       - name: publisher
+        description: "Who published it, as the feed names it: GDELT's source name (the outlet's domain) or the sitemap outlet's name."
         data_type: text
       - name: published_at
+        description: "When the outlet says it published the story; null when the feed gives no date."
         data_type: timestamptz
       - name: story_at
         description: "published_at, else first_seen_at."
         data_type: timestamptz
       - name: snippet
+        description: "Short text from the feed about the story. Not filled by the current GDELT or sitemap loaders, so null today."
         data_type: text
       - name: language
+        description: "Language code from the feed (the sitemap's news:language); null when the feed does not say, as for GDELT rows."
         data_type: text
       - name: audio_url
+        description: "Link to the audio for a podcast episode. Not filled by the current loaders (articles only), so null today."
         data_type: text
       - name: transcript_url
+        description: "Link to a podcast episode's transcript. Not filled by the current loaders (articles only), so null today."
         data_type: text
       - name: topic_query_ids
         description: "curated_topics.query_id values the story was fetched for."
         data_type: text[]
       - name: first_seen_at
+        description: "When any source first landed this URL (earliest first_seen_at across the collapsed bronze rows)."
         data_type: timestamptz
       - name: last_seen_at
+        description: "When any source last saw this URL (latest last_seen_at across the collapsed bronze rows)."
         data_type: timestamptz
 
   - name: news_item_jurisdiction
@@ -90,6 +102,7 @@ models:
           - type: primary_key
         tests: [unique, not_null]
       - name: news_item_id
+        description: "The story. Foreign key to news_item."
         data_type: text
         constraints:
           - type: not_null
@@ -98,6 +111,7 @@ models:
           - relationships:
               arguments: {to: ref('news_item'), field: news_item_id}
       - name: jurisdiction_id
+        description: "A place the story is about. Foreign key to jurisdictions."
         data_type: text
         constraints:
           - type: not_null
@@ -106,12 +120,14 @@ models:
           - relationships:
               arguments: {to: ref('jurisdictions'), field: jurisdiction_id}
       - name: match_basis
+        description: "The rule that tied the story to the place. Always 'gdelt_place' today: a place GDELT found in the story, matched in int_news_item__place."
         data_type: text
         tests:
           - not_null
           - accepted_values:
               arguments: {values: ['gdelt_place']}
       - name: named_in_title
+        description: "True when the headline names the place (true if any of the collapsed bronze rows says so)."
         data_type: boolean
         tests: [not_null]
       - name: state_code
@@ -151,10 +167,13 @@ models:
           - relationships:
               arguments: {to: ref('jurisdictions'), field: jurisdiction_id}
       - name: jurisdiction_name
+        description: "The place's display name (jurisdictions.display_name)."
         data_type: text
       - name: state_code
+        description: "Two-letter state code of the place."
         data_type: text
       - name: state
+        description: "Full state name of the place."
         data_type: text
       - name: stories
         description: "Stories whose headline names the place, last 30 days."
@@ -171,20 +190,28 @@ models:
         data_type: integer
         tests: [not_null]
       - name: topic_query_ids
+        description: "Curated topics (curated_topics.query_id) the place's last-30-day stories were fetched for; empty when none."
         data_type: text[]
       - name: latest_story_title
+        description: "Headline of the newest of those stories."
         data_type: text
       - name: latest_story_url
+        description: "Link to the newest of those stories."
         data_type: text
       - name: latest_story_at
+        description: "Date of the newest of those stories (news_item.story_at: published, else first seen)."
         data_type: timestamptz
       - name: youtube_channels
+        description: "YouTube channels we know for the place: from events_channels_search (not flagged junk, not marked non-government) plus the channels of videos we hold. 0 when none."
         data_type: integer
       - name: videos_held
+        description: "Videos we hold for the place in bronze_event_youtube, junk and non-government channels left out. 0 when none."
         data_type: integer
       - name: newest_video_date
+        description: "Date of the newest held video (event date, else publish date), never later than the build day; null when no video is held."
         data_type: date
       - name: lead_kind
+        description: "'covered' (a video dated in the last 60 days), 'crawl' (a channel known or older videos held, none in the last 60 days) or 'find_channel' (no channel known and no video held)."
         data_type: text
         tests:
           - not_null
@@ -220,6 +247,7 @@ models:
             combination_of_columns: [jurisdiction_id, topic_slug, news_item_id]
     columns:
       - name: jurisdiction_id
+        description: "The place the story is tied to (news_item_jurisdiction). Foreign key to jurisdictions."
         data_type: text
         constraints:
           - type: not_null
@@ -234,6 +262,7 @@ models:
           - type: not_null
         tests: [not_null]
       - name: news_item_id
+        description: "The story. Foreign key to news_item."
         data_type: text
         constraints:
           - type: not_null
@@ -242,14 +271,17 @@ models:
           - relationships:
               arguments: {to: ref('news_item'), field: news_item_id}
       - name: title
+        description: "The story's headline (news_item.title)."
         data_type: text
       - name: publisher
+        description: "Who published the story, as the feed names it (news_item.publisher)."
         data_type: text
       - name: published_at
         description: "news_item.story_at: published_at, else first seen."
         data_type: timestamptz
         tests: [not_null]
       - name: url
+        description: "Link to the story (news_item.url)."
         data_type: text
         tests: [not_null]
       - name: named_in_title
@@ -286,6 +318,7 @@ models:
             combination_of_columns: [jurisdiction_id, topic_slug]
     columns:
       - name: jurisdiction_id
+        description: "The place. Foreign key to jurisdictions."
         data_type: text
         constraints:
           - type: not_null
@@ -307,6 +340,7 @@ models:
           - dbt_utils.accepted_range:
               arguments: {min_value: 1}
       - name: latest_published_at
+        description: "Date of the newest news link for the place and topic (news_item.story_at: published, else first seen)."
         data_type: timestamptz
       - name: state_code
         description: "Two-letter state code of the jurisdiction."

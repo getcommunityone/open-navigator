@@ -29,3 +29,5 @@ models:
           FALSE when computed from a >=6-month monthly fallback.
         tests:
           - not_null
+      - name: dbt_loaded_at
+        description: "When dbt built this row (current_timestamp at run time)."

@@ -279,10 +279,6 @@
     {
       "prefix": "/home-original",
       "title": "Previous home page"
-    },
-    {
-      "prefix": "/data-explorer/jurisdiction-quality",
-      "title": "Jurisdiction mapping quality"
     }
   ],
   "sameAs": [

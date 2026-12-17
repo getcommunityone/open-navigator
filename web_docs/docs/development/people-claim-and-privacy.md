@@ -106,6 +106,25 @@ stays, with no name. This covers the topic story map (`GET /api/topics/{id}/stat
 (`GET /api/data-centers/meeting-mentions`), the meetings list for a place, and "What was said". A hide or remove on a
 quoted comment (`public_comment` or `meeting_comment`) still waits for approval.
 
+### Built so far: an approved hide or remove is served (#1064, fourth slice)
+
+`GET /api/data-centers/positions`, which serves the quotes that carry **Is this you?**, looks up the approved `hide`
+and `remove` requests on the quotes it is about to return (`speaker_claims.approved_hide_remove`) and applies them
+(`speaker_claims.apply_speaker_claims`):
+
+- **hide:** the quote stays and its name reads "A resident";
+- **remove:** the quote is left out; the meeting, its recording and the counts stay;
+- a comment with both approved: remove wins. Pending and rejected requests change nothing.
+
+It runs at request time against the runtime `speaker_claim` table, not in a dbt mart, so a change shows on the next
+page load after a moderator approves it, not after the nightly rebuild. A database without the table has no approved
+request. If the lookup fails for any other reason, the quotes are served with no names at all, so a hidden name is never
+shown because of an outage. Tests: `tests/test_speaker_claim_serving_1064.py`, `tests/test_api_data_center_positions.py`.
+
+**Decision (cloud worker 3, 2026-12-16):** applied in the API at serve time rather than in the serving marts (the
+issue's contract said marts). The table is app-owned and runtime-owned in the Neon sync, so dbt doesn't build from it,
+and serving it live meets "within a day" with no rebuild.
+
 ### Built so far: the public Corrections and removals page (#1064, third slice)
 
 `/corrections` (`web_app/src/pages/Corrections.tsx`, linked from every page's footer and listed in the sitemap) tells
@@ -116,8 +135,28 @@ we keep only what the person writes and they can delete it, and that we never co
 the site has today and gives no time for a change to show, because serving an approved hide or remove is not built yet.
 Tests: `Corrections.test.tsx`.
 
-**Not built yet** (later slices of #1064): the review screen for moderators, and the serving marts honouring an approved
-hide or remove within a day (then the page can say how soon a change shows).
+### Built so far: the moderator API (#1064, fourth slice)
+
+The review screen lives in agile-navigator (AGENTS.md, "Admin pages live in agile-navigator"); this repo keeps the
+`speaker_claim` table and serves the two calls the screen needs, both admin only (`require_admin`: a signed-in user
+with `is_admin` whose email is in `ADMIN_EMAILS`; 401 signed out, 403 otherwise):
+
+- `GET /api/people/comments/claims?status=pending&limit=50` lists requests in one status (`pending`, `approved`,
+  `rejected`), oldest first, with what the person typed (`gist`, `display_name`, `note`), `confirms_meeting`,
+  `comment_source`, `created_at` and `reviewed_at`. The moderator needs what was typed to check it against the
+  recording. The person's account (user id, email) is never returned.
+- `POST /api/people/comments/claims/{speaker_claim_id}/review` with `{"decision": "approve" | "reject"}` sets `status`
+  and stamps `reviewed_at`, and answers the updated request. A moderator may change an earlier decision; the same
+  decision again changes nothing. An approved hide or remove shows on the next page load (serving above). Unknown id:
+  404.
+
+The Corrections page now says an approved hide or remove shows the next time the page loads. Tests:
+`tests/test_api_speaker_claims_review_1064.py`, `Corrections.test.tsx`.
+
+**Decision (cloud worker 3, 2026-12-16, round 8):** the moderator sees what the person typed but not who they are; a
+moderator may reverse a decision (a wrong approval of a hide is undone by rejecting it).
+
+**Not built yet:** the review screen itself, in agile-navigator, calling these two routes.
 
 ## What an official can do (#1062)
 

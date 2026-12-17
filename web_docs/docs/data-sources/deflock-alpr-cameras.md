@@ -97,6 +97,11 @@ page, so all clustering happens on the server.
 On the license plate readers topic, the national and state maps' **Show** switch offers **Comments | Camera
 locations** (`?layer=cameras`), the same pill toggle as the data center maps.
 
+**Since 2026-12-16 (#3978)** the national map and a state open on the same state and county shapes as the data center
+sites: one counted circle per state, then counted marks on the state's counties. Clicking a mark opens the street map
+described below at that spot. The street map also still opens first for a state with no meetings placed on the map. See
+[One shape map for every locations layer](../development/entertainment-locations-layer.md#one-shape-map-for-every-locations-layer).
+
 - **Panning and zooming:** the map asks for clusters after each pan or zoom. It asks for its view padded by half its
   size each way, so cells cut by the edge of the box stay off screen. A numbered bubble shows how many cameras are in
   that cell, and clicking it fits the map to those cameras (a bubble merged on screen from several cells zooms in two

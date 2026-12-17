@@ -79,8 +79,27 @@ image is 1.9 GB to send, and a push from that machine was cut off partway.
 **Send a new version only:** `python -m hosting.azure.dev_site build`, then `ship`. `build` uses the last commit, not
 uncommitted work, so nothing private in the checkout can end up in the image.
 
-**Google sign-in** works once the owner adds `<dev_site_url>/api/auth/callback/google` to the authorized redirect URIs of
-the site's Google OAuth client (https://console.cloud.google.com/apis/credentials).
+**Sign-in methods (#4086).** Each provider sends the reader back to `<dev_site_url>/api/auth/callback/<provider>`, so
+that address has to be in the provider's app before a sign-in can finish. Today `<dev_site_url>` is
+`https://ca-opennav-nonprod-eastus-001.thankfulmeadow-dad96416.eastus.azurecontainerapps.io`. The owner adds it:
+
+| Provider | Return address | Where to add it | Settings the app reads (Key Vault secrets) |
+|---|---|---|---|
+| Google | `<dev_site_url>/api/auth/callback/google` | Google Cloud console, the site's OAuth client, Authorized redirect URIs (https://console.cloud.google.com/apis/credentials) | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (`dev-site-google-client-id`, `dev-site-google-client-secret`) |
+| Hugging Face | `<dev_site_url>/api/auth/callback/huggingface` | Hugging Face, Settings, Connected Apps, the app's Redirect URLs (https://huggingface.co/settings/connected-applications) | `HUGGINGFACE_CLIENT_ID`, `HUGGINGFACE_CLIENT_SECRET` (`dev-site-huggingface-client-id`, `dev-site-huggingface-client-secret`) |
+| Facebook | `<dev_site_url>/api/auth/callback/facebook` | Meta for Developers, the app, Facebook Login, Settings, Valid OAuth Redirect URIs (https://developers.facebook.com/apps) | `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET` (`dev-site-facebook-app-id`, `dev-site-facebook-app-secret`) |
+| GitHub | `<dev_site_url>/api/auth/callback/github` | GitHub, Settings, Developer settings, OAuth Apps. A GitHub OAuth app holds one callback URL, so the dev site needs its own app (https://github.com/settings/developers) | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` (`dev-site-github-client-id`, `dev-site-github-client-secret`) |
+
+Only Google's secrets are wired today (`COPIED_SECRETS` in `packages/hosting/src/hosting/azure/dev_site.py` and
+`dev_site_secrets` in `infra/azure/services/dev_site.tf`; a test checks the two name the same secrets). The other three
+are the names to add, in both places, when the owner sets those apps up; `make deploy-dev-site` (owner only) applies it.
+
+**A sign-in screen offers only what the site has set up.** `GET /api/auth/providers` answers
+`{"providers": [...]}`: the providers whose client id and secret are both set on that site, in the order Google,
+Facebook, GitHub, Hugging Face. Every sign-in screen (the header menu, the admin sign-in, Follow, Claim this profile,
+"Is this you?", the feed set-up) drops a button the site can't start, so the dev site shows only Google until the others
+are added. Until the answer arrives, or if it fails, the buttons show as before, and a missing one still answers 503
+with the reason on click. No setting's value is ever sent, only provider names.
 
 **Know before you share it:**
 
@@ -88,6 +107,40 @@ the site's Google OAuth client (https://console.cloud.google.com/apis/credential
   `dev-site-database-url` secret like the live one.
 - New data reaches the dev site only when someone publishes to the `dev` branch or resets it from `production`.
 - Admin pages that read the local warehouse or `data/cache` (Website lookup, for example) may be empty there.
+
+### Ship from GitHub (#4177)
+
+The workflow **Ship a branch to the dev site** (`.github/workflows/dev-site-ship.yml`) does the same build and ship
+without the owner's computer, so a branch can be shipped from a phone or by an agent. Start it from GitHub (Actions, the
+workflow, Run workflow, or the GitHub mobile app) with the branch, tag or commit to ship. It:
+
+1. builds that commit's image (tags `open-navigator:<9-character commit>` and `open-navigator:dev`), with the census map
+   files copied from the image the dev site runs now, because a runner has none (#1189). If that image has none, it warns
+   and the maps are gray;
+2. puts the image on `ca-opennav-nonprod-eastus-001`;
+3. waits until `/api/health` reports `dev-<commit>`, and fails after 15 minutes if it doesn't.
+
+Only one run goes at a time. It never touches the live site.
+
+**How it signs in.** With GitHub's OIDC token, exchanged for the identity `id-opennav-ship-nonprod-eastus-001`
+(`infra/azure/services/dev_site_ship.tf`). No password or client secret is stored in GitHub or anywhere else. The
+identity can push images to the registry (`AcrPush`), change the dev site's container app (`Contributor` on that app
+only) and place it in its environment (a custom role with that one action). It can't reach the live site, Key Vault,
+storage or the databases. Its federated credential accepts only jobs in this repository's GitHub environment `nonprod`.
+
+**One-time set-up (owner).**
+
+1. In `infra/azure`, run a plan and read it. It should create exactly: the identity, its federated credential, a custom
+   role definition, and three role assignments (registry push, the dev site's app, the environment join). Nothing is
+   changed, replaced or destroyed. Then apply.
+2. Read the three values: `terraform output -json services`, keys `dev_site_ship_client_id`, `tenant_id` and
+   `subscription_id`.
+3. In GitHub (Settings, Environments), create the environment `nonprod` and add three **variables** (not secrets; none
+   of them is secret): `DEV_SITE_SHIP_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`. Leave the environment
+   open to every branch, since shipping unmerged branches is the point. Optionally add yourself as a required reviewer,
+   so each run waits for your approval (the GitHub mobile app can approve).
+
+A run before the set-up stops at its first step and names the missing variables.
 
 ## Reading and writing meeting audio and crawl results (#3633)
 

@@ -10,6 +10,9 @@ the camera (#2308) and health center (#2960) layers.
     entry in ``points`` with its name, kind, town and OpenStreetMap link. The browser never receives every place, only
     at most a few thousand features, whatever the zoom.
 
+``GET /api/entertainment/location-states``
+    One row per state: how many music venues, arenas or stadiums, and parks are mapped in it. The national map's circles.
+
 ``kind`` narrows to one ``location_kind`` (``music_venue``, ``arena_or_stadium`` or ``park``); ``state`` to one state.
 
 Every answer carries the ODbL credit (``© OpenStreetMap contributors``) and what coverage leaves out, so the layer can
@@ -207,3 +210,62 @@ async def entertainment_locations(
             _cache.clear()
         _cache[key] = (time.monotonic(), out)
         return out
+
+
+class LocationStateCount(BaseModel):
+    state_code: str
+    total: int
+    music_venues: int
+    arenas_or_stadiums: int
+    parks: int
+
+
+class LocationStateCounts(BaseModel):
+    available: bool = Field(
+        False, description="False until public.entertainment_location is published."
+    )
+    attribution: str = ATTRIBUTION
+    attribution_url: str = ATTRIBUTION_URL
+    coverage_note: str = COVERAGE_NOTE
+    states: list[LocationStateCount] = []
+
+
+_STATES_SQL = """
+    SELECT state_code, count(*) AS total,
+           count(*) FILTER (WHERE location_kind = 'music_venue') AS music_venues,
+           count(*) FILTER (WHERE location_kind = 'arena_or_stadium') AS arenas_or_stadiums,
+           count(*) FILTER (WHERE location_kind = 'park') AS parks
+    FROM entertainment_location
+    GROUP BY state_code
+    ORDER BY total DESC, state_code
+"""
+
+
+@router.get("/location-states", response_model=LocationStateCounts)
+async def entertainment_location_states() -> LocationStateCounts:
+    """Mapped music venues, arenas and parks per state: a count of what OpenStreetMap holds, not of what exists."""
+    with tracer.start_as_current_span("entertainment.location-states") as span:
+        try:
+            pool = await get_db_pool()
+            async with pool.acquire() as conn:
+                rows = await conn.fetch(_STATES_SQL)
+        except (
+            asyncpg.exceptions.UndefinedTableError,
+            asyncpg.exceptions.UndefinedColumnError,
+        ) as exc:
+            logger.warning("entertainment location states: not published yet ({})", exc)
+            return LocationStateCounts()
+        except Exception as exc:
+            logger.exception("entertainment location states failed")
+            span.record_exception(exc)
+            raise HTTPException(
+                status_code=503,
+                detail="Venue and park counts are unavailable right now.",
+            ) from exc
+        return LocationStateCounts(
+            available=True,
+            states=[
+                LocationStateCount(**{k: r[k] for k in LocationStateCount.model_fields})
+                for r in rows
+            ],
+        )

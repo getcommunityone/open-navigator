@@ -66,6 +66,7 @@ schema:
     name: jurisdiction_name
     logicalType: string
     physicalType: text
+    description: 'Name of the meeting''s government, from meeting_openpublica: our jurisdiction''s name, or Open Publica''s place name when it is not crosswalked to one of ours.'
   - id: state_code
     name: state_code
     logicalType: string

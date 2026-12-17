@@ -4,6 +4,7 @@ agrees with llm.usage.prices.call_cost_usd (#2072)."""
 from __future__ import annotations
 
 import csv
+import re
 from datetime import UTC, date, datetime, time
 from typing import Any
 
@@ -14,7 +15,7 @@ from llm.usage.price_seed import (
     SEEDS_DIR,
     render_seeds,
 )
-from llm.usage.prices import call_cost_usd, load_prices
+from llm.usage.prices import AUDIO_STAGES, call_cost_usd, load_prices
 
 
 def test_committed_seeds_match_prices_yaml() -> None:
@@ -60,13 +61,15 @@ def seed_cost(
     inp, out = row.get("input_token_count"), row.get("output_token_count")
     if inp is None or out is None:
         return None
+    audio = row.get("stage") in AUDIO_STAGES and p["audio_input_usd_per_1m"] != ""
+    input_rate = float(p["audio_input_usd_per_1m" if audio else "input_usd_per_1m"])
     cached = row.get("cached_input_token_count") or 0
     thinking = row.get("thinking_token_count") or 0
     if cached and p["cached_input_usd_per_1m"] == "":
         return None
     return round(
         (
-            max(inp - cached, 0) * float(p["input_usd_per_1m"])
+            max(inp - cached, 0) * input_rate
             + cached * float(p["cached_input_usd_per_1m"] or 0)
             + (out + thinking) * float(p["output_usd_per_1m"])
         )
@@ -103,6 +106,15 @@ FIXTURES = {
     ),
     "valid_until_passed": _call("gemini-3.6-flash", "2027-01-02T12:00:00Z"),
     "valid_until_last_day": _call("gemini-3.6-flash", "2026-12-31T23:59:00Z"),
+    "audio": _call(
+        "gemini-3.1-flash-lite", "2026-12-12T12:00:00Z", stage="audio_transcribe"
+    ),
+    "audio_model_text_stage": _call(
+        "gemini-3.1-flash-lite", "2026-12-12T12:00:00Z", stage="part1"
+    ),
+    "audio_stage_no_audio_rate": _call(
+        "gemini-2.5-flash-lite", "2026-12-12T12:00:00Z", stage="audio_transcribe"
+    ),
     "unknown_model": _call("mystery-model-1", "2026-12-05T12:00:00Z"),
     "no_rate_for_mode": _call(
         "deepseek-v4-flash", "2026-12-07T02:00:00Z", api_mode="batch"
@@ -130,6 +142,19 @@ def test_seed_pricing_matches_call_cost_usd(name: str) -> None:
     row = FIXTURES[name]
     expected = call_cost_usd(row, load_prices())
     assert seed_cost(row, _read(MODEL_PRICE_CSV), _read(PEAK_WINDOW_CSV)) == expected
+
+
+def test_audio_stages_in_the_mart_match_prices_py() -> None:
+    sql = (SEEDS_DIR.parent / "models" / "marts" / "llm_call_cost.sql").read_text(encoding="utf-8")
+    listed = re.search(r"w\.stage in \(([^)]*)\)", sql)
+    assert listed and tuple(re.findall(r"'([^']+)'", listed[1])) == AUDIO_STAGES
+
+
+def test_audio_call_costs_the_audio_rate() -> None:
+    prices = load_prices()
+    audio, text = (call_cost_usd(FIXTURES[n], prices) for n in ("audio", "audio_model_text_stage"))
+    # 10,000 input and 500 output tokens: 0.50 vs 0.25 per 1M in, 1.50 out.
+    assert (audio, text) == (0.00575, 0.00325)
 
 
 def test_fixtures_cover_priced_and_unpriced_outcomes() -> None:

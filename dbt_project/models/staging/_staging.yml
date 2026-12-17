@@ -2228,6 +2228,12 @@ sources:
           and Look-Alike Sites" file, one row per site, keyed by its BPHC assigned number (#2285). Landed by
           `python -m ingestion.shelters.hrsa`. Public U.S. government data, no personal data. record is the CSV
           row with HRSA's column names; staging reads the newest load only.
+      - name: bronze_osm_entertainment_location
+        description: >
+          Named music venues, arenas and stadiums, and parks from OpenStreetMap, one row per feature keyed by
+          (osm_type, osm_id) (#3978). Landed by `python -m ingestion.osm.entertainment_locations --write` from the extract
+          `python -m ingestion.osm.layercake` cuts out of OpenStreetMap US's bulk file. ODbL. Nothing is removed: staging
+          reads the newest load. Reloaded by hand, so there is no freshness check.
       - name: bronze_fars_accident
         description: >
           Deadly road crashes from NHTSA's Fatality Analysis Reporting System (FARS), one row per crash keyed by
@@ -2594,6 +2600,41 @@ sources:
             description: "Path of the cache snapshot the row came from."
           - name: loaded_at
             description: "When the row was landed."
+
+      - name: bronze_ballot_location_candidate
+        description: |
+          Ballot-measure location candidates (#2110): one row per (scope, url), the pages
+          `ingestion.ballot_locations.find` ranked for a state or county. Landed typed by
+          `python -m ingestion.ballot_locations.load_bronze`, which replaces a scope's rows on reload.
+        columns:
+          - name: scope
+            description: "state:XX or county:XX:<name>. Primary key with url."
+          - name: url
+            description: "Candidate page (official domains only)."
+          - name: rank
+            description: "The finder's rank, 1 = best."
+          - name: found_at
+            description: "When the finder scored the page."
+
+      - name: bronze_ballot_location_validation
+        description: |
+          Ballot-measure location known-answer checks (#2110): one row per (scope, measure_key), a past
+          measure matched (or not) against the finder's pages by `ingestion.ballot_locations.validate`,
+          with the matching url and passage as evidence and the run's chosen_url, passes_bar and bar.
+          Landed by `python -m ingestion.ballot_locations.load_bronze`.
+        columns:
+          - name: scope
+            description: "state:XX or county:XX:<name>. Primary key with measure_key."
+          - name: measure_key
+            description: "The past measure's key."
+          - name: matched
+            description: "Whether a candidate page names the measure for its election year."
+          - name: chosen_url
+            description: "The page that named the most cases in the run."
+          - name: passes_bar
+            description: "Whether the run passed the bar (90% statewide)."
+          - name: checked_at
+            description: "When the validation ran."
 
       - name: bronze_ballot_measures_powerbi
         description: |
@@ -3463,11 +3504,15 @@ models:
       video, else the video-meta screen's. Feeds the meeting_video_kind mart. No classifier runs here.
     columns:
       - name: video_id
+        description: "YouTube video id of the recording; one row per video."
         tests: [not_null, unique]
       - name: meeting_kind
+        description: "Jev's label for the video: government_meeting, town_hall, government_other (press conference, ceremony, training and similar) or not_government."
         tests: [not_null]
       - name: kind_source
+        description: "Which Jev screen gave the label: transcript_screen (read the transcript; preferred) or video_meta_screen (read only the title and description)."
       - name: screened_at
+        description: "When that screen ran (timestamp with time zone); the latest run wins within a screen."
   - name: stg_suiteone_meeting_documents
     description: >
       Cleaned SuiteOne agenda/minutes PDFs from the municipal-calendar crawl in
@@ -3487,9 +3532,29 @@ models:
         tests:
           - not_null
       - name: document_type
-        description: "'agenda' or 'minutes'."
+        description: "'agenda' or 'minutes' for SuiteOne listing documents; 'attachment' for other PDFs (bronze doc_type 'unknown', resource_category 'document') found for the same SuiteOne cities."
         tests:
           - not_null
+      - name: jurisdiction_id
+        description: "Canonical jurisdiction id ({slug}_{geoid}) the document belongs to."
+      - name: census_geoid
+        description: "Census place GEOID of the municipality."
+      - name: url_sha256
+        description: "SHA-256 of the raw document URL; with jurisdiction_id the natural key in bronze."
+      - name: state_code
+        description: "Two-letter state code."
+      - name: state
+        description: "Full state name, from state_code (state_code_to_name macro)."
+      - name: doc_date
+        description: "Meeting date from the SuiteOne listing; null when bronze only had the January-1 year placeholder (meeting_date_source 'manifest_year_only'), as attachments often do."
+      - name: meeting_title
+        description: "Meeting title from the SuiteOne listing (may start with the meeting time)."
+      - name: body_key
+        description: "Canonical meeting-body category from meeting_title (normalize_meeting_body_key macro, e.g. 'finance', 'work_session'); null when not recognized. Used to match a document to a meeting on the same date."
+      - name: source
+        description: "Constant 'suiteone'."
+      - name: created_at
+        description: "When the row was loaded into bronze (bronze loaded_at)."
 
   - name: stg_scraped_meeting_documents
     description: >
@@ -3595,6 +3660,60 @@ models:
         description: "Quality flag - TRUE if state_code is null/empty"
       - name: video_missing_channel
         description: "Quality flag - TRUE if has video_url but no channel_id"
+      - name: description
+        description: "Event description; null when blank."
+      - name: event_time
+        description: "Time of the event as the source gave it."
+      - name: event_datetime
+        description: "Combined date and time of the event (CDP event_datetime)."
+      - name: body_name
+        description: "Meeting body name, e.g. City Council or Planning Commission (CDP body); null when blank."
+      - name: body_description
+        description: "Description of the meeting body; null when blank."
+      - name: jurisdiction_id
+        description: "Jurisdiction identifier from the source; null when blank."
+      - name: jurisdiction_name
+        description: "Jurisdiction name from the source; null when blank."
+      - name: jurisdiction_type
+        description: "Type of jurisdiction (city, county and so on) from the source; null when blank."
+      - name: state
+        description: "Full state name, trimmed and title-cased."
+      - name: city
+        description: "City name; null when blank."
+      - name: location
+        description: "Meeting location; null when blank."
+      - name: location_description
+        description: "Location description from YouTube when available; null when blank."
+      - name: meeting_type
+        description: "Type of meeting as the source labels it; null when blank."
+      - name: status
+        description: "Meeting status as the source gives it; null when blank."
+      - name: agenda_url
+        description: "Link to the meeting agenda (CDP agenda_uri); null when blank."
+      - name: minutes_url
+        description: "Link to the meeting minutes (CDP minutes_uri); null when blank."
+      - name: session_content_hash
+        description: "CDP hash of the session content, used for de-duplication; null when blank."
+      - name: channel_url
+        description: "YouTube channel URL; null when blank."
+      - name: channel_type
+        description: "Channel type or classification from the source; null when blank."
+      - name: view_count
+        description: "Video view count from the source."
+      - name: duration_minutes
+        description: "Video length in minutes."
+      - name: like_count
+        description: "Video like count from the source."
+      - name: language
+        description: "Language code of the event or video, lowercased."
+      - name: datasource_id
+        description: "Record id in the original source system; null when blank."
+      - name: external_source_id
+        description: "CDP external_source_id for cross-system tracking; null when blank."
+      - name: loaded_at
+        description: "When the row was loaded into bronze."
+      - name: last_updated
+        description: "When the bronze row was last updated."
   
   - name: stg_bronze_event_youtube_transcript
     description: |
@@ -3664,6 +3783,24 @@ models:
         description: "YouTube channel id (from bronze_events_channels by channel_title)"
       - name: channel_url
         description: "YouTube channel URL (from bronze_events_channels by channel_title)"
+      - name: event_id
+        description: "Event id from bronze_event_youtube, joined on video_id; null when the video is not in the YouTube catalog."
+      - name: language
+        description: "Transcript language code, lowercased (e.g. 'en', 'es')."
+      - name: is_auto_generated
+        description: "TRUE when the captions were auto-generated by YouTube."
+      - name: ai_model
+        description: "AI model used to produce the transcript, when one was; null when blank."
+      - name: ai_extraction_version
+        description: "Version of the AI extraction pipeline; null when blank."
+      - name: has_transcript
+        description: "Loader's has_transcript flag, passed through. Not used to filter: some rows with full text carry FALSE."
+      - name: transcript_quality
+        description: "Quality flag set at load time, lowercased: high, medium (auto-generated) or low."
+      - name: created_at
+        description: "When the transcript row was created in bronze."
+      - name: last_updated
+        description: "When the transcript row was last updated in bronze."
 
   - name: stg_bronze_persons_scraped
     description: |
@@ -3701,6 +3838,36 @@ models:
         description: "TRUE when a non-empty email is present (may be TRUE even when name is missing)."
       - name: email
         description: "Contact email (cleaned, NULL if empty)."
+      - name: scrape_batch_id
+        description: "UUID of the scrape batch that produced the row."
+      - name: state_code
+        description: "Two-letter state code."
+      - name: ocd_id
+        description: "Open Civic Data division id of the jurisdiction, when resolved."
+      - name: source_page_url
+        description: "URL of the page the contact was scraped from; null when blank."
+      - name: page_classification
+        description: "How the scraper classified that page (defaults to 'unknown' at load); null when blank."
+      - name: extraction_method
+        description: "How the contact was extracted (e.g. mailto_anchor); null when blank."
+      - name: contact_source
+        description: "Which scraper path produced the contact, as the loader recorded it; null when blank."
+      - name: role
+        description: "Role or title text as scraped; null when blank."
+      - name: organization
+        description: "Organization or department text as scraped; null when blank."
+      - name: phone
+        description: "Contact phone as scraped; null when blank."
+      - name: mailing_address
+        description: "Mailing address as scraped; null when blank."
+      - name: profile_url
+        description: "Link to the person's profile page, when scraped; null when blank."
+      - name: contact_details
+        description: "JSONB array of {type, value} contact entries (email, voice, address) in Open Civic Data style, built by the loader."
+      - name: scraped_at
+        description: "When the row was scraped."
+      - name: loaded_at
+        description: "When the row was loaded into bronze."
 
   - name: stg_990_officers__person
     description: |
@@ -3733,6 +3900,28 @@ models:
           - not_null
       - name: ein
         description: "Bare-digit filer EIN of the org this officer reported for; the person-pool affiliation key."
+      - name: raw_name
+        description: "Officer name as filed on the 990 (the alphabetically first spelling when an identity has several)."
+      - name: given_name_norm
+        description: "Always null: the 990 gives the name as one string."
+      - name: family_name_norm
+        description: "Always null: the 990 gives the name as one string."
+      - name: name_phonetic_first
+        description: "Double Metaphone code of the first token of name_norm (name_phonetic_first macro); a fuzzy matching key."
+      - name: name_phonetic_last
+        description: "Double Metaphone code of the last token of name_norm (name_phonetic_key macro); a fuzzy matching key for the surname."
+      - name: email
+        description: "Always null: the 990 Part VII list has no email."
+      - name: phone
+        description: "Always null: the 990 Part VII list has no phone."
+      - name: external_id
+        description: "Same as ein: the filer EIN."
+      - name: city_norm
+        description: "Always null: the 990 Part VII list has no person address."
+      - name: state_code
+        description: "Always null: the 990 Part VII list has no person address."
+      - name: zip5
+        description: "Always null: the 990 Part VII list has no person address."
 
   - name: stg_scraped_official__person
     description: |
@@ -3767,6 +3956,28 @@ models:
         description: "ocd_membership_id — same id as source_pk; the stable external handle for the scraped official."
         tests:
           - not_null
+      - name: raw_name
+        description: "Official's full name as scraped from the council roster."
+      - name: given_name_norm
+        description: "Always null: the roster gives the name as one string."
+      - name: family_name_norm
+        description: "Always null: the roster gives the name as one string."
+      - name: name_phonetic_first
+        description: "Double Metaphone code of the first token of name_norm (name_phonetic_first macro); a fuzzy matching key."
+      - name: name_phonetic_last
+        description: "Double Metaphone code of the last token of name_norm (name_phonetic_key macro); a fuzzy matching key for the surname."
+      - name: email
+        description: "Official email from the roster, lowercased; null when absent."
+      - name: phone
+        description: "Phone number as the source gave it (trimmed); null when absent."
+      - name: ein
+        description: "Always null for scraped officials."
+      - name: city_norm
+        description: "Always null: the roster carries no address."
+      - name: state_code
+        description: "Two-letter state code of the jurisdiction, uppercased."
+      - name: zip5
+        description: "Always null: the roster carries no address."
 
   - name: stg_jurisdiction_finance
     description: >
@@ -3792,6 +4003,54 @@ models:
         description: "Latest available fiscal year, integer (CLAUDE.md calendar-year rule)."
         tests:
           - not_null
+      - name: jurisdiction_name
+        description: "Government name from the Census record with the trailing type word (CITY, COUNTY, TOWNSHIP and so on) removed, title-cased."
+      - name: state_code
+        description: "Two-letter state code from bronze_jurisdiction_tpc."
+      - name: state_fips
+        description: "Two-digit state FIPS code from bronze_jurisdiction_tpc."
+      - name: population
+        description: "Population the Census finance record reports for the government."
+      - name: fips_place
+        description: "Census FIPS place code from the raw record (FIPS_Place); used to match to jurisdictions."
+      - name: fips_county
+        description: "Census FIPS county code from the raw record (FIPS_County); used to match to jurisdictions."
+      - name: total_revenue_k
+        description: "Total revenue, thousands of dollars (Census Total_Revenue). Null when missing or not numeric."
+      - name: total_expenditure_k
+        description: "Total expenditure, thousands of dollars (Census Total_Expenditure): direct plus intergovernmental plus insurance-trust payouts."
+      - name: direct_expenditure_k
+        description: "Direct expenditure, thousands of dollars (Census Direct_Expenditure): money the government spends itself. The eight cat_* columns split this."
+      - name: ig_expenditure_k
+        description: "Intergovernmental expenditure (money passed to other governments), thousands of dollars (Census Total_IG_Expenditure)."
+      - name: insur_trust_expenditure_k
+        description: "Insurance-trust benefit payouts (for example pensions), thousands of dollars (Census Total_Insur_Trust_Ben)."
+      - name: total_taxes_k
+        description: "Total tax revenue, thousands of dollars (Census Total_Taxes)."
+      - name: property_tax_k
+        description: "Property tax revenue, thousands of dollars (Census Property_Tax)."
+      - name: general_sales_tax_k
+        description: "General sales tax revenue, thousands of dollars (Census Total_Gen_Sales_Tax)."
+      - name: select_sales_tax_k
+        description: "Selective sales tax revenue (fuel, tobacco, alcohol and similar), thousands of dollars (Census Total_Select_Sales_Tax)."
+      - name: cat_education_k
+        description: "Education display bucket, thousands of dollars: direct spending on education plus libraries. Null only when every part is missing."
+      - name: cat_public_safety_k
+        description: "Public safety bucket, thousands of dollars: police, fire, corrections and protective inspection direct spending."
+      - name: cat_infrastructure_k
+        description: "Infrastructure and highways bucket, thousands of dollars: highways, air and water transport, parking direct spending."
+      - name: cat_parks_rec_k
+        description: "Parks and recreation direct spending, thousands of dollars."
+      - name: cat_health_welfare_k
+        description: "Health and welfare bucket, thousands of dollars: health, hospitals and public welfare direct spending."
+      - name: cat_utilities_k
+        description: "Utilities bucket, thousands of dollars: utility current spending and capital outlay, sewerage and solid waste."
+      - name: cat_admin_gov_k
+        description: "Administration and government bucket, thousands of dollars: financial administration, judicial, general public buildings, general n.e.c., central staff, employment security administration."
+      - name: cat_other_debt_base_k
+        description: "Other and debt bucket before the residual, thousands of dollars: interest on debt, housing and community development, natural resources, misc. commercial activities, liquor stores, transit subsidies."
+      - name: cat_other_debt_residual_k
+        description: "Direct expenditure not covered by the named buckets, thousands of dollars, floored at 0; added to Other and debt so the buckets sum to direct_expenditure_k. Null when direct_expenditure_k is null."
 
   - name: stg_opportunity_atlas_cz
     description: >
@@ -3835,3 +4094,1769 @@ models:
         description: "round(child_income_rank * 100, 1). NULL when rank NULL."
       - name: n
         description: "Sample count for the (race, gender) cell. NULL when source blank."
+      - name: czname
+        description: "Commuting-zone name from Opportunity Insights; null when blank."
+
+  - name: stg_990_officers
+    description: >
+      IRS Form 990 Part VII people (officers, directors, trustees, key employees) from
+      bronze_organizations_990_officers, with names normalized. One row per bronze row, that is one (ein, tax_year,
+      person) reporting line; rows whose name normalizes to nothing are dropped. Built as a table because the name
+      regexes are costly. Feeds stg_990_officers__person and the person-organization bridge, which links people to
+      orgs on EIN.
+    columns:
+      - name: id
+        description: "Bronze surrogate key; one row per bronze row."
+      - name: ein_norm
+        description: "Filer EIN with every non-digit removed; null when nothing is left."
+      - name: tax_year
+        description: "Tax year of the 990 filing."
+      - name: filer_org_name
+        description: "Organization name as the filer wrote it (the canonical name comes from the org master)."
+      - name: person_name
+        description: "Person name as reported on the filing."
+      - name: name_norm
+        description: "Normalized name for matching (normalize_person_name macro); never null here."
+      - name: entity_type
+        description: "'person' or 'organization' (classify_name_entity_type macro); institutional trustees are often organizations."
+      - name: title
+        description: "Role or title as reported."
+      - name: is_officer
+        description: "TRUE when reported as an officer."
+      - name: is_director_trustee
+        description: "TRUE when reported as an individual director or trustee."
+      - name: is_institutional_trustee
+        description: "TRUE when reported as an institutional trustee."
+      - name: is_key_employee
+        description: "TRUE when reported as a key employee."
+      - name: is_highest_comp
+        description: "TRUE when listed among the five highest-compensated employees."
+      - name: is_former
+        description: "TRUE when listed as a former officer, director, trustee or key employee."
+      - name: avg_hours_org
+        description: "Average hours per week worked for the filing organization."
+      - name: avg_hours_related
+        description: "Average hours per week worked for related organizations."
+      - name: reportable_comp_org
+        description: "Reportable compensation from the organization (W-2/1099), dollars."
+      - name: reportable_comp_related
+        description: "Reportable compensation from related organizations, dollars."
+      - name: other_comp
+        description: "Estimated other compensation from the organization and related organizations, dollars."
+      - name: source_url
+        description: "URL of the source filing."
+
+  - name: stg_acs_property_tax
+    description: >
+      Census ACS 5-year property-tax inputs per place or county from bronze.bronze_acs_property_tax (tables B25103
+      median real estate taxes paid, B25077 median home value, B19013 median household income), landed by
+      ingestion.census.property_tax. One row per (geography_type, geoid, acs_vintage_year). Casts the year and
+      dollar amounts to integer; the effective tax rate is computed downstream.
+    columns:
+      - name: geography_type
+        description: "'place' (city or town) or 'county'."
+      - name: geoid
+        description: "Census GEOID: state (2) + place (5) for a place, state (2) + county (3) for a county."
+      - name: state_fips
+        description: "Two-digit state FIPS code, zero-padded."
+      - name: name
+        description: "ACS display name of the geography."
+      - name: acs_vintage_year
+        description: "ACS 5-year vintage, the last year of the 5-year window (integer)."
+      - name: median_real_estate_taxes_paid
+        description: "Median real estate taxes paid by owner households, whole dollars per year (B25103_001E). Null when the Census suppressed it."
+      - name: median_home_value
+        description: "Median value of owner-occupied homes, whole dollars (B25077_001E). Null when suppressed."
+      - name: median_household_income
+        description: "Median household income, whole dollars (B19013_001E). Null when suppressed, or when the bronze table was loaded before this column existed."
+      - name: loaded_at
+        description: "When the bronze row was upserted."
+
+  - name: stg_aspep__employment
+    description: >
+      Census Annual Survey of Public Employment and Payroll (ASPEP): employees and March payroll per government and
+      function, from bronze.bronze_aspep_employment (#1395). One row per (survey_year, unit_id, function_code).
+      Payroll is the 31-day monthly equivalent for March, in dollars. Aggregate only: there is no per-person pay.
+      Blank source values stay null.
+    columns:
+      - name: survey_year
+        description: "ASPEP survey year (integer)."
+      - name: unit_id
+        description: "Census 14-character government unit id; joins to stg_aspep__unit."
+      - name: function_code
+        description: "Government function code (ASPEP item code, e.g. police, education); decoded by seed aspep_function_code."
+      - name: full_time_employees
+        description: "Number of full-time employees in that function."
+      - name: full_time_payroll_dollars
+        description: "Full-time March payroll, dollars (31-day monthly equivalent)."
+      - name: part_time_employees
+        description: "Number of part-time employees in that function."
+      - name: part_time_payroll_dollars
+        description: "Part-time March payroll, dollars (31-day monthly equivalent)."
+      - name: full_time_payroll_flag
+        description: "One-character Census flag that comes with the full-time payroll value in the source file; the codes are not decoded in this repo."
+
+  - name: stg_aspep__unit
+    description: >
+      Census ASPEP governments (#1395) from bronze.bronze_aspep_unit: one row per government per survey year, with
+      the unit type decoded and codes typed as text.
+    columns:
+      - name: survey_year
+        description: "ASPEP survey year (integer)."
+      - name: unit_id
+        description: "Census 14-character government unit id (state, type, county, unit and supplement codes)."
+      - name: state_fips
+        description: "ASPEP state code, which is the numeric state FIPS code."
+      - name: fips_state
+        description: "Two-digit state FIPS code from the unit record's FIPS block."
+      - name: unit_type
+        description: "Type of government decoded from the Census type code: state, county, municipality, township, special_district or school_district."
+      - name: government_name
+        description: "Government name as Census gives it."
+      - name: county_name
+        description: "Name of the county the government is in."
+      - name: county_fips
+        description: "Five-digit county FIPS code (state + county)."
+      - name: population_or_enrollment
+        description: "Population for general-purpose governments, or enrollment for school districts, as Census reports it."
+      - name: source_updated_at
+        description: "When the row was last loaded into bronze (bronze ingestion_date)."
+
+  - name: stg_ballot_location__validation
+    description: >
+      Ballot-measure location known-answer checks (#2110): one row per (scope, past measure), from
+      bronze.bronze_ballot_location_validation (written by `python -m ingestion.ballot_locations.validate`, landed
+      by `python -m ingestion.ballot_locations.load_bronze`). Each row says whether a page the location finder
+      picked names a known past measure. Splits the scope into level, state and county, and casts the election year
+      to integer. Rows whose scope is not state or county are dropped.
+    columns:
+      - name: scope
+        description: "The area checked, as written by the validator: 'state:XX' or 'county:XX:<county name>'."
+      - name: scope_level
+        description: "'state' or 'county', the first part of scope."
+      - name: state_code
+        description: "Two-letter state code from scope, uppercased."
+      - name: county_name
+        description: "County name from scope for county checks; null for state checks."
+      - name: measure_key
+        description: "Key of the known past measure being looked for; with scope, the row's key."
+      - name: title
+        description: "Title of the known past measure, from the validator's case list."
+      - name: label
+        description: "Short ballot label of the measure (e.g. 'Amendment 1') when the case list gives one; null otherwise."
+      - name: election_year
+        description: "Year of the election the measure was on (integer)."
+      - name: matched
+        description: "TRUE when a candidate page names the measure for its election year."
+      - name: url
+        description: "The candidate page that matched; null when not matched."
+      - name: how
+        description: "What matched on the page: 'label' or 'title'; null when not matched."
+      - name: passage
+        description: "The text from the page that matched, kept as evidence; null when not matched."
+      - name: chosen_url
+        description: "The page that named the most known measures in this validation run (same for every row of the run)."
+      - name: passes_bar
+        description: "TRUE when the run's chosen page matched enough known measures to pass the bar."
+      - name: bar
+        description: "Share of known measures the chosen page must name to pass (e.g. 0.9 statewide)."
+      - name: checked_at
+        description: "When the validation ran."
+
+  - name: stg_bls__qcew_industry
+    description: >
+      BLS Quarterly Census of Employment and Wages (QCEW) annual averages for one industry (by default NAICS 518210,
+      where BLS counts data center jobs), typed, from bronze_bls_qcew_industry (#1019). Only annual rows (qtr 'A').
+      One row per (area_fips, own_code, industry_code, size_code, year). A withheld cell (disclosure code 'N') keeps
+      its row with its figures null, because BLS prints 0 there as a placeholder.
+    columns:
+      - name: area_fips
+        description: "QCEW area code: 'US000' national, 'SS000' a state, a 5-digit county FIPS, or other codes for metro areas and aggregates."
+      - name: own_code
+        description: "Ownership code: 0 total covered, 1 to 3 government (federal, state, local), 5 private."
+      - name: industry_code
+        description: "NAICS industry code."
+      - name: size_code
+        description: "Establishment size class (0 = all sizes)."
+      - name: year
+        description: "Calendar year (integer)."
+      - name: suppressed
+        description: "TRUE when BLS withheld the figures to protect an employer (disclosure code 'N'); the figure columns are then null."
+      - name: area_level
+        description: "national, state, county, or other (metro areas, county 000/999 placeholders and other aggregates), from area_fips."
+      - name: establishments
+        description: "Annual average number of establishments."
+      - name: employment
+        description: "Annual average employment (jobs)."
+      - name: total_annual_wages
+        description: "Total wages paid in the year, dollars."
+      - name: avg_annual_pay
+        description: "Average annual pay per job, dollars."
+      - name: employment_change_pct
+        description: "Percent change in annual average employment from the year before."
+      - name: source_url
+        description: "The BLS CSV the row came from."
+      - name: state_fips
+        description: "Two-digit state FIPS for state and county rows; null for national and other areas."
+
+  - name: stg_cdc_places_county
+    description: >
+      CDC PLACES county health estimates, latest release only (#3112), from bronze.bronze_cdc_places_county
+      (data.cdc.gov dataset swc5-untb, loaded by ingestion.cdc.places). One row per county x measure x value type.
+      The national row (location id '59') is kept and never matches a county. A suppressed estimate has a null
+      value.
+    columns:
+      - name: release
+        description: "PLACES release the row belongs to; only the latest release in bronze is kept."
+      - name: data_year
+        description: "Year the survey data describes (integer)."
+      - name: state_abbr
+        description: "Two-letter state code, uppercased ('US' for the national row)."
+      - name: state_desc
+        description: "Full state name as CDC gives it."
+      - name: county_name
+        description: "County name as CDC gives it."
+      - name: fips_code
+        description: "Five-digit county FIPS code (CDC location id)."
+      - name: measure_id
+        description: "CDC short id of the health measure."
+      - name: measure
+        description: "Full name of the health measure."
+      - name: data_value_type_id
+        description: "Value type id from CDC, e.g. crude or age-adjusted prevalence."
+      - name: data_value_unit
+        description: "Unit of the value as CDC gives it (percent)."
+      - name: value_pct
+        description: "Estimated share of adults, percent; null when suppressed."
+      - name: ci_low
+        description: "Lower bound of the 95% confidence interval, percent."
+      - name: ci_high
+        description: "Upper bound of the 95% confidence interval, percent."
+      - name: population_18plus
+        description: "Number of adults aged 18 and over in the county, as CDC reports it."
+      - name: footnote_symbol
+        description: "CDC footnote symbol for the value; null when none."
+      - name: footnote
+        description: "CDC footnote text (for example why a value is suppressed); null when none."
+      - name: source_url
+        description: "URL the data was fetched from."
+      - name: fetched_at
+        description: "When the data was fetched."
+
+  - name: stg_census_pulse_state
+    description: >
+      Census Household Pulse Survey state tables (#3112), typed, from bronze.bronze_census_pulse_state (loaded by
+      ingestion.census.household_pulse). Long form: one row per cycle x table x state x column.
+    columns:
+      - name: cycle
+        description: "Survey cycle the table belongs to (e.g. Phase 4.2 Cycle 09)."
+      - name: period_start
+        description: "First day of the survey collection period."
+      - name: period_end
+        description: "Last day of the survey collection period."
+      - name: table_id
+        description: "Census table id; 'quality_a1' rows hold state sample counts."
+      - name: area_label
+        description: "State postal code for table rows, or state name for the quality_a1 sample-count rows."
+      - name: column_key
+        description: "Which published column (answer category) the value is for."
+      - name: estimate
+        description: "Estimated number of adults, as published; null where the cell is '-'."
+      - name: se
+        description: "Standard error of the estimate, number of adults; null where the cell is '-'."
+      - name: source_url
+        description: "URL of the published table."
+      - name: fetched_at
+        description: "When the table was fetched."
+
+  - name: stg_cms__timely_care
+    description: >
+      CMS Care Compare "Timely and Effective Care - Hospital" emergency-room visit times (#3136), cleaned for
+      hospital_ed_time, from bronze.bronze_cms_timely_care. One row per hospital (CMS certification number) x
+      measure x period end. Only the OP-18b and OP-18c measures are loaded. Rows with no hospital id are dropped.
+    columns:
+      - name: ccn
+        description: "CMS certification number of the hospital (6 characters, may include letters), trimmed and uppercased."
+      - name: hospital_name
+        description: "Hospital name as CMS lists it."
+      - name: address
+        description: "Hospital street address."
+      - name: city
+        description: "Hospital city."
+      - name: state_code
+        description: "Two-letter state code, uppercased."
+      - name: zip_code
+        description: "Hospital ZIP code as CMS lists it."
+      - name: measure_id
+        description: "CMS measure id: OP-18b or OP-18c (time patients spend in the emergency department)."
+      - name: measure_name
+        description: "CMS measure name."
+      - name: minutes
+        description: "Median time in the emergency department before leaving, minutes; null where CMS reports 'Not Available'."
+      - name: sample
+        description: "Number of patient cases the measure is based on."
+      - name: footnote
+        description: "CMS footnote for the value; null when none."
+      - name: period_start
+        description: "First day of the measurement period."
+      - name: period_end
+        description: "Last day of the measurement period."
+      - name: dataset_id
+        description: "CMS Provider Data Catalog dataset id the row came from."
+      - name: release_date
+        description: "CMS release date of the dataset, as text from the catalog."
+      - name: source_url
+        description: "URL the data was fetched from."
+      - name: fetched_at
+        description: "When the data was fetched."
+
+  - name: stg_census__government_unit
+    description: >
+      Census 2022 Government Units list (#2871, #2872): every US government, one row per government (census_gov_id),
+      from bronze.bronze_census_government_unit (ingestion.census.government_units). Types pinned and codes split
+      from their labels. website_url keeps the Census web address only when it looks like the unit's own site:
+      social and directory sites, and any URL listed for 3 or more units, are dropped.
+    columns:
+      - name: census_gov_id
+        description: "Census government id: the 14-digit id, or 'pid6_<6-digit id>' for the few districts new in 2022 that lack one."
+      - name: sheet
+        description: "Which workbook sheet the unit came from: general_purpose, special_district, school_district or dependent_school_district."
+      - name: census_pid6
+        description: "Census 6-digit government id (PID6); null when blank."
+      - name: unit_name
+        description: "Government name as Census gives it."
+      - name: unit_type_code
+        description: "Census unit type code, the number before ' - ' in the source label."
+      - name: function_code
+        description: "Census function code of a special district (e.g. '24' for local fire protection); null when none."
+      - name: function_label
+        description: "Function name from the source label, title-cased (e.g. 'Local Fire Protection'); null when none."
+      - name: contact_title
+        description: "Title of the government's contact office as Census lists it (no person names)."
+      - name: city
+        description: "City of the government's mailing address."
+      - name: state_code
+        description: "Two-letter state code, uppercased."
+      - name: zip
+        description: "ZIP code of the mailing address."
+      - name: website_url
+        description: "The government's own website, cleaned; null when missing, malformed, a social or directory site, or shared by 3 or more units."
+      - name: web_address_raw
+        description: "The Census web address with a scheme added and trailing slash removed, before the filters behind website_url; null when blank or containing spaces."
+      - name: population
+        description: "Population Census lists for the unit (general-purpose sheet); null when not given."
+      - name: enrollment
+        description: "School enrollment Census lists for the unit (school district sheets); null when not given."
+      - name: fips_state
+        description: "Two-digit state FIPS code."
+      - name: fips_county
+        description: "Three-digit county FIPS code."
+      - name: fips_place
+        description: "Census FIPS place code; null when the unit has none."
+      - name: county_fips
+        description: "Five-digit county FIPS code (state + county)."
+      - name: county_area_name
+        description: "Name of the county area the unit is in."
+      - name: is_active
+        description: "TRUE when Census marks the unit active."
+      - name: source_year
+        description: "Year of the Census of Governments list (2022)."
+      - name: source_updated_at
+        description: "When the row was loaded into bronze (bronze ingested_at)."
+
+  - name: stg_contributions__person
+    description: >
+      Campaign contributors from bronze_campaigns_contributions mapped onto the shared person contract for entity
+      resolution. The ~24.5M contribution rows collapse to one row per distinct contributor identity (name_norm +
+      city + state + ZIP). PACs, committees and businesses are tagged entity_type 'organization' so they stay out of
+      the person match pool. Feeds int_persons__unioned.
+    columns:
+      - name: source_system
+        description: "Constant 'bronze_campaigns_contributions'."
+      - name: source_pk
+        description: "md5 of name_norm, city_norm, state_code and zip5: the contributor identity key."
+      - name: entity_type
+        description: "'person' or 'organization', from the classify_name_entity_type macro; organization-shaped names stay out of the person match pool."
+      - name: raw_name
+        description: "Contributor name as filed (usually 'LAST, FIRST' for people); the alphabetically first spelling when an identity has several."
+      - name: name_norm
+        description: "Normalized name used for matching (normalize_person_name macro: lowercase, accents and punctuation removed, honorifics and suffixes like jr dropped, 'Last, First' flipped)."
+      - name: given_name_norm
+        description: "Always null: the source gives the name as one string."
+      - name: family_name_norm
+        description: "Always null: the source gives the name as one string."
+      - name: name_phonetic_first
+        description: "Double Metaphone code of the first token of name_norm (name_phonetic_first macro); a fuzzy matching key."
+      - name: name_phonetic_last
+        description: "Double Metaphone code of the last token of name_norm (name_phonetic_key macro); a fuzzy matching key for the surname."
+      - name: email
+        description: "Always null: contribution records carry no email."
+      - name: phone
+        description: "Always null: contribution records carry no phone."
+      - name: ein
+        description: "Always null for contributors."
+      - name: external_id
+        description: "Always null: the identity has no single source id (it spans many contributions)."
+      - name: city_norm
+        description: "Contributor city, accents removed, lowercased; null when blank."
+      - name: state_code
+        description: "Contributor state, first two characters uppercased."
+      - name: zip5
+        description: "First five digits of the contributor ZIP code (zip5 macro)."
+
+  - name: stg_data_center_companies__org
+    description: >
+      Curated data center companies from the data_center_companies seed mapped onto the shared organization contract
+      (#531), org_type 'company'. National rows with no location, so a same-name national mention from another
+      source clusters with them. Feeds int_organizations__unioned.
+    columns:
+      - name: source_system
+        description: "Constant 'seed_data_center_companies'."
+      - name: source_pk
+        description: "The seed's company_key."
+      - name: org_name
+        description: "Company name from the seed."
+      - name: org_name_norm
+        description: "Normalized name used for matching (normalize_org_name macro: lowercase, accents and punctuation removed, a leading 'the' and legal suffixes like inc or llc dropped). Never null here."
+      - name: org_type
+        description: "Constant 'company'."
+      - name: org_subtype
+        description: "Constant 'data_center'."
+      - name: ein
+        description: "Always null."
+      - name: city_norm
+        description: "Always null: a company is national."
+      - name: state_code
+        description: "Always null: a company is national."
+      - name: zip5
+        description: "Always null."
+      - name: lat
+        description: "Always null."
+      - name: lon
+        description: "Always null."
+      - name: website
+        description: "Company website from the seed; null when blank."
+      - name: as_of_year
+        description: "Always null."
+
+  - name: stg_data_gov__org
+    description: >
+      Data.gov (CKAN) publishing organizations from stg_data_gov__organizations, mapped onto the shared organization
+      contract so they fold into mdm_organization as governments. CKAN orgs carry no location, so city, state, ZIP
+      and coordinates are null. Feeds int_organizations__unioned.
+    columns:
+      - name: source_system
+        description: "Constant 'bronze_organizations_gov'."
+      - name: source_pk
+        description: "CKAN organization id."
+      - name: org_name
+        description: "CKAN organization title."
+      - name: org_name_norm
+        description: "Normalized name used for matching (normalize_org_name macro: lowercase, accents and punctuation removed, a leading 'the' and legal suffixes like inc or llc dropped). Never null here."
+      - name: org_type
+        description: "Constant 'government'."
+      - name: org_subtype
+        description: "Government level from the CKAN extras (e.g. federal, state, county, city); null when blank."
+      - name: ein
+        description: "Always null: government publishers have no EIN."
+      - name: city_norm
+        description: "Always null: CKAN orgs carry no location."
+      - name: state_code
+        description: "Always null: CKAN orgs carry no location."
+      - name: zip5
+        description: "Always null."
+      - name: lat
+        description: "Always null."
+      - name: lon
+        description: "Always null."
+      - name: website
+        description: "Website URL from stg_data_gov__organizations."
+      - name: as_of_year
+        description: "Calendar year the CKAN organization was created."
+
+  - name: stg_givingtuesday__990_schedule_j
+    description: >
+      IRS Form 990 Schedule J Part 2 detailed compensation from bronze_organizations_990_schedule_j (landed by
+      ingestion.givingtuesday.load from the GivingTuesday ScheduleJPart2Officers datamart). One row per (ein,
+      tax_year, person, title) for the people whose pay is itemized on Schedule J, usually the highest paid. Light
+      cleaning only; rows without a 9-digit EIN or a person name are dropped. All amounts are dollars.
+    columns:
+      - name: ein
+        description: "Filer EIN as landed (trimmed; may still carry a dash)."
+      - name: tax_year
+        description: "Tax year of the 990 filing."
+      - name: org_name
+        description: "Organization name as the filer wrote it."
+      - name: person_name
+        description: "Person name as reported."
+      - name: title
+        description: "Role or title as reported."
+      - name: base_comp_org
+        description: "Base compensation from the organization, dollars."
+      - name: base_comp_related
+        description: "Base compensation from related organizations, dollars."
+      - name: bonus_org
+        description: "Bonus and incentive compensation from the organization, dollars."
+      - name: bonus_related
+        description: "Bonus and incentive compensation from related organizations, dollars."
+      - name: other_comp_org
+        description: "Other reportable compensation from the organization, dollars."
+      - name: other_comp_related
+        description: "Other reportable compensation from related organizations, dollars."
+      - name: deferred_comp_org
+        description: "Retirement and other deferred compensation from the organization, dollars."
+      - name: deferred_comp_related
+        description: "Retirement and other deferred compensation from related organizations, dollars."
+      - name: nontaxable_benefits_org
+        description: "Nontaxable benefits from the organization, dollars."
+      - name: nontaxable_benefits_related
+        description: "Nontaxable benefits from related organizations, dollars."
+      - name: total_comp_org
+        description: "Total Schedule J compensation from the organization, dollars."
+      - name: total_comp_related
+        description: "Total Schedule J compensation from related organizations, dollars."
+      - name: prior_reported_org
+        description: "Compensation reported as deferred on a prior 990, from the organization, dollars."
+      - name: prior_reported_related
+        description: "Compensation reported as deferred on a prior 990, from related organizations, dollars."
+      - name: source_url
+        description: "URL of the source filing."
+
+  - name: stg_hud_cdbg__activity
+    description: >
+      HUD Community Development Block Grant (CDBG) activities (#1394) from bronze.bronze_hud_cdbg_activity (`python
+      -m ingestion.hud.load_cdbg`, HUD Open Data). One row per IDIS activity; duplicate site rows collapse to the
+      lowest OBJECTID. Grantee-level fields only: street addresses and point locations are never loaded, for
+      privacy.
+    columns:
+      - name: cdbg_activity_id
+        description: "Key: grantee_id and idis_activity_id joined with '-'."
+      - name: grantee_id
+        description: "HUD id of the grantee (the city, county or state receiving the grant)."
+      - name: grantee_name
+        description: "Grantee name as HUD lists it."
+      - name: grantee_type_code
+        description: "HUD grantee type code as published; not decoded here."
+      - name: idis_activity_id
+        description: "Activity id in HUD's Integrated Disbursement and Information System (IDIS), unique within a grantee."
+      - name: state_code
+        description: "Two-letter state code as HUD gives it."
+      - name: activity_group
+        description: "HUD activity group (broad category, e.g. housing or public improvements)."
+      - name: activity_name
+        description: "HUD matrix-code activity name (what the money paid for)."
+      - name: funding_amount
+        description: "Funding for the activity, dollars."
+      - name: completed_on
+        description: "Date the activity was completed; null while it is open."
+      - name: fiscal_year
+        description: "Federal fiscal year (October to September) of the completion date; null while open."
+      - name: source_updated_at
+        description: "When the row was loaded into bronze (bronze ingestion_date)."
+
+  - name: stg_irs__org
+    description: >
+      Nonprofits from the IRS Business Master File (bronze_organizations_nonprofits_irs) mapped onto the shared
+      organization contract. EIN merges these with NCCS rows downstream; NCCS wins where both exist. Rows with no
+      EIN or no usable name are dropped. Feeds int_organizations__unioned.
+    columns:
+      - name: source_system
+        description: "Constant 'bronze_organizations_nonprofits_irs'."
+      - name: source_pk
+        description: "The organization's EIN."
+      - name: org_name
+        description: "Organization name as the IRS lists it."
+      - name: org_name_norm
+        description: "Normalized name used for matching (normalize_org_name macro: lowercase, accents and punctuation removed, a leading 'the' and legal suffixes like inc or llc dropped). Never null here."
+      - name: org_type
+        description: "Canonical type from the NTEE code (canonical_org_type macro); 'nonprofit' when the code gives no other hint."
+      - name: org_subtype
+        description: "NTEE classification code from the IRS file; null when blank."
+      - name: ein
+        description: "The organization's EIN."
+      - name: city_norm
+        description: "IRS city, accents removed and lowercased; null when blank."
+      - name: state_code
+        description: "IRS state, first two characters uppercased."
+      - name: zip5
+        description: "First five characters of the IRS ZIP code."
+      - name: lat
+        description: "Always null: the IRS file is not geocoded."
+      - name: lon
+        description: "Always null: the IRS file is not geocoded."
+      - name: website
+        description: "Always null: the IRS file has no website."
+      - name: as_of_year
+        description: "Year of the latest tax period on file (from the YYYYMM tax_period); null when not in that form."
+
+  - name: stg_jurisdictions__org
+    description: >
+      Government jurisdictions from int_jurisdictions (states, counties, municipalities, townships, school
+      districts) mapped onto the shared organization contract, org_type 'government'. Feeds
+      int_organizations__unioned.
+    columns:
+      - name: source_system
+        description: "Constant 'bronze_jurisdictions'."
+      - name: source_pk
+        description: "jurisdiction_id from int_jurisdictions."
+      - name: org_name
+        description: "Jurisdiction name."
+      - name: org_name_norm
+        description: "Normalized name used for matching (normalize_org_name macro: lowercase, accents and punctuation removed, a leading 'the' and legal suffixes like inc or llc dropped). Never null here."
+      - name: org_type
+        description: "Constant 'government'."
+      - name: org_subtype
+        description: "Jurisdiction type (e.g. state, county, municipality, township, school_district); null when blank."
+      - name: ein
+        description: "Always null."
+      - name: city_norm
+        description: "Always null: the jurisdiction is itself the place."
+      - name: state_code
+        description: "Two-letter state code, uppercased."
+      - name: zip5
+        description: "Five-digit ZIP code from int_jurisdictions (zip5 macro)."
+      - name: lat
+        description: "Latitude of the jurisdiction from int_jurisdictions."
+      - name: lon
+        description: "Longitude of the jurisdiction from int_jurisdictions."
+      - name: website
+        description: "Always null here."
+      - name: as_of_year
+        description: "Year the jurisdiction row was ingested."
+
+  - name: stg_legistar__office_record
+    description: >
+      Current Legistar office records (#1443): who holds a seat on which body, with title and dates. One row per
+      (portal, office_record_id), from bronze.bronze_legistar_office_record (scrapers.platforms.legistar_people),
+      with the body name filled from bronze_legistar_body when the record lacks it. Rows without a name are dropped.
+      No email is stored.
+    columns:
+      - name: portal
+        description: "Legistar portal (client) name, the city's or county's subdomain on Legistar."
+      - name: office_record_id
+        description: "Legistar office record id, unique within the portal."
+      - name: jurisdiction_id
+        description: "Canonical jurisdiction id of the portal; null when not mapped."
+      - name: legistar_person_id
+        description: "Legistar person id, unique within the portal."
+      - name: full_name
+        description: "The official's name as Legistar lists it."
+      - name: body_id
+        description: "Legistar body id, unique within the portal."
+      - name: body_name
+        description: "Name of the body (council, board or committee), from the office record or else from the body list."
+      - name: title
+        description: "The official's title on that body (e.g. Chair, Member); null when blank."
+      - name: member_type
+        description: "Legistar member type of the seat as published (OfficeRecordMemberType); null when blank."
+      - name: start_date
+        description: "Date the term on the body starts."
+      - name: end_date
+        description: "Date the term on the body ends."
+      - name: source_url
+        description: "Legistar Web API URL of the office record."
+      - name: fetched_at
+        description: "When the record was fetched."
+
+  - name: stg_locations__address
+    description: >
+      Facility addresses from bronze_locations (HIFLD infrastructure such as police, fire stations, hospitals and
+      places of worship) mapped onto the shared address contract for entity resolution. One row per (source_dataset,
+      source_id). Rows with neither a street nor a city and state are dropped.
+    columns:
+      - name: source_system
+        description: "Constant 'bronze_locations'."
+      - name: source_pk
+        description: "source_dataset and source_id joined with ':' (e.g. 'Hospitals:123')."
+      - name: entity_type
+        description: "Constant 'address'."
+      - name: raw_address
+        description: "Facility street address as landed (one combined string, e.g. house number and street)."
+      - name: address_norm
+        description: "Normalized street address for matching (normalize_address macro: lowercase, punctuation removed, USPS abbreviations expanded, unit and suite dropped)."
+      - name: address_match_key
+        description: "md5 of normalized street, city, state and ZIP5 (address_match_key macro); two rows with the same key are the same mailing address. Null when the street normalizes to nothing."
+      - name: street_number
+        description: "Leading house number split from the street string; null when there is none."
+      - name: street_name
+        description: "Street part after the house number, normalized (normalize_address macro); null when empty."
+      - name: city_norm
+        description: "City, accents removed and lowercased."
+      - name: state_code
+        description: "Two-letter state code, uppercased."
+      - name: zip5
+        description: "First five digits of the ZIP code (zip5 macro); null when none."
+      - name: lat
+        description: "Facility latitude from bronze_locations."
+      - name: lon
+        description: "Facility longitude from bronze_locations."
+
+  - name: stg_locations__org
+    description: >
+      Facilities from bronze_locations (HIFLD: police, fire, places of worship, hospitals and more) mapped onto the
+      shared organization contract. The HIFLD organization_type drives org_type; a 'church' whose name looks like a
+      hospital or clinic is moved to healthcare. Feeds int_organizations__unioned.
+    columns:
+      - name: source_system
+        description: "Constant 'bronze_locations'."
+      - name: source_pk
+        description: "source_dataset and source_id joined with ':'."
+      - name: org_name
+        description: "Facility name from bronze_locations."
+      - name: org_name_norm
+        description: "Normalized name used for matching (normalize_org_name macro: lowercase, accents and punctuation removed, a leading 'the' and legal suffixes like inc or llc dropped). Never null here."
+      - name: org_type
+        description: "Canonical type from the HIFLD organization_type (canonical_org_type macro), with healthcare-named 'church' rows moved to 'healthcare'."
+      - name: org_subtype
+        description: "HIFLD organization_type (e.g. place_of_worship, local_police_department, hospital); 'hospital' or 'healthcare' for the moved rows; null when blank."
+      - name: ein
+        description: "Always null."
+      - name: city_norm
+        description: "Facility city, accents removed and lowercased; null when blank."
+      - name: state_code
+        description: "Facility state, first two characters uppercased."
+      - name: zip5
+        description: "First five digits of the facility ZIP code (zip5 macro)."
+      - name: lat
+        description: "Facility latitude."
+      - name: lon
+        description: "Facility longitude."
+      - name: website
+        description: "Facility website; null when blank."
+      - name: as_of_year
+        description: "Year the bronze row was last updated (or created when never updated)."
+
+  - name: stg_nccs__org
+    description: >
+      Nonprofits from int_nccs__current_orgs (the current NCCS record per EIN) mapped onto the shared organization
+      contract. EIN merges nonprofits across sources. Feeds int_organizations__unioned.
+    columns:
+      - name: source_system
+        description: "Constant 'bronze_organizations_nonprofits_nccs'."
+      - name: source_pk
+        description: "The organization's EIN."
+      - name: org_name
+        description: "Current organization name from NCCS."
+      - name: org_name_norm
+        description: "Normalized name used for matching (normalize_org_name macro: lowercase, accents and punctuation removed, a leading 'the' and legal suffixes like inc or llc dropped). Never null here."
+      - name: org_type
+        description: "Canonical type from the NCCS level-1 category (canonical_org_type macro); 'nonprofit' when no other hint."
+      - name: org_subtype
+        description: "NTEE code from NCCS, else from the IRS, else the NCCS level-1 category; null when none."
+      - name: ein
+        description: "The organization's EIN."
+      - name: city_norm
+        description: "City, accents removed and lowercased; null when blank."
+      - name: state_code
+        description: "State, first two characters uppercased."
+      - name: zip5
+        description: "Always null here."
+      - name: lat
+        description: "Latitude from NCCS geocoding."
+      - name: lon
+        description: "Longitude from NCCS geocoding."
+      - name: website
+        description: "Always null here."
+      - name: as_of_year
+        description: "Last year the organization appears in NCCS (org_year_last)."
+
+  - name: stg_openstates__bill
+    description: >
+      OpenStates state bills from bronze_bills_openstates, cleaned and typed: one row per bill (ocd_bill_id). Action
+      dates cast to date; year derived as an integer. subject and sponsorships stay as JSONB arrays and are exploded
+      downstream.
+    columns:
+      - name: ocd_bill_id
+        description: "Open Civic Data bill id; the natural key."
+      - name: identifier
+        description: "Bill number as the legislature writes it (e.g. 'HB 1')."
+      - name: title
+        description: "Bill title."
+      - name: classification
+        description: "JSONB array of bill classifications (e.g. bill, resolution)."
+      - name: subject
+        description: "JSONB array of subjects (topics) the legislature or OpenStates assigned."
+      - name: from_organization_id
+        description: "OpenStates id of the chamber (organization) the bill started in."
+      - name: legislative_session_id
+        description: "OpenStates id of the legislative session."
+      - name: session_identifier
+        description: "Session identifier as OpenStates gives it (e.g. '2024rs')."
+      - name: session_name
+        description: "Session name (e.g. '2024 Regular Session')."
+      - name: ocd_jurisdiction_id
+        description: "Open Civic Data jurisdiction id of the state (e.g. ocd-jurisdiction/country:us/state:al/government)."
+      - name: state_code
+        description: "Two-letter state code, uppercased."
+      - name: first_action_date
+        description: "Date of the bill's first action."
+      - name: latest_action_date
+        description: "Date of the bill's latest action."
+      - name: latest_passage_date
+        description: "Date the bill last passed a chamber; null when it has not."
+      - name: latest_action_description
+        description: "Text of the latest action (e.g. 'Referred to committee')."
+      - name: citations
+        description: "Copied from bronze_bills_openstates.citations (JSONB from OpenStates; legal citations when the bill became law); not further documented upstream."
+      - name: extras
+        description: "Copied from bronze_bills_openstates.extras (JSONB of extra OpenStates fields); not further documented upstream."
+      - name: sponsorships
+        description: "JSONB array of sponsors; each has id, name, entity_type, primary, classification, person_id and organization_id."
+      - name: source_created_at
+        description: "When OpenStates created the bill record."
+      - name: source_updated_at
+        description: "When OpenStates last updated the bill record."
+      - name: synced_at
+        description: "When our sync last pulled the bill."
+      - name: year
+        description: "Calendar year of the bill (integer): from the latest action date, else the first action date, else the first 4-digit year in the session name."
+
+  - name: stg_openstates__bill_sponsorship
+    description: >
+      OpenStates bill sponsorships: the sponsorships JSONB array on bronze_bills_openstates exploded to one row per
+      (bill, person sponsor). Only person sponsors with a person_id are kept; organization sponsors are dropped
+      because the bill-to-person bridge is person-grained.
+    columns:
+      - name: ocd_bill_id
+        description: "Open Civic Data id of the bill; joins to stg_openstates__bill."
+      - name: ocd_sponsorship_id
+        description: "OpenStates id of the sponsorship entry; null when absent."
+      - name: ocd_person_id
+        description: "OpenStates (OCD) person id of the sponsoring legislator; never null here. Join key to the person pool."
+      - name: sponsor_name
+        description: "Sponsor name as OpenStates lists it on the bill."
+      - name: is_primary
+        description: "TRUE when OpenStates marks the sponsor as primary; FALSE when not or not given."
+      - name: classification
+        description: "Sponsorship type as OpenStates gives it (e.g. primary, cosponsor)."
+      - name: entity_type
+        description: "Always 'person' here."
+
+  - name: stg_openstates__chamber_member
+    description: >
+      State legislators' current seats in their chamber (#1443): OpenStates memberships of an 'upper' or 'lower'
+      organization, one row per OCD membership, from bronze.bronze_officials_openstates. stg_openstates__official
+      drops these rows because they carry no role. Current means no end date, or an end date today or later.
+    columns:
+      - name: ocd_membership_id
+        description: "Open Civic Data membership id; one row each."
+      - name: ocd_person_id
+        description: "Open Civic Data person id of the legislator."
+      - name: full_name
+        description: "Legislator's name as OpenStates lists it."
+      - name: party
+        description: "Party as OpenStates lists it; null when blank."
+      - name: district
+        description: "District the seat represents; null when blank."
+      - name: chamber
+        description: "'upper' (senate) or 'lower' (house or assembly)."
+      - name: chamber_name
+        description: "Chamber name (e.g. Senate, House of Representatives); null when blank."
+      - name: state_code
+        description: "Two-letter state code from the OCD jurisdiction id, uppercased."
+      - name: start_date
+        description: "Date the membership started; null when not a full date."
+      - name: end_date
+        description: "Date the membership ends; null when open or not a full date."
+
+  - name: stg_openstates__official
+    description: >
+      Current government officials from OpenStates (bronze.bronze_officials_openstates, landed by
+      ingestion.openstates.officials): every organization type, so mayors and council members as well as
+      legislators. One row per membership (ocd_membership_id). Rows without a name, a role, or a resolvable state
+      are dropped. Feeds the public contact_official mart.
+    columns:
+      - name: ocd_membership_id
+        description: "Open Civic Data membership id; unique."
+      - name: ocd_person_id
+        description: "Open Civic Data person id of the official."
+      - name: ocd_organization_id
+        description: "Open Civic Data id of the organization the seat is in."
+      - name: ocd_jurisdiction_id
+        description: "Open Civic Data jurisdiction id the organization belongs to."
+      - name: full_name
+        description: "Official's name as OpenStates lists it."
+      - name: party
+        description: "Party; null when blank."
+      - name: role
+        description: "Role as OpenStates gives it (e.g. member, chair, mayor)."
+      - name: title
+        description: "role title-cased for display."
+      - name: district
+        description: "District the seat represents; null when blank."
+      - name: jurisdiction
+        description: "Organization name; county or parish delegation committees of a state legislature get ' Legislative Delegation (State Legislature Committee)' appended."
+      - name: chamber
+        description: "OpenStates organization classification (e.g. upper, lower, legislature, executive, committee)."
+      - name: email
+        description: "Official email, lowercased; null when blank."
+      - name: photo_url
+        description: "URL of the official's photo from OpenStates; null when blank."
+      - name: state_code
+        description: "Two-letter state, territory or DC code from the OCD jurisdiction id."
+      - name: state
+        description: "Full state name (state_code_to_name macro)."
+      - name: start_date
+        description: "Date the membership started; null when not a full date."
+      - name: end_date
+        description: "Date the membership ends; null when open or not a full date."
+      - name: is_current
+        description: "TRUE when the membership has no end date or ends on or after 2024-01-01."
+      - name: synced_at
+        description: "When our sync last pulled the row."
+
+  - name: stg_openstates__person
+    description: >
+      Scraped officials and staff from stg_bronze_persons_scraped mapped onto the shared person contract, keeping
+      only rows the name-quality check marks usable (is_usable_person). Despite the name, the source is the
+      jurisdiction-page scrape, not OpenStates; external_id holds the OCD division id. Feeds int_persons__unioned.
+    columns:
+      - name: source_system
+        description: "Constant 'bronze_persons_scraped'."
+      - name: source_pk
+        description: "bronze_person_id from stg_bronze_persons_scraped, as text."
+      - name: entity_type
+        description: "Constant 'person'."
+      - name: raw_name
+        description: "Cleaned name (name_clean) from stg_bronze_persons_scraped."
+      - name: name_norm
+        description: "Normalized name used for matching (normalize_person_name macro: lowercase, accents and punctuation removed, honorifics and suffixes like jr dropped, 'Last, First' flipped)."
+      - name: given_name_norm
+        description: "Always null: the cleaned staging row has no separate given name."
+      - name: family_name_norm
+        description: "Always null: the cleaned staging row has no separate family name."
+      - name: name_phonetic_first
+        description: "Double Metaphone code of the first token of name_norm (name_phonetic_first macro); a fuzzy matching key."
+      - name: name_phonetic_last
+        description: "Double Metaphone code of the last token of name_norm (name_phonetic_key macro); a fuzzy matching key for the surname."
+      - name: email
+        description: "Contact email, lowercased; null when blank."
+      - name: phone
+        description: "Contact phone with every non-digit removed; null when empty."
+      - name: ein
+        description: "Always null."
+      - name: external_id
+        description: "Open Civic Data division id of the jurisdiction (ocd_id), not a person id; null when blank."
+      - name: city_norm
+        description: "Always null: the mailing address is not parsed."
+      - name: state_code
+        description: "Two-letter state code of the jurisdiction, uppercased."
+      - name: zip5
+        description: "Always null: the mailing address is not parsed."
+
+  - name: stg_openstates_legislators__person
+    description: >
+      OpenStates legislators from bronze_jurisdiction_openstates mapped onto the shared person contract, one row per
+      OpenStates person id. external_id is the OCD person id that bill sponsorships carry, so bills link to these
+      people. Feeds int_persons__unioned.
+    columns:
+      - name: source_system
+        description: "Constant 'bronze_jurisdiction_openstates'."
+      - name: source_pk
+        description: "OpenStates (OCD) person id, e.g. ocd-person/...."
+      - name: entity_type
+        description: "'person' or 'organization', from the classify_name_entity_type macro; organization-shaped names stay out of the person match pool."
+      - name: raw_name
+        description: "Legislator's full display name from OpenStates."
+      - name: name_norm
+        description: "Normalized name used for matching (normalize_person_name macro: lowercase, accents and punctuation removed, honorifics and suffixes like jr dropped, 'Last, First' flipped)."
+      - name: given_name_norm
+        description: "Given name from OpenStates, accents removed and lowercased; null when blank."
+      - name: family_name_norm
+        description: "Family name from OpenStates, accents removed and lowercased; null when blank."
+      - name: name_phonetic_first
+        description: "Double Metaphone code of the first token of name_norm (name_phonetic_first macro); a fuzzy matching key."
+      - name: name_phonetic_last
+        description: "Double Metaphone code of the last token of name_norm (name_phonetic_key macro); a fuzzy matching key for the surname."
+      - name: email
+        description: "Legislator email from OpenStates, lowercased; null when blank."
+      - name: phone
+        description: "Always null: not carried from this source."
+      - name: ein
+        description: "Always null."
+      - name: external_id
+        description: "OpenStates (OCD) person id; same as source_pk and as sponsorships[].person_id on bills."
+      - name: city_norm
+        description: "Always null."
+      - name: state_code
+        description: "Two-letter state code, uppercased."
+      - name: zip5
+        description: "Always null."
+
+  - name: stg_opioid_settlement__spending
+    description: >
+      State opioid settlement spending lines (#1396), from bronze.bronze_opioid_settlement_spending. Today only
+      Michigan (MDHHS dashboard workbook, loaded by `python -m ingestion.opioid_settlement.michigan`). This is
+      state-level spending, not payments to cities or counties. One row per spend-plan line. Dollars numeric; blank
+      stays null.
+    columns:
+      - name: opioid_line_id
+        description: "Key: state_code and the source sheet row number joined with '-'."
+      - name: state_code
+        description: "Two-letter state code of the reporting state."
+      - name: fiscal_year
+        description: "State fiscal year from the workbook label ('FY24' becomes 2024), integer."
+      - name: status
+        description: "Status of the line as the workbook gives it."
+      - name: pillar
+        description: "Spending pillar (the state's top-level strategy area) as the workbook gives it."
+      - name: strategy
+        description: "Strategy within the pillar, as the workbook gives it."
+      - name: program
+        description: "Program name, as the workbook gives it."
+      - name: recipient
+        description: "Organization receiving the money (the workbook's Vendor column)."
+      - name: appropriation
+        description: "Appropriation line as the workbook gives it."
+      - name: spend_plan_dollars
+        description: "Planned spending, dollars."
+      - name: expenditure_dollars
+        description: "Money spent so far, dollars; null when not yet reported."
+      - name: remaining_plan_dollars
+        description: "Planned money not yet spent, dollars."
+      - name: reported_as_of
+        description: "Date the workbook's data is current to."
+      - name: source_url
+        description: "URL of the source workbook."
+      - name: source_updated_at
+        description: "When the row was loaded into bronze (bronze ingestion_date)."
+
+  - name: stg_org_events__event
+    description: >
+      Upcoming events nonprofits publish on their own websites as schema.org Event markup or an iCal feed (#1347),
+      from bronze.bronze_organization_event (`python -m ingestion.org_events.crawl`). One row per event_key. Only
+      what the page states: a title and a start date are required; the time is kept only when the source gives one.
+    columns:
+      - name: event_key
+        description: "md5 of EIN, event URL (or page URL), start date and lowercased title; the primary key."
+      - name: ein
+        description: "EIN of the nonprofit whose website listed the event."
+      - name: title
+        description: "Event title as published."
+      - name: start_at
+        description: "Start date and time with time zone, when the source gives a time."
+      - name: start_date
+        description: "Start date of the event."
+      - name: start_time
+        description: "Start time as text, only when the source gives one; null otherwise."
+      - name: end_at
+        description: "End date and time with time zone, when the source gives one."
+      - name: location
+        description: "Event location as published; null when blank."
+      - name: event_url
+        description: "Link to the event's own page; null when blank."
+      - name: source_page_url
+        description: "Page or feed the event was read from."
+      - name: source_format
+        description: "How the event was published: 'jsonld' (schema.org markup) or 'ical'."
+      - name: fetched_at
+        description: "When the event was fetched."
+
+  - name: stg_org_events__website
+    description: >
+      Nonprofits' websites as named in their latest Form 990 e-file (#1347), with the last crawl's result, from
+      bronze.bronze_organization_website. One row per EIN with a website.
+    columns:
+      - name: ein
+        description: "Nonprofit EIN."
+      - name: website_url
+        description: "Website the 990 names (WebsiteAddressTxt)."
+      - name: tax_year
+        description: "Tax year of the 990 the website came from (integer)."
+      - name: fetched_at
+        description: "When the website was read from the 990 e-file."
+      - name: crawl_status
+        description: "Result of the last events crawl: ok, no_events, robots_disallowed, blocked or error; null when not crawled yet."
+      - name: crawled_at
+        description: "When the site was last crawled for events."
+      - name: events_found
+        description: "Number of upcoming events the last crawl found."
+
+  - name: stg_orgs_ai__org
+    description: >
+      AI-extracted organizations from bronze_organizations_from_ai mapped onto the shared organization contract,
+      with the AI org_type canonicalized and an EIN where the model resolved one. Feeds int_organizations__unioned.
+    columns:
+      - name: source_system
+        description: "Constant 'bronze_organizations_from_ai'."
+      - name: source_pk
+        description: "org_name_normalized_state_code from bronze_organizations_from_ai (normalized name plus state)."
+      - name: org_name
+        description: "Organization name as the AI extracted it."
+      - name: org_name_norm
+        description: "Normalized name used for matching (normalize_org_name macro: lowercase, accents and punctuation removed, a leading 'the' and legal suffixes like inc or llc dropped). Never null here."
+      - name: org_type
+        description: "Canonical type from the AI org_type (canonical_org_type macro); 'other' when no hint."
+      - name: org_subtype
+        description: "AI org_subtype, else the raw AI org_type; null when blank."
+      - name: ein
+        description: "EIN the AI resolved; null when none."
+      - name: city_norm
+        description: "Always null."
+      - name: state_code
+        description: "Two-letter state code, uppercased."
+      - name: zip5
+        description: "Always null."
+      - name: lat
+        description: "Always null."
+      - name: lon
+        description: "Always null."
+      - name: website
+        description: "Always null."
+      - name: as_of_year
+        description: "Year the organization was extracted."
+
+  - name: stg_osf_ledb__person
+    description: >
+      Local-election candidates from bronze_persons_osf_ledb (OSF Local Elections Database) mapped onto the shared
+      person contract. The source has one row per candidate, contest and year; this collapses to one row per
+      candidate (ledb_candid), keeping the latest year. Feeds int_persons__unioned.
+    columns:
+      - name: source_system
+        description: "Constant 'bronze_persons_osf_ledb'."
+      - name: source_pk
+        description: "LEDB candidate id (ledb_candid) as text."
+      - name: entity_type
+        description: "Constant 'person'."
+      - name: raw_name
+        description: "Candidate's full name as the database lists it, from the candidate's latest contest year."
+      - name: name_norm
+        description: "Normalized name used for matching (normalize_person_name macro: lowercase, accents and punctuation removed, honorifics and suffixes like jr dropped, 'Last, First' flipped)."
+      - name: given_name_norm
+        description: "First name from the source, accents removed and lowercased; null when blank."
+      - name: family_name_norm
+        description: "Last name from the source, accents removed and lowercased; null when blank."
+      - name: name_phonetic_first
+        description: "Double Metaphone code of the first token of name_norm (name_phonetic_first macro); a fuzzy matching key."
+      - name: name_phonetic_last
+        description: "Double Metaphone code of the last token of name_norm (name_phonetic_key macro); a fuzzy matching key for the surname."
+      - name: email
+        description: "Always null."
+      - name: phone
+        description: "Always null."
+      - name: ein
+        description: "Always null."
+      - name: external_id
+        description: "LEDB candidate id (same as source_pk)."
+      - name: city_norm
+        description: "Name of the place the contest was in (LEDB geo_name), accents removed and lowercased; null when blank."
+      - name: state_code
+        description: "Two-letter state code of the contest, uppercased."
+      - name: zip5
+        description: "Always null."
+
+  - name: stg_parcels__address
+    description: >
+      Parcel (property) addresses from bronze.bronze_addresses mapped onto the shared address contract. One row per
+      parcel record. The house number is split from street_line1. Rows with neither a street nor a city and state
+      are dropped. Feeds int_addresses__unioned.
+    columns:
+      - name: source_system
+        description: "Constant 'bronze_addresses'."
+      - name: source_pk
+        description: "bronze_addresses id, as text."
+      - name: entity_type
+        description: "Constant 'address'."
+      - name: raw_address
+        description: "Full situs (property) address as the source gave it (situs_full); may carry a noisy prefix."
+      - name: address_norm
+        description: "Normalized street_line1 plus street_line2 (normalize_address macro)."
+      - name: address_match_key
+        description: "md5 of normalized street_line1, city, state and ZIP5 (address_match_key macro); null when the street normalizes to nothing."
+      - name: street_number
+        description: "Leading house number split from street_line1; null when none."
+      - name: street_name
+        description: "street_line1 after the house number, normalized; null when empty."
+      - name: city_norm
+        description: "City, accents removed and lowercased."
+      - name: state_code
+        description: "State abbreviation (or state code when blank), first two characters uppercased."
+      - name: zip5
+        description: "First five digits of the postal code (zip5 macro)."
+      - name: lat
+        description: "Always null: bronze_addresses has no coordinates."
+      - name: lon
+        description: "Always null: bronze_addresses has no coordinates."
+
+  - name: stg_parcels__org
+    description: >
+      Organization parcel owners (businesses, governments, trusts) from bronze_addresses.owner_name mapped onto the
+      shared organization contract; owner names classified as people go to stg_parcels__person instead. Feeds
+      int_organizations__unioned.
+    columns:
+      - name: source_system
+        description: "Constant 'bronze_addresses'."
+      - name: source_pk
+        description: "bronze_addresses id (the parcel record), as text."
+      - name: org_name
+        description: "Owner name as the parcel record gives it."
+      - name: org_name_norm
+        description: "Normalized name used for matching (normalize_org_name macro: lowercase, accents and punctuation removed, a leading 'the' and legal suffixes like inc or llc dropped). Never null here."
+      - name: org_type
+        description: "Constant 'other'; matching a typed source may upgrade it downstream."
+      - name: org_subtype
+        description: "Always null."
+      - name: ein
+        description: "Always null."
+      - name: city_norm
+        description: "Parcel city, accents removed and lowercased; null when blank."
+      - name: state_code
+        description: "State abbreviation (or state code), first two characters uppercased."
+      - name: zip5
+        description: "First five digits of the parcel postal code (zip5 macro)."
+      - name: lat
+        description: "Always null."
+      - name: lon
+        description: "Always null."
+      - name: website
+        description: "Always null."
+      - name: as_of_year
+        description: "Always null."
+
+  - name: stg_parcels__person
+    description: >
+      Person parcel owners from bronze_addresses.owner_name mapped onto the shared person contract for entity
+      resolution. Owner names are surname-first with no comma; a field holding several co-owners (joined by '&', ';'
+      or the word 'and') is split so each co-owner is its own row, and a given-name-only co-owner inherits the first
+      owner's surname. Organization owners go to stg_parcels__org. Private owners stay in the MDM pipeline; the site
+      shows private people only under the AGENTS.md privacy rules. Feeds int_persons__unioned.
+    columns:
+      - name: source_system
+        description: "Constant 'bronze_addresses'."
+      - name: source_pk
+        description: "Parcel record id plus the co-owner's position on it, as '<id>#<n>' (n starts at 1)."
+      - name: entity_type
+        description: "Constant 'person'."
+      - name: raw_name
+        description: "The full owner_name field of the parcel as given (surname-first; may hold several co-owners)."
+      - name: name_norm
+        description: "Normalized name of this co-owner, built from the split and reordered (given then surname) name (normalize_person_name macro)."
+      - name: given_name_norm
+        description: "Given name(s) of this co-owner (everything after the surname token), accents removed and lowercased."
+      - name: family_name_norm
+        description: "Surname of this co-owner (the first token), accents removed and lowercased."
+      - name: name_phonetic_first
+        description: "Double Metaphone code of the first token of name_norm (name_phonetic_first macro); a fuzzy matching key."
+      - name: name_phonetic_last
+        description: "Double Metaphone code of the last token of name_norm (name_phonetic_key macro); a fuzzy matching key for the surname."
+      - name: email
+        description: "Always null."
+      - name: phone
+        description: "Always null."
+      - name: ein
+        description: "Always null."
+      - name: external_id
+        description: "Always null."
+      - name: city_norm
+        description: "Parcel city, accents removed and lowercased; null when blank."
+      - name: state_code
+        description: "State abbreviation (or state code), first two characters uppercased."
+      - name: zip5
+        description: "First five digits of the parcel postal code (zip5 macro)."
+
+  - name: stg_persons_ai__person
+    description: >
+      AI-extracted people from bronze_persons_from_ai mapped onto the shared person contract; the lowest-trust
+      person source, ranked last downstream. One row per source_event_id_person_id (latest extraction). Uses the
+      parsed full name, else the words as they appeared. Feeds int_persons__unioned.
+    columns:
+      - name: source_system
+        description: "Constant 'bronze_persons_from_ai'."
+      - name: source_pk
+        description: "source_event_id_person_id from bronze_persons_from_ai (the source event and person mention)."
+      - name: entity_type
+        description: "Constant 'person'."
+      - name: raw_name
+        description: "Full name the AI parsed, else the name as it appeared in the source text."
+      - name: name_norm
+        description: "Normalized name used for matching (normalize_person_name macro: lowercase, accents and punctuation removed, honorifics and suffixes like jr dropped, 'Last, First' flipped)."
+      - name: given_name_norm
+        description: "Always null."
+      - name: family_name_norm
+        description: "Always null."
+      - name: name_phonetic_first
+        description: "Double Metaphone code of the first token of name_norm (name_phonetic_first macro); a fuzzy matching key."
+      - name: name_phonetic_last
+        description: "Double Metaphone code of the last token of name_norm (name_phonetic_key macro); a fuzzy matching key for the surname."
+      - name: email
+        description: "Always null."
+      - name: phone
+        description: "Always null."
+      - name: ein
+        description: "Always null."
+      - name: external_id
+        description: "person_id the AI resolved, else the Wikidata QID; null when neither."
+      - name: city_norm
+        description: "Always null."
+      - name: state_code
+        description: "Always null."
+      - name: zip5
+        description: "Always null."
+
+  - name: stg_places__address
+    description: >
+      AI-extracted places from bronze_places_from_ai mapped onto the shared address contract; the lowest-trust
+      address source, ranked last downstream, but geocoded. No postal code. Rows with no street, no city and state,
+      and no coordinates are dropped. Feeds int_addresses__unioned.
+    columns:
+      - name: source_system
+        description: "Constant 'bronze_places_from_ai'."
+      - name: source_pk
+        description: "source_event_id_place_id from bronze_places_from_ai (the source event and place mention)."
+      - name: entity_type
+        description: "Constant 'address'."
+      - name: raw_address
+        description: "Normalized address from the AI, else the street address, else the raw place text."
+      - name: address_norm
+        description: "Normalized street address (normalize_address macro)."
+      - name: address_match_key
+        description: "md5 of normalized street, city and state with no ZIP (address_match_key macro); null when the street normalizes to nothing."
+      - name: street_number
+        description: "Leading house number split from the street string; null when there is none."
+      - name: street_name
+        description: "Street part after the house number, normalized (normalize_address macro); null when empty."
+      - name: city_norm
+        description: "City, accents removed and lowercased."
+      - name: state_code
+        description: "Two-letter state code, uppercased."
+      - name: zip5
+        description: "Always null: this source has no postal code."
+      - name: lat
+        description: "Latitude from geocoding the place."
+      - name: lon
+        description: "Longitude from geocoding the place."
+
+  - name: stg_policy_bill
+    description: >
+      Legislation mentioned in meetings, as extracted by the text/policy transcript-analysis pipeline (Pipeline A,
+      Gemini), from bronze.bronze_bills; not bronze_bills_from_ai. One row per source_event_id_leg_id. Light
+      cleaning: year cast to integer. The dirty bronze jurisdiction text is dropped; geography is resolved
+      downstream through video_id.
+    columns:
+      - name: source_event_id_leg_id
+        description: "Primary key: source_event_id and leg_id combined."
+      - name: source_event_id
+        description: "Id of the meeting (event) the transcript analysis ran on."
+      - name: video_id
+        description: "YouTube video id of the meeting; the bridge to event_youtube_with_jurisdiction for geography."
+      - name: leg_id
+        description: "Slug the model gave the legislation (pattern leg_<type>_<number>_<year>_<jurisdiction>, or a short label when there is no number)."
+      - name: leg_type
+        description: "Kind of legislation as the model labelled it (the prompt asks for e.g. Ordinance, Resolution, Budget Proposal, State Law, Policy, Unknown)."
+      - name: official_number
+        description: "The legislation's official number when the meeting named one; null otherwise."
+      - name: title
+        description: "Title of the legislation as the model extracted it."
+      - name: year
+        description: "Year of the legislation (integer); null when unknown or blank."
+      - name: status
+        description: "Status as the model labelled it (the prompt asks for Proposed, Active, Amended, Repealed or Referenced Only)."
+      - name: relevance
+        description: "Short headline from the model on why the legislation matters in this meeting."
+      - name: url
+        description: "Link to the legislation when the model found one; null otherwise."
+      - name: agenda_labels
+        description: "JSONB array of agenda labels attached to the legislation."
+      - name: source_ai_model
+        description: "Model that produced the extraction (e.g. a Gemini model id)."
+      - name: extracted_at
+        description: "When the extraction was written."
+
+  - name: stg_policy_decisions
+    description: >
+      Decisions made in meetings, as extracted by the text/policy transcript-analysis pipeline (Pipeline A, Gemini),
+      from bronze.bronze_policy_decisions. One row per (source_event_id, decision_id, source_ai_model). Light
+      cleaning: builds the extraction key. Geography is resolved downstream through video_id.
+    columns:
+      - name: extraction_key
+        description: "Key: source_event_id, decision_id and source_ai_model joined with '|'."
+      - name: source_event_id
+        description: "Id of the meeting (event) the transcript analysis ran on."
+      - name: video_id
+        description: "YouTube video id of the meeting; the bridge to event_youtube_with_jurisdiction for geography."
+      - name: decision_id
+        description: "Id the model gave the decision within the meeting."
+      - name: subject_id
+        description: "Id of the agenda subject the decision belongs to, within the same extraction."
+      - name: headline
+        description: "Short headline of the decision written by the model."
+      - name: outcome
+        description: "Outcome as the model labelled it (the current prompt asks for APPROVED, DENIED, DEFERRED, TABLED, NO_ACTION or DISCUSSED_ONLY; older runs used free text)."
+      - name: primary_theme
+        description: "Policy theme from the controlled 18-label list in llm.gemini.policy_themes (e.g. 'Zoning and Land Use'); null when none."
+      - name: legislation_refs
+        description: "JSONB array of legislation (leg_id values) the decision refers to."
+      - name: vote_tally
+        description: "JSONB vote tally: yes, no and abstain counts and member lists, as the model extracted them."
+      - name: source_ai_model
+        description: "Model that produced the extraction."
+      - name: extracted_at
+        description: "When the extraction was written."
+
+  - name: stg_schools__org
+    description: >
+      Individual public schools from the NCES Common Core of Data school directory (bronze_schools_nces) mapped onto
+      the shared organization contract, org_type 'education'. Builds empty when the bronze table is not loaded.
+      Feeds int_organizations__unioned.
+    columns:
+      - name: source_system
+        description: "Constant 'bronze_schools_nces'."
+      - name: source_pk
+        description: "NCES school id (ncessch)."
+      - name: org_name
+        description: "School name from NCES."
+      - name: org_name_norm
+        description: "Normalized name used for matching (normalize_org_name macro: lowercase, accents and punctuation removed, a leading 'the' and legal suffixes like inc or llc dropped). Never null here."
+      - name: org_type
+        description: "Constant 'education'."
+      - name: org_subtype
+        description: "NCES school type, lowercased; 'school' when blank."
+      - name: ein
+        description: "Always null."
+      - name: city_norm
+        description: "School city, accents removed and lowercased; null when blank."
+      - name: state_code
+        description: "State code (or the location state), first two characters uppercased."
+      - name: zip5
+        description: "First five digits of the school ZIP code (zip5 macro)."
+      - name: lat
+        description: "Always null here."
+      - name: lon
+        description: "Always null here."
+      - name: website
+        description: "School website from NCES; null when blank."
+      - name: as_of_year
+        description: "First year of the NCES school year (e.g. 2023 for 2023-24)."
+
+  - name: stg_scraped__official
+    description: >
+      Municipal council members scraped from city websites (bronze.bronze_officials_scraped, landed by
+      ingestion.municipal.load_council_officials). Fills the gap where OpenStates has a city's mayor but not its
+      council. Cleaned to the shape contact_official needs. One row per scraped membership; rows without a name or
+      state are dropped.
+    columns:
+      - name: ocd_membership_id
+        description: "Synthetic membership id (ocd-membership/scraped-<hash>); unique."
+      - name: full_name
+        description: "Official's name as scraped."
+      - name: title
+        description: "Cleaned role (e.g. City Councilor); null when blank."
+      - name: jurisdiction
+        description: "City government name, matching the city's other officials; null when blank."
+      - name: state_code
+        description: "Two-letter state code, uppercased."
+      - name: state
+        description: "Full state name; null when blank."
+      - name: party
+        description: "Always null: council seats are non-partisan or party is not captured."
+      - name: district
+        description: "Council district; null when blank."
+      - name: office
+        description: "Office text as scraped; null when blank."
+      - name: email
+        description: "Official email, lowercased; null when blank."
+      - name: phone
+        description: "Official phone; null when blank."
+      - name: photo_url
+        description: "URL of the official's photo; null when blank."
+      - name: biography
+        description: "Biography text scraped from the city site; null when none."
+      - name: is_current
+        description: "TRUE when the seat is current; defaults to TRUE when the source does not say."
+
+  - name: stg_short_term_rental_companies__org
+    description: >
+      Curated short-term rental platform companies from the short_term_rental_companies seed (#1015) mapped onto the
+      shared organization contract, org_type 'company'. National rows with no location, like
+      stg_data_center_companies__org. Feeds int_organizations__unioned.
+    columns:
+      - name: source_system
+        description: "Constant 'seed_short_term_rental_companies'."
+      - name: source_pk
+        description: "The seed's company_key."
+      - name: org_name
+        description: "Company name from the seed."
+      - name: org_name_norm
+        description: "Normalized name used for matching (normalize_org_name macro: lowercase, accents and punctuation removed, a leading 'the' and legal suffixes like inc or llc dropped). Never null here."
+      - name: org_type
+        description: "Constant 'company'."
+      - name: org_subtype
+        description: "Constant 'short_term_rental'."
+      - name: ein
+        description: "Always null."
+      - name: city_norm
+        description: "Always null: a company is national."
+      - name: state_code
+        description: "Always null: a company is national."
+      - name: zip5
+        description: "Always null."
+      - name: lat
+        description: "Always null."
+      - name: lon
+        description: "Always null."
+      - name: website
+        description: "Company website from the seed; null when blank."
+      - name: as_of_year
+        description: "Always null."
+
+  - name: stg_usaspending__award
+    description: >
+      USAspending.gov federal assistance awards (types 02 to 05: block, formula and project grants, cooperative
+      agreements) to local governments (#1393), from bronze.bronze_usaspending_award
+      (ingestion.usaspending.load_awards). One row per award. Dollars numeric, dates typed, fiscal year from the
+      award start; missing values stay null.
+    columns:
+      - name: award_id
+        description: "USAspending generated unique award id; the primary key."
+      - name: award_number
+        description: "Federal award id number (FAIN); null when blank."
+      - name: recipient_name
+        description: "Recipient name as USAspending lists it."
+      - name: recipient_uei
+        description: "Recipient's Unique Entity Identifier (SAM.gov UEI); null when blank."
+      - name: recipient_type
+        description: "Recipient type the loader searched for (today 'local_government')."
+      - name: assistance_listing_number
+        description: "Assistance Listing number (formerly CFDA) of the program, e.g. 14.218."
+      - name: assistance_listing_title
+        description: "Assistance Listing program title."
+      - name: awarding_agency
+        description: "Federal agency that made the award."
+      - name: funding_agency
+        description: "Federal agency whose money funds the award."
+      - name: award_type
+        description: "USAspending award type label (e.g. block grant, formula grant, project grant, cooperative agreement)."
+      - name: total_obligation
+        description: "Current total amount obligated on the award, dollars."
+      - name: total_outlays
+        description: "Total amount paid out on the award so far, dollars."
+      - name: period_start
+        description: "Start date of the award period."
+      - name: period_end
+        description: "End date of the award period."
+      - name: fiscal_year
+        description: "Federal fiscal year (October to September) of period_start; null when no start date."
+      - name: pop_state_code
+        description: "Two-letter state code of the place of performance, uppercased."
+      - name: pop_state
+        description: "State name of the place of performance."
+      - name: pop_county
+        description: "County of the place of performance."
+      - name: pop_city
+        description: "City of the place of performance."
+      - name: recipient_state_code
+        description: "Two-letter state code of the recipient's address, uppercased."
+      - name: description
+        description: "Award description from USAspending."
+      - name: source_updated_at
+        description: "When USAspending last modified the award (Last Modified Date)."
+      - name: ingested_at
+        description: "When the row was loaded into bronze (bronze ingestion_date)."
+
+  - name: stg_wikidata__place_image
+    description: >
+      Each place's Wikimedia Commons photo (#2327), cleaned for the place_photo mart, from
+      bronze.bronze_wikidata_place_image (ingestion.wikidata.place_images). One row per Wikidata item. Adds the
+      Census geoid it joins on, a free-licence flag and a map-or-flag flag.
+    columns:
+      - name: wikidata_id
+        description: "Wikidata item id of the place (e.g. Q12345)."
+      - name: state_code
+        description: "Two-letter state code, uppercased."
+      - name: place_kind
+        description: "Kind of place from the Wikidata download (bronze jurisdiction_type), e.g. county or city."
+      - name: geoid
+        description: "Census code the place joins on: 5-digit county FIPS for a county, 7-digit state + place FIPS for a city; null otherwise, so it never joins."
+      - name: source_property
+        description: "Which Wikidata property the image came from: P948 (page banner, preferred) or P18 (main image)."
+      - name: file_name
+        description: "Commons file name of the image."
+      - name: image_url
+        description: "URL of a 1600 px thumbnail of the image; null when blank."
+      - name: commons_page_url
+        description: "URL of the file's page on Wikimedia Commons; null when blank."
+      - name: credit_author
+        description: "Author credit as Commons gives it; null when blank."
+      - name: license
+        description: "Licence name as Commons gives it; null when blank."
+      - name: license_url
+        description: "Link to the licence; null when blank."
+      - name: width
+        description: "Image width in pixels."
+      - name: height
+        description: "Image height in pixels."
+      - name: fetched_at
+        description: "When the image metadata was fetched."
+      - name: is_free_license
+        description: "TRUE when the licence is public domain, CC0, CC BY or CC BY-SA; FALSE for NC, ND or unclear licences."
+      - name: is_map_or_flag
+        description: "TRUE when the file looks like a drawing, document, locator map, flag, seal or logo (by file type or name), so it is not used as a header photo."
+
+  - name: stg_youtube__comment_timestamp
+    description: >
+      Privacy-safe YouTube comment timestamps (#1887): how many top comments point at each moment of a video. One
+      row per (video_id, timestamp_seconds) per scan. Never holds commenter names, channel ids or comment text. Only
+      rows with a positive offset and count are kept.
+    columns:
+      - name: video_id
+        description: "YouTube video id."
+      - name: timestamp_seconds
+        description: "Offset in the video that comments point to, seconds (greater than 0)."
+      - name: timestamp_label
+        description: "The offset formatted as H:MM:SS or M:SS."
+      - name: mention_count
+        description: "Number of top comments that mention this offset (greater than 0)."
+      - name: snapshot_date
+        description: "UTC date of the comment scan."
+      - name: captured_at
+        description: "UTC time the scan was captured."
+
+  - name: stg_youtube__video_stats_snapshot
+    description: >
+      Daily YouTube video statistics snapshots (#1887), from bronze.bronze_youtube_video_stats_snapshot. One row per
+      (video_id, snapshot_date).
+    columns:
+      - name: video_id
+        description: "YouTube video id."
+      - name: snapshot_date
+        description: "Date the counts were captured."
+      - name: view_count
+        description: "Total views of the video at capture time."
+      - name: like_count
+        description: "Total likes at capture time."
+      - name: comment_count
+        description: "Total comments at capture time."
+      - name: captured_at
+        description: "Exact time the counts were captured."
+
+  - name: stg_jev__speaker_topic_stance
+    description: >
+      Jev's reading of one public speaker's own words on one topic (#1391), typed, from
+      bronze.bronze_speaker_topic_stance_jev (`python -m llm.typesafe.speaker_stance`). One row per
+      (meeting_speaker_id, topic_id, question_version). Jev is a classifier: probabilities only, no text. Nothing
+      here names a person: meeting_speaker_id is a hash of meeting and name key, never linked across meetings.
+      Builds empty until the bronze table exists.
+    columns:
+      - name: meeting_speaker_id
+        description: "Hash of the meeting and the speaker's name key; identifies one speaker within one meeting only."
+      - name: topic_id
+        description: "Id of the topic the speaker was read on."
+      - name: topic_slug
+        description: "Short slug of the topic."
+      - name: question_version
+        description: "Version of the topic question Jev was asked; a reworded question gets a new version."
+      - name: video_id
+        description: "YouTube video id of the meeting."
+      - name: model
+        description: "Jev model id that produced the reading."
+      - name: state_version
+        description: "Version of the passage builder that assembled the speaker's words (e.g. 'speaker_state/1')."
+      - name: side
+        description: "The speaker's side on the topic: for, against, concerns_only, no_position or off_topic; null when blank."
+      - name: side_confidence
+        description: "Jev's probability for that side (0 to 1)."
+      - name: heat
+        description: "How heated the speaker was, 1 (calm) to 5, from a ladder of yes/no thresholds."
+      - name: heat_confidence
+        description: "Margin of the weakest threshold decision behind heat (0 to 1); higher means surer."
+      - name: input_tokens
+        description: "Number of tokens sent to Jev for this reading."
+      - name: screened_at
+        description: "When Jev read it."
+      - name: is_current_question_version
+        description: "TRUE when question_version is the most recently read version for the topic; only current rows are comparable."
+
+  - name: stg_jev__transcript_screen
+    description: >
+      The Jev transcript screen (#1032), typed, for rows screened with the policy-question and outcome questions
+      (#1029: question_probabilities is set), from bronze.bronze_transcript_screen_jev. One row per screened video
+      and question version. Jev is a classifier: probabilities only, no text. Data center and short-term rental
+      outcomes and the public and official lean on data centers (#1117).
+    columns:
+      - name: video_id
+        description: "YouTube video id of the meeting."
+      - name: question_version
+        description: "Version of the screen's questions; a reworded set gets a new version."
+      - name: model
+        description: "Jev model id that screened the transcript."
+      - name: meeting_kind
+        description: "Jev's label for the video: government_meeting, town_hall, government_other or not_government."
+      - name: dc_outcome
+        description: "What happened to a data center item: approved, denied, tabled_or_deferred, moratorium, discussed_no_action or no_data_center_item; null when blank."
+      - name: dc_outcome_p
+        description: "Jev's probability for dc_outcome (0 to 1)."
+      - name: dc_public_lean
+        description: "How members of the public who spoke leaned on a data center: mostly_opposed, mostly_supported, mixed or no_public_comment_on_data_center; null when blank."
+      - name: dc_public_lean_probabilities
+        description: "JSONB of Jev's probability for each dc_public_lean label."
+      - name: dc_public_lean_p
+        description: "Jev's probability for the chosen dc_public_lean label."
+      - name: dc_official_lean
+        description: "How elected officials who spoke leaned on a data center: mostly_supportive, mostly_opposed, divided or no_official_position; null when blank."
+      - name: dc_official_lean_probabilities
+        description: "JSONB of Jev's probability for each dc_official_lean label."
+      - name: dc_official_lean_p
+        description: "Jev's probability for the chosen dc_official_lean label."
+      - name: dc_project_approved_p
+        description: "Jev's probability that the approved item was a specific data center project (0 to 1)."
+      - name: is_current_question_version
+        description: "TRUE when question_version is the version screened most recently; older versions asked differently and are not comparable."
+      - name: str_outcome
+        description: "What happened to a short-term rental item: approved, denied, tabled_or_deferred, moratorium, discussed_no_action or no_short_term_rental_item; null when blank."
+      - name: str_outcome_p
+        description: "Jev's probability for str_outcome (0 to 1)."
+      - name: question_probabilities
+        description: "JSONB of Jev's probabilities for the policy questions asked in this version, keyed by question."
+      - name: chunk_count
+        description: "Number of chunks the transcript was split into."
+      - name: chunks_screened
+        description: "Number of chunks Jev read; at least chunk_count means the whole transcript was read (#2987)."
+      - name: screened_at
+        description: "When the screen ran."
+
+  - name: stg_jev__transcript_topic_lean
+    description: >
+      Jev's per-meeting reading of a topic (#1126), typed, from bronze.bronze_transcript_topic_lean_jev. One row per
+      (video_id, topic_id, question_version). Jev is a classifier: probabilities only, no text; each row is an
+      aggregate reading of one meeting. Builds empty until the bronze table exists.
+    columns:
+      - name: video_id
+        description: "YouTube video id of the meeting."
+      - name: topic_id
+        description: "Id of the topic read."
+      - name: topic_slug
+        description: "Short slug of the topic."
+      - name: question_version
+        description: "Version of the topic question; a reworded question gets a new version."
+      - name: model
+        description: "Jev model id."
+      - name: public_lean_label
+        description: "How members of the public leaned on the topic: mostly_supportive, mostly_opposed, mixed or did_not_speak; null when blank."
+      - name: public_lean_probabilities
+        description: "JSONB of Jev's probability for each public lean label."
+      - name: official_lean_label
+        description: "How officials leaned on the topic: mostly_supportive, mostly_opposed, mixed or did_not_speak; null when blank."
+      - name: official_lean_probabilities
+        description: "JSONB of Jev's probability for each official lean label."
+      - name: outcome
+        description: "What happened to an item on the topic: advanced, blocked, tabled_or_deferred, discussed_no_action or no_item; null when blank."
+      - name: outcome_probabilities
+        description: "JSONB of Jev's probability for each outcome label."
+      - name: outcome_p
+        description: "Jev's probability for the chosen outcome."
+      - name: chunk_count
+        description: "Number of chunks the transcript was split into."
+      - name: chunks_screened
+        description: "Number of chunks sent to Jev."
+      - name: keyword_chunks
+        description: "Number of chunks holding the topic's keyword passages."
+      - name: chunk_selection
+        description: "How chunks were chosen: keyword_passages (chunks with the topic's keywords) or evenly_spaced (no keyword found, so spread chunks)."
+      - name: passages_covered
+        description: "Number of keyword chunks actually sent (out of keyword_chunks)."
+      - name: input_tokens
+        description: "Number of tokens sent to Jev."
+      - name: screened_at
+        description: "When Jev read it."
+      - name: is_current_question_version
+        description: "TRUE when question_version is the version read most recently for the topic; only current rows are comparable."

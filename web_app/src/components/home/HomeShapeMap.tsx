@@ -33,10 +33,9 @@ import { countyPlaceNames, loadCountyPassages, stayPutCounty } from './countyPas
 import ChartFrame, { type LegendItem } from '../chart/ChartFrame'
 import MapSkeleton, { NATIONAL_MAP_ASPECT } from '../stance/MapSkeleton'
 import LayerSwitch from '../stance/LayerSwitch'
-import CameraLayerFrame from '../stance/CameraLayerFrame'
-import HealthLayerFrame from '../stance/HealthLayerFrame'
-import CrashLayerFrame from '../stance/CrashLayerFrame'
 import RulesLayerFrame from '../stance/RulesLayerFrame'
+import { PointCredit, PointLine, PointMarks, PointStatus, PointStreet } from '../stance/PointLayer'
+import { POINT_LAYERS, pointLayerOf, pointMarks, pointStateBubbles, pointStateKey, streetFocus, usePointGroups, usePointStates, type StreetFocus } from '../stance/pointLayers'
 import { useRuleAreas } from '../../api/rentalRules'
 import SurveyMap from '../stance/SurveyMap'
 import SiteMarks, { StateSiteBubbles } from '../stance/SiteMarks'
@@ -186,6 +185,8 @@ interface Props {
   healthLayer?: boolean
   /** #4022: the Traffic safety story's locations layer, clustered deadly road crashes. */
   crashLayer?: boolean
+  /** #3978: the Entertainment story's locations layer, clustered music venues and parks. */
+  venueLayer?: boolean
   /** #3478: Homelessness and shelters shows shelter points from /api/homeless-resources/shelter-points. */
   shelterLayer?: boolean
   /** #3478: Jobs and workforce shows American Job Center points from /api/job-resources/points. */
@@ -239,7 +240,7 @@ export default function HomeShapeMap(p: Props) {
   // #3102: short-term rentals offers where a place's own law allows them, in a state where one has been read.
   const rulesTopic = p.topicSlug === RENTALS_SLUG
   const rules = useRuleAreas(mapState, rulesTopic)
-  const requestedLayer = ownLayer(parseLayer(layerParams), p.shelterLayer ? 'shelters' : p.jobLayer ? 'jobs' : p.cameraLayer ? 'cameras' : p.healthLayer ? 'health' : p.crashLayer ? 'crashes' : rulesTopic ? 'rules' : p.siteLayer ? 'sites' : null)
+  const requestedLayer = ownLayer(parseLayer(layerParams), p.shelterLayer ? 'shelters' : p.jobLayer ? 'jobs' : p.cameraLayer ? 'cameras' : p.healthLayer ? 'health' : p.crashLayer ? 'crashes' : p.venueLayer ? 'venues' : rulesTopic ? 'rules' : p.siteLayer ? 'sites' : null)
   const onLayer = (l: PickableLayer) =>
     setLayerParams(
       (prev) => {
@@ -474,8 +475,10 @@ export default function HomeShapeMap(p: Props) {
     [p.siteLayer, p.shelterLayer, p.jobLayer, activeSitePoints, mapState],
   )
   const hasLocations = Boolean(p.siteLayer || p.shelterLayer || p.jobLayer)
-  const choice = resolveLayer({ requested: requestedLayer, hasSides: mapState ? hasSides || mode === 'loading' : nationalSides, hasSites: hasLocations && activeSitePoints.length > 0, hasCameras: Boolean(p.cameraLayer), hasHealth: Boolean(p.healthLayer), hasCrashes: Boolean(p.crashLayer), hasRules: rules.pending || rules.places.length > 0 })
-  const showSites = choice.layer === 'sites'
+  const choice = resolveLayer({ requested: requestedLayer, hasSides: mapState ? hasSides || mode === 'loading' : nationalSides, hasSites: hasLocations && activeSitePoints.length > 0, hasCameras: Boolean(p.cameraLayer), hasHealth: Boolean(p.healthLayer), hasCrashes: Boolean(p.crashLayer), hasVenues: Boolean(p.venueLayer), hasRules: rules.pending || rules.places.length > 0 })
+  // #3978: venues, crashes, health centers and cameras are grouped by the server and drawn on these same shapes.
+  const pointLayer = pointLayerOf(choice.layer)
+  const showSites = choice.layer === 'sites' || pointLayer != null
   // #2916: no sides anywhere: the regions (states, or a state's counties) shade by their meetings.
   const meetingsView = !showSites && (mapState ? mode === 'meetings' : !nationalSides && hasStance)
 
@@ -496,6 +499,8 @@ export default function HomeShapeMap(p: Props) {
   // street zoom. "Back to <state>" returns to the county shapes; another state or layer closes it.
   const [street, setStreet] = useState<{ fit: MapSite[]; centre: string | null } | null>(null)
   const [outlineCount, setOutlineCount] = useState(0)
+  // #3978: the same street drill for a locations layer the server groups: the spot its clicked mark stands on.
+  const [pointStreet, setPointStreet] = useState<StreetFocus | null>(null)
   // #2831: counts pin clicks on the street map. Above 0, the site card opens straight into the building popup; each click
   // is a new count, so clicking the same pin again after closing the popup opens it again.
   const [streetPick, setStreetPick] = useState(0)
@@ -503,13 +508,22 @@ export default function HomeShapeMap(p: Props) {
     setStreet(null)
     setOutlineCount(0)
     setStreetPick(0)
-  }, [mapState, showSites])
+    setPointStreet(null)
+  }, [mapState, choice.layer])
   const target: ViewBox = useMemo(() => {
     if (mapState && focusSite) return fitFrame([focusSite[0] - SITE_ZOOM_HALF, focusSite[1] - SITE_ZOOM_HALF, focusSite[0] + SITE_ZOOM_HALF, focusSite[1] + SITE_ZOOM_HALF], AR, 0, SITE_ZOOM_HALF * 2, rightInset)
     const f = mapState ? featByCode.get(mapState) : null
     return f ? fitFrame(f.bbox, AR, 0.14, 60, rightInset) : COUNTRY_FRAME
   }, [mapState, featByCode, rightInset, focusSite])
   const svgReady = Boolean(statesTopo && byState != null)
+  // Map units to a screen pixel in the camera's target frame.
+  const bunit = target[2] / Math.max(240, drawnW || 640)
+  const pointStates = usePointStates(pointLayer)
+  const pointGroups = usePointGroups(pointLayer, mapState, bunit)
+  const points = useMemo(
+    () => (pointLayer && mapState && pointGroups.data ? pointMarks(pointLayer, pointGroups.data.groups, albersPoint, bunit * 7) : []),
+    [pointLayer, mapState, pointGroups.data, bunit],
+  )
   useFlyingFrame(svgRef, target, reduced, svgReady && !p.stanceLoading, { flyIn: p.flyIn, onSettled: p.onSettled })
 
   const drill = (code: string) => {
@@ -784,8 +798,6 @@ export default function HomeShapeMap(p: Props) {
   if (statesFailed) return <MapSkeleton aspect={NATIONAL_MAP_ASPECT} stateCode={mapState} reserve={reserve} error onRetry={() => void refetch()} />
   if (!svgReady || p.stanceLoading) return <MapSkeleton aspect={NATIONAL_MAP_ASPECT} stateCode={mapState} reserve={reserve} />
 
-  // A license plate reader topic's drilled state with its camera layer: the clustered camera map (#2229).
-  // #2960: the Access to health care story's drilled state with its health center layer: the clustered map.
   // #3112: Survey is one layer on its own: no locations switch.
   if (p.survey) {
     // #2630: the numbers card keeps its rows under the Survey layer too (#3195 brings Survey to the home map).
@@ -818,26 +830,6 @@ export default function HomeShapeMap(p: Props) {
       </>
     )
   }
-  // #4022: the Traffic safety story's drilled state with its deadly crashes: the clustered map.
-  if (mapState && p.crashLayer && choice.layer === 'crashes') {
-    // #2630: the numbers card keeps its rows under this layer too.
-    const crashKpis = calloutKpis(mapState, p.kpis)
-    const crashCard = crashKpis ? (
-      <aside className={placement.className} data-callout="" data-callout-in-column={placement.inColumn ? '' : undefined} aria-live="off">
-        <div className="min-w-0" data-callout-columns="">{crashKpis}</div>
-      </aside>
-    ) : null
-    return (
-      <>
-        <CrashLayerFrame stateCode={mapState} scopeLabel={stateName(mapState)} note={layerNote(choice, stateName(mapState))} controls={<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="crashes" />} />
-        {slot ? cardSlotPortal(slot, crashCard) : crashCard}
-      </>
-    )
-  }
-  if (mapState && p.healthLayer && choice.layer === 'health')
-    return <HealthLayerFrame stateCode={mapState} scopeLabel={stateName(mapState)} note={layerNote(choice, stateName(mapState))} controls={<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="health" />} />
-  if (mapState && p.cameraLayer && choice.layer === 'cameras')
-    return <CameraLayerFrame stateCode={mapState} scopeLabel={stateName(mapState)} note={layerNote(choice, stateName(mapState))} controls={<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="cameras" />} />
   // #2454 (owner: "This should be simple county shapes like others not road background"): the drilled state's locations
   // layer stays on the county shapes, with the site marks drawn on them (no street map).
 
@@ -875,10 +867,10 @@ export default function HomeShapeMap(p: Props) {
   // #3202: true when a meetings ramp is drawn by the raw count (no recorded-meeting totals served for the scope).
   const rampCounted = mapState ? (mode === 'meetings' || mode === 'counties') && !shareOn : meetingsView && !stateShareOn
   const frameW = target[2]
-  const bunit = frameW / Math.max(240, drawnW || 640)
   const nationalPlain = showSites && !mapState
   const siteMarks = showSites ? siteList.flatMap((site) => { const pt = albersPoint(site.longitude, site.latitude); return pt ? [{ site, x: pt[0], y: pt[1] }] : [] }) : []
-  const siteBubbles = nationalPlain ? spreadBubbles(stateSiteBubbles(siteMarks.map((m) => m.site), (c) => { const f = featByCode.get(c); return f ? featCentre(f) : null }, 12), 1) : []
+  const centreOf = (c: string) => { const f = featByCode.get(c); return f ? featCentre(f) : null }
+  const siteBubbles = nationalPlain ? spreadBubbles(pointLayer ? pointStateBubbles(pointStates.data?.states ?? [], centreOf, 12) : stateSiteBubbles(siteMarks.map((m) => m.site), centreOf, 12), 1) : []
   const fullKey0: LegendItem[] = p.positionReading
     ? countyReadingKey({ divergence: p.positionReading.divergence, question: p.positionReading.question, restrict, colourWords: p.positionReading.colourWords, sideWords: p.positionReading.sideWords })
     : countyReadingKey({ restrict })
@@ -887,10 +879,10 @@ export default function HomeShapeMap(p: Props) {
   const anySide = Boolean(p.positionReading) || (stance ?? []).some((s) => speakersOf(s) > 0)
   const focusKey: LegendItem[] = mine && !showSites ? [{ key: 'focus', label: `${p.scopeCity}’s county`, color: '#0f172a', shape: 'box' }] : []
   // #3478: for shelter/job layers, use their own bubble and cluster keys.
-  const nationalBubbleKey = p.jobLayer ? JOB_STATE_BUBBLE_KEY : p.shelterLayer ? SHELTER_STATE_BUBBLE_KEY : STATE_BUBBLE_KEY
+  const nationalBubbleKey = pointLayer ? POINT_LAYERS[pointLayer].nationalKey : p.jobLayer ? JOB_STATE_BUBBLE_KEY : p.shelterLayer ? SHELTER_STATE_BUBBLE_KEY : STATE_BUBBLE_KEY
   const locationClusterKey: LegendItem | null = p.jobLayer ? JOB_CLUSTER_KEY : p.shelterLayer ? SHELTER_CLUSTER_KEY : null
   const siteLayerItems = siteLayerKey(siteMarks, (mapState ? bunit * 7 : 5) * (mapState ? 3 : 5.2))
-  const showSiteKey: LegendItem[] = locationClusterKey != null && siteMarks.length > 1
+  const showSiteKey: LegendItem[] = pointLayer ? pointStateKey(pointLayer, points) : locationClusterKey != null && siteMarks.length > 1
     ? ([...siteLayerItems, locationClusterKey] as LegendItem[])
     : ([...siteLayerItems] as LegendItem[])
   const { key: baseLegend, reading: readingKey } = paint && !showSites ? { key: [...focusKey, ...paint.legend], reading: [] as LegendItem[] } : meetingsView ? { key: [...focusKey, ...meetingsViewKey()], reading: [] as LegendItem[] } : nationalPlain ? { key: siteBubbles.length ? [nationalBubbleKey] : [], reading: [] as LegendItem[] } : showSites ? { key: showSiteKey, reading: [] as LegendItem[] } : withNoSideMeetings(splitCountyKey([...focusKey, ...fullKey], anySide), mapState && mode === 'counties' ? (shareOn ? shareKey(subject, { plain: countyPlainDrawn((id) => isSideless(fills.get(id))) }) : meetingsNoSideKey(subject, noSideMax)) : [])
@@ -1034,9 +1026,11 @@ export default function HomeShapeMap(p: Props) {
             {p.cameraLayer && <LayerSwitch layer={choice.layer} onLayer={onLayer} locations="cameras" />}
             {rules.places.length > 0 && <LayerSwitch layer={choice.layer} onLayer={onLayer} locations="rules" />}
             {p.crashLayer && <LayerSwitch layer={choice.layer} onLayer={onLayer} locations="crashes" />}
+            {p.venueLayer && <LayerSwitch layer={choice.layer} onLayer={onLayer} locations="venues" />}
             {p.healthLayer && <LayerSwitch layer={choice.layer} onLayer={onLayer} locations="health" />}
             {p.shelterLayer && (shelterPoints.data?.length ?? 0) > 0 && <LayerSwitch layer={choice.layer} onLayer={onLayer} locations="shelters" />}
             {p.jobLayer && (jobPoints.data?.length ?? 0) > 0 && <LayerSwitch layer={choice.layer} onLayer={onLayer} locations="jobs" />}
+            {pointLayer && <PointLine layer={pointLayer} states={pointStates.data} stateCode={mapState} />}
             {!showSites && p.compareControl}
             {!showSites && (readsSummary ?? shareInfo)}
           </>
@@ -1150,6 +1144,7 @@ export default function HomeShapeMap(p: Props) {
                   const pt = mapState && s0 && s0.longitude != null && s0.latitude != null ? albersPoint(s0.longitude, s0.latitude) : null
                   if (pt) setFocusSite(pt)
                 }} onCluster={mapState ? (members) => setStreet({ fit: members, centre: null }) : undefined} onHover={touch ? undefined : siteCard.hover} marks={siteMarks} unit={mapState ? bunit * 7 : 5} near={mapState ? 3 : 5.2} />}
+            {pointLayer && mapState && <PointMarks layer={pointLayer} marks={points} unit={bunit * 7} onPick={(m) => setPointStreet(streetFocus(m, pointGroups.zoom))} />}
             {/* The reader's own town (#2433): its county outlined, its town ringed, over whatever the map shows. */}
             {mine && countiesOn && !showSites && featOfCounty(mine.county) && (
               <g pointerEvents="none" data-scope-mark={mine.county}>
@@ -1175,6 +1170,8 @@ export default function HomeShapeMap(p: Props) {
             )}
           </svg>
           {quotePill}
+          {pointLayer && <PointStatus layer={pointLayer} query={mapState ? pointGroups : pointStates} scopeLabel={mapState ? stateName(mapState) : 'the United States'} drawn={mapState ? points.length : siteBubbles.length} />}
+          {pointLayer && mapState && pointStreet && <PointStreet layer={pointLayer} stateCode={mapState} scopeLabel={stateName(mapState)} focus={pointStreet} onBack={() => setPointStreet(null)} />}
           {street && mapState && (
             <div className="absolute inset-0 z-10 bg-white" data-street-drill="">
               <Suspense fallback={<p className="stance-note" role="status">Loading the street map…</p>}>
@@ -1219,10 +1216,11 @@ export default function HomeShapeMap(p: Props) {
         </p>
       )}
       {missingSites && <p className="stance-note" data-layer-note="sites">{missingSites}</p>}
-      {showSites && sitePoints.data && cardSites.data && (() => {
+      {p.siteLayer && showSites && sitePoints.data && cardSites.data && (() => {
         const line = noMapLocationLine(mapState ? stateName(mapState) : 'the country', activeSiteCount(cardSites.data), siteList.length)
         return line ? <p className="stance-note" data-site-no-location="">{line}</p> : null
       })()}
+      {pointLayer && (points.length > 0 || siteBubbles.length > 0) && <PointCredit layer={pointLayer} />}
       {siteMarks.length > 0 && <p className="stance-note" data-site-credit="">{siteCredit(siteMarks.map((m) => m.site))}</p>}
       {street && outlineCount > 0 && <p className="stance-note" data-outline-credit="">{OUTLINE_CREDIT}</p>}
       <details className="mt-1 text-xs text-stone-700">

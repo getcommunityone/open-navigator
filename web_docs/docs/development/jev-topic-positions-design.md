@@ -472,7 +472,15 @@ The passages are fictional and written for this purpose. The first fixtures cove
 
 **Decision (cloud worker 2, 2026-12-16):** a removal passed with a change written in (keeping part of the lane) is still `repealed_or_removed`, because a repeal proposition has no "with changes" label.
 
-The other 12 topics' outcome fixtures are still to write; a paid outcome run needs the owner's yes.
+**Water fluoridation (#1792, 2026-12-16).** `water-fluoridation.yaml` carries the same 53 outcome cases for each of its two propositions: adding fluoride to the city water supply (`p1-fluoridate`) and putting the fluoridation question on the November ballot (`p2-refer-to-voters`). A referral that passes is its own outcome, `placed_on_ballot`, never `adopted`. Another sense of the topic's words (flickering fluorescent lights, a splash pad with no water, a water main break) is `no_item`, and so is a ballot question on another subject (a library levy).
+
+**Decision (cloud worker 1, 2026-12-16):** a referral passed with its ballot wording changed (for example, to state the yearly cost per household) is still `placed_on_ballot`, not `adopted_with_changes`: the voters are asked either way, and the label set keeps one answer for "it went to the ballot".
+
+**License plate readers (#1792, 2026-12-16).** `license-plate-readers.yaml` carries the same 53 outcome cases for each of its three propositions: buying readers for the police department (`p1-procure`), limits on how long reader data is kept and who it is shared with (`p2-limits`), and removing the readers (`p3-remove`). `p3-remove` is a repeal proposition, as bike lanes' `p2-remove-lane` is: a removal that passes, as presented, as amended or on a consent agenda, is `repealed_or_removed`, never `adopted`. Another sense of the topic's words (a library e-reader kiosk, a dog license form, lunch plates, a speed limit sign, a data plan hotspot, a ride share pickup spot) is `no_item`.
+
+**Decision (cloud worker 1, 2026-12-16):** a removal passed with some readers kept (the two at the highway entrances) is still `repealed_or_removed`, because a repeal proposition has no "with changes" label; and a vote for data limits with a longer retention period written in is `adopted_with_changes`, since the limits still pass.
+
+The other 10 topics' outcome fixtures are still to write; a paid outcome run needs the owner's yes.
 
 **Officials fixtures (#2039).** Every one of the 30 propositions of the 10 read topics also carries 54 to 56 `officials` items: 26 directional (`for_only`, `against_only`, `both_heard`) and 26 negatives (`no_stance`, `consent_vote`, `procedural_only`), plus a few `unclear`, so each meets the 25 and 20 bars (siting and per-item propositions add two `alternative_site` items). The passages are fictional meeting transcript text: a chair's procedural line first, then members named by title (Councilmember, Commissioner, Trustee), then the motion, second, roll call and tally. They are written per proposition, so direction follows that proposition's own statement: for `license-plate-readers.p3-remove` a vote to remove the readers is `for_only` and a vote to keep them is `against_only`. Cases and labels:
 

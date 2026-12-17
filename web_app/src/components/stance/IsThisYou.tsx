@@ -1,3 +1,4 @@
+import { useOfferedProviders } from '../../hooks/useOfferedProviders'
 import { useId, useState } from 'react'
 import { useOptionalAuth } from '../../contexts/AuthContext'
 import {
@@ -23,6 +24,8 @@ const SIGN_IN_PROVIDERS: readonly { id: string; label: string }[] = [
  * stored pending and a moderator decides. A reader who isn't signed in is asked to sign in first.
  */
 export default function IsThisYou({ commentId, initialPhase = 'closed' }: { commentId: string; initialPhase?: 'closed' | 'open' }) {
+  // #4086: only the sign-in methods set up on this site.
+  const offeredProviders = useOfferedProviders(SIGN_IN_PROVIDERS, (p) => p.id)
   const auth = useOptionalAuth()
   const [phase, setPhase] = useState<'closed' | 'open' | 'sent'>(initialPhase)
 
@@ -60,7 +63,7 @@ export default function IsThisYou({ commentId, initialPhase = 'closed' }: { comm
         </p>
         {auth ? (
           <p className="mt-2 flex flex-wrap gap-2">
-            {SIGN_IN_PROVIDERS.map((p) => (
+            {offeredProviders.map((p) => (
               <button key={p.id} type="button" className="folio-link-btn" onClick={() => auth.login(p.id, returnTo)}>
                 Sign in with {p.label}
               </button>

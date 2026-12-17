@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
-import { StatePicker, stateLocation } from './AddressLookup'
+import { SchoolDistrictTile, StatePicker, stateLocation } from './AddressLookup'
 
 describe('Pick a state (#2947)', () => {
   it('lists the 50 states plus DC, without territories', () => {
@@ -23,5 +23,19 @@ describe('Pick a state (#2947)', () => {
 
   it('saves a state with no city, county or zip', () => {
     expect(stateLocation('AL')).toMatchObject({ state: 'AL', city: '', county: '', granularity: 'state' })
+  })
+})
+
+describe('School district tile (#4105)', () => {
+  it('shows a real resolved school district', () => {
+    const h = renderToStaticMarkup(<SchoolDistrictTile name="Tuscaloosa City School District" />)
+    expect(h).toContain('Tuscaloosa City School District')
+    expect(h).toContain('School District')
+  })
+
+  it('with no school district, shows nothing and never a name built from the city', () => {
+    expect(renderToStaticMarkup(<SchoolDistrictTile name={undefined} />)).toBe('')
+    expect(renderToStaticMarkup(<SchoolDistrictTile name="  " />)).toBe('')
+    expect(renderToStaticMarkup(<SchoolDistrictTile name={null} />)).not.toContain('Unified')
   })
 })

@@ -71,30 +71,37 @@ schema:
     name: video_id
     logicalType: string
     physicalType: text
+    description: The meeting video the mention is in (or, for a decision, the first video of its meeting); null for a decision whose meeting has no video.
   - id: event_decision_id
     name: event_decision_id
     logicalType: string
     physicalType: text
+    description: The decision the company is named in (event_decision); null for a meeting mention.
   - id: title
     name: title
     logicalType: string
     physicalType: text
+    description: Meeting title for a meeting mention, or the decision headline for a decision mention.
   - id: event_date
     name: event_date
     logicalType: date
     physicalType: date
+    description: Date of the meeting (for a decision, the date of its meeting when known).
   - id: jurisdiction_name
     name: jurisdiction_name
     logicalType: string
     physicalType: text
+    description: Name of the place (city, county, school district and so on) whose meeting or decision it is.
   - id: state_code
     name: state_code
     logicalType: string
     physicalType: text
+    description: 2-letter state code.
   - id: state
     name: state
     logicalType: string
     physicalType: text
+    description: Full state name.
   - id: url
     name: url
     logicalType: string

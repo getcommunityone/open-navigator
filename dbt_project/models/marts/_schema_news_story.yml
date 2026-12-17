@@ -74,6 +74,7 @@ models:
         constraints:
           - type: not_null
       - name: publisher
+        description: "Who published the story: news_item.publisher for feed rows (the outlet's domain or name), the outlet line the person pasted for pasted rows. Null when not given."
         data_type: text
       - name: story_at
         description: >

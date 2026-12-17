@@ -111,12 +111,19 @@ that, they went out with no zone, and an Eastern browser read every stamp as an 
 Pacific and is lost if unused. The daily run is meant to start at **00:30 America/Los_Angeles**, after the reset.
 Putting it on this machine's scheduler is the owner's step; nothing starts it yet.
 
-- One worker per working key tagged `GEMINI_KEY_TIER_n=free`. An untagged key counts as paid and is never used, and
+- One meeting at a time, on one key at a time (owner, 2026-12-16): each key tagged `GEMINI_KEY_TIER_n=free`, in number
+  order, is used until its daily quota is gone, and only then does the next one start. An untagged key counts as paid and is never used, and
   the run refuses to start with a paid key. It never calls Claude, and every call is billed 0.
 - Order: unread 2026 data-center meetings first, those with public-comment wording ahead of the rest, then other
   meetings by side-or-vote score.
-- A key answering HTTP 402 is set aside and named in the report, and its meeting goes to another free key. A worker
-  stops on its daily quota or after three failures in a row; the next day's run carries on.
+- A key answering HTTP 402 is set aside and named in the report, and its meeting is the next key's first. A key
+  stops only on its daily quota or a 402. When every key has stopped, the next day's run carries on.
+- Three failures in a row don't end the run: it pauses 15 minutes and goes on with the same key (owner, 2026-12-15). Google answers
+  "unavailable" for long spells at night.
+- Each meeting runs in its own process and is ended after 45 minutes, or the meeting's length if longer, so a hung
+  network lookup can't hold the run for hours. A time-out or a crash counts as "unavailable".
+- An "unavailable" meeting goes to the back of the queue and is tried again later in the run, three tries in all.
+  A refused meeting isn't tried again; the report lists both.
 
 ```bash
 python -m llm.gemini.free_daily --dry-run --meetings meetings.json   # lists key names and the meeting order

@@ -5,7 +5,7 @@
 -- request is pending or approved. Comment sources are unchanged.
 --
 -- Safe to run more than once. Dev and local only:
---   psql "$NEON_DATABASE_URL_DEV" -v ON_ERROR_STOP=1 -f packages/hosting/scripts/neon/migrations/125_speaker_claim_passage_speaker.sql
+--   psql "$NEON_DATABASE_URL_DEV" -v ON_ERROR_STOP=1 -f packages/hosting/scripts/neon/migrations/126_speaker_claim_passage_speaker.sql
 -- Applying it to production is the owner's call.
 
 BEGIN;

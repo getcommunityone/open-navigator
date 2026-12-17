@@ -46,8 +46,13 @@ app.add_middleware(
 )
 
 # Compress responses (notably the large /data JSON marts — county_metrics is
-# ~2.6MB, jurisdiction_mapping_quality ~6.6MB; both compress ~5-10x).
+# ~2.6MB; it compresses ~5-10x).
 app.add_middleware(GZipMiddleware, minimum_size=1000)
+
+# #4146: an admin-only data file is a 404 on every static path, even when an old copy is still on disk.
+from api.admin_only_files import AdminOnlyFilesMiddleware
+
+app.add_middleware(AdminOnlyFilesMiddleware)
 
 # Initialize components
 orchestrator = OrchestratorAgent()
@@ -858,8 +863,8 @@ if static_dir.exists():
 
     # Public /data tree, served the same paths as Vite dev. Covers the ACS
     # map/scorecard marts (/data/census-map), the per-state ZCTA (ZIP) tiles
-    # (/data/zctas — the lowest drilldown tier), and the jurisdiction-quality
-    # snapshot. Mounting only /data/census-map left the others 404ing.
+    # (/data/zctas — the lowest drilldown tier). Mounting only
+    # /data/census-map left the others 404ing.
     web_app_public = Path(__file__).parent.parent / "web_app" / "public"
     data_dir = web_app_public / "data"
     if data_dir.is_dir():

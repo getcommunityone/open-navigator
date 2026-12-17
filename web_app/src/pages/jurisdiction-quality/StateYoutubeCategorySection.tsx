@@ -121,7 +121,7 @@ export default function StateYoutubeCategorySection({ rollup }: { rollup: StateY
     return (
       <div className="jmq-placeholder">
         <strong>No state YouTube category rollup in JSON</strong>
-        Re-run <code>export_jurisdiction_mapping_quality_json.py</code> after building{' '}
+        Re-run <code>ingestion.jurisdictions.mapping.export_quality_json</code> after building{' '}
         <code>int_events_channels_registry</code>.
       </div>
     )

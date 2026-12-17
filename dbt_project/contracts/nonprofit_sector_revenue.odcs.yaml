@@ -96,3 +96,4 @@ schema:
     name: dbt_loaded_at
     logicalType: timestamp
     physicalType: timestamp with time zone
+    description: When dbt built this row (the build's current_timestamp).

@@ -33,7 +33,7 @@ A hide or remove on a self-introduction (`speaker_claim.comment_source = passage
 - Fabricated data: clean. No civic or dollar figures were added to a served path. Test names are stand-ins already used by these tests.
 - Personal data: clean. The change stops serving a name. It does not log the name, the note, or an email. The hide row stays the existing `speaker_claim` table.
 - Privacy and data ethics: clean. A hide or remove is honoured without adding traits, contacts, or a fuller name. Comment hides are unchanged.
-- Destructive data: clean. Migration 125 replaces a check constraint and does not delete rows. It is not applied here.
+- Destructive data: clean. Migration 126 replaces a check constraint and does not delete rows. It is not applied here.
 
 ## Strengths
 - The lookup is a separate query. A missing `speaker_claim` table leaves the mart's name in place instead of failing the page.
@@ -70,7 +70,12 @@ None.
 | Shared libraries | Pass | No `packages/` library change. API tests listed below were run. |
 
 ## Test Coverage
-`pytest tests/test_api_passage_speakers.py tests/test_api_speaker_claims.py tests/test_api_topic_said.py tests/test_api_topic_meetings_by_place.py tests/test_api_data_center_meeting_mentions.py` — 115 passed. The warehouse was not queried. Migration 125 was not applied.
+`pytest tests/test_api_passage_speakers.py tests/test_api_speaker_claims.py tests/test_api_topic_said.py tests/test_api_topic_meetings_by_place.py tests/test_api_data_center_meeting_mentions.py` — 115 passed. The warehouse was not queried. Migration 126 was not applied.
 
 ## Verdict
 approve-with-nits. Nothing blocking. Merge only after the required checks are green on the latest commit.
+
+## Update 2026-12-16 (after merging main)
+
+- Merged `main`: kept its approved hide/remove on quoted comments (#1064) beside this PR's immediate clearing of self-introduction names.
+- The migration is now 126, because `main` took 125 (`125_city_questions.sql`). It is still not applied; until it is, storing a hide on a self-introduction is refused by the old check constraint.

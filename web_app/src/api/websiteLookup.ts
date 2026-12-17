@@ -91,9 +91,17 @@ export interface SavePageProgress {
   total: number
 }
 
+export interface SavePageMatchedPlace {
+  jurisdiction_id: string
+  name: string
+  link_url: string
+}
+
 export interface SavePageView {
   task: SavePageTask | null
   progress: SavePageProgress
+  /** After a save only: the places in the task's state the page's links name; null when not worked out. */
+  matched_places?: SavePageMatchedPlace[] | null
 }
 
 const SAVE = `${BASE}/save-page`

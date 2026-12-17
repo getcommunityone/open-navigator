@@ -53,6 +53,55 @@ models:
         data_type: text
         tests:
           - not_null
+      - name: vote_index
+        description: "The vote's order in the meeting's Key Outcomes section (1-based), from openpublica_meeting_vote."
+      - name: item_label
+        description: "The item the vote was on: the outcome bullet's bold lead-in, or its first 160 characters (Open Publica's wording)."
+      - name: outcome
+        description: "approved, failed, postponed or referred: the first outcome word in the bullet (openpublica_meeting_vote)."
+      - name: votes_for
+        description: "Yes votes in the tally; null unless both the yes and no counts are given."
+      - name: votes_against
+        description: "No votes in the tally; null unless both the yes and no counts are given."
+      - name: outcome_text
+        description: "The bullet text the vote was parsed from (Open Publica's AI-written wording)."
+      - name: meeting_date
+        description: "The meeting's date (ISO date), from meeting_openpublica."
+      - name: jurisdiction_name
+        description: "Our jurisdiction's name, or Open Publica's place name when unmatched (meeting_openpublica)."
+      - name: jurisdiction_id
+        description: "Our jurisdiction (jurisdictions); null when the government is unmatched."
+      - name: state_code
+        description: "2-letter state code; votes from meetings with no state are left out."
+      - name: video_url
+        description: "The meeting's video (Internet Archive copy) when there is one, else its openpublica.com page."
+
+  - name: int_openpublica_comment__data_center_side
+    description: >
+      #4040: an Open Publica comment's side ON DATA CENTERS, from the data-centers questions Claude read it against
+      (bronze_openpublica_comment_question_side, newest prompt version per question). Grain: one row per comment read
+      on at least one data-centers question. side_on_centers is for or against only when the answers agree and the
+      speaker is a resident; null otherwise. data_center_openpublica_comment, data_center_meeting_position and
+      data_center_meeting_lean count it in place of the side on the agenda item (macro openpublica_side_on_centers).
+    columns:
+      - name: openpublica_meeting_comment_id
+        description: "Primary key (FK openpublica_meeting_comment)."
+        data_type: text
+        tests:
+          - unique
+          - not_null
+      - name: side_on_centers
+        description: "for, against, or null (both sides, mixed, none, or not a resident)."
+        data_type: text
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['for', 'against']
+      - name: questions_read
+        description: "Data-centers questions the comment was read against."
+        data_type: integer
+        tests:
+          - not_null
 
 unit_tests:
   - name: dc_op_passage_dedup_and_windows
@@ -81,3 +130,33 @@ unit_tests:
       rows:
         - {meeting_id: op-only, passage_index: 0, start_seconds: null}
         - {meeting_id: op-timed, passage_index: 1, start_seconds: 200}
+
+  # #4040: the side on data centers agrees across the comment's data-centers questions, newest prompt version wins,
+  # only a resident has a side, and other topics' questions are ignored.
+  - name: openpublica_data_center_side_agrees_across_questions
+    model: int_openpublica_comment__data_center_side
+    given:
+      - input: source('bronze', 'bronze_openpublica_comment_question_side')
+        rows:
+          # supports the project, says nothing on the tax break: for
+          - {openpublica_meeting_comment_id: c-for, proposition_slug: data-centers.p1-approve-project, prompt_version: v1, speaker_kind: resident, side: for, classified_at: '2026-12-16 00:00:00'}
+          - {openpublica_meeting_comment_id: c-for, proposition_slug: data-centers.q-incentive, prompt_version: v1, speaker_kind: resident, side: none, classified_at: '2026-12-16 00:00:00'}
+          # urged a yes on the ban: the reader gave against on siting
+          - {openpublica_meeting_comment_id: c-ban, proposition_slug: data-centers.p2-siting, prompt_version: v1, speaker_kind: resident, side: against, classified_at: '2026-12-16 00:00:00'}
+          # for the project, against the tax break: no side
+          - {openpublica_meeting_comment_id: c-split, proposition_slug: data-centers.p1-approve-project, prompt_version: v1, speaker_kind: resident, side: for, classified_at: '2026-12-16 00:00:00'}
+          - {openpublica_meeting_comment_id: c-split, proposition_slug: data-centers.q-incentive, prompt_version: v1, speaker_kind: resident, side: against, classified_at: '2026-12-16 00:00:00'}
+          # an older reading said for; the newer one says none
+          - {openpublica_meeting_comment_id: c-redo, proposition_slug: data-centers.p2-siting, prompt_version: v1, speaker_kind: resident, side: for, classified_at: '2026-12-15 00:00:00'}
+          - {openpublica_meeting_comment_id: c-redo, proposition_slug: data-centers.p2-siting, prompt_version: v2, speaker_kind: resident, side: none, classified_at: '2026-12-16 00:00:00'}
+          # the applicant is not the public
+          - {openpublica_meeting_comment_id: c-app, proposition_slug: data-centers.p1-approve-project, prompt_version: v1, speaker_kind: applicant, side: for, classified_at: '2026-12-16 00:00:00'}
+          # another topic's question is not read here
+          - {openpublica_meeting_comment_id: c-other, proposition_slug: entertainment.p1-stadium, prompt_version: v1, speaker_kind: resident, side: for, classified_at: '2026-12-16 00:00:00'}
+    expect:
+      rows:
+        - {openpublica_meeting_comment_id: c-for, side_on_centers: for, questions_read: 2}
+        - {openpublica_meeting_comment_id: c-ban, side_on_centers: against, questions_read: 1}
+        - {openpublica_meeting_comment_id: c-split, side_on_centers: null, questions_read: 2}
+        - {openpublica_meeting_comment_id: c-redo, side_on_centers: null, questions_read: 1}
+        - {openpublica_meeting_comment_id: c-app, side_on_centers: null, questions_read: 1}

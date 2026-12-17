@@ -39,8 +39,10 @@ unit_tests:
           - {video_id: v1, transcript_id: t1, turn_id: T1, role: public, speaker_name: null, turn_text: "River Run Park and Johnson Park and Oak Street and Grace Church"}
           - {video_id: v1, transcript_id: t1, turn_id: T2, role: public, speaker_name: Ann Walker, turn_text: "I am Susan Park near Walker Park and Maple Corner"}
           - {video_id: v1, transcript_id: t1, turn_id: T3, role: official, speaker_name: null, turn_text: "Oak Street and Grace Church and Starbucks and Lee Hill Park and Reverend Dr. King"}
+          - {video_id: v1, transcript_id: t1, turn_id: T4, role: official, speaker_name: null, turn_text: "I live at 9999 Pine Trail off Oak Street"}
       - input: ref('stg_meeting_mention')
         rows:
+          - {video_id: v1, transcript_id: t1, turn_id: T4, mention_kind: road_address, match_method: pattern, mention_text: Oak Street}
           - {video_id: v1, transcript_id: t1, turn_id: T1, mention_kind: place, match_method: pattern, mention_text: River Run Park}
           - {video_id: v1, transcript_id: t1, turn_id: T1, mention_kind: place, match_method: pattern, mention_text: Johnson Park}
           - {video_id: v1, transcript_id: t1, turn_id: T1, mention_kind: road_address, match_method: pattern, mention_text: Oak Street}
@@ -54,6 +56,9 @@ unit_tests:
           - {video_id: v1, transcript_id: t1, turn_id: T3, mention_kind: place, match_method: pattern, mention_text: Lee Hill Park}
           - {video_id: v1, transcript_id: t1, turn_id: T3, mention_kind: road_address, match_method: pattern, mention_text: Reverend Dr}
           - {video_id: v1, transcript_id: t1, turn_id: T3, mention_kind: person, match_method: ner, mention_text: Lee Hill}
+      - input: ref('int_meeting_turn_gave_address')
+        rows:
+          - {video_id: v1, turn_id: T4, role: public}
       - input: ref('person_government')
         rows:
           - {full_name: Susan Adams}

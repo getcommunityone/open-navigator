@@ -8,9 +8,13 @@
    trigram, run after the table is written and spill less than at the 64 MB server default (#3663). #}
 {{
   config(
-    materialized='table',
+    materialized='incremental',
+    incremental_strategy='merge',
+    unique_key='grant_id',
+    on_schema_change='fail',
     pre_hook=[
       "{{ swap_guard() }}",
+      "set local work_mem = '128MB'",
       "set local maintenance_work_mem = '1GB'"
     ],
     indexes=[
@@ -23,7 +27,8 @@
       {'columns': ["purpose gin_trgm_ops"], 'type': 'gin'}
     ],
     post_hook=[
-      "{{ swap_guard_check() }}"
+      "{{ swap_guard_check() }}",
+      "{{ drop_removed_grants() }}"
     ]
   )
 }}
@@ -68,6 +73,11 @@
     fully-identical rows (it dedupes on grant_id, the hash over EVERY grain
     column), so true dupes collapse to one row and location/section-differing
     lines survive. The hash is stable within a build given stable bronze content.
+
+    INCREMENTAL (#4054): a full build rewrites ~10M rows and seven indexes, about 21 minutes, even when no grant changed.
+    Every other column follows from grant_id, so a run writes only the grants that are missing here or whose organization
+    match, state or city changed. It merges rather than deletes and inserts, because company_grant has a foreign key to
+    grant_id. drop_removed_grants then deletes the grants that should no longer be here.
 */
 
 with
@@ -133,4 +143,15 @@ select
     cast(source_url as text)                        as source_url,
     cast(filing_form as text)                       as filing_form,
     current_timestamp                               as dbt_loaded_at
-from resolved
+from resolved r
+{% if is_incremental() %}
+where not exists (
+    select 1
+    from {{ this }} t
+    where t.grant_id = r.grant_id
+      and t.grantor_master_org_id = r.grantor_master_org_id::text
+      and t.grantor_state_code is not distinct from r.grantor_state_code::text
+      and t.grantor_city_norm is not distinct from r.grantor_city_norm::text
+      and t.grantee_master_org_id is not distinct from r.grantee_master_org_id::text
+)
+{% endif %}

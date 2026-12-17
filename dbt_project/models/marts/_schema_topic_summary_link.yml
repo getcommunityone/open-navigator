@@ -57,6 +57,7 @@ models:
                 to: ref('meeting_openpublica')
                 field: meeting_id
       - name: event_title
+        description: "Meeting title as filed (meeting_openpublica.title)."
         data_type: text
       - name: event_date
         description: "Meeting date (meeting_openpublica.meeting_date)."
@@ -74,6 +75,7 @@ models:
         description: "Jurisdiction name when the jurisdiction is a city or town; NULL otherwise."
         data_type: text
       - name: jurisdiction_name
+        description: "Our jurisdiction's name, or Open Publica's place name when unmatched (meeting_openpublica.jurisdiction_name)."
         data_type: text
       - name: video_url
         description: "Open Publica's video URL, else its meeting page."

@@ -85,12 +85,13 @@ to that database; without it the tool reads the local one.
 
 ## Conversions
 
-| Event | Fires | Parameters |
+| Action | Fires | Parameters |
 | --- | --- | --- |
 | `ask_city` | when the reader opens the question in email, calls, or copies it | `topic`, `state_code`, `method` (`email`, `call`, `copy`) |
 | `city_reply_sent` | when the API confirms it stored a reply | `topic`, `state_code` |
 
-Both must be marked as key events in GA Admin. The same steps go to `/api/conversion-events` as action `ask_city`, with
+Both are action codes: Google Analytics receives them as `take_action`, with the code in `content_type`
+([Analytics events](./analytics-events.md), #4121). The same steps go to `/api/conversion-events` as action `ask_city`, with
 the steps `opened`, `mailto_opened`, `number_opened`, `copied` and `reply_sent`.
 
 ## Coverage

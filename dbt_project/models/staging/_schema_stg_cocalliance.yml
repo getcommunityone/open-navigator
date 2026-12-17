@@ -7,6 +7,24 @@ models:
       parsed into venue_name, city and a 2-letter state_code (null when the page gives no city or state yet).
     columns:
       - name: conference_name
+        description: "Conference name as the CoC Alliance page lists it."
         data_tests: [not_null]
       - name: start_date
+        description: "First day of the conference."
         data_tests: [not_null]
+      - name: organizer_name
+        description: "Organizer named on the listing; null when not given."
+      - name: end_date
+        description: "Last day of the conference; equals start_date when the listing gives no end date."
+      - name: city
+        description: "City parsed from the listed location (the part before the trailing state code); null for placeholders such as 'City not posted yet'."
+      - name: state_code
+        description: "Two-letter state code parsed from the end of the listed location; null when the location has none."
+      - name: venue_name
+        description: "Venue parsed from the front of the listed location; null when the location is only 'City, ST'."
+      - name: website_url
+        description: "The conference's own web page from the listing; null when not given."
+      - name: source_url
+        description: "The CoC Alliance page the listing was scraped from."
+      - name: scraped_at
+        description: "When the scrape batch that supplied the row ran."

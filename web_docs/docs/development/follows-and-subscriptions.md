@@ -85,13 +85,11 @@ it to. None of these routes is on the response cache allowlist in `api/main.py`.
 
 ## Counting
 
-- **GA:** one key event, `subscribe`, with `content_type` = `place`, `leader` or `topic`, plus `item_id` and
-  `state_code`. It fires only after the API answers `created: true`: never on the click, and never for a follow that was
-  already there ([Analytics events](./analytics-events.md)). A new place follow that turned the weekly email on also
-  sends `subscribe` with `content_type=weekly_email` and no id. The switch sends `subscribe` or `unsubscribe` with
-  `content_type=weekly_email` when the server says it changed. A new topic follow that turned its alerts on also sends
-  `subscribe` with `content_type=topic_alert`, and the topic switch sends `subscribe` or `unsubscribe` with
-  `topic_alert` (#3578). GA undercounts, because it doesn't load for Do Not Track or
+- **GA (#4121):** three key events, sent only after the API says something changed, never on the click
+  ([Analytics events](./analytics-events.md)). `follow` is a new follow, with `content_type` = `place`, `leader` or `topic`,
+  plus `item_id` and `state_code`. `subscribe_town_newsletter` is a place's weekly email turned on, by a new follow or the
+  switch. `set_alert` with `content_type=topic` is a topic's alerts turned on, the same way. Turning either off sends
+  `unsubscribe` with `content_type` = `weekly_email` or `topic_alert`. GA undercounts, because it doesn't load for Do Not Track or
   Global Privacy Control readers.
 - **Our own database:** the view `public.follow_daily_count` has one row per (`target_type`, `follow_date`), with
   columns `target_type`, `follow_date` (UTC) and `follows`. It holds no user ids, target ids or emails. It counts follows

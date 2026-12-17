@@ -140,7 +140,7 @@ schema:
     name: speaker_group
     logicalType: string
     physicalType: text
-    description: public, official, staff or unknown (the role Pass 2 gave).
+    description: 'public, official, staff or unknown (the role Pass 2 gave; public when they gave a home address, #4085).'
     required: true
     quality:
     - type: library

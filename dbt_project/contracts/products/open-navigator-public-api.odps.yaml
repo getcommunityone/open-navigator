@@ -400,6 +400,11 @@ outputPorts:
   contractId: open-navigator-public-fatal_crash
   type: table
   description: 'One row per deadly road crash with a location, from NHTSA''s Fatality Analysis Reporting System (FARS): where it was, the month and year, and how many people died.'
+- name: entertainment_location
+  version: 1.0.0
+  contractId: open-navigator-public-entertainment_location
+  type: table
+  description: One row per named music venue, arena or stadium, or park in OpenStreetMap that sits inside a U.S. county.
 - name: hospital_ed_time
   version: 1.0.0
   contractId: open-navigator-public-hospital_ed_time

@@ -26,10 +26,12 @@ models:
         data_tests: [unique, not_null]
       - name: venue_name
         data_type: text
+        description: "The venue's name: the seed's name, or for a discovered venue the spelling seen most in meetings."
         constraints:
           - type: not_null
       - name: name_variants
         data_type: text[]
+        description: "Other spellings of the venue's name, from the seed and the discovered candidates; used to match it in text."
       - name: jurisdiction_id
         description: "FK -> jurisdictions.jurisdiction_id (the city or county that runs or hosts the venue)."
         data_type: text
@@ -45,14 +47,18 @@ models:
                 field: jurisdiction_id
       - name: state_code
         data_type: text
+        description: "2-letter state code of the venue's jurisdiction (from jurisdictions)."
         constraints:
           - type: not_null
       - name: state
         data_type: text
+        description: "Full state name of the venue's jurisdiction (from jurisdictions)."
       - name: operator
         data_type: text
+        description: "Who runs the venue: from the seed, or the city's display name for a venue found on the city's own site; null otherwise."
       - name: website_url
         data_type: text
+        description: "The venue's own website, from the seed; null for a discovered venue."
       - name: calendar_url
         description: "The venue's own calendar (seed), or the city calendar a discovered venue was found with."
         data_type: text
@@ -66,6 +72,7 @@ models:
           - type: not_null
       - name: confidence
         data_type: text
+        description: "'high' | 'medium' | 'low': how sure we are it is a public venue. high = seed, or a venue-type name on the city's facility list or in 2+ meetings; medium = a venue-type name in 1 meeting, or a park on the city list or in 3+ meetings; low = the rest."
         constraints:
           - type: not_null
         data_tests:
@@ -74,6 +81,7 @@ models:
                 values: ['high', 'medium', 'low']
       - name: meeting_count
         data_type: integer
+        description: "Distinct meetings that name the venue (meeting readings plus transcript phrase matches); 0 when none. A size, not a trend."
         constraints:
           - type: not_null
       - name: venue_kind
@@ -81,6 +89,7 @@ models:
         data_type: text
       - name: address
         data_type: text
+        description: "Street address as found on the city's facility page (bronze_venue_candidate); null for seed venues and when none was found."
       - name: calendar_feed_url
         description: "iCalendar or RSS feed of the city calendar, when its CivicPlus calendar offers one."
         data_type: text

@@ -97,7 +97,7 @@ schema:
     name: video_id
     logicalType: string
     physicalType: text
-    description: Recording.
+    description: YouTube video id of the meeting recording the passage comes from.
     required: true
   - id: passage_char_offset
     name: passage_char_offset
