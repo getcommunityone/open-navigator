@@ -4,9 +4,9 @@ branch: docs/4310-nonprofit-neutrality
 title: "docs(agents): nonprofit law and neutrality rules: information and research only, no positions"
 author: jcbowyer
 reviewed_at: 2026-12-17
-reviewer: github-actions
+reviewer: github-actions, coordinator
 head_sha: 9e96a8fee183374f39f7c3587d7c3db5771138ba
-verdict: approve
+verdict: approve-with-nits
 ---
 
 # PR Review: docs(agents): nonprofit law and neutrality rules: information and research only, no positions
@@ -34,6 +34,9 @@ See the PR checks on `9e96a8fee183`.
 ## Strengths
 
 - Automated scans found no secret/credential patterns in added lines.
+- Coordinator read: the lobbying rules match 26 CFR 56.4911-2 as of 2026-12-15, and the other rows match the linked IRS and
+  California pages. The page says it is not legal advice and lists four questions for a lawyer.
+- The rule is stricter than the law on legislation (no position at all), and the page says so.
 
 ## Findings
 
@@ -47,8 +50,8 @@ None from automated heuristics.
 
 ### 🔵 Nit (Minor)
 
-None from automated heuristics.
+- The notice line is required on new and changed pages only. Existing pages are not audited here; the one gap found is #4313.
 
 ## Verdict
 
-**approve**
+**approve-with-nits**
