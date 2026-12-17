@@ -22,12 +22,14 @@ models:
         description: The government the layer belongs to.
         tests: [not_null]
       - name: boundary_kind
-        description: "historic_district, historic_overlay, tourist_overlay or city_limits."
+        description: "historic_district, historic_overlay, tourist_overlay, city_limits or council_district (#4218)."
         tests: [not_null]
       - name: area_name
         description: The area's own name where the layer gives one.
       - name: map_url
         description: The government's own map of the layer, for people.
+      - name: properties
+        description: The feature's own fields as the layer publishes them (council districts read their member, contact and polling place from here, #4218).
       - name: last_seen_at
         description: When the layer was read.
       - name: geom

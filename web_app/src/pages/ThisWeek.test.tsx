@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, expect, it, vi } from 'vitest'
-import ThisWeek, { editionTitle, groupByGovernment, lineHref, otherWeekLabel, weekLabel } from './ThisWeek'
+import ThisWeek, { editionTitle, groupArchive, groupByGovernment, lineHref, otherWeekLabel, weekLabel } from './ThisWeek'
 import type { EditionDetail, EditionLine, EditionList } from '../api/editions'
 
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ isAuthenticated: false, isLoading: false, login: () => {} }) }))
@@ -242,6 +242,17 @@ describe('past newsletters (#4130)', () => {
     expect(html.indexOf(`/this-week/${SHERBORN}/2026-11-30`)).toBeGreaterThan(-1)
     expect(html.indexOf(`/this-week/${SHERBORN}/2026-11-23`)).toBeGreaterThan(html.indexOf(`/this-week/${SHERBORN}/2026-11-30`))
     expect(html).toContain('Get Our Town Weekly · Sherborn every Monday') // #4251: asked for here, not through Settings
+  })
+  it('groups the weeks by month inside each year, newest first (#4412)', () => {
+    const weeks = ['2026-12-07', '2026-11-30', '2026-11-23', '2025-12-29'].map((w) => edition({ week_start: w }))
+    expect(groupArchive(weeks).map((y) => [y.year, y.months.map((m) => [m.month, m.weeks.map((w) => w.week_start)])])).toEqual([
+      ['2026', [['December', ['2026-12-07']], ['November', ['2026-11-30', '2026-11-23']]]],
+      ['2025', [['December', ['2025-12-29']]]],
+    ])
+    const html = render(`/this-week/${SHERBORN}/archive`, SHERBORN, list(weeks.slice(0, 3)))
+    expect(html.indexOf('>December</h3>')).toBeGreaterThan(-1)
+    expect(html.indexOf('>November</h3>')).toBeGreaterThan(html.indexOf(`/this-week/${SHERBORN}/2026-12-07`))
+    expect(html.indexOf(`/this-week/${SHERBORN}/2026-11-30`)).toBeGreaterThan(html.indexOf('>November</h3>'))
   })
   it('says so when the place has none, and asks for a place when none is chosen', () => {
     expect(render(`/this-week/${SHERBORN}/archive`, SHERBORN, list([], { display_name: 'Sherborn, Massachusetts' }))).toContain(
