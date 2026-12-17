@@ -88,6 +88,16 @@ UPCOMING_SQL = f"""
 """
 
 
+def clean_location(text: str | None) -> str | None:
+    """A venue as the notice gives it, without a part said twice in a row ("311 Vernon St, 311 Vernon St, Roseville")."""
+    parts: list[str] = []
+    for part in (text or "").split(","):
+        p = part.strip()
+        if p and (not parts or parts[-1].lower() != p.lower()):
+            parts.append(p)
+    return ", ".join(parts) or None
+
+
 def shape(rows: list[Any]) -> list[UpcomingMeeting]:
     out: list[UpcomingMeeting] = []
     for r in rows:
@@ -100,7 +110,7 @@ def shape(rows: list[Any]) -> list[UpcomingMeeting]:
                 time=(str(r["item_time"]).strip() or None) if r["item_time"] else None,
                 body_name=(r["body_name"] or "").strip() or None,
                 title=title,
-                location=(r["location"] or "").strip() or None,
+                location=clean_location(r["location"]),
                 source_url=r["source_url"] or None,
                 tentative=bool(r["tentative"]),
                 canceled=bool(_CANCELED.search(title)),

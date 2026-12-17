@@ -176,3 +176,12 @@ def test_the_limit_is_bounded(get) -> None:
         ).status_code
         == 422
     )
+
+
+def test_a_venue_said_twice_is_said_once() -> None:
+    assert (
+        tum.clean_location("311 Test St, 311 Test St, Testville, CA")
+        == "311 Test St, Testville, CA"
+    )
+    assert tum.clean_location("Test Hall") == "Test Hall"
+    assert tum.clean_location(" , ") is None
