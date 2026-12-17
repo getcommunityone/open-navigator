@@ -56,9 +56,23 @@ response caches (writing the stamp file so sibling workers drop their in-memory 
 and clears all inner in-memory caches (officials index, stories, sitemap, detail meta, `_places_cache`,
 `_contest_cache`, trending, ALPR, health centers, bills map, and stats).
 
-Both `python -m hosting.neon.sync_public_to_neon --target lakebase` (when `API_BASE_URL` and
-`API_CACHE_ADMIN_SECRET` are set) and `python -m hosting.warm_api` (before warming, when `API_CACHE_ADMIN_SECRET` is
-set) call it automatically, so no API restart is needed.
+`python -m hosting.neon.sync_public_to_neon --target lakebase` calls it when `API_BASE_URL` and
+`API_CACHE_ADMIN_SECRET` are set. `python -m hosting.warm_api` moves the version before warming, so it never warms the
+answers from before the rebuild (#4183):
 
+- **`API_CACHE_ADMIN_SECRET` set:** it calls `POST /api/admin/cache-version` with a new version (`--version`, or the
+  current UTC time).
+- **Not set, local API** (`--base-url` on `localhost`, `127.0.0.1`, `::1` or `0.0.0.0`; the default is `http://localhost:8001`): it writes the new version to
+  the stamp file the API checks on every request (`API_DATA_VERSION_FILE`, else `data_version.txt` in
+  `API_RESPONSE_CACHE_SHARED_DIR`, by default `<tempdir>/open-navigator-response-cache-api`). Each worker drops its old
+  answers on its next request. Run it in the same environment as the API, so both find the same file.
+- **Not set, any other API:** it logs a WARNING naming `API_CACHE_ADMIN_SECRET` and warms anyway; that API keeps its old
+  answers until `API_RESPONSE_CACHE_VERSIONED_TTL_S` (6 hours) runs out. Restarting it does not help.
+
+`--skip-invalidate` skips the version move.
+
+The tests that push a version (`tests/test_cache_version_admin_3551.py`) each get their own middleware registry, and a
+fixture checks the real stamp file reads the same after each test (#4183): a push in a test once reached the real app's
+middleware and left `v2` in it.
 
 The `/api/search` cache is cleared at the same time; see [Search cache and query budget](./search-cache-and-query-budget.md) (#4139).

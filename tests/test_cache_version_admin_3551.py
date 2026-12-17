@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any, Self
 
@@ -23,6 +24,24 @@ from fastapi.testclient import TestClient
 
 from api import data_version as dv
 from api.routes import cache_admin
+
+
+def _real_stamp_file() -> Path:
+    cfg = ResponseCacheConfig.from_env("API", prefixes=("/api",))
+    return dv.version_stamp_file(cfg.shared_dir)
+
+
+@pytest.fixture(autouse=True)
+def _hold_real_stamp_file(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """#4183: a push here reached every registered middleware, including `api.main`'s when another test file had
+    started it, and wrote "v2" to the real `data_version.txt`. Each test gets its own registry, and the real stamp file
+    must read the same after the test as before."""
+    monkeypatch.setattr(cache_admin, "_middleware_refs", [])
+    real = _real_stamp_file()
+    before = real.read_bytes() if real.exists() else None
+    yield
+    after = real.read_bytes() if real.exists() else None
+    assert after == before, f"a test changed the real stamp file {real}"
 
 
 def _make_cached_app(
@@ -75,7 +94,10 @@ def test_secret_check_503_when_unset_and_403_when_wrong(
     assert r.status_code == 503
 
     monkeypatch.setenv("API_CACHE_ADMIN_SECRET", "top-secret-token")
-    assert client.post("/api/admin/cache-version", json={"version": "v2"}).status_code == 403
+    assert (
+        client.post("/api/admin/cache-version", json={"version": "v2"}).status_code
+        == 403
+    )
     assert (
         client.post(
             "/api/admin/cache-version",
@@ -107,7 +129,9 @@ def test_push_clears_response_cache_and_inner_caches(
 ) -> None:
     monkeypatch.setenv("API_CACHE_ADMIN_SECRET", "s3cr3t")
     stamp = tmp_path / "data_version.txt"
-    app, captured, calls = _make_cached_app(tmp_path, initial_version="v1", stamp_file=stamp)
+    app, captured, calls = _make_cached_app(
+        tmp_path, initial_version="v1", stamp_file=stamp
+    )
     client = TestClient(app)
 
     # Populate response cache (memory + shared disk).
@@ -184,7 +208,9 @@ def test_push_clears_response_cache_and_inner_caches(
     assert calls["n"] == 2
 
 
-def test_sibling_worker_sees_pushed_version_via_stamp_file_without_db(tmp_path: Path) -> None:
+def test_sibling_worker_sees_pushed_version_via_stamp_file_without_db(
+    tmp_path: Path,
+) -> None:
     stamp = tmp_path / "data_version.txt"
     calls = {"n": 0}
 
@@ -208,16 +234,22 @@ def test_sibling_worker_sees_pushed_version_via_stamp_file_without_db(tmp_path: 
         shared_dir=str(tmp_path / "shared"),
     )
     worker2_inner_clears = {"n": 0}
-    worker1 = ResponseCacheMiddleware(backend, cfg, initial_version="v1", stamp_file=stamp)
+    worker1 = ResponseCacheMiddleware(
+        backend, cfg, initial_version="v1", stamp_file=stamp
+    )
     worker2 = ResponseCacheMiddleware(
         backend,
         cfg,
         initial_version="v1",
         stamp_file=stamp,
-        on_version_change=lambda: worker2_inner_clears.__setitem__("n", worker2_inner_clears["n"] + 1),
+        on_version_change=lambda: worker2_inner_clears.__setitem__(
+            "n", worker2_inner_clears["n"] + 1
+        ),
     )
 
-    async def _req(mw: ResponseCacheMiddleware, path: str = "/api/topics/probe") -> tuple[bytes | None, dict[str, int]]:
+    async def _req(
+        mw: ResponseCacheMiddleware, path: str = "/api/topics/probe"
+    ) -> tuple[bytes | None, dict[str, int]]:
         headers: dict[bytes, bytes] = {}
         chunks: list[bytes] = []
 
