@@ -3223,6 +3223,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Events
+         * @description Upcoming events everywhere we hold them, in a state, or in one city or town.
+         *
+         *     Example:
+         *         GET /api/events?state=AL&city=Tuscaloosa
+         */
+        get: operations["list_events_api_events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/feed/config": {
         parameters: {
             query?: never;
@@ -5208,6 +5231,29 @@ export interface paths {
          *         GET /api/places/lookup?state=AL&city=Tuscaloosa
          */
         get: operations["lookup_place_api_places_lookup_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/places/{jurisdiction_id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Place Events
+         * @description One place's upcoming events, soonest first.
+         *
+         *     Example:
+         *         GET /api/places/tuscaloosa_0177256/events
+         */
+        get: operations["place_events_api_places__jurisdiction_id__events_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -13993,6 +14039,82 @@ export interface components {
             child_percentile?: number | null;
             /** N */
             n?: number | null;
+        };
+        /** LocalEvent */
+        LocalEvent: {
+            /**
+             * Date Inferred
+             * @description The source printed no year; we worked it out from the weekday and the day we read it.
+             * @default false
+             */
+            date_inferred: boolean;
+            /**
+             * Event Date
+             * Format: date
+             */
+            event_date: string;
+            /**
+             * Fetched At
+             * Format: date-time
+             * @description When that source was last read.
+             */
+            fetched_at: string;
+            /**
+             * Host Kind
+             * @enum {string}
+             */
+            host_kind: "venue" | "nonprofit";
+            /**
+             * Host Name
+             * @description The venue or nonprofit putting it on.
+             */
+            host_name: string;
+            /** Jurisdiction Id */
+            jurisdiction_id?: string | null;
+            /** Local Event Id */
+            local_event_id: string;
+            /** Location */
+            location?: string | null;
+            /**
+             * Place Name
+             * @description The city or town it is in, when known.
+             */
+            place_name?: string | null;
+            /**
+             * Source Url
+             * @description The host's own page or feed the event was read from.
+             */
+            source_url: string;
+            /**
+             * Start Time
+             * @description HH:MM, local time, as the source prints it.
+             */
+            start_time?: string | null;
+            /** State Code */
+            state_code: string;
+            /** Ticket Url */
+            ticket_url?: string | null;
+            /** Title */
+            title: string;
+        };
+        /** LocalEvents */
+        LocalEvents: {
+            /**
+             * Events
+             * @default []
+             */
+            events: components["schemas"]["LocalEvent"][];
+            /**
+             * Jurisdiction Id
+             * @description The place the list was narrowed to, when one was asked for.
+             */
+            jurisdiction_id?: string | null;
+            /**
+             * Total
+             * @description Upcoming events in this scope, before the limit.
+             * @default 0
+             */
+            total: number;
         };
         /** LocalFinanceResponse */
         LocalFinanceResponse: {
@@ -28351,6 +28473,43 @@ export interface operations {
             };
         };
     };
+    list_events_api_events_get: {
+        parameters: {
+            query?: {
+                /** @description 2-letter state code. */
+                state?: string | null;
+                /** @description Place name within the state. */
+                city?: string | null;
+                /** @description Only events put on by this kind of host. */
+                kind?: ("venue" | "nonprofit") | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalEvents"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_feed_config_api_feed_config_get: {
         parameters: {
             query?: never;
@@ -31656,6 +31815,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlaceIdentity"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    place_events_api_places__jurisdiction_id__events_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description A jurisdiction_id, or a census geoid. */
+                jurisdiction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalEvents"];
                 };
             };
             /** @description Validation Error */

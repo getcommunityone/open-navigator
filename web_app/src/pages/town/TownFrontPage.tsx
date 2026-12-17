@@ -2,14 +2,17 @@ import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { fetchEdition, fetchEditionList, type EditionDetail, type EditionLine } from '../../api/editions'
 import { fetchMeetings } from '../../api/meetings'
+import type { LocalEvents } from '../../api/localEvents'
 import type { PlaceIdentity } from '../../api/places'
 import LoadError from '../../components/loading/LoadError'
 import PanelSkeleton from '../../components/loading/PanelSkeleton'
 import MeetingThumbnail from '../../components/MeetingThumbnail'
 import StoryPicture from '../../components/StoryPicture'
+import LocalEventList from '../../components/place/LocalEventList'
 import CommunityPageLink from '../../components/place/CommunityPageLink'
 import TownFollow from '../../components/place/TownFollow'
 import { WhatsNewSection } from '../../components/place/MeetingHighlights'
+import { usePlaceEvents } from '../../hooks/usePlaceEvents'
 import { useTopicStories } from '../../hooks/useTopicStories'
 import { storyHref } from '../../utils/storyPath'
 import { storyPicture } from '../../utils/storyPictures'
@@ -121,6 +124,24 @@ export function ComingUp({ lines, today, place, rollup }: { lines: EditionLine[]
   )
 }
 
+/** The next few things to go to (#4223). Public meetings are in Coming up, never here. */
+export function NextEvents({ data, place }: { data: LocalEvents | undefined; place: Pick<PlaceIdentity, 'jurisdiction_id' | 'name'> }) {
+  if (!data || data.events.length === 0) return null
+  return (
+    <section className={rule} aria-labelledby="town-events">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="town-events" className="text-xl font-bold text-gray-900">
+          Events in {place.name}
+        </h2>
+        <Link to={townPath(place.jurisdiction_id, 'events')} className="font-semibold text-teal-800 hover:underline">
+          {data.total > 1 ? `All ${data.total.toLocaleString()} events →` : 'See the event →'}
+        </Link>
+      </div>
+      <LocalEventList events={data.events.slice(0, 4)} heading="h3" />
+    </section>
+  )
+}
+
 function MoneyBanner({ place }: { place: PlaceIdentity }) {
   return (
     <section className={rule} aria-labelledby="town-money">
@@ -224,6 +245,8 @@ export default function TownFrontPage() {
     staleTime: 5 * 60_000,
   })
 
+  const events = usePlaceEvents(id)
+
   const loading = list.isPending || (Boolean(lead) && leadEdition.isPending)
   const failed = list.isError || leadEdition.isError
   const edition = leadEdition.data ?? null
@@ -265,6 +288,7 @@ export default function TownFrontPage() {
           </div>
         </div>
       )}
+      <NextEvents data={events.data} place={place} />
       <MoneyBanner place={place} />
       <SectionTeasers place={place} />
       <DataStories place={place} />
