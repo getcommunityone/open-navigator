@@ -123,7 +123,6 @@ export default function JurisdictionsSearch() {
     levels: selectedLevels,
     state: selectedState,
     city: selectedCity,
-    county: selectedCounty,
     geoid: selectedGeoid,
     districtFunction: selectedFunction,
     districtCounty: selectedDistrictCounty,
@@ -148,7 +147,7 @@ export default function JurisdictionsSearch() {
 
   // Main search results
   const { data: searchResults, isLoading: isSearching, error } = useQuery<SearchResponse>({
-    queryKey: ['jurisdictions-search', activeQuery, selectedLevels, selectedState, selectedCity, selectedCounty, selectedGeoid, selectedFunction, selectedDistrictCounty, minPopulation, hasWebsite, currentPage],
+    queryKey: ['jurisdictions-search', activeQuery, selectedLevels, selectedState, selectedCity, selectedGeoid, selectedFunction, selectedDistrictCounty, minPopulation, hasWebsite, currentPage],
     queryFn: async () => {
       // Allow searching with query OR with filters (browse mode)
       if (!activeQuery && !anyFilter) {
@@ -161,7 +160,7 @@ export default function JurisdictionsSearch() {
         page: currentPage
       }
       
-      // Query is optional - can browse by state/level/city/county/geoid
+      // Query is optional - can browse by state/level/city/geoid
       if (activeQuery) {
         params.q = activeQuery
       }
@@ -177,11 +176,7 @@ export default function JurisdictionsSearch() {
       if (selectedGeoid) {
         params.geoid = selectedGeoid
       }
-      
-      if (selectedCounty) {
-        params.county = selectedCounty
-      }
-      
+
       if (selectedLevels.length > 0) {
         params.jurisdiction_levels = selectedLevels.join(',')
       }
@@ -329,7 +324,6 @@ export default function JurisdictionsSearch() {
   const activeFilterCount = [
     selectedState,
     selectedCity,
-    selectedCounty,
     selectedGeoid,
     selectedLevels.length > 0 ? 'levels' : null,
     selectedFunction && districtsSelected ? 'function' : null,
@@ -438,18 +432,6 @@ export default function JurisdictionsSearch() {
                     onClick={() => applyFilters({ city: '', geoid: '' })}
                     aria-label="Remove the city filter"
                     className="hover:bg-green-200 rounded-full p-0.5"
-                  >
-                    <XMarkIcon className="h-3 w-3" />
-                  </button>
-                </span>
-              )}
-              {selectedCounty && (
-                <span className="inline-flex items-center gap-1 px-3 py-1 bg-amber-100 text-amber-800 rounded-full text-sm">
-                  County: {selectedCounty}
-                  <button
-                    onClick={() => applyFilters({ county: '' })}
-                    aria-label="Remove the county filter"
-                    className="hover:bg-amber-200 rounded-full p-0.5"
                   >
                     <XMarkIcon className="h-3 w-3" />
                   </button>
