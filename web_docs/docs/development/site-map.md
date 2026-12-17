@@ -629,7 +629,7 @@ A shelter that keeps its address private never shows one. Crashes and cameras ge
 
 ## What's happening near my home
 
-- ⬜ Enter an address or ZIP and see what is within a mile: Locations, projects, decisions and upcoming meetings. An address is used, not saved, under today's privacy rule
+- 🟡 Enter an address or ZIP and see what is within a mile `/near-home`: decisions, food, shelter, health care, job centers and data centers (#4216). Meetings and most projects have no exact location yet, and the page says so. The address is used, not saved
 - ⬜ Follow my neighborhood: A Census block group, an area of about 600 to 3,000 people
 - ⬜ Your council district and its member
 - ⬜ Fire and police stations on the map

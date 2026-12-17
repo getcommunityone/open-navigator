@@ -3099,6 +3099,21 @@ async def search_bills_pg(
         return []
 
 
+# A topic's decision, when we hold it: the two share an id, and the meeting must match too (#4282). Expects the topic
+# row as ``t``.
+TOPIC_HAS_DECISION_SQL = (
+    "EXISTS (SELECT 1 FROM event_decision d"
+    " WHERE d.event_decision_id = t.event_topic_id AND d.analysis_id = t.analysis_id)"
+)
+
+
+def topic_page_url(event_topic_id: str, event_meeting_id: Optional[int], has_decision: bool) -> Optional[str]:
+    """The page a meeting topic opens: its decision, else its meeting. A topic has no page of its own (#4282)."""
+    if has_decision:
+        return f"/decisions/{event_topic_id}"
+    return f"/meetings/{event_meeting_id}" if event_meeting_id is not None else None
+
+
 async def search_topics_pg(
     query: Optional[str] = None,
     state: Optional[str] = None,
@@ -3182,6 +3197,7 @@ async def search_topics_pg(
         where_sql = " AND ".join(where_conditions) if where_conditions else "TRUE"
 
         sql = f"""
+            WITH page AS MATERIALIZED (
             SELECT
                 event_topic_id,
                 analysis_id,
@@ -3199,6 +3215,10 @@ async def search_topics_pg(
             WHERE {where_sql}
             ORDER BY {order_by}, event_topic_id DESC
             LIMIT ${param_idx} OFFSET ${param_idx + 1}
+            )
+            SELECT t.*, {TOPIC_HAS_DECISION_SQL} AS has_decision
+            FROM page t
+            ORDER BY {order_by}, event_topic_id DESC
         """
         params.append(limit)
         params.append(max(offset, 0))
@@ -3231,7 +3251,7 @@ async def search_topics_pg(
                     title=title,
                     subtitle=subtitle,
                     description=description,
-                    url=f"/topics/{row['event_topic_id']}",
+                    url=topic_page_url(row['event_topic_id'], row['analysis_id'], row['has_decision']),
                     score=1.0,
                     metadata={
                         'id': row['event_topic_id'],

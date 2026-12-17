@@ -32,6 +32,24 @@ needs a Gemini key with credit.
 - If the model declines (`stop_reason` is `refusal`) the chat returns its usual 502 "answer service is temporarily
   unavailable". A refusal is never shown as an answer.
 
+## Questions about how much we hold
+
+The chat reads at most five meetings, so it can't count. "How many videos are on this site?" used to be answered from those
+five ([#4283](https://github.com/getcommunityone/open-navigator/issues/4283)). These questions are now answered from our own
+totals, with no model call and no cost (`api/chat_site_counts.py`, `mode: "site_count"`):
+
+| Asked about | Counted from |
+|---|---|
+| Videos, recordings, transcripts, meetings | `recorded_meeting_year`, the same total every "share of meetings" uses: dated meetings with a transcript, each counted once |
+| Towns, cities, governments | Governments with an id in `recorded_meeting_year`, so "at least" |
+| Summaries | `event_meeting.meeting_summary` (ours) and `meeting_openpublica.summary` (Open Publica's), side by side |
+| Decisions | `event_decision` |
+
+- The answer names its scope: the place in the question, else the page's place filter, else the whole country.
+- A question with a topic in it ("how many meetings discussed fluoride") still goes to the model. Its instructions say it
+  sees only a few meetings and can't give a total.
+- If a total can't be read, the chat says so. It never shows a zero or a guess. Totals are kept for an hour.
+
 ## Cost
 
 `usage.estimated_usd` in the response is the token counts multiplied by the price in

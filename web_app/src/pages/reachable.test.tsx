@@ -25,6 +25,10 @@ describe('pages a reader can now reach (#4255)', () => {
     expect(render(<SectionTeasers place={place} />)).toContain('href="/who-governs"')
   })
 
+  it('a town’s front page links to what is near a home (#4216)', () => {
+    expect(render(<SectionTeasers place={place} />)).toContain('href="/near-home"')
+  })
+
   it('a place with no website links to its free page; one with a website, or not checked yet, does not', () => {
     expect(render(<SectionTeasers place={place} />, true)).toContain('href="/community/testville_0100001"')
     expect(render(<SectionTeasers place={place} />, false)).not.toContain('/community/')

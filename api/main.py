@@ -234,6 +234,8 @@ rate_limit_config = RateLimitConfig.from_env(
         # #244: every address lookup (and #245's officials, which runs it) calls the Census Geocoder once; a resident
         # looks up an address or two. Answers are never cached: the address must not be kept.
         "/api/governing-body": "20/minute burst 5",
+        # #4216: the same Census lookup, then our records around it. Never cached either.
+        "/api/near-home": "20/minute burst 5",
         # #2297: identity-free action counts; a page sends a handful per visit.
         "/api/conversion-events": "30/minute burst 10",
         # #4059: a reader asks one city and sends one reply.
@@ -489,6 +491,7 @@ from api.routes import governing_bodies as governing_bodies_routes
 from api.routes import community_sites as community_sites_routes
 from api.routes import community_site_claims as community_site_claims_routes
 from api.routes import event_bills as event_bills_routes
+from api.routes import event_topics as event_topics_routes
 from api.routes import meetings as meetings_routes
 from api.routes import meeting_comparison as meeting_comparison_routes
 # Use Neon database for fast stats queries (500x faster than parquet)
@@ -590,6 +593,7 @@ app.include_router(community_sites_routes.router, prefix="/api")  # #2754
 app.include_router(community_site_claims_routes.router, prefix="/api")  # #3912
 app.include_router(documents_routes.router, prefix="/api")
 app.include_router(event_bills_routes.router, prefix="/api")
+app.include_router(event_topics_routes.router, prefix="/api")  # #4282
 app.include_router(meetings_routes.router, prefix="/api")
 app.include_router(meeting_comparison_routes.router, prefix="/api")
 app.include_router(stats_routes.router, prefix="/api", tags=["stats"])
@@ -717,6 +721,10 @@ app.include_router(free_medicine_routes.router, prefix="/api")
 from api.routes import governing_body as governing_body_routes
 
 app.include_router(governing_body_routes.router, prefix="/api")
+# What our records hold within a mile of a home; the address is used once and never kept (#4216)
+from api.routes import near_home as near_home_routes
+
+app.include_router(near_home_routes.router, prefix="/api")
 # Help near a place: shelters, food, health centers (#2289, for the help agent #2294)
 from api.routes import homeless_resources as homeless_resources_routes
 

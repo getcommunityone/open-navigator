@@ -49,6 +49,7 @@ import MeetingChat from './pages/MeetingChat'
 import JurisdictionsSearch from './pages/JurisdictionsSearch'
 import PolicyMap from './pages/PolicyMap'
 import DecisionsMapPage from './pages/DecisionsMapPage'
+import NearHomePage from './pages/NearHomePage'
 import WhoGovernsPage from './pages/WhoGovernsPage'
 import DecisionStancePage from './pages/DecisionStancePage'
 import CensusDrilldownMapPage from './pages/CensusDrilldownMapPage'
@@ -65,6 +66,7 @@ import DecisionDetail from './pages/DecisionDetail'
 import MeetingDetail from './pages/MeetingDetail'
 import OpenPublicaMeeting from './pages/OpenPublicaMeeting'
 import MeetingByVideo from './pages/MeetingByVideo'
+import TopicLinkRedirect from './pages/TopicLinkRedirect'
 import BodyDetail from './pages/BodyDetail'
 import CommunitySite from './pages/CommunitySite'
 // Your town pages (#4204): one frame, each tab its own address.
@@ -262,6 +264,8 @@ function App() {
         <Route path="decisions-map" element={<DecisionsMapPage />} />
         {/* Does the city, the town or the county govern an address (#244)? */}
         <Route path="who-governs" element={<WhoGovernsPage />} />
+        {/* What our records hold within a mile of a home; the address is never in the URL (#4216). */}
+        <Route path="near-home" element={<NearHomePage />} />
         {/* Public comment by decision as diverging bars, net support first (#854). */}
         <Route path="decision-stance" element={<DecisionStancePage />} />
         <Route path="policy-questions" element={<PolicyQuestionsPage />} />
@@ -431,6 +435,9 @@ function App() {
       {OLD_PAGE_REDIRECTS.map(({ from, to, params, rename, hash }) => (
         <Route key={from} path={from} element={<KeepQueryRedirect to={to} params={params} rename={rename} hash={hash} />} />
       ))}
+
+      {/* Old search links to a meeting topic open its decision or meeting (#4282) */}
+      <Route path="topics/:topicId" element={<TopicLinkRedirect />} />
 
       {/* 404 Page - Catch all unmatched routes */}
       <Route path="*" element={<NotFound />} />
