@@ -113,7 +113,7 @@ def can_send(settings: EmailSettings) -> bool:
     )
 
 
-class SubscribeIn(BaseModel):
+class NewsletterSubscribeIn(BaseModel):
     email: str = Field(min_length=3, max_length=254)
     jurisdiction_id: str = Field(min_length=1, max_length=200)
     consent_version: str = Field(
@@ -131,19 +131,19 @@ class SubscribeIn(BaseModel):
         return value
 
 
-class ConfirmIn(BaseModel):
+class NewsletterConfirmIn(BaseModel):
     token: str = Field(min_length=1, max_length=200)
 
 
-class Status(BaseModel):
+class NewsletterStatus(BaseModel):
     available: bool
 
 
-class Accepted(BaseModel):
+class NewsletterAccepted(BaseModel):
     status: str = "check_email"
 
 
-class Confirmed(BaseModel):
+class NewsletterConfirmed(BaseModel):
     status: str
     jurisdiction_id: str
     name: str
@@ -206,15 +206,15 @@ def _send_in_background(
         logger.warning("newsletter: confirmation not sent ({})", result.error)
 
 
-@router.get("/status", response_model=Status)
+@router.get("/status", response_model=NewsletterStatus)
 async def status(settings: EmailSettings = Depends(get_email_settings)):
     """Whether this server can send real email, so the page knows to show the address box."""
     return _json(200, {"available": can_send(settings)})
 
 
-@router.post("/subscribe", status_code=202, response_model=Accepted)
+@router.post("/subscribe", status_code=202, response_model=NewsletterAccepted)
 async def subscribe(
-    body: SubscribeIn,
+    body: NewsletterSubscribeIn,
     request: Request,
     background: BackgroundTasks,
     db: Session = Depends(get_db),
@@ -307,8 +307,8 @@ def _gone() -> JSONResponse:
     return _json(410, {"detail": "This link has expired or was already used."})
 
 
-@router.post("/confirm", response_model=Confirmed)
-async def confirm(body: ConfirmIn, db: Session = Depends(get_db)):
+@router.post("/confirm", response_model=NewsletterConfirmed)
+async def confirm(body: NewsletterConfirmIn, db: Session = Depends(get_db)):
     """Press-the-link step: make or find the account and turn that one place's weekly email on."""
     with tracer.start_as_current_span("newsletter.confirm") as span:
         now = datetime.now(UTC)
