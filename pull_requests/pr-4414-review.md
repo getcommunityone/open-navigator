@@ -4,49 +4,38 @@ branch: docs/4406-site-map-marks
 title: "docs(site-map): mark the town page, How it works guides and search date range as built (#4406)"
 author: jcbowyer
 reviewed_at: 2026-12-17
-reviewer: github-actions
-head_sha: 0b5c7ee3ebf6ea14bfd49e85634d82b41b54afb2
-verdict: approve
+reviewer: coordinator
+head_sha: 1721f20abf88128070ba367023b00829835654ca
+verdict: approve-with-nits
 ---
 
 # PR Review: docs(site-map): mark the town page, How it works guides and search date range as built (#4406)
 
 ## Summary
+Docs only: brings the marks and totals on the site map page up to date with the code.
 
-Automated review (#648) for PR #4414 on `docs/4406-site-map-marks`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+## Scans
+- Secrets: none.
+- Fabricated data: none. No figures besides the mark counts, which match the changes.
+- Personal data: none.
+- Destructive data changes: none.
+
+## Findings
+- 🟢 Nit: the totals are kept by adding up each change rather than by one count of every line, since table cells and list lines carry marks too.
+
+## Test Coverage
+- Docs only; the Documentation Build check builds the page.
 
 ## Scope of Change
 
-- `web_docs/docs/development/site-map.md`
+- 2 files changed, 78 insertions(+), 26 deletions(-)
+- Areas touched: web_docs
+- Range reviewed: `origin/main...1721f20ab`
 
 ## CI Status
 
-See the PR checks on `0b5c7ee3ebf6`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
-
-## Findings
-
-### 🔴 Blocking (Critical)
-
-None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
+The required checks must be green on the final commit before merge.
 
 ## Verdict
 
-**approve**
+approve-with-nits. Merge when the required checks are green.
