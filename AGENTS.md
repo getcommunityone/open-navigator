@@ -4,6 +4,45 @@ Rules for every coding agent working in this repository (Claude Code, Codex, Cur
 people too. `CLAUDE.md` imports this file. Read `CLAUDE.md` as well: it holds the architecture, data, UX,
 documentation and commit rules, and they apply to every agent.
 
+## Nonprofit and neutral: information and research only
+
+**CommunityOne is a 501(c)(3) nonprofit. Everything we publish is for information and research only. We take no position
+on legislation, ballot measures, candidates, parties or religion (owner, 2026-12-17, #4310).** This covers the site, the
+API, chat and MCP answers, alerts, newsletters, social posts, docs and AI prompts. The laws behind it, with sources:
+[Nonprofit law and neutrality](web_docs/docs/development/nonprofit-law-and-neutrality.md). When a rule and a task
+conflict, the rule wins: stop and ask the owner.
+
+- **Candidates: never.** Nothing for or against a candidate or party, and nothing that has that effect: no
+  endorsements, ratings, scorecards or "best match". The law bans this outright for a 501(c)(3). Show every candidate in
+  a race the same way, from the record.
+- **Legislation and ballot measures: show the record, never a side.** Say what a measure does, its status and what people
+  said for and against it, with sources. Never say it should pass or fail, and never ask readers to support or oppose it.
+  Contact tools (call, email, attend, comment) use the same neutral words for everyone and never fill in a position.
+- **Religion: every faith, and none, is treated alike.** Use "Places of worship" as the label for the group, not
+  "Churches". Never rank, rate or recommend one, never guess a faith from a name, and never tie a faith to a person
+  (see "Privacy and data ethics").
+- **A listing is not an endorsement.** This holds for nonprofits, places of worship, companies and advocacy groups. A list
+  of groups on one side of an issue says so, and shows the other side's groups the same way, or says we have none on
+  record.
+- **No church or political giving (owner, 2026-12-17, #4310).** No give link, button, total or request for a place of
+  worship or other religious organization, a candidate, a party, a PAC, a ballot measure campaign or an advocacy group
+  that isn't a 501(c)(3). If we can't tell what kind of organization it is, there is no give link. Changing this takes a
+  lawyer's written answer, recorded on the linked page, and then the owner's yes: we have to be 100% sure.
+- **Places of worship: what they do on our topics.** A page may show how a place of worship works on one of our topics (a
+  food pantry, a shelter, words from a public meeting) and link to its events about a topic. It never lists or promotes
+  worship services, religious classes or fundraisers, or an event for a candidate, party or ballot measure. If we can't
+  tell what an event is, leave it out. The same rules apply to every faith.
+- **Giving.** Offer a give link only for an organization matched to its own EIN on the current IRS list. We never hold
+  another organization's money. Places of worship don't have to file a yearly return with the IRS, so a missing one is
+  "not required to file", never a warning. A new way to give, or a new kind of recipient, waits for the owner's yes and a
+  written check of the state fundraising rules.
+- **Say it on the page.** New or changed pages about legislation, ballot measures, candidates, places of worship or giving
+  to others show this line where a reader will see it, not only behind the ⓘ: "For information and research only.
+  CommunityOne is a nonprofit and takes no position on legislation, candidates or religion."
+- **Not sure? Stop and ask the owner.** An agent doesn't decide that something is legal. The questions that need a lawyer
+  are listed on the linked page.
+- **Blocking in review.** A PR that breaks one of these rules is 🔴 Blocking (`.claude/review-rubric.md`).
+
 ## Issues first: log the work before you start
 
 Every change starts from a GitHub issue, and agents open it themselves. Don't wait to be asked.
