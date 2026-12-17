@@ -1,0 +1,35 @@
+version: 2
+
+seeds:
+  - name: place_of_worship_rule
+    config:
+      column_types:
+        rule_id: text
+        kind: text
+        pattern: text
+        state_code: text
+        notes: text
+    description: >
+      Words that show a help listing is at a place of worship, whatever its faith (#4319), read by macro
+      place_of_worship_flag for homeless_resource.is_place_of_worship. `word` rules are words for the place itself
+      (church, synagogue, mosque, gurdwara); `exclude` rules are cut out of the name first (Church St, Chapel Hill, a
+      Louisiana parish). Agencies such as Catholic Charities are faith-based, not a place of worship, and have no rule
+      here. Patterns are Postgres regular expressions, matched case-insensitively. The flag never says which faith, and
+      it never describes a person. Checked by tests/assert_place_of_worship_rule_cases.sql.
+    columns:
+      - name: rule_id
+        description: Primary key, prefixed by kind (word_, ex_).
+        data_tests: [unique, not_null]
+      - name: kind
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['word', 'exclude']
+      - name: pattern
+        description: Postgres regular expression (case-insensitive; \m and \M are word boundaries).
+        data_tests: [not_null]
+      - name: state_code
+        description: Two-letter state the rule applies to; null for every state.
+      - name: notes
+        description: Why the rule exists.

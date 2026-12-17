@@ -1,8 +1,9 @@
 """``POST /api/near-home`` (#4216, MAP-5.1): what our records hold within a mile of a home.
 
-The reader's address, or their 5-digit ZIP code, arrives in the body, so it is in no URL, log or browser history. The
-U.S. Census Geocoder turns an address into a point and a block group. The address and the point are used for this one
-answer: never stored, logged, put on a span or cached (AGENTS.md, "Our users' data").
+The reader's 5-digit ZIP code, or the point their device gave, arrives in the body, so it is in no URL, log or browser
+history. We never ask for a street address (owner, #4340), and a body that holds one is refused. The U.S. Census Geocoder
+names the block group and the government a point is in. The point is used for this one answer: never stored, logged, put
+on a span or cached (AGENTS.md, "Our users' data").
 
 Only a record with a real point of its own is measured. A data center site placed at its town, a decision about a whole
 road or a whole town, and a meeting (which has no point at all) are left out, and ``left_out`` says so. A shelter that
@@ -22,13 +23,13 @@ from core_lib.privacy import is_school_board
 from fastapi import APIRouter, HTTPException, Response
 from loguru import logger
 from opentelemetry import trace
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from api.privacy_redaction import ensure_officials, redact_text
 from api.routes.governing_body import (
     LAYERS,
     Body,
-    census_match,
+    census_point,
     lookup,
     pick_bodies,
     to_body,
@@ -43,8 +44,6 @@ RADIUS_MILES = 1.0
 #: How many of each kind are listed: decisions newest first, places nearest first. ``counts`` holds how many there are.
 PER_KIND = 5
 MILES_PER_DEGREE = 69.0
-#: "35401" or "35401-1234"; only the first five digits are used.
-_ZIP_RE = re.compile(r"^(\d{5})(?:-?\d{4})?$")
 _HTTP_RE = re.compile(r"^https?://\S+$", re.IGNORECASE)
 _DOMAIN_RE = re.compile(r"^[a-z0-9-]+(\.[a-z0-9-]+)+(/\S*)?$", re.IGNORECASE)
 _ZIP_SQL = "SELECT 1 FROM zip_centroid WHERE zip = $1"
@@ -54,9 +53,20 @@ Scope = Literal["mile", "zip"]
 
 
 class NearHomeRequest(BaseModel):
-    address: str = Field(
-        ..., min_length=5, max_length=200, description="A one-line US street address, or a 5-digit ZIP code."
-    )
+    """A ZIP code, or a point from the reader's device. One or the other, and nothing else."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    zip: str | None = Field(None, pattern=r"^[0-9]{5}$", description="A 5-digit ZIP code.")
+    latitude: float | None = Field(None, ge=-90, le=90)
+    longitude: float | None = Field(None, ge=-180, le=180)
+
+    @model_validator(mode="after")
+    def _one_question(self) -> NearHomeRequest:
+        given = (self.latitude is not None, self.longitude is not None)
+        if given not in ((True, True), (False, False)) or given[0] == (self.zip is not None):
+            raise ValueError("Send a ZIP code, or a latitude and longitude.")
+        return self
 
 
 class NearItem(BaseModel):
@@ -71,12 +81,11 @@ class NearItem(BaseModel):
 
 
 class NearHome(BaseModel):
-    matched: bool = Field(..., description="False when Census can't place the address, or the ZIP isn't on record.")
+    matched: bool = Field(..., description="False when the point is in no Census area, or the ZIP isn't on record.")
     scope: Scope = "mile"
     radius_miles: float | None = None
-    matched_address: str | None = Field(None, description="The address as Census read it, for the reader to check.")
     block_group_geoid: str | None = Field(None, description="The Census block group (12 digits): a few blocks, never the home.")
-    governing: Body | None = Field(None, description="The city, town or county that governs the address.")
+    governing: Body | None = Field(None, description="The city, town or county that governs there.")
     county: Body | None = None
     counts: dict[Kind, int] = {}
     items: list[NearItem] = []
@@ -89,8 +98,8 @@ LEFT_OUT_MILE = (
     "town, so they are left out. Shelters that keep their location private are never shown."
 )
 LEFT_OUT_ZIP = (
-    "A ZIP code is an area, so these are places with your ZIP code in their address, not places within a mile. Enter "
-    "a street address to see what is within a mile, with local decisions."
+    "A ZIP code is an area, so these are places with your ZIP code in their address, not places within a mile. Use "
+    "your location to see what is within a mile, with local decisions."
 )
 
 # {dist} is the distance in miles from $1 (latitude), $2 (longitude); {near} keeps rows in the box $3..$6 around it.
@@ -236,41 +245,36 @@ async def zip_on_record(zip_code: str) -> bool:
 
 @router.post("", response_model=NearHome)
 async def near_home(body: NearHomeRequest, response: Response) -> NearHome:
-    """Records within a mile of an address, or with a ZIP code in their address. Nothing the reader sends is kept."""
+    """Records within a mile of a point, or with a ZIP code in their address. Nothing the reader sends is kept."""
     response.headers["Cache-Control"] = "no-store"
-    text = body.address.strip()
     with tracer.start_as_current_span("near-home") as span:
-        # Never the address, the ZIP, the point or the block group.
-        if zip_match := _ZIP_RE.match(text):
-            zip_code = zip_match.group(1)
+        # Never the ZIP, the point or the block group.
+        if body.zip is not None:
             span.set_attribute("near_home.scope", "zip")
-            if not await zip_on_record(zip_code):
+            if not await zip_on_record(body.zip):
                 return NearHome(matched=False, scope="zip")
             answer = NearHome(matched=True, scope="zip", left_out=LEFT_OUT_ZIP)
-            await _collect(answer, list(_FROM), zip_sql, (zip_code,))
+            await _collect(answer, list(_FROM), zip_sql, (body.zip,))
             return answer
 
+        lat, lon = body.latitude, body.longitude
         span.set_attribute("near_home.scope", "mile")
         try:
-            match = await census_match(text, (*LAYERS, BLOCK_GROUPS))
-            point = (match or {}).get("coordinates") or {}
-            lat, lon = (float(point["y"]), float(point["x"])) if point else (None, None)
-        except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
-            # A web error's text holds the request's URL, and so the address: log and send only its type.
+            geos = await census_point(lat, lon, (*LAYERS, BLOCK_GROUPS))
+        except (httpx.HTTPError, ValueError, AttributeError, TypeError) as exc:
+            # A web error's text holds the request's URL, and so the point: log and send only its type.
             logger.warning("near home: the Census lookup failed ({})", type(exc).__name__)
-            raise HTTPException(status_code=503, detail="The address lookup is unavailable right now.") from None
-        span.set_attribute("near_home.matched", lat is not None)
-        if match is None or lat is None or lon is None:
+            raise HTTPException(status_code=503, detail="The lookup is unavailable right now.") from None
+        span.set_attribute("near_home.matched", geos is not None)
+        if geos is None:
             return NearHome(matched=False)
 
-        geos = match.get("geographies") or {}
         _basis, gov, county = pick_bodies(geos)
         ours = await lookup([str(r["GEOID"]) for r in (gov, county) if r])
         block = next((g for g in geos.get(BLOCK_GROUPS) or [] if g.get("GEOID")), None)
         answer = NearHome(
             matched=True,
             radius_miles=RADIUS_MILES,
-            matched_address=match.get("matchedAddress"),
             block_group_geoid=str(block["GEOID"]) if block else None,
             governing=to_body(gov, ours),
             county=to_body(county, ours),

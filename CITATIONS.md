@@ -2324,24 +2324,28 @@ Special thanks to:
 
 ## 📖 **How to Cite This Project**
 
-If you use CommunityOne Navigator in your research, please cite:
+If you use CommunityOne Navigator in an article, a paper, a website or your own software, please credit it and link to
+the site:
 
-```
-CommunityOne Navigator
-GitHub: https://github.com/getcommunityone/open-navigator-for-engagement
-License: MIT
-```
+> [CommunityOne Navigator](https://www.communityone.com)
 
-**BibTeX:**
+For a paper, use this BibTeX entry, or "Cite this repository" on the
+[GitHub page](https://github.com/getcommunityone/open-navigator):
+
 ```bibtex
-@software{open-navigator-2026,
-    title = {CommunityOne Navigator},
-    author = {CommunityOne Navigator},
+@software{communityone_navigator_2026,
+    title = {{CommunityOne Navigator}},
+    author = {{CommunityOne Navigator}},
     year = {2026},
-    url = {https://github.com/getcommunityone/open-navigator-for-engagement},
+    url = {https://www.communityone.com},
+    note = {Code: https://github.com/getcommunityone/open-navigator},
     license = {MIT}
 }
 ```
+
+This is a request, not a condition of the license. The MIT License asks one thing: copies of the code, or of a
+substantial part of it, keep our copyright line and the license text. Data from other sources keeps its own terms and
+credits, listed on this page.
 
 ---
 

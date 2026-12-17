@@ -1,0 +1,55 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { STORY_PICTURES, storyPicture, TOPIC_PICTURES } from './storyPictures'
+
+const web = resolve(__dirname, '../..')
+const decision = (title: string, subject: string | null = null) => storyPicture({ title, subject, source_kind: 'decision' })
+
+describe('story pictures', () => {
+  it('has one drawing for each name, and no drawing nothing uses', () => {
+    const files = readdirSync(resolve(web, 'public/story-pictures')).map((f) => f.replace(/\.svg$/, ''))
+    expect(files.sort()).toEqual([...STORY_PICTURES].sort())
+  })
+
+  it('has a picture for every curated topic', () => {
+    const rows = readFileSync(resolve(web, '../dbt_project/seeds/curated_topics.csv'), 'utf8').split('\n')
+    const ids = rows.map((r) => /^\d+,(?:"[^"]*"|[^,]*),([a-z0-9-]+),/.exec(r)?.[1]).filter(Boolean) as string[]
+    expect(ids.length).toBeGreaterThan(60)
+    expect(ids.filter((id) => !TOPIC_PICTURES[id])).toEqual([])
+  })
+
+  it('loads nothing from outside and runs no script', () => {
+    for (const name of STORY_PICTURES) {
+      const svg = readFileSync(resolve(web, `public/story-pictures/${name}.svg`), 'utf8')
+      expect(svg.replace('http://www.w3.org/2000/svg', '')).not.toMatch(/https?:|<script|<image|<text|on\w+=/i)
+    }
+  })
+
+  it("goes by the title's own words, the most specific first", () => {
+    expect(decision('Druid City Brewing conditional use permit for bar-restaurant use', 'Zoning and Land Use')).toBe('bars-and-restaurants')
+    expect(decision('Rezoning for a data center', 'Zoning and Land Use')).toBe('data-centers')
+    expect(decision('Purchase of a fire truck', 'Fiscal and Budget Management')).toBe('fire-and-ambulance')
+    expect(decision('Library parking lot repaving')).toBe('libraries')
+  })
+
+  it("isn't fooled by the name of a street, an industrial park or a hot dog stand", () => {
+    const zoning = 'Zoning and Land Use'
+    expect(decision('709 High Street fraternity request continued', zoning)).toBe('zoning-and-land-use')
+    expect(decision('Contract for University Boulevard improvements', 'Infrastructure')).toBe('construction')
+    expect(decision('Hot dog stand request for 2810 Harper Avenue', zoning)).toBe('zoning-and-land-use')
+    expect(decision('Industrial park lot sale', 'Economic Development')).toBe('shops-and-business')
+    expect(decision('Street resurfacing contract approved', 'Fiscal and Budget Management')).toBe('streets-and-traffic')
+  })
+
+  it('falls back to the broad subject, then to city hall', () => {
+    expect(decision('Approval of agreement 24-118', 'Utilities and Public Works')).toBe('water-and-sewer')
+    expect(decision('Approval of agreement 24-118', 'Public Safety and Infrastructure')).toBe('public-safety')
+    expect(decision('Approval of agreement 24-118', 'Governance and Administrative Policy')).toBe('city-hall')
+    expect(decision('Approval of agreement 24-118')).toBe('city-hall')
+  })
+
+  it('shows a meeting as a meeting, whatever its title says', () => {
+    expect(storyPicture({ title: 'Parks Board', subject: null, source_kind: 'meeting' })).toBe('public-meeting')
+  })
+})

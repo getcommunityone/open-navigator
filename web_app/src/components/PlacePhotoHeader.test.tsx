@@ -1,8 +1,9 @@
+import { readFileSync } from 'node:fs'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '../lib/api'
 import { fetchPlacePhoto, type PlacePhoto } from '../api/placePhoto'
-import PlacePhotoHeader from './PlacePhotoHeader'
+import PlacePhotoHeader, { spotlightAt } from './PlacePhotoHeader'
 
 vi.mock('../lib/api', () => ({ default: { get: vi.fn() } }))
 
@@ -52,6 +53,31 @@ describe('PlacePhotoHeader', () => {
     expect(h).not.toContain('<img')
     expect(h).not.toContain('Wikimedia')
     expect(h).toContain('<h1>Tuscaloosa</h1>')
+  })
+})
+
+describe('the banner (#4326)', () => {
+  const css = readFileSync(new URL('./PlacePhotoHeader.css', import.meta.url), 'utf8')
+
+  it('keeps the photo height while the photo is looked up, and draws nothing in its place', () => {
+    const h = renderToStaticMarkup(<PlacePhotoHeader placeName="Testville" photo={undefined} />)
+    expect(h).toContain('class="place-banner"')
+    expect(h).not.toContain('<img')
+    expect(h).not.toContain('Wikimedia')
+  })
+
+  it('puts the spotlight at the pointer, as percentages kept inside the banner', () => {
+    const box = { left: 100, top: 50, width: 800, height: 400 }
+    expect(spotlightAt(500, 150, box)).toEqual({ mx: '50.0%', my: '25.0%' })
+    expect(spotlightAt(0, 900, box)).toEqual({ mx: '0.0%', my: '100.0%' })
+    expect(spotlightAt(5, 5, { left: 0, top: 0, width: 0, height: 0 })).toEqual({ mx: '0.0%', my: '0.0%' })
+  })
+
+  it('lets clicks through the scrim and stops all three animations for reduced motion', () => {
+    expect(css).toMatch(/\.place-banner__scrim \{[^}]*pointer-events: none/)
+    const still = css.slice(css.indexOf('(prefers-reduced-motion: reduce)'))
+    for (const part of ['__scrim', '__text', '__eyebrow::before']) expect(still).toContain(`.place-banner${part}`)
+    expect(still).toContain('animation: none')
   })
 })
 

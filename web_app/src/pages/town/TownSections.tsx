@@ -16,6 +16,7 @@ import { OfficeContactLine, OfficialList } from '../../components/actions/Offici
 import TownFollow from '../../components/place/TownFollow'
 import PanelSkeleton from '../../components/loading/PanelSkeleton'
 import GetHelpHere from '../../components/place/GetHelpHere'
+import PlacesOfWorship from '../../components/place/PlacesOfWorship'
 import MeetingHighlights from '../../components/place/MeetingHighlights'
 import { useMeetingHighlights } from '../../hooks/useMeetingHighlights'
 import { useDocumentTitle } from '../../utils/useDocumentTitle'
@@ -178,7 +179,7 @@ export function TownGovernment() {
         <p className="mt-2 text-gray-700">
           Not sure who makes the decisions where you live?{' '}
           <Link to="/who-governs" className="font-semibold text-teal-800 underline">
-            Look up your address
+            Look it up by ZIP code
           </Link>
         </p>
         <CommunityPageLink jurisdictionId={place.jurisdiction_id} placeName={place.name} />
@@ -232,6 +233,7 @@ export function TownCommunity() {
         <SectionTitle>Community in {place.name}</SectionTitle>
       </div>
       <GetHelpHere jurisdictionId={place.jurisdiction_id} placeName={place.name} />
+      <PlacesOfWorship jurisdictionId={place.jurisdiction_id} placeName={place.name} />
     </div>
   )
 }

@@ -1,58 +1,118 @@
-// #244 (CORE-4.1): type an address, learn whether the city, the town or the county governs it. The address goes only to
-// the lookup (`GET /api/governing-body`, Census boundaries); it is not put in the URL and we don't store it.
+// #244 (CORE-4.1), #4312: type a ZIP, or use the device's location, and learn whether the city, the town or the county
+// governs there. Never a street address (owner, #4340): a ZIP split by the city limits is settled by the reader's pick. A
+// point goes only in the body of `POST /api/governing-body` (Census boundaries): not in a link, analytics or storage.
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { MapPinIcon } from '@heroicons/react/24/outline'
 import api from '../lib/api'
 import { withSpan } from '../instrumentation'
-import { describeGoverningBody, type GoverningBodyResponse } from '../utils/governingBody'
+import ZipSplitQuestions from '../components/ZipSplitQuestions'
+import { askDevicePoint, LOCATION_FAILED, LOCATION_ROUGH } from '../utils/devicePoint'
+import { describeGoverningBody, describeZip, type GoverningBodyAnswer, type GoverningBodyResponse } from '../utils/governingBody'
+import { fetchZipLookup, type ZipLookup } from '../utils/zipLookup'
 
 type State =
   | { kind: 'idle' }
   | { kind: 'loading' }
   | { kind: 'done'; data: GoverningBodyResponse }
+  | { kind: 'zip'; lookup: ZipLookup; picked: string | null }
   | { kind: 'error'; message: string }
 
-export const UNMATCHED = "We couldn't match that address. Check the street number, the city and the ZIP code."
-export const UNAVAILABLE = 'The address lookup is unavailable right now. Please try again in a few minutes.'
+export const UNMATCHED = "We couldn't tell which city or county you are in. Use your ZIP code instead."
+export const UNAVAILABLE = 'The lookup is unavailable right now. Please try again in a few minutes.'
+export const ZIP_UNAVAILABLE = "We can't look up ZIP codes right now. Use your location instead."
+export const ZIP_UNKNOWN = "We don't have that ZIP code. Check it, or use your location."
+
+const buttonStyle = 'min-h-[44px] rounded-xl px-6 text-base font-bold'
+
+function Answer({ answer, source }: { answer: GoverningBodyAnswer; source: string }) {
+  return (
+    <div className="card space-y-2" role="status" data-answer>
+      <h2 className="text-xl font-semibold text-gray-900">
+        {answer.href ? (
+          <Link to={answer.href} className="underline underline-offset-4">
+            {answer.headline}
+          </Link>
+        ) : (
+          answer.headline
+        )}
+      </h2>
+      <p className="text-gray-700">{answer.why}</p>
+      {answer.countyLine && (
+        <p className="text-gray-700">
+          {answer.countyHref ? (
+            <Link to={answer.countyHref} className="underline underline-offset-4">
+              {answer.countyLine}
+            </Link>
+          ) : (
+            answer.countyLine
+          )}
+        </p>
+      )}
+      <p className="text-sm text-gray-600">Boundaries: {source}</p>
+    </div>
+  )
+}
 
 export function WhoGovernsResult({ data }: { data: GoverningBodyResponse }) {
   const answer = describeGoverningBody(data)
   if (!answer) {
     return (
-      <p className="text-sm text-gray-700" role="status" data-unmatched>
+      <p className="text-gray-700" role="status" data-unmatched>
         {UNMATCHED}
       </p>
     )
   }
+  return <Answer answer={answer} source={data.source} />
+}
+
+/** A ZIP's answer, or the one question about which side of the city limits the home is on. */
+export function ZipResult({ lookup, picked, onPick }: { lookup: ZipLookup; picked: string | null; onPick: (id: string) => void }) {
+  const question = lookup.questions.find((q) => q.layer === 'place')
+  const choice = question?.choices.find((c) => c.jurisdiction_id === picked) ?? null
+  const answer = question && !choice ? null : describeZip(lookup, choice)
   return (
-    <div className="card space-y-2" role="status" data-answer>
-      <h2 className="text-lg font-semibold text-gray-900">
-        {answer.href ? <Link to={answer.href}>{answer.headline}</Link> : answer.headline}
-      </h2>
-      <p className="text-sm text-gray-700">{answer.why}</p>
-      {answer.countyLine && (
-        <p className="text-sm text-gray-700">
-          {answer.countyHref ? <Link to={answer.countyHref}>{answer.countyLine}</Link> : answer.countyLine}
+    <div className="space-y-4">
+      {question && (
+        <ZipSplitQuestions zip={lookup.zip} questions={[question]} answers={picked ? { place: picked } : {}} onAnswer={(_layer, id) => onPick(id)} />
+      )}
+      {question && !picked && <p className="text-gray-700">Not sure which side you are on? Use your location when you are at home.</p>}
+      {answer && <Answer answer={answer} source="U.S. Census Bureau, 2020" />}
+      {!question && !answer && (
+        <p className="text-gray-700" role="status" data-unmatched>
+          {ZIP_UNKNOWN}
         </p>
       )}
-      {data.matched_address && <p className="text-xs text-gray-500">Matched as: {data.matched_address}</p>}
-      <p className="text-xs text-gray-500">Boundaries: {data.source}</p>
     </div>
   )
 }
 
 export default function WhoGovernsPage() {
-  const [address, setAddress] = useState('')
+  const [zip, setZip] = useState('')
   const [state, setState] = useState<State>({ kind: 'idle' })
+  const loading = state.kind === 'loading'
+  const ready = zip.length === 5 && !loading
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault()
-    const a = address.trim()
-    if (a.length < 5) return
+    if (!ready) return
     setState({ kind: 'loading' })
     try {
-      const res = await withSpan('who_governs.lookup', () => api.get('/governing-body', { params: { address: a } }))
-      setState({ kind: 'done', data: res.data as GoverningBodyResponse })
+      const lookup = await fetchZipLookup(zip)
+      setState(lookup.available ? { kind: 'zip', lookup, picked: null } : { kind: 'error', message: ZIP_UNAVAILABLE })
+    } catch {
+      setState({ kind: 'error', message: ZIP_UNAVAILABLE })
+    }
+  }
+
+  const answerMyLocation = async () => {
+    if (loading) return
+    setState({ kind: 'loading' })
+    const point = await askDevicePoint()
+    if (typeof point === 'string') return setState({ kind: 'error', message: point === 'rough' ? LOCATION_ROUGH : LOCATION_FAILED })
+    try {
+      const res = await withSpan('who_governs.lookup', () => api.post<GoverningBodyResponse>('/governing-body', point))
+      setState({ kind: 'done', data: res.data })
     } catch {
       setState({ kind: 'error', message: UNAVAILABLE })
     }
@@ -61,39 +121,46 @@ export default function WhoGovernsPage() {
   return (
     <div className="mx-auto max-w-2xl space-y-6 px-4 py-6">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">Who governs my address?</h1>
-        <p className="mt-1 text-sm text-gray-600">
-          Find out whether your city, your town or your county makes the local decisions where you live.
-        </p>
+        <h1 className="text-3xl font-bold text-gray-900">Who governs where I live?</h1>
+        <p className="mt-1 text-gray-700">Find out whether your city, your town or your county makes the local decisions where you live.</p>
       </div>
-      <form onSubmit={onSubmit} className="card flex flex-col gap-3 sm:flex-row sm:items-end">
-        <div className="flex-1">
-          <label htmlFor="who-governs-address" className="mb-2 block text-sm font-medium text-gray-700">
-            Street address
-          </label>
+      <form onSubmit={onSubmit} className="space-y-3">
+        <label htmlFor="who-governs-zip" className="block font-medium text-gray-900">
+          ZIP code
+        </label>
+        <div className="flex flex-col gap-3 sm:flex-row">
           <input
-            id="who-governs-address"
+            id="who-governs-zip"
             type="text"
-            autoComplete="street-address"
-            value={address}
-            onChange={(e) => setAddress(e.target.value)}
-            placeholder="Street, city, state and ZIP"
-            maxLength={200}
-            className="block w-full rounded-md border-gray-300 text-gray-900 shadow-sm"
+            inputMode="numeric"
+            autoComplete="postal-code"
+            value={zip}
+            onChange={(e) => setZip(e.target.value.replace(/\D/g, '').slice(0, 5))}
+            aria-describedby="who-governs-privacy"
+            className="min-h-[44px] w-full rounded-md border border-gray-500 bg-white px-3 text-base text-gray-900 sm:w-48"
           />
+          <button type="submit" disabled={!ready} className={`${buttonStyle} bg-[#0f766e] text-white hover:bg-[#115e59] disabled:bg-gray-600`}>
+            {loading ? 'Looking up…' : 'Look up'}
+          </button>
         </div>
         <button
-          type="submit"
-          disabled={address.trim().length < 5 || state.kind === 'loading'}
-          className="rounded-md bg-gray-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+          type="button"
+          onClick={() => void answerMyLocation()}
+          disabled={loading}
+          aria-describedby="who-governs-privacy"
+          className="inline-flex min-h-[44px] items-center gap-2 font-semibold text-teal-800 underline underline-offset-4 disabled:text-gray-600"
         >
-          {state.kind === 'loading' ? 'Looking up…' : 'Look up'}
+          <MapPinIcon className="h-5 w-5" aria-hidden="true" />
+          Use my location instead
         </button>
+        <p id="who-governs-privacy" className="text-sm text-gray-700" data-testid="location-privacy">
+          No street address needed. Your location goes to the U.S. Census Bureau for this one answer. We don’t store it.
+        </p>
       </form>
-      <p className="text-xs text-gray-500">We use the address only for this lookup and don't keep it.</p>
       {state.kind === 'done' && <WhoGovernsResult data={state.data} />}
+      {state.kind === 'zip' && <ZipResult lookup={state.lookup} picked={state.picked} onPick={(id) => setState({ ...state, picked: id })} />}
       {state.kind === 'error' && (
-        <p className="text-sm text-gray-700" role="status">
+        <p className="text-gray-700" role="alert">
           {state.message}
         </p>
       )}

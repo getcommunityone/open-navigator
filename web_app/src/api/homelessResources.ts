@@ -107,3 +107,54 @@ export async function fetchNearbyHealthCenters(zip: string, limit = NEARBY_HEALT
   const res = await api.get<HelpResources>('/health-centers/nearby', { params: { zip, limit } })
   return res.data
 }
+
+/** A place of worship in a town and the help it gives there (#4319). One per name and city: two directories can list it. */
+export interface WorshipPlace {
+  key: string
+  name: string
+  city: string | null
+  address: string | null
+  help: string[]
+  phone: string | null
+  website: string | null
+  sources: { url: string | null; attribution: string }[]
+}
+
+/** What each tag means as help a place gives. A tag about who or how (women, pets) isn't a kind of help. */
+const WORSHIP_HELP: Record<string, string> = {
+  food_pantry: 'Food',
+  soup_kitchen: 'Meals',
+  shelter: 'Shelter',
+  day_shelter: 'Day shelter',
+  transitional_housing: 'Transitional housing',
+  health_care: 'Health care',
+  mental_health: 'Mental health care',
+  substance_use: 'Help with addiction',
+  legal_aid: 'Legal help',
+  benefits_help: 'Help with benefits',
+}
+
+/** The API's rows as one line per place, in the API's A to Z order. A row with no known kind of help is left out. */
+export function worshipPlaces(items: HelpResource[]): WorshipPlace[] {
+  const by = new Map<string, WorshipPlace>()
+  for (const r of items) {
+    const help = r.service_tags.flatMap((t) => (WORSHIP_HELP[t] ? [WORSHIP_HELP[t]!] : []))
+    if (r.location_withheld || help.length === 0) continue
+    const key = `${r.name.trim().toLowerCase()}|${(r.city ?? '').trim().toLowerCase()}`
+    const p = by.get(key) ?? { key, name: r.name, city: r.city, address: null, help: [], phone: null, website: null, sources: [] }
+    for (const h of help) if (!p.help.includes(h)) p.help.push(h)
+    p.address ??= r.address
+    p.phone ??= r.phone
+    p.website ??= safeUrl(r.website_url)
+    if (!p.sources.some((s) => s.attribution === r.attribution)) p.sources.push({ url: safeUrl(r.source_url), attribution: r.attribution })
+    by.set(key, p)
+  }
+  return [...by.values()]
+}
+
+export async function fetchWorshipPlaces(jurisdictionId: string): Promise<HelpResources> {
+  const res = await api.get<HelpResources>('/homeless-resources', {
+    params: { jurisdiction_id: jurisdictionId, place_of_worship: true, limit: HELP_LIMIT },
+  })
+  return res.data
+}
