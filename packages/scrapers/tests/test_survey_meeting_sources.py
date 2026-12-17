@@ -922,7 +922,8 @@ def test_classify_link_negative(url, text):
 
 
 def test_every_kind_has_a_positive_example():
-    assert {k for _, _, k in _POSITIVE_LINKS} == set(pl.KINDS)
+    # meeting_documents depends on the page as well as the link; its examples are in test_document_hosts_4371.py
+    assert {k for _, _, k in _POSITIVE_LINKS} == set(pl.KINDS) - {"meeting_documents"}
 
 
 _CIVICPLUS_HOME = """
@@ -1006,7 +1007,8 @@ def test_link_rows_match_the_bronze_contract_and_summary_counts_them():
     }]
     summary = sms.summarize([r], [])
     assert summary["page_links_by_kind"] == {
-        "officials": 1, "directory": 0, "bodies": 0, "legislation": 0, "code": 0, "public_comment": 0}
+        "officials": 1, "directory": 0, "bodies": 0, "legislation": 0, "code": 0, "public_comment": 0,
+        "meeting_documents": 0}
     assert summary["governments_with_links_by_kind"]["officials"] == 1
     assert sms.link_counts_text([r]).startswith("officials 1, directory 0")
 
@@ -1069,7 +1071,8 @@ def test_write_rows_replaces_a_governments_links_in_the_same_transaction(monkeyp
     # the kind check is rebuilt from page_links.KINDS, so an older table takes a new kind (#2278)
     drop = "ALTER TABLE bronze.bronze_jurisdiction_page_link DROP CONSTRAINT IF EXISTS bronze_jurisdiction_page_link_kind_chk"
     add = ("ALTER TABLE bronze.bronze_jurisdiction_page_link ADD CONSTRAINT bronze_jurisdiction_page_link_kind_chk "
-           "CHECK (kind IN ('officials', 'directory', 'bodies', 'legislation', 'code', 'public_comment'))")
+           "CHECK (kind IN ('officials', 'directory', 'bodies', 'legislation', 'code', 'public_comment', "
+           "'meeting_documents'))")
     assert drop in sql and add in sql and sql.index(drop) < sql.index(add)
     assert [(s, p) for s, p in wh._conn.log if s.startswith(_LINK_REPLACE_SQL[:50])] == [
         (_LINK_REPLACE_SQL, (["a_1"],))]
