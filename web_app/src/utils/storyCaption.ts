@@ -63,13 +63,14 @@ export const HATES_MIN_MEETINGS = { national: 50, state: 10, city: 3 } as const
  */
 export const LEAN_MIN_MEETINGS = 5
 /**
- * "hates" and "loves" are the strong verbs (owner decision 2026-12-03, #1711): only where the public spoke in at least
+ * "hates" and "loves" are the strong verbs (owner decisions 2026-12-03, #1711, and 2026-12-17, #4364, which raised the share
+ * from 70% to 90%): only where the public spoke in at least
  * STRONG_MIN_MEETINGS meetings at that scope and at least STRONG_MIN_SHARE of them leaned one way. A smaller majority reads
  * "mostly opposes" / "mostly supports" (or the topic's own words). Counted speakers alone never earn them. The national
  * floor of HATES_MIN_MEETINGS (50) still applies first.
  */
 export const STRONG_MIN_MEETINGS = 20
-export const STRONG_MIN_SHARE = 0.7
+export const STRONG_MIN_SHARE = 0.9
 
 /** True only for a majority verdict that clears both STRONG_MIN_MEETINGS and STRONG_MIN_SHARE (#1711). */
 export function isStrongLean(v: { kind: string; count?: number; of?: number }): boolean {
