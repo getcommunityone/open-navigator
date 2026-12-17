@@ -854,9 +854,17 @@ TARGET_INDEXES: Dict[str, List[str]] = {
         "USING gin ((to_tsvector('english', coalesce(content, '') || ' ' || coalesce(meeting_title, '') "
         "|| ' ' || coalesce(body_name, ''))))"
     ],
+    # Meeting search matches passages on this expression (meeting_passage_where, #4140).
+    "data_center_meeting_mention": [
+        "CREATE INDEX IF NOT EXISTS dc_meeting_mention_evidence_fts_idx ON public.data_center_meeting_mention "
+        "USING gin (to_tsvector('english', evidence))"
+    ],
 }
 # Bytes those indexes add (measured locally), counted in the size projection.
-TARGET_INDEX_BYTES: Dict[str, int] = {"event_meeting_document": 9 * 1024 * 1024}
+TARGET_INDEX_BYTES: Dict[str, int] = {
+    "event_meeting_document": 9 * 1024 * 1024,
+    "data_center_meeting_mention": 5 * 1024 * 1024,
+}
 
 
 def _local_object_bytes(local_conn, name: str) -> int:

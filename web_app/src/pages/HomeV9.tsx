@@ -45,7 +45,8 @@ import { stateName } from '../utils/routeMeta'
 import { HOME_CARD_QUERY, cardState, fetchWidening, widenedNote } from '../utils/homeWindow'
 import { lensRuleLine } from '../utils/lensRule'
 import {
-  NON_ORG_SEARCH_CATEGORY_TYPES,
+  QUICK_SEARCH_CATEGORY_TYPES,
+  TEXT_SEARCH_CATEGORY_TYPES,
   SEARCH_CATEGORIES,
   categoryCountDisplay,
   countForCategory,
@@ -915,30 +916,40 @@ export default function HomeV9() {
     staleTime: 60 * 1000,
     placeholderData: (prev) => prev,
   })
-  const { data: catCountsData, isFetching: catCountsFetching } = useQuery<Record<string, number>>({
-    queryKey: ['home-v9-cat-counts', debouncedQuery, national, stateCode, city],
-    queryFn: async () => {
-      // Organizations (and its sub-types) come from orgFacetData above, so skip
-      // 'organizations' here to avoid scanning the 4.2M-row org table twice (#2124).
-      const params: Record<string, string> = {
-        types: NON_ORG_SEARCH_CATEGORY_TYPES.join(','),
-        limit: '1',
-        // #1225: counts only. The row legs (meetings, documents) were the ~20 s part on a common word; a type with no
-        // count query comes back absent, so its row shows no badge rather than a total from a capped row fetch.
-        counts_only: 'true',
-      }
-      if (debouncedQuery.length >= 2) params.q = debouncedQuery
-      if (!national && stateCode) params.state = stateCode
-      if (!national && city) params.city = city
-      const res = await api.get('/search/', { params }).then((r) => r.data).catch(() => null)
-      const totals = { ...(res?.type_totals ?? {}) } as Record<string, number>
-      delete totals.organizations // owned by orgFacetData; never fall back to unrequested 0
-      return totals
-    },
+  // Organizations (and its sub-types) come from orgFacetData above, so they are never asked for here: that would scan
+  // the 4.2M-row org table twice (#2124).
+  const fetchCategoryCounts = async (types: string[]): Promise<Record<string, number>> => {
+    const params: Record<string, string> = {
+      types: types.join(','),
+      limit: '1',
+      // #1225: counts only. The row legs (meetings, documents) were the ~20 s part on a common word; a type with no
+      // count query comes back absent, so its row shows no badge rather than a total from a capped row fetch.
+      counts_only: 'true',
+    }
+    if (debouncedQuery.length >= 2) params.q = debouncedQuery
+    if (!national && stateCode) params.state = stateCode
+    if (!national && city) params.city = city
+    const res = await api.get('/search/', { params }).then((r) => r.data).catch(() => null)
+    // Keep only what this call asked for: the API answers 0 for types it wasn't asked to count.
+    const totals = (res?.type_totals ?? {}) as Record<string, number>
+    return Object.fromEntries(types.filter((t) => totals[t] != null).map((t) => [t, totals[t]]))
+  }
+  // Two calls (#4140): the API answers when its slowest count is done, so the transcript counts go on their own.
+  const { data: quickCounts, isFetching: quickCountsFetching } = useQuery<Record<string, number>>({
+    queryKey: ['home-v9-cat-counts', 'quick', debouncedQuery, national, stateCode, city],
+    queryFn: () => fetchCategoryCounts(QUICK_SEARCH_CATEGORY_TYPES),
     enabled: catOpen,
     staleTime: 60 * 1000,
     placeholderData: (prev) => prev, // keep last counts while the next query loads
   })
+  const { data: textCounts, isFetching: textCountsFetching } = useQuery<Record<string, number>>({
+    queryKey: ['home-v9-cat-counts', 'text', debouncedQuery, national, stateCode, city],
+    queryFn: () => fetchCategoryCounts(TEXT_SEARCH_CATEGORY_TYPES),
+    enabled: catOpen,
+    staleTime: 60 * 1000,
+    placeholderData: (prev) => prev,
+  })
+  const catCountsData = { ...quickCounts, ...textCounts }
   // Each row maps 1:1 to its type_totals key (c.types); undefined when the API
   // didn't count that type (→ no badge). 'All' intentionally shows NO count: its
   // only honest value would be the sum across every type, but those catalogs sit
@@ -1621,7 +1632,12 @@ export default function HomeV9() {
                 {SEARCH_CATEGORIES.map((c) => {
                   const selected = c.id === cat.id
                   const n = countForCat(c)
-                  const isCountFetching = c.types === 'organizations' ? orgFacetFetching : catCountsFetching
+                  const isCountFetching =
+                    c.types === 'organizations'
+                      ? orgFacetFetching
+                      : TEXT_SEARCH_CATEGORY_TYPES.includes(c.types)
+                        ? textCountsFetching
+                        : quickCountsFetching
                   const countState = categoryCountDisplay(c, n, isCountFetching)
                   return (
                     <button

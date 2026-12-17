@@ -9,7 +9,7 @@ import os
 import asyncpg
 from datetime import datetime, timedelta
 
-from api.database import DATA_SEARCH_PATH
+from api.database import create_serving_pool
 
 router = APIRouter()
 
@@ -308,9 +308,8 @@ async def get_db_pool():
         logger.info(f"🗄️  [Stats] Connecting to {db_type}: {DATABASE_URL[:50]}...")
         
         _reset_schema_cache()
-        _db_pool = await asyncpg.create_pool(
+        _db_pool = await create_serving_pool(
             DATABASE_URL, min_size=1, max_size=10,
-            server_settings={"search_path": DATA_SEARCH_PATH},
         )
     return _db_pool
 
