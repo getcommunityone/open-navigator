@@ -62,6 +62,10 @@ def test_lists_only_upcoming_unknown_measures_with_evidence() -> None:
 
 def test_a_label_with_no_year_or_a_past_year_is_not_guessed() -> None:
     assert upcoming_measures("Measure A would fund parks.", LOC, 2026) == []
+    # A page date is not an election.
+    assert (
+        upcoming_measures("Amendment 3 on taxes. Updated 2026. © 2026", LOC, 2026) == []
+    )
     assert upcoming_measures("Proposition 9 passed in 2024.", LOC, 2026) == []
 
 
@@ -81,9 +85,18 @@ def test_a_plural_type_word_is_not_a_label() -> None:
     assert upcoming_measures("2026 ballot measures and questions", LOC, 2026) == []
 
 
+def test_prose_and_years_are_not_labels() -> None:
+    for text in (
+        "This measure to fund roads goes to voters in November 2026.",
+        "The issue is on the 2026 ballot.",
+        "Issue 2026 results for the November 2026 election.",
+    ):
+        assert upcoming_measures(text, LOC, 2026) == [], text
+
+
 def test_letters_and_aliases_normalize() -> None:
     got = upcoming_measures(
-        "For the 2026 ballot, Prop 50 and Measure b are certified.", LOC, 2026
+        "For the 2026 ballot, Prop 50 and Measure B are certified.", LOC, 2026
     )
     assert [(m["key"], m["label"]) for m in got] == [
         ("proposition-50-2026", "Proposition 50"),
@@ -105,16 +118,55 @@ def test_first_seen_is_kept_and_new_only_for_new_measures() -> None:
 
 
 def test_an_unreadable_page_keeps_the_earlier_list() -> None:
-    def blocked(url: str) -> Page:
-        raise HostBlocked("HTTP 429")
+    def timeout(url: str) -> Page:
+        raise TimeoutError("read timed out")
 
-    assert watch_scope(VALIDATION, blocked, TODAY) is None
+    assert watch_scope(VALIDATION, timeout, TODAY) is None
+    gone = {**VALIDATION, "location": "https://sos.example.gov/gone"}
+    assert watch_scope(gone, fake, TODAY) is None
     assert (
         watch_scope(
-            {**VALIDATION, "location": "https://sos.example.gov/gone"}, fake, TODAY
+            VALIDATION, lambda u: Page(u, 200, "<html><body> </body></html>"), TODAY
         )
         is None
     )
+
+
+def test_a_blocked_site_is_not_asked_again_and_other_scopes_go_on(
+    tmp_path: Path,
+) -> None:
+    vdir, out = tmp_path / "validation", tmp_path / "upcoming"
+    other = "https://elections.example.org/measures"
+    _write(vdir, "state_ZZ.json", VALIDATION)
+    _write(
+        vdir,
+        "state_ZY.json",
+        {**VALIDATION, "scope": "state:ZY", "location": LOC + "?b"},
+    )
+    _write(
+        vdir, "state_ZX.json", {**VALIDATION, "scope": "state:ZX", "location": other}
+    )
+    asked: list[str] = []
+
+    def fetch(url: str) -> Page:
+        asked.append(url)
+        if "sos.example.gov" in url:
+            raise HostBlocked("HTTP 429")
+        return Page(url, 200, PAGE)
+
+    args = [
+        "--validation-dir",
+        str(vdir),
+        "--out-dir",
+        str(out),
+        "--today",
+        "2026-12-16",
+    ]
+    assert main(args, fetcher_factory=lambda urls: fetch) == 1
+    assert (
+        sum("sos.example.gov" in u for u in asked) == 1
+    )  # stopped after the first 429
+    assert (out / "state_ZX.json").exists() and not (out / "state_ZZ.json").exists()
 
 
 def _write(d: Path, name: str, data: dict) -> None:

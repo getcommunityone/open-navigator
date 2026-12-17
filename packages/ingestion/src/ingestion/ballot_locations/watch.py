@@ -6,7 +6,9 @@ fetches each passing location again, through the same polite fetcher, and lists 
 later, and that isn't one of the scope's known past measures. Each one keeps its source link and the passage
 it was read from, so "On the ballot" can show it with the evidence.
 
-Nothing is guessed: a label with no year near it, or a past year nearest it, is not listed. A page that
+Nothing is guessed: a label with no election year near it, or a past one nearest it, is not listed. A label is a
+number (not a year) or one or two capital letters as written ("Measure A"), so prose ("this measure to fund") is not
+one; a year counts only beside an election word or a month, so "© 2026" is not an election. A page that
 can't be read (403, 429, a robots rule, an error) leaves the scope's earlier list as it was.
 
 Usage::
@@ -29,15 +31,16 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from loguru import logger
 
 from ingestion.ballot_locations.find import (
-    Disallowed,
     Fetch,
     HostBlocked,
     PoliteFetcher,
     _bases_of,
+    base_domain,
     page_content,
 )
 from ingestion.ballot_locations.matching import _LABEL_RE, _passage
@@ -47,6 +50,13 @@ UPCOMING_DIR = Path("data/cache/ballot_locations/upcoming")
 _YEAR_RE = re.compile(r"\b(20\d\d)\b")
 #: How far from a label its election year may be written (characters, either side).
 YEAR_WINDOW = 160
+#: A year counts only with an election word this close to it (characters, either side).
+ELECTION_CONTEXT = 40
+_ELECTION_RE = re.compile(
+    r"\b(?:election|ballot|vote|voters|voting|primary|general|special|runoff|january|february|march|april|may|june|"
+    r"july|august|september|october|november|december)\b",
+    re.IGNORECASE,
+)
 _TYPE_NAMES = {
     "prop": "proposition",
     "constitutional amendment": "amendment",
@@ -56,14 +66,37 @@ _TYPE_NAMES = {
 
 
 def nearest_year(text: str, start: int, end: int) -> int | None:
-    """The year written closest to the label at ``text[start:end]``, within ``YEAR_WINDOW`` characters, or None."""
+    """The election year written closest to the label at ``text[start:end]``, within ``YEAR_WINDOW`` characters.
+
+    Only a year with an election word or a month near it counts, so a copyright or "updated" date is not an election.
+    None when there is no such year.
+    """
     lo, hi = max(0, start - YEAR_WINDOW), min(len(text), end + YEAR_WINDOW)
     best: tuple[int, int] | None = None
     for y in _YEAR_RE.finditer(text, lo, hi):
+        if (
+            lo <= y.start()
+            and y.end() <= hi
+            and (y.end() == len(text) or not text[y.end()].isalnum())
+        ):
+            context = text[
+                max(0, y.start() - ELECTION_CONTEXT) : y.end() + ELECTION_CONTEXT
+            ]
+            if not _ELECTION_RE.search(context):
+                continue  # "© 2026", "Updated 2026": a page date, not an election
+        else:
+            continue
         dist = start - y.end() if y.end() <= start else y.start() - end
         if best is None or dist < best[0]:
             best = (dist, int(y.group(1)))
     return best[1] if best else None
+
+
+def real_label(label: str) -> bool:
+    """A measure's own letter or number: digits (not a year), or one or two capital letters as written."""
+    if label[:1].isdigit():
+        return not _YEAR_RE.fullmatch(label)
+    return label.isalpha() and label.isupper()
 
 
 def measure_key(measure_type: str, label: str, year: int) -> str:
@@ -98,6 +131,8 @@ def upcoming_measures(
     for m in _LABEL_RE.finditer(text or ""):
         if text[m.end("type") : m.end("type") + 1].isalpha():
             continue  # "measures", "questions": the plural word, not "Measure S"
+        if not real_label(m.group("label")):
+            continue  # "this measure to fund", "the issue is", "Issue 2026"
         year = nearest_year(text, m.start(), m.end())
         if year is None or year < this_year:
             continue
@@ -161,13 +196,20 @@ def watch_scope(
     scope, url = str(validation["scope"]), str(validation["location"])
     try:
         page = fetch(url)
-    except (HostBlocked, Disallowed) as exc:
+    except HostBlocked:
+        raise  # main stops asking that site for the rest of the run
+    except Exception as exc:  # noqa: BLE001 - Disallowed, a timeout, TLS, a bad PDF: this scope only
         logger.warning("{}: {} not read ({})", scope, url, exc)
         return None
     if page.status != 200:
         logger.warning("{}: {} answered {}", scope, url, page.status)
         return None
     _, text = page_content(page, url)
+    if not (text or "").strip():
+        logger.warning(
+            "{}: {} has no readable text; the earlier list stays", scope, url
+        )
+        return None
     found = upcoming_measures(
         text, url, today.year, _known_keys(validation.get("results", []))
     )
@@ -229,13 +271,32 @@ def main(
     fetch = (fetcher_factory or (lambda u: PoliteFetcher(_bases_of(u))))(urls)
     a.out_dir.mkdir(parents=True, exist_ok=True)
     unread = 0
+    blocked: set[str] = set()
     for r in scopes:
         path = a.out_dir / scope_filename(r["scope"])
-        result = watch_scope(r, fetch, today, _read_previous(path))
+        site = base_domain(urlsplit(r["location"]).hostname or "")
+        if site in blocked:
+            logger.warning(
+                "{}: {} answered 403/429 earlier this run; not asked again",
+                r["scope"],
+                site,
+            )
+            unread += 1
+            continue
+        try:
+            result = watch_scope(r, fetch, today, _read_previous(path))
+        except HostBlocked as exc:
+            logger.warning(
+                "{}: {} blocked ({}); stopping requests to it", r["scope"], site, exc
+            )
+            blocked.add(site)
+            result = None
         if result is None:
             unread += 1
             continue
-        path.write_text(json.dumps(result, indent=1), encoding="utf-8")
+        tmp = path.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(result, indent=1), encoding="utf-8")
+        tmp.replace(path)
         new = sum(m["new"] for m in result["measures"])
         logger.success(
             "{}: {} upcoming ({} new) -> {}",
