@@ -473,6 +473,7 @@ LAKEBASE_SERVING = frozenset(
         "topic_place_meeting",
         "topic_place_ranking",
         "topic_upcoming",
+        "local_event",  # the Events tab and /events (#4223)
         "topic_organization_serving",
         "topic_organization_count",
         "topic_legislation_bill",

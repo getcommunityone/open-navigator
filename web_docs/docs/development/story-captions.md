@@ -98,7 +98,7 @@ example was "Texas hates data centers." on 17 of 18 meetings, shown beside "3 pe
 only "talked about data centers in 7 meetings". The page never said what earned the verb.
 
 - **The rule.** "hates" (or "loves") leads only when the public spoke in at least `STRONG_MIN_MEETINGS` = **20** meetings at
-  that scope and at least `STRONG_MIN_SHARE` = **70%** of those meetings leaned that way (against for "hates", for for
+  that scope and at least `STRONG_MIN_SHARE` (70% then, **75%** since 17 Dec 2026, below) of those meetings leaned that way (against for "hates", for for
   "loves"). 14 of 20 passes; 13 of 20, and 19 of 19, do not. `isStrongLean` in `storyCaption.ts` tests it.
 - **Below it** a majority reads "mostly opposes" / "mostly supports" (or the topic's own words), as the lower tier of
   #1224 already did. Texas (17 of 18) reads "Texas mostly opposes data centers."; the national data-center title (283 of
@@ -122,6 +122,20 @@ and [#1234](https://github.com/getcommunityone/open-navigator/issues/1234) ("hat
 [#989](https://github.com/getcommunityone/open-navigator/issues/989) / [#1190](https://github.com/getcommunityone/open-navigator/issues/1190),
 and the p2 wording of #1316 ("Alabama hates data centers." now needs 20 meetings and 70% in Alabama). The earlier sections
 stay as the history; the thresholds table below lists the new constants.
+
+## Decision (17 Dec 2026, #4364): "hates" and "loves" need 75%
+
+The owner, after the neutrality rule ([#4310](https://github.com/getcommunityone/open-navigator/issues/4310)), first asked
+for 90%. The same day, once neither data centers nor Flock passed it, they called 90% too high and set 75%.
+
+- `STRONG_MIN_SHARE` is **0.75**. 15 of 20 passes; 14 of 20 doesn't. The floors (20 meetings, 50 nationally) are unchanged.
+- Below 75% a majority reads "mostly opposes" or "mostly supports", or the topic's own words.
+- On the local data of 17 December, data centers (171 of 197 meetings against, 87%) and Flock (70 of 90 against, 78%) both
+  pass nationally. Flock has no recorded votes, so its title is "America hates Flock and license plate readers."
+- The rule of #1781 below is unchanged: a strong verb gives way when more than half of the recorded decisions went the
+  other way. 169 of 255 decisions went for data centers, so the national title stays "is divided on".
+
+The 70% in the sections below is what applied on the dates they record.
 
 ## Decision (4 Dec 2026, #1781): one rule for the strong verb at every level
 
@@ -579,7 +593,7 @@ officials" ("Officials in Alabama are divided on data centers.", "12 of 20 meeti
 | Constant | Value | Why |
 |----------|-------|-----|
 | `LEAN_MIN_MEETINGS` | 5 | Meetings where the public spoke before a place gets its own "mostly …" or "is split" title below the hates floor (owner, 27 Nov 2026). Five is a handful of separate meetings, not one night; it never says "hates". A city's floor is already 3, so it is unchanged. |
-| `STRONG_MIN_MEETINGS` / `STRONG_MIN_SHARE` | 20 / 0.7 | "hates" and "loves" only when the public spoke in 20 or more meetings at the scope and 70% or more leaned one way (owner, 3 Dec 2026, #1711). Texas, 17 of 18 meetings, is under the 20; the national 283 of 341 passes. |
+| `STRONG_MIN_MEETINGS` / `STRONG_MIN_SHARE` | 20 / 0.75 | "hates" and "loves" only when the public spoke in 20 or more meetings at the scope and 75% or more leaned one way (owner, 17 Dec 2026, #4364; 70% before, #1711). Texas, 17 of 18 meetings, is under the 20; 283 of 341 (83%) passes. |
 | `HATES_MIN_MEETINGS` | 50 national, 10 state, 3 city | Confident public-against meetings before "hates" leads. Fifty across the country, ten in a state and three in one place are each a pattern, not one heated night. Nationally 283 data-center meetings pass; Georgia 37; Arizona 14. |
 | speaker basis gate | ratio 2, 10 speakers | Carried in `STORIES['data-centers'].speakerBasis` (#1714 removed the unused fixed `"America hates data centers."` headline, `storyConclusion`, and `useStoryConclusion` so `"hates"` / `"loves"` can only come from `positionTemplate` via `isStrongLean`): counted speakers against at least twice for, at least 10 speakers, used for the basis sentence and overview speaker floor. |
 | `DISAGREEMENT_MIN_MEETINGS` | 10 | Ten separate meetings where officials sided against the public. Nationally 23 data-center meetings pass (10 states), but (a) leads there. |

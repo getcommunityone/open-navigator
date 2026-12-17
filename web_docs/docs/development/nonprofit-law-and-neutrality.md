@@ -127,7 +127,8 @@ we choose: show both sides where both spoke.
 > religion.
 
 New and changed pages about legislation, ballot measures, candidates, places of worship or giving to others show it where a
-reader will see it. The line doesn't excuse slanted words on the same page.
+reader will see it. The line doesn't excuse slanted words on the same page. The Flock groups screen says its list covers
+groups against the cameras only, that we have no list of groups in favor on record, and shows this line (#4313).
 
 ## To confirm with a lawyer
 

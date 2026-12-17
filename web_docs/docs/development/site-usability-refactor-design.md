@@ -167,7 +167,7 @@ quotes have a start time. The served site shows them after the warehouse is next
 
 - **"hates" and "loves" only for a strong lean** ([#1711](https://github.com/getcommunityone/open-navigator/issues/1711)). The owner's decision after the fifth review: keep the
   strong verb, but only where the public spoke in at least 20 meetings at that scope and at least 70% of them leaned
-  one way; a smaller majority reads "mostly opposes" or "mostly supports". The country still reads "America hates data
+  one way (75% since December 17, 2026, [#4364](https://github.com/getcommunityone/open-navigator/issues/4364)); a smaller majority reads "mostly opposes" or "mostly supports". The country still reads "America hates data
   centers" (283 of 341 meetings); Texas reads "Texas mostly opposes data centers" (17 of 18). The numbers and the
   reason are in [Story captions](./story-captions.md).
 - **One number per count** ([#1705](https://github.com/getcommunityone/open-navigator/issues/1705)). The map's meeting total, "meetings read", the passage list's cap, ballots
