@@ -228,13 +228,15 @@ crawl of ~36,000 sites. No extra page is read, and no model is called: the kind 
 | `legislation` | ordinances, resolutions, legislation search | "Ordinances", Legistar `Legislation.aspx` |
 | `code` | municipal or county code | Municode, American Legal, eCode360, Code Publishing, `*.elaws.us`, "Code of Ordinances" |
 | `public_comment` | how a resident takes part in a meeting (#2278): the public-comment page, a request-to-speak or speaker-card form, an eComment portal | "Public Comment", "Request to Speak", "eComment", `/public-comment` |
+| `meeting_documents` | agendas, minutes or packets on an outside site we have no reader for (#4371) | PowerDMS, Google Drive, GMD Solutions |
 
-- **Not saved:** news, jobs, "contact us" forms, paying a bill, applications, calendars, agendas and minutes (already
-  meeting sources), meeting videos, social media, and PDF or image files.
+- **Not saved:** news, jobs, "contact us" forms, paying a bill, applications, calendars, agendas and minutes on the government's own site or
+  a known meeting platform (already meeting sources), meeting videos, social media, and PDF or image files (an agenda PDF on an
+  outside site is kept, as `meeting_documents`).
 - **At most 10 links per kind per government**, the government's own site first and shorter paths first. `code`
   links are usually off-site (Municode, American Legal), so they are not pushed behind same-site links.
 - **Table `bronze.bronze_jurisdiction_page_link`**, one row per government x kind x url: `jurisdiction_id`,
-  `jurisdiction_type`, `state_code`, `kind` (check: `officials`, `directory`, `bodies`, `legislation`, `code`, `public_comment`), `url`,
+  `jurisdiction_type`, `state_code`, `kind` (check: `officials`, `directory`, `bodies`, `legislation`, `code`, `public_comment`, `meeting_documents`), `url`,
   `link_text`, `found_on`, `surveyed_at`. Primary key `(jurisdiction_id, kind, url)`.
 - `--apply` writes the links in the same transaction as the meeting-source rows, and a government's earlier links are
   replaced when it is surveyed again (also when the new survey finds none).
@@ -249,3 +251,28 @@ crawl of ~36,000 sites. No extra page is read, and no model is called: the kind 
 - The summary, the printed report, each batch's progress line and `survey_<stamp>_links.csv` in the report directory
   give link counts by kind. The rules are rules, not a judgement: a few links will be misfiled (for example a
   "Council" link that is a youth council), so treat the table as a list of candidate pages to read next.
+
+## Outside document sites we don't know yet (#4371)
+
+Some governments keep their agendas on a site that is neither their own nor a meeting platform we know. Tuscaloosa
+County, Alabama keeps them on PowerDMS. Until #4371 the survey dropped such a link and recorded the government as `none`,
+so nobody could say which sites these are or how many governments use each.
+
+The survey now saves the link as kind `meeting_documents`. It counts when the link's words or address say agenda, minutes
+or packet, or when it leads to a document store (PowerDMS, Laserfiche, Google Drive, Dropbox, SharePoint and similar) from
+the government's own agendas page. Policies and other papers on the same store are left out, and so are share buttons,
+website-editor logins, social media and other government sites. The outside site itself is never fetched.
+
+```bash
+# read again the governments whose site answered but gave no source, saved every 200
+python -m scrapers.discovery.survey_meeting_sources --types county --reread-none-before 2026-12-18 --batch 200 --apply
+# which outside sites, and how many governments use each (reads the warehouse only)
+python -m scrapers.discovery.document_hosts --types county --csv data/cache/data_center_survey/document_hosts.csv
+```
+
+With `--reread-none-before`, a site that fails this time keeps its earlier rows, and a run that stops can be started again
+with the same date. Use `--batch` to run it in parts, not `--limit`: a site that keeps failing would stay at the front.
+
+**A site on this list isn't cleared to read.** Check its robots.txt and terms first (`AGENTS.md`, Scraping). PowerDMS is the
+first example: its robots.txt allows the public pages, but its API terms forbid undocumented APIs and permanent copies, so
+its reader waits for the owner (#538).
