@@ -33,6 +33,17 @@ _CLERGY = re.compile(  # a faith is never tied to a person (AGENTS.md)
     r"(?i)\b(?:pastor|reverend|rev|rabbi|imam|priest|bishop|deacon|chaplain|minister|monk|nun|father|sister|elder|cantor|clergy)\b"
 )
 
+_FAITH = re.compile(  # leading one of these says what a person believes, whatever the title
+    r"(?i)\b(?:church|chapel|cathedral|basilica|temple|mosque|masjid|synagogue|shul|gurdwara|parish|diocese|archdiocese|congregation|ministr\w+|"
+    r"monastery|convent|seminary|tabernacle|islamic|muslim|jewish|hebrew|chabad|catholic|christian|lutheran|methodist|baptist|episcopal|"
+    r"presbyterian|pentecostal|evangelical|orthodox|mormon|latter-day|hindu|sikh|buddhist|quaker|unitarian|interfaith|faith|gospel|bible)\b"
+)
+_JOINT = re.compile(r"(?i)\w\s+(?:and|&)\s+\w")  # "Joseph and Elizabeth Chen" is two people
+_PUBLIC_BODY = re.compile(
+    r"(?i)\bcommission on\b|\bauthority\b|\b(?:health|public works|library|parks|transit|utilities|housing|human services) (?:department|agency|division)\b"
+)
+_DEPARTMENT = r"(?i:health|public works|library|police|fire|housing|utilities|parks|transit|water|animal services|social services)"
+
 
 _ORG_WORD = re.compile(
     rf"\b(?:{ORG_SUFFIX}|Association|Society|Alliance|Coalition|Council|Club|League|Union|Center|Centre|Institute|School|Academy|"
@@ -144,6 +155,10 @@ def check(
     by_number = {line.number: line for line in lines}
     own_last = {w[-1] for w in map(_words, own_people) if w}
     place = key(own_place)
+    answer = list(answer)
+    worship = {key(str(row.get("name") or "")) for row in answer if row.get("type") == "worship"}
+    own_department = re.compile(rf"(?i)^{re.escape(re.sub(r'(?i) (?:county|city|town|village)$', '', own_place.strip()))}"
+                                rf"(?: county)? {_DEPARTMENT}\b")  # fmt: skip
     refused: Counter = Counter()
     out: dict[tuple[str, str], Reference] = {}
     for row in answer:
@@ -175,6 +190,10 @@ def check(
             name = officials.bare(name)
         if not kind or not name or not line:
             reason = "not readable"
+        elif kind != "organization" and (
+            _FAITH.search(f"{org} {title}") or key(org or "") in worship or _CLERGY.search(f"{title} {heard}")
+        ):
+            reason = "leads a place of worship"
         elif sure not in TRUSTED and not (
             kind == "organization" and len(_words(heard)) > 1 and _words(heard) == _words(name) and _ORG_WORD.search(heard)
         ):
@@ -219,11 +238,16 @@ def check(
         elif kind != "organization" and is_own(org, place):
             reason = "this place's own official"
         elif (kind != "organization" and _DEPUTY.search(title or "")) or (
-            kind == "business_leader" and (_GOVERNMENT.search(org or "") or _STAFF.search(title or ""))
+            kind == "business_leader" and (
+                _GOVERNMENT.search(org or "")
+                or _PUBLIC_BODY.search(org or "")
+                or own_department.search(org or "")
+                or _STAFF.search(title or "")
+            )
         ):
             reason = "government staff"
-        elif kind != "organization" and _CLERGY.search(f"{title} {heard}"):
-            reason = "clergy"
+        elif kind != "organization" and _JOINT.search(name):
+            reason = "two people"
         elif kind != "organization" and _JOB.search(name):
             reason = "not a person"
         elif kind == "business_leader" and re.search(r"(?i)chief operating|\bcoo\b", title or "") and _SPELLED.search(line.text):

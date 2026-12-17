@@ -49,7 +49,7 @@ def test_keeps_an_organization_the_line_names():
         ("Senator Brandt is here.", {"k": "pol", "heard": "Senator Brandt", "name": "Lee Quixote", "title": "senator"},
          "name does not follow from the words"),
         ("Pastor Mark Adler will open.", {"k": "biz", "heard": "Mark Adler", "name": "Mark Adler", "title": "pastor and director",
-         "org": "Elm Chapel"}, "clergy"),
+         "org": "Elm Chapel"}, "leads a place of worship"),
         ("I, Mark Adler, as mayor of the city of Testville, declare it.",
          {"k": "pol", "heard": "Mark Adler", "name": "Mark Adler", "title": "mayor", "org": "Testville"}, "this place's own official"),
         ("Testville Police Department will help.",
@@ -208,3 +208,29 @@ def test_a_spelled_name_is_not_a_job():
     row = {"k": "biz", "name": "Ola Cookberg", "title": "chief operating officer", "org": "Elm Services"}
     assert one("Ola Cookberg, C O O K B E R G with Elm Services.", **row)[0] == []
     assert one("Ola Cookberg, COO of Elm Services.", **row)[0]
+
+
+@pytest.mark.parametrize(
+    ("name", "title", "org", "why"),
+    [
+        ("Ola Berg", "chairman", "Islamic Center of Elm", "leads a place of worship"),
+        ("Ola Berg", "treasurer", "First Elm Church", "leads a place of worship"),
+        ("Ola Berg", "senior pastor", "Elm House", "leads a place of worship"),
+        ("Ola and Nils Berg", "owner", "Elm Care", "two people"),
+        ("Ola Berg", "director", "Testville Health", "government staff"),
+        ("Ola Berg", "co-chair", "Commission on Elm Trees", "government staff"),
+        ("Ola Berg", "executive director", "Elm Housing Authority", "government staff"),
+    ],
+)
+def test_faith_is_never_tied_to_a_person_and_public_staff_are_not_business(name, title, org, why):
+    assert one(f"{name}, {title} of {org}.", k="biz", name=name, title=title, org=org)[1] == {why: 1}
+
+
+def test_a_group_the_answer_calls_a_place_of_worship_names_no_leader():
+    line = lines.Line(1, 5, 1, "Ola Berg is the president of Elm Fellowship.")
+    rows = [
+        {"k": "org", "n": 1, "heard": "Elm Fellowship", "name": "Elm Fellowship", "type": "worship"},
+        {"k": "biz", "n": 1, "heard": "Ola Berg", "name": "Ola Berg", "title": "president", "org": "Elm Fellowship"},
+    ]
+    kept, refused = check.check(rows, [line], [], "Testville")
+    assert [x.kind for x in kept] == ["organization"] and refused == {"leads a place of worship": 1}
