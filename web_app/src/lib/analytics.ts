@@ -91,8 +91,9 @@ export function meetingConversion(kind: MeetingKind, isShelter = false): { add: 
 }
 
 /**
- * `donate_start` (#2348): the reader opened an Every.org donate link after an action (engagement). The completed donation is
- * the key event `donation_completed`, reported by the server from Every.org's webhook, never from the page.
+ * `donate_start` (#2348): the reader opened a donate link (Zeffy or PayPal for us, Every.org for another nonprofit;
+ * engagement). A completed Every.org gift is the key event `donation_completed`, reported by the server from Every.org's
+ * webhook, never from the page. Zeffy and PayPal gifts are not reported yet (#4224).
  */
 /**
  * `unsubscribe` (#3576): the reader stopped email from a stop link, after the API confirmed it. `content_type` is

@@ -11,6 +11,7 @@ import { parseTimestamp } from '../lib/timestamp'
 import { MeetingVideoProvider, EvidenceLink } from '../components/MeetingVideoContext'
 import { DocumentViewerProvider, useDocumentViewer } from '../components/DocumentViewerContext'
 import OpenPublicaPanel from '../components/OpenPublicaPanel'
+import RecordActions from '../components/actions/RecordActions'
 import MeetingSummarySection, {
   OpenPublicaSummarySection,
   type MeetingOpenPublicaCopy,
@@ -384,6 +385,9 @@ function MeetingDetailBody() {
             No decisions or financial items were recorded for this meeting.
           </div>
         )}
+
+        {/* #4210: contact an official of the place. The meeting response has no jurisdiction_id, so no follow-place. */}
+        <RecordActions kind="meeting" placeName={data.jurisdiction_name} jurisdictionType={data.jurisdiction_type} stateCode={data.state_code} />
 
         {/* The same "how this summary was made" drill-down as the decision page (#798, #1099). */}
         <AnalysisProvenance provenance={data.provenance} />
