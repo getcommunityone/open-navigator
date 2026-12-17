@@ -262,7 +262,7 @@ export default function FollowTheMoney({
                 type="button"
                 onClick={() => setTab(t.key)}
                 className={`-mb-px border-b-2 px-3 pb-3 pt-2 text-sm font-semibold transition-colors ${
-                  on ? 'text-[#0f2b2b]' : 'border-transparent text-gray-400 hover:text-gray-700'
+                  on ? 'text-[#0f2b2b]' : 'border-transparent text-gray-500 hover:text-gray-700'
                 }`}
                 style={on ? { borderColor: accent } : undefined}
               >
@@ -285,7 +285,7 @@ export default function FollowTheMoney({
                 >
                   <b className="text-[15px] font-bold text-[#0f2b2b] group-hover:underline">{lens.head_amount}</b>
                   <span>{lens.head_label}</span>
-                  <span aria-hidden className="text-gray-400 transition-transform group-hover:translate-x-0.5">
+                  <span aria-hidden className="text-gray-500 transition-transform group-hover:translate-x-0.5">
                     &rarr;
                   </span>
                 </button>
@@ -295,10 +295,10 @@ export default function FollowTheMoney({
                 </>
               )
             ) : (
-              <span className="text-gray-400">—</span>
+              <span className="text-gray-500">—</span>
             )}
           </div>
-          <div className="font-mono text-[11.5px] text-gray-400">{lens?.count_label}</div>
+          <div className="font-mono text-[11.5px] text-gray-500">{lens?.count_label}</div>
         </div>
 
         {/* plain-language explainer for the active lens */}
@@ -311,12 +311,12 @@ export default function FollowTheMoney({
           {isLoading ? (
             <div className="h-[260px] animate-pulse rounded-xl bg-gray-50" />
           ) : isError ? (
-            <div className="flex h-[200px] items-center justify-center rounded-xl border border-dashed border-gray-200 px-6 text-center text-sm text-gray-400">
+            <div className="flex h-[200px] items-center justify-center rounded-xl border border-dashed border-gray-200 px-6 text-center text-sm text-gray-500">
               Couldn&rsquo;t load the money flow right now.{' '}
               <b className="ml-1 text-gray-600">Please try again.</b>
             </div>
           ) : !laid ? (
-            <div className="flex h-[200px] items-center justify-center rounded-xl border border-dashed border-gray-200 px-6 text-center text-sm text-gray-400">
+            <div className="flex h-[200px] items-center justify-center rounded-xl border border-dashed border-gray-200 px-6 text-center text-sm text-gray-500">
               No {TABS.find((t) => t.key === tab)?.label.toLowerCase()} flows available for this area yet.
             </div>
           ) : (

@@ -81,7 +81,7 @@ function MeetingRow({ meeting }: { meeting: MeetingCard }) {
           open ? (
             <ChevronDownIcon className="mt-0.5 h-5 w-5 flex-shrink-0 text-indigo-500" />
           ) : (
-            <ChevronRightIcon className="mt-0.5 h-5 w-5 flex-shrink-0 text-gray-400" />
+            <ChevronRightIcon className="mt-0.5 h-5 w-5 flex-shrink-0 text-gray-500" />
           )
         ) : (
           <span className="mt-0.5 h-5 w-5 flex-shrink-0" aria-hidden />
@@ -127,7 +127,7 @@ function MeetingRow({ meeting }: { meeting: MeetingCard }) {
               className={`rounded-full px-2.5 py-1 text-xs font-medium ${
                 meeting.decision_count > 0
                   ? 'bg-indigo-50 text-indigo-700'
-                  : 'bg-gray-100 text-gray-500'
+                  : 'bg-gray-100 text-gray-600'
               }`}
             >
               {meeting.decision_count} {meeting.decision_count === 1 ? 'decision' : 'decisions'}
@@ -229,7 +229,7 @@ export default function MeetingCardList({
       {/* Search bar + sort filters */}
       <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="relative flex-1">
-          <MagnifyingGlassIcon className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
+          <MagnifyingGlassIcon className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-500" />
           <input
             type="text"
             value={rawQuery}
@@ -242,7 +242,7 @@ export default function MeetingCardList({
               type="button"
               onClick={() => setRawQuery('')}
               aria-label="Clear search"
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-600"
             >
               <XMarkIcon className="h-5 w-5" />
             </button>

@@ -162,7 +162,7 @@ export default function DocumentViewer({
         <h2 className="flex items-center gap-2 text-lg font-bold text-gray-900">
           <DocumentTextIcon className="h-5 w-5 text-[#1d6b5f]" />
           {label}
-          {caption && <span className="text-sm font-normal text-gray-400">{caption}</span>}
+          {caption && <span className="text-sm font-normal text-gray-500">{caption}</span>}
         </h2>
         <a
           href={url}

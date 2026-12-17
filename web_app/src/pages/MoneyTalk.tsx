@@ -94,7 +94,7 @@ function OverviewView({
           >
             <div className="mb-2 flex items-baseline justify-between gap-3">
               <h3 className="font-semibold text-gray-900">{t.theme}</h3>
-              <span className="shrink-0 text-xs text-gray-400">
+              <span className="shrink-0 text-xs text-gray-500">
                 {formatCurrency(t.spend_amount)} · {formatNumber(t.decision_count)} decisions
               </span>
             </div>
@@ -160,7 +160,7 @@ function OverviewView({
                   </div>
                 </div>
                 <div className="flex items-center justify-between text-xs">
-                  <span className="text-gray-400">
+                  <span className="text-gray-500">
                     talk {pct(t.talk_share)} vs spend {pct(t.spend_share)}
                   </span>
                   {gap >= 3 && (
@@ -468,7 +468,7 @@ export default function MoneyTalk() {
           </p>
         )}
         {data?.as_of && (
-          <p className="mb-6 text-xs text-gray-400">As of {data.as_of}</p>
+          <p className="mb-6 text-xs text-gray-500">As of {data.as_of}</p>
         )}
 
         {/* Controls */}

@@ -368,7 +368,7 @@ function WhoCollectsBar({
 
   return (
     <div className="mt-5 rounded-2xl border border-[#d4e8e8] bg-white p-4 md:p-5">
-      <p className="text-[11px] font-semibold text-[#5d7d7d]" style={MONO}>
+      <p className="text-[11px] font-semibold text-[#4f6f6f]" style={MONO}>
         Who collects it
       </p>
       <div className="mt-2.5 flex h-3.5 w-full overflow-hidden rounded-full bg-[#eef4f4]">
@@ -388,7 +388,7 @@ function WhoCollectsBar({
           </span>
         ))}
       </div>
-      <p className="mt-2 text-[10.5px] leading-relaxed text-[#5d7d7d]" style={FONT}>
+      <p className="mt-2 text-[10.5px] leading-relaxed text-[#4f6f6f]" style={FONT}>
         Taxes collected per resident, by level of government — Census Annual Survey of State &amp; Local
         Government Finances. This is each government&apos;s collections per head, not your personal bill.
       </p>
@@ -518,7 +518,7 @@ function YourBill({
           {own ? (
             <EstRow label="Home value" value={hv} min={50_000} max={homeMax} step={5_000} onChange={setHomeValue} display={fmtDollars(hv)} log sweepDelayMs={0} />
           ) : (
-            <p className="mb-3 rounded-lg bg-[#f7fafb] px-3 py-2 text-[12px] leading-relaxed text-[#6b8a8a]" style={FONT}>
+            <p className="mb-3 rounded-lg bg-[#f7fafb] px-3 py-2 text-[12px] leading-relaxed text-[#4f6f6f]" style={FONT}>
               Renters pay property tax through rent — your landlord remits it. We don&apos;t fabricate
               that split, so your visible bill below is local sales tax + fees.
             </p>
@@ -545,7 +545,7 @@ function YourBill({
         <div className="flex-1 rounded-2xl border border-[#d4e8e8] bg-[#fafaf9] p-3 sm:p-5">
           <div className="flex items-center gap-4">
             <div className="flex-1">
-              <p className="text-[11px] font-semibold text-[#5d7d7d]" style={MONO}>
+              <p className="text-[11px] font-semibold text-[#4f6f6f]" style={MONO}>
                 You pay approximately · {billYear}
               </p>
               <p className="text-[36px] font-semibold leading-none text-[#0f2b2b]" style={SERIF}>
@@ -566,7 +566,7 @@ function YourBill({
                 </p>
               )}
               {(acsYear || salesYear) && (
-                <p className="mt-1 text-[10.5px] text-[#5d7d7d]" style={MONO}>
+                <p className="mt-1 text-[10.5px] text-[#4f6f6f]" style={MONO}>
                   {acsYear ? `Property ${acsYear} ACS` : ''}
                   {acsYear && salesYear ? ' · ' : ''}
                   {salesYear ? `Sales ${salesYear}` : ''}
@@ -607,7 +607,7 @@ function YourBill({
                 : ' Add your spending, fees, and income above to build your full bill — we don\u2019t fill those in for you.'}
             </p>
           )}
-          <p className="mt-3 text-[11px] leading-relaxed text-[#5d7d7d]" style={FONT}>
+          <p className="mt-3 text-[11px] leading-relaxed text-[#4f6f6f]" style={FONT}>
             {propRate != null && (
               <>Property: {jurisdictionName}&apos;s {(propRate * 100).toFixed(2)}% effective ACS rate
                 {acsYear ? ` (${acsYear} Census ACS)` : ' (Census)'}. </>
@@ -662,7 +662,7 @@ function GuessDonut({
         className="mgm-ring flex h-24 w-24 shrink-0 items-center justify-center rounded-full border-[3px] border-dashed border-[#cfe0e0]"
         aria-hidden
       >
-        <span className="text-[30px] font-semibold text-[#cfe0e0]" style={SERIF}>
+        <span className="text-[30px] font-semibold text-[#5f7a7a]" style={SERIF}>
           ?
         </span>
       </div>
@@ -702,7 +702,7 @@ function GuessDonut({
     >
       <div className="absolute inset-[30%] flex items-center justify-center rounded-full bg-white text-center">
         <span
-          className="text-[9px] font-semibold leading-tight text-[#5d7d7d]"
+          className="text-[9px] font-semibold leading-tight text-[#4f6f6f]"
           style={MONO}
         >
           Your
@@ -741,7 +741,7 @@ function RevealDonut({
     >
       <div className="absolute inset-[28%] flex items-center justify-center rounded-full bg-white text-center">
         <span
-          className={`text-[8.5px] font-semibold leading-tight ${accent ? 'text-[#1a6b6b]' : 'text-[#5d7d7d]'}`}
+          className={`text-[8.5px] font-semibold leading-tight ${accent ? 'text-[#1a6b6b]' : 'text-[#4f6f6f]'}`}
           style={MONO}
         >
           {label}
@@ -813,7 +813,7 @@ function LevelSelector({
               active
                 ? 'bg-[#1a6b6b] text-white'
                 : disabled
-                  ? 'cursor-not-allowed text-[#cfe0e0]'
+                  ? 'cursor-not-allowed text-[#5f7a7a]'
                   : 'text-[#56635e] hover:text-[#0f2b2b]'
             }`}
             style={FONT}
@@ -905,7 +905,7 @@ function LevelBreakdown({
   const noData = is404 || !data || data.categories.filter((c) => c.amount > 0).length === 0
   if (isError && !is404) {
     return (
-      <div className="rounded-2xl border border-dashed border-[#d4e8e8] bg-white p-8 text-center text-sm text-[#6b8a8a]" style={FONT}>
+      <div className="rounded-2xl border border-dashed border-[#d4e8e8] bg-white p-8 text-center text-sm text-[#4f6f6f]" style={FONT}>
         We couldn&apos;t load {levelNoun(level)} spending right now. Please try again in a moment.
       </div>
     )
@@ -916,7 +916,7 @@ function LevelBreakdown({
         <p className="text-sm font-semibold text-[#0f2b2b]">
           No {levelNoun(level)} spending data for this location.
         </p>
-        <p className="mt-1.5 text-[12.5px] leading-relaxed text-[#5d7d7d]">
+        <p className="mt-1.5 text-[12.5px] leading-relaxed text-[#4f6f6f]">
           We only show figures that trace to a real government-finance record — so there&apos;s nothing to
           display for this level here. Try another level above.
         </p>
@@ -933,14 +933,14 @@ function LevelBreakdown({
         <h3 className="text-[15px] font-semibold text-[#0f2b2b]" style={SERIF}>
           {data.jurisdiction_name} — where it goes
         </h3>
-        <span className="text-[11px] text-[#5d7d7d]" style={MONO}>
+        <span className="text-[11px] text-[#4f6f6f]" style={MONO}>
           FY {data.fiscal_year}
         </span>
       </div>
 
       {/* Statewide-fallback honesty note (matched===false). */}
       {!data.matched && (
-        <p className="mt-2 rounded-lg bg-[#f7fafb] px-3 py-2 text-[12px] leading-relaxed text-[#6b8a8a]" style={FONT}>
+        <p className="mt-2 rounded-lg bg-[#f7fafb] px-3 py-2 text-[12px] leading-relaxed text-[#4f6f6f]" style={FONT}>
           No exact {levelNoun(level)} match for this location — showing the statewide {levelNoun(level)} figures.
         </p>
       )}
@@ -950,7 +950,7 @@ function LevelBreakdown({
         <div className="min-w-[220px] flex-1 space-y-2">
           {data.direct_expenditure != null && data.direct_expenditure > 0 && (
             <div className="mb-1 flex items-baseline justify-between border-b border-[#eef4f4] pb-2">
-              <span className="text-[12px] font-semibold text-[#5d7d7d]" style={MONO}>
+              <span className="text-[12px] font-semibold text-[#4f6f6f]" style={MONO}>
                 Total direct expenditure
               </span>
               <span className="text-[15px] font-semibold tabular-nums text-[#0f2b2b]" style={FONT}>
@@ -978,7 +978,7 @@ function LevelBreakdown({
         </div>
       </div>
 
-      <p className="mt-4 border-t border-[#eef4f4] pt-2 text-[11px] leading-relaxed text-[#5d7d7d]" style={FONT}>
+      <p className="mt-4 border-t border-[#eef4f4] pt-2 text-[11px] leading-relaxed text-[#4f6f6f]" style={FONT}>
         {data.source}
         {data.note ? ` · ${data.note}` : ''}
       </p>
@@ -1052,7 +1052,7 @@ function GuessingGame({
           The guessing game
         </h3>
         {hintDismissed && (
-          <span className="text-[11px] text-[#5d7d7d]" style={FONT}>
+          <span className="text-[11px] text-[#4f6f6f]" style={FONT}>
             Slide your gut feeling, then reveal.
           </span>
         )}
@@ -1102,7 +1102,7 @@ function GuessingGame({
                         {touched[i] ? (
                           <span className="font-semibold text-[#1a6b6b]">{pct(normGuess(i))}</span>
                         ) : (
-                          <span className="font-semibold text-[#cfe0e0]">?</span>
+                          <span className="font-semibold text-[#5f7a7a]">?</span>
                         )}
                       </span>
                     </div>
@@ -1145,7 +1145,7 @@ function GuessingGame({
                             {c.breakdown.map((part) => (
                               <li key={part.label} className="flex items-center justify-between text-[11px]" style={FONT}>
                                 <span className="text-[#56635e]">{part.label}</span>
-                                <span className="text-[#5d7d7d]">included</span>
+                                <span className="text-[#4f6f6f]">included</span>
                               </li>
                             ))}
                           </ul>
@@ -1166,7 +1166,7 @@ function GuessingGame({
             }}
             aria-disabled={!allGuessed}
             className={`mgm-pulse mt-4 w-full rounded-xl px-5 py-3 text-[15px] font-semibold transition-colors ${
-              allGuessed ? 'bg-[#1a6b6b] text-white hover:bg-[#155757]' : 'cursor-default bg-[#eef4f4] text-[#5d7d7d]'
+              allGuessed ? 'bg-[#1a6b6b] text-white hover:bg-[#155757]' : 'cursor-default bg-[#eef4f4] text-[#4f6f6f]'
             }`}
             style={FONT}
           >
@@ -1210,7 +1210,7 @@ function GuessingGame({
                             {fmtDollarsCompact(c.amount)}/yr
                           </span>
                         )}
-                        <span className="ml-1.5 text-[11px]" style={{ color: Math.abs(d) >= 8 ? '#9a6b12' : '#5d7d7d' }}>
+                        <span className="ml-1.5 text-[11px]" style={{ color: Math.abs(d) >= 8 ? '#9a6b12' : '#4f6f6f' }}>
                           {Math.abs(d) <= 3 ? '✓ close' : d > 0 ? `${Math.abs(d)} high` : `${Math.abs(d)} low`}
                         </span>
                       </span>
@@ -1226,14 +1226,14 @@ function GuessingGame({
                   </div>
                 )
               })}
-              <p className="text-[9.5px] text-[#5d7d7d]" style={MONO}>
+              <p className="text-[9.5px] text-[#4f6f6f]" style={MONO}>
                 Bar = real budget · | = your guess
               </p>
             </div>
           </div>
 
           {top && (
-            <p className="mt-3.5 text-center text-[13px] leading-relaxed text-[#6b8a8a]" style={FONT}>
+            <p className="mt-3.5 text-center text-[13px] leading-relaxed text-[#4f6f6f]" style={FONT}>
               <span className="font-semibold text-[#1a6b6b]">{pct(top.actual)}</span> of every local dollar
               goes to {top.category} alone — every year.
             </p>
@@ -1241,7 +1241,7 @@ function GuessingGame({
 
           {/* These are REAL combined Census figures — city + county + school
               district stacked. That's why Education is a big slice now. */}
-          <p className="mt-2 rounded-lg bg-[#f7fafb] px-3 py-2 text-center text-[11.5px] leading-relaxed text-[#6b8a8a]" style={FONT}>
+          <p className="mt-2 rounded-lg bg-[#f7fafb] px-3 py-2 text-center text-[11.5px] leading-relaxed text-[#4f6f6f]" style={FONT}>
             This stacks {placeName}&apos;s city, county
             {schoolGov ? <> and school district ({schoolGov.jurisdiction_name} Schools)</> : null} budgets —
             the full local government you fund (U.S. Census). &ldquo;Administration&rdquo; also folds in
@@ -1309,7 +1309,7 @@ function DotColumn({
   return (
     <div>
       <div
-        className="mb-2 whitespace-pre-line text-[10px] font-semibold leading-tight text-[#5d7d7d]"
+        className="mb-2 whitespace-pre-line text-[10px] font-semibold leading-tight text-[#4f6f6f]"
         style={MONO}
       >
         {title}
@@ -1384,29 +1384,29 @@ function SlopeChart({
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Child income rank (percentile, 0–100): your area vs the U.S.">
       {/* Y-axis unit so the bare 25/50/75 ticks read as a rank, not dollars. */}
-      <text x="52" y={topY - 6} fontSize="7" fill="#9bb8b8" textAnchor="end" fontFamily="'IBM Plex Mono', monospace">Pctile</text>
+      <text x="52" y={topY - 6} fontSize="7" fill="#4f6f6f" textAnchor="end" fontFamily="'IBM Plex Mono', monospace">Pctile</text>
       {[25, 50, 75].map((g) => (
         <g key={g}>
           <line x1="58" x2="250" y1={y(g)} y2={y(g)} stroke="#f1f5f5" strokeWidth="1" />
-          <text x="52" y={y(g) + 3} fontSize="8.5" fill="#9bb8b8" textAnchor="end" fontFamily="'IBM Plex Mono', monospace">{g}</text>
+          <text x="52" y={y(g) + 3} fontSize="8.5" fill="#4f6f6f" textAnchor="end" fontFamily="'IBM Plex Mono', monospace">{g}</text>
         </g>
       ))}
       {localPct != null ? (
         <>
           <line x1={xUS} y1={y(natPct)} x2={xLoc} y2={y(localPct)} stroke="#1a6b6b" strokeWidth="2.5" strokeLinecap="round" />
-          <circle cx={xUS} cy={y(natPct)} r="4.5" fill="#9bb8b8" />
+          <circle cx={xUS} cy={y(natPct)} r="4.5" fill="#4f6f6f" />
           <circle cx={xLoc} cy={y(localPct)} r="5" fill="#1a6b6b" />
           <text x={xLoc + 9} y={y(localPct) + 1} fontSize="11" fontWeight="800" fill="#1a6b6b" fontFamily="'Source Sans 3', sans-serif">
             {ordinal(localPct)} · {short}
           </text>
-          <text x={xUS - 9} y={y(natPct) - 6} fontSize="10" fontWeight="700" fill="#9bb8b8" textAnchor="end" fontFamily="'Source Sans 3', sans-serif">
+          <text x={xUS - 9} y={y(natPct) - 6} fontSize="10" fontWeight="700" fill="#4f6f6f" textAnchor="end" fontFamily="'Source Sans 3', sans-serif">
             {ordinal(natPct)} · U.S.
           </text>
         </>
       ) : (
         <>
-          <line x1="58" x2="250" y1={y(natPct)} y2={y(natPct)} stroke="#9bb8b8" strokeWidth="2.5" strokeDasharray="4 3" />
-          <text x="250" y={y(natPct) - 6} fontSize="10.5" fontWeight="700" fill="#9bb8b8" textAnchor="end" fontFamily="'Source Sans 3', sans-serif">
+          <line x1="58" x2="250" y1={y(natPct)} y2={y(natPct)} stroke="#4f6f6f" strokeWidth="2.5" strokeDasharray="4 3" />
+          <text x="250" y={y(natPct) - 6} fontSize="10.5" fontWeight="700" fill="#4f6f6f" textAnchor="end" fontFamily="'Source Sans 3', sans-serif">
             U.S. avg {ordinal(natPct)}
           </text>
         </>
@@ -1515,13 +1515,13 @@ function GrandkidsForecast({
           {blank ? (
             <div className="flex h-[134px] items-center justify-center">
               <div className="mgm-ring flex h-24 w-24 items-center justify-center rounded-full border-[3px] border-dashed border-[#cfe0e0]" aria-hidden>
-                <span className="text-[30px] font-semibold text-[#cfe0e0]" style={SERIF}>?</span>
+                <span className="text-[30px] font-semibold text-[#5f7a7a]" style={SERIF}>?</span>
               </div>
             </div>
           ) : (
             <>
               <SlopeChart localPct={hasLocal ? (localPct as number) : null} natPct={natPct as number} localLabel={localLabel} />
-              <p className="mt-1 text-[9.5px] text-[#5d7d7d]" style={MONO}>
+              <p className="mt-1 text-[9.5px] text-[#4f6f6f]" style={MONO}>
                 0 = bottom · 100 = top of the U.S. income ladder
               </p>
             </>
@@ -1532,14 +1532,14 @@ function GrandkidsForecast({
       {/* Notes — honest about missing local cells + provenance. */}
       <div className="px-5 pb-4">
         {isError && (
-          <p className="text-[12px] text-[#5d7d7d]" style={FONT}>
+          <p className="text-[12px] text-[#4f6f6f]" style={FONT}>
             We couldn&apos;t load mobility data right now. Try again, or change a filter.
           </p>
         )}
         {!blank && (data?.note || data?.source) && (
-          <details className="mt-1 text-[11.5px] text-[#5d7d7d]" style={FONT}>
+          <details className="mt-1 text-[11.5px] text-[#4f6f6f]" style={FONT}>
             <summary className="cursor-pointer font-semibold hover:text-[#1a6b6b]">About this data</summary>
-            {data?.note && <p className="mt-1.5 leading-relaxed text-[#6b8a8a]">{data.note}</p>}
+            {data?.note && <p className="mt-1.5 leading-relaxed text-[#4f6f6f]">{data.note}</p>}
             {data?.source && (
               <p className="mt-1.5">
                 Source:{' '}
@@ -1713,7 +1713,7 @@ function WhereIsHome({
       <h3 className="text-[22px] font-semibold text-[#0f2b2b]" style={SERIF}>
         First — where&apos;s home?
       </h3>
-      <p className="mx-auto mt-1.5 max-w-sm text-[13.5px] leading-relaxed text-[#6b8a8a]" style={FONT}>
+      <p className="mx-auto mt-1.5 max-w-sm text-[13.5px] leading-relaxed text-[#4f6f6f]" style={FONT}>
         {mode === 'zip'
           ? 'Local taxes depend on where you live, so all we need is your ZIP: no street address, no apartment number. Nothing stored.'
           : mode === 'place'
@@ -2001,7 +2001,7 @@ export default function MoneyGameModal({
       <button
         type="button"
         onClick={() => setStage('game')}
-        className="mt-3 text-[13px] text-[#6b8a8a] underline transition-colors hover:text-[#0f2b2b]"
+        className="mt-3 text-[13px] text-[#4f6f6f] underline transition-colors hover:text-[#0f2b2b]"
         style={FONT}
       >
         ← Back to the game
@@ -2029,7 +2029,7 @@ export default function MoneyGameModal({
       {heading}
 
       {/* Subtitle — prototype-style, all real data. */}
-      <p className="mt-0.5 text-[12px] leading-snug text-[#6b8a8a] sm:text-[13px]" style={FONT}>
+      <p className="mt-0.5 text-[12px] leading-snug text-[#4f6f6f] sm:text-[13px]" style={FONT}>
         {hasPlace ? (
           <>
             {placeName || data?.jurisdiction_name}
@@ -2078,8 +2078,8 @@ export default function MoneyGameModal({
                   active
                     ? 'border-[#1a6b6b] bg-[#f0faf8] text-[#1a6b6b]'
                     : unlocked
-                      ? 'border-[#e2eaea] bg-white text-[#6b8a8a] hover:text-[#0f2b2b]'
-                      : 'cursor-default border-[#eef4f4] bg-white text-[#cfe0e0]'
+                      ? 'border-[#e2eaea] bg-white text-[#4f6f6f] hover:text-[#0f2b2b]'
+                      : 'cursor-default border-[#eef4f4] bg-white text-[#5f7a7a]'
                 }`}
                 style={MONO}
               >
@@ -2108,7 +2108,7 @@ export default function MoneyGameModal({
              so it loads even when this place has no tax-bill data. */
           <>
             {grandkidsStage}
-            <p className="mt-5 text-center text-[11px] text-[#5d7d7d]" style={MONO}>
+            <p className="mt-5 text-center text-[11px] text-[#4f6f6f]" style={MONO}>
               Sources: U.S. Census · ACS property-tax rate · Tax Foundation sales tax · Opportunity Atlas
             </p>
           </>
@@ -2116,7 +2116,7 @@ export default function MoneyGameModal({
           <ModalSkeleton />
         ) : isError || !data ? (
           <div className="rounded-2xl border border-dashed border-[#d4e8e8] bg-white p-10 text-center">
-            <p className="text-sm text-[#6b8a8a]" style={FONT}>
+            <p className="text-sm text-[#4f6f6f]" style={FONT}>
               {/* A 404 is "none on file", so trying again wouldn't help (#4204). */}
               {(error as { response?: { status?: number } } | null)?.response?.status === 404
                 ? 'We have no tax and budget figures for this place yet.'
@@ -2146,7 +2146,7 @@ export default function MoneyGameModal({
                 {/* Level selector: Combined (the merged donut + game)
                     vs. a single government's REAL breakdown. */}
                 <div className="mb-3">
-                  <div className="mb-1.5 text-[11px] font-semibold text-[#5d7d7d]" style={MONO}>
+                  <div className="mb-1.5 text-[11px] font-semibold text-[#4f6f6f]" style={MONO}>
                     Where your tax money goes
                   </div>
                   <LevelSelector
@@ -2170,7 +2170,7 @@ export default function MoneyGameModal({
                       setTouched={setTouched}
                     />
                   ) : (
-                    <div className="rounded-2xl border border-dashed border-[#d4e8e8] bg-white p-6 text-center text-sm text-[#6b8a8a]" style={FONT}>
+                    <div className="rounded-2xl border border-dashed border-[#d4e8e8] bg-white p-6 text-center text-sm text-[#4f6f6f]" style={FONT}>
                       Spending-category breakdown isn&apos;t available for{' '}
                       {data.jurisdiction_name} yet.
                     </div>
@@ -2197,7 +2197,7 @@ export default function MoneyGameModal({
                       <span className="block text-[14.5px] font-semibold text-[#0f2b2b]" style={FONT}>
                         {gradeFor(scoreInfo.score)}
                       </span>
-                      <span className="text-[9.5px] text-[#5d7d7d]" style={MONO}>
+                      <span className="text-[9.5px] text-[#4f6f6f]" style={MONO}>
                         Off by {Math.round(scoreInfo.totalError)} pts
                       </span>
                     </span>
@@ -2219,7 +2219,7 @@ export default function MoneyGameModal({
                 <button
                   type="button"
                   onClick={() => setStage('estimate')}
-                  className="mt-3 text-[13px] text-[#6b8a8a] underline transition-colors hover:text-[#0f2b2b]"
+                  className="mt-3 text-[13px] text-[#4f6f6f] underline transition-colors hover:text-[#0f2b2b]"
                   style={FONT}
                 >
                   ← Back to your bill
@@ -2228,7 +2228,7 @@ export default function MoneyGameModal({
             )}
 
             {/* Provenance — always shown. */}
-            <p className="mt-5 text-center text-[11px] text-[#5d7d7d]" style={MONO}>
+            <p className="mt-5 text-center text-[11px] text-[#4f6f6f]" style={MONO}>
               Sources: U.S. Census · ACS property-tax rate · Tax Foundation sales tax · Opportunity Atlas
             </p>
           </>

@@ -151,7 +151,7 @@ export default function BillDetail() {
                   <span>{bill.session_name}</span>
                 </div>
                 {bill.classification && bill.classification.length > 0 && (
-                  <span className="text-gray-400">•</span>
+                  <span className="text-gray-500">•</span>
                 )}
                 {bill.classification && bill.classification.length > 0 && (
                   <span>{bill.classification.join(', ')}</span>
