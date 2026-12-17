@@ -57,7 +57,7 @@ The command file is [`.claude/commands/nightly-crawl.md`](https://github.com/get
      ([News and podcast linking](./news-podcast-linking-design.md)). A failure here is reported and the run goes on.
 3. The YouTube crawl and Gemini analysis, with the careful defaults.
    - 3d. Re-apply the reviewed YouTube attribution fixes the catalog overwrites (#2083).
-4. The dbt rebuild.
+4. The dbt rebuild, then `apply_column_comments`, which puts the dbt descriptions back on the rebuilt tables (#4240).
 5. The Neon publish under the budget.
 6. A check of the live data center endpoints.
 
