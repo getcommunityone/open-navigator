@@ -802,7 +802,7 @@ governments. A denominator can be added once a Census of Governments count is lo
   carries `screen=overview` and its navigation state (#1213, #1367). `?screen=<id>` deep links open that screen, and a progress segment pressed while the place's
   data is still arriving re-aims at the screen it names once the page settles (#1208).
 - **"Hates" and "loves" need a strong lean** (#1711, #4364, owner 17 Dec 2026): the public spoke in at least 20 meetings at that
-  scope and at least 90% of them leaned one way. A smaller majority reads "mostly opposes" or "mostly supports" (or the
+  scope and at least 75% of them leaned one way. A smaller majority reads "mostly opposes" or "mostly supports" (or the
   topic's own words). The method note behind "How to read this map" says so. See
   [Story captions](../development/story-captions.md#decision-3-dec-2026-1711-hates-and-loves-only-for-a-strong-lean).
 - **The same rule at every level ([#1781](https://github.com/getcommunityone/open-navigator/issues/1781)).** A strong
@@ -870,9 +870,9 @@ and tries, in order:
 0. **The place's conclusion, in the topic's words** ([#1200](https://github.com/getcommunityone/open-navigator/issues/1200)).
    Once enough meetings where the public spoke have an AI reading (50 nationally, 10 in a state, 3 in one place), the
    title states the majority position with the count: **"In Ohio, most meetings that took up gun control favored gun
-   limits: 41 of 63 where the public spoke (AI reading)."**, **"America mostly opposes data centers: the public was
+   limits: 41 of 63 where the public spoke (AI reading)."**, **"America hates data centers: the public was
    against them in 283 of 341 meetings where it spoke (AI reading)."** ("hates" only for data centers, Flock and license
-   plate readers, and pickleball, and only when the public spoke in at least 20 meetings and at least 90% leaned against;
+   plate readers, and pickleball, and only when the public spoke in at least 20 meetings and at least 75% leaned against;
    "loves" is the same on the for side, and a smaller majority reads "mostly opposes" or "mostly supports", #1711), or **"Ohio is divided on …"** when no side has more than half. A place too thin of its
    own names the broader scope that has a conclusion. With too few readings the rules below apply, and the line under
    the title says how many meetings have a reading so far ("20 of 7,623 meetings have an AI reading so far; …"). The
