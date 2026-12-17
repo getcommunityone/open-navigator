@@ -153,6 +153,19 @@ headline, scope line, numbers card and map all say Alabama. Drilling into a stat
 the page's own state keeps it. "← United States map" and the browser's Back end the drill, and the place the page had before
 (the address's `?state=&city=`, else the saved place, else National) is back, because `map_state` is read as an override and
 `?state=` is never rewritten. `map_state` stays the one place in the address (`homeDrilledPlace` in `utils/headerPlace.ts`).
+
+### The county in the address (#4254)
+
+Opening a county on a state's map, on the home cards or on a topic story, puts its 5-digit census code in the address:
+`?map_state=AL&county=01125`. Loading that address opens the same county: it is outlined, named in the bar above the map
+("Tuscaloosa County · Show all of Alabama") and its figures show. On the home page the link lands on the map, not on the top of
+the page. The first county is a history push, so Back closes it; moving to another county replaces it, so Back never steps through
+each one. Another state, or the country, drops the county. A code that isn't a county of the state shown is dropped from the
+address and the state shows. The rules are in `utils/mapDrill.ts` (`mapCounty`, `withMapCounty`), `useMapCounty` and
+`MapCountyOpen`. The Data Explorer already used the same `county` name.
+
+The home page's Show me my money pop-up links to the town's own page, `/jurisdiction/:id/money`. Only the town is in that
+address, never an address, home value or income the reader entered.
 Story pages keep their own scope: their maps may show another state without changing the story's place.
 
 ## Decision (9 Dec 2026, #2975): the county quote card stays put, steps through quotes and turns the sound on

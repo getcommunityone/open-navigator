@@ -6,6 +6,8 @@ import CameraLayerFrame from './CameraLayerFrame'
 import type { ReactNode } from 'react'
 import { fetchTopicDivergence, fetchTopicPlaces, type TopicCompare, type TopicNeutral, type TopicSide } from '../../api/topics'
 import type { TopicPositions } from '../../utils/topicPositions'
+import MapCountyOpen from './MapCountyOpen'
+import { useMapCounty } from '../../hooks/useMapDrill'
 import StoryCountyMap from './StoryCountyMap'
 import MapSkeleton, { useStateAspect } from './MapSkeleton'
 import { keepSameMap } from '../../utils/keepSameMap'
@@ -119,6 +121,8 @@ export default function TopicCountyMap({
   // is too thin to colour it. The map draws without them while they load or if they fail.
   // #2233: one layer at a time, the reader's choice carried in `?layer=` (replace, so Back leaves the page, not the layer).
   const [params, setParams] = useSearchParams()
+  // #4254: the county the reader opened is in the address too, so the link and Back both keep it.
+  const openCounty = useMapCounty(stateCode)
   const layer = parseLayer(params)
   const onLayer = (l: PickableLayer) =>
     setParams(
@@ -203,6 +207,7 @@ export default function TopicCountyMap({
   const refreshing = places.isPlaceholderData || (compare === 'divergence' && (divergence.isPlaceholderData || divergence.isPending))
   return (
     <div className="transition-opacity duration-200" style={{ opacity: refreshing ? 0.6 : 1 }} aria-busy={refreshing || undefined} data-map-refreshing={refreshing ? '' : undefined}>
+    <MapCountyOpen stateCode={stateCode} />
     <StoryCountyMap
       stateCode={stateCode}
       scopeCity={scopeCity}
@@ -233,6 +238,8 @@ export default function TopicCountyMap({
       onDrill={onDrill}
       onDrillStart={onDrillStart}
       onTown={onTown}
+      county={openCounty.county}
+      onCounty={openCounty.open}
       meetingsTopic={onTown ? topicId : undefined}
       chrome={chrome}
       insightExtras={{ years, ...heatConcern }}

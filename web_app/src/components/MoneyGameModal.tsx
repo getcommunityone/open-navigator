@@ -16,7 +16,10 @@
 //     figures (matched===false); we surface that with an explicit note.
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Dialog, Transition } from '@headlessui/react'
+import { Link } from 'react-router-dom'
 import { useQueries, useQuery } from '@tanstack/react-query'
+import { fetchPlace } from '../api/places'
+import { townPath } from '../utils/townPaths'
 import { stateIncomeTaxLine } from '../lib/stateIncomeTaxLine'
 import { XMarkIcon } from '@heroicons/react/24/outline'
 import {
@@ -96,6 +99,25 @@ function yearOf(v: string | number | null | undefined): string | null {
   if (v == null) return null
   const m = /(\d{4})/.exec(String(v))
   return m ? m[1] : null
+}
+
+/** #4254: the same steps on the town's own page, which has an address to share. Only the town is in it, never what was typed. */
+function TownMoneyLink({ stateCode, city, onOpen }: { stateCode: string; city: string; onOpen: () => void }) {
+  const place = useQuery({
+    queryKey: ['place', 'by-name', stateCode, city],
+    queryFn: () => fetchPlace({ state: stateCode, city }),
+    staleTime: 60 * 60_000,
+    retry: 0,
+  }).data
+  if (!place || !['city', 'town'].includes(place.jurisdiction_type)) return null
+  return (
+    <>
+      {' '}
+      <Link to={townPath(place.jurisdiction_id, 'money')} onClick={onOpen} className="font-semibold text-[#0f766e] underline underline-offset-2" data-town-money-link="">
+        Open {place.name}&apos;s money page to share it
+      </Link>
+    </>
+  )
 }
 
 export interface MoneyGameModalProps {
@@ -2021,6 +2043,7 @@ export default function MoneyGameModal({
               (change)
             </button>{' '}
             · starts at the median household — adjust the sliders to make it yours.
+            {!inline && scopeState && scopeCity && <TownMoneyLink stateCode={scopeState} city={scopeCity} onOpen={onClose} />}
           </>
         ) : (
           <>First, tell us where home is — every town reaches into your pocket a little differently.</>

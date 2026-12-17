@@ -6,6 +6,7 @@ import type { PlaceIdentity } from '../../api/places'
 import LoadError from '../../components/loading/LoadError'
 import PanelSkeleton from '../../components/loading/PanelSkeleton'
 import MeetingThumbnail from '../../components/MeetingThumbnail'
+import CommunityPageLink from '../../components/place/CommunityPageLink'
 import TownFollow from '../../components/place/TownFollow'
 import { WhatsNewSection } from '../../components/place/MeetingHighlights'
 import { useTopicStories } from '../../hooks/useTopicStories'
@@ -131,14 +132,15 @@ function MoneyBanner({ place }: { place: PlaceIdentity }) {
   )
 }
 
-function SectionTeasers({ place }: { place: PlaceIdentity }) {
+export function SectionTeasers({ place }: { place: Pick<PlaceIdentity, 'jurisdiction_id' | 'name'> }) {
   const teasers = [
     { to: townPath(place.jurisdiction_id, 'government'), title: 'Government', line: 'Who governs, who was heard from lately, and the local laws on file.' },
     { to: townPath(place.jurisdiction_id, 'community'), title: 'Community', line: 'Shelter, food, health care and other help nearby.' },
+    { to: '/who-governs', title: 'Who governs my address', line: 'Whether the city or the county makes the decisions where you live.' },
   ]
   return (
     <section className={rule} aria-label="More from this town">
-      <ul className="grid gap-6 sm:grid-cols-2">
+      <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
         {teasers.map((t) => (
           <li key={t.title}>
             <h2 className="text-xl font-bold text-gray-900">
@@ -150,6 +152,7 @@ function SectionTeasers({ place }: { place: PlaceIdentity }) {
           </li>
         ))}
       </ul>
+      <CommunityPageLink jurisdictionId={place.jurisdiction_id} placeName={place.name} />
     </section>
   )
 }

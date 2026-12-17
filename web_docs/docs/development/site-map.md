@@ -181,13 +181,13 @@ Local news, government and community.
   - ✅ Officials heard most recently *(added)*
   - ✅ Decisions and votes *(added)*
   - 🟡 Local laws `/ordinances/…` *(added)*: detail page built; no list in Your town
-  - ✅ Does the city or county govern my address? `/who-governs` *(added)*: nothing links to it
+  - ✅ Does the city or county govern my address? `/who-governs` *(added)*: linked from each town's front page and its Government section (#4255)
 - 🟡 **Schools**: school districts have place pages and weekly editions, but no section
 - ⬜ **Public safety**
 - 🟡 **Community**
   - ✅ Find local help *(added)*: shelter, food, health care, women, pets allowed
-  - 🟡 Obituaries `/obituaries/submit` *(added)*: families can submit one; no page to read them
-  - ✅ Page for a community with no website `/community/…` *(added)*: nothing links to it
+  - ⬜ Obituaries `/obituaries/submit` *(added)*: the form is built but closed, and the page says so, until there is a page to read them (#3244)
+  - ✅ Page for a community with no website `/community/…` *(added)*: linked from the front page and Government section of a place with no website on record (#4255)
 - 🟡 **Events** `/events`: no events calendar yet; links to places and topics with real meetings
 - ⬜ **Public notices**
 - ✅ **Meetings**
@@ -203,7 +203,7 @@ Local news, government and community.
   - ✅ Public spending *(added)*
   - ✅ Grants *(added)*
   - ✅ Nonprofit economy *(added)*
-- ✅ **Where your taxes go**: opens as a pop-up; it has no address to share
+- ✅ **Where your taxes go**: opens as a pop-up, with a link to the town's own money page, which has an address to share (#4254)
   - ✅ Where's home?
   - ✅ Your bill
   - ✅ The guessing game
@@ -642,7 +642,7 @@ Today most paths stop at a record. "Has it today" says whether the action is the
 
 | From | Path | Should end in | Has it today |
 |---|---|---|---|
-| **Topic map** ✅ | U.S. map → State → County → Meeting pop-up → Summary, transcript or video. The state is in the address. The county is not, so a county view can't be shared. | Follow the topic, contact a leader | 🟡 The pop-up opens the meeting, whose page has the action (#4252). The pop-up itself keeps its three buttons |
+| **Topic map** ✅ | U.S. map → State → County → Meeting pop-up → Summary, transcript or video. The state and the county are both in the address, so a county view can be shared (#4254). | Follow the topic, contact a leader | 🟡 The pop-up opens the meeting, whose page has the action (#4252). The pop-up itself keeps its three buttons |
 | **Story** ✅ | National story → State story → City filter → Number on a screen → Records behind it → Meeting. The available screens change with the place. | Contact a leader, add a meeting, donate, follow | ✅ On the "What you can do" screen |
 | **Question** ✅ | All questions → One question → Outcome → Decision → Moment in the meeting | Contact a leader, follow the topic | 🟡 The meeting and decision pages offer "Contact your officials" for a city or town. The question page offers "Follow the topic" when its topic is a curated one; the bill page has no topic to follow |
 | **Topic** ✅ | All topics → One topic → Its meetings → Decision | Follow the topic and get alerts | 🟡 Follow is on the story pages and, for a curated topic, on the topic browse page |
