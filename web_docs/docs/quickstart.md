@@ -105,7 +105,7 @@ services, each in its own window:
 .\install.ps1 # Python backend: creates .venv, installs deps, seeds .env
 cd web_app; npm install; cd ..
 cd web_docs; npm install; cd ..
-.\start-all.ps1 # API (8001) + App (5173) + Docs (3000), one window each
+.\start-all.ps1 # API (8001) + App (5173) + a Start docs page (3000), one window each
 ```
 
 If you see *"running scripts is disabled on this system"*, PowerShell's execution
@@ -222,7 +222,7 @@ After the restore, refresh http://localhost:5173 — search, maps, and the heatm
 
 ** Local development:**
 - ** Main App:** http://localhost:5173
-- ** Documentation:** http://localhost:3000
+- ** Documentation:** http://localhost:3000 (press Start docs there first)
 - ** API Docs:** http://localhost:8001/docs
 
 ** Live application:**

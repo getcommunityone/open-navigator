@@ -135,7 +135,7 @@ cd web_docs && npm install && cd ..
 # Visit:
 # - Main App: http://localhost:5173
 # - API Docs: http://localhost:8001/docs
-# - This Site: http://localhost:3000
+# - This Site: http://localhost:3000 (press Start docs there first)
 ```
 
 **Windows (PowerShell)** — the `.sh` scripts are Unix-only (`start-all.sh` uses
@@ -149,7 +149,7 @@ cd open-navigator
 cd web_app; npm install; cd ..
 cd web_docs; npm install; cd ..
 
-.\start-all.ps1 # API (8001) + App (5173) + Docs (3000)
+.\start-all.ps1 # API (8001) + App (5173) + a Start docs page (3000)
 ```
 
 > **Don't use `uv sync` to install the backend** — the root `pyproject.toml` is a

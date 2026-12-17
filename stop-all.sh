@@ -49,6 +49,9 @@ if [ -d "logs" ]; then
     echo -e "${GREEN}✅ All services stopped${NC}"
 fi
 
+# The docs button page starts the docs again on port 3000, so it goes first (#4382)
+pkill -f "hosting\.docs_launcher" 2>/dev/null || true
+
 # Kill any remaining node/python processes on known ports
 echo -e "${YELLOW}Cleaning up ports...${NC}"
 lsof -ti:8001 | xargs kill -9 2>/dev/null || true

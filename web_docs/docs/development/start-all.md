@@ -1,7 +1,7 @@
 ---
 sidebar_position: 11
 title: Starting and stopping the local app
-description: ./start-all.sh clears its ports, starts the API, web app and docs without asking anything, and checks they answer (#787).
+description: ./start-all.sh clears its ports, starts the API and web app without asking anything, and checks they answer (#787). The docs site stays off until someone presses Start docs (#4382).
 ---
 
 # Starting and stopping the local app
@@ -19,24 +19,38 @@ That is the whole procedure. It does the following, in order, and never asks a q
 
 1. Checks the `.venv` and the `node_modules` folders (installs the Node ones if missing).
 2. Stops this repo's leftover dev processes (`vite`, `npm run dev`, `npm start`, `main.py serve`, `uvicorn api.main`,
-   `docusaurus`) even when they hold no port. A Vite that hung during startup never binds 5173, so freeing ports alone
+   `hosting.docs_launcher`, `docusaurus`) even when they hold no port. A Vite that hung during startup never binds 5173, so freeing ports alone
    would miss it. It only touches processes whose working directory is inside this repository, never other projects.
 3. Frees ports **3000** (docs), **5173** (web app) and **8001** (API). It asks old processes to stop, forces them
    if they ignore that, and waits until each port is really free. If a port stays busy it stops with the PID.
-4. Starts the API, the web app and the docs site, in a `tmux` session named `open-navigator` (or as background
+4. Starts the API, the web app and the docs button page, in a `tmux` session named `open-navigator` (or as background
    processes when `tmux` is missing or `START_ALL_NO_TMUX=1` is set). Before step 2 it ends an old `tmux` session of
    that name, in both modes, because that session's windows would hold the ports.
 5. Waits up to 90 seconds for `http://localhost:8001/docs` and `http://localhost:5173/` to answer, and prints
    `OK` or `FAILED` for each one, with the last lines of its log when it fails.
 
-It exits `0` only when the API and the web app both answer. The docs site is reported but never fails the run.
+It exits `0` only when the API and the web app both answer. The docs page is reported but never fails the run.
+
+## The docs site is off by default
+
+The docs site can take several GB of memory (6.2 GB after a day and a half on 2026-12-17), so `./start-all.sh` doesn't
+start it ([#4382](https://github.com/getcommunityone/open-navigator/issues/4382)). Port 3000 shows a small page instead:
+
+1. Open `http://localhost:3000`, or any docs address on that port.
+2. Press **Start docs**. Nothing answers on the port while the docs start, for a minute or two.
+3. The page opens the docs address you asked for when it is ready.
+
+To turn the docs off again, press Ctrl+C in the `Docs` window of the `tmux` session, or run `./start-all.sh` again. When the
+docs stop for any reason, the button page comes back. The page is `packages/hosting/src/hosting/docs_launcher.py`. It listens
+on this machine only and ignores a press sent by another website.
 
 ## Options
 
 | Option | Effect |
 |---|---|
 | `--attach` | Attach to the `tmux` session at the end (the old behavior). |
-| `--no-docs` | Do not start the documentation site (port 3000). |
+| `--with-docs` | Start the docs site straight away, without the button. |
+| `--no-docs` | Leave port 3000 empty: no docs and no button page. |
 
 `START_ALL_SESSION` sets the session name (default `open-navigator`). It exists for the script's own tests
 (`tests/test_start_all_787.py`), which run a copy of the script in a temporary folder with their own ports, their
