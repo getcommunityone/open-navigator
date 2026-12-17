@@ -1,7 +1,8 @@
 """Organizations and leaders a meeting mentions (#4321). Names here are made up, apart from public figures."""
 
 import pytest
-from llm.mentions.referenced import check, lines, officials, prompt
+
+from llm.mentions.referenced import check, lines, officials, prompt, sweep
 
 
 def seg(text, start=0, speaker=1):
@@ -220,6 +221,8 @@ def test_a_spelled_name_is_not_a_job():
         ("Ola Berg", "director", "Testville Health", "government staff"),
         ("Ola Berg", "co-chair", "Commission on Elm Trees", "government staff"),
         ("Ola Berg", "executive director", "Elm Housing Authority", "government staff"),
+        ("Ola Berg", "director", "Testville Public Library", "government staff"),
+        ("Ola Berg", "president", "Elm Recreation and Park District", "government staff"),
     ],
 )
 def test_faith_is_never_tied_to_a_person_and_public_staff_are_not_business(name, title, org, why):
@@ -234,3 +237,30 @@ def test_a_group_the_answer_calls_a_place_of_worship_names_no_leader():
     ]
     kept, refused = check.check(rows, [line], [], "Testville")
     assert [x.kind for x in kept] == ["organization"] and refused == {"leads a place of worship": 1}
+
+
+def _known():
+    seen = [("Home Depot", "Home Depot", "company", "AL")] * 3 + [("Elm Transit", "Elm Transit", "government", "AL")] * 2
+    seen += [("EVT", "Elm Transit Authority", "government", "AL")] * 3 + [("EVT", "Eastern Tree Alliance", "nonprofit", "OH")] * 3
+    seen += [("Police Department", "Elm Police Department", "government", "AL")] * 3
+    return sweep.Known((heard, name, kind, state, f"m{i}") for i, (heard, name, kind, state) in enumerate(seen))
+
+
+def test_a_name_accepted_elsewhere_is_found_without_a_question():
+    line = lines.Line(4, 60, 1, "They went to the Home Depot, then Elm Transit and the Police Department.")
+    found = sweep.sweep([line], _known(), "AL", "Testville")
+    assert [(x.name, x.type_code, x.start) for x in found] == [("Home Depot", "company", 60)]
+
+
+def test_letters_mean_what_they_mean_in_that_state():
+    line = lines.Line(4, 60, 1, "We met with EVT today.")
+    assert [x.name for x in sweep.sweep([line], _known(), "AL", "Testville")] == ["Elm Transit Authority"]
+    assert [x.name for x in sweep.sweep([line], _known(), "OH", "Testville")] == ["Eastern Tree Alliance"]
+    assert sweep.sweep([line], _known(), "TX", "Testville") == []
+
+
+def test_the_sweep_leaves_out_this_place_and_names_already_found():
+    line = lines.Line(4, 60, 1, "The Home Depot opens. The Home Depot hires.")
+    assert len(sweep.sweep([line], _known(), "AL", "Testville")) == 1
+    assert sweep.sweep([line], _known(), "AL", "Testville", {"home depot"}) == []
+    assert sweep.sweep([line], _known(), "AL", "Home Depot") == []

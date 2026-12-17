@@ -40,9 +40,9 @@ _FAITH = re.compile(  # leading one of these says what a person believes, whatev
 )
 _JOINT = re.compile(r"(?i)\w\s+(?:and|&)\s+\w")  # "Joseph and Elizabeth Chen" is two people
 _PUBLIC_BODY = re.compile(
-    r"(?i)\bcommission on\b|\bauthority\b|\b(?:health|public works|library|parks|transit|utilities|housing|human services) (?:department|agency|division)\b"
+    r"(?i)\bcommission on\b|\bauthority\b|\b(?:school|park|recreation|water|fire|library) district\b|\bwastewater\b|\b(?:health|public works|library|parks|transit|utilities|housing|human services) (?:department|agency|division)\b"
 )
-_DEPARTMENT = r"(?i:health|public works|library|police|fire|housing|utilities|parks|transit|water|animal services|social services)"
+_DEPARTMENT = r"(?i:health|public works|library|public library|economic development|police|fire|housing|utilities|parks|transit|water|animal services|social services)"
 
 
 _ORG_WORD = re.compile(
