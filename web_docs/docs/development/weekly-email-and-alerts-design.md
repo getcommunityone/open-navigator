@@ -37,10 +37,11 @@ out: the owner steps below come first.
    in Settings → Following, or from any email.
 3. **Follows made before this ships stay off.** Those readers never saw that line, and AGENTS.md says never email a
    person who hasn't asked. Settings → Following shows them the switch.
-4. **Signed-in readers only.** Sign-in addresses come from Google, Facebook, GitHub or Hugging Face, which have already
-   checked them (`user.is_verified`), so no extra confirmation email is needed. An email-only sign-up without an
-   account needs bot protection and double opt-in. It is a later issue, not this design.
-5. **Alerts go in the weekly email by default.** A reader who follows a topic gets "Your topics this week" in the Monday
+4. **Signed-in readers, or an email address confirmed by link (#4251).** Sign-in addresses come from Google, Facebook,
+   GitHub or Hugging Face, which have already checked them (`user.is_verified`), so no extra confirmation email is
+   needed. A reader with no account can type only an email address on a town page, its weekly edition or the edition
+   archive (see "Email-only sign-up" below). Nothing is sent until they press the link in one confirmation email.
+5. 5. **Alerts go in the weekly email by default.** A reader who follows a topic gets "Your topics this week" in the Monday
    email. They may switch alerts to daily: one email on any day with a new match, and none on other days.
 6. **An alert is a confirmed agenda item only.** A row of `public.topic_upcoming` whose `match_basis` is `agenda_text`
    or `official_notice`, in a place the reader follows. `place_discussed_before` and `hosted_by_org` are guesses or
@@ -433,9 +434,55 @@ Not built yet: the Settings → Following switch.
 - No address in logs (`caplog` holds no `@`).
 - Account deletion removes every row above.
 
+## Email-only sign-up (#4251)
+
+How it works, in plain words. A reader who is not signed in types an email address on a town page and taps once. We
+store a pending row in `public.newsletter_signup` (migration 130) and send one email, "Confirm Our Town Weekly ·
+Tuscaloosa", with one link: `<site>/newsletter/confirm?token=...`. The token is random; only its SHA-256 is stored.
+Opening the link shows a page with a button. The page's button sends `POST /api/newsletter/confirm`; a GET (a mail
+scanner following the link) changes nothing. Pressing it finds the account with that address (any letter case) or makes
+one (verified, active, no sign-in provider, so a later Google or other sign-in with the same address joins the same
+account), turns on that one place's weekly email and deletes the pending row. It signs nobody in and shows no account
+data. A deactivated account is never turned back on (the link answers 410).
+
+- `GET /api/newsletter/status` answers `{available}`. True only when the transport is not `console` and
+  `EMAIL_TOKEN_SECRET`, `PUBLIC_SITE_URL`, `EMAIL_FROM` and `EMAIL_POSTAL_ADDRESS` are all set. When false the page keeps
+  the follow button and shows no form.
+- `POST /api/newsletter/subscribe` `{email, jurisdiction_id, consent_version, website}` always answers 202
+  `{"status":"check_email"}`: the same for a new address, one with an account, one already subscribed, one pending, and
+  a filled honeypot (`website`, which sends and stores nothing). 422 means malformed input, 404 a place we don't serve,
+  503 that real email can't be sent, 429 (with `Retry-After`) a limit. The mail goes after the response. An address
+  already subscribed to that place gets no mail; a pending one gets a new link at most 3 times in all, at least 10
+  minutes apart (each new link replaces the old one).
+- Limits, per API process: 10 an hour per IP (burst 5), 6 an hour per address (burst 6), 300 an hour overall (burst 300).
+  Every well-formed request counts, whatever it would have done, so a 429 never tells anyone whether an address has an
+  account.
+- Pending rows are deleted 7 days after their last confirmation email, on each subscribe call, and a link older than that
+  answers 410.
+- If the reader had earlier chosen "stop all email", confirming clears that, but their other places and topics are turned
+  off in the same step (an unsubscribe record is kept for each), so only the confirmed place mails again.
+- The confirmation email is a separate message type, `core_lib.email.ConfirmationEmail`. It has the same sender,
+  Reply-To and postal address checks, no stop links (there is no account yet) and the footer "If you didn't ask for this,
+  ignore this email and nothing more will come." `OutgoingEmail` and its checks are unchanged. Every weekly email after
+  that carries the usual stop links.
+- No address, token, or place with an address is logged or put in a span; spans carry an outcome word only. Account deletion
+  removes the address's pending row. The weekly job needs no change: a confirmed sign-up is an ordinary `social_follows`
+  row with `notify` on, which `READERS_SQL` already reads (test: `tests/test_newsletter_routes_4251.py`).
+
+Roll back. Switch it off without touching data: unset `EMAIL_TOKEN_SECRET` (or set `EMAIL_TRANSPORT=console`); the status
+route answers `available: false`, the pages show the follow button as before, and subscribe answers 503. To remove the
+table, drop `public.newsletter_signup` (pending sign-ups are lost; those readers sign up again). Confirmed
+subscriptions are `social_follows` rows and stay; a reader turns one off from any email or from Settings.
+
+What the owner must set on production. Apply migration 130 (the owner's call, never an agent). Set `EMAIL_TRANSPORT=smtp`
+with its `SMTP_*` values, `EMAIL_TOKEN_SECRET` (32 or more characters), `PUBLIC_SITE_URL`, `EMAIL_FROM` and
+`EMAIL_POSTAL_ADDRESS` (see "Owner steps before the first real email"). Until all are set the form never shows. The limits
+live in memory in each API process, so with several processes each keeps its own count.
+
+
 ## Not in this design
 
-- Email-only sign-up without an account.
+- Email-only sign-up with no confirmation step (it always needs the link, Decision 4).
 - Partner embeds and API keys (project 3).
 - AI-written top stories.
 - Bounce and complaint handling beyond Azure's own suppression list.
