@@ -165,7 +165,7 @@ numbers:** for each ER, urgent care and clinic we list, it shows where to check.
 
 - **Grain:** one row per facility and `link_kind`.
 - **Primary key:** `facility_care_link_id`, a hash of the facility and the kind.
-- **Foreign keys:** `ccn` → `hospital` when present, and `jurisdiction_id` → `jurisdictions`.
+- **Foreign keys:** `jurisdiction_id` → `jurisdictions`; `ccn` → `hospital` once that mart exists (#2623).
 - **Columns:** `facility_name`, `link_kind` (`er_wait`, `urgent_wait`, `online_check_in`, `find_care_schedule`,
   `patient_portal_public` or `phone`), `url_or_phone`, `publisher` (`facility`, `health_system` or `third_party`),
   `checked_on` and `notes`.
@@ -208,9 +208,32 @@ visit", followed by the place name, above the listings (`web_app/src/components/
 - No links, or no table yet, says so in plain words and tells the reader to call. Nothing is made up.
 - Only the place is sent. Nothing about the reader is asked for or kept.
 
+**Model (built, fourth part of #2897, 16 Dec 2026)**
+
+- **Seed:** `dbt_project/seeds/facility_care_link_seed.csv` holds the issue's columns plus
+  `third_party_terms_allow_link`, a boolean that is true only when a person has read a third party's terms and they
+  allow linking. It holds only its header until a person checks the first links. A row is added only after its link was
+  opened on the publisher's own site on `checked_on`.
+- **Model:** `facility_care_link`. One row per facility and kind. A facility is its `ccn`, or else its name in its
+  jurisdiction. It adds `state_code` and `state` from `jurisdictions`. It keeps only:
+  - links checked in the last 180 days;
+  - `https://` pages, or a phone;
+  - third-party links with `third_party_terms_allow_link` true;
+  - rows whose `jurisdiction_id` is in `jurisdictions`, so the foreign key holds.
+- **Published:** to `public` with the launch-scope state filter.
+- **Tests:**
+  - in dbt: the unique primary key, `relationships` to `jurisdictions`, the accepted `link_kind` and `publisher`
+    values, `url_or_phone` not null, `assert_facility_care_link_fresh_and_allowed` and
+    `assert_facility_care_link_one_per_facility_kind`;
+  - on real Postgres: `tests/db/test_facility_care_link_model_2897.py`.
+- **Decision (cloud worker 2, 2026-12-16):** `ccn` has no foreign key yet. There is no `hospital` mart (#2623), so
+  `ccn` will reference it once it exists, as `hospital_ed_time`'s `ccn` does. Third-party permission is its own column,
+  not a word in `notes`, so the rule can be tested.
+
 **Still to come on #2897**
 
-- the hand-checked Tuscaloosa seed and its dbt model with the tests above.
+- A person checks the Tuscaloosa County links (DCH Health System and nearby urgent care) by hand on each facility's
+  own site, and adds them to the seed.
 
 **Phase 2 (a separate issue):** a live wait number, shown only where the facility publishes it publicly and its terms
 allow reuse. It shows "as of" with the time, and is hidden once it is older than 30 minutes.

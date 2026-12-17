@@ -59,6 +59,16 @@ Built in GA4 under **Explore → Funnel exploration**, as an open funnel counted
 Break step 4 down by event name and `content_type` to see which actions people take, and by `method` to see how on-behalf actions
 are sent.
 
+## Where the record pages stand (#4210)
+
+Each of these ends in one "What you can do" block, from the record's own fields, with the main action first:
+
+- **Decision, meeting, governing body:** contact the officials of a city or town (never a county's or a school board's), then, on the board page, follow the place for its weekly email. The decision and meeting responses carry no place id, so they cannot offer the follow yet.
+- **Question and topic browse:** follow the topic for alerts, when it is a curated topic.
+- **Organization:** give to the nonprofit through Every.org, with a valid 9-digit EIN and only while giving is switched on.
+- **State bill:** nothing yet; a bill has no curated topic to follow, and local officials are the wrong contact for it.
+- **Cause pages:** nothing yet.
+
 ## Where we start
 
 On 7 December 2026 only `add_to_home_screen` fires. The other 22 events have names but no buttons yet, so step 4 reads

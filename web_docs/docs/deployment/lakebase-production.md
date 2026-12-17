@@ -114,12 +114,8 @@ dbt run-operation apply_column_comments                            # write them
 - It is a run-operation, not `persist_docs`. Turning on `persist_docs` changes a config in `dbt_project.yml`, and
   the nightly `state:modified+` run would then rebuild every model. No model calls this macro, so adding or
   changing it marks nothing as modified.
-- **Nightly.** The owner can add this one line after the nightly dbt step (the nightly crawl prompt is the
-  owner's file):
-
-  ```bash
-  dbt run-operation apply_column_comments
-  ```
+- **Nightly.** `/nightly-crawl` runs it after the dbt builds (step 4, #4240), because a rebuild replaces the tables and
+  drops their comments. A failure is reported and doesn't block the publish.
 
   The Lakebase and Neon publishes don't need it: they re-apply the comments themselves after each swap (above).
 
