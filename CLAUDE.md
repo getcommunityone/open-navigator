@@ -1,4 +1,4 @@
-# Monorepo Architecture & Rules — Open Navigator
+# Monorepo Architecture & Rules — CommunityOne Navigator
 
 @AGENTS.md
 

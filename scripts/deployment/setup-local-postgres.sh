@@ -4,7 +4,7 @@
 
 set -e
 
-echo "🐘 Setting up local PostgreSQL for Open Navigator..."
+echo "🐘 Setting up local PostgreSQL for CommunityOne Navigator..."
 echo ""
 
 # Check if PostgreSQL is installed

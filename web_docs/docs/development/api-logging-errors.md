@@ -67,7 +67,7 @@ API now validates data availability on startup:
 
 ```
 ================================================================================
- STARTING Open Navigator API
+ STARTING CommunityOne Navigator API
 ================================================================================
 Configuration: oral_health.policy_analysis
 Log Level: INFO

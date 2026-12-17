@@ -1,7 +1,7 @@
 ---
 sidebar_position: 34
 title: Data center sites
-description: Where Open Navigator's data center sites come from (Epoch AI, CC BY 4.0), how status is worked out, and why a dropped site stays visible (DC-4.1).
+description: Where CommunityOne Navigator's data center sites come from (Epoch AI, CC BY 4.0), how status is worked out, and why a dropped site stays visible (DC-4.1).
 ---
 
 # Data center sites

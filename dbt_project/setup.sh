@@ -1,10 +1,10 @@
 #!/bin/bash
-# Setup dbt project for Open Navigator
+# Setup dbt project for CommunityOne Navigator
 # This script initializes the dbt environment and tests connectivity
 
 set -e  # Exit on error
 
-echo "🔧 Setting up dbt for Open Navigator..."
+echo "🔧 Setting up dbt for CommunityOne Navigator..."
 echo ""
 
 # Check if in correct directory

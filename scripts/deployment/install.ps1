@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    CommunityOne Open Navigator - Windows installation script (PowerShell).
+    CommunityOne Navigator - Windows installation script (PowerShell).
 
 .DESCRIPTION
     Windows-native equivalent of scripts/deployment/install.sh. Creates the
@@ -23,7 +23,7 @@
 
 $ErrorActionPreference = 'Stop'
 
-Write-Host "CommunityOne Open Navigator - Installation Script (Windows)"
+Write-Host "CommunityOne Navigator - Installation Script (Windows)"
 Write-Host "=================================================="
 Write-Host ""
 

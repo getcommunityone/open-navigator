@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# Start All Services for Open Navigator (#787)
+# Start All Services for CommunityOne Navigator (#787)
 #
 #   ./start-all.sh            clear ports 3000/5173/8001, start API + web app + docs, check they answer
 #   ./start-all.sh --attach   same, then attach to the tmux session (interactive)
@@ -37,7 +37,7 @@ DOCS_PORT="${START_ALL_DOCS_PORT:-3000}"
 SESSION="${START_ALL_SESSION:-open-navigator}"
 WAIT_SECONDS="${START_ALL_WAIT_SECONDS:-90}"
 
-echo "🚀 Starting Open Navigator"
+echo "🚀 Starting CommunityOne Navigator"
 echo "=========================================="
 echo ""
 
@@ -204,7 +204,7 @@ verify_services() {
         echo -e "${RED}❌ Not everything came up. Fix the log lines above, then run ./start-all.sh again.${NC}"
         return 1
     fi
-    echo -e "${GREEN}🎉 Open Navigator is ready${NC}"
+    echo -e "${GREEN}🎉 CommunityOne Navigator is ready${NC}"
     echo ""
     echo "  • 🚀 MAIN APP:       http://localhost:$WEB_PORT"
     echo "  • 🔥 API Backend:    http://localhost:$API_PORT   (docs: http://localhost:$API_PORT/docs)"

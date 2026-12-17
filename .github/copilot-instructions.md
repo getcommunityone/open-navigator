@@ -1,4 +1,4 @@
-# GitHub Copilot Instructions for Open Navigator
+# GitHub Copilot Instructions for CommunityOne Navigator
 
 > **Read `AGENTS.md` first:** every change starts from a logged GitHub issue (Problem, Done when, Contract,
 > Read first), the branch is `<type>/<issue>-<slug>`, and the PR says `Closes #<issue>`.
@@ -494,7 +494,7 @@ async function fetchJurisdictions(stateCode: string) {
 
 ## Project Context
 
-This is **Open Navigator** - a civic engagement platform that:
+This is **CommunityOne Navigator** - a civic engagement platform that:
 - Tracks cities, counties, townships, school districts and states across the U.S.
 - Monitors 1.8M nonprofit organizations
 - Analyzes meeting minutes and public records

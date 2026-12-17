@@ -1,6 +1,6 @@
 ---
 title: People in meetings, claims and privacy
-description: What Open Navigator stores about people named in public meetings, how they can claim, correct or remove how we show them, and why private residents are never enriched or emailed uninvited.
+description: What CommunityOne Navigator stores about people named in public meetings, how they can claim, correct or remove how we show them, and why private residents are never enriched or emailed uninvited.
 ---
 
 # People in meetings, claims and privacy

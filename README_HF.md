@@ -1,5 +1,5 @@
 ---
-title: CommunityOne - Open Navigator
+title: CommunityOne Navigator
 emoji: 🏛️
 colorFrom: blue
 colorTo: green
@@ -15,7 +15,7 @@ tags:
   - open-data
 ---
 
-# 🏛️ CommunityOne - Open Navigator
+# 🏛️ CommunityOne Navigator
 
 **See what your local government decided, with the record to prove it.**
 

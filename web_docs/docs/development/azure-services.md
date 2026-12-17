@@ -405,7 +405,7 @@ everything = make_token(1, "all", None, secret=secret)
 place = make_token(1, "place", "test_place_al", secret=secret)
 print(send(OutgoingEmail(
     to="you@example.test", subject="Our Town Weekly for Testville", text="Test", html="<p>Test</p>",
-    reason="You follow Testville on Open Navigator",
+    reason="You follow Testville on CommunityOne Navigator",
     stop_links=(StopLink("Our Town Weekly for Testville", unsubscribe_page_url(site, place)),),
     stop_all_url=unsubscribe_page_url(site, everything), one_click_url=one_click_url(site, everything),
 )))
