@@ -37,6 +37,15 @@ The prod API reads ``public`` while this runs, so each object is loaded into a
 (drop the old view/table CASCADE → rename staging into place). The "missing
 table" window is just the rename txn, not the whole COPY.
 
+Comments kept through the swap (#4205)
+--------------------------------------
+The swap drops the old table, and with it its ``COMMENT ON TABLE`` / ``COLUMN``.
+After each swap the table and column descriptions from dbt's
+``dbt_project/target/manifest.json`` are written again, so people, SQL tools and
+models reading the served database can see what a field means. A missing or
+unreadable manifest only warns; it never fails the publish. ``--no-comments``
+skips the step.
+
 Target
 ------
 Defaults to **prod** (``NEON_DATABASE_URL``) because this is the prod-deploy
@@ -48,17 +57,20 @@ Usage::
     python -m hosting.neon.sync_public_to_neon --target dev     # -> dev Neon public
     python -m hosting.neon.sync_public_to_neon --dry-run        # list what would copy
     python -m hosting.neon.sync_public_to_neon --only event jurisdictions  # subset
+    python -m hosting.neon.sync_public_to_neon --target lakebase --no-comments  # skip the comments step
 """
 from __future__ import annotations
 
 import argparse
 import io
+import json
 import os
 import socket
 import sys
 import tempfile
 import time
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
@@ -531,6 +543,117 @@ def dbt_run_models(path: str) -> set:
     return names
 
 
+# --- Table and column comments kept through the swap (#4205) -------------------
+#
+# dbt holds a description for every model and column (#4185). The swap drops the
+# old table and its comments, so after each swap we write them again from the dbt
+# manifest. A served ``public.<name>`` is a copy of ``gold.<name>``
+# (publish_public_serving), so a public model's docs win and the gold model of the
+# same name is used when no public model has that name.
+
+DEFAULT_MANIFEST = Path(__file__).resolve().parents[5] / "dbt_project" / "target" / "manifest.json"
+
+# relation name -> (table description, {column name: description})
+ModelDocs = dict[str, tuple[str, dict[str, str]]]
+
+
+def load_model_docs(path: Path = DEFAULT_MANIFEST) -> ModelDocs:
+    """Descriptions for the served ``public`` relations, by name, from a dbt ``manifest.json``.
+
+    A ``public`` model's own docs come first; otherwise the ``gold`` model of the same
+    name, which the served copy is made from.
+
+    A missing or unreadable manifest warns and returns ``{}``: comments are a help to
+    readers, never a reason to fail a publish.
+    """
+    try:
+        with open(path) as fh:
+            manifest = json.load(fh)
+    except FileNotFoundError:
+        logger.warning("⚠️  No dbt manifest at {}: table and column comments are not re-applied", path)
+        return {}
+    except (OSError, ValueError) as exc:
+        logger.warning("⚠️  Could not read dbt manifest {} ({}): comments are not re-applied", path, exc)
+        return {}
+    try:
+        return _docs_from_manifest(manifest)
+    except (AttributeError, TypeError, KeyError) as exc:  # a manifest of an unexpected shape
+        logger.warning("⚠️  dbt manifest {} has an unexpected shape ({}): comments are not re-applied", path, exc)
+        return {}
+
+
+def _docs_from_manifest(manifest: dict) -> ModelDocs:
+    by_schema: dict[str, ModelDocs] = {"public": {}, "gold": {}}
+    for node in (manifest.get("nodes") or {}).values():
+        if node.get("resource_type") != "model" or node.get("schema") not in by_schema:
+            continue
+        name = node.get("alias") or node.get("name")
+        if not name:
+            continue
+        columns = {}
+        for key, col in (node.get("columns") or {}).items():
+            desc = (col.get("description") or "").strip()
+            if desc:
+                columns[col.get("name") or key] = desc
+        by_schema[node["schema"]][name] = ((node.get("description") or "").strip(), columns)
+    return {**by_schema["gold"], **by_schema["public"]}
+
+
+def quote_ident(name: str) -> str:
+    """A Postgres identifier in double quotes, inner double quotes doubled."""
+    return '"' + name.replace('"', '""') + '"'
+
+
+def comment_statements(
+    name: str, table_description: str, column_descriptions: dict[str, str], existing_columns: list[str]
+) -> list[tuple[str, tuple[str]]]:
+    """``(sql, params)`` pairs that set the comments on ``public.<name>``.
+
+    Names are quoted as identifiers; each description is passed as a parameter, so
+    quotes in it can't break the statement. Columns the table doesn't have, and empty
+    descriptions, are left out.
+    """
+    rel = f"public.{quote_ident(name)}"
+    stmts: list[tuple[str, tuple[str]]] = []
+    if table_description:
+        stmts.append((f"COMMENT ON TABLE {rel} IS %s", (table_description,)))
+    have = set(existing_columns)
+    lower = {c.lower(): c for c in existing_columns}
+    for col, desc in column_descriptions.items():
+        target = col if col in have else lower.get(col.lower())
+        if desc and target:
+            stmts.append((f"COMMENT ON COLUMN {rel}.{quote_ident(target)} IS %s", (desc,)))
+    return stmts
+
+
+def apply_comments(conn, name: str, docs: ModelDocs, existing_columns: list[str]) -> int:
+    """Set ``public.<name>``'s table and column comments from ``docs`` and commit. Returns how many.
+
+    Never raises: a failure is rolled back and logged as a warning, because the swap
+    it follows has already committed and must stand.
+    """
+    entry = docs.get(name)
+    if not entry:
+        return 0
+    stmts = comment_statements(name, entry[0], entry[1], existing_columns)
+    if not stmts:
+        return 0
+    try:
+        with conn.cursor() as cur:
+            for stmt, params in stmts:
+                cur.execute(stmt, params)
+        conn.commit()
+    except Exception as exc:  # noqa: BLE001 — comments must never fail the publish
+        try:
+            conn.rollback()
+        except Exception as rb_exc:  # noqa: BLE001 — a dead connection has nothing to roll back
+            logger.debug("   rollback after a failed comment: {}", rb_exc)
+        logger.warning("⚠️  {} — comments not set: {}", name, exc)
+        return 0
+    logger.debug("   📝 {} — {} comment(s) set", name, len(stmts))
+    return len(stmts)
+
+
 # --- Keys and indexes kept through the swap (#2412) -----------------------------
 #
 # The staging table is created from column types only, and the old table is removed
@@ -721,12 +844,18 @@ def _column_defs(local_conn, name: str) -> List[Tuple[str, str]]:
 
 
 def _copy_one(
-    local_conn, neon_conn, name: str, max_shrink: float = DEFAULT_MAX_SHRINK, allow_shrink: bool = False
+    local_conn,
+    neon_conn,
+    name: str,
+    max_shrink: float = DEFAULT_MAX_SHRINK,
+    allow_shrink: bool = False,
+    docs: ModelDocs | None = None,
 ) -> int:
     """Mirror one local public object into the target as a table. Returns rows.
 
     Raises ShrinkRefused (staging removed, target untouched) when the copy is much smaller
-    than what the target serves now, unless ``allow_shrink``.
+    than what the target serves now, unless ``allow_shrink``. After the swap the table and
+    column comments in ``docs`` are set again (#4205).
     """
     cols = _column_defs(local_conn, name)
     if not cols:
@@ -785,6 +914,8 @@ def _copy_one(
             logger.debug("   🔑 {} — {} key/index statement(s) re-created", name, len(keys))
     neon_conn.commit()
     buf.close()
+    if docs:
+        apply_comments(neon_conn, name, docs, [c for c, _ in cols])
     for ddl in TARGET_INDEXES.get(name, []):
         with neon_conn.cursor() as cur:
             cur.execute(ddl)
@@ -967,6 +1098,14 @@ def main(argv: Optional[List[str]] = None) -> int:
             "(default API_BASE_URL; requires API_CACHE_ADMIN_SECRET, #3551)."
         ),
     )
+    parser.add_argument(
+        "--no-comments",
+        action="store_true",
+        help=(
+            "Don't re-apply the dbt table and column descriptions as comments after each swap "
+            "(default: read them from dbt_project/target/manifest.json, #4205)."
+        ),
+    )
     args = parser.parse_args(argv)
 
     logger.info("📡 Connecting to local warehouse...")
@@ -1104,6 +1243,10 @@ def main(argv: Optional[List[str]] = None) -> int:
         neon_conn.close()
         return 4  # distinct exit code: over the size budget
 
+    docs: ModelDocs = {} if args.no_comments else load_model_docs()
+    if docs:
+        logger.info("📝 Re-applying comments from the dbt manifest ({} documented relation(s))", len(docs))
+
     ok, failed, refused = 0, 0, 0
     t_run = time.perf_counter()
     try:
@@ -1111,7 +1254,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             logger.info("▶️  [{}/{}] {} — copying…", i, len(objects), name)
             t0 = time.perf_counter()
             try:
-                rows = _copy_one(local_conn, neon_conn, name, args.max_shrink, args.allow_shrink)
+                rows = _copy_one(local_conn, neon_conn, name, args.max_shrink, args.allow_shrink, docs)
                 logger.success(
                     "✅ [{}/{}] {} — {:,} rows in {:.1f}s",
                     i, len(objects), name, rows, time.perf_counter() - t0,

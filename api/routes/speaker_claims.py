@@ -16,9 +16,10 @@ web_docs/docs/development/people-claim-and-privacy.md).
 Verification is manual during the pilot. A claim or a correction needs ``confirms_meeting: true`` and the gist of what
 they said, so a moderator can check it against the recording. Hide and remove need neither: a removal is honoured even
 without full verification when the risk to the person is plausible, and a moderator decides. Every request is stored
-``pending``; nothing changes on the site until it is approved. An approved hide or remove is applied where a quote is
-served (:func:`approved_hide_remove`, :func:`apply_speaker_claims`), at request time, so it shows as soon as a moderator
-approves it. ``display_name``, ``gist`` and ``note`` are never logged.
+``pending``. A hide or remove on a self-introduction (``comment_source`` ``passage_speaker``) clears that name at once
+(#1281). Every other request changes nothing on the site until it is approved. An approved hide or remove on a quoted
+comment is applied where the quote is served (:func:`approved_hide_remove`, :func:`apply_speaker_claims`), at request
+time, so it shows as soon as a moderator approves it. ``display_name``, ``gist`` and ``note`` are never logged.
 """
 
 from __future__ import annotations
@@ -27,6 +28,7 @@ from collections.abc import Callable, Iterable, Sequence
 from datetime import UTC, datetime
 from typing import Annotated, Literal, TypeVar
 
+import asyncpg
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from loguru import logger
 from opentelemetry import trace
@@ -64,6 +66,14 @@ _COMMENT_SQL = """
     SELECT 'public_comment' AS source FROM public_comment WHERE public_comment_id = $1
     UNION ALL
     SELECT 'meeting_comment' AS source FROM meeting_comment WHERE meeting_comment_id = $1
+    LIMIT 1
+"""
+
+# A self-introduction name is keyed by meeting_passage_speaker_id or meeting_speaker_intro_id (#1281). Looked up
+# only after the comment tables miss, so a missing speaker mart does not block a comment claim.
+_PASSAGE_SPEAKER_SQL = """
+    SELECT 'passage_speaker' AS source FROM meeting_passage_speaker
+     WHERE meeting_passage_speaker_id = $1 OR meeting_speaker_intro_id = $1
     LIMIT 1
 """
 
@@ -122,10 +132,17 @@ def _out(c: SpeakerClaim) -> SpeakerClaimOut:
 
 
 async def comment_source(public_comment_id: str) -> str | None:
-    """``public_comment`` or ``meeting_comment`` when the id is a served comment, else None."""
+    """``public_comment``, ``meeting_comment`` or ``passage_speaker`` when the id is served, else None."""
     pool = await get_db_pool()
     async with pool.acquire() as conn:
         rows = await conn.fetch(_COMMENT_SQL, public_comment_id)
+        if rows:
+            return rows[0]["source"]
+        try:
+            rows = await conn.fetch(_PASSAGE_SPEAKER_SQL, public_comment_id)
+        except asyncpg.exceptions.PostgresError as exc:
+            logger.warning("passage-speaker claim lookup unavailable ({})", exc)
+            return None
     return rows[0]["source"] if rows else None
 
 

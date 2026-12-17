@@ -7,6 +7,7 @@ description: The site header keeps three task-named items (Your town, Data stori
 
 Issue [#1880](https://github.com/getcommunityone/open-navigator/issues/1880), from the outside usability review in #1689.
 Decided 2026-12-08 on the owner's instruction to take the recommended option.
+The whole proposed site is on the [site map](./site-map.md).
 
 ## Today
 
