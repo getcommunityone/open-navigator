@@ -5,7 +5,7 @@ title: "feat(release): a local sign-off step, with a screenshot and site map pac
 author: jcbowyer
 reviewed_at: 2026-12-17
 reviewer: github-actions
-head_sha: ec218c0c38b9de3af77013d507b4953005a911ac
+head_sha: 1fd0e1a658618a878e042cf5ad84421f49936c2f
 verdict: approve
 ---
 
@@ -18,13 +18,14 @@ Automated review (#648) for PR #4352 on `feat/4345-release-review-pack`. Heurist
 
 ## Scope of Change
 
+- `pull_requests/pr-4352-review.md`
 - `web_app/scripts/release-review-pack.mjs`
 - `web_app/scripts/release-review-prompt.txt`
 - `web_docs/docs/development/release-process.md`
 
 ## CI Status
 
-See the PR checks on `ec218c0c38b9`.
+See the PR checks on `1fd0e1a65861`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
