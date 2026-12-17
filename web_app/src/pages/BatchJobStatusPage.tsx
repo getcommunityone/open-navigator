@@ -2067,7 +2067,8 @@ export default function BatchJobStatusPage() {
               !!ls?.enabled &&
               !launching &&
               !pipelineBusy &&
-              !liveRunningRows
+              !liveRunningRows &&
+              !(data.from_saved && data.totals.running > 0)
             const isActive = liveRunningRows || runningSteps.size > 0 || outsideSteps.size > 0
             const anyStalled = stalledSteps.size > 0 || rowsStale
             const launchWarning = (
@@ -2091,7 +2092,9 @@ export default function BatchJobStatusPage() {
                     : anyStalled
                       ? 'Stalled'
                       : data.from_saved
-                        ? 'Checking…'
+                        ? data.update_failed
+                          ? "Couldn't check"
+                          : 'Checking…'
                         : 'Idle'
             const statusDot = billingExhausted || vpnDown
               ? 'bg-rose-500'
