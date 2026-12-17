@@ -50,6 +50,8 @@ DECLARE
         'newsletter_signup',
         -- #4284: mistakes readers report, in their own words.
         'error_report',
+        -- #4216: the block group a reader follows: roughly where they live.
+        'user_neighborhood',
         -- #3912: a government's claim on its hosted community page (tied to a user).
         'community_site_claim',
         -- #3912: a government's own links and description, written under a verified claim.

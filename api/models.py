@@ -891,6 +891,31 @@ class CityQuestionReply(Base):
     reviewed_at = Column(DateTime(timezone=True), nullable=True)
 
 
+class UserNeighborhood(Base):
+    """The one Census block group a reader follows (#4216, migration 134): about 600 to 3,000 people, never an address.
+
+    Its own table, not ``social_follows``: follows are counted in public, this never is. Stopping clears both columns.
+    ``block_group_geoid`` is a text key into the dbt-built ``census_block_group`` view, which can't carry a foreign key;
+    the API checks it before saving. Never log ``block_group_geoid``.
+    """
+
+    __tablename__ = "user_neighborhood"
+    __table_args__ = (
+        CheckConstraint("length(block_group_geoid) = 12", name="ck_user_neighborhood_geoid"),
+        CheckConstraint("(block_group_geoid IS NULL) = (followed_at IS NULL)", name="ck_user_neighborhood_both"),
+    )
+
+    user_id = Column(
+        Integer, ForeignKey("user.user_id", ondelete="CASCADE", name="fk_user_neighborhood_user"), primary_key=True
+    )
+    block_group_geoid = Column(Text, nullable=True)
+    followed_at = Column(DateTime(timezone=True), nullable=True)
+
+    def __repr__(self):
+        # Never the area.
+        return f"<UserNeighborhood user:{self.user_id}>"
+
+
 class NewsletterSignup(Base):
     """A pending email-only sign-up for one place's Our Town Weekly (#4251, migration 130).
 

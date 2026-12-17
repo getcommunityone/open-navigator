@@ -227,7 +227,9 @@ in served data stay "First L." unless the person claims their comment and choose
 - **A home address finds what is near it and is dropped (#4216).** `POST /api/near-home` takes the address in the request
   body, sends it to the U.S. Census Geocoder, answers once and keeps nothing: not the address, its point or its block
   group. Distances are rounded to a tenth of a mile, and a decision is listed without the address it is about. If a
-  reader later follows their neighborhood, only its Census block group is saved.
+  reader then chooses "Follow my neighborhood", only its Census block group is saved, an area of about 600 to 3,000
+  people, in `user_neighborhood`. It is never counted in public, logged or sent to analytics. "Stop following" clears it
+  at once, and deleting the account removes the row.
 - **Keep it short.** Data is kept only as long as the feature needs it, then deleted.
 - **Never sell or share** users' data.
 - **Delete on request.** A user can delete their account and what they saved. State privacy laws (California's

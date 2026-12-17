@@ -53,8 +53,8 @@ out: the owner steps below come first.
    already covers the need. `POST /api/alerts/proximity` and the points it already stored are left as they are; nothing
    calls the route, and retiring it (and deleting those rows) is a separate owner call.
    *Update (owner, 2026-12-16, #4216):* a reader can look up what is within a mile of a home address. The address is used
-   for that one answer and never stored. A neighborhood may later be followed by its Census block group only, an area of
-   about 600 to 3,000 people, never by a point.
+   for that one answer and never stored. A neighborhood can be followed by its Census block group only, an area of
+   about 600 to 3,000 people, never by a point. Following shows it on `/near-home`; it sends no email or alert.
 8. **Nothing new is written.** The email shows the same served fields as the web edition (#3555): the top decision's
    title word for word, up to 3 lines each of Decisions made, Meetings held and Coming up, each linked to its record.
    No AI text, no transcript passages, no speaker names.

@@ -50,7 +50,7 @@ _DOMAIN_RE = re.compile(r"^[a-z0-9-]+(\.[a-z0-9-]+)+(/\S*)?$", re.IGNORECASE)
 _ZIP_SQL = "SELECT 1 FROM zip_centroid WHERE zip = $1"
 
 Kind = Literal["decision", "data_center", "health", "food", "shelter", "jobs"]
-Scope = Literal["mile", "zip"]
+Scope = Literal["mile", "zip", "neighborhood"]
 
 
 class NearHomeRequest(BaseModel):
@@ -87,6 +87,9 @@ class NearHome(BaseModel):
 LEFT_OUT_MILE = (
     "Only records with an exact location are here. Meetings have none, and most data center sites are known only by "
     "town, so they are left out. Shelters that keep their location private are never shown."
+)
+LEFT_OUT_NEIGHBORHOOD = (
+    "We measure from the middle of your neighborhood, because we don't keep your address. " + LEFT_OUT_MILE
 )
 LEFT_OUT_ZIP = (
     "A ZIP code is an area, so these are places with your ZIP code in their address, not places within a mile. Enter "
@@ -223,6 +226,11 @@ async def _collect(answer: NearHome, kinds: list[Kind], sql_of: Any, args: tuple
             )
 
 
+async def collect_around(answer: NearHome, lat: float, lon: float, miles: float) -> None:
+    """Fill the answer with every kind of record within ``miles`` of a point."""
+    await _collect(answer, [*_MILE_ONLY, *_FROM], mile_sql, (lat, lon, *box(lat, lon, miles), miles))
+
+
 async def zip_on_record(zip_code: str) -> bool:
     """Is this a ZIP code area we hold? True when that can't be read, so an outage never reads as a wrong ZIP."""
     try:
@@ -276,5 +284,5 @@ async def near_home(body: NearHomeRequest, response: Response) -> NearHome:
             county=to_body(county, ours),
             left_out=LEFT_OUT_MILE,
         )
-        await _collect(answer, [*_MILE_ONLY, *_FROM], mile_sql, (lat, lon, *box(lat, lon, RADIUS_MILES), RADIUS_MILES))
+        await collect_around(answer, lat, lon, RADIUS_MILES)
         return answer

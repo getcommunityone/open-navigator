@@ -5,25 +5,31 @@ import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { fetchEditionList } from '../api/editions'
 import { HomeWeekly } from '../components/home/HomeYourTown'
+import NeighborhoodFollow, { StopFollowing } from '../components/NeighborhoodFollow'
+import { useAuth } from '../contexts/AuthContext'
 import { withSpan } from '../instrumentation'
 import api from '../lib/api'
 import { track } from '../lib/analytics'
 import { formatDay } from '../lib/governingBodies'
-import { directionsUrl, distanceLabel, nearGroups, noneLine, phoneHref, unavailableLine, type NearHome, type NearItem } from '../utils/nearHome'
+import { useMyNeighborhood } from '../lib/myNeighborhood'
+import { directionsUrl, distanceLabel, nearGroups, noneLine, phoneHref, unavailableLine, withinMiles, type NearHome, type NearItem } from '../utils/nearHome'
 import { townPath } from '../utils/townPaths'
 
 type State = { kind: 'idle' } | { kind: 'loading' } | { kind: 'done'; data: NearHome } | { kind: 'error'; message: string }
 
 export const UNMATCHED_ADDRESS = 'We couldn’t match that address. Check the street number, the city and the ZIP code.'
 export const UNMATCHED_ZIP = 'We don’t have that ZIP code. Check it, or enter your street address.'
+export const NEIGHBORHOOD_UNAVAILABLE = 'We can’t show the neighborhood you follow right now. You can still enter your address.'
 export const UNAVAILABLE = 'The address lookup is unavailable right now. Please try again in a few minutes.'
+
+const HEADING = { mile: 'Within a mile of your home', zip: 'In your ZIP code', neighborhood: 'Your neighborhood' }
 
 const linkStyle = 'inline-flex min-h-[44px] items-center font-semibold text-teal-800 underline underline-offset-4'
 
-function Item({ item }: { item: NearItem }) {
+function Item({ item, scope }: { item: NearItem; scope: NearHome['scope'] }) {
   const call = phoneHref(item.phone)
   const directions = directionsUrl(item)
-  const where = [item.day && formatDay(item.day), distanceLabel(item.distance_miles)].filter(Boolean).join(' · ')
+  const where = [item.day && formatDay(item.day), distanceLabel(item.distance_miles, scope)].filter(Boolean).join(' · ')
   return (
     <li className="border-t border-gray-200 py-3">
       <h3 className="text-base font-semibold text-gray-900">
@@ -83,7 +89,12 @@ export function NearHomeResult({ data }: { data: NearHome }) {
   return (
     <div data-answer>
       <div role="status">
-        <h2 className="text-2xl font-bold text-gray-900">{data.scope === 'zip' ? 'In your ZIP code' : 'Within a mile of your home'}</h2>
+        <h2 className="text-2xl font-bold text-gray-900">{HEADING[data.scope ?? 'mile']}</h2>
+        {data.scope === 'neighborhood' && (
+          <p className="mt-1 text-gray-700">
+            What our records hold {withinMiles(data.radius_miles)} of the middle of the neighborhood you follow.
+          </p>
+        )}
         {data.matched_address && <p className="mt-1 text-sm text-gray-600">Matched as: {data.matched_address}</p>}
         {town && (
           <p className="mt-2 text-gray-700">
@@ -107,7 +118,7 @@ export function NearHomeResult({ data }: { data: NearHome }) {
           </div>
           <ul>
             {g.items.map((i) => (
-              <Item key={i.id} item={i} />
+              <Item key={i.id} item={i} scope={data.scope} />
             ))}
           </ul>
         </section>
@@ -130,6 +141,27 @@ export function NearHomeResult({ data }: { data: NearHome }) {
 function Weekly({ id, name }: { id: string; name: string }) {
   const list = useQuery({ queryKey: ['editions', 'list', id], queryFn: () => fetchEditionList({ jurisdictionId: id }), retry: 0 })
   return (list.data?.editions.length ?? 0) > 0 ? <HomeWeekly place={{ jurisdiction_id: id, name }} /> : null
+}
+
+/** The neighborhood a signed-in reader follows, with no address typed. Nothing is shown to a reader who follows none. */
+function SavedNeighborhood() {
+  const { user } = useAuth()
+  const mine = useMyNeighborhood(user?.id)
+  if (user && mine.isLoading) return <p role="status" className="text-gray-700">Loading your neighborhood…</p>
+  if (user && mine.isError) {
+    return (
+      <p role="alert" className="text-gray-700">
+        {NEIGHBORHOOD_UNAVAILABLE}
+      </p>
+    )
+  }
+  if (!user || !mine.data?.following) return null
+  return (
+    <div className="space-y-4">
+      {mine.data.near ? <NearHomeResult data={mine.data.near} /> : <p className="text-gray-700">{NEIGHBORHOOD_UNAVAILABLE}</p>}
+      <StopFollowing />
+    </div>
+  )
 }
 
 export default function NearHomePage() {
@@ -183,7 +215,11 @@ export default function NearHomePage() {
           We send your address to the U.S. Census Bureau to find it on the map, use it for this one answer and don’t keep it.
         </p>
       </form>
+      {state.kind === 'idle' && <SavedNeighborhood />}
       {state.kind === 'done' && <NearHomeResult data={state.data} />}
+      {state.kind === 'done' && state.data.matched && state.data.block_group_geoid && (
+        <NeighborhoodFollow geoid={state.data.block_group_geoid} />
+      )}
       {state.kind === 'error' && (
         <p className="text-gray-700" role="alert">
           {state.message}

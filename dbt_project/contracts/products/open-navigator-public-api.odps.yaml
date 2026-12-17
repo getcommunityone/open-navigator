@@ -445,6 +445,11 @@ outputPorts:
   contractId: open-navigator-public-zip_jurisdiction_overlap
   type: table
   description: 'One row per ZIP (2020 ZCTA) x layer x government: the people of the ZIP living inside that government, from Census 2020 blocks (public domain).'
+- name: census_block_group
+  version: 1.0.0
+  contractId: open-navigator-public-census_block_group
+  type: table
+  description: '#4216: the area a reader saves to follow their neighborhood, one row per Census block group (about 600 to 3,000 people), newest vintage, from the U.S. Census Bureau''s 1:500k boundary file (public domain).'
 - name: job_claim
   version: 1.0.0
   contractId: open-navigator-public-job_claim
