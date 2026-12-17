@@ -130,6 +130,8 @@ RUNTIME_OWNED = frozenset(
         "obituary",
         # a government's claim on its hosted community page, tied to a user (#3912: written by the running app)
         "community_site_claim",
+        # a government's own links and description on its page, written under a verified claim (#3912: by the app)
+        "community_site_statement",
         # views over those personal tables (no identities in them, but they can't be restored without their tables)
         "follow_daily_count",
         "email_subscription_daily_count",
@@ -852,9 +854,17 @@ TARGET_INDEXES: Dict[str, List[str]] = {
         "USING gin ((to_tsvector('english', coalesce(content, '') || ' ' || coalesce(meeting_title, '') "
         "|| ' ' || coalesce(body_name, ''))))"
     ],
+    # Meeting search matches passages on this expression (meeting_passage_where, #4140).
+    "data_center_meeting_mention": [
+        "CREATE INDEX IF NOT EXISTS dc_meeting_mention_evidence_fts_idx ON public.data_center_meeting_mention "
+        "USING gin (to_tsvector('english', evidence))"
+    ],
 }
 # Bytes those indexes add (measured locally), counted in the size projection.
-TARGET_INDEX_BYTES: Dict[str, int] = {"event_meeting_document": 9 * 1024 * 1024}
+TARGET_INDEX_BYTES: Dict[str, int] = {
+    "event_meeting_document": 9 * 1024 * 1024,
+    "data_center_meeting_mention": 5 * 1024 * 1024,
+}
 
 
 def _local_object_bytes(local_conn, name: str) -> int:

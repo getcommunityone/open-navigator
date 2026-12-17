@@ -47,7 +47,7 @@ government's website, its meeting platform (Legistar, Granicus and others) and i
   [scrapers/discovery/](https://github.com/getcommunityone/open-navigator/tree/main/packages/scrapers/src/scrapers/discovery)
   (`platform_detector.py`, `url_discovery_agent.py`, `youtube_channel_verification.py`).
 - Writes: jurisdiction rows in `bronze`, with website and channel URLs as they're found.
-- Check: the jurisdiction mapping-quality page in the app (`/jurisdiction-quality`) shows which places have a website
+- Check: the Data quality page in the admin area (`/admin/jurisdiction-quality`) shows which places have a website
   and a channel, and which don't.
 
 ## 2. Collect meetings

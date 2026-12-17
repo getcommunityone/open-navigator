@@ -2228,6 +2228,12 @@ sources:
           and Look-Alike Sites" file, one row per site, keyed by its BPHC assigned number (#2285). Landed by
           `python -m ingestion.shelters.hrsa`. Public U.S. government data, no personal data. record is the CSV
           row with HRSA's column names; staging reads the newest load only.
+      - name: bronze_osm_entertainment_location
+        description: >
+          Named music venues, arenas and stadiums, and parks from OpenStreetMap, one row per feature keyed by
+          (osm_type, osm_id) (#3978). Landed by `python -m ingestion.osm.entertainment_locations --write` from the extract
+          `python -m ingestion.osm.layercake` cuts out of OpenStreetMap US's bulk file. ODbL. Nothing is removed: staging
+          reads the newest load. Reloaded by hand, so there is no freshness check.
       - name: bronze_fars_accident
         description: >
           Deadly road crashes from NHTSA's Fatality Analysis Reporting System (FARS), one row per crash keyed by

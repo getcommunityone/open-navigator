@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """
 Export ``dq_jurisdiction_mapping_summary`` (+ optional counts) to JSON for the
-**Jurisdiction mapping quality** dashboard (``web_app/public/data/jurisdiction_mapping_quality.json``).
+**Jurisdiction mapping quality** admin page (``data/admin/jurisdiction_mapping_quality.json``, see ``snapshot.py``).
+
+The file is for admins only (#4146): ``GET /api/jurisdiction-mapping/quality-snapshot`` serves it, and it must never be
+written under ``web_app/public``, which is public.
 
 Also writes capped **drill-down** lists from ``public.jurisdiction_mapping_analysis``:
 
@@ -51,7 +54,7 @@ Usage (repo root):
 
   .venv/bin/python -m ingestion.jurisdictions.mapping.export_quality_json
 
-Full unmapped drill-down lists (no JSON cap): ``GET /api/jurisdiction-mapping/unmapped`` (see
+Full unmapped drill-down lists (no JSON cap, admins only): ``GET /api/jurisdiction-mapping/unmapped`` (see
 ``api/routes/jurisdiction_mapping.py``).
 
 Missing YouTube channel drill-down: ``GET /api/jurisdiction-mapping/missing-youtube-channel``.
@@ -73,11 +76,10 @@ from psycopg2.extras import RealDictCursor
 # Repo root (…/packages/ingestion/src/ingestion/jurisdictions/mapping/<this>).
 # Kept on sys.path so the lazily-imported ``scripts.discovery`` category
 # classifier (still legacy) resolves when ``build_state_youtube_category_rollup``
-# runs, and to locate the dashboard JSON output under ``web_app/``.
+# runs.
 ROOT = Path(__file__).resolve().parents[6]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
-OUT = ROOT / "web_app" / "public" / "data" / "jurisdiction_mapping_quality.json"
 
 from .queries import (
     ENTITY_SLICE_WHERE,
@@ -88,6 +90,7 @@ from .queries import (
     build_missing_youtube_where_psycopg,
     build_unmapped_where_psycopg,
 )
+from .snapshot import QUALITY_SNAPSHOT_PATH as OUT
 from .state_acs_quality import build_states_payload
 from .state_youtube_category_rollup import (
     build_state_youtube_category_rollup,

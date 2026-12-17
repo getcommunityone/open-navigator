@@ -8,6 +8,8 @@
     tags=['intermediate', 'money'],
     pre_hook=[
       "set local work_mem = '128MB'",
+      "set local max_parallel_workers_per_gather = 4",
+      "set local enable_mergejoin = off",
       "{{ drop_stale_grant_filings() }}"
     ]
 ) }}
@@ -42,26 +44,25 @@
 
 with
 
--- The latest filing per grantor, tax year and form (#3791) that has no lines here. The stale ones were just deleted.
-filing as materialized (
-    select f.filing_key, f.content_hash, {{ grant_line_rule_version() }} as line_rule_version
-    from {{ ref('int_grants__filing') }} f
-    where f.is_latest
-    {% if is_incremental() %}
-      and not exists (select 1 from {{ this }} t where t.filing_key = f.filing_key)
-    {% endif %}
-),
-
-filing_line as (
-    select l.*, f.content_hash as filing_hash, f.line_rule_version
-    from filing f
-    inner join {{ ref('int_grants__source_line') }} l on l.filing_key = f.filing_key
-),
-
--- Drop ONLY fully-identical duplicate lines (same grant_id = identical across every grain column).
+-- The lines of the latest filing per grantor, tax year and form (#3791) that has no lines here (the stale ones were just
+-- deleted), without the ONLY fully-identical duplicates (same grant_id = identical across every grain column).
+-- #4129: the filings are a semi-join on the table itself, not a CTE, so the parallel workers share the one big sort (by
+-- grant_id) and each keeps its part of it in its own temp files. The filing's hash and rule version are joined after the
+-- sort, so they don't widen it.
 deduped as (
     select *
-    from (select *, row_number() over (partition by grant_id) as _dupe_rn from filing_line) d
+    from (
+        select l.*, row_number() over (partition by l.grant_id) as _dupe_rn
+        from {{ ref('int_grants__source_line') }} l
+        where exists (
+            select 1 from {{ ref('int_grants__filing') }} f
+            where f.filing_key = l.filing_key
+              and f.is_latest
+              {% if is_incremental() %}
+              and not exists (select 1 from {{ this }} t where t.filing_key = f.filing_key)
+              {% endif %}
+        )
+    ) d
     where _dupe_rn = 1
 ),
 
@@ -95,4 +96,8 @@ select
     (is_same_charity_transfer and filing_form = '990-PF') as is_left_out_transfer,
     patient_assistance_rule_id,
     filing_key, filing_hash, line_rule_version
-from classified
+from classified c
+inner join (
+    select filing_key as key, content_hash as filing_hash, {{ grant_line_rule_version() }} as line_rule_version
+    from {{ ref('int_grants__filing') }}
+) f on f.key = c.filing_key

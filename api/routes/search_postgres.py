@@ -2,7 +2,7 @@
 PostgreSQL-based search functions
 Uses indexed search tables for fast queries (10-100x faster than parquet)
 """
-from typing import Any, Dict, Optional, List
+from typing import Any, Dict, Optional, List, Tuple
 from urllib.parse import quote
 from loguru import logger
 import asyncio
@@ -13,7 +13,7 @@ import re
 from datetime import datetime
 from dataclasses import dataclass
 from api.utils.formatters import format_organization_id, format_role_type, format_title
-from api.database import DATA_SEARCH_PATH
+from api.database import create_serving_pool
 from api.topic_readings import youtube_watch_url
 
 # Database configuration
@@ -153,9 +153,16 @@ MEETING_RESULT_CAP = 25
 # shows a page, so the most-recent pool yields exactly the displayed rows.
 MEETING_CANDIDATE_POOL = 400
 
+# Meeting documents (agendas, minutes) get the same treatment: rank the newest matches, highlight one page (#4140).
+MEETING_DOC_CANDIDATE_POOL = 200
+MEETING_DOC_SNIPPET_CHARS = 50_000
+
 # Connection pools (created on first request)
 _db_pool = None  # Production database pool (Neon)
 _db_pool_lock: asyncio.Lock | None = None
+
+# Does event_documents have the stored content_tsv here? None until has_stored_transcript_tsv has looked.
+_stored_transcript_tsv: Optional[bool] = None
 
 
 def _parse_speaker_slugs(value: Any) -> List[str]:
@@ -270,6 +277,8 @@ _MEETING_DOC_TSV = (
     "to_tsvector('english', coalesce(content, '') || ' ' || coalesce(meeting_title, '') "
     "|| ' ' || coalesce(body_name, ''))"
 )
+# Ranking reads only the opening of each candidate's text; matching and the total use all of it (#4140).
+_MEETING_DOC_RANK_TSV = _MEETING_DOC_TSV.replace("coalesce(content, '')", "left(coalesce(content, ''), 20000)")
 
 async def detect_place_in_query(query: Optional[str]) -> tuple:
     """Detect a "<city> <state>" place inside a free-text search query.
@@ -365,9 +374,8 @@ async def get_db_pool():
 
             from api import db_activity
 
-            _db_pool = await asyncpg.create_pool(
+            _db_pool = await create_serving_pool(
                 DATABASE_URL, min_size=2, max_size=20,
-                server_settings={"search_path": DATA_SEARCH_PATH},
                 # Each query's outcome is noted so /api/ready needn't wake the database to probe it (#3539).
                 init=db_activity.init_connection,
             )
@@ -438,6 +446,164 @@ async def resolve_county_name(county_fips: Optional[str]) -> Optional[str]:
     return county_name
 
 
+def _jurisdiction_branches(
+    query: Optional[str],
+    state: Optional[str],
+    city: Optional[str],
+    jurisdiction_levels: Optional[List[str]],
+    geoid: Optional[str],
+    district_functions: Optional[List[str]],
+    district_county_id: Optional[str],
+    min_population: Optional[int],
+    has_website: bool,
+) -> Tuple[List[str], List[Any]]:
+    """The SELECTs (places, special districts) a jurisdictions search reads, and their parameters.
+
+    The result list and its count (#4145) are both built from this, so they can't disagree. No SELECT means no match.
+    """
+    # Map frontend level IDs to database types
+    level_mapping = {
+        'city': 'city',
+        'county': 'county',
+        'town': 'town',
+        'village': 'village',
+        'school_district': 'school_district',
+        'special_district': 'special_district',
+        'state': 'state'
+    }
+
+    # #2873: which tables to read. Special districts live in public.special_districts (until #2880).
+    functions = [f.strip() for f in (district_functions or []) if f and f.strip()]
+    district_county = (district_county_id or '').strip()
+    levels = set(jurisdiction_levels or [])
+    include_districts = bool(functions) or bool(district_county) or 'special_district' in levels
+    include_places = (
+        not functions and not district_county and (not levels or bool(levels - {'special_district'}))
+    )
+    if geoid and geoid.strip():
+        include_districts = False  # a GEOID names a Census place; districts have none
+    if min_population:
+        include_districts = False  # districts have no population on record (#4145)
+    if not include_places and not include_districts:
+        return [], []
+
+    # Build SQL query
+    where_clauses = []
+    params = []
+    param_idx = 1
+    has_query = query and query.strip()
+
+    # Text search filter first (if present) - must be $1 for score calculation
+    score_param_idx = None
+    if has_query:
+        # Use search_text field which includes name + state + type for better matching
+        where_clauses.append(f"to_tsvector('english', COALESCE(search_text, display_name)) @@ plainto_tsquery('english', ${param_idx})")
+        params.append(query)
+        score_param_idx = param_idx
+        param_idx += 1
+
+    # State filter
+    state_param_idx = city_param_idx = None
+    if state:
+        where_clauses.append(f"state_code = ${param_idx}")
+        params.append(state.upper())
+        state_param_idx = param_idx
+        param_idx += 1
+
+    # City filter
+    if city:
+        where_clauses.append(f"LOWER(display_name) LIKE LOWER(${param_idx})")
+        params.append(f"%{city}%")
+        city_param_idx = param_idx
+        param_idx += 1
+
+    # Exact GEOID filter (homepage Browse places deep links).
+    if geoid and geoid.strip() and include_places:
+        where_clauses.append(f"geoid = ${param_idx}")
+        params.append(geoid.strip())
+        param_idx += 1
+
+    # Jurisdiction level filter
+    if jurisdiction_levels and include_places:
+        db_types = [level_mapping.get(level) for level in jurisdiction_levels
+                    if level_mapping.get(level) and level != 'special_district']
+        if db_types:
+            placeholders = ','.join([f"${param_idx + i}" for i in range(len(db_types))])
+            # Filter on the canonical jurisdiction_type column (the mart exposes
+            # the API-level values city/county/town/.../state under that name).
+            where_clauses.append(f"jurisdiction_type IN ({placeholders})")
+            params.extend(db_types)
+            param_idx += len(db_types)
+
+    # Minimum population and website (#4145). A place with no population on record is left out, never guessed in.
+    if min_population:
+        where_clauses.append(f"population >= ${param_idx}")
+        params.append(int(min_population))
+        param_idx += 1
+    if has_website:
+        where_clauses.append("NULLIF(btrim(website_url), '') IS NOT NULL")
+
+    # Build final WHERE clause
+    where_sql = " AND ".join(where_clauses) if where_clauses else "TRUE"
+
+    # #2873: special districts come from their own table, with the same text, state and city filters.
+
+    d_where = []
+    if has_query:
+        d_where.append(
+            f"to_tsvector('english', name || ' ' || COALESCE(district_function, '') || ' ' || "
+            f"COALESCE(county_name, '')) @@ plainto_tsquery('english', ${score_param_idx})"
+        )
+    if state:
+        d_where.append(f"state_code = ${state_param_idx}")
+    if city:
+        d_where.append(f"LOWER(mailing_city) LIKE LOWER(${city_param_idx})")
+    if functions:
+        d_where.append(f"district_function_code = ANY(${param_idx}::text[])")
+        params.append(functions)
+        param_idx += 1
+    if district_county:
+        d_where.append(f"county_jurisdiction_id = ${param_idx}")
+        params.append(district_county)
+        param_idx += 1
+    if has_website:
+        d_where.append("NULLIF(btrim(website_url), '') IS NOT NULL")
+    d_where_sql = " AND ".join(d_where) if d_where else "TRUE"
+
+    if has_query:
+        select_score = f"ts_rank(to_tsvector('english', COALESCE(search_text, display_name)), plainto_tsquery('english', ${score_param_idx})) as score"
+        d_score = (
+            f"ts_rank(to_tsvector('english', name || ' ' || COALESCE(district_function, '') || ' ' || "
+            f"COALESCE(county_name, '')), plainto_tsquery('english', ${score_param_idx})) as score"
+        )
+    else:
+        select_score = "1.0 as score"
+        d_score = "1.0 as score"
+
+    branches = []
+    if include_places:
+        branches.append(f"""
+            SELECT display_name as name, jurisdiction_type as type, state_code, state_name as state,
+                   county_name as county, geoid, population, latitude, longitude, website_url,
+                   jurisdiction_id, NULL::text as district_function_code, NULL::text as district_function,
+                   NULL::boolean as is_tracked, 0 as tracked_rank, {select_score}
+            FROM jurisdictions
+            WHERE {where_sql}""")
+    if include_districts:
+        # Tracked districts (#2874) first among equal scores.
+        branches.append(f"""
+            SELECT name, 'special_district' as type, state_code, state_name as state,
+                   county_name as county, NULL::text as geoid, NULL::bigint as population,
+                   NULL::double precision as latitude, NULL::double precision as longitude, website_url,
+                   jurisdiction_id, district_function_code, district_function,
+                   is_tracked, CASE WHEN is_tracked THEN 0 ELSE 1 END as tracked_rank, {d_score}
+            FROM special_districts
+            WHERE {d_where_sql}""")
+    if not branches:
+        return [], []
+    return branches, params
+
+
 async def search_jurisdictions_pg(
     query: Optional[str] = None,
     state: Optional[str] = None,
@@ -448,6 +614,8 @@ async def search_jurisdictions_pg(
     offset: int = 0,
     district_functions: Optional[List[str]] = None,
     district_county_id: Optional[str] = None,
+    min_population: Optional[int] = None,
+    has_website: bool = False,
 ) -> List[SearchResult]:
     """
     Search jurisdictions using PostgreSQL full-text search
@@ -466,6 +634,9 @@ async def search_jurisdictions_pg(
         jurisdiction_levels: Filter by types (city, county, town, school_district, etc.)
         limit: Max results
         offset: Pagination offset
+        min_population: Keep places with at least this many people (#4145). Places with no population on record, which
+            include every town and special district, are left out.
+        has_website: Keep places with a website on record (#4145)
     
     Returns:
         List of SearchResult objects
@@ -476,138 +647,17 @@ async def search_jurisdictions_pg(
     try:
         pool = await get_db_pool()
         
-        # Map frontend level IDs to database types
-        level_mapping = {
-            'city': 'city',
-            'county': 'county',
-            'town': 'town',
-            'village': 'village',
-            'school_district': 'school_district',
-            'special_district': 'special_district',
-            'state': 'state'
-        }
-        
-        # #2873: which tables to read. Special districts live in public.special_districts (until #2880).
-        functions = [f.strip() for f in (district_functions or []) if f and f.strip()]
-        district_county = (district_county_id or '').strip()
-        levels = set(jurisdiction_levels or [])
-        include_districts = bool(functions) or bool(district_county) or 'special_district' in levels
-        include_places = (
-            not functions and not district_county and (not levels or bool(levels - {'special_district'}))
+        branches, params = _jurisdiction_branches(
+            query, state, city, jurisdiction_levels, geoid, district_functions, district_county_id,
+            min_population, has_website,
         )
-        if geoid and geoid.strip():
-            include_districts = False  # a GEOID names a Census place; districts have none
-        if not include_places and not include_districts:
-            return []
-
-        # Build SQL query
-        where_clauses = []
-        params = []
-        param_idx = 1
-        has_query = query and query.strip()
-        
-        # Text search filter first (if present) - must be $1 for score calculation
-        score_param_idx = None
-        if has_query:
-            # Use search_text field which includes name + state + type for better matching
-            where_clauses.append(f"to_tsvector('english', COALESCE(search_text, display_name)) @@ plainto_tsquery('english', ${param_idx})")
-            params.append(query)
-            score_param_idx = param_idx
-            param_idx += 1
-        
-        # State filter
-        state_param_idx = city_param_idx = None
-        if state:
-            where_clauses.append(f"state_code = ${param_idx}")
-            params.append(state.upper())
-            state_param_idx = param_idx
-            param_idx += 1
-        
-        # City filter
-        if city:
-            where_clauses.append(f"LOWER(display_name) LIKE LOWER(${param_idx})")
-            params.append(f"%{city}%")
-            city_param_idx = param_idx
-            param_idx += 1
-
-        # Exact GEOID filter (homepage Browse places deep links).
-        if geoid and geoid.strip() and include_places:
-            where_clauses.append(f"geoid = ${param_idx}")
-            params.append(geoid.strip())
-            param_idx += 1
-        
-        # Jurisdiction level filter
-        if jurisdiction_levels and include_places:
-            db_types = [level_mapping.get(level) for level in jurisdiction_levels
-                        if level_mapping.get(level) and level != 'special_district']
-            if db_types:
-                placeholders = ','.join([f"${param_idx + i}" for i in range(len(db_types))])
-                # Filter on the canonical jurisdiction_type column (the mart exposes
-                # the API-level values city/county/town/.../state under that name).
-                where_clauses.append(f"jurisdiction_type IN ({placeholders})")
-                params.extend(db_types)
-                param_idx += len(db_types)
-        
-        # Build final WHERE clause
-        where_sql = " AND ".join(where_clauses) if where_clauses else "TRUE"
-
-        # #2873: special districts come from their own table, with the same text, state and city filters.
-
-        d_where = []
-        if has_query:
-            d_where.append(
-                f"to_tsvector('english', name || ' ' || COALESCE(district_function, '') || ' ' || "
-                f"COALESCE(county_name, '')) @@ plainto_tsquery('english', ${score_param_idx})"
-            )
-        if state:
-            d_where.append(f"state_code = ${state_param_idx}")
-        if city:
-            d_where.append(f"LOWER(mailing_city) LIKE LOWER(${city_param_idx})")
-        if functions:
-            d_where.append(f"district_function_code = ANY(${param_idx}::text[])")
-            params.append(functions)
-            param_idx += 1
-        if district_county:
-            d_where.append(f"county_jurisdiction_id = ${param_idx}")
-            params.append(district_county)
-            param_idx += 1
-        d_where_sql = " AND ".join(d_where) if d_where else "TRUE"
-
-        if has_query:
-            select_score = f"ts_rank(to_tsvector('english', COALESCE(search_text, display_name)), plainto_tsquery('english', ${score_param_idx})) as score"
-            d_score = (
-                f"ts_rank(to_tsvector('english', name || ' ' || COALESCE(district_function, '') || ' ' || "
-                f"COALESCE(county_name, '')), plainto_tsquery('english', ${score_param_idx})) as score"
-            )
-        else:
-            select_score = "1.0 as score"
-            d_score = "1.0 as score"
-
-        branches = []
-        if include_places:
-            branches.append(f"""
-                SELECT display_name as name, jurisdiction_type as type, state_code, state_name as state,
-                       county_name as county, geoid, population, latitude, longitude, website_url,
-                       jurisdiction_id, NULL::text as district_function_code, NULL::text as district_function,
-                       NULL::boolean as is_tracked, 0 as tracked_rank, {select_score}
-                FROM jurisdictions
-                WHERE {where_sql}""")
-        if include_districts:
-            # Tracked districts (#2874) first among equal scores.
-            branches.append(f"""
-                SELECT name, 'special_district' as type, state_code, state_name as state,
-                       county_name as county, NULL::text as geoid, NULL::bigint as population,
-                       NULL::double precision as latitude, NULL::double precision as longitude, website_url,
-                       jurisdiction_id, district_function_code, district_function,
-                       is_tracked, CASE WHEN is_tracked THEN 0 ELSE 1 END as tracked_rank, {d_score}
-                FROM special_districts
-                WHERE {d_where_sql}""")
         if not branches:
             return []
+        param_idx = len(params) + 1
 
         sql = f"""
             SELECT * FROM ({" UNION ALL ".join(branches)}) r
-            ORDER BY score DESC, tracked_rank, name ASC
+            ORDER BY score DESC, tracked_rank, name ASC, jurisdiction_id  -- the id keeps pages from repeating a name
             LIMIT ${param_idx}
             OFFSET ${param_idx + 1}
         """
@@ -659,6 +709,29 @@ async def search_jurisdictions_pg(
     except Exception as e:
         logger.error(f"PostgreSQL jurisdictions search error: {e}")
         return []
+
+
+async def count_jurisdictions_pg(
+    query: Optional[str] = None,
+    state: Optional[str] = None,
+    city: Optional[str] = None,
+    jurisdiction_levels: Optional[List[str]] = None,
+    geoid: Optional[str] = None,
+    district_functions: Optional[List[str]] = None,
+    district_county_id: Optional[str] = None,
+    min_population: Optional[int] = None,
+    has_website: bool = False,
+) -> int:
+    """How many rows ``search_jurisdictions_pg`` matches with the same filters (#4145). Raises when the query fails."""
+    branches, params = _jurisdiction_branches(
+        query, normalize_state_input(state), city, jurisdiction_levels, geoid, district_functions, district_county_id,
+        min_population, has_website,
+    )
+    if not branches:
+        return 0
+    pool = await get_db_pool()
+    async with pool.acquire() as conn:
+        return int(await conn.fetchval(f"SELECT count(*) FROM ({' UNION ALL '.join(branches)}) r", *params) or 0)
 
 
 async def search_persons_pg(
@@ -1628,7 +1701,16 @@ def not_copy_of_sql(video_col: str, main_table: str) -> str:
 
     ``main_table`` is ``event_meeting`` (the analysed meeting is listed instead) or ``event_documents`` (the main
     copy's transcript is listed instead). Probes the map and the table's ``video_id`` index, Open Publica rows only.
+
+    Copies of analysed meetings are few (161 on 2026-12-16), so they are looked up once for the whole query (#4140):
+    probing per row scanned ``event_meeting`` 1,549 times for "data centers".
     """
+    if main_table == "event_meeting":
+        return (
+            f"({video_col} NOT LIKE {_OPENPUBLICA_COPY} OR {video_col} NOT IN (SELECT k.source_id "
+            "FROM meeting_source_map k JOIN event_meeting mk ON mk.video_id = k.meeting_key "
+            "WHERE k.meeting_key <> k.source_id))"
+        )
     return (
         f"({video_col} NOT LIKE {_OPENPUBLICA_COPY} OR NOT EXISTS (SELECT 1 FROM meeting_source_map k "
         f"JOIN {main_table} mk ON mk.video_id = k.meeting_key "
@@ -1658,6 +1740,24 @@ async def attach_meeting_body_fields(conn: Any, video_ids: List[str]) -> Dict[st
         logger.warning("meeting_body_type lookup skipped: {}", e)
         return {}
     return {r["video_id"]: {"body_type": r["body_type"], "body_type_label": r["body_type_label"]} for r in rows}
+
+
+def transcript_rows_sql(like_idx: Optional[int], fts_idx: Optional[int]) -> str:
+    """FROM item ``ed``: the transcripts that match the query in their title or their text (#4140).
+
+    The two conditions are looked up apart, never written as one ``OR``. The title's trigram index only narrows to
+    pages, so an ``OR`` makes Postgres re-check both conditions on those pages, which parses whole transcripts. A
+    transcript that matches both ways comes back twice: callers count or keep distinct meetings. Without a query it is
+    the plain table.
+    """
+    if not (like_idx and fts_idx):
+        return "event_documents ed"
+    return (
+        f"(SELECT * FROM event_documents t WHERE t.event_title ILIKE ${like_idx} "
+        "UNION ALL "
+        "SELECT * FROM event_documents b "
+        f"WHERE to_tsvector('english', b.content) @@ plainto_tsquery('english', ${fts_idx})) ed"
+    )
 
 
 def meeting_passage_where(
@@ -1861,17 +1961,9 @@ async def search_events_pg(
         # all of them except those already in event_meeting (the NOT EXISTS
         # dedup below). Previously gated on event_id IS NULL, which hid ~99k
         # videos linked to an event but not AI-analyzed.
+        # The query itself (title or transcript text) is matched in the FROM item, transcript_rows_sql: the serving
+        # copy has no stored content_tsv, so the text is matched on to_tsvector('english', content), which has an index.
         ed_where: List[str] = []
-        if has_query:
-            # Body match is the whole point: surface transcript-BODY hits, not
-            # just title hits. The serving copy drops the materialized content_tsv
-            # column, so match on the EXPRESSION to_tsvector('english', content),
-            # which is backed by event_documents_content_fts_idx (an expression
-            # GIN index) — the planner index-matches it identically.
-            ed_where.append(
-                f"(ed.event_title ILIKE ${q_like_idx} "
-                f"OR to_tsvector('english', ed.content) @@ plainto_tsquery('english', ${q_fts_idx}))"
-            )
         if state_idx:
             ed_where.append(f"ed.state_code = ${state_idx}")
         if use_county:
@@ -1921,7 +2013,9 @@ async def search_events_pg(
         # Size the unanalyzed-leg candidate pool to at least cover the requested
         # page (offset + capped rows) so paging never runs short, but never scan
         # the whole match set. Inlined as an int literal (never user input).
-        meeting_pool_size = max(MEETING_CANDIDATE_POOL, safe_offset + capped_limit)
+        # Doubled for a query: a transcript matching in title and text is in the pool twice.
+        meeting_pool_size = max(MEETING_CANDIDATE_POOL, safe_offset + capped_limit) * (2 if has_query else 1)
+        ed_rows = transcript_rows_sql(q_like_idx, q_fts_idx)
 
         # Aligned projection across both legs. `is_analyzed` drives the primary
         # sort; `row_id` is the per-leg stable tiebreaker. Snippet/detoast is
@@ -2102,7 +2196,7 @@ async def search_events_pg(
                             ed.jurisdiction_type, ed.state_code, ed.state, ed.city,
                             ed.event_date, ed.video_id, ed.video_url,
                             {ed_key} AS meeting_key
-                        FROM event_documents ed
+                        FROM {ed_rows}
                         WHERE {ed_where_k}
                         ORDER BY ed.event_date DESC NULLS LAST, ed.event_document_id DESC
                         LIMIT {meeting_pool_size}
@@ -2277,6 +2371,46 @@ async def _suggest_corrected_query(conn, raw: str) -> Optional[str]:
     return " ".join(corrected) if changed else None
 
 
+async def has_stored_transcript_tsv(conn: Any) -> bool:
+    """Whether ``event_documents`` carries the stored ``content_tsv`` here (looked up once per process).
+
+    The local warehouse has it; the production copy drops it to save space. Ranking the 400 candidates from it gives
+    the same order in 0.3 s as parsing their text does in 11 s (#4140).
+    """
+    global _stored_transcript_tsv
+    if _stored_transcript_tsv is None:
+        try:
+            _stored_transcript_tsv = bool(
+                await conn.fetchval(
+                    "SELECT EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass('event_documents') "
+                    "AND attname = 'content_tsv' AND NOT attisdropped)"
+                )
+            )
+        except Exception as e:  # noqa: BLE001 - ranking from the text always works
+            logger.warning("content_tsv lookup skipped: {}", type(e).__name__)
+            return False
+    return _stored_transcript_tsv
+
+
+async def suggest_corrected_query(raw: str | None) -> str | None:
+    """The nearest real spelling of a whole search query, or None (#4141).
+
+    Wraps `_suggest_corrected_query` with its own pooled connection, under the same transaction-scoped
+    `enable_seqscan = off` the documents leg uses, so unified search can correct a no-match query for every type.
+    Best-effort: any error (no pool, no lexicon) yields None and the search answers as typed.
+    """
+    if not raw or not raw.strip():
+        return None
+    try:
+        pool = await get_db_pool()
+        async with pool.acquire() as conn, conn.transaction():
+            await conn.execute("SET LOCAL enable_seqscan = off")
+            return await _suggest_corrected_query(conn, raw)
+    except Exception as e:  # noqa: BLE001 — best-effort; the search answers as typed
+        logger.debug(f"search query correction skipped: {e}")
+        return None
+
+
 async def search_documents_pg(
     query: Optional[str] = None,
     state: Optional[str] = None,
@@ -2357,7 +2491,7 @@ async def search_documents_pg(
             param_idx += 1
 
             order_by = (
-                f"ts_rank(to_tsvector('english', content), "
+                f"ts_rank(__RANK_TSV__, "
                 f"plainto_tsquery('english', ${q_idx})) DESC, event_date DESC NULLS LAST"
             )
             # Highlighted snippet around the matching passage
@@ -2395,7 +2529,7 @@ async def search_documents_pg(
             pool_size = max(DOCUMENT_CANDIDATE_POOL, safe_offset + capped_limit)
             sql = f"""
                 WITH candidates AS (
-                    SELECT {select_cols}, content
+                    SELECT {select_cols}, content__STORED_TSV__
                     FROM event_documents
                     WHERE __WHERE__
                     ORDER BY event_date {_tx_dir} NULLS LAST, event_document_id {_tx_dir}
@@ -2436,6 +2570,17 @@ async def search_documents_pg(
         plain_sql = sql.replace("__WHERE__", where_sql)
 
         async with pool.acquire() as conn:
+            stored_tsv = bool(query and query.strip()) and await has_stored_transcript_tsv(conn)
+            keyed_sql, plain_sql = (
+                s.replace("__STORED_TSV__", ", content_tsv" if stored_tsv else "").replace(
+                    "__RANK_TSV__",
+                    "coalesce(content_tsv, to_tsvector('english', content))"
+                    if stored_tsv
+                    else "to_tsvector('english', content)",
+                )
+                for s in (keyed_sql, plain_sql)
+            )
+
             # The planner under-costs the content detoast and prefers a seq
             # scan over the GIN index; for the bounded candidate pool the index
             # is ~60x faster, so force it for this single-table query only
@@ -2561,14 +2706,14 @@ async def search_meeting_documents_pg(
     """Full-text search over official meeting documents (agenda / minutes /
     attachments) backed by public.event_meeting_document.
 
-    Mirrors search_documents_pg but over the (tiny, ~2,900-row) meeting-document
-    mart: no two-phase candidate pool / SET LOCAL needed. Matches the STORED
-    content_tsv (GIN-indexed) which covers extracted PDF text plus title/body
-    metadata. The mart has no city/jurisdiction_name column, so the display name
+    Mirrors search_documents_pg: the newest MEETING_DOC_CANDIDATE_POOL matches are picked from the index first, then
+    ranked on their opening text, then the page is highlighted (#4140). Matching covers the served text plus
+    title/body; ensure_search_indexes indexes that expression. The total still counts every match
+    (search.count_meeting_documents). The mart has no city/jurisdiction_name column, so the display name
     and the optional city filter are derived from the jurisdiction_id slug.
 
     Args:
-        query: Search text (matched against content_tsv)
+        query: Search text (matched against the served text, title and body)
         state: Filter by state code ('AL') or full name ('Alabama')
         city: Filter by city name (matched against the jurisdiction_id slug)
         document_type: One of 'agenda' | 'minutes' | 'attachment' (whitelisted)
@@ -2620,13 +2765,17 @@ async def search_meeting_documents_pg(
             param_idx += 1
 
             order_by = (
-                f"ts_rank({_MEETING_DOC_TSV}, plainto_tsquery('english', ${q_idx})) DESC, "
+                f"ts_rank({_MEETING_DOC_RANK_TSV}, plainto_tsquery('english', ${q_idx})) DESC, "
                 "doc_date DESC NULLS LAST"
             )
+            _opening = f"left(coalesce(content, meeting_title, ''), {MEETING_DOC_SNIPPET_CHARS})"
+            _tsq = f"plainto_tsquery('english', ${q_idx})"
+            _hl = "'MaxFragments=2, MinWords=5, MaxWords=18, StartSel=<mark>, StopSel=</mark>'"
+            # Some documents run to 3 million characters: highlight the opening when the match is in it.
             snippet_sql = (
-                "ts_headline('english', coalesce(content, meeting_title, ''), "
-                f"plainto_tsquery('english', ${q_idx}), "
-                "'MaxFragments=2, MinWords=5, MaxWords=18, StartSel=<mark>, StopSel=</mark>')"
+                f"CASE WHEN to_tsvector('english', {_opening}) @@ {_tsq} "
+                f"THEN ts_headline('english', {_opening}, {_tsq}, {_hl}) "
+                f"ELSE ts_headline('english', coalesce(content, meeting_title, ''), {_tsq}, {_hl}) END"
             )
         else:
             order_by = "doc_date DESC NULLS LAST, event_meeting_document_id"
@@ -2638,7 +2787,7 @@ async def search_meeting_documents_pg(
             order_by = f"doc_date {_doc_dir} NULLS LAST, event_meeting_document_id"
 
         where_sql = " AND ".join(where_clauses) if where_clauses else "TRUE"
-        capped_limit = min(limit, 50)
+        capped_limit = min(limit, DOCUMENT_RESULT_CAP)
         safe_offset = max(offset, 0)
 
         select_cols = (
@@ -2647,13 +2796,37 @@ async def search_meeting_documents_pg(
             "state_code, state, word_count"
         )
 
-        sql = f"""
-            SELECT {select_cols}, {snippet_sql} AS snippet
-            FROM event_meeting_document
-            WHERE {where_sql}
-            ORDER BY {order_by}
-            LIMIT ${param_idx} OFFSET ${param_idx + 1}
-        """
+        if query and query.strip():
+            # Ids first: sorting every match with its text would read every match's text.
+            pool_size = max(MEETING_DOC_CANDIDATE_POOL, safe_offset + capped_limit)
+            sql = f"""
+                WITH pool AS MATERIALIZED (
+                    SELECT event_meeting_document_id
+                    FROM event_meeting_document
+                    WHERE {where_sql}
+                    ORDER BY doc_date {_doc_dir or 'DESC'} NULLS LAST, event_meeting_document_id
+                    LIMIT {pool_size}
+                ),
+                candidates AS MATERIALIZED (
+                    SELECT {select_cols}, content
+                    FROM pool JOIN event_meeting_document USING (event_meeting_document_id)
+                ),
+                page AS MATERIALIZED (
+                    SELECT *, row_number() OVER (ORDER BY {order_by}, event_meeting_document_id) AS page_rank
+                    FROM candidates
+                    ORDER BY page_rank
+                    LIMIT ${param_idx} OFFSET ${param_idx + 1}
+                )
+                SELECT {select_cols}, {snippet_sql} AS snippet FROM page ORDER BY page_rank
+            """
+        else:
+            sql = f"""
+                SELECT {select_cols}, {snippet_sql} AS snippet
+                FROM event_meeting_document
+                WHERE {where_sql}
+                ORDER BY {order_by}
+                LIMIT ${param_idx} OFFSET ${param_idx + 1}
+            """
         params.append(capped_limit)
         params.append(safe_offset)
 

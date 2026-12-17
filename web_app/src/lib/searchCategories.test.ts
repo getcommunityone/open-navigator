@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
   NON_ORG_SEARCH_CATEGORY_TYPES,
+  QUICK_SEARCH_CATEGORY_TYPES,
   SEARCH_CATEGORIES,
   SEARCH_CATEGORY_TYPES,
+  TEXT_SEARCH_CATEGORY_TYPES,
   categoryCountDisplay,
   categoryFromParams,
   countForCategory,
@@ -49,6 +51,13 @@ describe('search categories (#1221)', () => {
     expect(countForCategory(by('org:political'), tt, ot)).toBeUndefined()
     expect(countForCategory(by('all'), tt, ot)).toBeUndefined()
     expect(countForCategory(by('org:church'), tt, undefined)).toBeUndefined()
+  })
+
+  it('counts every type once, transcripts and documents in their own call (#4140)', () => {
+    expect([...TEXT_SEARCH_CATEGORY_TYPES].sort()).toEqual(['documents', 'meeting_documents', 'meetings'])
+    expect([...QUICK_SEARCH_CATEGORY_TYPES, ...TEXT_SEARCH_CATEGORY_TYPES].sort()).toEqual(
+      [...NON_ORG_SEARCH_CATEGORY_TYPES].sort(),
+    )
   })
 
   it('omits organizations from the non-org counts list and distinguishes loading vs unavailable (#2124)', () => {

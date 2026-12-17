@@ -226,6 +226,7 @@
     'homeless_resource':                   "_s.state_code in {{states}}",
     'care_location':                       "_s.state_code in {{states}}",
     'fatal_crash':                         "_s.state_code in {{states}}",
+    'entertainment_location':              "_s.state_code in {{states}}",
     'place_law_area':                      "_s.state_code in {{states}}",
     'place_topic_contact':                 "_s.state_code in {{states}}",
     'job_resource':                        "_s.state_code in {{states}}",
@@ -348,6 +349,7 @@
     'homeless_resource',
     'care_location',
     'fatal_crash',
+    'entertainment_location',
     'hospital_ed_time',
     'place_law_area',
     'place_topic_contact',
@@ -423,8 +425,8 @@
       trending.py and local_finance.py read; the id, code, rank, sample-title and
       load-time columns were never read (about 30 + 15 MB on Neon).
     * event_meeting_document (#557, #556): no stored content_tsv (search matches the
-      same expression instead). Full body text only for data-center matches and rows
-      linked from gold.data_center_agenda_item; everyone else gets left(content, 800)
+      same expression instead). Full body text only for documents that mention a data
+      center (meeting_document_served_content_sql, indexed by ensure_search_indexes); the rest get left(content, 800)
       so Legistar agenda/minutes (~37 MB of body) fit the Neon budget (~15 MB target). -#}
 {#- Speaker / comment slimming (#1389): gold keeps the full marts (the private API reads them), public serves only
     what api/routes/topics.py and api/routes/data_center_*.py read, so the Neon copy stays small.
@@ -491,9 +493,7 @@
     'event_meeting_document':
         'select event_meeting_document_id, event_meeting_id, jurisdiction_id, jurisdiction_type, census_geoid, '
         'state_code, state, document_type, document_url, doc_date, body_name, meeting_title, '
-        'case when content ~* \'data cent(er|re)|hyperscale|server farm\' '
-        'or event_meeting_document_id in (select event_meeting_document_id from gold.data_center_agenda_item) '
-        'then content else left(content, 800) end as content, '
+        ~ meeting_document_served_content_sql() ~ ' as content, '
         'word_count, source, created_at from gold.event_meeting_document',
     'meeting_comment':
         'select meeting_comment_id, video_id, meeting_date, jurisdiction_id, jurisdiction_name, state_code, state, '

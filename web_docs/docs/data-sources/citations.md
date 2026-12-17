@@ -2082,6 +2082,18 @@ more than 8,000 community reports by later in the year.
   from open pieces is skipped, never guessed. Matching outlines to data center sites is a later step.
 - **License / use:** ODbL. Credit as: "© OpenStreetMap contributors" wherever an outline shows.
 
+### OpenStreetMap US Layercake (venues and parks)
+
+**Organization:** OpenStreetMap US, from OpenStreetMap contributors' data
+**What they do:** Publishes OpenStreetMap as bulk GeoParquet files, so many places can be read without a live query service.
+
+- **Service:** https://openstreetmap.us/our-work/layercake/ (file: `https://data.openstreetmap.us/layercake/pois.parquet`)
+- **How we use it:** named music venues, arenas, stadiums and parks in the United States
+  (`python -m ingestion.osm.layercake`, [#3978](https://github.com/getcommunityone/open-navigator/issues/3978)), one read
+  per refresh. They land in `bronze.bronze_osm_entertainment_location` and show on the Entertainment map. See
+  [Entertainment locations layer](../development/entertainment-locations-layer.md).
+- **License / use:** ODbL. Credit as: "© OpenStreetMap contributors" wherever a place shows.
+
 ### USA Structures (FEMA and Oak Ridge National Laboratory)
 
 **Organization:** Oak Ridge National Laboratory (ORNL) and FEMA's Geospatial Response Office, published by Esri's

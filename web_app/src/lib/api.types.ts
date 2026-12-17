@@ -1950,6 +1950,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/community-sites/{jurisdiction_id}/statement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Community Site Statement
+         * @description Set the government's own description and links ("From [government]"); a verified claim only.
+         */
+        put: operations["put_community_site_statement_api_community_sites__jurisdiction_id__statement_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/community-sites/{jurisdiction_id}/takedown": {
         parameters: {
             query?: never;
@@ -3121,6 +3141,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/entertainment/location-states": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Entertainment Location States
+         * @description Mapped music venues, arenas and parks per state: a count of what OpenStreetMap holds, not of what exists.
+         */
+        get: operations["entertainment_location_states_api_entertainment_location_states_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/entertainment/locations": {
         parameters: {
             query?: never;
@@ -3665,6 +3705,28 @@ export interface paths {
          *     ``intermediate.int_events_channels`` (via ``jurisdiction_mapping_analysis.has_youtube_channel``).
          */
         get: operations["list_missing_youtube_channels_api_jurisdiction_mapping_missing_youtube_channel_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jurisdiction-mapping/quality-snapshot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Quality Snapshot
+         * @description The last saved website quality snapshot (JSON), or 404 when this server holds none.
+         *
+         *     ``python -m ingestion.jurisdictions.mapping.export_quality_json`` writes it.
+         */
+        get: operations["get_quality_snapshot_api_jurisdiction_mapping_quality_snapshot_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8846,6 +8908,7 @@ export interface components {
             bodies: components["schemas"]["api__routes__governing_bodies__Body"][];
             /** Eligible */
             eligible: boolean;
+            from_government?: components["schemas"]["GovernmentStatement"] | null;
             governing?: components["schemas"]["GoverningLink"] | null;
             /** Ineligible Reason */
             ineligible_reason?: ("not_a_census_place" | "statistical_subdivision" | "consolidated_city" | "inactive_census_place" | "has_website") | null;
@@ -12143,6 +12206,24 @@ export interface components {
              */
             source: string;
         };
+        /**
+         * GovernmentStatement
+         * @description 'From [government]' (#3912): the government's own short description and links, written under a verified
+         *     claim and shown apart from the record, never over it.
+         */
+        GovernmentStatement: {
+            /** Description */
+            description?: string | null;
+            /** Government Name */
+            government_name: string;
+            /**
+             * Links
+             * @default []
+             */
+            links: components["schemas"]["StatementLink"][];
+            /** Updated At */
+            updated_at?: string | null;
+        };
         /** GrandkidOutlookResponse */
         GrandkidOutlookResponse: {
             /** Cz Name */
@@ -13648,6 +13729,48 @@ export interface components {
             state?: string | null;
             /** State Code */
             state_code?: string | null;
+        };
+        /** LocationStateCount */
+        LocationStateCount: {
+            /** Arenas Or Stadiums */
+            arenas_or_stadiums: number;
+            /** Music Venues */
+            music_venues: number;
+            /** Parks */
+            parks: number;
+            /** State Code */
+            state_code: string;
+            /** Total */
+            total: number;
+        };
+        /** LocationStateCounts */
+        LocationStateCounts: {
+            /**
+             * Attribution
+             * @default © OpenStreetMap contributors
+             */
+            attribution: string;
+            /**
+             * Attribution Url
+             * @default https://www.openstreetmap.org/copyright
+             */
+            attribution_url: string;
+            /**
+             * Available
+             * @description False until public.entertainment_location is published.
+             * @default false
+             */
+            available: boolean;
+            /**
+             * Coverage Note
+             * @default OpenStreetMap is mapped by volunteers: small or new venues, and bars that host bands, are often missing, and park mapping varies by county. A count of places is a count of what is mapped, not of what exists.
+             */
+            coverage_note: string;
+            /**
+             * States
+             * @default []
+             */
+            states: components["schemas"]["LocationStateCount"][];
         };
         /** LocationsResponse */
         LocationsResponse: {
@@ -18752,6 +18875,26 @@ export interface components {
              * @description 2-letter state code (the primary key of state_unemployment_help).
              */
             state_code: string;
+        };
+        /**
+         * StatementIn
+         * @description The government's own words for its page. Plain text; links are https only.
+         */
+        StatementIn: {
+            /** Description */
+            description?: string | null;
+            /** Links */
+            links?: components["schemas"]["StatementLink"][];
+        };
+        /**
+         * StatementLink
+         * @description One of the government's own links: plain label, https address.
+         */
+        StatementLink: {
+            /** Label */
+            label: string;
+            /** Url */
+            url: string;
         };
         /** StatementResults */
         StatementResults: {
@@ -25524,6 +25667,41 @@ export interface operations {
             };
         };
     };
+    put_community_site_statement_api_community_sites__jurisdiction_id__statement_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jurisdiction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatementIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GovernmentStatement"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     request_takedown_api_community_sites__jurisdiction_id__takedown_post: {
         parameters: {
             query?: never;
@@ -27329,6 +27507,26 @@ export interface operations {
             };
         };
     };
+    entertainment_location_states_api_entertainment_location_states_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationStateCounts"];
+                };
+            };
+        };
+    };
     entertainment_locations_api_entertainment_locations_get: {
         parameters: {
             query: {
@@ -28273,6 +28471,24 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    get_quality_snapshot_api_jurisdiction_mapping_quality_snapshot_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -30740,6 +30956,10 @@ export interface operations {
                 district_function?: string | null;
                 /** @description A county's jurisdiction_id. Narrows the jurisdictions results to special districts listed in that county (by the county of the district's mailing address, #2927). filters.district_county_name echoes the county's name from the matched districts. */
                 district_county?: string | null;
+                /** @description Keep jurisdictions with at least this many people (#4145). Places with no population on record, which include every town and special district, are left out. Jurisdictions only. */
+                min_population?: number | null;
+                /** @description Keep jurisdictions with a website on record (#4145). Jurisdictions only. */
+                has_website?: boolean;
                 /** @description Filter organizations by NTEE code */
                 ntee_code?: string | null;
                 /** @description Comma-separated organization sub-types (OR'd), applied to the organizations type: nonprofit, foundation (private foundations, IRS foundation_code 02/03/04), church (places of worship), government, company (businesses + companies), healthcare, education, political. Omit for every searchable org type. */

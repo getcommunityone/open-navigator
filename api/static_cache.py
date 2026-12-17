@@ -1,7 +1,6 @@
 """Static file serving with HTTP caching for the public ``/data`` tree.
 
-The census-map marts, per-state ZCTA tiles, and the jurisdiction-quality
-snapshot are large (hundreds of KB to several MB), change only on a
+The census-map marts and per-state ZCTA tiles are large (hundreds of KB to several MB), change only on a
 pipeline/vintage cadence, and are read far more than they are written. That is
 the textbook profile for browser/CDN caching.
 
