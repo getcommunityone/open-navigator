@@ -23,6 +23,7 @@ from opentelemetry import trace
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
+from api.chat_site_counts import CANT_COUNT, Scope, answer_site_count
 from api.routes.meetings import TranscriptCue, _coerce_segments
 from api.routes.search_postgres import (
     get_db_pool,
@@ -490,12 +491,16 @@ async def load_segments_for_video(video_id: str) -> List[TranscriptCue]:
 
 # Bumped whenever the system prompts below change (AGENTS.md, "Version and test it").
 # 2026-11-25.1 (#1011): brief Markdown answers, one lead sentence + at most 6 linked bullets.
-CHAT_PROMPT_VERSION = "2026-11-25.1"
+# 2026-12-17.1 (#4283): the model is told it sees a few meetings out of all we hold, so it never gives a total, and it
+# no longer explains its answer by the words the search matched.
+CHAT_PROMPT_VERSION = "2026-12-17.1"
 
 _SYSTEM_SUMMARIES = """You answer questions about local government meetings using ONLY the meeting summaries provided.
 Rules:
-- Base every claim on those summaries. If they do not cover the question, say you found nothing relevant in the meetings provided.
+- Base every claim on those summaries. If they do not cover the question, say you found nothing relevant in our meetings.
 - Never invent dollar amounts, vote counts, or other figures that are not in the summaries.
+- You see only a few of the meetings we hold, never all of them. If the question asks how many, how often, or for a total or a complete list, say you can't count that from a few meetings, then give what these meetings show. Never present the number of meetings you were given as an answer.
+- Write for a resident. Never mention search terms, matching, or "the provided meetings".
 - Be brief. Format in Markdown, exactly like this:
   - One short lead sentence that answers the question.
   - Then at most 6 bullets, one per place or meeting, each one sentence:
@@ -719,6 +724,22 @@ async def chat_meetings(body: ChatMeetingsRequest, request: Request) -> ChatMeet
                 span=span,
             ), TEXT_FIELDS)
 
+        # "How many videos are on this site?" (#4283): our own totals, no model call.
+        totals = await answer_site_count(
+            question,
+            Scope(
+                state_code=(normalize_state_input(body.state) or "").upper() or None,
+                city=(body.city or "").strip() or None,
+                county_fips=(body.county_fips or "").strip() or None,
+            ),
+            await get_db_pool(),
+        )
+        if totals is not None:
+            span.set_attribute("chat.mode", "site_count")
+            return await redact_response(
+                ChatMeetingsResponse(answer=totals, citations=[], found=totals != CANT_COUNT, mode="site_count"), TEXT_FIELDS
+            )
+
         meetings, match = await search_meetings_with_match(
             query=question,
             state=body.state,
@@ -760,7 +781,7 @@ async def chat_meetings(body: ChatMeetingsRequest, request: Request) -> ChatMeet
             prompt += (
                 "\n\nNote: no meeting matched every word of the question. These meetings mention at least one of: "
                 + ", ".join(chat_search_terms(question))
-                + ". Say which of these terms each meeting you use is about, and say plainly if none answers the question."
+                + ". Use only a meeting that is really about what was asked, and say plainly if none answers the question."
             )
         try:
             text, model, in_tok, out_tok, usd = await run_in_threadpool(

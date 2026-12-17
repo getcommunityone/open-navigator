@@ -30,7 +30,7 @@ export type SearchGet = (params: Record<string, unknown>) => Promise<TabCountsRe
  *
  * `baseParams` are the shared search params (query and filters). The first call is `counts_only`; a second call,
  * only for the selected types the first left out, uses the old `limit=1` form. Every number is a real total from
- * the API; a type neither call could total stays out of `type_totals` (shown as no tab), never a made-up zero.
+ * the API; a type neither call could total stays out of `type_totals` (its tab shows "—", #4162), never a made-up zero.
  */
 export async function fetchTabCounts(
   get: SearchGet,
@@ -52,7 +52,7 @@ export async function fetchTabCounts(
         if (typeof v === 'number') totals[t] = v
       }
     } catch {
-      // The counted types still show; the missing ones stay out (no tab), as when a count times out.
+      // The counted types still show; the missing ones stay out of type_totals (their tabs show "—", #4162).
     }
   }
   const total_results = Object.values(totals).reduce<number>((sum, v) => sum + (typeof v === 'number' ? v : 0), 0)
