@@ -124,6 +124,23 @@ Explore the issues shaping communities.
   - ✅ Ask your city a question *(added)*
 - ✅ **Data center jobs and records** `/data-centers` *(added)*
 
+#### Filters in Data stories
+
+**Map**
+
+| Filter | Choices | Status |
+|---|---|---|
+| **Question** | All questions, or one of the topic's questions | ✅ |
+| **Compare** | Public comments, official votes, officials vs. public, survey | ✅ |
+| **Neutral comments** | Leave out or include | ✅ |
+| **Map layer** | Comments, or the topic's one place layer: data centers, cameras, shelters, job centers, health centers, deadly crashes, venues and parks, where it's allowed | ✅ |
+
+**Story**
+
+| Filter | Choices | Status |
+|---|---|---|
+| **Story screen** | Any screen in the story | ✅ |
+
 ### Your town
 
 Local news, government and community.
@@ -187,6 +204,52 @@ Local news, government and community.
   - ✅ Previous editions, by year
   - ✅ Manage alerts
 
+#### Filters in Your town
+
+**Meetings**
+
+| Filter | Choices | Status |
+|---|---|---|
+| **Time** | Past month, past 3 months, past year, all time | ✅ |
+
+**Money, in Show me my money**
+
+| Filter | Choices | Status |
+|---|---|---|
+| **Your bill** | Own or rent, home value, spending, fees | ✅ |
+| **Guessing game** | Combined, city, county, state, school | ✅ |
+| **Grandkids forecast** | Parent income, child race, child gender | ✅ |
+
+**Local News**
+
+| Filter | Choices | Status |
+|---|---|---|
+| **Local news** | Section and date | ⬜ |
+
+**Community**
+
+| Filter | Choices | Status |
+|---|---|---|
+| **Get help here** | Shelter, food, health care, women, pets allowed | ✅ |
+
+**Events**
+
+| Filter | Choices | Status |
+|---|---|---|
+| **Events** | Kind (entertainment, school, community), date, venue, free or paid. Public meetings stay under Meetings | 🟡 |
+
+**Public Notices**
+
+| Filter | Choices | Status |
+|---|---|---|
+| **Public notices** | Kind, government, deadline | ⬜ |
+
+**Our Town Weekly**
+
+| Filter | Choices | Status |
+|---|---|---|
+| **Past newsletters** | Year and week today; month is new | 🟡 |
+
 ### Search
 
 Search and browse the records.
@@ -245,6 +308,81 @@ Search and browse the records.
   - ✅ Nonprofit tax return (990) `/efile990/…` *(added)*
   - ⬜ Local news article, event and public notice *(added)*: needed if they become results
 
+#### Filters in Search
+
+**For every result**
+
+| Filter | Choices | Status |
+|---|---|---|
+| **Result types** | Any mix of 14 types, with Select all and Clear | ✅ |
+| **State** | All 50 states and DC | ✅ |
+| **City and board or council** | Boards listed once a place is chosen | ✅ |
+| **Sort** | Relevance; newest; oldest; theme; outcome; name; revenue; assets | ✅ |
+| **Date range** | From and to. Today results can only be sorted by date | ⬜ |
+| **Full text** | Include bills, transcripts and summaries | ✅ |
+
+**Meetings, documents and decisions**
+
+| Filter | Choices | Status |
+|---|---|---|
+| **Document type** | Agenda, notes (minutes), attachments | ✅ |
+| **Topic** | Type to find a topic | ✅ |
+| **Cause** | 17 causes, animals to youth | ✅ |
+| **Question** | Any policy question | ✅ |
+
+**Organizations**
+
+| Filter | Choices | Status |
+|---|---|---|
+| **Organization type** | Nonprofits, foundations, places of worship, government bodies, companies, healthcare, schools, political groups | ✅ |
+| **Nonprofit category** | 25 IRS categories, arts to mutual benefit | ✅ |
+
+**Bills and laws**
+
+| Filter | Choices | Status |
+|---|---|---|
+| **Legislation type and subtype** | Lists come from the data | ✅ |
+
+**News, events and notices**
+
+| Filter | Choices | Status |
+|---|---|---|
+| **News section, event date and venue, notice type** | For the new result types | ⬜ |
+
+**Places**
+
+| Filter | Choices | Status |
+|---|---|---|
+| **Level** | City, county, state, school district, special district, town, village | ✅ |
+| **What the district does** | List of district functions | ✅ |
+| **State, county, city** | Any | ✅ |
+| **Has a website** | Yes or any. The map is not narrowed by it yet | ✅ |
+| **Minimum population** | 10,000 up to 1,000,000. Towns have no population on record, and the map is not narrowed by it yet | ✅ |
+
+**Topics**
+
+| Filter | Choices | Status |
+|---|---|---|
+| **Show** | All major topics, not yet a story, live stories | ✅ |
+| **Measure** | Share of meetings, meeting count | ✅ |
+| **Sort** | Biggest rise, most discussed, most heated | ✅ |
+| **Where towns stand** | Place size (large, mid-size, small), state, topic | ✅ |
+
+**Questions and decisions**
+
+| Filter | Choices | Status |
+|---|---|---|
+| **Questions: outcome** | Approved, denied, moratorium, deferred, other | ✅ |
+| **Decisions map** | State, theme | ✅ |
+| **Public comment by decision** | State; sort by net support or most speakers | ✅ |
+
+**People and nonprofits**
+
+| Filter | Choices | Status |
+|---|---|---|
+| **People** | Keyword, city | ✅ |
+| **Nonprofits** | City, keyword, category | ✅ |
+
 ### Header and home
 
 On every page, and the front door.
@@ -279,6 +417,21 @@ On every page, and the front door.
   - ✅ Chat, About, Corrections, Our impact *(added)*
   - ✅ Privacy, terms and data provider terms *(added)*
   - ✅ Social links *(added)*
+
+#### Filters in Header and home
+
+**Place picker, on every page**
+
+| Filter | Choices | Status |
+|---|---|---|
+| **Place** | National, state, or city, by address, ZIP or name | ✅ |
+
+**Home search box**
+
+| Filter | Choices | Status |
+|---|---|---|
+| **Search in** | All, each result type, 8 kinds of organization | ✅ |
+| **Location level** | City, state, national | ✅ |
 
 ### Profile
 
@@ -316,6 +469,14 @@ Account, newsletters and alerts.
 - ✅ **Sign-in choices** *(added)*
 - ✅ **Sign out**
 
+#### Filters in Profile
+
+**Alerts**
+
+| Filter | Choices | Status |
+|---|---|---|
+| **Alerts** | Followed topics; in the weekly email or a daily one; each can be turned off | ✅ |
+
 ### Data Explorer
 
 Census maps and comparisons.
@@ -330,6 +491,16 @@ Census maps and comparisons.
   - ✅ Over time *(added)*
   - ✅ Go further *(added)*
 - ✅ **Scorecard** `/data-explorer/scorecard`
+
+#### Filters in Data Explorer
+
+**Data Explorer**
+
+| Filter | Choices | Status |
+|---|---|---|
+| **Map** | Measure (22), year, filled map or bubbles, color scale, actual value or % change or % vs. nation, ZIP outlines | ✅ |
+| **Analysis** | Theme, measure, year, sort, region, minimum %, columns | ✅ |
+| **Scorecard** | State; county or city; compare with country, region or state; 1, 3 or 5 year trend | ✅ |
 
 ### How it works
 
@@ -397,101 +568,14 @@ For authorized users only.
   - ✅ Archive editions
   - ⬜ Manage subscriptions
 
-## Every filter
+#### Filters in Admin
 
-"Not saved" means the choice is lost on refresh. Otherwise the last column is the name in the page address, so a filtered
-view can be shared.
+**Admin**
 
-### On every page
-
-| Filter | Choices | Status | In the address |
-|---|---|---|---|
-| **Place** | National, state, or city, by address, ZIP or name | ✅ | state, city |
-
-### Home page filters
-
-| Filter | Choices | Status | In the address |
-|---|---|---|---|
-| **Search in** | All, each result type, 8 kinds of organization | ✅ | types, org_type |
-| **Location level** | City, state, national | ✅ | not saved |
-| **Time, for Your town** | Past month, past 3 months, past year, all time | ✅ | not saved |
-
-### Topic maps, on home and in stories filters
-
-| Filter | Choices | Status | In the address |
-|---|---|---|---|
-| **Question** | All questions, or one of the topic's questions | ✅ | proposition |
-| **Compare** | Public comments, official votes, officials vs. public, survey | ✅ | compare |
-| **Neutral comments** | Leave out or include | ✅ | neutral |
-| **Map layer** | Comments, or the topic's one place layer: data centers, cameras, shelters, job centers, health centers, deadly crashes, venues and parks, where it's allowed | ✅ | layer |
-| **Story screen** | Any screen in the story | ✅ | screen |
-
-### Search page filters
-
-| Filter | Choices | Status | In the address |
-|---|---|---|---|
-| **Result types** | Any mix of 14 types, with Select all and Clear | ✅ | types |
-| **State** | All 50 states and DC | ✅ | state |
-| **City and board or council** | Boards listed once a place is chosen | ✅ | city, body |
-| **Sort** | Relevance; newest; oldest; theme; outcome; name; revenue; assets | ✅ | sort |
-| **Organization type** | Nonprofits, foundations, places of worship, government bodies, companies, healthcare, schools, political groups | ✅ | org_type |
-| **Nonprofit category** | 25 IRS categories, arts to mutual benefit | ✅ | ntee |
-| **Document type** | Agenda, notes (minutes), attachments | ✅ | document_type |
-| **Topic** | Type to find a topic | ✅ | topic_id |
-| **Cause** | 17 causes, animals to youth | ✅ | cause_id |
-| **Question** | Any policy question | ✅ | question_id |
-| **Full text** | Include bills, transcripts and summaries | ✅ | full_text |
-| **Legislation type and subtype** | Lists come from the data | ✅ | type, subtype |
-| **Date range** | From and to. Today results can only be sorted by date | ⬜ | proposed |
-| **News section, event date and venue, notice type** | For the new result types | ⬜ | proposed |
-
-### Browse pages filters
-
-| Filter | Choices | Status | In the address |
-|---|---|---|---|
-| **Places: level** | City, county, state, school district, special district, town, village | ✅ | levels |
-| **Places: what the district does** | List of district functions | ✅ | function |
-| **Places: state, county, city** | Any | ✅ | state, county, city |
-| **Places: has a website** | Yes or any. The map is not narrowed by it yet | ✅ | has_website |
-| **Places: minimum population** | 10,000 up to 1,000,000. Towns have no population on record, and the map is not narrowed by it yet | ✅ | min_population |
-| **All topics: show** | All major topics, not yet a story, live stories | ✅ | show |
-| **All topics: measure** | Share of meetings, meeting count | ✅ | not saved |
-| **All topics: sort** | Biggest rise, most discussed, most heated | ✅ | sort |
-| **Questions: outcome** | Approved, denied, moratorium, deferred, other | ✅ | outcome |
-| **Where towns stand** | Place size (large, mid-size, small), state, topic | ✅ | band, state, topic |
-| **Decisions map** | State (saved in the address) and theme (not saved) | ✅ | state |
-| **Public comment by decision** | State; sort by net support or most speakers | ✅ | state, order |
-| **Nonprofits** | City, keyword, category | ✅ | not saved |
-| **People** | Keyword, city | ✅ | not saved |
-
-### Your town filters
-
-| Filter | Choices | Status | In the address |
-|---|---|---|---|
-| **Get help here** | Shelter, food, health care, women, pets allowed | ✅ | help |
-| **Past newsletters** | Year and week today; month is new | 🟡 | week in the address |
-| **Alerts** | Followed topics; in the weekly email or a daily one; each can be turned off | ✅ | saved to the account |
-| **Money: your bill** | Own or rent, home value, spending, fees | ✅ | not saved |
-| **Money: guessing game** | Combined, city, county, state, school | ✅ | not saved |
-| **Money: grandkids** | Parent income, child race, child gender | ✅ | not saved |
-| **Local news** | Section and date | ⬜ | proposed |
-| **Events** | Date, kind, venue, free or paid. One venue has events so far | 🟡 | proposed |
-| **Public notices** | Kind, government, deadline | ⬜ | proposed |
-
-### Data Explorer filters
-
-| Filter | Choices | Status | In the address |
-|---|---|---|---|
-| **Map** | Measure (22), year, filled map or bubbles, color scale, actual value or % change or % vs. nation, ZIP outlines | ✅ | viz, scale, valueMode, zipOutline |
-| **Analysis** | Theme, measure, year, sort, region, minimum %, columns | ✅ | theme, metric, vintage, sort, region, min, cols |
-| **Scorecard** | State; county or city; compare with country, region or state; 1, 3 or 5 year trend | ✅ | state, county, place, bench, trend |
-
-### Admin filters
-
-| Filter | Choices | Status | In the address |
-|---|---|---|---|
-| **Story quality** | Story, state, city | ✅ | story, state, city |
-| **Batch jobs** | State, group, stage, status | ✅ | state, cohort, stage, status |
+| Filter | Choices | Status |
+|---|---|---|
+| **Story quality** | Story, state, city | ✅ |
+| **Batch jobs** | State, group, stage, status | ✅ |
 
 ## Every drill-down, and the action it should end in
 
