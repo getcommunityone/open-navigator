@@ -516,6 +516,11 @@ class SpeakerClaim(Base):
             "comment_source IN ('public_comment', 'meeting_comment', 'passage_speaker')",
             name="ck_speaker_claim_comment_source",
         ),
+        # Migration 132 (#4294): only a hide or remove may outlive the account that asked for it.
+        CheckConstraint(
+            "user_id IS NOT NULL OR requested_action IN ('hide', 'remove')",
+            name="ck_speaker_claim_user_or_hidden",
+        ),
         Index("ix_speaker_claim_comment_user", "public_comment_id", "user_id"),
     )
 
@@ -525,8 +530,9 @@ class SpeakerClaim(Base):
     # quotes carry as data_center_comment_id), or passage_speaker (meeting_passage_speaker_id or
     # meeting_speaker_intro_id, #1281).
     comment_source = Column(String(16), nullable=False)
+    # Null once the account is deleted: a hide or remove stays in force without the person (api/account_deletion.py).
     user_id = Column(
-        Integer, ForeignKey("user.user_id", ondelete="CASCADE"), nullable=False, index=True
+        Integer, ForeignKey("user.user_id", ondelete="CASCADE"), nullable=True, index=True
     )
     requested_action = Column(String(10), nullable=False)
     status = Column(String(10), nullable=False, default="pending", server_default=text("'pending'"))

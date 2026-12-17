@@ -198,6 +198,9 @@ This repo is public. Private operations records and the pages that run on them d
 - **Private records stay out.** Data requests, API access requests, tech grants, keys and balances, and donations go
   in the `agile_navigator` database. They never go in this repo's issues, docs or files, and that includes their
   drafts and images.
+  **Exception (owner, 2026-12-17, #4308):** the README's Sponsors section may list support we have asked for, as waiting
+  or declined. Each line gives only the program, what we asked for and the month. List a request only when there is a
+  record that it was sent.
 
 ## Privacy and data ethics
 

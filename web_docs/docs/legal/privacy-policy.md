@@ -330,7 +330,7 @@ You have the right to request deletion of:
 - Saved searches and notes
 
 **How to exercise:**
-1. Delete your account through account settings (self-service), or
+1. Delete your account yourself in Settings → My account → Profile, or
 2. Email us at johnbowyer@communityone.com
 3. See detailed instructions at [Data Deletion Request](./data-deletion.md)
 
