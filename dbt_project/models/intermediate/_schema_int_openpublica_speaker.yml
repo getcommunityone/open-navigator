@@ -1,0 +1,60 @@
+version: 2
+
+models:
+  - name: int_openpublica_transcript__speaker_turn
+    description: >
+      #2968: who speaks when in each Open Publica transcript that carries speaker numbers. One row per (meeting_id,
+      turn_index); a change of speaker number starts a turn. Private: speaker_name is the full name. A served model
+      shortens everyone who isn't an official to "First L.", and never publishes this one.
+    constraints:
+      - type: primary_key
+        columns: [meeting_id, turn_index]
+    columns:
+      - name: meeting_id
+        description: "Open Publica meeting id (stg_openpublica__meetings.meeting_id)."
+        data_type: text
+        constraints: [{type: not_null}]
+        tests:
+          - relationships:
+              to: ref('stg_openpublica__meetings')
+              field: meeting_id
+      - name: turn_index
+        description: "1-based place of the turn in the meeting."
+        data_type: integer
+        constraints: [{type: not_null}]
+      - name: speaker_number
+        description: "Open Publica's number for the voice. It means one voice within this recording only."
+        data_type: integer
+        constraints: [{type: not_null}]
+      - name: start_seconds
+        description: "Where the turn starts in the recording, in seconds."
+        data_type: numeric
+      - name: end_seconds
+        description: "Where the turn ends, in seconds."
+        data_type: numeric
+      - name: segment_ids
+        description: "The transcript segments the turn is made of, in order (raw -> 'segments' -> id)."
+        data_type: integer[]
+      - name: speaker_name
+        description: >
+          The voice's name in full, or the surname alone when the first name isn't confirmed. Null when the words don't
+          show who it is, and always null for minors and at school bodies' meetings.
+        data_type: text
+      - name: speaker_role
+        description: "official, staff, applicant, public or unknown, from what the voice does and says in this meeting."
+        data_type: text
+      - name: name_basis
+        description: "How the words point to this voice: says own name, called on, answered by name, or the rule's clue."
+        data_type: text
+      - name: name_evidence_quote
+        description: "The words from the transcript that gave the name."
+        data_type: text
+      - name: name_source
+        description: "rule (free text rules) or model (Claude Haiku, then the same checks)."
+        data_type: text
+        tests:
+          - accepted_values:
+              values: [rule, model]
+      - name: names_as_of
+        description: "When this meeting's names last changed in bronze; -infinity when none has been looked for."
+        data_type: timestamptz

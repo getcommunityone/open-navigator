@@ -1,0 +1,213 @@
+"""Names for numbered voices (#2968): one test per mistake found by hand-checking real meetings. Names here are made up."""
+
+from types import SimpleNamespace
+
+import pytest
+from llm.openpublica.speaker_names import checks, choose, clues, people, prompt, rules, run
+
+
+def turn(voice, text, start=0):
+    return [start, voice, len(text.split()), text]
+
+
+def rule(first, last, tier="A said it", role="public", kind="my_name", quote=""):
+    return {"f": first, "l": last, "tier": tier, "role": role, "why": [(kind, 0, quote)]}
+
+
+def pick(turns, rules=None, answers=(), minors=(), listed=(), firsts=("anna", "mark", "rachel", "diane")):
+    words = {}
+    for t in turns:
+        words[t[1]] = words.get(t[1], 0) + t[2]
+    words = {s: max(n, choose.MIN_WORDS) for s, n in words.items()}
+    return choose.choose(turns, words, rules or {}, list(answers), set(minors), list(listed), set(firsts))
+
+
+def ai(v, name, sure="high", **kw):
+    return {"v": v, "name": name, "role": "public", "sure": sure, "minor": False, "proof": "", **kw}
+
+
+def test_says_own_name_is_a_clue_but_her_name_is_not():
+    own = clues.clues([turn(1, "Hello, my name is Anna Torvald and I live on Elm Street.")])
+    other = clues.clues([turn(1, "We hired a grant writer. Her name is Anna Torvald. Thank you all.")])
+    assert [c[3] for c in own] == ["my_name"]
+    assert other == []
+
+
+def test_model_name_refused_when_the_voice_talks_about_someone_else():
+    turns = [turn(1, "Any reports?"), turn(2, "Yes, we hired a grant writer, her name is Anna Torvald, welcome her.")]
+    named, refused = pick(turns, answers=[ai(2, "Anna Torvald")])
+    assert named == {} and refused == {"no words point to this voice": 1}
+
+
+def test_person_spoken_to_is_not_the_speaker():
+    turns = [turn(1, "Any comments from the council tonight?"), turn(2, "Thank you, Mayor Torvald. I support this plan.")]
+    assert checks.evidence(turns, 2, "Torvald") is None
+
+
+def test_called_on_then_speaks():
+    turns = [turn(1, "Our next speaker is Anna Torvald."), turn(2, "Good evening. I am here about the new park plan.")]
+    named, _ = pick(turns, answers=[ai(2, "Anna Torvald")])
+    assert (named[2].first, named[2].last, named[2].basis) == ("Anna", "Torvald", "called on")
+
+
+def test_clerk_reading_the_roll_is_not_named_from_it():
+    turns = [
+        turn(1, "Commissioner Adler."), turn(2, "Here."), turn(1, "Commissioner Brandt."), turn(3, "Here."),
+        turn(1, "Commissioner Castell."), turn(4, "Here."), turn(1, "Thank you."),
+    ]  # fmt: skip
+    assert checks.reads_the_roll(turns, 1, "Castell")
+    assert not checks.reads_the_roll(turns, 4, "Castell")
+
+
+def test_one_voice_answering_for_two_people_is_not_named():
+    turns = [
+        turn(1, "Councilmember Adler."), turn(2, "Present."), turn(1, "Councilmember Brandt."), turn(2, "Present."),
+        turn(1, "Mayor Castell."), turn(3, "Present."),
+    ]  # fmt: skip
+    assert checks.only_shared_roll_answers(turns, 2, "Brandt", people.same)
+    assert not checks.only_shared_roll_answers(turns, 3, "Castell", people.same)
+    real = [*turns, turn(1, "Councilmember Brandt."), turn(2, "I would like to ask staff how much the new trucks cost us.")]
+    assert not checks.only_shared_roll_answers(real, 2, "Brandt", people.same)
+
+
+@pytest.mark.parametrize(
+    ("spoken", "first", "listed", "kept"),
+    [
+        ("Pratin Adler.", "Pratin", [], None),  # a misheard "Pro Tem Adler"
+        ("Councilmember Adler.", "Rachel", [], None),  # borrowed from someone with a similar surname
+        ("Councilmember Adler.", "Rachel", [("Rachel", "Adler")], "Rachel"),
+        ("And now Councilmember Diane Adler.", "Diane", [], "Diane"),
+    ],
+)
+def test_first_name_needs_support(spoken, first, listed, kept):
+    turns = [turn(1, "Next we will hear from the council. " + spoken), turn(2, "Thank you, I have a few things to report.")]
+    named, _ = pick(turns, rules={2: rule(first, "Adler", role="official", kind="called")}, listed=listed)
+    assert (named[2].first, named[2].last) == (kept, "Adler")
+
+
+@pytest.mark.parametrize("how", ["flag", "rule", "answer"])
+def test_a_minor_is_never_named(how):
+    turns = [turn(1, "Good evening. My name is Anna Torvald. I'm a senior at the high school and I love the library.")]
+    named, refused = pick(
+        turns,
+        rules={1: rule("Anna", "Torvald", role="minor (no name)" if how == "rule" else "public")},
+        answers=[ai(1, "Anna Torvald", minor=how == "answer")],
+        minors={1} if how == "flag" else (),
+    )
+    assert named == {} and refused == {"minor": 1}
+
+
+def test_low_sure_answers_and_weak_rules_are_left_out():
+    turns = [turn(1, "Next is Anna Torvald."), turn(2, "Good evening, I am here about the new park plan.")]
+    assert pick(turns, answers=[ai(2, "Anna Torvald", sure="low")])[0] == {}
+    assert pick(turns, rules={2: rule("Anna", "Torvald", tier="D weak")})[0] == {}
+
+
+def test_first_name_only_is_kept_as_a_first_name():
+    named, _ = pick([turn(1, "Hi, my name's Anna, I want to talk about the parks.")], answers=[ai(1, "Anna")])
+    assert (named[1].first, named[1].last) == ("Anna", None)
+
+
+def test_prompt_sends_the_lines_around_unnamed_voices_and_stays_short():
+    turns = [turn(9, f"Filler sentence number {i} about nothing at all.") for i in range(2000)]
+    turns[1000:1000] = [turn(1, "Next is Anna Torvald."), turn(2, "Good evening, I am here about the park.")]
+    text = prompt.build_prompt(
+        turns, [2], place="Testville", state_code="MN", body="Council", known=["Mark Adler (mayor)"], summary_names=[]
+    )
+    assert "V1: Next is Anna Torvald.\nV2: Good evening" in text and text.endswith("Name these voices: V2")
+    assert len(text) < prompt.MAX_PROMPT_CHARS + 2000
+
+
+@pytest.mark.parametrize(
+    ("text", "want"),
+    [
+        ('Here:\n[{"v":"V3","name":"Anna"}]', [{"v": 3, "name": "Anna"}]),
+        ("[]", []),
+        ('[{"v":3,"name":"An', None),
+        ("I can't tell.", None),
+    ],
+)
+def test_parse_answer(text, want):
+    assert prompt.parse_answer(text) == want
+
+
+def meeting(mid="a" * 24, title="City Council Regular Meeting", turns=None):
+    talk = [turn(1, "Please go on with the next part of the report for us now.") for _ in range(rules.MIN_TURNS)]
+    intro = [
+        turn(1, "Our next speaker is Mister Torvald. Please come up to the podium."),
+        turn(2, "Good evening council, I came to ask about the sidewalks on my block. " * 3),
+        turn(3, "Hello, my name is Anna Adler and I live on Elm Street. " + "Please fix the sidewalks on my block. " * 5),
+    ]
+    return rules.Meeting(mid, "testville", "Testville", "city", "MN", title, "Council", turns or intro + talk)
+
+
+def test_rules_name_the_sure_voice_and_ask_about_the_rest():
+    v = rules.read_place([meeting()], rules.Lists())[0]
+    assert (v.rules[3]["f"], v.rules[3]["l"], v.rules[3]["tier"]) == ("Anna", "Adler", "A said it")
+    assert 3 not in v.ask and {1, 2} <= set(v.ask)
+
+
+def test_school_meetings_are_never_asked_about():
+    v = rules.read_place([meeting(title="Testville School Board Meeting")], rules.Lists())[0]
+    assert v.ask == [] and v.meeting.is_school
+
+
+def test_lists_split_names_and_match_the_place():
+    lists = rules.build_lists(
+        [("Dr. Anna B. Torvald, Jr.", "Council Member", "City of Testville", "MN")], [("m1", "Mark Adler (Chair)")], []
+    )
+    m = meeting("m1")
+    assert lists.for_place(m) == [(["Anna", "B", "Torvald"], "council member")]
+    assert set(lists.pairs(m)) == {("Anna", "Torvald"), ("Mark", "Adler")}
+
+
+def test_segments_become_turns_whatever_the_speaker_format():
+    seg = [
+        {"id": 0, "start": 0, "end": 2, "text": "Good evening.", "speaker": "SPEAKER_05"},
+        {"id": 1, "start": 2, "end": 4, "text": "Welcome all.", "speaker": 5},
+        {"id": 2, "start": 4, "end": 6, "text": "word " * 200, "speaker": 6},
+        {"id": 3, "start": 6, "end": 7, "text": "lost", "speaker": None},
+    ]
+    turns = run.compact_turns(seg)
+    assert turns[0] == [0, 5, 4, "Good evening. Welcome all."]
+    assert turns[1][:3] == [4, 6, 200] and len(turns[1]) == 5
+
+
+def test_requests_stop_at_the_cap():
+    v = rules.read_place([meeting()], rules.Lists())[0]
+    one = run.request_for(v)
+    rates = {"input_usd_per_1m": 0.05, "output_usd_per_1m": 0.25}
+    each = run.estimate_usd(one, rates)
+    picked, usd = run.fit([one] * 10, each * 3.5, rates)
+    assert len(picked) == 3 and usd == pytest.approx(each * 3)
+    assert one["params"]["output_config"] == {"effort": "low"} and one["params"]["system"] == prompt.SYSTEM
+
+
+def test_download_starts_again_after_a_dropped_connection():
+    calls = []
+
+    class Batches:
+        def results(self, batch_id):
+            calls.append(batch_id)
+            yield "first"
+            if len(calls) < 3:
+                raise ConnectionError("dropped")
+            yield "second"
+
+    client = SimpleNamespace(messages=SimpleNamespace(batches=Batches()))
+    assert run.download(client, "b1", wait=lambda s: None) == ["first", "second"]
+    assert calls == ["b1"] * 3
+
+
+def test_a_cut_off_answer_is_stored_as_cut_off():
+    def result(text, stop):
+        msg = SimpleNamespace(
+            content=[SimpleNamespace(type="text", text=text)],
+            stop_reason=stop,
+            usage=SimpleNamespace(input_tokens=10, output_tokens=20),
+        )
+        return SimpleNamespace(custom_id="m1", result=SimpleNamespace(type="succeeded", message=msg))
+
+    assert run.answer_row(result('[{"v":1,"name":"An', "max_tokens"))["status"] == "max_tokens"
+    ok = run.answer_row(result('[{"v":"V1","name":"Anna"}]', "end_turn"))
+    assert (ok["status"], ok["answer"], ok["output_tokens"]) == ("ok", [{"v": 1, "name": "Anna"}], 20)
