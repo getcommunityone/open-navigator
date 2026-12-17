@@ -10,20 +10,36 @@ sidebar_label: Donations
 that prompted it. The reader chooses who receives it: CommunityOne, or the nonprofit the action is about. Every.org
 processes the payment. We never touch card data or hold funds.
 
+**Decision (owner, 16 December 2026, #4224):** the last step, whenever a reader gets something useful, is a $1 a year gift to
+CommunityOne, with the reason. It goes through our own Zeffy form. Every.org refuses less than $10. The form opens with $1,
+and Zeffy suggested a 17 cent tip for itself, which the reader can change. Zeffy says it charges nonprofits no fee. Gifts to
+another nonprofit stay on Every.org.
+
 ## What the reader sees
 
-After a key event fires (a meeting added to a calendar, a meeting sent to someone, an official called or emailed), one line
-appears under the action:
+After a key event fires (a meeting added to a calendar, a meeting sent to someone, an official called or emailed), a small
+card appears under the action:
 
-> Done. If this helped, you can **support CommunityOne ↗** through Every.org, which handles the payment.
+> **Did this help?** We're a small nonprofit. $1 a year helps keep local meetings free and searchable for everyone.
+> **Give $1 a year ↗** · **Use PayPal ↗** · Not now
 
-It is hidden until the owner sets CommunityOne's Every.org page (`EVERYORG_COMMUNITYONE_SLUG`).
+A town's Community tab ends with the same card, asking "Is this page useful?" instead.
 
-"Give to &lt;organization&gt;" (#2364) joins the line when the action's organization has an Every.org slug or a verified
-9-digit EIN: "Done. If this helped, you can **give to River Trust ↗** or **support CommunityOne ↗** through Every.org".
+It shows at most once per visit (one browser tab, `sessionStorage` key `give_ask_seen`) and never before the action.
+"Not now" closes it. The card gives no figure for our costs or for what others gave. Code: `DollarAsk.tsx`; the form's
+address is `ZEFFY_FORM_URL` there, and the PayPal button's is `PAYPAL_DONATE_URL`.
+
+**PayPal is the second choice, not the first.** It is our hosted donate button, and the owner confirmed it takes $1. PayPal's
+published charity rate was 1.99% plus 49 cents a gift, so about half of a $1 gift would be lost.
+
+**Not counted yet:** opening the form is `donate_start`, but a completed Zeffy or PayPal gift is not reported as
+`donation_completed`. That needs their webhooks (#4234). The sections below describe Every.org gifts only.
+
+"Give to &lt;organization&gt;" (#2364) joins the card when the action's organization has an Every.org slug or a verified
+9-digit EIN: "You can also **give to River Trust ↗** through Every.org, which handles the payment."
 `GiveLine` takes it as the `nonprofit` prop (`{ein, everyorgSlug, name}`); the slug wins over the EIN, and a record with
-neither, a malformed EIN or no name shows only the CommunityOne link, so a link never pays the wrong organization. It
-waits for the same owner switch as the CommunityOne link. Its click is `donate_start` with `method` `nonprofit`.
+neither, a malformed EIN or no name shows no such link, so a link never pays the wrong organization. It is hidden until
+the owner turns Every.org on (`EVERYORG_COMMUNITYONE_SLUG`). Its click is `donate_start` with `method` `nonprofit`.
 `GET /api/topics/{topic}/organizations` items now carry `ein`: only a 9-digit IRS EIN from `topic_organization_serving`, else
 null (#2364, 16 Dec 2026, after the next dbt rebuild and Neon sync; an older serving copy without the column is read
 without it). `everyorg_slug` is on the items too but is always null: no source we hold carries an Every.org slug. Still

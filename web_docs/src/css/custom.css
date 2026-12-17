@@ -37,7 +37,7 @@ htmlbody {
   background-color: #ffffff !important;
 }
 
-/* Brand row — match web_app SiteHeader (C1 mark + CommunityOne / Navigator, #2350). */
+/* Brand row — match web_app SiteHeader (C1 mark + CommunityOne / Navigator, #2350, #4244). */
 @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Source+Sans+3:wght@400;500;600;700&display=swap');
 
 .navbar {
@@ -45,9 +45,14 @@ htmlbody {
   box-shadow: none !important;
 }
 
+/* Full width, so the logo sits over the left menu and the search box over the right edge. */
 .navbar__inner {
-  max-width: 1180px;
-  margin: 0 auto;
+  align-items: center;
+}
+
+/* Every header link is plain text: no outside-link icons. */
+.navbar__item svg {
+  display: none;
 }
 
 .navbar__brand {
@@ -70,19 +75,20 @@ htmlbody {
   font-family: 'Playfair Display', Georgia, serif !important;
   font-size: 1.15rem !important;
   font-weight: 700 !important;
+  letter-spacing: -0.02em;
   color: #1c1917 !important;
-  line-height: 1.1;
+  line-height: 1.05;
 }
 
-/* The product under the company name (SiteHeader “Navigator”, #2350). */
+/* “Navigator” on the second line, as in SiteHeader (#4244). */
 .navbar__title::after {
   content: 'Navigator';
   display: block;
   font-family: 'Source Sans 3', system-ui, sans-serif;
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: #57534e;
-  margin-top: 0.1rem;
+  font-size: 0.72rem;
+  font-weight: 400;
+  color: #78716c;
+  margin-top: 0.15rem;
   letter-spacing: 0;
 }
 

@@ -4,8 +4,10 @@ import { useQuery } from '@tanstack/react-query'
 import { PlayCircleIcon } from '@heroicons/react/24/outline'
 import api from '../lib/api'
 import { withSpan } from '../instrumentation'
+import RecordActions from '../components/actions/RecordActions'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
 import {
+  BODY_MEETINGS_LIMIT,
   formatDay,
   groupMembers,
   howHeard,
@@ -28,7 +30,7 @@ export default function BodyDetail() {
     queryFn: () =>
       withSpan(
         'body_detail.load',
-        async () => (await api.get<BodyDetailResponse>(`/bodies/${encodeURIComponent(bodyId)}`, { params: { limit: 50 } })).data,
+        async () => (await api.get<BodyDetailResponse>(`/bodies/${encodeURIComponent(bodyId)}`, { params: { limit: BODY_MEETINGS_LIMIT } })).data,
         { 'body.id': bodyId },
       ),
     enabled: Boolean(bodyId),
@@ -176,6 +178,10 @@ export default function BodyDetail() {
                 </ul>
               )}
             </section>
+
+            {/* #4210: the body response has the place's id and name but no type, so a county or school board is
+                told apart by its name (see officialsCity). */}
+            <RecordActions kind="body" jurisdictionId={b.jurisdiction_id} placeName={b.jurisdiction_name} stateCode={b.state_code} />
           </>
         )}
       </div>

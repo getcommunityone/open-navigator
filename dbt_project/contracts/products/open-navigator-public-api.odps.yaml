@@ -405,6 +405,11 @@ outputPorts:
   contractId: open-navigator-public-entertainment_location
   type: table
   description: One row per named music venue, arena or stadium, or park in OpenStreetMap that sits inside a U.S. county.
+- name: facility_care_link
+  version: 1.0.0
+  contractId: open-navigator-public-facility_care_link
+  type: table
+  description: 'One row per facility and link_kind: the ways a hospital ER, urgent care or clinic publishes to check a wait or book a visit (its posted wait page, online check-in, public "find care / schedule" page, patient portal''s public page, official phone), each with the day a person last checked it by hand.'
 - name: hospital_ed_time
   version: 1.0.0
   contractId: open-navigator-public-hospital_ed_time

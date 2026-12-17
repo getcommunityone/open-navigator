@@ -1,7 +1,7 @@
 """Jurisdictions Discover hasn't found a YouTube channel for: the rows behind the Discover failed badge (#1592).
 
-A jurisdiction is a miss when it is in the Discover denominator and has no channel, the same test
-``pipeline_stage_report`` uses for the Discover row. With no ``q``/``entity``/``status`` filter, ``total``
+A jurisdiction is a miss when it is in the Discover denominator, has no channel and we hold no meeting video for it
+(``held_places``, #4228), the same test ``pipeline_stage_report`` uses for the Discover row. With no ``q``/``entity``/``status`` filter, ``total``
 equals that row's failed count for the same cohort and state.
 
 Since #3947 the denominator is the one #3072 gave the report: ``public.jurisdictions`` governments of four
@@ -9,6 +9,9 @@ types (counties, cities, townships, school districts), where ``is_government`` i
 website or a known channel. A channel counts from the scraped bronze row (``youtube_channel_id`` or
 ``youtube_channel_url``) or from ``intermediate.int_events_channels``. When ``public.jurisdictions`` is absent
 (a minimal database), the legacy two-table scraped query runs instead, as the report's own fallback does.
+
+``never_searched`` means no finished search is stamped (``channel_checked_at``), the same test behind the row's "not
+searched yet" count. The May 2026 handle guesses (``youtube_channel_checks`` with no stamp) were not a search.
 
 Every value shown comes from the scraped row: no status or reason is inferred beyond what it records.
 """
@@ -18,6 +21,8 @@ from __future__ import annotations
 from typing import Any
 
 from loguru import logger
+
+from api.batch_jobs.held_places import held_places_sql
 
 ENTITIES = ("counties", "cities", "townships", "school_districts")
 
@@ -99,7 +104,7 @@ base AS (
 classified AS (
     SELECT b.*,
         CASE
-            WHEN b.last_checked_at IS NULL AND b.checks_count = 0 THEN 'never_searched'
+            WHEN b.last_checked_at IS NULL{unstamped} THEN 'never_searched'
             WHEN b.candidate_count > 0 THEN 'candidates_unaccepted'
             WHEN b.last_error <> '' THEN 'site_error'
             ELSE 'searched_no_match'
@@ -127,6 +132,11 @@ _CHECKED = "s.channel_checked_at"
 _NO_CHECKED = "NULL::timestamptz"
 
 
+def _unstamped(has_stamp: bool) -> str:
+    """Extra test for ``never_searched`` when the scraped table has no stamp column: any recorded check counts."""
+    return "" if has_stamp else " AND b.checks_count = 0"
+
+
 def build_sql(*, with_cohort: bool, checked: frozenset[str] = frozenset(("counties", "municipalities"))) -> str:
     """``checked`` names the entities whose scraped table has ``channel_checked_at``.
 
@@ -139,6 +149,7 @@ def build_sql(*, with_cohort: bool, checked: frozenset[str] = frozenset(("counti
         checked_municipalities=_CHECKED if "municipalities" in checked else _NO_CHECKED,
         join=_JOIN_COHORT if with_cohort else _JOIN_ALL,
         cohort="AND j.jurisdiction_id = ANY(%(jids)s)" if with_cohort else "",
+        unstamped=_unstamped({"counties", "municipalities"} <= checked),
     )
 
 
@@ -160,7 +171,7 @@ _CLASSIFIED = """,
 classified AS (
     SELECT b.*,
         CASE
-            WHEN b.last_checked_at IS NULL AND b.checks_count = 0 THEN 'never_searched'
+            WHEN b.last_checked_at IS NULL{unstamped} THEN 'never_searched'
             WHEN b.candidate_count > 0 THEN 'candidates_unaccepted'
             WHEN b.last_error <> '' THEN 'site_error'
             ELSE 'searched_no_match'
@@ -170,13 +181,13 @@ classified AS (
 """
 
 
-def build_jurisdictions_sql(scraped_cols: dict[str, set[str]]) -> str:
+def build_jurisdictions_sql(scraped_cols: dict[str, set[str]], held_sql: str) -> str:
     """The #3072 denominator: ``public.jurisdictions`` governments of four types, less those with a channel.
 
     ``scraped_cols`` maps each scraped bronze table name to the columns it has. A column a table lacks reads as
     unknown (NULL); a township or school district table without both channel columns is left out, exactly as
     ``pipeline_stage_report`` leaves it out, so the two counts agree. The join to the scraped rows is the
-    report's own (``jtype``, ``usps``, ``geoid``) so ``total`` equals the badge.
+    report's own (``jtype``, ``usps``, ``geoid``) so ``total`` equals the badge. ``held_sql`` is ``held_places_sql``.
     """
     legs = []
     for jtype, table, required in _SCRAPED_TABLES:
@@ -202,11 +213,16 @@ def build_jurisdictions_sql(scraped_cols: dict[str, set[str]]) -> str:
     ) + " END"
     types = ", ".join(f"'{k}'" for k in _JTYPE_ENTITY)
     union = "\n    UNION ALL".join(legs)
+    stamped = all("channel_checked_at" in scraped_cols.get(t, set()) for _, t, required in _SCRAPED_TABLES if required)
+    classified = _CLASSIFIED.format(unstamped=_unstamped(stamped))
     return f"""
 WITH scraped AS ({union}
 ),
 known_ch AS (
     SELECT DISTINCT jurisdiction_id FROM intermediate.int_events_channels WHERE jurisdiction_id IS NOT NULL
+),
+held AS (
+    {held_sql}
 ),
 base AS (
     SELECT
@@ -227,15 +243,15 @@ base AS (
     FROM public.jurisdictions j
     LEFT JOIN scraped s ON s.jtype = j.jurisdiction_type AND s.usps = j.state_code AND s.geoid = j.geoid
     LEFT JOIN known_ch c ON c.jurisdiction_id = j.jurisdiction_id
+    LEFT JOIN held h ON h.jurisdiction_id = j.jurisdiction_id
     WHERE j.jurisdiction_type IN ({types})
       AND COALESCE(j.state_code, '') <> ''
-      AND (COALESCE(j.is_government, false) OR NULLIF(j.website_url, '') IS NOT NULL
-           OR COALESCE(s.has_ch, false) OR c.jurisdiction_id IS NOT NULL)
-      AND NOT (COALESCE(s.has_ch, false) OR c.jurisdiction_id IS NOT NULL)
+      AND (COALESCE(j.is_government, false) OR NULLIF(j.website_url, '') IS NOT NULL)
+      AND NOT (COALESCE(s.has_ch, false) OR c.jurisdiction_id IS NOT NULL OR h.jurisdiction_id IS NOT NULL)
       AND (%(jids)s::text[] IS NULL OR j.jurisdiction_id = ANY(%(jids)s))
       AND (%(states)s::text[] IS NULL OR j.state_code = ANY(%(states)s))
       AND (%(state)s::text IS NULL OR j.state_code = %(state)s)
-){_CLASSIFIED}"""
+){classified}"""
 
 
 def _scraped_columns(conn: Any) -> dict[str, set[str]]:
@@ -393,7 +409,7 @@ def discover_misses(
         _fill(legacy)
         return payload
     try:
-        _fill(build_jurisdictions_sql(_scraped_columns(conn)))
+        _fill(build_jurisdictions_sql(_scraped_columns(conn), held_places_sql(conn)))
     except Exception as exc:  # noqa: BLE001 - mirror pipeline_stage_report: any failure means the older schema
         # The report falls back to the two scraped tables when its public.jurisdictions query fails (a missing
         # column, say), so the drilldown does the same and the two counts still agree.

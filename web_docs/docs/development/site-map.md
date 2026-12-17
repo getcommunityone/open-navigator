@@ -43,7 +43,7 @@ set up to count each one: [Analytics events and conversions](./analytics-events.
 | **For someone else** | 10 | Send any of those seven calendar items, an official's contact, a shelter or a health center |
 | **Joining and giving** | 5 | Donate, subscribe to the town newsletter, set an alert, follow, sign up |
 
-Last, after the reader gets something useful: ⬜ ask for $1 a year.
+Last, after the reader gets something useful: ⬜ ask for a yearly gift.
 
 ## Build order
 
@@ -642,11 +642,11 @@ Today most paths stop at a record. "Has it today" says whether the action is the
 |---|---|---|---|
 | **Topic map** ✅ | U.S. map → State → County → Meeting pop-up → Summary, transcript or video. The state is in the address. The county is not, so a county view can't be shared. | Follow the topic, contact a leader | ⬜ The pop-up has no action |
 | **Story** ✅ | National story → State story → City filter → Number on a screen → Records behind it → Meeting. The available screens change with the place. | Contact a leader, add a meeting, donate, follow | ✅ On the "What you can do" screen |
-| **Question** ✅ | All questions → One question → Outcome → Decision → Moment in the meeting | Contact a leader, follow the topic | ⬜ No action on the question or meeting page |
-| **Topic** ✅ | All topics → One topic → Its meetings → Decision | Follow the topic and get alerts | ⬜ Follow is only on the story pages |
+| **Question** ✅ | All questions → One question → Outcome → Decision → Moment in the meeting | Contact a leader, follow the topic | 🟡 The meeting and decision pages offer "Contact your officials" for a city or town. The question page offers "Follow the topic" when its topic is a curated one; the bill page has no topic to follow |
+| **Topic** ✅ | All topics → One topic → Its meetings → Decision | Follow the topic and get alerts | 🟡 Follow is on the story pages and, for a curated topic, on the topic browse page |
 | **Cause** ✅ | All causes → One cause → Its meetings | Donate to a nonprofit in that cause | ⬜ No action |
-| **Nonprofit** ✅ | All nonprofits → Category → Organization page | Donate | ⬜ The page links only to the nonprofit's website |
-| **Place** ✅ | All places → State → Place page → Board or council → Official | Subscribe, follow, call or email the official | 🟡 Place and official pages have it; the board page doesn't |
+| **Nonprofit** ✅ | All nonprofits → Category → Organization page | Donate | 🟡 "Give to [name]" through Every.org, for a nonprofit with a 9-digit EIN, once giving is switched on |
+| **Place** ✅ | All places → State → Place page → Board or council → Official | Subscribe, follow, call or email the official | ✅ Place, official and board pages have it (the board page: contact the officials of a city or town, and follow the place) |
 | **Search** ✅ | Search → Result type → Filters → Record | The action that fits the record | ⬜ Most record pages have none |
 | **Where towns stand** ✅ | Topic → Place size → Place → What was said there | Ask the city, contact a leader | ⬜ No action |
 | **Money** ✅ | Home location → Your bill → Guess by government → Grandkids forecast. A pop-up, so no step can be linked to. Give it an address when it moves. | Contact a leader, subscribe | ⬜ No action |
