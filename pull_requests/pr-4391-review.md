@@ -4,57 +4,39 @@ branch: fix/4281-food-pantry-evidence
 title: "fix(dbt): list a place as a food pantry only when its record says so"
 author: jcbowyer
 reviewed_at: 2026-12-17
-reviewer: github-actions
-head_sha: ca5b20bd26384203fe88456ed19c2fb6cf1f27fc
-verdict: approve
+reviewer: claude (agent review against .claude/review-rubric.md)
+head_sha: 644a3d0718540a58635ca7189cb6f542558ab682
+verdict: approve-with-nits
 ---
 
-# PR Review: fix(dbt): list a place as a food pantry only when its record says so
+# PR Review: list a place as a food pantry only when its record says so
 
 ## Summary
 
-Automated review (#648) for PR #4391 on `fix/4281-food-pantry-evidence`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Closes #4281 (HELP-11.1). Feed America's catch-all `food-pantries` category no longer makes a hospice, dialysis center,
+apartment block or supermarket a food pantry: alone, it needs a web page of the listing's own or a name that says food
+(`name_says_food`). A point Feed America shares across different street numbers (the ZIP middle) is no longer served
+as a location; it only places the row in its city and county (`placed_by = 'zip_center'`).
 
-## Scope of Change
+## Checked
 
-- `dbt_project/contracts/homeless_resource.odcs.yaml`
-- `dbt_project/macros/name_says_food.sql`
-- `dbt_project/models/marts/_schema_homeless_resource.yml`
-- `dbt_project/models/marts/homeless_resource.sql`
-- `dbt_project/models/staging/shelters/_schema_stg_shelters.yml`
-- `dbt_project/models/staging/shelters/stg_hsds__service_location.sql`
-- `dbt_project/tests/assert_homeless_resource_care_provider_not_food.sql`
-- `dbt_project/tests/assert_name_says_food_examples.sql`
-- `web_docs/docs/data-sources/homeless-resources.md`
+- **No fabricated data:** a shared point is withheld rather than shown as a location, so no distance is computed to a
+  ZIP middle. The geocoded point from the Census batch geocoder takes its place when the address matched (4,431 of 4,897).
+- **Transformations in dbt:** the rule is a macro and SQL in staging and the mart; no Python logic. Bronze keeps every
+  listing.
+- **Keys and contract:** `homeless_resource` keeps its primary key; `accepted_values` on `placed_by` adds
+  `zip_center`; the ODCS contract is regenerated.
+- **Downstream:** `dbt ls --select homeless_resource+` is care_location, hospital_ed_time and place_meeting_mention;
+  all rebuilt locally, 59 tests passed. `place_meeting_mention` 2,910 → 2,732 rows (links to dropped non-food rows);
+  the other two unchanged.
+- **Neutrality:** the name rule is about food words only; a church's pantry ("St. Mark's Food Pantry") is kept the
+  same as any other, and no faith is inferred.
+- **Docs:** `web_docs/docs/data-sources/homeless-resources.md` gives the rule, the new counts and `zip_center`.
 
-## CI Status
+## Nits
 
-See the PR checks on `ca5b20bd2638`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
-
-## Findings
-
-### 🔴 Blocking (Critical)
-
-None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+- `is_shared_point` is computed for every HSDS source, but only Feed America rows use it. Harmless; a second HSDS feed
+  would want its own check before reusing it.
+- The name list is English only; Spanish names ("despensa", "banco de alimentos") without a web page are dropped. Worth
+  a look if the rows lost in a Spanish-speaking area show it.
+- Production is unchanged until the owner's next publish.
