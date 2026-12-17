@@ -190,3 +190,4 @@ parameters. The table is `web_app/src/data/oldPageRedirects.ts`, and `oldPageRed
 | `/dashboard`, `/analytics`, `/heatmap` | `/data-explorer` |
 | `/opportunities` | `/policy-map` (State bills) |
 | `/fact-checking`, `/debate-grader` | `/explore` |
+| `/topics/<id>` | The topic's decision page, or its meeting page when we don't hold the decision (#4282). It asks `GET /api/event-topic/<id>`, so it has its own page (`TopicLinkRedirect.tsx`) and isn't in the table. An unknown id shows Page Not Found. |
