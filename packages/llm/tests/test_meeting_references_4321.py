@@ -35,7 +35,10 @@ def test_picks_lines_with_names_and_drops_the_rest():
 def test_a_name_said_often_is_sent_twice_at_most_and_the_cap_holds():
     said = [seg(f"Item {k}: Adler Construction asked for more time to finish the bridge work this season.", k) for k in range(40)]
     assert len(lines.pick(lines.to_lines(said))) == 2
-    many = [seg(f"We then heard from Adler{chr(97 + k % 26)}{chr(97 + k // 26)} Construction about the bridge work.", k) for k in range(600)]
+    many = [
+        seg(f"We then heard from Adler{chr(97 + k % 26)}{chr(97 + k // 26)} Construction about the bridge work.", k)
+        for k in range(600)
+    ]
     assert sum(len(x.text) + 8 for x in lines.pick(lines.to_lines(many), max_chars=2000)) <= 2000
 
 
@@ -43,7 +46,12 @@ def test_keeps_an_organization_the_line_names():
     kept, refused = one("The PG and E crew will cut the power.", k="org", heard="PG and E", name="Pacific Gas and Electric",
                         type="company", role="partner")  # fmt: skip
     assert not refused
-    assert (kept[0].kind, kept[0].norm, kept[0].start, kept[0].role) == ("organization", "pacific gas and electric", 90, "partner")
+    assert (kept[0].kind, kept[0].norm, kept[0].start, kept[0].role) == (
+        "organization",
+        "pacific gas and electric",
+        90,
+        "partner",
+    )
 
 
 @pytest.mark.parametrize(
@@ -103,7 +111,10 @@ def test_question_and_answer_round_trip():
 
 
 def test_a_long_line_keeps_the_stretch_with_the_names():
-    text = "we went on to talk about this for a while and then some more " * 8 + "with the California Highway Patrol and Adler Homes LLC."
+    text = (
+        "we went on to talk about this for a while and then some more " * 8
+        + "with the California Highway Patrol and Adler Homes LLC."
+    )
     short = lines.shorten(text)
     assert "California Highway Patrol and Adler Homes LLC." in short and len(short) < 480
 
@@ -199,7 +210,12 @@ def test_a_list_name_must_sound_like_the_words():
     ],
 )
 def test_leaders_need_a_name_and_a_real_organization_nearby(name, title, org):
-    assert one(f"We met {name} of Community Cares at 14 Elm Road, Utility Advisory Board.", k="biz", name=name, title=title, org=org)[0] == []
+    assert (
+        one(
+            f"We met {name} of Community Cares at 14 Elm Road, Utility Advisory Board.", k="biz", name=name, title=title, org=org
+        )[0]
+        == []
+    )
 
 
 def test_a_surname_heard_alone_is_the_serving_member():
@@ -287,7 +303,9 @@ def test_a_request_id_gives_back_its_meeting_and_part():
 
 
 def test_a_swept_reference_says_where_it_came_from():
-    found = Reference("organization", "home depot", "Home Depot", "Home Depot", "company", None, None, "mention", "At Home Depot.", 7, "known")
+    found = Reference(
+        "organization", "home depot", "Home Depot", "Home Depot", "company", None, None, "mention", "At Home Depot.", 7, "known"
+    )
     row = run.reference_row("m1", found, "v3")
     assert row[0] == "openpublica:m1"
     assert row[-3:] == ("sweep", "high", "v3")
@@ -296,10 +314,46 @@ def test_a_swept_reference_says_where_it_came_from():
 def test_an_answer_that_is_not_json_is_not_ok():
     def result(text: str, stop: str) -> SimpleNamespace:
         message = SimpleNamespace(
-            usage=SimpleNamespace(input_tokens=5, output_tokens=2), content=[SimpleNamespace(type="text", text=text)], stop_reason=stop
+            usage=SimpleNamespace(input_tokens=5, output_tokens=2),
+            content=[SimpleNamespace(type="text", text=text)],
+            stop_reason=stop,
         )
         return SimpleNamespace(custom_id="m1_2", result=SimpleNamespace(type="succeeded", message=message))
 
     assert run.answer_row(result("[]", "end_turn"))["status"] == "ok"
     cut = run.answer_row(result('[{"k":"org"', "max_tokens"))
     assert (cut["meeting_id"], cut["part"], cut["status"], cut["answer"]) == ("m1", 2, "max_tokens", None)
+
+
+def test_a_phrase_the_model_passes_over_is_not_swept():
+    known = sweep.Known(("Elm Hall Trust", "Elm Hall Trust", "nonprofit", "AL", f"m{i}") for i in range(3))
+    line = lines.Line(4, 60, 1, "We were at the Elm Hall Trust.")
+    for i in range(10):
+        known.shown([line], "AL", "Testville", ["elm hall trust"] if i < 3 else [], f"m{i}")
+    assert sweep.sweep([line], known, "AL", "Testville")
+    known.keep_listed()
+    assert sweep.sweep([line], known, "AL", "Testville") == []
+
+
+def test_a_phrase_the_model_lists_when_shown_is_kept():
+    known = _known()
+    line = lines.Line(4, 60, 1, "They went to the Home Depot.")
+    for i in range(4):
+        known.shown([line], "AL", "Testville", ["home depot"] if i < 3 else [], f"m{i}")
+    known.keep_listed()
+    assert [x.name for x in sweep.sweep([line], known, "AL", "Testville")] == ["Home Depot"]
+
+
+@pytest.mark.parametrize(
+    ("heard", "kind"), [("Heavenly Father", "worship"), ("Elm County", "government"), ("North Carolina", "government")]
+)
+def test_prayers_and_bare_places_are_never_swept(heard, kind):
+    known = sweep.Known((heard, heard, kind, "AL", f"m{i}") for i in range(5))
+    assert known.phrases == {}
+
+
+def test_a_places_own_department_is_not_swept():
+    known = sweep.Known(("Elmton Water and Power", "Elmton Water and Power", "government", "AL", f"m{i}") for i in range(3))
+    line = lines.Line(4, 60, 1, "Call Elmton Water and Power.")
+    assert sweep.sweep([line], known, "AL", "City of Elmton") == []
+    assert len(sweep.sweep([line], known, "AL", "Testville")) == 1

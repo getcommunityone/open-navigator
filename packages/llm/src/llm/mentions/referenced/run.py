@@ -182,10 +182,14 @@ def fetch_meetings(cur: Any, ids: list[str], chunk: int = 40) -> Iterator[Meetin
             yield Meeting(mid, place or "", state, title or "", to_lines(segments))
 
 
+def lines_to_send(m: Meeting, lists: Lists) -> list[Line]:
+    return pick(m.lines, skip=[n.split()[-1] for n, _ in lists.own_people(m) if n.split()])
+
+
 def requests_for(m: Meeting, lists: Lists) -> list[dict[str, Any]]:
     """One request for each part of a meeting's picked lines; the id is ``<meeting>_<part>``."""
     own = lists.own_people(m)
-    picked = pick(m.lines, skip=[n.split()[-1] for n, _ in own if n.split()])
+    picked = lines_to_send(m, lists)
     names = [f"{n} ({t})" if t else n for n, t in own]
     return [
         {
@@ -386,6 +390,8 @@ def load(args: argparse.Namespace) -> dict[str, Any]:
     answers: dict[str, list[tuple[str, list[dict[str, Any]]]]] = defaultdict(list)
     kept: dict[str, dict[tuple[str, str], Reference]] = {}
     states: dict[str, str] = {}
+    sent: dict[str, list[Line]] = {}
+    places: dict[str, str] = {}
     try:
         with conn.cursor() as cur:
             cur.execute(CREATE_SQL)
@@ -408,7 +414,8 @@ def load(args: argparse.Namespace) -> dict[str, Any]:
                     refused.update(no)
                     for r in good:
                         refs.setdefault((r.kind, r.norm), r)
-                kept[m.meeting_id], states[m.meeting_id] = refs, m.state
+                kept[m.meeting_id], states[m.meeting_id], places[m.meeting_id] = refs, m.state, m.place
+                sent[m.meeting_id] = lines_to_send(m, lists)
                 if len(kept) % 1000 == 0:
                     logger.info("checked {:,} meetings", len(kept))
             known = Known(
@@ -417,6 +424,10 @@ def load(args: argparse.Namespace) -> dict[str, Any]:
                 for r in refs.values()
                 if r.kind == "organization"
             )
+            for mid, refs in kept.items():
+                listed = [norm for kind, norm in refs if kind == "organization"]
+                known.shown(sent.pop(mid), states[mid], places[mid], listed, mid)
+            known.keep_listed()
             logger.info("{:,} phrases name one organization", len(known.phrases))
             for m in fetch_meetings(cur, list(kept)):
                 refs = kept[m.meeting_id]
