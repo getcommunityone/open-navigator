@@ -13,6 +13,7 @@ import LoadError from '../../components/loading/LoadError'
 import PageSkeleton from '../../components/loading/PageSkeleton'
 import LazyRouteBoundary from '../../components/LazyRouteBoundary'
 import { usePlaceEvents } from '../../hooks/usePlaceEvents'
+import { useSchoolCount } from '../../hooks/usePlaceSchools'
 import { SUBSCRIPTIONS_PATH } from '../../utils/headerPlace'
 import { townCrumbs, townDateline, townTabs } from '../../utils/townPaths'
 
@@ -34,7 +35,7 @@ export function townLabel(place: Pick<PlaceIdentity, 'name' | 'state'>): string 
   return place.state ? `${place.name}, ${place.state}` : place.name
 }
 
-export function TownMasthead({ place, photo, front, weekly = true, events = false, today = new Date() }: {
+export function TownMasthead({ place, photo, front, weekly = true, events = false, schools = false, today = new Date() }: {
   place: PlaceIdentity
   /** Undefined while it is being looked up, null when the town has none. */
   photo: PlacePhoto | null | undefined
@@ -44,6 +45,8 @@ export function TownMasthead({ place, photo, front, weekly = true, events = fals
   weekly?: boolean
   /** Whether the town has upcoming events; without one there is no Events tab (#4223). */
   events?: boolean
+  /** Whether we hold public schools for it; without them there is no Schools tab (#4221). */
+  schools?: boolean
   today?: Date
 }) {
   const Name = front ? 'h1' : 'p'
@@ -56,7 +59,7 @@ export function TownMasthead({ place, photo, front, weekly = true, events = fals
     const ul = strip.current
     const open = ul?.querySelector<HTMLElement>('[aria-current="page"]')
     if (ul && open) ul.scrollLeft += open.getBoundingClientRect().left - ul.getBoundingClientRect().left - (ul.clientWidth - open.offsetWidth) / 2
-  }, [pathname, weekly, events])
+  }, [pathname, weekly, events, schools])
   return (
     <div>
       <nav aria-label="Breadcrumb" className="mb-3 text-sm text-gray-600" data-testid="town-crumbs">
@@ -86,7 +89,7 @@ export function TownMasthead({ place, photo, front, weekly = true, events = fals
 
       <nav aria-label={`${place.name} sections`} className="mt-3 border-y-2 border-gray-900" data-testid="town-tabs">
         <ul ref={strip} className="flex gap-x-1 overflow-x-auto sm:flex-wrap sm:justify-center">
-          {townTabs(id, { weekly, events }).map((t) => (
+          {townTabs(id, { weekly, events, schools }).map((t) => (
             <li key={t.key} className="shrink-0">
               <NavLink
                 to={t.to}
@@ -155,6 +158,7 @@ export default function TownLayout() {
     enabled: Boolean(id),
   })
   const events = usePlaceEvents(id)
+  const schools = useSchoolCount(id)
   return (
     <div className="min-h-screen page-bg">
       <div className="mx-auto max-w-6xl px-4 pb-12 pt-4 sm:px-6">
@@ -170,7 +174,7 @@ export default function TownLayout() {
         )}
         {place.data && (
           <>
-            <TownMasthead place={place.data} photo={photo.isPending ? undefined : (photo.data?.photo ?? null)} front={isFrontPage(pathname)} weekly={!editions.isSuccess || editions.data.editions.length > 0} events={(events.data?.total ?? 0) > 0} />
+            <TownMasthead place={place.data} photo={photo.isPending ? undefined : (photo.data?.photo ?? null)} front={isFrontPage(pathname)} weekly={!editions.isSuccess || editions.data.editions.length > 0} events={(events.data?.total ?? 0) > 0} schools={(schools.data ?? 0) > 0} />
             <div className="pt-6">
               {/* Its own boundary, so the masthead and tabs stay while a tab's code loads. */}
               <LazyRouteBoundary key={pathname} name="This section">

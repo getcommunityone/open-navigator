@@ -10,6 +10,7 @@ import MeetingThumbnail from '../../components/MeetingThumbnail'
 import StoryPicture from '../../components/StoryPicture'
 import LocalEventList from '../../components/place/LocalEventList'
 import CommunityPageLink from '../../components/place/CommunityPageLink'
+import PastRecordings from '../../components/place/PastRecordings'
 import TownFollow from '../../components/place/TownFollow'
 import { WhatsNewSection } from '../../components/place/MeetingHighlights'
 import { usePlaceEvents } from '../../hooks/usePlaceEvents'
@@ -260,9 +261,15 @@ export default function TownFrontPage() {
       {loading && <PanelSkeleton what="the top stories" minHeight={320} />}
       {failed && <LoadError what="the top stories" onRetry={() => { void list.refetch(); if (lead) void leadEdition.refetch() }} />}
       {nothing && (
-        <p className="rounded-lg border border-gray-200 bg-white p-8 text-center text-gray-700" data-testid="town-empty">
-          No meetings recorded for {place.name} yet.
-        </p>
+        <PastRecordings
+          jurisdictionId={id}
+          placeName={place.name}
+          fallback={
+            <p className="rounded-lg border border-gray-200 bg-white p-8 text-center text-gray-700" data-testid="town-empty">
+              No meetings recorded for {place.name} yet.
+            </p>
+          }
+        />
       )}
       {(stories.length > 0 || upcoming.length > 0) && (
         <div className={stories.length > 0 && upcoming.length > 0 ? 'grid gap-8 lg:grid-cols-[2fr_1fr]' : ''}>

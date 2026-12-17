@@ -625,6 +625,11 @@ outputPorts:
   contractId: open-navigator-public-topic_legislation_category
   type: table
   description: The category vocabulary each curated topic's state bills use (#1274).
+- name: public_school
+  version: 1.0.0
+  contractId: open-navigator-public-public_school
+  type: table
+  description: One row per open public school in the NCES Common Core of Data directory (#4221), with its district, the city or town in its address, and its county.
 - name: topic_upcoming
   version: 1.0.0
   contractId: open-navigator-public-topic_upcoming

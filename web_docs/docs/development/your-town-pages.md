@@ -58,8 +58,9 @@ once, with `GET /api/places/lookup`, and each page reads that place from it.
 | | Contact your officials | `GET /api/officials/contacts`, or `county-contacts` for a county | No official contact on record |
 | Community | Find local help | `GET /api/homeless-resources` | Says when none is found |
 | | Places of worship: the help each one lists, A to Z, all faiths alike (#4319) | `GET /api/homeless-resources?place_of_worship=true` | None on record |
+| Schools | The school districts here with their recorded board meetings, then the public schools A to Z | `GET /api/places/{id}/schools` ([Schools data](./public-schools.md)) | The tab isn't drawn when we hold no schools; the address says so |
 | Events | Shows and community events, soonest first | `GET /api/places/{id}/events` ([Local events](./local-events.md)) | The tab isn't drawn when none are coming up; the address says so |
-| Meetings | Latest meetings, Disputed decisions, Meetings worth a closer look | `GET /api/meetings` and `GET /api/lenses`, both with `jurisdiction_id` | Says so when the town has no recorded meeting |
+| Meetings | Latest meetings, Disputed decisions, Meetings worth a closer look | `GET /api/meetings` and `GET /api/lenses`, both with `jurisdiction_id` | Older recordings (`GET /api/places/{id}/recordings`) when none is recent; says so only when the town has no recording at all |
 | | Agendas and minutes, one line per year | `GET /api/jurisdiction/{id}/meeting-documents` | Says when none is on file |
 | Where your taxes go | Your bill, the guessing game, the grandkids | The same steps as the home page's money window, starting at this town | Says when we hold no tax and budget figures |
 | | Government spending | `GET /api/money-flow?jurisdiction_id=` | Says when the town has no budget figures |
@@ -102,6 +103,7 @@ event it already sends ([Analytics events](./analytics-events.md)).
 | Front Page | Follow the town for Our Town Weekly, sent on Mondays |
 | Government | Call or email an official at their official address; the reader's own phone or mail app opens it |
 | Community | Call a shelter, food pantry or health center, or open its page. No ask for money: the reader may need help now (#4288) |
+| Schools | Open a school's website, call its office, or follow the town |
 | Events | Open the host's page or the ticket link, or follow the town |
 | Meetings | Follow the town |
 | Where your taxes go | Follow the town, then the $1 a year ask ([Donations](./donations.md)) |
@@ -113,7 +115,6 @@ A tab is added when we hold records for it, so none opens an empty page.
 | Tab | Waiting on |
 |---|---|
 | Local News | Stories: the best-covered place had 8 on 2026-12-16 ([#4219](https://github.com/getcommunityone/open-navigator/issues/4219)) |
-| Schools | A link from a town to the school districts that serve it ([#4221](https://github.com/getcommunityone/open-navigator/issues/4221)) |
 | Public Safety, Public Notices | A source ([#4225](https://github.com/getcommunityone/open-navigator/issues/4225)) |
 
 `/money-and-talk` ([#4226](https://github.com/getcommunityone/open-navigator/issues/4226)) works as before until it moves in. To add a tab: add it to `townTabs` in `web_app/src/utils/townPaths.ts` in the site map's order, a route beside the

@@ -16,6 +16,7 @@ import { OfficeContactLine, OfficialList } from '../../components/actions/Offici
 import TownFollow from '../../components/place/TownFollow'
 import PanelSkeleton from '../../components/loading/PanelSkeleton'
 import GetHelpHere from '../../components/place/GetHelpHere'
+import PastRecordings from '../../components/place/PastRecordings'
 import PlacesOfWorship from '../../components/place/PlacesOfWorship'
 import MeetingHighlights from '../../components/place/MeetingHighlights'
 import { useMeetingHighlights } from '../../hooks/useMeetingHighlights'
@@ -49,12 +50,19 @@ function MeetingsPage() {
   return (
     <div data-testid="town-meetings">
       <SectionTitle>Meetings in {place.name}</SectionTitle>
+      {/* The latest list reaches back 180 days; a place recorded only before that still has recordings (#4221). */}
       {none && (
-        <p className="mt-4 rounded-lg border border-gray-200 bg-white p-6 text-gray-700" data-testid="no-recorded-meetings">
-          {place.jurisdiction_type === 'county'
-            ? `No recorded meetings of ${place.name}’s own government yet.`
-            : `No recorded meetings for ${place.name} yet.`}
-        </p>
+        <PastRecordings
+          jurisdictionId={place.jurisdiction_id}
+          placeName={place.name}
+          fallback={
+            <p className="mt-4 rounded-lg border border-gray-200 bg-white p-6 text-gray-700" data-testid="no-recorded-meetings">
+              {place.jurisdiction_type === 'county'
+                ? `No recorded meetings of ${place.name}’s own government yet.`
+                : `No recorded meetings for ${place.name} yet.`}
+            </p>
+          }
+        />
       )}
       {data.recentPending && (
         <div className="mt-6">

@@ -5131,6 +5131,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/places/{jurisdiction_id}/recordings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Place Recordings
+         * @description Every public meeting of one place we hold a recording of, newest first, however old.
+         *
+         *     Example:
+         *         GET /api/places/tuscaloosa_city_school_district_0103360/recordings
+         */
+        get: operations["place_recordings_api_places__jurisdiction_id__recordings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/places/{jurisdiction_id}/schools": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Place Schools
+         * @description The open public schools with an address in a city or town, in a county, or run by a school district, and the districts
+         *     that run them.
+         *
+         *     Example:
+         *         GET /api/places/tuscaloosa_0177256/schools
+         */
+        get: operations["place_schools_api_places__jurisdiction_id__schools_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/policy-question/": {
         parameters: {
             query?: never;
@@ -16299,6 +16346,43 @@ export interface components {
             jurisdiction_id: string;
             photo?: components["schemas"]["PlacePhoto"] | null;
         };
+        /** PlaceRecordings */
+        PlaceRecordings: {
+            /**
+             * Recordings
+             * @default []
+             */
+            recordings: components["schemas"]["Recording"][];
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+        };
+        /** PlaceSchools */
+        PlaceSchools: {
+            /**
+             * Districts
+             * @default []
+             */
+            districts: components["schemas"]["SchoolDistrict"][];
+            /**
+             * School Year
+             * @description The directory's school year, for example '2024-2025'.
+             */
+            school_year?: string | null;
+            /**
+             * Schools
+             * @default []
+             */
+            schools: components["schemas"]["School"][];
+            /**
+             * Total
+             * @description Open public schools here.
+             * @default 0
+             */
+            total: number;
+        };
         /** PlacesResponse */
         PlacesResponse: {
             /** Results */
@@ -17923,6 +18007,18 @@ export interface components {
              */
             name: string;
         };
+        /** Recording */
+        Recording: {
+            /** Meeting Date */
+            meeting_date?: string | null;
+            /**
+             * Title
+             * @description The meeting's title; for a school district, only the kind of meeting.
+             */
+            title: string;
+            /** Video Id */
+            video_id: string;
+        };
         /**
          * RecordingCandidate
          * @description A video a search found for the meeting: a candidate for review, never attached.
@@ -18520,6 +18616,62 @@ export interface components {
             matched_places?: components["schemas"]["MatchedPlaceOut"][] | null;
             progress: components["schemas"]["SavePageProgress"];
             task?: components["schemas"]["SavePageTask"] | null;
+        };
+        /** School */
+        School: {
+            /** Address */
+            address?: string | null;
+            /** City */
+            city?: string | null;
+            /**
+             * District Name
+             * @description The district or other operator that runs it.
+             */
+            district_name?: string | null;
+            /** Is Charter */
+            is_charter?: boolean | null;
+            /** Name */
+            name: string;
+            /**
+             * Ncessch
+             * @description NCES school id.
+             */
+            ncessch: string;
+            /** Phone */
+            phone?: string | null;
+            /**
+             * School District Jurisdiction Id
+             * @description The district's page; null when it has none.
+             */
+            school_district_jurisdiction_id?: string | null;
+            /** School Type */
+            school_type?: string | null;
+            /** Website Url */
+            website_url?: string | null;
+            /** Zip */
+            zip?: string | null;
+        };
+        /** SchoolDistrict */
+        SchoolDistrict: {
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /** Last Meeting Date */
+            last_meeting_date?: string | null;
+            /**
+             * Meetings
+             * @description Its board and committee meetings we hold a recording of.
+             * @default 0
+             */
+            meetings: number;
+            /** Name */
+            name: string;
+            /**
+             * Schools
+             * @description Its open schools in this list.
+             */
+            schools: number;
+            /** Website Url */
+            website_url?: string | null;
         };
         /**
          * ScopeOut
@@ -31465,6 +31617,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LocalEvents"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    place_recordings_api_places__jurisdiction_id__recordings_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description A jurisdiction_id, or a census geoid. */
+                jurisdiction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceRecordings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    place_schools_api_places__jurisdiction_id__schools_get: {
+        parameters: {
+            query?: {
+                /** @description Only the total, for a page deciding whether to show a Schools tab. */
+                summary?: boolean;
+            };
+            header?: never;
+            path: {
+                /** @description A jurisdiction_id, or a census geoid. */
+                jurisdiction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceSchools"];
                 };
             };
             /** @description Validation Error */
