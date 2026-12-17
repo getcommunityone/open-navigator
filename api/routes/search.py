@@ -22,6 +22,7 @@ from datetime import datetime, timedelta
 
 from api.errors import ErrorDetail, parse_error
 from api.telemetry import tracer
+from api import search_cache
 from opentelemetry.trace import SpanKind
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent
@@ -2053,6 +2054,7 @@ def _as_typed_total(type_totals: dict[str, int], results: list[Any]) -> int:
 
 @router.get("/search")
 @router.get("/search/", include_in_schema=False)
+@search_cache.cached_search  # #4139: repeat searches are answered from a bounded in-process cache
 async def unified_search(
     q: Optional[str] = Query(None, description="Search query (optional - browse by filters if omitted)"),
     types: Optional[str] = Query(None, description="Comma-separated result types: leaders,persons,meetings,organizations,causes,jurisdictions,bills,topics,decisions,questions,documents,meeting_documents,grants,grant_opportunities,news. Legacy aliases accepted: 'contacts'/'officials' -> 'leaders', 'people'/'person' -> 'persons'"),
@@ -2564,6 +2566,9 @@ async def unified_search(
         for label in failed_searches:
             if label not in counted_ok:
                 type_totals.pop(label, None)
+        # #4139: an answer missing a leg (failed or timed out) is served but never kept in the search cache.
+        if failed_searches or any(isinstance(o, Exception) for o in counted):
+            search_cache.mark_degraded()
 
         if counts_only:
             # #1225: no rows were fetched, so a type without its own count query has no honest total: omit it.

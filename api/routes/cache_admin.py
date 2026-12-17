@@ -92,6 +92,11 @@ def clear_inner_caches() -> int:
     # 7. Trending (api/routes/trending.py)
     dropped += _clear_dict_attr("api.routes.trending", "_trending_cache")
 
+    # #4139: GET /api/search answers (api/search_cache.py).
+    sc = sys.modules.get("api.search_cache")
+    if sc is not None:
+        dropped += sc.clear_search_cache()
+
     # 8. ALPR (api/routes/alpr_camera_points.py)
     dropped += _clear_dict_attr("api.routes.alpr_camera_points", "_cache")
 
