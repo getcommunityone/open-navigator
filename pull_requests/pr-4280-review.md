@@ -5,7 +5,7 @@ title: "fix(a11y): make pale text on record and browse pages readable"
 author: jcbowyer
 reviewed_at: 2026-12-17
 reviewer: github-actions
-head_sha: d7607e80d7ef581b6eb2b7d0779e961052517c17
+head_sha: 7c94baf6455bf059865897ea3b481a45f4bf3d1c
 verdict: approve-with-nits
 ---
 
@@ -18,6 +18,7 @@ Automated review (#648) for PR #4280 on `fix/4275-pale-text`. Heuristic rubric s
 
 ## Scope of Change
 
+- `pull_requests/pr-4280-review.md`
 - `web_app/src/components/AddressLookup.tsx`
 - `web_app/src/components/AddressLookup.tsx.tmp.668577.74a6cf98913b`
 - `web_app/src/components/AnalysisProvenance.tsx`
@@ -57,12 +58,11 @@ Automated review (#648) for PR #4280 on `fix/4275-pale-text`. Heuristic rubric s
 - `web_app/src/pages/NotFound.tsx`
 - `web_app/src/pages/OpenPublicaMeeting.tsx`
 - `web_app/src/pages/PeopleFinder.tsx`
-- `web_app/src/pages/PolicyMap.tsx`
-- …and 5 more
+- …and 7 more
 
 ## CI Status
 
-See the PR checks on `d7607e80d7ef`.
+See the PR checks on `7c94baf6455b`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
