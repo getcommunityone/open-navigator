@@ -5,7 +5,7 @@ title: "fix(chat): answer how-many questions from our own totals, not from five 
 author: jcbowyer
 reviewed_at: 2026-12-17
 reviewer: github-actions
-head_sha: f44272e65b5a66ac0f49599ca6f8714decd6d9a3
+head_sha: 60ee8f95d3c67320a0a41acc0aa35ea6b5550ed7
 verdict: approve
 ---
 
@@ -20,12 +20,13 @@ Automated review (#648) for PR #4285 on `fix/4283-chat-site-counts`. Heuristic r
 
 - `api/chat_site_counts.py`
 - `api/routes/chat_meetings.py`
+- `pull_requests/pr-4285-review.md`
 - `tests/test_chat_meetings.py`
 - `web_docs/docs/development/meeting-chat-model.md`
 
 ## CI Status
 
-See the PR checks on `f44272e65b5a`.
+See the PR checks on `60ee8f95d3c6`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
