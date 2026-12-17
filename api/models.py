@@ -557,7 +557,7 @@ class UserEmailPref(Base):
     __tablename__ = "user_email_pref"
     __table_args__ = (
         CheckConstraint(
-            "alert_frequency IN ('weekly', 'daily')", name="ck_user_email_pref_alert_frequency"
+            "alert_frequency IN ('weekly', 'daily', 'site')", name="ck_user_email_pref_alert_frequency"
         ),
     )
 
@@ -631,6 +631,7 @@ class AlertMatch(Base):
         ForeignKey("email_send.email_send_id", ondelete="SET NULL", name="fk_alert_match_email_send"),
         nullable=True,
     )
+    read_at = Column(DateTime(timezone=True), nullable=True)  # when the reader saw it on the alerts page (#4295)
 
     def __repr__(self):
         return f"<AlertMatch {self.alert_match_id} {self.topic_slug}>"

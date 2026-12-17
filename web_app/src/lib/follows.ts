@@ -18,6 +18,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import api from './api'
+import { siteAlertsKey } from './siteAlerts'
 import { track, type FollowKind } from './analytics'
 
 export type FollowTargetType = FollowKind
@@ -184,6 +185,7 @@ export function useFollow(
       follower_count: state.follower_count,
     })
     qc.invalidateQueries({ queryKey: ['follows', 'list'] })
+    qc.invalidateQueries({ queryKey: siteAlertsKey }) // what the reader is alerted to changed (#4295)
   }
 
   const followM = useMutation({
@@ -247,6 +249,7 @@ export function useFollowNotify(
     onSuccess: (state) => {
       qc.setQueryData(key, state.on)
       qc.invalidateQueries({ queryKey: ['follows', 'list'] })
+      qc.invalidateQueries({ queryKey: siteAlertsKey }) // what the reader is alerted to changed (#4295)
       reportNotify(state)
     },
   })
