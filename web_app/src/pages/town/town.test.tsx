@@ -12,7 +12,7 @@ import { townCrumbs, townPath, townTabs } from '../../utils/townPaths'
 import { DocumentYears } from '../MeetingDocuments'
 import { ComingUp, TopStories } from './TownFrontPage'
 import { isFrontPage, TownMasthead } from './TownLayout'
-import { ContactOfficials, contactLevel, LocalLaws, TownCommunity, TownMeetings } from './TownSections'
+import { ContactOfficials, contactLevel, LocalLaws, TownCommunity, TownMoney, TownMeetings } from './TownSections'
 import { yourTownTarget } from './YourTown'
 
 vi.mock('../../contexts/AuthContext', () => ({
@@ -21,6 +21,8 @@ vi.mock('../../contexts/AuthContext', () => ({
 
 // The PDF viewer needs Promise.withResolvers, which CI's Node 20 doesn't have; these tests don't open a document.
 vi.mock('../../components/DocumentViewer', () => ({ default: () => null }))
+// The tax steps need the reader's saved place; their own tests cover them.
+vi.mock('../../components/MoneyGameModal', () => ({ default: () => null }))
 // The control's own tests cover what it says; here it only has to be where the page ends.
 vi.mock('../../components/actions/GiveLine', () => ({
   default: ({ action, stateCode }: { action: string; stateCode: string | null }) => <i data-give-line={stateCode} data-action={action} />,
@@ -206,17 +208,24 @@ describe('what each tab ends in', () => {
     expect(level('town', true)).toBeNull()
   })
 
-  it('Community: the site’s give control, in this state, tied to no earlier action', () => {
-    const html = draw(
+  const tab = (path: string, page: JSX.Element) =>
+    draw(
       <Routes>
         <Route path="/jurisdiction/:jurisdictionId" element={<Outlet context={town} />}>
-          <Route path="community" element={<TownCommunity />} />
+          <Route path={path} element={page} />
         </Route>
       </Routes>,
-      '/jurisdiction/testville_0100001/community',
+      `/jurisdiction/testville_0100001/${path}`,
     )
+
+  it('Community never asks for money: a reader there may need help now (#4288)', () => {
+    const html = tab('community', <TownCommunity />)
     expect(html).toContain('Community in Testville')
-    expect(html).toMatch(/<i data-give-line="AL" data-action=""><\/i><\/div>$/)
+    expect(html).not.toContain('data-give-line')
+  })
+
+  it('Where your taxes go: ends with the $1 ask, in this state, tied to no earlier action (#4288)', () => {
+    expect(tab('money', <TownMoney />)).toMatch(/<i data-give-line="AL" data-action=""><\/i><\/div>$/)
   })
 })
 
