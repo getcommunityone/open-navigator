@@ -18,6 +18,12 @@ const ICON: Record<EventCategory, LucideIcon> = {
 
 const dateOf = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00`)
 
+/** "Sun, Jan 3" for the last day of a run (#4397). */
+function throughLabel(iso: string): string {
+  const d = dateOf(iso)
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+}
+
 /** The date block: "Apr", "01", "Thu", read as "Thursday, April 1, 2027". */
 function DateBlock({ iso }: { iso: string }) {
   const d = dateOf(iso)
@@ -91,6 +97,9 @@ export default function LocalEventList({
                     {CATEGORY_LABEL[kind]}
                   </span>
                   {e.start_time && <span className="event-row__time">{clockLabel(e.start_time)}</span>}
+                  {e.event_end_date && e.event_end_date > e.event_date && (
+                    <span className="event-row__time">Through {throughLabel(e.event_end_date)}</span>
+                  )}
                 </p>
                 <Heading className="event-row__title">
                   {isWebUrl(e.source_url) ? (

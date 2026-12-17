@@ -8055,6 +8055,11 @@ export interface components {
         };
         /** BodyMember */
         BodyMember: {
+            /**
+             * Biography
+             * @description The start of the official's published biography (600 characters), when we hold one.
+             */
+            biography?: string | null;
             /** Body Membership Id */
             body_membership_id: string;
             /** District */
@@ -8067,6 +8072,11 @@ export interface components {
             member_name: string;
             /** Person Id */
             person_id?: string | null;
+            /**
+             * Photo Url
+             * @description The official's photo on their government's own site, when we hold one (#4398).
+             */
+            photo_url?: string | null;
             /** Role */
             role: string;
             /** Role Title */
@@ -13925,6 +13935,11 @@ export interface components {
              */
             event_date: string;
             /**
+             * Event End Date
+             * @description The last day of a multi-day event the source prints as a range; event_date is the first day.
+             */
+            event_end_date?: string | null;
+            /**
              * Fetched At
              * Format: date-time
              * @description When that source was last read.
@@ -13934,10 +13949,10 @@ export interface components {
              * Host Kind
              * @enum {string}
              */
-            host_kind: "venue" | "nonprofit";
+            host_kind: "venue" | "nonprofit" | "city";
             /**
              * Host Name
-             * @description The venue or nonprofit putting it on.
+             * @description The venue, nonprofit or city putting it on.
              */
             host_name: string;
             /** Jurisdiction Id */
@@ -16340,6 +16355,16 @@ export interface components {
              * @description The government's name, e.g. 'Tuscaloosa' or 'Tuscaloosa County'.
              */
             name: string;
+            /**
+             * Nickname
+             * @description The place's approved Wikidata nickname, shown as 'Around [nickname]' (#4212); null when none is approved.
+             */
+            nickname?: string | null;
+            /**
+             * Nickname Source Url
+             * @description The Wikidata item the nickname comes from.
+             */
+            nickname_source_url?: string | null;
             /**
              * Shares City Name
              * @description A town with a city of the same name in its state: records kept by name alone (officials, tax rates) are the city's, so the town's page leaves them out.
@@ -28255,7 +28280,7 @@ export interface operations {
                 /** @description Place name within the state. */
                 city?: string | null;
                 /** @description Only events put on by this kind of host. */
-                kind?: ("venue" | "nonprofit") | null;
+                kind?: ("venue" | "nonprofit" | "city") | null;
                 limit?: number;
             };
             header?: never;

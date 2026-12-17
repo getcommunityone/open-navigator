@@ -42,6 +42,24 @@ class PlaceIdentity(BaseModel):
         description="A town with a city of the same name in its state: records kept by name alone (officials, tax rates) "
         "are the city's, so the town's page leaves them out.",
     )
+    nickname: str | None = Field(
+        None,
+        description="The place's approved Wikidata nickname, shown as 'Around [nickname]' (#4212); null when none is approved.",
+    )
+    nickname_source_url: str | None = Field(None, description="The Wikidata item the nickname comes from.")
+
+
+NICKNAME_SQL = "SELECT nickname, source_url FROM place_nickname WHERE jurisdiction_id = $1::text"
+
+
+async def approved_nickname(conn, jurisdiction_id: str) -> tuple[str | None, str | None]:
+    """The place's approved nickname and its source, or (None, None): also when the table isn't here yet."""
+    try:
+        row = await conn.fetchrow(NICKNAME_SQL, jurisdiction_id)
+    except (asyncpg.exceptions.UndefinedTableError, asyncpg.exceptions.UndefinedColumnError) as e:
+        logger.warning("places.lookup: place_nickname isn't here yet ({})", e)
+        return None, None
+    return (row.get("nickname"), row.get("source_url")) if row else (None, None)
 
 
 @router.get("/lookup", response_model=PlaceIdentity)
@@ -75,6 +93,7 @@ async def lookup_place(
                 if row is None:
                     raise HTTPException(status_code=404, detail="No place matches")
                 out = PlaceIdentity(**dict(row), shares_city_name=await shares_city_name(conn, row))
+                out.nickname, out.nickname_source_url = await approved_nickname(conn, out.jurisdiction_id)
                 if out.jurisdiction_type == "county":
                     out.county_name, out.county_geoid = out.name, out.geoid
                 elif out.jurisdiction_type in ("city", "town") and out.geoid:

@@ -11,8 +11,8 @@ The proposed future site, checked against the code on December 17, 2026. Issue:
 | Mark | Meaning | Items |
 |---|---|---|
 | ✅ | On the site: built, in the current code | 251 |
-| 🟡 | Partly there: some of it is built | 31 |
-| ⬜ | New: not built | 25 |
+| 🟡 | Partly there: some of it is built | 32 |
+| ⬜ | New: not built | 24 |
 
 *(added)* marks 109 items that were missing from the original proposal. "On the site" was read from the code; each page was
 not clicked through. communityone.com runs an older build than the code: see [Which site has what](#which-site-has-what).
@@ -160,7 +160,7 @@ Local news, government and community.
   - ✅ Wikimedia city banner: the town's photo behind the masthead, with its credit (#4326)
   - ⬜ Open-license photo search, for places with no photo: before any image is created
   - ✅ Our Town masthead: "Our Town", the place name and the date
-  - ⬜ Nickname, such as Around T-Town
+  - 🟡 Nickname, such as Around T-Town: built from Wikidata; shows once a person approves one, and none is approved yet (#4212)
   - 🟡 Date and weather: the date is in the masthead; no weather yet
   - ✅ Follow this community
   - ✅ Save this place *(added)*

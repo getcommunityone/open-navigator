@@ -37,6 +37,14 @@ describe('LocalEventList as calendar rows (#4387)', () => {
     expect(h.match(/\+ Calendar/g)).toHaveLength(2)
   })
 
+  it('says through which day a run lasts (#4397)', () => {
+    const h = renderToStaticMarkup(
+      <LocalEventList events={[ev('a', { host_kind: 'city', host_name: 'City of Tuscaloosa', title: 'Holidays on the Plaza', event_date: '2026-11-23', event_end_date: '2027-01-03', start_time: null, location: null })]} />,
+    )
+    expect(h).toContain('Through Sun, Jan 3')
+    expect(h).toContain('City of Tuscaloosa')
+  })
+
   it('draws pills only for the kinds present, and none when there is only one kind', () => {
     const mixed = renderToStaticMarkup(
       <LocalEventList filters events={[ev('a'), ev('b', { host_kind: 'nonprofit', host_name: 'Humane Society', title: 'Pet Story Time' })]} />,
