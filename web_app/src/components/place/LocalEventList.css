@@ -1,0 +1,168 @@
+/* Events as calendar rows (#4387): a date block, what and where, then Tickets and + Calendar. Same type as the town banner
+   and story cards (PlacePhotoHeader.css, StoryCard.css). Each kind of event has one tint, used on its badge and date block. */
+.event-list {
+  --ev-concert-bg: #e6f4f1;
+  --ev-concert: #0f766e;
+  --ev-civic-bg: #e8edf4;
+  --ev-civic: #1e3a5f;
+  --ev-community-bg: #f3ebf5;
+  --ev-community: #6b3478;
+  --ev-festival-bg: #eff1e1;
+  --ev-festival: #55601c;
+  --ev-sports-bg: #fbf0db;
+  --ev-sports: #8a4f00;
+  --ev-event-bg: #eef1f0;
+  --ev-event: #374151;
+}
+
+.event-list__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.event-list__pill {
+  padding: 6px 14px;
+  border: 1px solid #d5dcd9;
+  border-radius: 999px;
+  background: #fff;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #374151;
+}
+.event-list__pill:hover { background: #f3f6f5; }
+.event-list__pill[aria-pressed='true'] { border-color: #0f766e; background: #0f766e; color: #fff; }
+.event-list__pill:focus-visible { outline: 2px solid #0f766e; outline-offset: 2px; }
+.event-list__count { margin-left: auto; font-size: 0.85rem; color: #4b5563; }
+
+.event-list__rows { border-top: 2px solid #111827; }
+
+.event-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 18px 0;
+  border-bottom: 1px solid #e2e7e5;
+}
+
+.event-row__date {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 58px;
+  padding: 6px 0 5px;
+  border: 1px solid #dfe5e2;
+  border-top: 3px solid var(--ev-color, #0f766e);
+  border-radius: 6px;
+  background: #f8faf9;
+  line-height: 1.1;
+}
+.event-row__month,
+.event-row__weekday {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase; /* the owner's mock-up, #4387; the source text stays "Apr", "Thu" */
+}
+.event-row__month { color: #0f766e; }
+.event-row__weekday { color: #4b5563; }
+.event-row__day {
+  margin: 2px 0;
+  font-family: Merriweather, Georgia, serif;
+  font-size: 1.45rem;
+  font-weight: 700;
+  color: #111827;
+}
+
+.event-row__body { flex: 1; min-width: 0; }
+.event-row__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; }
+.event-row__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: var(--ev-bg);
+  color: var(--ev-color);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase; /* the owner's mock-up, #4387; the source text stays "Concert" */
+}
+.event-row__time { font-size: 0.875rem; color: #4b5563; }
+.event-row__title {
+  margin: 4px 0 2px;
+  font-family: var(--font-body);
+  font-size: 1.1rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: #111827;
+  overflow-wrap: anywhere;
+}
+.event-row__title a:hover { text-decoration: underline; }
+.event-row__where { margin: 0; color: #4b5563; }
+.event-row__host { margin: 2px 0 0; font-size: 0.875rem; color: #4b5563; }
+
+.event-row__actions { flex: none; display: flex; flex-direction: column; gap: 8px; width: 9.5rem; }
+.event-row__button {
+  display: block;
+  width: 100%;
+  padding: 7px 12px;
+  border: 1px solid #c9d2ce;
+  border-radius: 6px;
+  background: #fff;
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-align: center;
+  color: #111827;
+}
+.event-row__button:hover { background: #f3f6f5; }
+.event-row__button--primary { border-color: #0f766e; background: #0f766e; color: #fff; }
+.event-row__button--primary:hover { background: #115e59; }
+.event-row__button:focus-visible,
+.event-row__menu a:focus-visible,
+.event-row__menu button:focus-visible { outline: 2px solid #0f766e; outline-offset: 2px; }
+
+.event-row__calendar { position: relative; }
+.event-row__menu {
+  position: absolute;
+  right: 0;
+  z-index: 20;
+  min-width: 13rem;
+  margin-top: 4px;
+  padding: 4px;
+  border: 1px solid #d5dcd9;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
+}
+.event-row__menu a,
+.event-row__menu button {
+  display: block;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 4px;
+  font-size: 0.9rem;
+  text-align: left;
+  color: #111827;
+}
+.event-row__menu a:hover,
+.event-row__menu button:hover { background: #f3f6f5; }
+
+.event-row[data-category='concert'] { --ev-bg: var(--ev-concert-bg); --ev-color: var(--ev-concert); }
+.event-row[data-category='civic'] { --ev-bg: var(--ev-civic-bg); --ev-color: var(--ev-civic); }
+.event-row[data-category='community'] { --ev-bg: var(--ev-community-bg); --ev-color: var(--ev-community); }
+.event-row[data-category='festival'] { --ev-bg: var(--ev-festival-bg); --ev-color: var(--ev-festival); }
+.event-row[data-category='sports'] { --ev-bg: var(--ev-sports-bg); --ev-color: var(--ev-sports); }
+.event-row[data-category='event'] { --ev-bg: var(--ev-event-bg); --ev-color: var(--ev-event); }
+
+/* Narrow: the buttons go under the words, lined up with them, side by side. */
+@media (max-width: 560px) {
+  .event-row { flex-wrap: wrap; gap: 12px 14px; }
+  .event-row__body { flex-basis: calc(100% - 58px - 14px); }
+  .event-row__actions { flex-direction: row; width: auto; margin-left: calc(58px + 14px); flex: 1 1 100%; }
+  .event-row__actions > * { flex: 1; }
+  .event-row__menu { left: 0; right: auto; }
+}
