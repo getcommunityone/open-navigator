@@ -5,7 +5,7 @@ title: "feat(analytics): count actions shown and pressed, and say who a donation
 author: jcbowyer
 reviewed_at: 2026-12-17
 reviewer: github-actions
-head_sha: 57344ef538efff2dc3dabebdf1b39df7c786fc94
+head_sha: df7091077539e71e63a721f75a4f16d5a82baf43
 verdict: approve
 ---
 
@@ -21,36 +21,19 @@ Automated review (#648) for PR #4265 on `feat/4253-action-counts`. Heuristic rub
 - `api/routes/donations.py`
 - `packages/hosting/src/hosting/analytics/key_events.py`
 - `packages/hosting/tests/test_ga_key_events_4101.py`
-- `pull_requests/pr-4263-review.md`
+- `pull_requests/pr-4265-review.md`
 - `tests/test_api_donations.py`
 - `web_app/src/components/NewsletterSignup.tsx`
-- `web_app/src/components/PinnedMeetingsButton.tsx`
-- `web_app/src/components/actions/MeetingActions.css`
-- `web_app/src/components/actions/MeetingActions.tsx`
-- `web_app/src/components/actions/OfficialActions.tsx`
 - `web_app/src/components/actions/RecordActions.test.tsx`
 - `web_app/src/components/actions/RecordActions.tsx`
-- `web_app/src/components/actions/recordActionPlan.ts`
-- `web_app/src/components/rankings/PlacePanel.tsx`
 - `web_app/src/lib/actionReach.ts`
 - `web_app/src/lib/analytics.test.ts`
 - `web_app/src/lib/analytics.ts`
-- `web_app/src/pages/BillDetail.tsx`
-- `web_app/src/pages/BrowseCauses.tsx`
-- `web_app/src/pages/EventBillDetail.tsx`
-- `web_app/src/pages/GrantDetail.tsx`
-- `web_app/src/pages/MeetingDetail.tsx`
-- `web_app/src/pages/OpenPublicaMeeting.tsx`
-- `web_app/src/pages/OrdinanceDetail.tsx`
-- `web_app/src/pages/PersonDetail.tsx`
-- `web_app/src/pages/WhereTownsStand.tsx`
 - `web_docs/docs/development/analytics-events.md`
-- `web_docs/docs/development/site-goal-conversion-funnel.md`
-- `web_docs/docs/development/site-map.md`
 
 ## CI Status
 
-See the PR checks on `57344ef538ef`.
+See the PR checks on `df7091077539`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
