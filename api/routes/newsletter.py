@@ -199,7 +199,7 @@ def _send_in_background(
 ) -> None:
     try:
         result = sender(message)
-    except Exception as exc:  # a refused or misconfigured message must not surface; class name only
+    except Exception as exc:  # noqa: BLE001 - a refused or misconfigured message must not surface; class name only
         logger.error("newsletter: confirmation not built ({})", type(exc).__name__)
         return
     if not result.ok:
@@ -244,14 +244,10 @@ async def subscribe(
                 return _json(404, {"detail": "No place found for that id"})
             place_name = names[body.jurisdiction_id]
             user = _find_user(db, body.email)
-            if user is not None and user.is_active is False:
-                skip = True
-            elif user is not None and follows._notify_on(
-                db, user.user_id, "place", body.jurisdiction_id
-            ):
-                skip = True
-            else:
-                skip = False
+            skip = user is not None and (
+                user.is_active is False
+                or follows._notify_on(db, user.user_id, "place", body.jurisdiction_id)
+            )
             if not skip:
                 row = db.execute(
                     select(NewsletterSignup).where(
