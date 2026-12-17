@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { fetchOpenPublicaTranscript, type OpenPublicaTranscriptSegment } from '../api/openpublica'
 import { fmtClock, youtubeAt } from '../lib/openpublicaFormat'
+import ReportMistake from './ReportMistake'
 
 /**
  * An Open Publica machine transcript (#2191), fetched when this component mounts (only after the reader asks).
@@ -68,6 +69,7 @@ export default function OpenPublicaTranscript({ meetingId, videoId }: { meetingI
           {all ? 'Show less' : `Show all ${segments.length.toLocaleString()} lines`}
         </button>
       )}
+      <ReportMistake about={{ recordType: 'transcript', recordId: `openpublica:${meetingId}` }} className="mt-2" />
     </div>
   )
 }

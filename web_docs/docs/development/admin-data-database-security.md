@@ -51,6 +51,7 @@ confirms this list against the live database before anything moves.
 | A reader's own account and settings | `user`, `contact_oauth_state`, `user_locations`, `user_lens_prefs`, `user_signal_prefs`, `social_follows`, `proximity_alerts`, `user_email_pref`, `user_phone`, `email_unsubscribe_event`, `city_question_ask` | read and write, own rows only (row-level security) | read | stay in `public` |
 | Requests a person files and an admin decides | `speaker_claim`, `person_claim`, `person_profile_edit`, `community_site_claim`, `obituary_removal_request`, `contact_submission` | insert; read and delete own rows only | read, decide | `ops` |
 | Admin-kept records | `job_application_link`, `obituary_partner` | none (public pages read a serving view) | read, write | `ops` |
+| Reports only a reviewer reads | `error_report` | insert, and add one to a repeated report | read, decide | `ops` |
 | Submissions published after review | `obituary`, `city_question_reply` | insert; read only what is approved, through a view | read, decide | `ops` |
 | Send logs written by jobs | `email_send`, `text_send`, `alert_match` | none | read | `ops` |
 | Pipeline run logs | `bronze.batch_job_run*` | none | read | stay in `bronze` (already closed to readers) |

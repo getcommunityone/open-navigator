@@ -115,6 +115,8 @@ export type AnalyticsEvent =
   /** #4256: a data story was opened, and its "What you can do" screen was reached. Each once per story; neither is a key event. */
   | 'story_started'
   | 'story_completed'
+  /** #4284: a reader's report was saved. `record_type` is what it is about and `content_type` the kind of mistake; no text is sent. */
+  | 'report_mistake'
   | ActionReachEvent
 
 /**

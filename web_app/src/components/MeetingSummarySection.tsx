@@ -1,6 +1,7 @@
 import { ArrowTopRightOnSquareIcon } from '@heroicons/react/24/outline'
 import HowCalculated from './stance/HowCalculated'
 import OpenPublicaSummary from './OpenPublicaSummary'
+import ReportMistake, { type MistakeAbout } from './ReportMistake'
 import { HeadlineDecisionList, type HeadlineChoice } from './HeadlineSummary'
 
 /**
@@ -117,6 +118,7 @@ export function OpenPublicaSummarySection({
         {copy.title ? `, "${copy.title}"` : ''}
         {copy.meeting_date ? `, ${summaryDate(copy.meeting_date) ?? copy.meeting_date}` : ''}.
       </p>
+      <ReportMistake about={{ recordType: 'meeting_summary', recordId: `openpublica:${copy.meeting_id}` }} />
     </section>
   )
 }
@@ -124,10 +126,13 @@ export function OpenPublicaSummarySection({
 export default function MeetingSummarySection({
   summary,
   headline = null,
+  report,
 }: {
   summary: MeetingSummaryData | null | undefined
   /** The AI headline (pickHeadline), shown only when there is no summary. */
   headline?: HeadlineChoice | null
+  /** The meeting a "Report a mistake" under the summary is about (#4284). */
+  report?: Omit<MistakeAbout, 'recordType' | 'chat'>
 }) {
   const text = summary?.text?.trim()
   const showHeadline = !(summary && text) && !!headline
@@ -159,6 +164,7 @@ export default function MeetingSummarySection({
           No summary yet.
         </p>
       )}
+      {report && ((summary && text) || showHeadline) && <ReportMistake about={{ ...report, recordType: 'meeting_summary' }} />}
     </section>
   )
 }

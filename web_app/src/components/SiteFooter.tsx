@@ -3,9 +3,10 @@
  * these on the public homepage) + CommunityOne social icons (same URLs as docs).
  */
 import type { ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { docsUrl } from '../utils/docsLinks'
 import { EXPLORE_LINKS } from './footerLinks'
+import ReportMistake from './ReportMistake'
 import { releaseLink } from './releaseVersion'
 
 const MUTED = '#78716c'
@@ -99,6 +100,7 @@ const LEGAL = [
 const RELEASE = releaseLink(import.meta.env.VITE_APP_VERSION)
 
 export default function SiteFooter() {
+  const { pathname } = useLocation()
   return (
     <footer
       style={{
@@ -239,6 +241,9 @@ export default function SiteFooter() {
             ))}
           </nav>
         </div>
+
+        {/* #4284: any page, for a number, a list or a map that is wrong. Records have their own beside them. */}
+        <ReportMistake key={pathname} about={{ recordType: 'page' }} />
 
         <span style={{ fontSize: 12.5, color: MUTED }}>
           CommunityOne Navigator · a 501(c)(3) nonprofit ·{' '}

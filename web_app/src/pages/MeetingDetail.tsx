@@ -193,6 +193,7 @@ function MeetingDetailBody() {
   const caption = [data.body_name, data.meeting_date].filter(Boolean).join(' · ')
   // The AI headline (#1846) fills the Summary section under the video only when there is no summary (#3090).
   const headline = pickHeadline(data.decisions.length > 0, data)
+  const reportAbout = { recordId: String(data.event_meeting_id), stateCode: data.state_code, place: data.jurisdiction_name }
   const docs = data.documents ?? []
   const agenda = pickDoc(docs, 'agenda')
   const minutes = pickDoc(docs, 'minutes')
@@ -271,7 +272,7 @@ function MeetingDetailBody() {
               startAt={startAt}
               belowVideo={
                 <>
-                  <MeetingSummarySection summary={data.summary} headline={headline} />
+                  <MeetingSummarySection summary={data.summary} headline={headline} report={reportAbout} />
                   <OpenPublicaSummarySection copy={data.openpublica} mainSource={data.summary?.source} />
                 </>
               }
@@ -284,7 +285,7 @@ function MeetingDetailBody() {
         {/* No recording: the summary still shows, or "No summary yet" (#3090). */}
         {!data.video_id && (
           <div className="bg-white rounded-lg shadow-sm px-6 pb-6 pt-1 mb-6">
-            <MeetingSummarySection summary={data.summary} headline={headline} />
+            <MeetingSummarySection summary={data.summary} headline={headline} report={reportAbout} />
             <OpenPublicaSummarySection copy={data.openpublica} mainSource={data.summary?.source} />
           </div>
         )}

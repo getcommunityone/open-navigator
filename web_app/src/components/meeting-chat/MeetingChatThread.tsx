@@ -5,19 +5,29 @@ import {
   ComposerPrimitive,
   MessagePrimitive,
   ThreadPrimitive,
+  useAuiState,
   type TextMessagePartComponent,
 } from '@assistant-ui/react'
+import ReportMistake from '../ReportMistake'
 import ChatMarkdown from './ChatMarkdown'
+import type { ReportedAnswer } from './MeetingChatRuntime'
 
 /** Assistant text as formatted markdown: bold, lists and meeting links (#1011). */
 const AnswerText: TextMessagePartComponent = ({ text }) => <ChatMarkdown text={text} />
 
 function AssistantBubble() {
+  const report = useAuiState((s) => s.message.metadata.custom.report) as ReportedAnswer | undefined
   return (
-    <MessagePrimitive.Root className="flex justify-start">
+    <MessagePrimitive.Root className="flex flex-col items-start">
       <div className="max-w-[min(100%,40rem)] rounded-2xl rounded-tl-md bg-slate-100 px-4 py-3 text-[15px] leading-relaxed text-slate-800">
         <MessagePrimitive.Content components={{ Text: AnswerText }} />
       </div>
+      {report && (
+        <ReportMistake
+          about={{ recordType: 'chat_answer', chat: report.chat, stateCode: report.stateCode, place: report.place }}
+          className="w-full px-1"
+        />
+      )}
     </MessagePrimitive.Root>
   )
 }

@@ -98,6 +98,8 @@ class ChatMeetingsResponse(BaseModel):
     usage: Optional[ChatUsage] = None
     # How the meetings were matched (#922): the question as typed, all of its content words, or any of them.
     match: Optional[str] = None
+    # Which instructions were in force for the answer, so a report about it can say so (#4284).
+    prompt_version: str = Field(default_factory=lambda: CHAT_PROMPT_VERSION)
 
 
 @dataclass

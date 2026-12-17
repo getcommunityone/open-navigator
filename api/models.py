@@ -920,3 +920,51 @@ class NewsletterSignup(Base):
 
     def __repr__(self):
         return f"<NewsletterSignup {self.newsletter_signup_id} sent:{self.send_count}>"
+
+
+class ErrorReport(Base):
+    """A mistake a reader reported on a page, a record or a chat answer (#4284, migration 131). Never served.
+
+    Grain: one row per distinct report still waiting; the same report sent again adds to ``report_count``. Nothing about
+    who sent it is kept, and emails and phone numbers are removed from the typed text before it is stored. There is no
+    foreign key on ``record_id``: like ``city_question_*`` it is a text key into dbt-built views, which have no enforced
+    key. The ``chat_*`` columns are filled only for ``record_type = 'chat_answer'``: an answer is kept nowhere else.
+    """
+
+    __tablename__ = "error_report"
+    __table_args__ = (
+        CheckConstraint(
+            "record_type IN ('meeting_summary', 'transcript', 'decision', 'meeting', 'chat_answer', 'page')",
+            name="ck_error_report_record_type",
+        ),
+        CheckConstraint(
+            "kind IN ('wrong_fact', 'wrong_place', 'wrong_person', 'wrong_date', 'out_of_date', 'missing', "
+            "'not_in_sources', 'privacy', 'other')",
+            name="ck_error_report_kind",
+        ),
+        CheckConstraint("status IN ('new', 'confirmed', 'fixed', 'rejected', 'duplicate')", name="ck_error_report_status"),
+        CheckConstraint("report_count >= 1", name="ck_error_report_count"),
+        CheckConstraint("(record_type = 'chat_answer') = (chat_answer IS NOT NULL)", name="ck_error_report_chat"),
+        Index("ix_error_report_status_created", "status", "created_at"),
+        Index("ix_error_report_record", "record_type", "record_id"),
+    )
+
+    error_report_id = Column(Uuid, primary_key=True, default=uuid.uuid4)
+    record_type = Column(Text, nullable=False)
+    record_id = Column(Text, nullable=True)
+    kind = Column(Text, nullable=False)
+    page_path = Column(Text, nullable=False)
+    state_code = Column(Text, nullable=True)
+    place = Column(Text, nullable=True)
+    note = Column(Text, nullable=True)
+    chat_question = Column(Text, nullable=True)
+    chat_answer = Column(Text, nullable=True)
+    chat_sources = Column(JSON(none_as_null=True).with_variant(JSONB(none_as_null=True), "postgresql"), nullable=True)
+    chat_model = Column(Text, nullable=True)
+    chat_prompt_version = Column(Text, nullable=True)
+    status = Column(Text, nullable=False, default="new", server_default=text("'new'"))
+    report_count = Column(Integer, nullable=False, default=1, server_default=text("1"))
+    created_at = Column(DateTime(timezone=True), nullable=False, default=_utcnow, server_default=func.now())
+    last_reported_at = Column(DateTime(timezone=True), nullable=False, default=_utcnow, server_default=func.now())
+    reviewed_at = Column(DateTime(timezone=True), nullable=True)
+    review_note = Column(Text, nullable=True)
