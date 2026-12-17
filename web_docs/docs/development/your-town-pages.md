@@ -48,10 +48,15 @@ once, with `GET /api/places/lookup`, and each page reads that place from it.
 | | Local laws | `GET /api/legislation?jurisdiction_id=` | None on file |
 | | Contact your officials | `GET /api/officials/contacts`, or `county-contacts` for a county | No official contact on record |
 | Community | Find local help | `GET /api/homeless-resources` | Says when none is found |
+| | Places of worship: the help each one lists, A to Z, all faiths alike (#4319) | `GET /api/homeless-resources?place_of_worship=true` | None on record |
 | Meetings | Latest meetings, Disputed decisions, Meetings worth a closer look | `GET /api/meetings` and `GET /api/lenses`, both with `jurisdiction_id` | Says so when the town has no recorded meeting |
 | | Agendas and minutes, one line per year | `GET /api/jurisdiction/{id}/meeting-documents` | Says when none is on file |
 | Where your taxes go | Your bill, the guessing game, the grandkids | The same steps as the home page's money window, starting at this town | Says when we hold no tax and budget figures |
 | | Government spending | `GET /api/money-flow?jurisdiction_id=` | Says when the town has no budget figures |
+
+Places of worship follows [Nonprofit law and neutrality](./nonprofit-law-and-neutrality.md). It shows the neutral line, no
+way to give, no worship services and no faith names. Topic events will join it when we hold some; on 17 December 2026 we
+held none from a place of worship.
 
 A county's front page draws on its roll-up edition, so its stories come from the cities and towns in it, and each one names
 its government.
