@@ -180,7 +180,7 @@ def test_help_answers_who_we_are_and_how_to_stop(db) -> None:
     res = _post(_app(db), _msg({"From": PHONE, "Body": "help"}))
     assert res.status_code == 200
     assert (
-        "<Message>" in res.text and "Open Navigator" in res.text and "STOP" in res.text
+        "<Message>" in res.text and "CommunityOne Navigator" in res.text and "STOP" in res.text
     )
     assert _phones(db) == {PHONE, OTHER}
 

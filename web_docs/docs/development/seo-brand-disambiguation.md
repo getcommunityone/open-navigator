@@ -10,14 +10,14 @@ description: The product is named "CommunityOne Navigator" everywhere a reader s
 
 ## Current decision (owner, 16 Dec 2026, #4244): CommunityOne Navigator
 
-- The product is **CommunityOne Navigator** everywhere a reader sees a name: the header, page titles, emails, the AI
-  assistant server and the docs. In the header, "CommunityOne" is on the first line and "Navigator" on the second.
+- The product is **CommunityOne Navigator** everywhere a reader sees a name: the header, page titles, emails, text
+  messages, the AI assistant server and the docs. Register that name with the phone carriers when the Twilio account is
+  set up (planned for January 2027), so the texts match it. In the header, "CommunityOne" is on the first line and "Navigator" on the second.
 - Don't write "Open Navigator" or "by CommunityOne". The owner: "This Open Navigator is confusing our branding and
   search." The change was first made on 7 Dec 2026 (#2350, #2351), then undone in the header on 11 Dec (#3280).
   `SiteHeader.test.tsx` now fails if the old name comes back.
-- The old name stays in three places: the hidden `alternateName` search data, which tells search engines both names are
-  one site; code names (the repository, packages, the crawler's user agent); and text messages, until we know which name
-  the sending number is registered under with the carriers.
+- The old name stays in two places: the hidden `alternateName` search data, which tells search engines both names are
+  one site, and code names (the repository, packages, the crawler's user agent).
 
 Everything below is the 6 Dec record. Where it says "CommunityOne Open Navigator", the term is now "CommunityOne
 Navigator".

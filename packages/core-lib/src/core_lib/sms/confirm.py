@@ -69,6 +69,6 @@ def codes_match(expected_hash: str | None, given_hash: str) -> bool:
 
 def code_text(code: str) -> str:
     return (
-        f"Open Navigator: your code is {code}. It expires in {CODE_TTL_MINUTES} minutes. "
+        f"CommunityOne Navigator: your code is {code}. It expires in {CODE_TTL_MINUTES} minutes. "
         "Reply STOP to stop texts, HELP for help."
     )

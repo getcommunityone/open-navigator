@@ -41,7 +41,8 @@ None.
 2. Fixed. The pitch deck is built from `web_docs/deck/slides/`; only the built copy had been renamed, which failed the
    Documentation Build. The slides are renamed and the deck rebuilt.
 ### 🔵 Nits / suggestions (Minor)
-- Text messages still say "Open Navigator" until the owner confirms the name registered with the carriers.
+- Text messages say "CommunityOne Navigator" too. No Twilio account exists yet (owner, 2026-12-16), so no registered name
+  has to match.
 - The sign-in setup page now names the app "CommunityOne Navigator"; the apps registered with Google and Facebook may
   still show the old name until the owner changes them there.
 - Working notes under `web_docs/docs/development/` keep the old name as a record.
