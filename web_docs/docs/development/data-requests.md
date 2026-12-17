@@ -18,7 +18,7 @@ Each ask is one GitHub issue, and the admin page at `/admin/data-requests` lists
    two-column table: **Organization**, **Source** (a link), **Send to** (the address), **Contact seen at** (where we
    found the address), **Draft (Google Drive)** (a link) and **Related**. It then holds the full draft text and the
    address, so the request is readable without opening Drive.
-2. **A copy in Drive**, in the folder
+2. **A copy in Drive**, inside the `CommunityOne` folder, in
    [Open Navigator · Data requests](https://drive.google.com/drive/folders/1jyR4TxF3ru8nAVsI6D9IwvcXG5fiuVpJ).
 3. **A Gmail draft** in the owner's Drafts, addressed and ready to send.
 4. If no address exists for the publisher, label the issue `request: no contact` and say where we looked.

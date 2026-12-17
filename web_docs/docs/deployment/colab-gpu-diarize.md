@@ -52,7 +52,7 @@ In Colab, the key icon in the left bar → **Add new secret**, and switch on **N
 
 The notebook prints only whether each secret is set, never its value, and the module redacts tokens from error
 messages. Without the two Databricks secrets the notebook mounts Google Drive and reads and writes
-`MyDrive/open-navigator/crawl/` instead (audio under `audio/`, results under `diarized/<run_date>/`).
+`MyDrive/CommunityOne/open-navigator/crawl/` instead (audio under `audio/`, results under `diarized/<run_date>/`).
 </details>
 
 <details>

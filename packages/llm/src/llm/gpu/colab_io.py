@@ -25,7 +25,7 @@ from typing import Any, Protocol
 from loguru import logger
 
 LANDING_VOLUME = "/Volumes/open_navigator/open_navigator_landing/crawl"
-DRIVE_ROOT = "/content/drive/MyDrive/open-navigator/crawl"   # fallback with no Databricks credentials
+DRIVE_ROOT = "/content/drive/MyDrive/CommunityOne/open-navigator/crawl"   # fallback with no Databricks credentials
 
 # Colab compute units per GPU-hour, as reported by Colab users in 2024-2025 (Colab publishes no table). Approximate:
 # Colab's Resources panel shows the live rate for the attached GPU; pass it with --cu-per-hour to use it instead.
