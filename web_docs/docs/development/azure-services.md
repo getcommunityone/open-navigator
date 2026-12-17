@@ -30,7 +30,7 @@ Details: `infra/azure/README.md`.
 | Container `meeting-audio` | | Audio of every non-YouTube meeting is uploaded here before the local copy is deleted; YouTube audio is a backup copy made in parallel (owner, 2026-12-14). |
 | Container `crawl-results` | | Output of discovery and crawl jobs. |
 | Key Vault (standard, RBAC) | `kv-opennav-prod-eus-001` | Secrets for cloud jobs. Nothing secret lives in the repository. |
-| Communication Services + Email | `acs-opennav-prod-eastus-001`, `ecs-opennav-prod-eastus-001` | Sends the weekly place paper and alerts. |
+| Communication Services + Email | `acs-opennav-prod-eastus-001`, `ecs-opennav-prod-eastus-001` | Sends Our Town Weekly and alerts. |
 | Log Analytics (30 days, 0.5 GB/day cap) | `log-opennav-prod-eastus-001` | Logs for Container Apps. |
 | Container Apps environment (Consumption) | `cae-opennav-prod-eastus-001` | Base for crawl jobs. No jobs yet. |
 | Container registry (Basic) | `cropennavprodeus001` | Private images for the dev site (#3843) and, later, the site (#3630) and the admin app (#3634). |
@@ -404,9 +404,9 @@ secret, site = s.require_token_secret(), s.require_public_site_url()
 everything = make_token(1, "all", None, secret=secret)
 place = make_token(1, "place", "test_place_al", secret=secret)
 print(send(OutgoingEmail(
-    to="you@example.test", subject="This week in Testville", text="Test", html="<p>Test</p>",
+    to="you@example.test", subject="Our Town Weekly for Testville", text="Test", html="<p>Test</p>",
     reason="You follow Testville on Open Navigator",
-    stop_links=(StopLink("This week in Testville", unsubscribe_page_url(site, place)),),
+    stop_links=(StopLink("Our Town Weekly for Testville", unsubscribe_page_url(site, place)),),
     stop_all_url=unsubscribe_page_url(site, everything), one_click_url=one_click_url(site, everything),
 )))
 PY

@@ -6,7 +6,7 @@ the scope and the place or topic key, signed with ``EMAIL_TOKEN_SECRET``; no ema
 
 Routes (prefix ``/api/unsubscribe``), public:
 
-* ``GET /api/unsubscribe?token=`` answers what the token would stop ("Stop This week in Tuscaloosa?") for the page
+* ``GET /api/unsubscribe?token=`` answers what the token would stop ("Stop Our Town Weekly for Tuscaloosa?") for the page
   ``/unsubscribe?token=``, and whether it is already stopped. Changes nothing.
 * ``POST /api/unsubscribe`` stops it at once. The token comes in the query (the ``List-Unsubscribe`` address) or in the
   body (``{"token": …}`` from the page, or a form field). A body of ``List-Unsubscribe=One-Click`` (RFC 8058, a mail
@@ -32,6 +32,7 @@ from typing import Literal
 from urllib.parse import parse_qs
 
 from core_lib.email import EmailConfigError, EmailSettings, UnsubscribeClaim, read_token
+from core_lib.notify.newsletter import newsletter_for
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse
 from loguru import logger
@@ -64,7 +65,7 @@ class UnsubscribeAnswer(BaseModel):
     target_id: str | None = None
     # The place or topic name; None for "all", or when the site no longer serves that place or topic.
     label: str | None = None
-    # What stops, in words: "This week in Tuscaloosa", "alerts for Data centers", "all email from Open Navigator".
+    # What stops, in words: "Our Town Weekly for Tuscaloosa", "alerts for Data centers", "all email from Open Navigator".
     what: str
     stopped: bool
 
@@ -109,7 +110,7 @@ def _what(db: Session, claim: UnsubscribeClaim) -> tuple[str | None, str]:
     if claim.scope == "place":
         return (
             label,
-            f"This week in {label}" if label else "the weekly email for this place",
+            newsletter_for(label or "this place"),
         )
     return label, f"alerts for {label}" if label else "alerts for this topic"
 

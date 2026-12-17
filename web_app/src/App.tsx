@@ -395,7 +395,7 @@ function App() {
         <Route path="bodies/:bodyId" element={<BodyDetail />} />
         <Route path="community/:jurisdictionId" element={<CommunitySite />} />
         <Route path="jurisdiction/:jurisdictionId/meetings" element={<MeetingDocuments />} />
-        {/* Weekly edition, "This week in <place>" (#3514): latest, a given week, or the header's saved place. */}
+        {/* Our Town Weekly, the weekly edition (#3514, #4213): latest, a given week, or the header's saved place. */}
         <Route path="this-week" element={<ThisWeek />} />
         <Route path="this-week/:jurisdictionId" element={<ThisWeek />} />
         <Route path="this-week/:jurisdictionId/:weekStart" element={<ThisWeek />} />

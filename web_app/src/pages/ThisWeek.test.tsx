@@ -99,8 +99,8 @@ describe('weekLabel (#3514)', () => {
     expect(weekLabel('2025-12-29')).toBe('29 December 2025 – 4 January 2026')
   })
   it('puts the place and the week in the title', () => {
-    expect(editionTitle('Sherborn, Massachusetts', '2026-12-07')).toBe('This week in Sherborn, Massachusetts · 7–13 December 2026')
-    expect(editionTitle(null, null)).toBe('This week')
+    expect(editionTitle('Sherborn, Massachusetts', '2026-12-07')).toBe('Our Town Weekly · Sherborn, Massachusetts · 7–13 December 2026')
+    expect(editionTitle(null, null)).toBe('Our Town Weekly')
   })
   it('links a YouTube recording at its moment, other links as they are', () => {
     expect(lineHref({ source_url: 'https://www.youtube.com/watch?v=abcdefghijk', start_seconds: 95 })).toBe(
@@ -125,7 +125,8 @@ describe('This week page (#3514)', () => {
       },
     })
     const html = render(`/this-week/${SHERBORN}/2026-11-30`, SHERBORN, list([e]), [e])
-    expect(html).toContain('This week in Sherborn, Massachusetts · 30 November – 6 December 2026')
+    expect(html).toContain('Our Town Weekly · Sherborn, Massachusetts</h1>')
+    expect(html).toContain('30 November – 6 December 2026')
     expect(html).toContain('2 meetings recorded · 1 decision found')
     expect(html).toContain('1 meeting is still being analysed')
     expect(html).toContain('Budget adopted')
@@ -243,7 +244,7 @@ describe('past newsletters (#4130)', () => {
   })
   it('says so when the place has none, and asks for a place when none is chosen', () => {
     expect(render(`/this-week/${SHERBORN}/archive`, SHERBORN, list([], { display_name: 'Sherborn, Massachusetts' }))).toContain(
-      'No weekly newsletter for Sherborn, Massachusetts yet.',
+      'No Our Town Weekly for Sherborn, Massachusetts yet.',
     )
     expect(render('/this-week?view=archive', SHERBORN, list([]))).toContain('Pick a place to see its past newsletters.')
   })

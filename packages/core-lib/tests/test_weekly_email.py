@@ -175,7 +175,7 @@ def test_ten_places_at_most_news_first_then_and_n_more() -> None:
     )
     assert (
         message.subject
-        == "This week in News 00 and 11 more places · 7–13 December 2026"
+        == "Our Town Weekly · News 00 and 11 more places · 7–13 December 2026"
     )
     assert (
         message.reason
@@ -197,7 +197,7 @@ def test_ten_places_at_most_news_first_then_and_n_more() -> None:
     assert {(c.user_id, c.scope) for c in claims} == {(9, "place")}
     assert (
         claims[0].target == "n00"
-        and message.stop_links[0].label == "This week in News 00"
+        and message.stop_links[0].label == "Our Town Weekly for News 00"
     )
     assert (
         read_token(message.one_click_url.split("token=", 1)[1], secret=SECRET).scope
@@ -251,11 +251,11 @@ def test_the_built_message_passes_the_can_spam_builder() -> None:
     result = send(message, settings=SETTINGS, transport=fake)
     assert result.ok
     mime = fake.sent[0]
-    assert mime["Subject"] == "This week in Testville · 7–13 December 2026"
+    assert mime["Subject"] == "Our Town Weekly · Testville · 7–13 December 2026"
     assert mime["List-Unsubscribe-Post"] == "List-Unsubscribe=One-Click"
     text = mime.get_body(("plain",)).get_content()
     assert (
-        "Stop This week in Testville: https://site.example.test/unsubscribe?token="
+        "Stop Our Town Weekly for Testville: https://site.example.test/unsubscribe?token="
         in text
     )
     assert "1 Test Street, Testville, AL 00000" in text
@@ -301,8 +301,7 @@ def test_database_urls_are_checked_without_printing_them(monkeypatch) -> None:
         "API_DATABASE_URL", "postgresql+psycopg2://db.example.test:5432/api"
     )
     assert (
-        weekly_email._dsn("API_DATABASE_URL")
-        == "postgresql://db.example.test:5432/api"
+        weekly_email._dsn("API_DATABASE_URL") == "postgresql://db.example.test:5432/api"
     )
 
 
