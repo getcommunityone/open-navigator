@@ -3,37 +3,21 @@ pr: 4245
 branch: fix/4238-docs-header
 title: "fix(web_docs): make the docs header line up and match the site's"
 author: jcbowyer
-reviewed_at: 2026-12-17
-reviewer: github-actions
-head_sha: 91d4c386ea1189d1ad73e2bd32e579d7e741e5ee
-verdict: approve
+reviewed_at: 2026-12-16
+reviewer: coordinator
+head_sha: f7e70e52d14172fd5353cce5ca169b5c9d8ec768
+verdict: approve-with-nits
 ---
 
 # PR Review: fix(web_docs): make the docs header line up and match the site's
 
 ## Summary
 
-Automated review (#648) for PR #4245 on `fix/4238-docs-header`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
-
-## Scope of Change
-
-- `web_docs/docs/development/site-look-and-navigation.md`
-- `web_docs/docusaurus.config.ts`
-- `web_docs/src/css/custom.css`
-
-## CI Status
-
-See the PR checks on `91d4c386ea11`.
+Layout and links of the docs header only. The header now spans the page, keeps the name CommunityOne Navigator (#4244), and leads with the four links meant for readers. Developers and Operations stay reachable from the footer. Nothing blocking.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+All clean.
 
 ## Findings
 
@@ -41,14 +25,28 @@ See the PR checks on `91d4c386ea11`.
 
 None.
 
-### 🟡 Should fix (Important)
+### 🟡 Should fix (Important, non-blocking)
 
-None from automated heuristics.
+None.
 
-### 🔵 Nit (Minor)
+### 🔵 Nits / suggestions (Minor)
 
-None from automated heuristics.
+- On a phone the header shows the C1 mark without the name, as before (#1424).
+
+## Test Coverage
+
+`npm run build` passed. Looked at in a browser at 1500 px and 390 px.
+
+## Scope of Change
+
+- 4 files changed, 85 insertions(+), 24 deletions(-)
+- Areas touched: web_docs
+- Range reviewed: `origin/main...f7e70e52d`
+
+## CI Status
+
+The required checks must be green on the final commit before merge.
 
 ## Verdict
 
-**approve**
+approve-with-nits. Merge when the required checks are green.
