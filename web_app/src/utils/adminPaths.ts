@@ -36,6 +36,12 @@ export const DATABRICKS_APP_URL = 'https://rag-chat-app-7405608833986267.7.azure
 export const ADMIN_WEBSITE_LOOKUP = '/admin/website-lookup'
 export const ADMIN_FACEBOOK_MEETINGS = '/admin/facebook-meetings'
 
+/** Website and YouTube coverage by kind of government, from the saved snapshot (#4146: moved from the Data explorer). */
+export const ADMIN_JURISDICTION_QUALITY = '/admin/jurisdiction-quality'
+
+/** Story screens left out because the record is missing or all one clear outcome (#1509; moved here by #4146). */
+export const ADMIN_STORY_QUALITY = '/admin/story-quality'
+
 /** Pasted Google News results saved as news stories (#3199). */
 export const ADMIN_NEWS_REFRESH = '/admin/news-refresh'
 
@@ -144,6 +150,19 @@ export const ADMIN_GROUPS: AdminGroup[] = [
         label: 'Data requests',
         icon: 'inbox',
         blurb: 'Our requests to data publishers, API access requests and tech grants, and where each stands.',
+      },
+      {
+        path: ADMIN_JURISDICTION_QUALITY,
+        label: 'Data quality',
+        icon: 'chart',
+        blurb: 'How many governments have a website and a YouTube channel on record, and which are missing one.',
+        source: 'The snapshot ingestion.jurisdictions.mapping.export_quality_json saves, and live lists from GET /api/jurisdiction-mapping/*.',
+      },
+      {
+        path: ADMIN_STORY_QUALITY,
+        label: 'Story quality',
+        icon: 'book',
+        blurb: 'Screens a story left out for a place because nothing is on record, or all of it is one clear outcome.',
       },
     ],
   },

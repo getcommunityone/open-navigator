@@ -7,12 +7,44 @@ models:
     description: "One row per recorded meeting dated in year_a or year_b (recorded_meeting_year's definition), with the counted flag (not school board, transcript text)."
     columns:
       - name: video_id
+        description: "The meeting's video (from event_youtube_with_jurisdiction). Primary key."
         data_tests: [unique, not_null]
+      - name: meeting_date
+        description: "ISO date of the meeting (latest event_date for the video); future dates are dropped."
+      - name: meeting_year
+        description: "Calendar year (integer) of meeting_date: var trending_year_a (last full year) or trending_year_b (this year)."
+      - name: state_code
+        description: "2-letter state code of the meeting's government; null when unknown."
+      - name: state
+        description: "Full state name; null when unknown."
+      - name: jurisdiction_id
+        description: "The government the video is attached to (from event_youtube_with_jurisdiction); null when none."
+      - name: jurisdiction_name
+        description: "Name of that government; null when unknown."
+      - name: jurisdiction_key
+        description: "Grouping key for a government: jurisdiction_id, else the lower-case jurisdiction_name, else the video_id."
+      - name: jurisdiction_type
+        description: "Type of that government (city, county, school_district ...), from event_youtube_with_jurisdiction."
+      - name: is_school_board
+        description: >
+          TRUE when the meeting is a school-board meeting: a school_district government, a jurisdiction name or title
+          matching the school-board patterns, or a video in int_school_board_recording. Kept out of the counts (minors).
+      - name: has_transcript_text
+        description: "TRUE when event_documents has a transcript with a full-text vector (content_tsv) for the video."
+      - name: has_turns
+        description: "TRUE when the meeting has speaker turns in meeting_speaker_turn (candidate terms come from those)."
+      - name: counted
+        description: "TRUE when the meeting enters the trending-term counts and their denominator: not a school board and has transcript text."
   - name: int_trending_term__name_lexicon
     description: "One row per word used as a first or last name in our name data (self-introductions, officials, legislators). Privacy filter input."
     columns:
       - name: word
+        description: "A lower-case word (letters and apostrophes, 2+ characters) used as a first or last name. Primary key."
         data_tests: [unique, not_null]
+      - name: n_given
+        description: "Distinct full names in the name data whose first word is this word."
+      - name: n_surname
+        description: "Distinct full names (2+ words) in the name data whose last word is this word."
   - name: int_trending_term__official_name
     description: "One row per (first+last name, state_code) of a public official (person_government, legislator) (#1469)."
     data_tests:
@@ -21,25 +53,89 @@ models:
             combination_of_columns: [name_key, state_code]
     columns:
       - name: name_key
+        description: "Lower-case 'first last' name of a public official: the first and last word of the full name. With state_code, the key."
         data_tests: [not_null]
       - name: state_code
+        description: "2-letter state code (upper case) of the official, from person_government or legislator."
         data_tests: [not_null]
   - name: int_trending_term__sample_term
     description: "One row per (surface term, n_words) said in public-comment turns of the fixed meeting sample, with sampled meetings, governments, and states (sample_states)."
+    columns:
+      - name: term
+        description: "A lower-case 1-3 word phrase as said; never starts or ends with a stopword or a word under 3 letters."
+      - name: n_words
+        description: "Number of words in the term: 1, 2 or 3."
+      - name: sample_meetings
+        description: "Sampled meetings whose public-comment turns say the term (3 or more)."
+      - name: sample_jurisdictions
+        description: "Distinct governments (jurisdiction_key) among those meetings."
+      - name: sample_states
+        description: "Sorted array of the 2-letter state codes of those meetings; empty when none is known."
+      - name: sample_size
+        description: "Total meetings in the sample (the same on every row): up to var trending_sample_per_year per year."
   - name: int_trending_term__candidate
     description: "One row per candidate term key from sampled public-comment turns, with drop_reason (null = kept) and the sensitive flag."
     columns:
       - name: term_key
+        description: "md5 of term_tsquery: one key per stemmed phrase. Primary key."
         data_tests: [unique, not_null]
+      - name: term_tsquery
+        description: "The term as a stemmed phrase tsquery (phraseto_tsquery('english', term)), used to find it in transcripts."
+      - name: term
+        description: "Display form: the most-said surface form of the stemmed phrase."
+      - name: n_words
+        description: "Number of words in the term: 1, 2 or 3 (the largest among its surface forms)."
+      - name: sample_meetings
+        description: "Sampled meetings that said the term (the most for any one surface form)."
+      - name: sample_jurisdictions
+        description: "Distinct governments that said it in the sample (the most for any one surface form)."
+      - name: is_sensitive
+        description: >
+          TRUE when the term names a health condition, religion, immigration status, sexual orientation, disability,
+          race or ethnicity, criminal history or finances (trending_term_sensitive). Aggregate counts only.
+      - name: sensitive_category
+        description: "The trending_term_sensitive category matched (the first alphabetically when several); null when not sensitive."
+      - name: name_allowed_as
+        description: >
+          Why a name-shaped term may be shown: 'public_figure' (on the reviewed trending_term_public_figure seed),
+          'public_official' (an official's name in a state where it is said, int_trending_term__official_name); else null.
       - name: drop_reason
+        description: >
+          Why the term is dropped, in filter order: excluded_word, excluded_phrase, thin_sample, too_common,
+          person_name or place_name. Null when kept.
         data_tests:
           - accepted_values:
               arguments:
                 values: ['excluded_word', 'excluded_phrase', 'thin_sample', 'too_common', 'person_name', 'place_name']
   - name: int_trending_term__jurisdiction_year
     description: "One row per (term_key, state_code, jurisdiction_key, meeting_year): counted meetings whose transcript says a kept term."
+    columns:
+      - name: term_key
+        description: "The kept candidate term (FK to int_trending_term__candidate.term_key)."
+      - name: state_code
+        description: "2-letter state code of the meetings' government; null when unknown."
+      - name: jurisdiction_key
+        description: "The government (int_trending_term__meeting.jurisdiction_key)."
+      - name: meeting_year
+        description: "Calendar year (integer) of the meetings."
+      - name: meetings
+        description: "Counted meetings in that government and year whose transcript full-text vector matches the term."
+      - name: latest_meeting_date
+        description: "ISO date of the latest of those meetings."
   - name: int_trending_term__hot
     description: "One row per term passing the national floor: heated vs other public-comment speakers who said it, and the log-odds z-score."
     columns:
       - name: term_key
+        description: "The kept candidate term (FK to int_trending_term__candidate.term_key). Primary key."
         data_tests: [unique, not_null]
+      - name: hot_speakers
+        description: "Heated speakers (a speaker in a meeting) whose public comment says the term."
+      - name: other_speakers
+        description: "Other (not heated) speakers whose public comment says the term."
+      - name: hot_meetings
+        description: "Distinct meetings with at least one heated speaker who said the term."
+      - name: hot_score
+        description: >
+          z-score of the log-odds ratio (informative Dirichlet prior), heated against other speakers; higher means more
+          over-represented in heated comment. Null below var trending_hot_min_speakers heated speakers or
+          trending_hot_min_meetings meetings.

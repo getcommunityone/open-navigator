@@ -43,6 +43,7 @@ models:
         constraints:
           - type: not_null
       - name: company_name
+        description: 'The company as the company_foundation seed names it.'
         data_type: text
         constraints:
           - type: not_null
@@ -80,24 +81,30 @@ models:
         description: 'The filer name as the 990 wrote it that year (names change, e.g. First Hand Foundation).'
         data_type: text
       - name: grantee_name
+        description: 'Recipient organization name as the 990 Schedule I reports it (Part II col (a)), from the grant mart.'
         data_type: text
         constraints:
           - type: not_null
       - name: grantee_ein
+        description: 'Recipient EIN as the 990 Schedule I reports it (col (b)); often blank in the filing, then null.'
         data_type: text
       - name: grantee_master_org_id
         description: "The grantee's organization master row, when the grant mart resolved its EIN; else null."
         data_type: text
       - name: grantee_city
+        description: 'Recipient city as the 990 Schedule I reports it, from the grant mart.'
         data_type: text
       - name: grantee_state_code
+        description: 'Recipient 2-letter state code as the 990 Schedule I reports it, from the grant mart.'
         data_type: text
       - name: amount
         description: 'Cash grant amount in dollars, exactly as the 990 Schedule I reports.'
         data_type: bigint
       - name: purpose
+        description: 'Purpose of the grant or assistance as the 990 Schedule I states it (col (h)).'
         data_type: text
       - name: tax_year
+        description: 'Tax year of the 990 filing the grant line is on (integer year).'
         data_type: integer
       - name: source_url
         description: 'The 990 filing the grant line came from.'

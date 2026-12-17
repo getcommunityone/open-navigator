@@ -5,8 +5,26 @@ models:
     description: "Typed, trimmed rows of the curated_topic_source seed (#2205). One row per url."
     columns:
       - name: url
+        description: "Page address of the verified story or official page (primary key)."
         tests: [unique, not_null]
       - name: kind
+        description: "news (a news story) or official (a government's own page)."
         tests:
           - accepted_values:
               values: [news, official]
+      - name: title
+        description: "Headline for news; a factual description for an official page."
+      - name: outlet
+        description: "Publisher, or the government that owns the page."
+      - name: published_date
+        description: "Publication date for news; null for official pages."
+      - name: topic_slug
+        description: "Slug of the curated topic the item is about (curated_topics)."
+      - name: topic_id
+        description: "Id of the curated topic the item is about (curated_topics.topic_id)."
+      - name: jurisdiction_id
+        description: "Jurisdiction the item is about (jurisdictions.jurisdiction_id)."
+      - name: added_on
+        description: "Date someone opened, checked and added the item."
+      - name: note
+        description: "How the item was verified and anything a reader should know; null when blank."

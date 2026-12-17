@@ -131,7 +131,7 @@ POST /api/debate-grade/batch?state=AL&limit=50
 
 ### Frontend Component
 
-The Debate Grader page is available at `/debate-grader` in the React app.
+The React page was retired in #4211: `/debate-grader` redirects to `/explore`. The API endpoint below is unchanged.
 
 **Features:**
 - Text input for decision content

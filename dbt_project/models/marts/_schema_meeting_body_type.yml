@@ -35,12 +35,16 @@ models:
         description: "The government, when known (FK to jurisdictions)."
       - name: jurisdiction_name
         data_type: text
+        description: "Name of the government whose meeting it is, from int_recorded_meeting."
       - name: state_code
         data_type: text
+        description: "2-letter state code, from int_recorded_meeting."
       - name: state
         data_type: text
+        description: "Full state name, from int_recorded_meeting."
       - name: meeting_date
         data_type: date
+        description: "Date of the meeting, from int_recorded_meeting (meetings with no date or a future date are left out there)."
       - name: body_type
         data_type: text
         description: "One of the meeting_body_type_label types, or null when no source names the body."

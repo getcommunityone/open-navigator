@@ -6,7 +6,6 @@ import { describe, expect, it } from 'vitest'
 const SRC = join(__dirname, '..')
 
 const EXCLUDED = [
-  'pages/design-lab/', // out of scope (#2456)
   // Temporary allowlist: QuoteCard is being reworked and will drop its caps (#2450).
   'components/stance/QuoteCard.tsx',
   'components/stance/QuoteCard.css',

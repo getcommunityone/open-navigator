@@ -1,4 +1,4 @@
-"""The weekly place paper email for one reader (#3577): HTML and plain text, one email holding all their places.
+"""Our Town Weekly, the weekly email for one reader (#3577, #4213): HTML and plain text, one email holding all their places.
 
 Design: ``web_docs/docs/development/weekly-email-and-alerts-design.md`` (Decisions 1, 8 and 9). Places with news come
 first, then quiet places as one line each ("[Place]: no meetings recorded this week."); at most ``MAX_PLACES`` are
@@ -28,6 +28,11 @@ from core_lib.notify.alert_render import (
     topics_text,
 )
 from core_lib.notify.editions import Line, PlaceWeek
+from core_lib.notify.newsletter import (
+    NEWSLETTER_NAME,
+    newsletter_for,
+    newsletter_title,
+)
 from core_lib.notify.render_common import (
     INK,
     LINK,
@@ -101,8 +106,8 @@ def subject(lay: Layout, week: date, topics: list[TopicAlerts] | None = None) ->
     first = lay.with_news[0].name
     others = len(lay.shown) + lay.more - 1
     if others <= 0:
-        return f"This week in {first} · {week_label(week)}"
-    return f"This week in {first} and {others} more {'place' if others == 1 else 'places'} · {week_label(week)}"
+        return f"{newsletter_title(first)} · {week_label(week)}"
+    return f"{newsletter_title(first)} and {others} more {'place' if others == 1 else 'places'} · {week_label(week)}"
 
 
 def reason(lay: Layout, topics: list[TopicAlerts] | None = None) -> str:
@@ -147,7 +152,9 @@ def _text_place(place: PlaceWeek, site: str, week: date) -> list[str]:
 
 def _heading(lay: Layout, week: date) -> str:
     if lay.shown or lay.more:
-        return f"This week in your places · {week_label(week)}"
+        only = lay.shown[0].name if len(lay.shown) + lay.more == 1 else None
+        title = newsletter_title(only) if only else NEWSLETTER_NAME
+        return f"{title} · {week_label(week)}"
     # Only topic alerts: those items are still to come, so the heading carries no past week's dates.
     return SECTION_TITLE
 
@@ -271,7 +278,7 @@ def build_weekly_email(
     all_token = make_token(user_id, "all", None, secret=secret)
     stops = tuple(
         StopLink(
-            label=f"This week in {p.name}",
+            label=newsletter_for(p.name),
             url=unsubscribe_page_url(
                 site, make_token(user_id, "place", p.jurisdiction_id, secret=secret)
             ),

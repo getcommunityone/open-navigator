@@ -84,18 +84,22 @@ schema:
     name: state_code
     logicalType: string
     physicalType: text
+    description: 2-letter state code of the decision or bill.
   - id: jurisdiction_name
     name: jurisdiction_name
     logicalType: string
     physicalType: text
+    description: Display name of the government that made the decision (an id-shaped value is resolved to the name, else null); for a state bill, the state code.
   - id: city
     name: city
     logicalType: string
     physicalType: text
+    description: City of the local decision, as extracted; null for state bills.
   - id: outcome_raw
     name: outcome_raw
     logicalType: string
     physicalType: text
+    description: 'The outcome as the source wrote it: the decision''s extracted outcome text, or a bill''s latest action description.'
   - id: outcome_normalized
     name: outcome_normalized
     logicalType: string
@@ -129,11 +133,14 @@ schema:
     name: occurred_at
     logicalType: timestamp
     physicalType: timestamp with time zone
+    description: 'Timestamp carried from the source: when the decision was extracted (not the meeting date), a bill''s latest action date, or the curated seed''s date.'
   - id: session
     name: session
     logicalType: string
     physicalType: text
+    description: Legislative session identifier for a state bill; null for local decisions.
   - id: assign_score
     name: assign_score
     logicalType: number
     physicalType: double precision
+    description: Cosine similarity (0-1, higher is closer) between the item's embedding and its question's cluster centre; 1.0 for curated instances.

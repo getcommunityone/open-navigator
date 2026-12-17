@@ -4,15 +4,42 @@ models:
   - name: int_policy_question_rollup
     description: >
       Per-question comparative rollup (jurisdiction + outcome counts) feeding the
-      public policy_question mart and the API rollup response.
+      public policy_question mart and the API rollup response. One row per question_id
+      that has at least one instance in stg_question_instance (local decisions and state
+      bills). Outcomes are grouped into families by the question_outcome_family macro.
     columns:
       - name: question_id
+        description: "The policy question (from stg_question_instance). Primary key."
         tests: [unique, not_null]
+      - name: instances_total
+        description: "Number of instances (local decisions plus state bills) of the question."
+      - name: decisions_total
+        description: "Instances whose source_type is local_decision."
+      - name: bills_total
+        description: "Instances whose source_type is state_bill."
+      - name: jurisdictions_total
+        description: "Distinct places (state_code plus jurisdiction_name) with an instance of the question."
+      - name: jurisdictions_approved
+        description: "Distinct places (state_code plus jurisdiction_name) with at least one approved instance (approved decision or enacted bill)."
+      - name: states_total
+        description: "Distinct 2-letter state codes with an instance (a null state_code is not counted)."
+      - name: approved_count
+        description: "Instances whose outcome family is approved (approved decisions, enacted bills)."
+      - name: denied_count
+        description: "Instances whose outcome family is denied (denied decisions; failed or died-in-committee bills)."
+      - name: deferred_count
+        description: "Instances whose outcome family is deferred (deferred decisions, carried-over bills)."
       - name: moratorium_count
         description: >
           Instances whose outcome family is moratorium (an adopted or recommended
           moratorium, #483); never null (0 when none).
         tests: [not_null]
+      - name: other_count
+        description: "Instances whose outcome family is other (other decisions, pending bills)."
+      - name: money_total
+        description: >
+          US dollars: sum over the question's local-decision instances of item_interestingness.net_dollar_impact
+          (each decision's largest plausible amount, not a sum of its items). 0 when none; bills carry no amount.
 
   - name: int_question_transcript_link__match
     description: >
@@ -25,9 +52,29 @@ models:
             combination_of_columns: [question_id, video_id]
     columns:
       - name: question_id
+        description: >
+          The curated policy question, md5(primary_theme || '|' || canonical_text) from the curated_policy_questions
+          seed (the same id as policy_question's curated branch). With video_id, the key.
         tests: [not_null]
       - name: video_id
+        description: "The meeting's video. Only videos kept by event_youtube_with_jurisdiction (junk channels dropped)."
         tests: [not_null]
+      - name: event_title
+        description: "Title of the meeting, from the video's longest transcript in event_documents."
+      - name: event_date
+        description: "ISO date of the meeting, from event_documents."
+      - name: state_code
+        description: "2-letter state code of the meeting's place, from event_documents."
+      - name: state
+        description: "Full state name, from event_documents."
+      - name: city
+        description: "City of the meeting's place, from event_documents."
+      - name: jurisdiction_name
+        description: "Name of the government the meeting belongs to, from event_documents."
+      - name: video_url
+        description: "Link to the meeting's video."
+      - name: n_alias_hits
+        description: "Number of distinct alias phrases of the question found in the transcript (1 or more)."
 
   - name: int_question_transcript_link__evidence
     description: >
@@ -38,6 +85,10 @@ models:
           arguments:
             combination_of_columns: [question_id, video_id]
     columns:
+      - name: question_id
+        description: "The curated policy question (from int_question_transcript_link__match). With video_id, the key."
+      - name: video_id
+        description: "The meeting's video (from int_question_transcript_link__match)."
       - name: evidence
         description: "Verbatim passage with the alias words marked by ts_headline."
       - name: start_seconds

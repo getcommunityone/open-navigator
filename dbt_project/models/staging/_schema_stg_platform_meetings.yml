@@ -17,6 +17,7 @@ models:
           - unique
           - not_null
       - name: platform
+        description: "Meeting platform the reader read, e.g. 'legistar' or 'granicus' (allowed values in the test)."
         data_tests:
           - accepted_values:
               arguments:
@@ -25,6 +26,7 @@ models:
                 values: ['legistar', 'granicus', 'civicclerk', 'civicplus_agenda_center', 'escribe', 'swagit',
                          'civicweb', 'iqm2', 'primegov', 'novusagenda', 'municode_meetings', 'cablecast', 'vimeo']
       - name: meeting_uid
+        description: "Meeting id unique within the platform: '<portal>:<native id>'."
         data_tests:
           - not_null
       - name: state_code
@@ -32,15 +34,57 @@ models:
       - name: state
         description: "Full state name."
       - name: transcription_status
+        description: "Whether the video has text: captions (the platform serves captions), queued_whisper (a video URL, no captions, waiting for Whisper), video_url_unknown (a video exists but no usable URL), no_video."
         data_tests:
           - accepted_values:
               arguments:
                 values: ['captions', 'queued_whisper', 'video_url_unknown', 'no_video']
+      - name: portal
+        description: "The portal the meeting was read from: the Legistar client slug or the Granicus host (or the equivalent for other platforms)."
+      - name: jurisdiction_id
+        description: "Our jurisdiction id for the government that runs the portal (e.g. 'dakota_27037'); null when not matched."
+      - name: census_geoid
+        description: "Census geoid taken from the trailing digits of jurisdiction_id ('dakota_27037' -> '27037')."
+      - name: body_name
+        description: "Meeting body as the platform names it, e.g. 'City Council'."
+      - name: title
+        description: "Meeting title as the platform gives it."
+      - name: meeting_date
+        description: "Meeting date."
+      - name: meeting_time
+        description: "Meeting time as text, as the platform gives it."
+      - name: location
+        description: "Meeting location as the platform gives it."
+      - name: agenda_url
+        description: "Link to the agenda document, when the platform lists one."
+      - name: minutes_url
+        description: "Link to the minutes document, when the platform lists one."
+      - name: video_url
+        description: "Link to the meeting video, when known."
+      - name: video_url_source
+        description: "Where video_url came from (set by each platform reader)."
+      - name: video_clip_id
+        description: "The platform's own id for the video clip (e.g. a Granicus clip id)."
+      - name: detail_url
+        description: "Link to the meeting's detail page on the platform."
+      - name: agenda_text
+        description: "Agenda item text the platform serves through its API (not PDF extraction); null when none."
+      - name: minutes_text
+        description: "Minutes notes, actions and roll call the platform serves through its API; null when none."
+      - name: has_captions
+        description: "True when the platform serves caption text for the video."
+      - name: source_modified_at
+        description: "When the platform says the meeting record last changed; used for incremental reads."
+      - name: first_seen_at
+        description: "When our reader first landed the meeting."
+      - name: fetched_at
+        description: "When our reader last fetched the meeting."
 
   - name: stg_bronze_platform_meeting_caption
     description: "Caption text a platform serves for a meeting's video; one row per meeting, cues in segments."
     columns:
       - name: platform_meeting_id
+        description: "md5(platform | meeting_uid); FK to stg_bronze_platform_meeting."
         data_tests:
           - unique
           - not_null
@@ -48,6 +92,26 @@ models:
               arguments:
                 to: ref('stg_bronze_platform_meeting')
                 field: platform_meeting_id
+      - name: platform
+        description: "Meeting platform, e.g. 'granicus'."
+      - name: meeting_uid
+        description: "Meeting id unique within the platform: '<portal>:<native id>'."
+      - name: caption_source
+        description: "Which caption feed the text came from, e.g. 'granicus_vtt'."
+      - name: caption_url
+        description: "Link the captions were fetched from, when there is one."
+      - name: caption_format
+        description: "Format of the caption file: 'vtt', 'srt' or 'text'."
+      - name: language
+        description: "Caption language code; 'en' when the platform gives none."
+      - name: raw_text
+        description: "The full caption text as served. Rows with no text are dropped."
+      - name: segments
+        description: "Caption cues as a jsonb array of {start, duration, text} (the YouTube transcript shape); null when there are no cues."
+      - name: cue_count
+        description: "Number of caption cues."
+      - name: fetched_at
+        description: "When the captions were fetched."
 
   - name: stg_platform_meeting__whisper_queue
     description: >
@@ -55,12 +119,30 @@ models:
       transcribed here; the runner checks the video host's robots.txt before downloading.
     columns:
       - name: platform_meeting_id
+        description: "md5(platform | meeting_uid); one row per meeting."
         data_tests:
           - unique
           - not_null
       - name: video_url
+        description: "Link to the meeting video to transcribe."
         data_tests:
           - not_null
+      - name: platform
+        description: "Meeting platform, e.g. 'legistar' or 'granicus'."
+      - name: meeting_uid
+        description: "Meeting id unique within the platform: '<portal>:<native id>'."
+      - name: jurisdiction_id
+        description: "Our jurisdiction id for the government; null when not matched."
+      - name: state_code
+        description: "2-letter state code."
+      - name: meeting_date
+        description: "Meeting date; only meetings on or before today are queued."
+      - name: body_name
+        description: "Meeting body as the platform names it."
+      - name: video_url_source
+        description: "Where video_url came from (set by each platform reader)."
+      - name: video_clip_id
+        description: "The platform's own id for the video clip."
 
   - name: stg_platform_meeting_documents
     description: >
@@ -69,14 +151,40 @@ models:
       the platform-served agenda / minutes text, NULL when the platform serves none.
     columns:
       - name: event_meeting_document_id
+        description: "Primary key: md5(jurisdiction_id | url_sha256), the same surrogate the SuiteOne and homepage-crawl document models use."
         data_tests:
           - unique
           - not_null
       - name: document_type
+        description: "'agenda' or 'minutes'."
         data_tests:
           - accepted_values:
               arguments:
                 values: ['agenda', 'minutes']
+      - name: jurisdiction_id
+        description: "Our jurisdiction id for the government that held the meeting."
+      - name: census_geoid
+        description: "Census geoid taken from the trailing digits of jurisdiction_id."
+      - name: url_sha256
+        description: "SHA-256 (hex) of document_url."
+      - name: state_code
+        description: "2-letter state code."
+      - name: state
+        description: "Full state name."
+      - name: document_url
+        description: "Link to the agenda or minutes document on the platform."
+      - name: doc_date
+        description: "The meeting date."
+      - name: meeting_title
+        description: "Meeting title, else the body name."
+      - name: body_key
+        description: "Normalised meeting body key (macro normalize_meeting_body_key over body name, else title), for matching meetings across sources."
+      - name: content
+        description: "Agenda or minutes text the platform serves through its API (not PDF extraction); null when it serves none."
+      - name: source
+        description: "The platform the document came from, e.g. 'legistar'."
+      - name: created_at
+        description: "When the meeting was fetched (fetched_at, without time zone)."
 
   - name: stg_jurisdiction_meeting_source_history
     description: >
@@ -90,10 +198,30 @@ models:
           - unique
           - not_null
       - name: jurisdiction_id
+        description: "Our jurisdiction id for the government."
         data_tests:
           - not_null
       - name: last_status
+        description: "Outcome of the last read: ok, moved (redirect away or 404/410), blocked (403/429 or robots refusal), empty or error; null until first read."
         data_tests:
           - accepted_values:
               arguments:
                 values: [ok, moved, blocked, empty, error]
+      - name: platform
+        description: "Meeting platform of the source, e.g. 'legistar'."
+      - name: url
+        description: "The source's URL (portal or meeting page)."
+      - name: found_on
+        description: "Where the survey found the source (e.g. the government page that links it, or 'registered'); null when not recorded."
+      - name: first_seen_at
+        description: "When the source was first recorded."
+      - name: last_ok_at
+        description: "When a read of the source last worked."
+      - name: last_checked_at
+        description: "When the source was last read."
+      - name: ended_at
+        description: "When the source was closed (moved or blocked and no longer linked); null while current."
+      - name: end_reason
+        description: "Why the source was closed: the last_status at closing ('moved' or 'blocked'); null while current."
+      - name: is_current
+        description: "True when ended_at is null."

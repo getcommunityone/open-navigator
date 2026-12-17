@@ -9,11 +9,26 @@ models:
       host_blocked rows, which were not fetched) and is_working (2xx/3xx with no error).
     columns:
       - name: jurisdiction_id
+        description: "Jurisdiction whose website URL was checked."
         tests: [not_null]
       - name: url
+        description: "The URL that was checked (scheme added when it was missing)."
         tests: [not_null]
       - name: checked_at
+        description: "When the check ran (timestamp with time zone)."
         tests: [not_null]
+      - name: status_code
+        description: "Final HTTP status after redirects; null when no response was received."
+      - name: final_url
+        description: "URL reached after redirects; null when not fetched."
+      - name: error
+        description: "Why the check failed or was skipped: robots (robots.txt disallowed it), host_blocked (a 403 or 429 earlier in the run stopped the host), timeout, or the error type and message; null when the fetch succeeded."
+      - name: source
+        description: "Where the URL came from: jurisdictions, int_jurisdiction_websites (or the source it records), or a state directory."
+      - name: is_checked
+        description: "False for robots and host_blocked rows, which were not fetched; true otherwise."
+      - name: is_working
+        description: "True when the final status is 2xx or 3xx and there was no error."
     tests:
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [jurisdiction_id, url, checked_at]

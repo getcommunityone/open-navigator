@@ -128,3 +128,35 @@ describe('a taken-down community page (#3912)', () => {
     expect(html).not.toContain('Who represents you')
   })
 })
+
+describe('From [government] (#3912)', () => {
+  const government: CommunitySite = {
+    ...community,
+    kind: 'government',
+    place: { ...community.place, is_government: true },
+    from_government: {
+      government_name: 'Lakeview',
+      description: 'Town Hall is open weekdays 9 to 4.',
+      links: [{ label: 'Agendas', url: 'https://lakeview.example.org/agendas' }],
+      updated_at: '2026-12-16T12:00:00Z',
+    },
+  }
+
+  it("shows the government's own words, labelled as theirs, after the page heading", () => {
+    const html = render(government)
+    expect(html).toContain('data-testid="from-government"')
+    expect(html).toContain('From Lakeview')
+    expect(html).toContain('Written by Lakeview, not by CommunityOne.')
+    expect(html).toContain('Town Hall is open weekdays 9 to 4.')
+    expect(html).toContain('href="https://lakeview.example.org/agendas"')
+    expect(html.indexOf('<h1')).toBeLessThan(html.indexOf('From Lakeview'))
+    // The record stays: the not-official banner and the sections are all still there.
+    expect(html).toContain(NOT_OFFICIAL)
+    expect(html).toContain('Board of Supervisors')
+  })
+
+  it('shows nothing when no verified claimant wrote a statement', () => {
+    expect(render(community)).not.toContain('data-testid="from-government"')
+    expect(render({ ...government, from_government: null })).not.toContain('From Lakeview')
+  })
+})

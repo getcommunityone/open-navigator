@@ -76,6 +76,7 @@ schema:
     name: title
     logicalType: string
     physicalType: text
+    description: The bill's title, from bills.title (OpenStates).
   - id: session
     name: session
     logicalType: string
@@ -85,6 +86,7 @@ schema:
     name: session_name
     logicalType: string
     physicalType: text
+    description: Legislative session display name, from bills.session_name (OpenStates).
   - id: category
     name: category
     logicalType: string
@@ -134,6 +136,7 @@ schema:
     name: last_action_description
     logicalType: string
     physicalType: text
+    description: Text of the bill's latest action (e.g. a committee referral or signature), from bills.latest_action_description; status is read from it.
   - id: year
     name: year
     logicalType: integer
@@ -148,6 +151,7 @@ schema:
     name: dbt_loaded_at
     logicalType: timestamp
     physicalType: timestamp with time zone
+    description: When dbt last built this table (timestamp with time zone).
   relationships:
   - type: foreignKey
     from:

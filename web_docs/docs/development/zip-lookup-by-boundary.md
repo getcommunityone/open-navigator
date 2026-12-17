@@ -70,7 +70,9 @@ after the geocoder lookup, which still supplies the state, county and coordinate
 - `available: false`, a failed call, or no resolved place: the geocoder choices behave exactly as before. No share is
   invented.
 - The ZIP is used for the request only; it isn't stored or logged with an identity.
-- Tests: `web_app/src/components/ZipSplitQuestions.test.tsx`.
+- The found-place card's School District tile shows `school_board` only, the resolved or answered `school_district`
+  layer. With no school district it is left out; it never names a district after the city (#4105, `SchoolDistrictTile`).
+- Tests: `web_app/src/components/ZipSplitQuestions.test.tsx`, `web_app/src/components/AddressLookup.test.tsx`.
 
 ## Special districts in a county (2026-12-16, round 7)
 

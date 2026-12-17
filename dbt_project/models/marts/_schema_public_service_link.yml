@@ -90,7 +90,9 @@ models:
         data_type: text
       - name: state_code
         data_type: text
+        description: "2-letter state code of the row, from the public_service_link_curated seed."
         constraints:
           - type: not_null
       - name: state
         data_type: text
+        description: "Full state name, derived from state_code."

@@ -9,8 +9,8 @@ Modules:
   category for the dashboard export.
 - ``youtube_channel_diagnostics`` — live YouTube channel + bronze video diagnostics
   SQL and gap-reason helpers used by the API drill-down routes.
-- ``export_quality_json`` — CLI that writes the dashboard
-  ``jurisdiction_mapping_quality.json`` (run: ``python -m
+- ``export_quality_json`` — CLI that writes the admin page's snapshot, at ``snapshot.py``'s
+  path (admins only, #4146) (run: ``python -m
   ingestion.jurisdictions.mapping.export_quality_json``).
 - ``publish_hf`` — CLI that exports ``public.jurisdiction_mapping_analysis`` to
   Parquet and publishes on Hugging Face (run: ``python -m

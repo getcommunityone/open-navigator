@@ -7,6 +7,7 @@ description: The site header keeps three task-named items (Your town, Data stori
 
 Issue [#1880](https://github.com/getcommunityone/open-navigator/issues/1880), from the outside usability review in #1689.
 Decided 2026-12-08 on the owner's instruction to take the recommended option.
+The whole proposed site is on the [site map](./site-map.md).
 
 ## Today
 
@@ -29,6 +30,9 @@ Keep three items, named by the reader's task:
 - **No "Open data" item.** The Data explorer and developer pages stay in the profile menu (#672).
 - **No "My money and help" item.** The tax estimate and help tools are reached from a town's page, where they are about
   that town. They get a header item only once they serve every town.
+
+- **"Your town", not "Our town" (owner, 2026-12-16, #4213).** The weekly newsletter is named Our Town Weekly, but the header
+  speaks to the reader and matches the "Find your town" button. "Our town" there could mean CommunityOne's own town.
 
 ## Why
 

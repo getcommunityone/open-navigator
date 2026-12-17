@@ -76,6 +76,11 @@ python -m hosting.neon.sync_public_to_neon --target lakebase
 - **Keys kept.** Primary keys, unique keys, indexes and foreign keys (its own and those pointing at it) are read
   before the swap and re-created after it. Foreign keys come back `NOT VALID`: enforced for new rows, without a
   scan of the old ones.
+- **Comments kept (#4205).** The swap drops the old table's comments, so after each swap the tool writes the table
+  and column descriptions again from `dbt_project/target/manifest.json` (a `public` model's own docs, otherwise the
+  `gold` model of the same name, which the served copy is made from). Columns the table doesn't have are skipped.
+  A missing or unreadable manifest only warns; it never fails the publish. `--no-comments` skips the step. See
+  [Descriptions as database comments](#descriptions-as-database-comments).
 - **No size budget.** The 480 MB budget applies to Neon targets only; Lakebase has no 512 MB cap.
 - **What is copied.** Every `public` object is on one list in `sync_public_to_neon.py` (#2416):
   - `CIVIC_SERVING`: copied to Neon and to Lakebase.
@@ -90,6 +95,33 @@ python -m hosting.neon.sync_public_to_neon --target lakebase
 A full publish copies every served table, so it costs the most time. The daily `--from-dbt-run` mode copies
 only what changed. A full dump and restore (as in the move above) is for a new database, not for routine
 refreshes.
+
+## Descriptions as database comments
+
+Every dbt model and column has a description (#4185). The `apply_column_comments` macro copies them into the local
+warehouse as `COMMENT ON TABLE` / `COMMENT ON COLUMN`, so anyone reading the database directly (a person, a SQL tool,
+a model writing SQL) can see what a field means (#4205):
+
+```bash
+cd dbt_project
+dbt run-operation apply_column_comments --args '{dry_run: true}'   # print the statements, write nothing
+dbt run-operation apply_column_comments                            # write them
+```
+
+- It comments every model relation that exists, by schema and alias, and the served `public.<name>` copy of each
+  `gold` model. It skips relations and columns that don't exist and empty descriptions, changes no data, and prints
+  how many comments it set and skipped.
+- It is a run-operation, not `persist_docs`. Turning on `persist_docs` changes a config in `dbt_project.yml`, and
+  the nightly `state:modified+` run would then rebuild every model. No model calls this macro, so adding or
+  changing it marks nothing as modified.
+- **Nightly.** The owner can add this one line after the nightly dbt step (the nightly crawl prompt is the
+  owner's file):
+
+  ```bash
+  dbt run-operation apply_column_comments
+  ```
+
+  The Lakebase and Neon publishes don't need it: they re-apply the comments themselves after each swap (above).
 
 ## Rolling back to Neon
 

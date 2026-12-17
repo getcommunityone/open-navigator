@@ -12,10 +12,12 @@ import {
   ADMIN_DATA_REQUESTS,
   ADMIN_FACEBOOK_MEETINGS,
   ADMIN_GROUPS,
+  ADMIN_JURISDICTION_QUALITY,
   ADMIN_LIGHTHOUSE_REPORT,
   ADMIN_MEETING_KINDS,
   ADMIN_NEWS_REFRESH,
   ADMIN_READ_REVIEW,
+  ADMIN_STORY_QUALITY,
   ADMIN_WEBSITE_LOOKUP,
   adminPlace,
 } from '../utils/adminPaths'
@@ -68,7 +70,7 @@ describe('admin groups (#3487)', () => {
     expect(html).not.toContain('data-admin-pages=""')
   })
   it('every admin route is in exactly one group', () => {
-    const routes = [ADMIN_BATCH_JOBS, ADMIN_READ_REVIEW, ADMIN_MEETING_KINDS, ADMIN_WEBSITE_LOOKUP, ADMIN_FACEBOOK_MEETINGS, ADMIN_NEWS_REFRESH, ADMIN_APPLICATION_LINKS, ADMIN_LIGHTHOUSE_REPORT, ADMIN_DATA_REQUESTS]
+    const routes = [ADMIN_BATCH_JOBS, ADMIN_READ_REVIEW, ADMIN_MEETING_KINDS, ADMIN_WEBSITE_LOOKUP, ADMIN_FACEBOOK_MEETINGS, ADMIN_NEWS_REFRESH, ADMIN_APPLICATION_LINKS, ADMIN_LIGHTHOUSE_REPORT, ADMIN_DATA_REQUESTS, ADMIN_JURISDICTION_QUALITY, ADMIN_STORY_QUALITY]
     const paths = ADMIN_GROUPS.flatMap((g) => g.pages.map((p) => p.path))
     expect([...paths].sort()).toEqual([...routes].sort())
     for (const r of routes) expect(adminPlace(r)?.page.path).toBe(r)

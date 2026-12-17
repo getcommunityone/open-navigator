@@ -1,7 +1,7 @@
 import { useOfferedProviders } from '../hooks/useOfferedProviders'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
-import { Activity, CheckCircle2, Database, Gauge, Globe, Inbox, Info, Link2, Newspaper, Search, Tags, Video, type LucideIcon } from 'lucide-react'
+import { Activity, BarChart3, BookOpen, CheckCircle2, Database, Gauge, Globe, Inbox, Info, Link2, Newspaper, Search, Tags, Video, type LucideIcon } from 'lucide-react'
 import { ADMIN_GROUPS, adminPlace } from '../utils/adminPaths'
 
 /** #3487: the icon names ADMIN_GROUPS uses. */
@@ -17,6 +17,8 @@ const ICONS: Record<string, LucideIcon> = {
   link: Link2,
   gauge: Gauge,
   inbox: Inbox,
+  chart: BarChart3,
+  book: BookOpen,
 }
 import { adminGuideHref } from '../utils/docsLinks'
 import PageSkeleton from './loading/PageSkeleton'

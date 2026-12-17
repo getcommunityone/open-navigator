@@ -53,6 +53,28 @@ models:
         data_type: text
         tests:
           - not_null
+      - name: vote_index
+        description: "The vote's order in the meeting's Key Outcomes section (1-based), from openpublica_meeting_vote."
+      - name: item_label
+        description: "The item the vote was on: the outcome bullet's bold lead-in, or its first 160 characters (Open Publica's wording)."
+      - name: outcome
+        description: "approved, failed, postponed or referred: the first outcome word in the bullet (openpublica_meeting_vote)."
+      - name: votes_for
+        description: "Yes votes in the tally; null unless both the yes and no counts are given."
+      - name: votes_against
+        description: "No votes in the tally; null unless both the yes and no counts are given."
+      - name: outcome_text
+        description: "The bullet text the vote was parsed from (Open Publica's AI-written wording)."
+      - name: meeting_date
+        description: "The meeting's date (ISO date), from meeting_openpublica."
+      - name: jurisdiction_name
+        description: "Our jurisdiction's name, or Open Publica's place name when unmatched (meeting_openpublica)."
+      - name: jurisdiction_id
+        description: "Our jurisdiction (jurisdictions); null when the government is unmatched."
+      - name: state_code
+        description: "2-letter state code; votes from meetings with no state are left out."
+      - name: video_url
+        description: "The meeting's video (Internet Archive copy) when there is one, else its openpublica.com page."
 
   - name: int_openpublica_comment__data_center_side
     description: >

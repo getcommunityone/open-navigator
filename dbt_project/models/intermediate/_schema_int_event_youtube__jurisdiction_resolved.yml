@@ -35,7 +35,7 @@ models:
           - unique
           - not_null
       - name: channel_id
-        description: "YouTube channel id the video belongs to (may be null for localview-only resolutions)."
+        description: "YouTube channel id the video belongs to, trimmed (null when bronze has none; such rows can still resolve through LocalView)."
       - name: jurisdiction_id
         description: "Resolved canonical {place_slug}_{geoid} jurisdiction id (or 2-letter code for states)."
         tests:
@@ -68,4 +68,4 @@ models:
           - accepted_values:
               values: ['localview_enriched', 'scraped', 'catalog_single', 'catalog_county_town', 'catalog_multi']
       - name: transformed_at
-        description: "Model build timestamp."
+        description: "Timestamp when this table was built (CURRENT_TIMESTAMP at dbt run time); not when the video was resolved upstream."

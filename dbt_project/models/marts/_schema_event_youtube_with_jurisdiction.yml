@@ -69,3 +69,77 @@ models:
         description: "2-letter USPS state code (resolved model wins; raw bronze fallback)."
       - name: state
         description: "Full state name, paired with state_code (resolved model wins; raw bronze fallback)."
+      - name: id
+        description: "Row id of the video in bronze.bronze_event_youtube (bigserial)."
+      - name: event_id
+        description: "Integer event id the loader derives from a hash of video_id (stable across loads). Used as source_event_id by the text policy pipeline (event_policy_bill, event_policy_decision). Null until the video is promoted to an event."
+      - name: event_date
+        description: "Meeting date from bronze. A date later than tomorrow or before 1990-01-01 is replaced by the video's publish date when that is in range, else null."
+      - name: event_time
+        description: "Copied from bronze.bronze_event_youtube.event_time; meeting start time when known."
+      - name: title
+        description: "YouTube video title, as published."
+      - name: description
+        description: "YouTube video description, as published."
+      - name: city
+        description: "City for the video: the reviewed attribution override's city when one exists, else the bronze value."
+      - name: meeting_type
+        description: "Copied from bronze.bronze_event_youtube.meeting_type: the kind of meeting as the loader labelled it."
+      - name: location
+        description: "Copied from bronze.bronze_event_youtube.location; meeting venue when known."
+      - name: location_description
+        description: "Copied from bronze.bronze_event_youtube.location_description; extra detail about the venue."
+      - name: channel_id
+        description: "YouTube channel id that published the video. Channels classified as junk or non-government are excluded from this view."
+      - name: channel_url
+        description: "Link to the publishing YouTube channel."
+      - name: channel_type
+        description: "Copied from bronze.bronze_event_youtube.channel_type: the kind of channel as the loader labelled it."
+      - name: video_url
+        description: "Link to the video on YouTube."
+      - name: view_count
+        description: "YouTube view count when the video was last loaded."
+      - name: duration_minutes
+        description: "Length of the video in minutes (integer)."
+      - name: like_count
+        description: "YouTube like count when the video was last loaded."
+      - name: language
+        description: "Language code of the video as reported by the loader."
+      - name: datasource
+        description: "Copied from bronze.bronze_event_youtube.datasource: the name of the feed or crawler that found the video."
+      - name: datasource_id
+        description: "Id of the video in that feed (for YouTube, normally the video id)."
+      - name: published_at
+        description: "When YouTube published the video."
+      - name: loaded_at
+        description: "When the row was first loaded into bronze. Null on rows loaded before #429."
+      - name: last_updated
+        description: "When the bronze row was last written by the loader."
+      - name: audio_downloaded_at
+        description: "When the video's audio file was downloaded. Null if never."
+      - name: audio_file_path
+        description: "Relative path to the downloaded audio file."
+      - name: audio_file_size_mb
+        description: "Size of the downloaded audio file in megabytes."
+      - name: transcript_download_at
+        description: "When the caption transcript was last downloaded successfully. Null if never."
+      - name: transcript_file_path
+        description: "Path of the saved transcript file, repo-relative when under the repo."
+      - name: transcript_file_size
+        description: "Size of the saved transcript file in bytes."
+      - name: transcript_file_error
+        description: "Last transcript download error message; null after a success."
+      - name: transcript_download_attempts
+        description: "Number of transcript download attempts so far (0 if none)."
+      - name: policy_analysis_at
+        description: "When the policy analysis JSON was last produced successfully (since #755 this stamps the light analysis tier); null if never or the last attempt failed."
+      - name: policy_analysis_error
+        description: "Last policy analysis failure message; null on success."
+      - name: policy_analysis_path
+        description: "Repo-relative path to the analysis JSON file."
+      - name: policy_report_at
+        description: "When the resident-facing report markdown was last produced successfully; null if never or the last attempt failed."
+      - name: policy_report_error
+        description: "Last policy report failure message; null on success."
+      - name: policy_report_path
+        description: "Repo-relative path to the report markdown file."

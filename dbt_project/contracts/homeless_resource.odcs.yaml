@@ -87,6 +87,7 @@ schema:
     name: address
     logicalType: string
     physicalType: text
+    description: Street address as the source gave it; null when location_withheld (domestic violence) and for WomenShelters.org rows, which list no street.
   - id: where_inside
     name: where_inside
     logicalType: string
@@ -96,6 +97,7 @@ schema:
     name: city
     logicalType: string
     physicalType: text
+    description: City as the source wrote it; kept even when the location is withheld.
   - id: state_code
     name: state_code
     logicalType: string
@@ -110,6 +112,7 @@ schema:
     name: zip
     logicalType: string
     physicalType: text
+    description: ZIP code as the source wrote it (5-digit or ZIP+4); kept even when the location is withheld.
   - id: phone
     name: phone
     logicalType: string
@@ -119,6 +122,7 @@ schema:
     name: website_url
     logicalType: string
     physicalType: text
+    description: The organization's website as the source lists it; null when none.
   - id: latitude
     name: latitude
     logicalType: number
@@ -208,14 +212,17 @@ schema:
     name: county_geoid
     logicalType: string
     physicalType: text
+    description: 5-digit Census GEOID of the county the point falls in (Census 1:500k boundaries); null when the row has no point.
   - id: county_name
     name: county_name
     logicalType: string
     physicalType: text
+    description: That county's Census name with its legal type (e.g. 'Example County'); null when the row has no point.
   - id: county_jurisdiction_id
     name: county_jurisdiction_id
     logicalType: string
     physicalType: text
+    description: jurisdictions.jurisdiction_id of that county; null when the row has no point or the county isn't in jurisdictions.
     relationships:
     - type: foreignKey
       to: jurisdictions.odcs.yaml#/schema/jurisdictions/properties/jurisdiction_id
@@ -223,14 +230,17 @@ schema:
     name: place_geoid
     logicalType: string
     physicalType: text
+    description: '7-digit Census place GEOID: the place the point falls in, else (no coordinates) the only city of that name in the state; null otherwise.'
   - id: place_name
     name: place_name
     logicalType: string
     physicalType: text
+    description: Census name of that place; null when no place was found.
   - id: place_jurisdiction_id
     name: place_jurisdiction_id
     logicalType: string
     physicalType: text
+    description: jurisdictions.jurisdiction_id of that city; null when the site isn't in a city we list.
     relationships:
     - type: foreignKey
       to: jurisdictions.odcs.yaml#/schema/jurisdictions/properties/jurisdiction_id

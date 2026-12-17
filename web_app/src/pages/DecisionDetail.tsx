@@ -689,7 +689,7 @@ function CompetingViews({
           </svg>
           Summarized from the meeting transcript
         </span>
-        <Link to="/documents" className="shrink-0 font-medium text-[#1d6b5f] hover:underline">
+        <Link to="/search?types=meeting_documents" className="shrink-0 font-medium text-[#1d6b5f] hover:underline">
           Read the discussion →
         </Link>
       </div>

@@ -57,6 +57,7 @@ models:
         description: "Street address as CMS lists it (used to match Care Locations points until the hospital mart exists)."
         data_type: text
       - name: city
+        description: "Hospital's city as CMS Care Compare lists it."
         data_type: text
       - name: state_code
         description: "2-letter state code."
@@ -65,6 +66,7 @@ models:
         description: "Full state name, from the jurisdictions mart; null when the code isn't a state there."
         data_type: text
       - name: zip_code
+        description: "Hospital's ZIP code as CMS Care Compare lists it; its first 5 digits are used to match care_location_id."
         data_type: text
       - name: minutes
         description: "Median minutes in the emergency department over the period. Never null here and never 0-filled."

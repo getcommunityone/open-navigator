@@ -262,7 +262,7 @@ def test_one_email_covers_every_place_and_copies_only_served_lines(dbs):
     mime = fake.sent[0]
     assert (
         mime["Subject"]
-        == "This week in Testville, Alabama and 2 more places · 7–13 December 2026"
+        == "Our Town Weekly · Testville, Alabama and 2 more places · 7–13 December 2026"
     )
     text, body = _text(mime), _html(mime)
     # Headline: the top decision's title, word for word; up to 3 decisions, each linked.
@@ -290,7 +290,7 @@ def test_one_email_covers_every_place_and_copies_only_served_lines(dbs):
     # A stop link per place, stop-all, the reason and RFC 8058 headers (the footer from core_lib.email).
     for name in ("Testville, Alabama", "Quietville, Alabama", "Nowhereton, Alabama"):
         assert (
-            f"Stop This week in {name}: https://site.example.test/unsubscribe?token="
+            f"Stop Our Town Weekly for {name}: https://site.example.test/unsubscribe?token="
             in text
         )
     assert "Stop all email from Open Navigator" in text
@@ -473,7 +473,7 @@ def test_only_user_sends_to_that_reader_alone(dbs):
     assert [to for _from, to in fake.envelopes] == ["reader-6@example.test"]
     assert (
         fake.sent[0]["Subject"]
-        == "This week in Testville, Alabama · 7–13 December 2026"
+        == "Our Town Weekly · Testville, Alabama · 7–13 December 2026"
     )
     assert "You follow Testville, Alabama on Open Navigator" in _text(fake.sent[0])
     assert [s[0] for s in _sends(dbs[0])] == [6]

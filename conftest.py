@@ -49,3 +49,15 @@ def _fresh_batch_jobs_runtime_cache():
     _reset_batch_jobs_runtime_cache()
     yield
     _reset_batch_jobs_runtime_cache()
+
+
+@_pytest.fixture(autouse=True)
+def _fresh_search_cache():
+    """Each test starts with an empty /api/search cache (#4139), so one test's mocked answer never serves the next."""
+    mod = sys.modules.get("api.search_cache")
+    if mod is not None:
+        mod.clear_search_cache()
+    yield
+    mod = sys.modules.get("api.search_cache")
+    if mod is not None:
+        mod.clear_search_cache()

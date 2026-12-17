@@ -8,6 +8,7 @@ import { useDocumentTitle } from '../utils/useDocumentTitle'
 import { formatDay, groupMembers } from '../lib/governingBodies'
 import {
   NOT_OFFICIAL,
+  fromGovernmentHeading,
   governedLine,
   ineligibleLine,
   placeName,
@@ -105,6 +106,30 @@ export function CommunitySiteView({ data }: { data: Site }) {
         <h1 className="text-2xl font-bold text-gray-900 sm:text-3xl">{placeName(place)}</h1>
         <p className="mt-1 text-sm text-gray-600">A CommunityOne page about {place.display_name}</p>
       </header>
+
+      {data.from_government ? (
+        // #3912: the government's own words, apart from the record and labelled as theirs; it never replaces a section.
+        <section aria-labelledby="from-government-heading" data-testid="from-government" className="mb-8 rounded-lg border border-blue-200 bg-blue-50 p-4">
+          <h2 id="from-government-heading" className="text-lg font-semibold text-gray-900">
+            {fromGovernmentHeading(data.from_government)}
+          </h2>
+          <p className="mt-1 text-xs text-gray-600">Written by {data.from_government.government_name}, not by CommunityOne.</p>
+          {data.from_government.description ? (
+            <p className="mt-2 whitespace-pre-line text-sm text-gray-800">{data.from_government.description}</p>
+          ) : null}
+          {data.from_government.links.length > 0 ? (
+            <ul className="mt-2 list-disc pl-5 text-sm">
+              {data.from_government.links.map((l, i) => (
+                <li key={`${i}-${l.url}`}>
+                  <a href={l.url} rel="noopener noreferrer nofollow" target="_blank" className="underline">
+                    {l.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </section>
+      ) : null}
 
       <section aria-labelledby="represents-heading" className="mb-8">
         <h2 id="represents-heading" className="text-xl font-bold text-gray-900">
