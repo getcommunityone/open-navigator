@@ -49,12 +49,16 @@ models:
                 severity: warn
       - name: state_code
         data_type: text
+        description: "2-letter state code of the decision or bill."
       - name: jurisdiction_name
         data_type: text
+        description: "Display name of the government that made the decision (an id-shaped value is resolved to the name, else null); for a state bill, the state code."
       - name: city
         data_type: text
+        description: "City of the local decision, as extracted; null for state bills."
       - name: outcome_raw
         data_type: text
+        description: "The outcome as the source wrote it: the decision's extracted outcome text, or a bill's latest action description."
       - name: outcome_normalized
         description: "decisions: approved|denied|deferred|moratorium|other (moratorium = an adopted/recommended moratorium, #483); bills: enacted|vetoed|failed|carried_over|died_in_committee|pending."
         data_type: text
@@ -72,7 +76,10 @@ models:
                 values: ['approved', 'denied', 'moratorium', 'deferred', 'other']
       - name: occurred_at
         data_type: timestamp with time zone
+        description: "Timestamp carried from the source: when the decision was extracted (not the meeting date), a bill's latest action date, or the curated seed's date."
       - name: session
         data_type: text
+        description: "Legislative session identifier for a state bill; null for local decisions."
       - name: assign_score
         data_type: double precision
+        description: "Cosine similarity (0-1, higher is closer) between the item's embedding and its question's cluster centre; 1.0 for curated instances."
