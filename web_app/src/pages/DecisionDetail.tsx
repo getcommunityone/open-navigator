@@ -21,6 +21,7 @@ import {
 import DecisionPublicComment from '../components/DecisionPublicComment'
 import AnalysisProvenance, { type Provenance } from '../components/AnalysisProvenance'
 import RecordActions from '../components/actions/RecordActions'
+import ReportMistake from '../components/ReportMistake'
 import { withSpan } from '../instrumentation'
 import { expandStateName } from '../utils/formatters'
 import { type Speaker, parseSpeaker } from '../lib/speakers'
@@ -1606,6 +1607,14 @@ export default function DecisionDetail() {
               {decision.c1_event_id && (
                 <div className="mt-1">Event: {decision.c1_event_id}</div>
               )}
+              <ReportMistake
+                about={{
+                  recordType: 'decision',
+                  recordId: decision.event_decision_id,
+                  stateCode: decision.state_code,
+                  place: decision.jurisdiction_name,
+                }}
+              />
             </div>
           </div>
           <AnalysisProvenance provenance={decision.provenance} />

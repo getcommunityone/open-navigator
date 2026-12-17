@@ -529,7 +529,7 @@ Explain, earn trust and invite people in.
 - 🟡 **How we use AI**: in the documentation site
 - ⬜ **Editorial standards**
 - 🟡 **Data coverage and limitations**: in the documentation site
-- ✅ **Corrections and feedback** `/corrections`: not on staging yet
+- ✅ **Corrections and feedback** `/corrections`: not on staging yet. "Report a mistake" is on summaries, transcripts, decisions, chat answers and every footer (#4284)
 - ⬜ **Frequently asked questions**
 - ✅ **Contact us** `/chat`
 - ✅ **Take action** `/explore` *(added)*

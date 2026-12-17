@@ -5303,6 +5303,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report Mistake
+         * @description Keep a reader's report. 201 only once it is stored, so the page can say so.
+         */
+        post: operations["report_mistake_api_reports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/search": {
         parameters: {
             query?: never;
@@ -8618,6 +8638,22 @@ export interface components {
             /** Popularity Rank */
             popularity_rank?: number | null;
         };
+        /**
+         * ChatAnswer
+         * @description What the chat said, kept with the report: the answer is kept nowhere else.
+         */
+        ChatAnswer: {
+            /** Answer */
+            answer: string;
+            /** Model */
+            model?: string | null;
+            /** Prompt Version */
+            prompt_version?: string | null;
+            /** Question */
+            question: string;
+            /** Sources */
+            sources?: components["schemas"]["ChatSource"][];
+        };
         /** ChatCitation */
         ChatCitation: {
             /** Date */
@@ -8663,7 +8699,19 @@ export interface components {
             match?: string | null;
             /** Mode */
             mode: string;
+            /** Prompt Version */
+            prompt_version?: string;
             usage?: components["schemas"]["ChatUsage"] | null;
+        };
+        /** ChatSource */
+        ChatSource: {
+            /** Title */
+            title: string;
+            /**
+             * Url
+             * @default
+             */
+            url: string;
         };
         /** ChatStatus */
         ChatStatus: {
@@ -17824,6 +17872,35 @@ export interface components {
         };
         /** ReplyOut */
         ReplyOut: {
+            /** Stored */
+            stored: boolean;
+        };
+        /** ReportIn */
+        ReportIn: {
+            chat?: components["schemas"]["ChatAnswer"] | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "wrong_fact" | "wrong_place" | "wrong_person" | "wrong_date" | "out_of_date" | "missing" | "not_in_sources" | "privacy" | "other";
+            /** Note */
+            note?: string | null;
+            /** Page Path */
+            page_path: string;
+            /** Place */
+            place?: string | null;
+            /** Record Id */
+            record_id?: string | null;
+            /**
+             * Record Type
+             * @enum {string}
+             */
+            record_type: "meeting_summary" | "transcript" | "decision" | "meeting" | "chat_answer" | "page";
+            /** State Code */
+            state_code?: string | null;
+        };
+        /** ReportOut */
+        ReportOut: {
             /** Stored */
             stored: boolean;
         };
@@ -31461,6 +31538,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    report_mistake_api_reports_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

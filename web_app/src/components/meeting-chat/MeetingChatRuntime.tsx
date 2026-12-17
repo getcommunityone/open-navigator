@@ -17,6 +17,7 @@ import {
   type AppendMessage,
   type ThreadMessageLike,
 } from '@assistant-ui/react'
+import type { ReportedChat } from '../../api/reports'
 import { apiBaseUrl } from '../../lib/api'
 import { withSpan } from '../../instrumentation'
 import { chatErrorMessage } from '../../utils/chatError'
@@ -42,12 +43,17 @@ export type MeetingChatCitation = {
   video_id?: string | null
 }
 
+/** An answer as the reader got it, with the scope it was asked in. */
+export type ReportedAnswer = { chat: ReportedChat; stateCode?: string; place?: string }
+
 type ChatMessage = {
   id: string
   role: 'user' | 'assistant'
   content: string
   citations?: MeetingChatCitation[]
   found?: boolean
+  /** What a "Report a mistake" on this answer sends (#4284). Only a real answer has it: not the welcome or an error. */
+  report?: ReportedAnswer
 }
 
 type ChatApiResponse = {
@@ -55,6 +61,26 @@ type ChatApiResponse = {
   citations: MeetingChatCitation[]
   found: boolean
   mode: string
+  usage?: { model?: string | null } | null
+  prompt_version?: string | null
+}
+
+/** The answer and what stands behind it, cut to the lengths POST /api/reports takes. */
+export function reportedAnswer(question: string, data: ChatApiResponse, scope: MeetingChatScope): ReportedAnswer {
+  return {
+    chat: {
+      question: question.slice(0, 4000),
+      answer: data.answer.slice(0, 10000),
+      sources: (data.citations ?? []).slice(0, 20).map((c) => ({
+        title: c.title.slice(0, 300),
+        url: /^(https?:\/\/|\/)[^\s<>"]*$/.test(c.url) && c.url.length <= 500 ? c.url : '',
+      })),
+      model: data.usage?.model ?? null,
+      prompt_version: data.prompt_version ?? null,
+    },
+    stateCode: scope.state,
+    place: scope.city,
+  }
 }
 
 export type MeetingChatScope = {
@@ -89,6 +115,7 @@ function convertMessage(message: ChatMessage): ThreadMessageLike {
     id: message.id,
     role: message.role,
     content: [{ type: 'text', text: message.content }],
+    metadata: { custom: { report: message.report } },
   }
 }
 
@@ -296,6 +323,7 @@ export function MeetingChatRuntimeProvider({
             content: `${data.answer}${citeBlock}`,
             citations: cites,
             found: data.found,
+            report: reportedAnswer(input, data, { state: scope.state, city: scope.city }),
           },
         ])
       } catch (err: unknown) {

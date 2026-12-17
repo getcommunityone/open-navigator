@@ -10,6 +10,7 @@ import {
 import api from '../lib/api'
 import { extractKeywords, findBestMatch } from '../lib/transcriptMatch'
 import { formatTimestamp } from '../lib/timestamp'
+import ReportMistake from './ReportMistake'
 import SpeakerTurnTranscript, { type SpeakerTurn } from './SpeakerTurnTranscript'
 
 /**
@@ -319,6 +320,8 @@ export default function MeetingPlayer({
           Open on YouTube →
         </a>
       )}
+      {/* #4284: the transcript is the recording's, whichever page shows it. */}
+      {!isLoading && cues.length > 0 && <ReportMistake about={{ recordType: 'transcript', recordId: `video:${videoId}` }} />}
     </div>
   )
 }

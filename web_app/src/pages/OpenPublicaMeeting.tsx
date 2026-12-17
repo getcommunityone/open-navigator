@@ -15,6 +15,7 @@ import { fmtDate, youtubeAt } from '../lib/openpublicaFormat'
 import OpenPublicaSummary from '../components/OpenPublicaSummary'
 import MeetingThumbnail from '../components/MeetingThumbnail'
 import MeetingPlayer from '../components/MeetingPlayer'
+import ReportMistake from '../components/ReportMistake'
 import { parseTimestamp } from '../lib/timestamp'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
 import { fetchMeetingByVideo, meetingRedirectPath } from './MeetingByVideo'
@@ -195,6 +196,11 @@ export default function OpenPublicaMeeting() {
             </a>
             .
           </p>
+          {data.summary && (
+            <ReportMistake
+              about={{ recordType: 'meeting_summary', recordId: `openpublica:${data.meeting_id}`, stateCode: data.state_code, place: data.jurisdiction_name }}
+            />
+          )}
         </section>
 
         {/* #4252: contact an official of the place, then follow it. */}
