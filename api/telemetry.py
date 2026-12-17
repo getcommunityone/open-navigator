@@ -137,26 +137,27 @@ def _console_export_enabled() -> bool:
     }
 
 
-# Request-span attributes that carry the URL's query string (old and new HTTP semantic conventions).
-_URL_ATTRIBUTES = ("http.url", "http.target", "url.full", "url.query")
+# Request-span attributes that carry the URL's path or query string (old and new HTTP semantic conventions).
+_URL_ATTRIBUTES = ("http.url", "http.target", "url.full", "url.path", "url.query")
 
 
 def redact_request_span(span, scope) -> None:
     """``server_request_hook`` for ``FastAPIInstrumentor``: blank credentials and a reader's location in the span's URL.
 
     The ASGI instrumentation records the full URL, query included, and only redacts a few cloud signature
-    parameters. An unsubscribe link carries ``?token=`` (#3576) and the geocoder a typed address (#4258); neither may
-    reach a span (AGENTS.md "Our users' data").
+    parameters. An unsubscribe link carries ``?token=`` (#3576), the geocoder a typed address (#4258) and the ZIP lookup a
+    ZIP in its path (#2927); none may reach a span (AGENTS.md "Our users' data").
     """
     if span is None or not span.is_recording():
         return
+    path = str(scope.get("path") or "") if isinstance(scope, dict) else ""
     query = scope.get("query_string") if isinstance(scope, dict) else None
-    if not query:
+    if not query and "/lookup/zip/" not in path:
         return
     from core_lib.redact import MASK, redact_locations, redact_secrets
 
     attributes = getattr(span, "attributes", None) or {}
-    geocoding = "/geocode/" in str(scope.get("path") or "")
+    geocoding = "/geocode/" in path
     for key in _URL_ATTRIBUTES:
         value = attributes.get(key)
         if isinstance(value, str):

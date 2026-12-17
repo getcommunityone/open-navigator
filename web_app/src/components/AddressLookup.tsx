@@ -158,7 +158,7 @@ export default function AddressLookup({ onLocationFound, initialAddress = '', co
         setDistrictCounts(lookup.special_districts)
         const place = lookup.resolved.find((r) => r.layer === 'place')
         const sd = lookup.resolved.find((r) => r.layer === 'school_district')
-        commitLocation(locationFromAnswer(opts[0].loc, place?.name ?? null, sd?.name ?? null))
+        commitLocation(locationFromAnswer(opts[0].loc, place ?? null, sd?.name ?? null))
         return
       }
       if (opts.length === 0) {
@@ -182,12 +182,12 @@ export default function AddressLookup({ onLocationFound, initialAddress = '', co
     setZipAnswers(answers)
     const { lookup, base } = zipSplit
     if (!lookup.questions.every((q) => answers[q.layer])) return
-    const nameFor = (layer: string): string | null => {
+    const answerFor = (layer: string) => {
       const q = lookup.questions.find((x) => x.layer === layer)
       const picked = q?.choices.find((c) => c.jurisdiction_id === answers[layer])
-      return picked?.name ?? lookup.resolved.find((r) => r.layer === layer)?.name ?? null
+      return picked ?? lookup.resolved.find((r) => r.layer === layer) ?? null
     }
-    commitLocation(locationFromAnswer(base, nameFor('place'), nameFor('school_district')))
+    commitLocation(locationFromAnswer(base, answerFor('place'), answerFor('school_district')?.name ?? null))
   }
 
   const handleZipSubmit = (e: React.FormEvent) => {
