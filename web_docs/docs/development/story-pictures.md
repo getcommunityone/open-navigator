@@ -39,9 +39,22 @@ each drawing. A match is a best guess, so a drawing can still be a little off.
 
 ## Topics and questions
 
-`TOPIC_PICTURES` gives every curated topic a drawing, and a question uses its topic's. Close topics share one: speed bumps,
-road diets and sidewalks all use the street. No page shows these yet. A test fails when a new topic in
-`curated_topics.csv` has no drawing.
+Since [#4359](https://github.com/getcommunityone/open-navigator/issues/4359) these pages show the drawings too:
+
+| Where | What it shows |
+| --- | --- |
+| Browse Topics (`/browse-topics`) | A small tile for each topic: its drawing, name and number of meetings |
+| Browse Questions (`/policy-questions`) | A small tile for each main question. "All questions" has the council room |
+| A question's page (`/policy-question/{id}`) | The question's drawing beside its heading, above it on a phone |
+
+- **A topic** has its own entry in `TOPIC_PICTURES`. Close topics share a drawing: speed bumps, road diets and sidewalks all use
+  the street. A test fails when a new topic in `curated_topics.csv` has no drawing. `topicPicture()` gives an older theme one by
+  its name.
+- **A question** goes by its own words, then its theme (`questionPicture()`), because most questions have no curated topic. The
+  rules were read against all 94 questions on December 17, 2026.
+- **The picture never takes a side.** A question about immigration gets city hall, even though its theme is public safety: a police
+  badge would say something the question doesn't.
+- A topic's data story (`/stories/{slug}`) is a full-screen map, so it has no drawing. Decision cards keep their real video still.
 
 ## Adding a drawing
 

@@ -9,13 +9,15 @@ import {
   XMarkIcon,
 } from '@heroicons/react/24/outline'
 import { fetchTopics, type TopicSummary } from '../api/topics'
+import { topicPicture } from '../utils/storyPictures'
 import { topicCountTitle, topicMeetingCountLabel } from '../utils/topicCounts'
 import DecisionCardList from '../components/DecisionCardList'
+import PictureTile, { TILE_GRID } from '../components/PictureTile'
 import TopicMeetingList from '../components/TopicMeetingList'
 import RecordActions from '../components/actions/RecordActions'
 import { curatedTopicOf } from '../components/actions/recordActionPlan'
 
-// How many topic pills to surface inline before the rest move to the flyout.
+// How many topic tiles to surface inline before the rest move to the flyout.
 // The API returns topics sorted by transcript_occurrences desc, so the first
 // few are the most-discussed.
 const TOP_PILL_COUNT = 5
@@ -110,14 +112,6 @@ export default function BrowseTopics() {
     return pills
   }, [topics, selectedTopic])
 
-  // Pill styling for the topic filter row — solid teal (theme) when active.
-  const chipClass = (on: boolean) =>
-    `inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 text-sm font-medium transition-colors ${
-      on
-        ? 'border-primary-500 bg-primary-500 text-white'
-        : 'border-gray-200 bg-white text-gray-700 hover:border-primary-500 hover:text-primary-700'
-    }`
-
   // Full-width row styling for the flyout catalog — long topic names made the
   // old wrap-of-chips layout collapse into a ragged column, so the catalog is a
   // proper vertical list: name left, count right, uniform hit targets.
@@ -131,18 +125,6 @@ export default function BrowseTopics() {
   // Count grain matches the active place filter: national, state, or city (#590).
   const topicCount = (t: TopicSummary): string => topicMeetingCountLabel(t.meeting_count)
   const topicCountHint = (): string => topicCountTitle(stateCode, scopedCity)
-
-  // Small count badge shown after a topic name.
-  const countBadge = (t: TopicSummary, on: boolean) => (
-    <span
-      title={topicCountHint()}
-      className={`rounded-full px-1.5 py-0.5 text-xs font-semibold tabular-nums ${
-        on ? 'bg-black/20 text-white' : 'bg-gray-100 text-gray-600'
-      }`}
-    >
-      {topicCount(t)}
-    </span>
-  )
 
   // Full catalog filtered by the flyout keyword search.
   const listTitle = selectedTopic
@@ -202,27 +184,28 @@ export default function BrowseTopics() {
               'Please try again.'}
           </div>
           ) : (
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-            {isLoading ? (
-              <span className="px-2 py-1.5 text-sm text-gray-500">Loading topics…</span>
-            ) : (
-              topPills.map((topic) => {
-                const on = selectedTopic?.topic_id === topic.topic_id
-                return (
-                  <button
-                    key={topic.topic_id}
-                    type="button"
-                    // Clicking the active pill clears it (back to all topics) —
-                    // replaces the removed "All topics" reset button.
-                    onClick={() => pickTopic(on ? null : topic)}
-                    className={chipClass(on)}
-                  >
-                    {topic.name}
-                    {countBadge(topic, on)}
-                  </button>
-                )
-              })
+            <>
+            {topPills.length > 0 && (
+              <div className={`mt-3 ${TILE_GRID}`}>
+                {topPills.map((topic) => {
+                  const on = selectedTopic?.topic_id === topic.topic_id
+                  return (
+                    <PictureTile
+                      key={topic.topic_id}
+                      picture={topicPicture(topic)}
+                      name={topic.name}
+                      detail={topicCount(topic)}
+                      detailTitle={topicCountHint()}
+                      on={on}
+                      // Clicking the active tile clears it (back to all topics).
+                      onClick={() => pickTopic(on ? null : topic)}
+                    />
+                  )
+                })}
+              </div>
             )}
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+            {isLoading && <span className="px-2 py-1.5 text-sm text-gray-500">Loading topics…</span>}
             {!isLoading && topics.length === 0 && (
               <span className="px-2 py-1.5 text-sm text-gray-600" role="status">
                 No topics available{placeLabel ? ` for ${placeLabel}` : ''} yet.
@@ -247,6 +230,7 @@ export default function BrowseTopics() {
               </button>
             )}
           </div>
+            </>
           )}
           {/* Every main topic in one year-over-year dumbbell (#1343), in the same place. */}
           <Link
