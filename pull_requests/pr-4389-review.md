@@ -5,7 +5,7 @@ title: "feat(events): calendar-style event rows with kind filters and add to cal
 author: jcbowyer
 reviewed_at: 2026-12-17
 reviewer: github-actions
-head_sha: 7013f1101dd9e74561c1877028b5a74e840b194f
+head_sha: 99a022540623f140d2c7cc9ac940a8261bfb7ac0
 verdict: approve
 ---
 
@@ -18,6 +18,7 @@ Automated review (#648) for PR #4389 on `feat/4387-event-rows`. Heuristic rubric
 
 ## Scope of Change
 
+- `pull_requests/pr-4389-review.md`
 - `web_app/src/components/place/EventCalendarMenu.tsx`
 - `web_app/src/components/place/LocalEventList.css`
 - `web_app/src/components/place/LocalEventList.test.tsx`
@@ -31,7 +32,7 @@ Automated review (#648) for PR #4389 on `feat/4387-event-rows`. Heuristic rubric
 
 ## CI Status
 
-See the PR checks on `7013f1101dd9`.
+See the PR checks on `99a022540623`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
