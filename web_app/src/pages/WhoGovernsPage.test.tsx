@@ -28,7 +28,7 @@ describe('WhoGovernsPage', () => {
   it('shows the governing body with links to the pages we hold', () => {
     const out = html(<WhoGovernsResult data={r({})} />)
     expect(out).toContain('Testville city governs this address')
-    expect(out).toContain('href="/jurisdiction/muni_1/meetings"')
+    expect(out).toContain('href="/jurisdiction/muni_1"')
     expect(out).toContain('Test County governs county matters')
     expect(out).toContain('Matched as: 1 MAIN ST')
     expect(out).toContain('U.S. Census Geocoder')

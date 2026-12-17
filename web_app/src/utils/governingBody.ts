@@ -1,6 +1,7 @@
 // #244 (CORE-4.1): plain words for `GET /api/governing-body`, which says whether the city, the town or the county
 // governs an address, by Census boundaries. Every name comes from the response; nothing is guessed. A body that our
 // jurisdictions table doesn't hold comes back with a null id, so it gets no link.
+import { townPath } from './townPaths'
 
 export type GoverningBasis = 'incorporated_place' | 'town_or_township' | 'county'
 
@@ -28,14 +29,14 @@ export interface GoverningBodyAnswer {
   why: string
   /** The county line, when the county is a different body from the governing one. */
   countyLine: string | null
-  /** The body's meetings page, when we hold it. */
+  /** The body's front page, when we hold it. */
   href: string | null
   countyHref: string | null
 }
 
-/** Where a body's page is: its meetings, by our jurisdiction id. */
+/** Where a body's page is: the place's front page, by our jurisdiction id. */
 export function bodyHref(body: GoverningBodyRef | null): string | null {
-  return body?.jurisdiction_id ? `/jurisdiction/${encodeURIComponent(body.jurisdiction_id)}/meetings` : null
+  return body?.jurisdiction_id ? townPath(body.jurisdiction_id) : null
 }
 
 /** Plain words for the answer, or `null` when Census couldn't match the address. */

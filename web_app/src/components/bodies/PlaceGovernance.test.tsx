@@ -17,7 +17,7 @@ describe('community pages say who governs them (#2762)', () => {
   it('says the community is part of its county, in plain words, with a link to its page', () => {
     const html = renderToStaticMarkup(<MemoryRouter><GoverningNote data={community} /></MemoryRouter>)
     expect(html).toContain('Arlington is part of ')
-    expect(html).toContain('href="/jurisdiction/arlington_county_51013/meetings"')
+    expect(html).toContain('href="/jurisdiction/arlington_county_51013"')
     expect(html).toContain('Arlington County</a>.')
   })
 

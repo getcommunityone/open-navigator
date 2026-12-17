@@ -146,7 +146,7 @@ def _clean_id(value: str) -> str:
 
 
 def _place_url(jurisdiction_id: str) -> str:
-    return f"/jurisdiction/{quote(jurisdiction_id, safe='')}/meetings"
+    return f"/jurisdiction/{quote(jurisdiction_id, safe='')}"
 
 
 def _leader_url(person_id: str) -> str:
