@@ -160,10 +160,10 @@ const config: Config = {
       respectPrefersColorScheme: false,
     },
     navbar: {
-      // Brand text is restyled in custom.css to match SiteHeader (CommunityOne / Navigator, #2350).
+      // Brand text is restyled in custom.css: CommunityOne, with Navigator on the second line (#2350, #4244).
       title: 'CommunityOne',
       logo: {
-        alt: 'CommunityOne',
+        alt: 'CommunityOne Navigator',
         src: 'img/communityone_logo.svg',
         href: process.env.APP_URL || (process.env.NODE_ENV === 'development' ? 'http://localhost:5173' : 'https://www.communityone.com'),
         target: '_self',
@@ -189,18 +189,6 @@ const config: Config = {
           label: 'Policy',
         },
         {
-          type: 'docSidebar',
-          sidebarId: 'developersSidebar',
-          position: 'left',
-          label: 'Developers',
-        },
-        {
-          type: 'docSidebar',
-          sidebarId: 'operationsSidebar',
-          position: 'left',
-          label: 'Operations',
-        },
-        {
           type: 'doc',
           docId: 'data-sources/citations',
           label: 'Data',
@@ -208,7 +196,7 @@ const config: Config = {
         },
         {
           href: process.env.APP_URL || (process.env.NODE_ENV === 'development' ? 'http://localhost:5173' : 'https://www.communityone.com'),
-          label: 'App',
+          label: 'Open the site',
           position: 'right',
           target: '_self',
         },
@@ -240,6 +228,10 @@ const config: Config = {
             {
               label: 'For Developers',
               to: docsRoute('for-developers'),
+            },
+            {
+              label: 'Operations',
+              to: docsRoute('operations/finance/overview'),
             },
           ],
         },

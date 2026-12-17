@@ -20,6 +20,7 @@ import {
 } from '@heroicons/react/24/outline'
 import DecisionPublicComment from '../components/DecisionPublicComment'
 import AnalysisProvenance, { type Provenance } from '../components/AnalysisProvenance'
+import RecordActions from '../components/actions/RecordActions'
 import { withSpan } from '../instrumentation'
 import { expandStateName } from '../utils/formatters'
 import { type Speaker, parseSpeaker } from '../lib/speakers'
@@ -1581,6 +1582,15 @@ export default function DecisionDetail() {
               .join('. ') || undefined}
           />
         )}
+
+        {/* #4210: contact an official of the place. The decision response has no jurisdiction_id, so no follow-place. */}
+        <RecordActions
+          kind="decision"
+          placeName={decision.jurisdiction_name}
+          jurisdictionType={decision.jurisdiction_type}
+          stateCode={decision.state_code}
+          city={decision.city}
+        />
 
         {/* Provenance / attribution */}
         <div className="mt-2 rounded-xl border border-dashed border-gray-300 bg-white/60 p-4">

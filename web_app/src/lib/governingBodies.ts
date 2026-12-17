@@ -189,6 +189,9 @@ export function memberCountLabel(n: number): string {
   return `${n.toLocaleString()} ${n === 1 ? 'person' : 'people'}`
 }
 
+/** Meetings asked for on a board's page: the most GET /api/bodies/{id} allows. Asking for more is refused (422). */
+export const BODY_MEETINGS_LIMIT = 25
+
 /** A date from the API ('2026-11-17') as "Nov 17, 2026", without a timezone shift. */
 export function formatDay(iso: string | null | undefined): string {
   if (!iso) return '—'

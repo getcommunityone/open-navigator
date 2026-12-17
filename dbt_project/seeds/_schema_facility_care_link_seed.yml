@@ -1,0 +1,54 @@
+version: 2
+
+seeds:
+  - name: facility_care_link_seed
+    config:
+      column_types:
+        ccn: text
+        facility_name: text
+        jurisdiction_id: text
+        link_kind: text
+        url_or_phone: text
+        publisher: text
+        checked_on: date
+        third_party_terms_allow_link: boolean
+        notes: text
+    description: >
+      Where to check an ER's wait, an urgent care's line or a clinic's open appointments (#2897, phase 1: links only),
+      one row per facility and link_kind, checked by hand against the facility's or its health system's own site. Empty
+      until a person checks the first links: a row is added only after its link has been opened on the publisher's
+      site on checked_on. Only links the facility, its health system or (when its terms allow linking) a third party
+      publishes; never a patient portal login page. The facility_care_link model serves it.
+      See web_docs/docs/development/help-agent-design.md, "Wait times and availability (#2897)".
+    columns:
+      - name: ccn
+        description: "CMS certification number of a hospital; null for a clinic or urgent care that isn't one."
+      - name: facility_name
+        data_tests: [not_null]
+      - name: jurisdiction_id
+        description: "FK -> jurisdictions.jurisdiction_id: the city or county the facility is in."
+        data_tests: [not_null]
+      - name: link_kind
+        description: "er_wait, urgent_wait, online_check_in, find_care_schedule, patient_portal_public or phone."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['er_wait', 'urgent_wait', 'online_check_in', 'find_care_schedule', 'patient_portal_public', 'phone']
+      - name: url_or_phone
+        description: "An https:// page, or an official phone number for link_kind = phone."
+        data_tests: [not_null]
+      - name: publisher
+        description: "facility, health_system or third_party."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['facility', 'health_system', 'third_party']
+      - name: checked_on
+        description: "The day a person opened the link on the publisher's own site and saw it work."
+        data_tests: [not_null]
+      - name: third_party_terms_allow_link
+        description: "For a third_party row: true only when its terms were read and allow linking. Null or false is not served."
+      - name: notes
+        description: "What the person checked, in plain words (for example the page's title)."
