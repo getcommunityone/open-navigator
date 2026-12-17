@@ -260,12 +260,12 @@ latest 1, so a quiet body is not empty. Seven columns only (`governing_body_id`,
 for `video_id` and the API rebuilds it. Totals live in `governing_body.meeting_count`, so the body page reads "showing
 the latest N of `meeting_count`". `GET /api/bodies/{id}?limit=` now defaults to 25 and caps at 25.
 
-## Which body governs an address (#244)
+## Which body governs a home (#244)
 
-`POST /api/governing-body` with `{address}` or `{latitude, longitude}` (`api/routes/governing_body.py`) answers whether the city, the town or the
-county governs an address, so a resident doesn't lobby a body with no say over it.
+`POST /api/governing-body` with `{latitude, longitude}` (`api/routes/governing_body.py`) answers whether the city, the town or the
+county governs a point, so a resident doesn't lobby a body with no say over it.
 
-- **Point in polygon:** the U.S. Census Geocoder's `geographies/onelineaddress` (public, no key, current boundaries),
+- **Point in polygon:** the U.S. Census Geocoder's `geographies/coordinates` (public, no key, current boundaries),
   with the layers Incorporated Places, County Subdivisions and Counties. We load no boundary files for this.
 - **The rule (`pick_bodies`):**
   1. Inside an active incorporated place (Census FUNCSTAT `A`), the place governs: `basis: incorporated_place`.
@@ -277,40 +277,37 @@ county governs an address, so a resident doesn't lobby a body with no say over i
   county matters either way.
 - **Our ids:** the GEOIDs match `jurisdictions.geoid` (place 7 digits, county subdivision 10, county 5). A body Census
   matched that we don't hold comes back with the Census name and `jurisdiction_id: null`, never a guessed id.
-- **Privacy (#4312):** the lookup is a `POST` whose body holds the address (`{address}`) or the device's point
-  (`{latitude, longitude}`), so neither is ever in a link. There is no `GET` form. The answer is `no-store`. A failed
-  Census call logs only the error's type, because a web error's text holds the whole Census link, address included.
-- **The address box** (16 Dec 2026, cloud worker 1): `/who-governs` (`web_app/src/pages/WhoGovernsPage.tsx`, words in
-  `web_app/src/utils/governingBody.ts`). A resident types an address, types a ZIP code or uses the device's location
-  (#4312), and reads "Tuscaloosa County governs this address" (the body's name first), one line
-  on why (inside a city's limits, in a town or township, or unincorporated county land), and, when they differ, the
-  county's line for county matters. Each body we hold links to its meetings page (`/jurisdiction/<id>/meetings`); a
-  body with a null `jurisdiction_id` gets no link. No match says to check the street number, city and ZIP; a 503 says
-  the lookup is unavailable. The page says before the box that we don't store the address and that it goes to the U.S.
-  Census Bureau. Nothing is sent while the reader types, and the box is emptied once there is an answer. The owner
-  asked for the earlier finder's choices back on 17 Dec 2026; its suggestions while typing stay out, because they send
-  each half-typed address to OpenStreetMap.
-- **A ZIP code or a location** (#4312): a ZIP uses `GET /api/lookup/zip/{zip}`. It asks which side of the city limits
-  the home is on when the ZIP crosses them, and otherwise says who governs "most of" that ZIP. A location is rounded to
-  about 11 meters in the browser before it is sent. A device that knows its place only to more than 250 meters gets no
-  answer, because the reader could be across the city limits.
+- **Privacy (#4312, #4340):** we never ask for a street address, and a body that holds one is refused (422). The lookup is
+  a `POST` whose body holds the device's point, so it is never in a link. There is no `GET` form. The answer is `no-store`.
+  A failed Census call logs only the error's type, because a web error's text holds the whole Census link, point included.
+- **The page:** `/who-governs` (`web_app/src/pages/WhoGovernsPage.tsx`, words in `web_app/src/utils/governingBody.ts`,
+  location in `web_app/src/utils/devicePoint.ts`). The reader reads "Tuscaloosa County governs where you are" (the body's
+  name first), one line on why (inside a city's limits, in a town or township, or unincorporated county land), and, when
+  they differ, the county's line for county matters. Each body we hold links to its meetings page
+  (`/jurisdiction/<id>/meetings`); a body with a null `jurisdiction_id` gets no link.
+  - **A ZIP code** uses `GET /api/lookup/zip/{zip}`. When the ZIP crosses the city limits the reader picks the side the home
+    is on. Otherwise the page says who governs "most of" that ZIP.
+  - **A location** is the exact answer. It is rounded to about 11 meters in the browser before it is sent. A device that
+    knows its place only to more than 250 meters gets no answer, because the reader could be across the city limits.
+  - **Decision (owner, 17 Dec 2026, #4340):** the page took a street address until then. A ZIP with a pick, or the location,
+    answers the same question, so the address box went.
 - **Rate limit, no cache** (16 Dec 2026, cloud worker 1): `/api/governing-body` and `/api/governing-body/officials` share
   a rule of 20 lookups a minute per client, bursts of 5 (`rate_limit_config` in `api/main.py`), because each lookup
   calls the Census Geocoder once. Answers are deliberately not cached, in the response cache or in memory: a cache
-  would keep the address, which the privacy rule forbids. A test holds both.
+  would keep the point, which the privacy rule forbids. A test holds both.
 - **Live check near city limits** (16 Dec 2026, cloud worker 3): `tests/test_governing_body_live_244.py` runs the
   Census match and `pick_bodies` on eight public buildings in six states and pins the answer Census gave that day:
   Tuscaloosa and Northport (two cities across the river, one county), Las Vegas City Hall (`incorporated_place`) and
   the Strip (`county`: a Las Vegas address outside the city's limits, governed by Clark County), Cranberry Township, PA
   and Meridian charter township, MI (`town_or_township`; Okemos is a census-designated place, so it never governs),
-  Newark, NJ and Edina, MN. Every address is a public building, never a home. It is marked `live`, so CI skips it; run it
+  Newark, NJ and Edina, MN. Every point is a public building, never a home. It is marked `live`, so CI skips it; run it
   with `RUN_LIVE_TESTS=1 python -m pytest -q tests/test_governing_body_live_244.py`. A failure means Census boundaries
   moved or the layer rule broke. All eight passed on 2026-12-16.
 
-## The officials of the body that governs an address (#245, first part)
+## The officials of the body that governs a home (#245, first part)
 
 `POST /api/governing-body/officials` with the same body plus `limit` (default 10) (`api/routes/governing_body.py`) answers who sits on
-the body that governs an address, and how to reach them, so a resident can contact the people whose vote counts.
+the body that governs a point, and how to reach them, so a resident can contact the people whose vote counts.
 
 - **Which body:** the same resolution as `POST /api/governing-body` (described in the section before this one). A city or town gets its government's
   officials (`contact_official.office` `government` or `executive`), and unincorporated county land gets the county's
@@ -323,7 +320,7 @@ the body that governs an address, and how to reach them, so a resident can conta
   public in their role, and the site never contacts anyone itself (`AGENTS.md`, "Privacy and data ethics").
 - **Empty and unavailable:** no officials on record gives an empty list and a note that says so. An unpublished
   `contact_official` or an unknown state gives `available: false`. Nothing is filled in.
-- **Not yet:** which council district the address is in. That needs council district boundaries, so every seat is
+- **Not yet:** which council district the home is in. That needs council district boundaries, so every seat is
   listed with its district as recorded, and the note says so. State legislators are not returned either.
-- Tests: `tests/test_api_governing_body_officials_245.py`. The address is never stored or logged, and both routes are
+- Tests: `tests/test_api_governing_body_officials_245.py`. The point is never stored or logged, and both routes are
   on the response cache's never list.

@@ -61,3 +61,14 @@ export function townCrumbs(place: {
 export function mastheadDate(d: Date): string {
   return d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
 }
+
+/** "Thursday, December 17 • Tuscaloosa County, AL", as far as the record goes: a county or state page names no county. */
+export function townDateline(
+  place: { jurisdiction_type: string; state_code?: string | null; state?: string | null; county_name?: string | null },
+  d: Date,
+): string {
+  const county = place.jurisdiction_type === 'county' || place.jurisdiction_type === 'state' ? null : place.county_name
+  const state = place.jurisdiction_type === 'state' ? null : county ? place.state_code : place.state
+  const where = [county, state].filter(Boolean).join(', ')
+  return where ? `${mastheadDate(d)} • ${where}` : mastheadDate(d)
+}

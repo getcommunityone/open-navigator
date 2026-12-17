@@ -181,7 +181,7 @@ Local news, government and community.
   - ✅ Officials heard most recently *(added)*
   - ✅ Decisions and votes *(added)*
   - 🟡 Local laws `/ordinances/…` *(added)*: detail page built; no list in Your town
-  - ✅ Does the city or county govern my address? `/who-governs` *(added)*: linked from each town's front page and its Government section (#4255)
+  - ✅ Does the city or county govern where I live? By ZIP or location, never a street address (#4340). `/who-governs` *(added)*: linked from each town's front page and its Government section (#4255)
 - 🟡 **Schools**: school districts have place pages and weekly editions, but no section
 - ⬜ **Public safety**
 - 🟡 **Community**
@@ -279,8 +279,8 @@ Search and browse the records.
   - ✅ Places `/jurisdictions`
   - ✅ Decisions map `/decisions-map` *(added)*
   - ✅ Public comment by decision `/decision-stance` *(added)*
-  - ✅ Nonprofits `/nonprofits` *(added)*
-  - ✅ People `/people` *(added)*
+  - ✅ Nonprofits `/nonprofits` *(added)*: a search by city or state (`?state=GA&city=Athens`), first 25 results, no keyword or category (#4353)
+  - ✅ People `/people` *(added)*: officials only, each with the government they serve (#4353)
 - ✅ **Result types**
   - ✅ Meetings
   - ✅ Videos
@@ -629,7 +629,7 @@ A shelter that keeps its address private never shows one. Crashes and cameras ge
 
 ## What's happening near my home
 
-- 🟡 Enter an address or ZIP and see what is within a mile `/near-home`: decisions, food, shelter, health care, job centers and data centers (#4216). Meetings and most projects have no exact location yet, and the page says so. The address is used, not saved
+- 🟡 Use your location to see what is within a mile, or enter a ZIP `/near-home`: decisions, food, shelter, health care, job centers and data centers (#4216). Meetings and most projects have no exact location yet, and the page says so. The address is used, not saved
 - ⬜ Follow my neighborhood: A Census block group, an area of about 600 to 3,000 people
 - ⬜ Your council district and its member
 - ⬜ Fire and police stations on the map

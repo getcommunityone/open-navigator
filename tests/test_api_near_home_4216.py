@@ -1,6 +1,6 @@
-"""POST /api/near-home (#4216): records within a mile of a home, with the address used once. No network, no warehouse.
+"""POST /api/near-home (#4216): records within a mile of a point, or in a ZIP code, with the point used once. No network, no warehouse.
 
-The address, the points and the rows below are made-up test stand-ins.
+The points and the rows below are made-up test stand-ins.
 """
 
 from __future__ import annotations
@@ -24,14 +24,11 @@ from api.routes import near_home as nh
 
 ADDRESS = "12345 Zzyzx Test Lane, Testville, ZZ 99999"
 LAT, LON = 33.123456, -87.654321
+POINT = {"latitude": LAT, "longitude": LON}
 MATCH = {
-    "matchedAddress": "12345 ZZYZX TEST LN, TESTVILLE, ZZ, 99999",
-    "coordinates": {"x": LON, "y": LAT},
-    "geographies": {
-        "Incorporated Places": [{"GEOID": "9900100", "NAME": "Testville city", "FUNCSTAT": "A"}],
-        "Counties": [{"GEOID": "99001", "NAME": "Test County", "FUNCSTAT": "A"}],
-        "Census Block Groups": [{"GEOID": "990010001001"}],
-    },
+    "Incorporated Places": [{"GEOID": "9900100", "NAME": "Testville city", "FUNCSTAT": "A"}],
+    "Counties": [{"GEOID": "99001", "NAME": "Test County", "FUNCSTAT": "A"}],
+    "Census Block Groups": [{"GEOID": "990010001001"}],
 }
 
 
@@ -52,7 +49,7 @@ class Conn:
         self.calls.append((sql, args))
         for table in self.broken:
             if f"FROM {table} " in sql:
-                raise asyncpg.PostgresError(f"bad value {ADDRESS}")
+                raise asyncpg.PostgresError(f"bad value {LAT} {LON}")
         key = "shelter" if "= 'shelter'" in sql else next((k for k in self.rows if f"FROM {k} " in sql), "")
         return self.rows.get(key, [])
 
@@ -60,7 +57,7 @@ class Conn:
         return 1 if self.zip_known else None
 
 
-def ask(monkeypatch, conn: Conn, address: str = ADDRESS, match: Any = MATCH, transport: Any = None) -> httpx.Response:
+def ask(monkeypatch, conn: Conn, body: dict[str, Any] = POINT, match: Any = MATCH, transport: Any = None) -> httpx.Response:
     class Pool:
         @asynccontextmanager
         async def acquire(self):
@@ -69,7 +66,7 @@ def ask(monkeypatch, conn: Conn, address: str = ADDRESS, match: Any = MATCH, tra
     async def pool():
         return Pool()
 
-    async def fake_match(_address: str, _layers: tuple[str, ...] = ()):
+    async def fake_point(_lat: float, _lon: float, _layers: tuple[str, ...] = ()):
         if isinstance(match, Exception):
             raise match
         return match
@@ -85,18 +82,18 @@ def ask(monkeypatch, conn: Conn, address: str = ADDRESS, match: Any = MATCH, tra
     monkeypatch.setattr(nh, "get_db_pool", pool)
     monkeypatch.setattr(nh, "lookup", fake_lookup)
     if transport is None:
-        monkeypatch.setattr(nh, "census_match", fake_match)
+        monkeypatch.setattr(nh, "census_point", fake_point)
     app = FastAPI()
     app.include_router(nh.router, prefix="/api")
 
     async def go():
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
-            return await c.post("/api/near-home", json={"address": address})
+            return await c.post("/api/near-home", json=body)
 
     return asyncio.run(go())
 
 
-def test_an_address_gives_what_is_within_a_mile_and_who_governs(monkeypatch) -> None:
+def test_a_point_gives_what_is_within_a_mile_and_who_governs(monkeypatch) -> None:
     conn = Conn({"care_location": [row("c1", total=9)], "event_place_geocoded": [row("d1", day="2026-01-02")]})
     r = ask(monkeypatch, conn)
     body = r.json()
@@ -111,8 +108,8 @@ def test_an_address_gives_what_is_within_a_mile_and_who_governs(monkeypatch) -> 
     assert str(LAT) not in r.text and str(LON) not in r.text
 
 
-def test_the_address_and_the_point_reach_no_log_span_or_error(monkeypatch, caplog) -> None:
-    """The real Census call, answered by a stand-in, with every log level on, and a table that fails with the address in its error."""
+def test_the_point_reaches_no_log_span_or_error(monkeypatch, caplog) -> None:
+    """The real Census call, answered by a stand-in, with every log level on, and a table that fails with the point in its error."""
     spans = InMemorySpanExporter()
     provider = TracerProvider()
     provider.add_span_processor(SimpleSpanProcessor(spans))
@@ -123,8 +120,8 @@ def test_the_address_and_the_point_reach_no_log_span_or_error(monkeypatch, caplo
     seen: list[str] = []
 
     def census(request: httpx.Request) -> httpx.Response:
-        seen.append(request.url.params["address"])
-        return httpx.Response(200, json={"result": {"addressMatches": [MATCH]}})
+        seen.append((request.url.params["y"], request.url.params["x"]))
+        return httpx.Response(200, json={"result": {"geographies": MATCH}})
 
     monkeypatch.setattr(gb.httpx, "AsyncClient", lambda **kw: real(**{"transport": httpx.MockTransport(census), **kw}))
     try:
@@ -132,10 +129,10 @@ def test_the_address_and_the_point_reach_no_log_span_or_error(monkeypatch, caplo
             r = ask(monkeypatch, Conn(broken=("care_location",)), transport="census")
     finally:
         logger.remove(sink)
-    assert r.status_code == 200 and seen == [ADDRESS]
+    assert r.status_code == 200 and seen == [(str(LAT), str(LON))]
     said = " ".join([*lines, *(rec.getMessage() for rec in caplog.records), *(s.to_json() for s in spans.get_finished_spans())])
     assert "near home: health could not be read" in said and "near_home.scope" in said
-    for secret in ("Zzyzx", "ZZYZX", "99999", str(LAT), str(LON), "990010001001"):
+    for secret in (str(LAT), str(LON), "990010001001"):
         assert secret not in said
 
 
@@ -152,26 +149,35 @@ def test_a_kind_that_cannot_be_read_is_not_shown_as_none(monkeypatch) -> None:
     assert body["counts"]["jobs"] == 1
 
 
-@pytest.mark.parametrize("typed", [" 99999 ", "99999-1234"])
-def test_a_zip_is_never_called_within_a_mile(monkeypatch, typed) -> None:
+def test_a_zip_is_never_called_within_a_mile(monkeypatch) -> None:
     conn = Conn({"care_location": [row("c1", miles=None)]})
-    body = ask(monkeypatch, conn, address=typed).json()
+    body = ask(monkeypatch, conn, body={"zip": "99999"}).json()
     assert body["matched"] and body["scope"] == "zip" and body["radius_miles"] is None
     assert body["items"][0]["distance_miles"] is None and "decision" not in body["counts"]
     assert all(args == ("99999",) for _, args in conn.calls)
 
 
-def test_a_zip_or_an_address_nobody_knows_is_not_matched(monkeypatch) -> None:
-    assert ask(monkeypatch, Conn(zip_known=False), address="00000").json()["matched"] is False
+def test_a_zip_or_a_point_nobody_knows_is_not_matched(monkeypatch) -> None:
+    assert ask(monkeypatch, Conn(zip_known=False), body={"zip": "00000"}).json()["matched"] is False
     assert ask(monkeypatch, Conn(), match=None).json()["matched"] is False
 
 
-def test_census_down_is_a_503_without_the_address(monkeypatch) -> None:
-    r = ask(monkeypatch, Conn(), match=httpx.ConnectError(f"GET {ADDRESS}"))
-    assert r.status_code == 503 and "Zzyzx" not in r.text
+def test_census_down_is_a_503_without_the_point(monkeypatch) -> None:
+    r = ask(monkeypatch, Conn(), match=httpx.ConnectError(f"GET {LAT}"))
+    assert r.status_code == 503 and str(LAT) not in r.text
 
 
-def test_a_get_with_the_address_in_its_url_is_not_offered() -> None:
+@pytest.mark.parametrize(
+    "body",
+    [{}, {"address": ADDRESS}, {"zip": "99999", "address": ADDRESS}, {**POINT, "address": ADDRESS}, {"zip": "99999", **POINT},
+     {"latitude": LAT}, {"zip": "99999-1234"}, {"zip": ADDRESS}],
+)
+def test_an_address_is_refused(monkeypatch, body) -> None:  # #4340
+    conn = Conn()
+    assert ask(monkeypatch, conn, body=body).status_code == 422 and not conn.calls
+
+
+def test_a_get_with_the_point_in_its_url_is_not_offered() -> None:
     assert {m for route in nh.router.routes for m in route.methods} == {"POST"}
 
 

@@ -48,11 +48,24 @@ describe('vanished launch steps (#3414)', () => {
       },
       { step: 'catalog', state: 'running' },
       { step: 'captions', state: 'exited', ended_reason: 'finished' },
-    ])
+    ], Date.parse('2026-12-12T15:00:00Z'))
     expect(rows.map((r) => r.step)).toEqual(['discover'])
     expect(LAUNCH_VANISHED_STOP).toBe(
       'Stopped: the process ended without an exit status',
     )
+  })
+
+  it('drops a run that ended more than 3 days ago (#4346)', () => {
+    const now = Date.parse('2026-12-17T16:40:00Z')
+    const rows = vanishedLaunchSteps(
+      [
+        { step: 'analyze', state: 'vanished', last_at: '2026-12-04T12:19:10+00:00' },
+        { step: 'catalog', state: 'vanished', last_at: '2026-12-16T12:00:00+00:00' },
+        { step: 'all', state: 'vanished' },
+      ],
+      now,
+    )
+    expect(rows.map((r) => r.step)).toEqual(['catalog', 'all'])
   })
 
   it('is empty when nothing has vanished', () => {

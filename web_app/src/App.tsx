@@ -264,7 +264,7 @@ function App() {
         <Route path="person/:id" element={<PersonDetail />} />
         <Route path="policy-map" element={<PolicyMap />} />
         <Route path="decisions-map" element={<DecisionsMapPage />} />
-        {/* Does the city, the town or the county govern an address (#244)? */}
+        {/* Does the city, the town or the county govern where a reader lives (#244)? */}
         <Route path="who-governs" element={<WhoGovernsPage />} />
         {/* What our records hold within a mile of a home; the address is never in the URL (#4216). */}
         <Route path="near-home" element={<NearHomePage />} />

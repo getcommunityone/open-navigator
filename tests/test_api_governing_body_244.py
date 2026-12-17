@@ -1,4 +1,4 @@
-"""POST /api/governing-body (#244): city, town or county for an address or a point. No network, no warehouse: fakes.
+"""POST /api/governing-body (#244): city, town or county for a point. No network, no warehouse: fakes.
 
 Census-shaped rows below are test-only stand-ins (made-up GEOIDs in a made-up state).
 """
@@ -52,7 +52,7 @@ def test_no_geographies_is_no_answer() -> None:
 
 
 def _get(monkeypatch, match: Any, ours: dict | None = None, fail: bool = False) -> httpx.Response:
-    async def fake_match(address: str):
+    async def fake_point(latitude: float, longitude: float):
         if fail:
             raise httpx.ConnectError("down")
         return match
@@ -60,29 +60,29 @@ def _get(monkeypatch, match: Any, ours: dict | None = None, fail: bool = False) 
     async def fake_lookup(geoids: list[str]):
         return {g: v for g, v in (ours or {}).items() if g in geoids}
 
-    monkeypatch.setattr(gb, "census_match", fake_match)
+    monkeypatch.setattr(gb, "census_point", fake_point)
     monkeypatch.setattr(gb, "lookup", fake_lookup)
     app = FastAPI()
     app.include_router(gb.router, prefix="/api")
 
     async def go():
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
-            return await c.post("/api/governing-body", json={"address": "1 Main St, Testville, ZZ"})
+            return await c.post("/api/governing-body", json={"latitude": 33.1, "longitude": -87.6})
 
     return asyncio.run(go())
 
 
 def test_endpoint_names_our_jurisdictions_and_keeps_census_names_when_we_lack_one(monkeypatch) -> None:
-    match = {"matchedAddress": "1 MAIN ST, TESTVILLE, ZZ, 99999", "geographies": {"Incorporated Places": [PLACE], "Counties": [COUNTY]}}
+    match = {"Incorporated Places": [PLACE], "Counties": [COUNTY]}
     ours = {"9900100": {"jurisdiction_id": "testville_9900100", "name": "Testville", "jurisdiction_type": "municipality", "geoid": "9900100", "state_code": "ZZ"}}
     body = _get(monkeypatch, match, ours).json()
     assert body["basis"] == "incorporated_place" and body["unincorporated"] is False
     assert body["governing"] == {"jurisdiction_id": "testville_9900100", "name": "Testville", "jurisdiction_type": "municipality", "geoid": "9900100", "state_code": "ZZ"}
     assert body["county"] == {"jurisdiction_id": None, "name": "Test County", "jurisdiction_type": None, "geoid": "99001", "state_code": None}
-    assert body["matched_address"].startswith("1 MAIN ST")
+    assert "matched_address" not in body
 
 
-def test_unmatched_address_is_an_empty_answer(monkeypatch) -> None:
+def test_unmatched_point_is_an_empty_answer(monkeypatch) -> None:
     body = _get(monkeypatch, None).json()
     assert body["governing"] is None and body["basis"] is None and body["unincorporated"] is None
 
@@ -92,7 +92,7 @@ def test_census_down_is_503(monkeypatch) -> None:
 
 
 def test_lookups_have_a_rate_limit_rule_and_are_never_response_cached() -> None:
-    """#244: each lookup calls the Census Geocoder, so it is rate-limited; the address must never be kept in a cache."""
+    """#244: each lookup calls the Census Geocoder, so it is rate-limited; the point must never be kept in a cache."""
     from api.main import rate_limit_config, response_cache_config
 
     rule = rate_limit_config.rules["/api/governing-body"]
@@ -103,10 +103,10 @@ def test_lookups_have_a_rate_limit_rule_and_are_never_response_cached() -> None:
     assert not response_cache_config.matches("/api/governing-body/officials")
 
 
-# ------------------------------------------------------------------------------ #4312: the address is never kept
+# ------------------------------------------------------------------------------ #4312: the point is never kept
 ADDRESS = "12345 Zzyzx Test Lane, Testville, ZZ 99999"
 LAT, LON = 33.1234, -87.6543
-KEPT_WORDS = ("Zzyzx", "12345", "33.1234", "87.6543")
+KEPT_WORDS = ("33.1234", "87.6543")
 
 
 def _send(monkeypatch, handler, json: dict, path: str = "/api/governing-body") -> tuple[httpx.Response, list[httpx.Request]]:
@@ -137,14 +137,13 @@ def _timeout(request: httpx.Request) -> httpx.Response:
     raise httpx.ReadTimeout(f"timed out: {request.url}", request=request)
 
 
-@pytest.mark.parametrize("where", [{"address": ADDRESS}, {"latitude": LAT, "longitude": LON}], ids=["address", "point"])
 @pytest.mark.parametrize("path", ["/api/governing-body", "/api/governing-body/officials"])
 @pytest.mark.parametrize(
     "census",
     [lambda r: httpx.Response(500), _timeout, lambda r: httpx.Response(200, text="<html>"), lambda r: httpx.Response(200, json=[1])],
     ids=["http-error", "timeout", "not-json", "odd-json"],
 )
-def test_a_failed_lookup_leaves_no_trace_of_the_reader(monkeypatch, caplog, where, path, census) -> None:
+def test_a_failed_lookup_leaves_no_trace_of_the_reader(monkeypatch, caplog, path, census) -> None:
     exporter = InMemorySpanExporter()
     provider = TracerProvider()
     provider.add_span_processor(SimpleSpanProcessor(exporter))
@@ -154,7 +153,7 @@ def test_a_failed_lookup_leaves_no_trace_of_the_reader(monkeypatch, caplog, wher
     caplog.set_level(logging.DEBUG)
     logging.getLogger("httpx").setLevel(logging.WARNING)  # as the module sets it
     try:
-        response, sent = _send(monkeypatch, census, where, path)
+        response, sent = _send(monkeypatch, census, {"latitude": LAT, "longitude": LON}, path)
     finally:
         logger.remove(sink)
     assert response.status_code == 503 and len(sent) == 1
@@ -164,11 +163,11 @@ def test_a_failed_lookup_leaves_no_trace_of_the_reader(monkeypatch, caplog, wher
     assert not [w for w in KEPT_WORDS if w in kept]
 
 
-def test_a_point_is_answered_like_an_address(monkeypatch) -> None:
+def test_a_point_is_answered(monkeypatch) -> None:
     answer = {"result": {"geographies": {"Incorporated Places": [PLACE], "Counties": [COUNTY]}}}
     response, sent = _send(monkeypatch, lambda r: httpx.Response(200, json=answer), {"latitude": LAT, "longitude": LON})
     body = response.json()
-    assert body["basis"] == "incorporated_place" and body["matched_address"] is None
+    assert body["basis"] == "incorporated_place"
     assert sent[0].url.params["x"] == str(LON) and sent[0].url.params["y"] == str(LAT)
     assert response.headers["cache-control"] == "no-store"
 
@@ -180,14 +179,15 @@ def test_a_point_outside_every_area_is_an_empty_answer(monkeypatch) -> None:
 
 
 @pytest.mark.parametrize(
-    "body", [{}, {"address": "      "}, {"latitude": LAT}, {"address": ADDRESS, "latitude": LAT, "longitude": LON}, {"address": ADDRESS, "latitude": LAT}]
+    "body", [{}, {"address": ADDRESS}, {"latitude": LAT}, {"address": ADDRESS, "latitude": LAT, "longitude": LON}, {"latitude": 91, "longitude": 0}]
 )
-def test_one_question_at_a_time(monkeypatch, body) -> None:
-    response, sent = _send(monkeypatch, lambda r: httpx.Response(500), body)
+@pytest.mark.parametrize("path", ["/api/governing-body", "/api/governing-body/officials"])
+def test_only_a_point_is_taken_and_an_address_is_refused(monkeypatch, body, path) -> None:  # #4340
+    response, sent = _send(monkeypatch, lambda r: httpx.Response(500), body, path)
     assert response.status_code == 422 and not sent
 
 
-def test_no_link_can_carry_the_address() -> None:
+def test_no_link_can_carry_the_point() -> None:
     methods = {m for r in gb.router.routes for m in r.methods}
     assert methods == {"POST"}
 

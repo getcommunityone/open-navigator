@@ -228,16 +228,17 @@ in served data stay "First L." unless the person claims their comment and choose
   company, not by us.
 - **What a reader types finds the place and is dropped (#4258).** The browser keeps only the state, county, city and kind of
   place (`savedPlace`). The geocoder's query is masked in the access log and in traces.
-- **Two pages do ask for an address (owner, 2026-12-17, #4312):** `/who-governs` and `/near-home`, because a ZIP or a town
-  can't say which side of the city limits a home is on, or what is within a mile of it. Both say we don't keep it.
-- **An address or a location finds who governs it and is dropped (#4312).** `POST /api/governing-body` takes it in the
-  request body, sends it to the U.S. Census Geocoder, answers once and keeps nothing. `/who-governs` says so before the
-  box. An error's text can hold the address (the Census link is in it), so only the error's type is logged or traced;
-  `tests/test_api_governing_body_244.py` fails if an address or a point reaches a log or a span.
-- **A home address finds what is near it and is dropped (#4216).** `POST /api/near-home` takes the address in the request
-  body, sends it to the U.S. Census Geocoder, answers once and keeps nothing: not the address, its point or its block
-  group. Distances are rounded to a tenth of a mile, and a decision is listed without the address it is about. If a
-  reader later follows their neighborhood, only its Census block group is saved.
+- **No page asks a reader for a street address (owner, 2026-12-17, #4340).** This replaces #4312, which let `/who-governs`
+  and `/near-home` ask. Both take a ZIP code or the device's location, and `POST /api/governing-body` and
+  `POST /api/near-home` refuse a body that holds an address. When the city limits split a ZIP, the reader picks the side.
+  The census map's search finds places, not addresses. A form may still ask for a public place's address, such as where a
+  service in an obituary is held.
+- **A location is used for one answer and dropped (#4312, #4216).** The browser asks for it only when the reader presses the
+  button, rounds it to about 11 meters and sends it in a request body. We pass it to the U.S. Census Geocoder, answer once
+  and keep nothing: not the point or its block group. Distances are rounded to a tenth of a mile, and a decision is listed
+  without the address it is about. If a reader later follows their neighborhood, only its Census block group is saved. An
+  error's text can hold the point (the Census link is in it), so only the error's type is logged or traced;
+  `tests/test_api_governing_body_244.py` and `tests/test_api_near_home_4216.py` fail if a point reaches a log or a span.
 - **Keep it short.** Data is kept only as long as the feature needs it, then deleted.
 - **Never sell or share** users' data.
 - **Delete on request.** A user can delete their account and what they saved. State privacy laws (California's

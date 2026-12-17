@@ -32,7 +32,14 @@ so a page can be shared, bookmarked and reached with the Back button. The whole 
 photo with its credit, the date, the name, the tabs, then Our Town Weekly, Get alerts, Save and Follow. It looks the place up
 once, with `GET /api/places/lookup`, and each page reads that place from it.
 
-- No photo on record: no banner. Nothing stands in for it.
+- **The masthead is on the photo** ([#4326](https://github.com/getcommunityone/open-navigator/issues/4326)): "Our Town", the
+  town's name and the date with the county at the bottom left, the photo credit at the bottom right (below the date on a
+  phone). `PlacePhotoHeader` draws it.
+- No photo on record, or one that fails to load: a plain dark green and navy banner with no credit. No other picture stands in.
+- A soft spotlight follows the pointer. The text has its own shade, so each line keeps at least 4.5 to 1 contrast over any
+  photo, wherever the pointer is. Measured over a pure white photo, the lowest was 5.9 to 1.
+- The banner comes in once, when the page opens, not on each tab. With reduced motion nothing moves and the spotlight stays put.
+- "Our Town" is the one label shown in capitals, at the owner's request. Its text stays "Our Town" for screen readers.
 - A city in more than one county: no county in the breadcrumb.
 - A town with no weekly edition: no Our Town Weekly tab or link.
 
@@ -40,7 +47,7 @@ once, with `GET /api/places/lookup`, and each page reads that place from it.
 
 | Page | Section | Source | Left out when |
 |---|---|---|---|
-| Front Page | Top stories | The newest weekly edition with meetings: its decisions, then its meetings | The town has no edition with meetings |
+| Front Page | Top stories, each with a picture ([Story pictures](./story-pictures.md)) | The newest weekly edition with meetings: its decisions, then its meetings | The town has no edition with meetings |
 | | Coming up | Agenda items of the newest edition, dated today or later | None are left |
 | | Latest meetings | `GET /api/meetings?jurisdiction_id=` | None recorded |
 | | Money, Government and Community teasers, data stories | Links | Never |
