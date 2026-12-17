@@ -112,16 +112,22 @@ models:
         description: "Functional status."
         data_type: varchar(10)
       - name: aland_sqmi
+        description: "Land area in square miles, from the Census gazetteer row."
         data_type: double precision
       - name: awater_sqmi
+        description: "Water area in square miles, from the Census gazetteer row."
         data_type: double precision
       - name: latitude
+        description: "Census internal point latitude (INTPTLAT), decimal degrees."
         data_type: double precision
       - name: longitude
+        description: "Census internal point longitude (INTPTLONG), decimal degrees."
         data_type: double precision
       - name: source_ingested_at
+        description: "Census ingestion timestamp from bronze."
         data_type: timestamp
       - name: dbt_loaded_at
+        description: "When this staging model was materialized."
         data_type: timestamp with time zone
         constraints:
           - type: not_null
@@ -164,16 +170,22 @@ models:
         description: "Highest grade served."
         data_type: varchar(10)
       - name: aland_sqmi
+        description: "Land area in square miles, from the Census gazetteer row."
         data_type: double precision
       - name: awater_sqmi
+        description: "Water area in square miles, from the Census gazetteer row."
         data_type: double precision
       - name: latitude
+        description: "Census internal point latitude (INTPTLAT), decimal degrees."
         data_type: double precision
       - name: longitude
+        description: "Census internal point longitude (INTPTLONG), decimal degrees."
         data_type: double precision
       - name: source_ingested_at
+        description: "Census ingestion timestamp from bronze."
         data_type: timestamp
       - name: dbt_loaded_at
+        description: "When this staging model was materialized."
         data_type: timestamp with time zone
         constraints:
           - type: not_null
@@ -216,3 +228,41 @@ models:
         description: "P856 official website URL."
       - name: dbt_loaded_at
         description: "When this staging model was materialized."
+      - name: item_label
+        description: "The Wikidata item's label (its name on Wikidata)."
+      - name: fips_alt
+        description: "Alternative identifier the loader reads from Wikidata property P3006 (digits only); used as a fallback when reconciling to the seed GEOID."
+      - name: youtube_channel_url
+        description: "https://www.youtube.com/channel/<youtube_channel_id>; null when there is no channel id."
+      - name: official_image_url
+        description: "Commons Special:FilePath link to the item's main image (P18)."
+      - name: page_banner_image
+        description: "Commons Special:FilePath link to the item's page banner (P948)."
+      - name: locator_map_image
+        description: "Commons Special:FilePath link to the item's locator map (P242)."
+      - name: youtube_channel_id
+        description: "YouTube channel id on the item (P2397)."
+      - name: facebook_username
+        description: "Facebook username on the item (P2013)."
+      - name: facebook_url
+        description: "https://www.facebook.com/<facebook_username>; null when there is none."
+      - name: twitter_username
+        description: "X/Twitter username on the item (P2002), leading @ removed."
+      - name: twitter_url
+        description: "https://twitter.com/<twitter_username>; null when there is none."
+      - name: population
+        description: "Population on the item (P1082), first statement."
+      - name: area_sq_km
+        description: "Area on the item (P2046), in square kilometres as Wikidata gives it."
+      - name: per_capita_income
+        description: "Income figure the loader reads from P3529 and names per_capita_income, in the unit Wikidata gives (usually US dollars)."
+      - name: number_of_households
+        description: "Number of households on the item (P1538)."
+      - name: median_age
+        description: "Value the loader reads from P1310 and names median_age; meaning not documented further upstream."
+      - name: latitude
+        description: "Latitude of the item's coordinate location (P625), decimal degrees."
+      - name: longitude
+        description: "Longitude of the item's coordinate location (P625), decimal degrees."
+      - name: wikidata_fetched_at
+        description: "When the enrichment row was fetched from Wikidata."

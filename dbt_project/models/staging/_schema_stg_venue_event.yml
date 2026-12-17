@@ -5,8 +5,35 @@ models:
     description: "Venue calendar listings typed from bronze.bronze_venue_event (#3380), one row per (venue_id, source_event_key, raw_html_sha256)."
     columns:
       - name: venue_id
+        description: "The venue's id in the public_venue_seed registry."
         data_tests: [not_null]
       - name: source_event_key
+        description: "The listing's key on the venue's calendar: the last part of its link, else a slug of title and date text."
         data_tests: [not_null]
       - name: title
+        description: "Event title as listed, trimmed."
         data_tests: [not_null]
+      - name: raw_html_sha256
+        description: "SHA-256 of the fetched calendar page; a changed page gives new rows (one per listing per page version)."
+      - name: subtitle
+        description: "Listing subtitle as printed under the title, trimmed; null when blank."
+      - name: date_text
+        description: "The date as written on the listing."
+      - name: event_date
+        description: "Event date read from the listing."
+      - name: date_inferred
+        description: "True when the year was not printed and was inferred at load."
+      - name: gates_time
+        description: "Doors or gates time, when listed."
+      - name: start_time
+        description: "Show or start time, when listed."
+      - name: ticket_url
+        description: "Ticket link, when listed."
+      - name: source_url
+        description: "Link to the listing's own page, else the calendar page it was read from."
+      - name: read_method
+        description: "How the calendar was read: 'jsonld' (structured data in the page), 'ics' (calendar feed) or 'page' (page markup)."
+      - name: fetched_at
+        description: "When the page version was last fetched."
+      - name: first_fetched_at
+        description: "When this listing in this page version was first fetched."

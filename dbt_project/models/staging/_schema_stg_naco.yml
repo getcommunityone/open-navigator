@@ -38,8 +38,10 @@ models:
         description: "County website (website/url/countyWebsite, fallback inner.County_Website)."
         data_type: varchar(500)
       - name: phone
+        description: "County office phone number as NACo lists it (phone or phoneNumber in the raw JSON), free text up to 50 characters."
         data_type: varchar(50)
       - name: email
+        description: "County contact email as NACo lists it (email or contactEmail in the raw JSON)."
         data_type: varchar(255)
       - name: population
         description: "Population: top-level population, else digit-stripped Population_Level, else pop."
@@ -54,6 +56,7 @@ models:
         description: "ingestion_date from the bronze landing table."
         data_type: timestamp
       - name: dbt_loaded_at
+        description: "When dbt built this row (the time the view was queried, with time zone)."
         # `current_timestamp` in Postgres returns `timestamp with time zone`;
         # the contract has to match or dbt aborts the view creation.
         data_type: timestamp with time zone
