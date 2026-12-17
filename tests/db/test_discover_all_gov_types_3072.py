@@ -172,6 +172,7 @@ def test_discover_counts_all_four_gov_types_and_excludes_non_govs(disposable_con
     assert al_disc["total"] == 6
     assert al_disc["done"] == 2
     assert al_disc["failed"] == 4
+    assert (al_disc["searched_none"], al_disc["not_searched"]) == (0, 4)
     assert sum(b["total"] for b in al_disc["breakdown"]) == al_disc["total"]
     assert sum(b["done"] for b in al_disc["breakdown"]) == al_disc["done"]
 
@@ -241,3 +242,76 @@ def test_discover_misses_falls_back_with_the_report_3947(disposable_conn) -> Non
     badge = next(r for r in report["rows"] if r["stage"] == "discover" and r["scope"] == "ALL")
     out = dm.discover_misses(disposable_conn, limit=50)
     assert out["total"] == badge["failed"]
+
+
+@pytest.mark.db
+def test_a_held_video_counts_without_a_dbt_build_4228(disposable_conn) -> None:
+    """A place is done once its video is loaded; the rest splits into searched with nothing found and not searched."""
+    from api.batch_jobs import discover_misses as dm
+
+    with disposable_conn.cursor() as cur:
+        # A video loaded for Tuscaloosa with no channel on the scraped row and none in int_events_channels.
+        cur.execute(
+            "INSERT INTO bronze.bronze_event_youtube (video_id, jurisdiction_id, state_code)"
+            " VALUES ('vid_al_2', 'city_0177256', 'AL')"
+        )
+        # A platform meeting with a video counts; one with only an agenda doesn't.
+        cur.execute("CREATE TABLE bronze.bronze_platform_meeting (jurisdiction_id text, video_url text)")
+        cur.execute(
+            "INSERT INTO bronze.bronze_platform_meeting VALUES"
+            " ('town_0188881', 'https://example.gov/v'), ('sd_0100002', NULL), ('sd_0100002', '')"
+        )
+        # Tuscaloosa County was searched and nothing was found.
+        cur.execute(
+            "INSERT INTO bronze.bronze_jurisdictions_counties_scraped (usps, geoid, channel_checked_at)"
+            " VALUES ('AL', '01125', now())"
+        )
+    disposable_conn.commit()
+
+    rows = [r for r in pipeline_stage_report(disposable_conn)["rows"] if r["stage"] == "discover"]
+    assert {r["scope"] for r in rows} == {"ALL", "AL"}
+    for r in rows:
+        assert (r["total"], r["done"], r["searched_none"], r["not_searched"]) == (6, 4, 1, 1)
+        assert r["failed"] == r["searched_none"] + r["not_searched"]
+
+    out = dm.discover_misses(disposable_conn, limit=50)
+    assert out["total"] == 2
+    assert {r["jurisdiction_id"]: r["status"] for r in out["rows"]} == {
+        "county_01125": "searched_no_match",
+        "sd_0100002": "never_searched",
+    }
+
+
+@pytest.mark.db
+def test_an_old_handle_guess_is_not_a_search_4228(disposable_conn) -> None:
+    """Checks recorded without the search stamp stay "not searched yet" in both the row and the list."""
+    from api.batch_jobs import discover_misses as dm
+
+    with disposable_conn.cursor() as cur:
+        cur.execute("ALTER TABLE bronze.bronze_jurisdictions_municipalities_scraped ADD COLUMN payload jsonb")
+        cur.execute(
+            "INSERT INTO bronze.bronze_jurisdictions_municipalities_scraped (usps, geoid, payload)"
+            """ VALUES ('AL', '0177256', '{"youtube_channel_checks": [{"outcome": "not_found"}]}')"""
+        )
+    disposable_conn.commit()
+
+    al = next(r for r in pipeline_stage_report(disposable_conn)["rows"] if r["stage"] == "discover")
+    assert al["searched_none"] == 0
+    out = dm.discover_misses(disposable_conn, limit=50)
+    assert out["status_counts"]["never_searched"] == al["not_searched"] == out["total"]
+
+
+@pytest.mark.db
+def test_open_publica_and_hand_saved_videos_count_4228(disposable_conn) -> None:
+    from api.batch_jobs.held_places import held_places_sql
+
+    with disposable_conn.cursor() as cur:
+        cur.execute("CREATE SCHEMA IF NOT EXISTS gold")
+        cur.execute("CREATE TABLE gold.openpublica_jurisdiction_crosswalk (government_id text, jurisdiction_id text)")
+        cur.execute("CREATE TABLE bronze.bronze_openpublica_meeting (government_id text)")
+        cur.execute("CREATE TABLE bronze.bronze_manual_recording (jurisdiction_id text)")
+        cur.execute("INSERT INTO gold.openpublica_jurisdiction_crosswalk VALUES ('g1', 'op_with'), ('g2', 'op_without')")
+        cur.execute("INSERT INTO bronze.bronze_openpublica_meeting VALUES ('g1'), ('g1')")
+        cur.execute("INSERT INTO bronze.bronze_manual_recording VALUES ('by_hand'), (NULL)")
+        cur.execute(held_places_sql(disposable_conn) + " ORDER BY 1")
+        assert [r[0] for r in cur.fetchall()] == ["by_hand", "county_01073", "op_with"]
