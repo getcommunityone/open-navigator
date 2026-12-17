@@ -33,7 +33,7 @@ export const HOW_TO_STOP =
   'Reply STOP to any text, or turn this off here. Either way your number is deleted at once. Reply HELP for help.'
 // eslint-disable-next-line react-refresh/only-export-components
 export const CONSENT_TEXT =
-  'By choosing "Agree and text me a code", you agree to get automated alert texts from Open Navigator at this number, ' +
+  'By choosing "Agree and text me a code", you agree to get automated alert texts from CommunityOne Navigator at this number, ' +
   'up to one a day. Agreeing is not a condition of using the site. Message and data rates may apply. US numbers only.'
 
 export type TextStep = 'idle' | 'number' | 'code'

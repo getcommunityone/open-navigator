@@ -65,13 +65,13 @@ def get_webhook_url() -> str | None:
 
 def help_text() -> str:
     return (
-        "Open Navigator by CommunityOne: texts when something you follow is coming up. "
+        "CommunityOne Navigator: texts when something you follow is coming up. "
         f"Reply STOP to stop texts. Manage texts at {site_url()}"
     )
 
 
 def start_text() -> str:
-    return f"Open Navigator: texts are off for this number. To turn them back on, add your number in Settings at {site_url()}"
+    return f"CommunityOne Navigator: texts are off for this number. To turn them back on, add your number in Settings at {site_url()}"
 
 
 def keyword(body: str) -> str:

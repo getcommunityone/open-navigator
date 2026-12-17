@@ -6,7 +6,7 @@ sidebar_position: 7
 
 # Crawling meetings nationwide
 
-Open Navigator collects local meetings in two ways. Both already run for any state with jurisdiction
+CommunityOne Navigator collects local meetings in two ways. Both already run for any state with jurisdiction
 homepages in the warehouse, not just one city:
 
 1. **Agenda and minutes crawl.** Visits each jurisdiction's official homepage, finds its meeting pages

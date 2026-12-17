@@ -5,7 +5,7 @@
  *  - The circular C1 badge is part of the brand on BOTH desktop and mobile
  *    (no .sh-brand-icon hide rule in the injected CSS; badge div has no
  *    sh-brand-icon class that would cause it to disappear at ≥640 px).
- *  - Wordmark reads "Open Navigator" / "by CommunityOne".
+ *  - Wordmark reads "CommunityOne" / "Navigator", never "Open Navigator" (owner, #4244).
  *  - No hamburger (Bars3-style three-line) button is rendered in SiteHeader
  *    at any breakpoint — the account dropdown button is the mobile nav entry
  *    point, not a separate hamburger.
@@ -82,19 +82,20 @@ describe('SiteHeader brand logo (#3287)', () => {
     expect(html).toContain('>C1<')
   })
 
-  it('wordmark shows "Open Navigator" and "by CommunityOne"', async () => {
+  it('wordmark reads "CommunityOne" over "Navigator", never "Open Navigator" (#4244)', async () => {
     const mod = await import('./SiteHeader')
     SiteHeaderLazy = mod.default
     const html = render()
-    expect(html).toContain('Open Navigator')
-    expect(html).toContain('by CommunityOne')
+    expect(html).toMatch(/>CommunityOne<\/div><div class="sh-brand-sub"[^>]*>Navigator</)
+    expect(html).not.toContain('Open Navigator')
+    expect(html).not.toContain('by CommunityOne')
   })
 
-  it('home link aria-label is "Open Navigator home"', async () => {
+  it('home link aria-label is "CommunityOne Navigator home"', async () => {
     const mod = await import('./SiteHeader')
     SiteHeaderLazy = mod.default
     const html = render()
-    expect(html).toContain('aria-label="Open Navigator home"')
+    expect(html).toContain('aria-label="CommunityOne Navigator home"')
   })
 
   it('no three-line hamburger button (Bars3Icon) exists in SiteHeader', async () => {

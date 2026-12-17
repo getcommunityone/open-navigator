@@ -69,7 +69,7 @@ python main.py serve
 1. Go to HuggingFace Settings → Applications
 2. Click **"Create an OAuth app"**
 3. Fill in:
- - **Application name**: `Open Navigator`
+ - **Application name**: `CommunityOne Navigator`
  - **Homepage URL**: `https://www.communityone.com`
  - **Redirect URI**:
  - Development: `http://localhost:8001/auth/callback/huggingface`
@@ -96,7 +96,7 @@ HUGGINGFACE_CLIENT_SECRET=hf_oauth_secret_xxx
 1. **Create a project** (or select existing)
  - Go to Google Cloud Console
  - Select project or click "New Project"
- - Name: `Open Navigator`
+ - Name: `CommunityOne Navigator`
 
 2. **Enable Google+ API**
  - Go to APIs & Services → Library
@@ -106,7 +106,7 @@ HUGGINGFACE_CLIENT_SECRET=hf_oauth_secret_xxx
 3. **Configure OAuth consent screen**
  - Go to APIs & Services → OAuth consent screen
  - User Type: **External**
- - App name: `Open Navigator`
+ - App name: `CommunityOne Navigator`
  - User support email: Your email
  - Developer contact: Your email
  - Scopes: `email`, `profile`, `openid`
@@ -115,7 +115,7 @@ HUGGINGFACE_CLIENT_SECRET=hf_oauth_secret_xxx
  - Go to APIs & Services → Credentials
  - Click **"Create Credentials"** → OAuth client ID
  - Application type: **Web application**
- - Name: `Open Navigator Web Client`
+ - Name: `CommunityOne Navigator Web Client`
  - Authorized redirect URIs:
  - `http://localhost:8001/api/auth/callback/google` (development)
  - `https://www.communityone.com/api/auth/callback/google` (production)
@@ -141,7 +141,7 @@ GOOGLE_CLIENT_SECRET=GOCSPX-xxxxx
 1. **Create a new app**
  - Click **"Create App"**
  - Type: **Consumer**
- - App Name: `Open Navigator`
+ - App Name: `CommunityOne Navigator`
 
 2. **Add Facebook Login**
  - Dashboard → Add Product
@@ -179,7 +179,7 @@ FACEBOOK_APP_SECRET=xxxxxxxxxxxxx
  - Click **"New OAuth App"**
 
 2. **Fill in details**
- - **Application name**: `Open Navigator`
+ - **Application name**: `CommunityOne Navigator`
  - **Homepage URL**: `https://www.communityone.com`
  - **Authorization callback URL**:
  - Development: `http://localhost:8001/api/auth/callback/github`

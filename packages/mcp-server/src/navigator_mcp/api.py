@@ -1,4 +1,4 @@
-"""Polite read-only client for the public Open Navigator API.
+"""Polite read-only client for the public CommunityOne Navigator API.
 
 The MCP server reads nothing else: no database, no credentials. The base URL comes from ``OPEN_NAVIGATOR_API_BASE``
 (default the production site), so the same server can point at a local API during development.
@@ -29,7 +29,7 @@ class APIError(MCPToolError):
 
 
 class NavigatorAPI:
-    """GET JSON from the Open Navigator API with a minimum gap between requests and bounded retries."""
+    """GET JSON from the CommunityOne Navigator API with a minimum gap between requests and bounded retries."""
 
     def __init__(
         self,
@@ -65,12 +65,12 @@ class NavigatorAPI:
                 resp = self._http.get(f"{self.base_url}{path}", params=clean)
             except httpx.TransportError as err:
                 if attempt == MAX_RETRIES:
-                    raise APIError(f"Open Navigator API unreachable ({err.__class__.__name__})") from err
+                    raise APIError(f"CommunityOne Navigator API unreachable ({err.__class__.__name__})") from err
                 self._sleep(2.0 ** attempt)
                 continue
             if resp.status_code == 429 or (retry_5xx and resp.status_code >= 500):
                 if attempt == MAX_RETRIES:
-                    raise APIError(f"Open Navigator API error {resp.status_code} on {path}")
+                    raise APIError(f"CommunityOne Navigator API error {resp.status_code} on {path}")
                 retry_after = resp.headers.get("Retry-After")
                 wait = float(retry_after) if retry_after and retry_after.isdigit() else 2.0 ** attempt
                 logger.warning("API {} on {}; retrying in {:.0f}s", resp.status_code, path, wait)
@@ -85,7 +85,7 @@ class NavigatorAPI:
         if resp.status_code == 404:
             return None
         if resp.status_code >= 400:
-            raise APIError(f"Open Navigator API error {resp.status_code} on {path}")
+            raise APIError(f"CommunityOne Navigator API error {resp.status_code} on {path}")
         return resp.json()
 
     def get_bytes(self, path: str, params: dict[str, Any] | None = None, max_bytes: int = 40_000_000) -> bytes:
@@ -96,7 +96,7 @@ class NavigatorAPI:
         url = f"{self.base_url}{path}"
         with self._http.stream("GET", url, params={k: v for k, v in (params or {}).items() if v is not None}) as resp:
             if resp.status_code >= 400:
-                raise APIError(f"Open Navigator API error {resp.status_code} on {path}")
+                raise APIError(f"CommunityOne Navigator API error {resp.status_code} on {path}")
             declared = resp.headers.get("content-length")
             if declared and declared.isdigit() and int(declared) > max_bytes:
                 raise APIError("document is larger than this server reads")

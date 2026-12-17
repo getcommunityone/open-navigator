@@ -75,8 +75,8 @@ Every message carries, and `send` refuses to build one without:
 
 - `From: CommunityOne Navigator <support@communityone.com>` (`EMAIL_FROM`) and `Reply-To` (`EMAIL_REPLY_TO`, default
   the same address);
-- a footer that says why the reader gets it ("You follow Tuscaloosa on Open Navigator"), the postal address
-  (`EMAIL_POSTAL_ADDRESS`), a link per place or topic to stop it, and "Stop all email from Open Navigator";
+- a footer that says why the reader gets it ("You follow Tuscaloosa on CommunityOne Navigator"), the postal address
+  (`EMAIL_POSTAL_ADDRESS`), a link per place or topic to stop it, and "Stop all email from CommunityOne Navigator";
 - `List-Unsubscribe: <https://…/api/unsubscribe?token=…>` and `List-Unsubscribe-Post: List-Unsubscribe=One-Click`
   (RFC 8058), which Gmail and Yahoo require of bulk senders. That token stops all email.
 
@@ -248,7 +248,7 @@ Both run on GitHub Actions (free), never on paid compute.
   setting as it was. Sign-in required, `Cache-Control: no-store`, never on the response cache allowlist. The web client
   sends the token to `/me` (`AUTH_PATH_PREFIXES`).
 - **Settings → Following** shows the email settings above the tabs (topic alerts "In my Monday email" or "In a separate
-  email on days with something new", and "Email from Open Navigator: on/off"), and a Topics tab with each followed
+  email on days with something new", and "Email from CommunityOne Navigator: on/off"), and a Topics tab with each followed
   topic's alerts switch.
 - **No place alerts.** The issue also named place alerts ("a new meeting record of the place"). This design gives a
   followed place its weekly email instead (Decisions 1 and 2), so there is no separate place alert and no GA
@@ -360,7 +360,7 @@ show the state without sending the number back.
   - **What:** one confirmed item per text, by the email alerts' rule (`match_basis` `agenda_text` or
     `official_notice`, a topic followed with alerts on, in a followed place, dated today or later where the item is):
     the soonest match no text has carried. The text is the topic, the item's own title, the government, the date (and
-    time), the item's link, how many more are waiting, and "Reply STOP to end", for example `Open Navigator, Data
+    time), the item's link, how many more are waiting, and "Reply STOP to end", for example `CommunityOne Navigator, Data
     centers: Regular meeting, Testville, AL, Dec 16 6:00 PM. https://… +1 more. Reply STOP to end`. Every word is
     copied from the `topic_upcoming` row or the topic's name. It aims at one SMS segment: curly quotes and accents are
     made plain so one character can't force a 70-character segment, then the time is dropped, then the title is

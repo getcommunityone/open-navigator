@@ -4,11 +4,11 @@ sidebar_position: 10
 
 # D Drive Configuration for Large Datasets
 
-Configure Open Navigator to store large datasets (ACS census data, IRS 990s, etc.) on an external drive or secondary volume to avoid filling your primary disk.
+Configure CommunityOne Navigator to store large datasets (ACS census data, IRS 990s, etc.) on an external drive or secondary volume to avoid filling your primary disk.
 
 ## Why Use External Storage?
 
-Open Navigator downloads and caches large datasets:
+CommunityOne Navigator downloads and caches large datasets:
 
 | Dataset | Size | Records |
 |---------|------|---------|

@@ -4,7 +4,7 @@
 
 * ``From`` (``EMAIL_FROM``) and ``Reply-To`` (``EMAIL_REPLY_TO``, default the same address);
 * a footer saying why the reader gets it, the postal address (``EMAIL_POSTAL_ADDRESS``), a link per place or topic to
-  stop it, and "Stop all email from Open Navigator";
+  stop it, and "Stop all email from CommunityOne Navigator";
 * ``List-Unsubscribe: <https://…/api/unsubscribe?token=…>`` and ``List-Unsubscribe-Post: List-Unsubscribe=One-Click``
   (RFC 8058). That token stops all email.
 
@@ -24,7 +24,7 @@ from urllib.parse import quote
 
 from core_lib.email.settings import EmailSettings
 
-STOP_ALL_LABEL = "Stop all email from Open Navigator"
+STOP_ALL_LABEL = "Stop all email from CommunityOne Navigator"
 ONE_CLICK_POST = "List-Unsubscribe=One-Click"
 # RFC 5322's line limit. With the default 78, Python can't fold the long List-Unsubscribe URL and writes it as RFC 2047
 # encoded words, which mail apps don't read as a URI, so one-click unsubscribe would never show.
@@ -51,7 +51,7 @@ class StopLink:
 class OutgoingEmail:
     """One email to one reader.
 
-    ``reason`` says why they get it ("You follow Tuscaloosa on Open Navigator"). ``stop_links`` has one entry per place
+    ``reason`` says why they get it ("You follow Tuscaloosa on CommunityOne Navigator"). ``stop_links`` has one entry per place
     or topic in the email. ``stop_all_url`` is the page that stops all email (``/unsubscribe?token=<all>``);
     ``one_click_url`` is the API address for the ``List-Unsubscribe`` header (``/api/unsubscribe?token=<all>``).
     """

@@ -347,7 +347,7 @@ def test_the_daily_email_goes_to_daily_readers_once(dbs, caplog):
         "Stop alerts for Data centers: https://site.example.test/unsubscribe?token="
         in text
     )
-    assert "You follow Data centers on Open Navigator, with daily alerts on" in text
+    assert "You follow Data centers on CommunityOne Navigator, with daily alerts on" in text
     assert mime["List-Unsubscribe-Post"] == "List-Unsubscribe=One-Click"
     # Reader 2's matches are marked with the daily send; everyone else's wait for the Monday email.
     assert _matches(dbs[0]) == [
@@ -400,7 +400,7 @@ def test_the_weekly_email_holds_your_topics_this_week(dbs):
     assert "Stop Our Town Weekly for Testville, Alabama:" in text
     assert "Stop alerts for Data centers:" in text
     assert (
-        "You follow Testville, Alabama and Data centers on Open Navigator, with email on"
+        "You follow Testville, Alabama and Data centers on CommunityOne Navigator, with email on"
         in text
     )
 

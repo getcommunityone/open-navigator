@@ -3,7 +3,7 @@
 Design: ``web_docs/docs/development/weekly-email-and-alerts-design.md`` (Decisions 1, 8 and 9). Places with news come
 first, then quiet places as one line each ("[Place]: no meetings recorded this week."); at most ``MAX_PLACES`` are
 shown, then "and N more" with a link to Settings → Following. Each shown place gets its own stop link, and the footer
-(added by ``core_lib.email.build_mime``) carries "Stop all email from Open Navigator", the reason and the postal
+(added by ``core_lib.email.build_mime``) carries "Stop all email from CommunityOne Navigator", the reason and the postal
 address. Every line is copied from the edition and linked to its record; nothing here writes text about a place.
 """
 
@@ -115,14 +115,14 @@ def reason(lay: Layout, topics: list[TopicAlerts] | None = None) -> str:
     if topics:
         topic_part = topics[0].name if len(topics) == 1 else f"{len(topics)} topics"
         if total == 0:
-            return f"You follow {topic_part} on Open Navigator, with alerts in your weekly email"
+            return f"You follow {topic_part} on CommunityOne Navigator, with alerts in your weekly email"
         place_part = lay.shown[0].name if total == 1 else f"{total} places"
         return (
-            f"You follow {place_part} and {topic_part} on Open Navigator, with email on"
+            f"You follow {place_part} and {topic_part} on CommunityOne Navigator, with email on"
         )
     if total == 1:
-        return f"You follow {lay.shown[0].name} on Open Navigator, with its weekly email on"
-    return f"You follow {total} places on Open Navigator, with their weekly email on"
+        return f"You follow {lay.shown[0].name} on CommunityOne Navigator, with its weekly email on"
+    return f"You follow {total} places on CommunityOne Navigator, with their weekly email on"
 
 
 # ---------------------------------------------------------------------------------------------------------- text

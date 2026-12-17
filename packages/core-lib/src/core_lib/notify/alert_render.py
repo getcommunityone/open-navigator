@@ -7,7 +7,7 @@ Each line is copied from the item: the government (and board), its title, its da
 and the link to the agenda or notice. Nothing here writes text about a topic or a place.
 
 Each topic in an email gets its own stop link ("Stop alerts for Data centers", the same words the unsubscribe page
-uses), on top of the footer's "Stop all email from Open Navigator" (``core_lib.email.build_mime``).
+uses), on top of the footer's "Stop all email from CommunityOne Navigator" (``core_lib.email.build_mime``).
 """
 
 from __future__ import annotations
@@ -145,8 +145,8 @@ def daily_subject(topics: list[TopicAlerts]) -> str:
 
 def daily_reason(topics: list[TopicAlerts]) -> str:
     if len(topics) == 1:
-        return f"You follow {topics[0].name} on Open Navigator, with daily alerts on"
-    return f"You follow {len(topics)} topics on Open Navigator, with daily alerts on"
+        return f"You follow {topics[0].name} on CommunityOne Navigator, with daily alerts on"
+    return f"You follow {len(topics)} topics on CommunityOne Navigator, with daily alerts on"
 
 
 def build_daily_alert_email(

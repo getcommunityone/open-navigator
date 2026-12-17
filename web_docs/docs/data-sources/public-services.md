@@ -1,7 +1,7 @@
 ---
 title: Public service links (311, boat registration)
 sidebar_label: Public service links
-description: How Open Navigator records where and how to use a common public service, such as a city's 311 line or a state's boat registration, from the government's own pages.
+description: How CommunityOne Navigator records where and how to use a common public service, such as a city's 311 line or a state's boat registration, from the government's own pages.
 ---
 
 # Public service links (311, boat registration)

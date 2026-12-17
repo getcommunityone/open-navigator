@@ -49,7 +49,7 @@ We use **Cartographic Boundary Files** (cb_* prefix) instead of full TIGER/Line 
 | **Water Boundaries** | Clipped at shoreline | Include water features |
 | **Use Case** | Web mapping, visualization | Detailed GIS analysis |
 
-**Recommendation:** Use cartographic files for Open Navigator's web-based mapping.
+**Recommendation:** Use cartographic files for CommunityOne Navigator's web-based mapping.
 
 ## Installation & Setup
 
@@ -188,7 +188,7 @@ zcta_simple['geometry'] = zcta_simple.geometry.simplify(tolerance=100)
 zcta_simple.to_file("data/gold/boundaries/zcta_simplified.geojson", driver="GeoJSON")
 ```
 
-## Integration with Open Navigator
+## Integration with CommunityOne Navigator
 
 ### 1. Jurisdiction Boundary Lookup
 
@@ -198,7 +198,7 @@ Match jurisdiction names to their geographic boundaries:
 import geopandas as gpd
 import pandas as pd
 
-# Load jurisdictions from Open Navigator
+# Load jurisdictions from CommunityOne Navigator
 jurisdictions = pd.read_parquet("data/gold/jurisdictions_deduplicated.parquet")
 
 # Load county boundaries
@@ -276,7 +276,7 @@ zcta_counties = gpd.sjoin(
 zcta_counties.to_parquet("data/gold/zcta_to_county_mapping.parquet")
 ```
 
-## Use Cases in Open Navigator
+## Use Cases in CommunityOne Navigator
 
 ### 1. Policy Heatmap Enhancement
 - Add actual geographic boundaries to policy heatmap
@@ -363,6 +363,6 @@ zcta_al = zcta[zcta['ZCTA5CE20'].str.startswith('35')]  # Alabama ZCTAs
 
 After downloading shapefiles:
 1. Convert to GeoParquet for efficient storage
-2. Join with Open Navigator jurisdiction data
+2. Join with CommunityOne Navigator jurisdiction data
 3. Integrate into PolicyMap component for boundary display
 4. Add spatial search capabilities to API
