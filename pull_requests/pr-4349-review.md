@@ -4,8 +4,7 @@ branch: fix/4346-false-stalled
 title: "fix(batch-jobs): the page no longer calls running jobs stalled"
 author: jcbowyer
 reviewed_at: 2026-12-17
-reviewer: github-actions
-head_sha: c02663fe33cef1cdbb566b4d79656197717ad764
+reviewer: coordinator, with an independent read-only reviewer
 verdict: approve
 ---
 
@@ -13,30 +12,16 @@ verdict: approve
 
 ## Summary
 
-Automated review (#648) for PR #4349 on `fix/4346-false-stalled`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+The header names jobs running outside the page, and no longer judges jobs by saved numbers.
 
 ## Scope of Change
 
-- `web_app/src/lib/launchVanished.test.ts`
-- `web_app/src/lib/launchVanished.ts`
-- `web_app/src/lib/pipelineHeader.test.ts`
-- `web_app/src/lib/pipelineHeader.ts`
-- `web_app/src/pages/BatchJobStatusPage.tsx`
-- `web_docs/docs/development/batch-jobs-discover.md`
-
-## CI Status
-
-See the PR checks on `c02663fe33ce`.
+- Areas touched: web_app, web_docs
+- Range reviewed: `origin/main..e6ffcf34e`
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+- Secrets, fabricated data, personal data, destructive data: clean
 
 ## Findings
 
@@ -44,14 +29,31 @@ See the PR checks on `c02663fe33ce`.
 
 None.
 
-### 🟡 Should fix (Important)
+### 🟡 Should fix (Important, non-blocking)
 
-None from automated heuristics.
+None.
 
-### 🔵 Nit (Minor)
+### 🔵 Nits / suggestions (Minor)
 
-None from automated heuristics.
+Both fixed on the branch:
+- Run all was enabled while saved numbers still showed a running batch.
+- "Checking…" never ended when the new count failed; it now says "Couldn't check".
+
+Left as is: the page's own header text has no component test, only its helpers do. Not checked in a browser (admin sign-in).
+
+## Repo-Rule Compliance
+
+| Rule | Pass? | Notes |
+|---|---|---|
+| Issue first | yes | filed under OPS-12.2 |
+| Conventional Commits | yes | |
+| No fabricated data | yes | |
+| Docs with the change | yes | |
+
+## Test Coverage
+
+`tsc --noEmit` clean; 13 helper tests passed.
 
 ## Verdict
 
-**approve**
+**approve**: merge when required CI is green.
