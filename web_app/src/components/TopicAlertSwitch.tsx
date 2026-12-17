@@ -1,5 +1,6 @@
 /**
- * A followed topic's alerts switch (#3578): "Alerts for [topic] by email", on or off.
+ * A followed topic's alerts switch (#3578): "Alerts for [topic]", on or off. They always show on the website;
+ * whether email carries them too is the reader's choice in Settings (#4295).
  *
  * Shown on the story page once the reader follows the topic, and in Settings → Following for every followed topic. The
  * setting is the server's (`notify` on the follow); while it is unknown nothing is shown, never a guessed state. A topic
@@ -17,7 +18,7 @@ import EmailSwitch from './EmailSwitch'
 
 export interface TopicAlertSwitchProps {
   targetId: string
-  /** The topic's name: "Alerts for Data centers by email". */
+  /** The topic's name: "Alerts for Data centers". */
   name?: string | null
   /** The setting, when the page already has it (Settings → Following); otherwise read from the reader's follow. */
   on?: boolean
@@ -27,7 +28,7 @@ export interface TopicAlertSwitchProps {
 
 // eslint-disable-next-line react-refresh/only-export-components
 export function topicAlertLabel(name?: string | null): string {
-  return `Alerts for ${name || 'this topic'} by email`
+  return `Alerts for ${name || 'this topic'}`
 }
 
 // eslint-disable-next-line react-refresh/only-export-components

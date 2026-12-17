@@ -1,0 +1,58 @@
+/* One message a visit (#4295), clear of the phone's bar (PhoneNav.css publishes its height). */
+.alert-message-slot {
+  position: fixed;
+  right: 16px;
+  bottom: calc(var(--phone-nav-height, 0px) + 16px);
+  left: 16px;
+  z-index: 46;
+  display: flex;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+.alert-message {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  column-gap: 12px;
+  width: 100%;
+  max-width: 320px;
+  box-sizing: border-box;
+  padding: 4px 4px 4px 16px;
+  border-radius: 10px;
+  background: #1c1917;
+  color: #fff;
+  box-shadow: 0 10px 28px rgba(28, 25, 23, 0.28);
+  font-size: 15px;
+  pointer-events: auto;
+}
+.alert-message p {
+  margin: 0;
+  padding-top: 11px;
+}
+.alert-message a {
+  display: inline-flex;
+  grid-row: 2;
+  justify-self: start;
+  align-items: center;
+  min-height: 44px;
+  color: #5eead4;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.alert-message button {
+  display: grid;
+  grid-area: 1 / 2;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+}
+.alert-message a:focus-visible,
+.alert-message button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 1px;
+}
