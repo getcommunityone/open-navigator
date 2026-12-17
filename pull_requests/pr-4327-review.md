@@ -5,7 +5,7 @@ title: "feat(web_app): a Places of worship section shows the help they give, wit
 author: jcbowyer
 reviewed_at: 2026-12-17
 reviewer: github-actions
-head_sha: 5bba7f5089aa09a52696ac6075c9b376dc5dc627
+head_sha: af4249cd55d6d955bcb79ccc3917832325ba0b85
 verdict: approve
 ---
 
@@ -27,6 +27,7 @@ Automated review (#648) for PR #4327 on `feat/4319-places-of-worship`. Heuristic
 - `dbt_project/seeds/_schema_place_of_worship_rule.yml`
 - `dbt_project/seeds/place_of_worship_rule.csv`
 - `dbt_project/tests/assert_place_of_worship_rule_cases.sql`
+- `pull_requests/pr-4327-review.md`
 - `tests/test_api_organization_can_give.py`
 - `web_app/src/api/homelessResources.ts`
 - `web_app/src/components/actions/RecordActions.test.tsx`
@@ -43,7 +44,7 @@ Automated review (#648) for PR #4327 on `feat/4319-places-of-worship`. Heuristic
 
 ## CI Status
 
-See the PR checks on `5bba7f5089aa`.
+See the PR checks on `af4249cd55d6`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
