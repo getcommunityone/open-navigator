@@ -25,8 +25,8 @@ it off, an empty search offers a wider place, and result types sit under plain h
 - **Scope label rule.** The state and city are the first chips. "Nothing found" names the same place the search used.
 - **No invented figures.** Tab counts show only when the API returned one. The Local laws tab no longer stands under the
   last tab's rows and numbers.
-- **Tests:** the new helpers and components have tests, and one checks that every result type is in one group. The type
-  check passes.
+- **Tests:** the new helpers and components have tests. No result type is in two groups (a test), and all 14 have one
+  (read by hand: a type left out would lose its tab). The type check passes.
 - **Browser:** production build at 320, 390, 768 and 1280 px: chips, Back, paging, tabs, quick taps, a copied address,
   nothing found, no sideways scroll.
 
