@@ -51,44 +51,62 @@ models:
         description: "Total population (Count_Person)."
         data_type: double precision
       - name: population_male
+        description: "Male population, count of people (Count_Person_Male). NULL when Data Commons has no observation for this FIPS code."
         data_type: double precision
       - name: population_female
+        description: "Female population, count of people (Count_Person_Female). NULL when Data Commons has no observation for this FIPS code."
         data_type: double precision
       - name: median_age
+        description: "Median age in years (Median_Age_Person). NULL when Data Commons has no observation for this FIPS code."
         data_type: double precision
       - name: population_white
+        description: "White-alone population, count of people (Count_Person_WhiteAlone). NULL when Data Commons has no observation for this FIPS code."
         data_type: double precision
       - name: population_black
+        description: "Black or African American-alone population, count of people. NULL when Data Commons has no observation for this FIPS code."
         data_type: double precision
       - name: population_hispanic
+        description: "Hispanic or Latino population, count of people. NULL when Data Commons has no observation for this FIPS code."
         data_type: double precision
       - name: population_asian
+        description: "Asian-alone population, count of people (Count_Person_AsianAlone). NULL when Data Commons has no observation for this FIPS code."
         data_type: double precision
 
       - name: median_household_income
+        description: "Median household income in US dollars (Median_Income_Household). NULL when Data Commons has no observation for this FIPS code."
         data_type: double precision
       - name: unemployment_rate
+        description: "Unemployment rate (UnemploymentRate_Person) as Data Commons reports it; upstream notes it may be a fraction or a percent. NULL when Data Commons has no observation for this FIPS code."
         data_type: double precision
       - name: poverty_count
+        description: "Count of people below the poverty level in the past 12 months. NULL when Data Commons has no observation for this FIPS code."
         data_type: double precision
       - name: median_earnings
+        description: "Median earnings per person in US dollars (Median_Earnings_Person). NULL when Data Commons has no observation for this FIPS code."
         data_type: double precision
 
       - name: bachelors_or_higher
+        description: "Count of people with a bachelor's degree or higher. NULL when Data Commons has no observation for this FIPS code."
         data_type: double precision
       - name: hs_grad_or_higher
+        description: "Count of people with a high-school diploma or higher. NULL when Data Commons has no observation for this FIPS code."
         data_type: double precision
 
       - name: insured_count
+        description: "Count of people with health insurance (Count_Person_WithHealthInsurance). NULL when Data Commons has no observation for this FIPS code."
         data_type: double precision
       - name: uninsured_count
+        description: "Count of people without health insurance (Count_Person_NoHealthInsurance). NULL when Data Commons has no observation for this FIPS code."
         data_type: double precision
 
       - name: median_home_price
+        description: "Median price of a sold home in US dollars (Median_Price_SoldHome). NULL when Data Commons has no observation for this FIPS code."
         data_type: double precision
       - name: housing_units
+        description: "Total housing units, count (Count_HousingUnit). NULL when Data Commons has no observation for this FIPS code."
         data_type: double precision
       - name: households
+        description: "Total households, count (Count_Household). NULL when Data Commons has no observation for this FIPS code."
         data_type: double precision
 
       - name: source_retrieved_at

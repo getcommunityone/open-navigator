@@ -21,18 +21,25 @@ models:
           - unique
           - not_null
       - name: name
+        description: "Readable name of the code, trimmed. NULL when blank (the breadcrumb then uses the code itself)."
         data_type: text
       - name: description
+        description: "Description of the code; may be NULL."
         data_type: text
       - name: cause_type
+        description: "Cause taxonomy the code belongs to; upstream documents it as always 'ntee' for this source."
         data_type: varchar(20)
       - name: parent_code
+        description: "Parent NTEE code; NULL at the taxonomy root. Walked to build cause_breadcrumb."
         data_type: varchar(100)
       - name: category
+        description: "NTEE type or category label."
         data_type: varchar(100)
       - name: subcategory
+        description: "Subcategory label; upstream documents it as reserved and currently always NULL."
         data_type: varchar(100)
       - name: code_source
+        description: "Where the code comes from, for example 'irs'."
         data_type: varchar(50)
       - name: cause_breadcrumb
         description: |
@@ -41,8 +48,10 @@ models:
           its own name; deeper codes yield 'Root > ... > Parent > This'.
         data_type: text
       - name: source_ingested_at
+        description: "ingestion_date from the bronze NTEE codes table."
         data_type: timestamp
       - name: dbt_loaded_at
+        description: "When dbt built this row (current_timestamp at build time)."
         # Same Postgres `current_timestamp` -> `timestamptz` mismatch as staging;
         # align so the table CREATE doesn't abort.
         data_type: timestamp with time zone
