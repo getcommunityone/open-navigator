@@ -24,11 +24,14 @@ conflict, the rule wins: stop and ask the owner.
 - **A listing is not an endorsement.** This holds for nonprofits, places of worship, companies and advocacy groups. A list
   of groups on one side of an issue says so, and shows the other side's groups the same way, or says we have none on
   record.
-- **No church or political giving unless we are 100% sure (owner, 2026-12-17, #4310).** No give link, button, total or
-  request for a place of worship or other religious organization, a candidate, a party, a PAC, a ballot measure campaign
-  or an advocacy group that can lobby without limit (a 501(c)(4), for example). "100% sure" means a lawyer's written
-  answer, recorded on the linked page, and then the owner's yes. If we can't tell what kind of organization it is, there is
-  no give link. Listing them for information is fine.
+- **No church or political giving (owner, 2026-12-17, #4310).** No give link, button, total or request for a place of
+  worship or other religious organization, a candidate, a party, a PAC, a ballot measure campaign or an advocacy group
+  that isn't a 501(c)(3). If we can't tell what kind of organization it is, there is no give link. Changing this takes a
+  lawyer's written answer, recorded on the linked page, and then the owner's yes: we have to be 100% sure.
+- **Places of worship: what they do on our topics.** A page may show how a place of worship works on one of our topics (a
+  food pantry, a shelter, words from a public meeting) and link to its events about a topic. It never lists or promotes
+  worship services, religious classes or fundraisers, or an event for a candidate, party or ballot measure. If we can't
+  tell what an event is, leave it out. The same rules apply to every faith.
 - **Giving.** Offer a give link only for an organization matched to its own EIN on the current IRS list. We never hold
   another organization's money. Places of worship don't have to file a yearly return with the IRS, so a missing one is
   "not required to file", never a warning. A new way to give, or a new kind of recipient, waits for the owner's yes and a

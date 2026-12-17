@@ -28,9 +28,8 @@ prove we meet every law. The last section lists what a lawyer should confirm.
 
 ## No church or political giving
 
-**Decision (owner, 17 December 2026):** the site offers no way to give to a religious or political organization unless we
-are 100% sure it is lawful. That takes a lawyer's written answer, recorded on this page, and then the owner's yes. None is
-recorded yet, so it is off.
+**Decision (owner, 17 December 2026):** the site offers no way to give to a religious or political organization. Changing
+that takes a lawyer's written answer, recorded on this page, and then the owner's yes: we have to be 100% sure.
 
 - **Religious:** the IRS classes it as a church (foundation code 10), its activity code starts with X, or its name says it
   is a place of worship.
@@ -39,6 +38,19 @@ recorded yet, so it is off.
 - **Unknown:** when our record doesn't say which kind it is, there is no give link.
 
 We can still list these organizations for information.
+
+## What a places of worship page may show
+
+**Decision (owner, 17 December 2026):** show how places of worship work on our topics, and point readers to their events
+about a topic. Don't point readers to worship.
+
+| Show | Leave out |
+| --- | --- |
+| A food pantry, shelter, clinic or other help open to the public | Anything that asks for money |
+| What was said about the topic in a public meeting, with its source | A person's faith |
+| An event about a topic: a job fair, a health screening, a town hall on housing | Worship services, religious classes, fundraisers |
+| | An event for a candidate, party or ballot measure |
+| | An event we can't classify |
 
 ## Why neutral words matter next to a contact button
 
