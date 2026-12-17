@@ -282,3 +282,13 @@ def test_chair_address_needs_a_first_and_last_name_after_cleaning():
     ):
         assert find_intros("v", text) == [], text
     assert _one("thank you. Jane Doe, you have three minutes").name_tokens == ("jane", "doe")
+
+
+def test_offsets_follow_the_text_event_documents_serves():
+    """#4305: stamps come out, unless the served row still has them."""
+    from ingestion.youtube.speaker_intros import served_text
+
+    raw = "[0:00:01] good evening\n[0:00:03] everyone"
+    assert served_text(raw, "good evening everyone") == "good evening everyone"
+    assert served_text(raw, None) == "good evening everyone"
+    assert served_text(raw, raw[:256]) == raw

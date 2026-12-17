@@ -38,7 +38,8 @@ dbt run -s events_text_search event_documents --vars '{strip_timestamps_batch: 2
 **Redo the speaker introductions for the same videos in the same sitting.** `bronze_meeting_speaker_intro` and
 `bronze_meeting_official_mention` store a character position in the text, and `meeting_passage_speaker` uses it to say who is
 speaking. Cleaning the text moves every position, so an old position could put a quote under the wrong speaker. Run
-`python -m ingestion.youtube.speaker_intros` for the rewritten videos before rebuilding `meeting_passage_speaker`.
+`python -m ingestion.youtube.speaker_intros` for the rewritten videos before rebuilding `meeting_passage_speaker`. It follows
+the text `event_documents` serves at that moment, stamps or not, so running it before a row is rewritten is safe too.
 
 `assert_event_documents_no_inline_timestamps` reports how many are left.
 
