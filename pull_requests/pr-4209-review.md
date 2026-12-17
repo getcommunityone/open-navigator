@@ -3,6 +3,7 @@ pr: 4209
 issue: 4208
 title: "docs(web_docs): add the proposed site map to the docs"
 verdict: approve
+head_note: supersedes the automatic review of a0d0ce895, which found nothing
 reviewed: 2026-12-16
 ---
 
