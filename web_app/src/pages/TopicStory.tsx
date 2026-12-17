@@ -88,7 +88,7 @@ import BallotMeasuresPanel from '../components/stance/BallotMeasuresPanel'
 import MovingPanel from '../components/stance/MovingPanel'
 import { useTopicConferences } from '../hooks/useTopicConferences'
 import { conferencesAvailability, conferencesHeadline } from '../utils/topicConferences'
-import LocalGroupsPanel from '../components/stance/LocalGroupsPanel'
+import LocalGroupsPanel, { LOCAL_GROUPS_SIDE_NOTE } from '../components/stance/LocalGroupsPanel'
 import { useTopicLocalGroups } from '../hooks/useTopicLocalGroups'
 import { LOCAL_GROUPS_TOPIC, localGroupsAvailability } from '../utils/topicLocalGroups'
 import { useTopicMoving } from '../hooks/useTopicMoving'
@@ -721,7 +721,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
       case 'groups':
         return {
           headline: 'Local groups organizing against Flock cameras',
-          context: `Independent groups that organize against Flock cameras, listed by DeFlock. Each name links to the group's own page. The groups are not affiliated with DeFlock or with us.`,
+          context: `Independent groups that organize against Flock cameras, listed by DeFlock. ${LOCAL_GROUPS_SIDE_NOTE} Each name links to the group's own page. The groups are not affiliated with DeFlock or with us.`,
           right: <LocalGroupsPanel topic={def.slug} stateCode={stateCode} city={groupsCity} />,
         }
       case 'nonprofits':

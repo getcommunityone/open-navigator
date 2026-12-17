@@ -1,5 +1,5 @@
 // #244 (CORE-4.1): plain words for `POST /api/governing-body`, which says whether the city, the town or the county
-// governs an address, by Census boundaries. Every name comes from the response; nothing is guessed. A body that our
+// governs a point, by Census boundaries. Every name comes from the response; nothing is guessed. A body that our
 // jurisdictions table doesn't hold comes back with a null id, so it gets no link.
 import { townPath } from './townPaths'
 import { countyOf, isUnincorporated, type ZipChoice, type ZipLookup, type ZipResolved } from './zipLookup'
@@ -15,7 +15,6 @@ export interface GoverningBodyRef {
 }
 
 export interface GoverningBodyResponse {
-  matched_address: string | null
   governing: GoverningBodyRef | null
   county: GoverningBodyRef | null
   unincorporated: boolean | null
@@ -26,7 +25,7 @@ export interface GoverningBodyResponse {
 export interface GoverningBodyAnswer {
   /** The headline: who governs local matters here. */
   headline: string
-  /** One line on why, from the boundary the address falls in. */
+  /** One line on why, from the boundary the point falls in. */
   why: string
   /** The county line, when the county is a different body from the governing one. */
   countyLine: string | null
@@ -42,26 +41,22 @@ export function bodyHref(body: GoverningBodyRef | null): string | null {
 
 const countyMatters = (county: string) => `${county} governs county matters here, such as courts, property records and county roads.`
 
-/** A point the device gave has no address: the words say "where you are". */
-const here = (r: GoverningBodyResponse) => (r.matched_address ? { it: 'this address', subject: 'The address is' } : { it: 'where you are', subject: 'You are' })
-
-/** Plain words for the answer, or `null` when Census couldn't match the address. */
+/** Plain words for the answer, or `null` when the point is in no area Census knows. */
 export function describeGoverningBody(r: GoverningBodyResponse | null | undefined): GoverningBodyAnswer | null {
   if (!r || !r.basis || !r.governing) return null
   const gov = r.governing.name
   const county = r.county?.name ?? null
   const sameBody = !r.county || r.county.geoid === r.governing.geoid
-  const { it, subject } = here(r)
   let why: string
   if (r.basis === 'incorporated_place') {
-    why = `${subject} inside the limits of ${gov}, so ${gov} governs local matters such as zoning, police and city services.`
+    why = `You are inside the limits of ${gov}, so ${gov} governs local matters such as zoning, police and city services.`
   } else if (r.basis === 'town_or_township') {
-    why = `${subject} outside any city's limits, in ${gov}, which governs local matters here.`
+    why = `You are outside any city's limits, in ${gov}, which governs local matters here.`
   } else {
-    why = `${subject} outside any city's limits (unincorporated), so ${gov} governs local matters here.`
+    why = `You are outside any city's limits (unincorporated), so ${gov} governs local matters here.`
   }
   return {
-    headline: `${gov} governs ${it}`,
+    headline: `${gov} governs where you are`,
     why,
     countyLine: !sameBody && county ? countyMatters(county) : null,
     href: bodyHref(r.governing),
@@ -85,7 +80,7 @@ export function describeZip(lookup: ZipLookup, choice: ZipChoice | null = null):
   return {
     headline: choice ? `${gov} governs your home` : `${gov} governs most of ZIP code ${lookup.zip}`,
     why: !choice
-      ? 'A ZIP code is an area, so a few homes in it can have another government. Type your street address to be sure.'
+      ? 'A ZIP code is an area, so a few homes in it can have another government. To be sure, use your location when you are at home.'
       : outside
         ? `Outside the city limits, ${gov} governs local matters.`
         : `${gov} governs local matters such as zoning and public safety.`,
@@ -93,14 +88,4 @@ export function describeZip(lookup: ZipLookup, choice: ZipChoice | null = null):
     href: townPath(place.jurisdiction_id),
     countyHref: other ? townPath(other.jurisdiction_id) : null,
   }
-}
-
-/** Past this many meters the device only knows the general area, which can be across the city limits. */
-export const ROUGH_METERS = 250
-
-/** The point to send, rounded to about 11 meters, or null when the device only knows roughly where it is. */
-export function pointToSend(c: { latitude: number; longitude: number; accuracy: number }): { latitude: number; longitude: number } | null {
-  if (!(c.accuracy <= ROUGH_METERS)) return null
-  const round = (n: number) => Math.round(n * 10000) / 10000
-  return { latitude: round(c.latitude), longitude: round(c.longitude) }
 }

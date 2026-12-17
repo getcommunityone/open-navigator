@@ -3,9 +3,9 @@ import { Link } from 'react-router-dom'
 /** Words that find records in most of the places we cover. */
 const TRY = ['data centers', 'short-term rentals', 'zoning', 'property taxes', 'license plate readers']
 
-/** The lookups a word search can't do: who runs an address, and figures rather than records (#4267). */
+/** The lookups a word search can't do: who governs a home, and figures rather than records (#4267). */
 const LOOKUPS = [
-  { to: '/who-governs', title: 'Who governs my address', line: 'Your city, county and school board, and who sits on them.' },
+  { to: '/who-governs', title: 'Who governs where I live', line: 'Your city, county and school board, and who sits on them.' },
   {
     to: '/data-explorer/map/us/2024/median_household_income',
     title: 'Explore community data',

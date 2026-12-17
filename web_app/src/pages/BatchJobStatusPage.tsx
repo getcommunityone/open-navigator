@@ -47,6 +47,7 @@ import {
   plainLogLine,
   vanishedLaunchSteps,
 } from '../lib/launchVanished'
+import { batchRowsStale } from '../lib/pipelineHeader'
 import { discoverSplit } from '../lib/discoverSplit'
 import { LAUNCH_GATE_TEXT, launchGate } from '../lib/launchStatusGate'
 import { savedSummaryNote } from '../lib/savedSummaryNote'
@@ -2043,10 +2044,8 @@ export default function BatchJobStatusPage() {
                 return b >= a ? iso : best
               }, null)
             const freshestAgo = agoFromIso(freshestIso ?? undefined)
-            // Mirrors the API stall window (_LAUNCH_STALL_SECONDS /
-            // BATCH_JOB_INACTIVITY_SECONDS, default 3600s). Warn earlier via
+            // A job is called stalled after STALL_SECONDS (lib/pipelineHeader). Warn earlier via
             // launchStatus.warning / vpn_down (#750, default 15m).
-            const STALL_SECONDS = 3600
             const freshestAgeSecs =
               freshestIso && Number.isFinite(Date.parse(freshestIso))
                 ? Math.max(0, Math.floor((agoClockMs - Date.parse(freshestIso)) / 1000))
@@ -2055,20 +2054,22 @@ export default function BatchJobStatusPage() {
             // skipping already-done work, so totals.running alone overstates
             // liveness. Count row-running as live only with recent recorded
             // progress; otherwise it's a stalled run the reaper hasn't swept yet.
-            const rowsStale =
-              data.totals.running > 0 &&
-              runningSteps.size === 0 &&
-              freshestAgeSecs != null &&
-              freshestAgeSecs > STALL_SECONDS
-            const liveRunningRows = data.totals.running > 0 && !rowsStale
+            const rowsStale = batchRowsStale({
+              runningRows: data.totals.running,
+              liveSteps: runningSteps.size + outsideSteps.size,
+              fromSaved: !!data.from_saved,
+              secondsSinceActivity: freshestAgeSecs,
+            })
+            const liveRunningRows = data.totals.running > 0 && !rowsStale && !data.from_saved
             // Gate on live rows (not raw totals.running) so a phantom/stale
             // status=running batch after Stop all does not pin Run all (#742).
             const canRunAll =
               !!ls?.enabled &&
               !launching &&
               !pipelineBusy &&
-              !liveRunningRows
-            const isActive = liveRunningRows || runningSteps.size > 0
+              !liveRunningRows &&
+              !(data.from_saved && data.totals.running > 0)
+            const isActive = liveRunningRows || runningSteps.size > 0 || outsideSteps.size > 0
             const anyStalled = stalledSteps.size > 0 || rowsStale
             const launchWarning = (
               ls?.warning ||
@@ -2090,7 +2091,11 @@ export default function BatchJobStatusPage() {
                       : 'Running'
                     : anyStalled
                       ? 'Stalled'
-                      : 'Idle'
+                      : data.from_saved
+                        ? data.update_failed
+                          ? "Couldn't check"
+                          : 'Checking…'
+                        : 'Idle'
             const statusDot = billingExhausted || vpnDown
               ? 'bg-rose-500'
               : isActive
@@ -2170,17 +2175,19 @@ export default function BatchJobStatusPage() {
                       }`}
                     />
                     <span className="font-semibold text-slate-800">{statusText}</span>
-                    {freshestAgo ? (
+                    {freshestAgo && !data.from_saved ? (
                       <span className="text-slate-500">· last activity {freshestAgo}</span>
                     ) : null}
                     <span className="text-slate-500">
-                      {runningSteps.size > 0
-                        ? `· running ${[...runningSteps].join(', ')}`
+                      {runningSteps.size + outsideSteps.size > 0
+                        ? `· running ${[...runningSteps, ...outsideSteps].join(', ')}`
                         : rowsStale
                           ? `· ${formatCompactNumber(data.totals.running)} running, no progress >1h — likely stalled`
                           : stalledSteps.size > 0
                             ? `· ${[...stalledSteps].join(', ')} timed out (no activity 1h)`
-                            : `· ${formatCompactNumber(data.totals.running)} running`}
+                            : data.from_saved
+                              ? null
+                              : `· ${formatCompactNumber(data.totals.running)} running`}
                     </span>
                     {scope !== 'ALL' ? (
                       <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-medium text-slate-600">
@@ -2331,7 +2338,7 @@ export default function BatchJobStatusPage() {
                   const total = r?.total ?? 0
                   const failed = r?.failed ?? 0
                   const pct = total ? (done / total) * 100 : 0
-                  const ago = agoFromIso(r?.last_at)
+                  const ago = data.from_saved ? null : agoFromIso(r?.last_at)
                   const running = runningStages.has(st.stage)
                   const stopStep = stopStepForStage(st.stage)
                   const expanded = expandedStage === st.stage

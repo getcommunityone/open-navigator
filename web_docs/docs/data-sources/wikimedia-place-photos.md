@@ -59,8 +59,8 @@ On 2026-12-16 one run at 10 seconds apart read all 27,255 places in about 1 hour
 
 `PlacePhotoHeader` (`web_app/src/components/PlacePhotoHeader.tsx`, client `web_app/src/api/placePhoto.ts`) draws the
 photo with the credit line "Photo: \<author\>, \<licence\>, via Wikimedia Commons", the author linked to the Commons page and
-the licence to its deed. The place card goes over the photo as `children`. With no photo it draws a plain background
-and no credit. Tests: `PlacePhotoHeader.test.tsx`. It isn't placed on a page yet.
+the licence to its deed. The place card goes over the photo as `children`. With no photo, or one that fails to load, it draws a plain background
+and no credit. Tests: `PlacePhotoHeader.test.tsx`. It is the banner of every [Your town page](../development/your-town-pages.md).
 
 Contract choice (cloud worker 2, 2026-12-16): no single "place endpoint" exists today, so the photo has its own route
 under `/api/jurisdiction/{id}/`, next to `/documents` and `/meeting-documents`, and `available` tells "mart not built"

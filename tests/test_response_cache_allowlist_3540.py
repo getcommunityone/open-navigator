@@ -15,13 +15,9 @@ import pytest
 
 # GET routes whose answer must never be stored (2026-12-14 audit, final_verdict == "never").
 NEVER_GET = (
-    "/api/addresses",
-    "/api/addresses/by-parcel/lookup",
-    "/api/addresses/by-source/lookup",
-    "/api/addresses/search",
-    "/api/addresses/{address_id}",
-    "/api/governing-body",  # #244: takes the visitor's address
-    "/api/governing-body/officials",  # #245: takes the visitor's address
+    # /api/addresses* removed (#4351): those routes returned parcel owner names.
+    "/api/governing-body",  # #244: takes the visitor's location
+    "/api/governing-body/officials",  # #245: takes the visitor's location
     "/api/admin/application-links",
     "/api/admin/facebook-meetings",
     "/api/admin/facebook-meetings/download/{job_id}",

@@ -9,6 +9,9 @@ import { expandStateName, titleCaseCity } from '../utils/formatters'
 import { themeLabel } from '../lib/themeLabel'
 import { fetchTopics } from '../api/topics'
 import RecordActions from '../components/actions/RecordActions'
+import { NEUTRAL_LINE } from '../utils/neutralLine'
+import StoryPicture from '../components/StoryPicture'
+import { questionPicture } from '../utils/storyPictures'
 import { curatedTopicOf } from '../components/actions/recordActionPlan'
 
 const OUTCOME_COLORS: Record<string, string> = {
@@ -145,21 +148,26 @@ export default function PolicyQuestionPage() {
     <div className="min-h-screen page-bg py-8">
       <div className="max-w-5xl mx-auto px-4 space-y-6">
         <BackLink />
-        <div>
-          <p className="text-xs text-indigo-600 font-semibold">
-            This question keeps coming up
-          </p>
-          <h1 className="text-2xl font-bold text-gray-900 mt-1">{q.canonical_text}</h1>
-          <div className="mt-2 flex flex-wrap gap-2 text-xs text-gray-500">
-            {themeLabel(q.primary_theme) && (
-              <span className="rounded bg-gray-100 px-2 py-0.5">{themeLabel(q.primary_theme)}</span>
-            )}
-            {q.question_scope && <span className="rounded bg-gray-100 px-2 py-0.5">scope: {q.question_scope}</span>}
-            {q.topic_code && (
-              <span className="rounded bg-gray-100 px-2 py-0.5">CAP {q.topic_code}</span>
-            )}
+        <div className="flex flex-col gap-4 sm:flex-row-reverse sm:items-center">
+          <StoryPicture name={questionPicture(q)} className="w-full shrink-0 rounded-lg sm:w-64" />
+          <div className="min-w-0 flex-1">
+            <p className="text-xs text-indigo-600 font-semibold">
+              This question keeps coming up
+            </p>
+            <h1 className="text-2xl font-bold text-gray-900 mt-1">{q.canonical_text}</h1>
+            <div className="mt-2 flex flex-wrap gap-2 text-xs text-gray-500">
+              {themeLabel(q.primary_theme) && (
+                <span className="rounded bg-gray-100 px-2 py-0.5">{themeLabel(q.primary_theme)}</span>
+              )}
+              {q.question_scope && <span className="rounded bg-gray-100 px-2 py-0.5">scope: {q.question_scope}</span>}
+              {q.topic_code && (
+                <span className="rounded bg-gray-100 px-2 py-0.5">CAP {q.topic_code}</span>
+              )}
+            </div>
           </div>
         </div>
+
+        <p className="text-xs text-gray-600">{NEUTRAL_LINE}</p>
 
         <RollupBar q={q} />
 

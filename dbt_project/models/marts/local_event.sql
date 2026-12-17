@@ -1,0 +1,73 @@
+{{
+  config(
+    materialized='table',
+    tags=['marts', 'local_event', 'serving'],
+    indexes=[{'columns': ['jurisdiction_id', 'event_date'], 'type': 'btree'}, {'columns': ['state_code', 'event_date'], 'type': 'btree'}]
+  )
+}}
+
+/*
+    Mart: local_event (#4223, contract from #4329): things to go to in a place, one row per host, date and title.
+
+    Sources: venue_event (shows at public venues, from the venue's own calendar) and organization_event (events nonprofits
+    publish on their own sites). Public meetings never come here: they stay under Meetings (owner, 2026-12-16).
+
+    PK  local_event_id = md5(host_kind | the source table's own key).
+    FK  jurisdiction_id -> jurisdictions; null when a nonprofit's city matches no city or town we know.
+    FK  master_org_id -> mdm_organization; null for a venue.
+
+    Nothing is inferred here. A show that dropped off its venue's calendar is left out. The API shows event_date >= today.
+*/
+
+with city as (
+    -- A nonprofit's city, matched by name within its state; a city wins over a town of the same name.
+    select distinct on (state_code, lower(name))
+        state_code, lower(name) as city_key, jurisdiction_id
+    from {{ ref('jurisdictions') }}
+    where jurisdiction_type in ('city', 'town') and is_government
+    order by state_code, lower(name), jurisdiction_type, jurisdiction_id
+)
+
+select
+    md5('venue|' || v.venue_event_id)::text   as local_event_id,
+    'venue'::text                             as host_kind,
+    p.venue_name::text                        as host_name,
+    null::text                                as master_org_id,
+    v.jurisdiction_id::text                   as jurisdiction_id,
+    v.state_code::text                        as state_code,
+    v.state::text                             as state,
+    v.title::text                             as title,
+    v.event_date::date                        as event_date,
+    v.date_inferred::boolean                  as date_inferred,
+    to_char(v.start_time, 'HH24:MI')::text    as start_time,
+    p.venue_name::text                        as location,
+    v.ticket_url::text                        as ticket_url,
+    v.source_url::text                        as source_url,
+    v.last_seen_at::timestamptz               as fetched_at
+from {{ ref('venue_event') }} as v
+inner join {{ ref('public_venue') }} as p on p.venue_id = v.venue_id
+where v.on_calendar and v.source_url is not null
+
+union all
+
+select
+    md5('nonprofit|' || o.organization_event_id)::text,
+    'nonprofit'::text,
+    o.org_name::text,
+    o.master_org_id::text,
+    c.jurisdiction_id::text,
+    o.state_code::text,
+    o.state::text,
+    o.title::text,
+    o.event_date::date,
+    false,
+    substring(o.event_time from '^([0-2][0-9]:[0-5][0-9])')::text,
+    o.location::text,
+    null::text,
+    o.event_url::text,
+    o.fetched_at::timestamptz
+from {{ ref('organization_event') }} as o
+inner join {{ ref('mdm_organization_nonprofit') }} as n on n.master_org_id = o.master_org_id
+left join city as c on c.state_code = o.state_code and c.city_key = lower(o.city)
+-- NTEE X is religion: AGENTS.md lists no worship services, classes or fundraisers, and a title can't rule those out.
+where coalesce(n.ntee_code, '') not like 'X%'

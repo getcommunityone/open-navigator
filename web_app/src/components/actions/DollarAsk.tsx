@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
+import { useSavedState } from '../../contexts/LocationContext'
 import { track } from '../../lib/analytics'
+import { mayAsk } from '../../utils/givingStates'
 import './MeetingActions.css'
 
 /** CommunityOne's own donation form on Zeffy (owner, 2026-12-16, #4224). It opens with $1 filled in. */
@@ -79,15 +81,18 @@ interface Props {
  * The last step after a reader gets something useful: $1 a year, with the reason, and a way to say no (#4224).
  *
  * At most once per visit, never before the action, and not again for a while after a "Not now" or a press to give (#4288).
+ * Only in a state where we may ask (#4339, `givingStates.ts`): the page's state, and the reader's saved town if any.
  * It carries no figure about our costs or what others gave. Zeffy or PayPal takes the payment in its own tab; we never
  * touch card data.
  */
 export default function DollarAsk(props: Props) {
   const [open, setOpen] = useState(() => !askSeen() && !askQuiet())
+  const savedState = useSavedState()
+  const show = open && mayAsk(props.stateCode, savedState)
   useEffect(() => {
-    if (open) markAskSeen()
-  }, [open])
-  return open ? (
+    if (show) markAskSeen()
+  }, [show])
+  return show ? (
     <DollarAskView
       {...props}
       onGive={() => keepAskQuiet('gave')}
