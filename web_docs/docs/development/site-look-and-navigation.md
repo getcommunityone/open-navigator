@@ -418,3 +418,12 @@ one spoke against the question, and the whole national map drew empty.
   clears the parameter. The parameter stays in the URL otherwise, so it applies again on a topic or place where it
   matches (the scope rule: a filter is never dropped silently).
 - Where at least one person spoke on that side, the filter works as before.
+
+## Decision (16 Dec 2026, #4238): the docs header matches the site's
+
+- The docs site's header carries the same name as the site, **Open Navigator, by CommunityOne**, and links back with
+  "Open the site".
+- It runs the full width of the page, so the logo sits over the left menu and the search box over the right edge.
+- Its left links are for readers: **Docs, Citizens, Policy, Data**. The Developers and Operations pages are for our own
+  team. They are linked from the footer, at the same addresses, until they move to the private agile-navigator repository
+  (its issue #41).
