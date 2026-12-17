@@ -12,6 +12,7 @@ import { fetchTopics, type TopicSummary } from '../api/topics'
 import { topicPicture } from '../utils/storyPictures'
 import { topicCountTitle, topicMeetingCountLabel } from '../utils/topicCounts'
 import DecisionCardList from '../components/DecisionCardList'
+import { PictureNote } from '../components/StoryPicture'
 import PictureTile, { TILE_GRID } from '../components/PictureTile'
 import TopicMeetingList from '../components/TopicMeetingList'
 import RecordActions from '../components/actions/RecordActions'
@@ -239,6 +240,7 @@ export default function BrowseTopics() {
           >
             Compare all topics, last year against this year{placeLabel ? ` · ${placeLabel}` : ''} →
           </Link>
+          {topPills.length > 0 && <PictureNote className="mt-2" />}
         </div>
 
         {/* Curated topic (e.g. Data centers, #500): the meetings whose transcript

@@ -1,5 +1,5 @@
-// Which drawing goes with a story (#4347). The drawings are in web_app/public/story-pictures, one SVG per name below.
-// They are drawings on purpose: a stock photo beside a local story would look like the real place.
+// Which picture goes with a story (#4347, #4369). The pictures are in web_app/public/story-photos: <name>.webp and
+// <name>-400.webp for each name below. They are made with AI and never show a real place, and the page says so.
 // How it works, and how to add one: web_docs/docs/development/story-pictures.md
 import type { EditionLine } from '../api/editions'
 
@@ -13,7 +13,7 @@ export const STORY_PICTURES = [
 
 export type StoryPictureName = (typeof STORY_PICTURES)[number]
 
-/** Every curated topic (`query_id` in dbt_project/seeds/curated_topics.csv). Close topics share a drawing. */
+/** Every curated topic (`query_id` in dbt_project/seeds/curated_topics.csv). Close topics share a picture. */
 export const TOPIC_PICTURES: Record<string, StoryPictureName> = {
   'access-to-health-care': 'health-care',
   'affordable-housing': 'housing',
@@ -161,18 +161,18 @@ const SUBJECT_RULES: [RegExp, StoryPictureName][] = [
   [/legal|legislat|regulat|civil rights|human rights|enforcement|compliance/i, 'laws'],
 ]
 
-/** A topic's drawing. One of the older themes, which have no drawing of their own, goes by its name. */
+/** A topic's picture. One of the older themes, which have no picture of their own, goes by its name. */
 export const topicPicture = (t: { query_id?: string | null; name: string }): StoryPictureName =>
   TOPIC_PICTURES[t.query_id ?? ''] ?? storyPicture({ title: t.name, source_kind: 'decision', subject: t.name })
 
 /**
- * A question's drawing, by the same rules as a decision's. It reads the question's own words rather than its topic, because
+ * A question's picture, by the same rules as a decision's. It reads the question's own words rather than its topic, because
  * most questions have no curated topic. Themes come as "public_safety" or "Public Safety and Emergency Services".
  */
 export const questionPicture = (q: { canonical_text?: string | null; primary_theme?: string | null }): StoryPictureName =>
   storyPicture({ title: q.canonical_text ?? '', source_kind: 'decision', subject: (q.primary_theme ?? '').replace(/_/g, ' ') })
 
-/** A decision's drawing: its title's own words first, then its broad subject, then city hall. Anything else is a meeting. */
+/** A decision's picture: its title's own words first, then its broad subject, then city hall. Anything else is a meeting. */
 export function storyPicture(line: Pick<EditionLine, 'title' | 'source_kind' | 'subject'>): StoryPictureName {
   if (line.source_kind !== 'decision') return 'public-meeting'
   const title = NAMES.reduce((t, name) => t.replace(name, ' '), line.title ?? '')
