@@ -181,13 +181,13 @@ Local news, government and community.
   - ✅ Officials heard most recently *(added)*
   - ✅ Decisions and votes *(added)*
   - 🟡 Local laws `/ordinances/…` *(added)*: detail page built; no list in Your town
-  - ✅ Does the city or county govern my address? `/who-governs` *(added)*: nothing links to it
+  - ✅ Does the city or county govern my address? `/who-governs` *(added)*: linked from each town's front page and its Government section (#4255)
 - 🟡 **Schools**: school districts have place pages and weekly editions, but no section
 - ⬜ **Public safety**
 - 🟡 **Community**
   - ✅ Get help here *(added)*: shelter, food, health care, women, pets allowed
-  - 🟡 Obituaries `/obituaries/submit` *(added)*: families can submit one; no page to read them
-  - ✅ Page for a community with no website `/community/…` *(added)*: nothing links to it
+  - ⬜ Obituaries `/obituaries/submit` *(added)*: the form is built but closed, and the page says so, until there is a page to read them (#3244)
+  - ✅ Page for a community with no website `/community/…` *(added)*: linked from the front page and Government section of a place with no website on record (#4255)
 - 🟡 **Events** `/events`: no events calendar yet; links to places and topics with real meetings
 - ⬜ **Public notices**
 - ✅ **Meetings**

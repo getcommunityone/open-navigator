@@ -147,6 +147,10 @@ can also dismiss a request (spam), which leaves the notice as it is.
 `/obituaries/submit` (`web_app/src/pages/ObituarySubmitPage.tsx`, checks in `web_app/src/api/obituarySubmit.ts`) posts
 to `POST /api/obituaries/submit`.
 
+**Closed for now (17 Dec 2026, #4255).** No page shows a published notice yet, so the form's page says notices aren't open
+instead of asking a family to write one nobody could read. The form, the API and the review queue are unchanged. The change
+that adds the directory (#3244) sets `NOTICES_CAN_BE_READ` to `true` in `ObituarySubmitPage.tsx` and links the form from it.
+
 - **Fields:** the name of the person who died, date of birth (optional), date of death, town and state (optional),
   the notice (up to 20,000 characters), service details (date, time, place, address, an `https://` livestream link; all
   optional, and left out of the request when empty), the licence (CC BY 4.0 by default, or CC0) and the submitter's
