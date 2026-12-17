@@ -115,7 +115,7 @@ Local news, government and community.
 - 🟡 **Place page** `/jurisdiction/…/meetings`: exists as a meetings page; it becomes the front page
   - ⬜ State / County / City breadcrumbs
   - 🟡 Wikimedia city banner: header and photo credit built, not placed on any page (#2327)
-  - ⬜ AI illustration fallback: conflicts with a project rule
+  - ⬜ Open-license photo search, for places with no photo: before any image is created
   - 🟡 Our Town masthead: the place paper has "[Place] · week of…"
   - ⬜ Nickname, such as Around T-Town
   - ⬜ Date and weather
@@ -336,7 +336,7 @@ Explain, earn trust and invite people in.
 - ✅ **Take action** `/explore` *(added)*
 - ✅ **Our impact** *(added)*
 - ✅ **Developers** `/developers` *(added)*
-- ✅ **Open source** `/opensource` *(added)*
+- ✅ **Open source** `/opensource` *(added)*: moving to the docs in agile-navigator
 
 ### Admin
 
@@ -366,7 +366,7 @@ For authorized users only.
   - ⬜ States, counties and cities
   - ⬜ Nicknames and taglines
   - 🟡 Wikimedia banners: photos have a data feed, no admin page
-  - ⬜ AI fallback illustrations
+  - ⬜ Open-license photo search
   - 🟡 Image attribution: credit line built
 - 🟡 **Editorial management**
   - 🟡 Local news: paste and save news results
@@ -498,22 +498,24 @@ view can be shared.
 ## Decisions
 
 - **Decided: one weekly newsletter.** Decided December 16: every reader of a place gets the same weekly edition. Readers can customize alerts only; newsletter customization comes later. The email is already built for Mondays, so this plan uses Monday instead of the proposal's Friday.
-- **AI city illustrations when there is no photo.** The photo header was built on the rule that an invented image is never used. **Recommend a plain colored banner** with the place name, not an AI picture.
-- **Where the new admin pages live.** The repository rules put new admin pages in the private agile-navigator repository, except ones that work on the data warehouse. **Recommend** newsletter, editorial and geographic management go there.
+- **City photos: search open licenses first.** **Decided December 16:** before any image is created for a place, search for an openly licensed photo, well beyond the one Wikipedia uses. Most towns should have something. Until one is found, the place gets a plain colored banner with its name.
+- **Where the new admin pages live.** **Decided December 16:** newsletter, editorial and geographic management go in the private agile-navigator repository. Admin pages that work on the data warehouse stay here.
 - **Data quality and Story quality.** **Done in the code:** both are admin only, with the data they load. communityone.com changes at its next update.
-- **Eight empty sections, or only the full ones?.** Public safety and Public notices have nothing behind them yet, and Events has one venue. **Recommend showing a section only when the place has records for it**, the way story screens already work.
+- **Eight empty sections, or only the full ones?** Public safety and Public notices have nothing behind them yet, and Events has one venue. **Recommend showing a section only when the place has records for it**, the way story screens already work.
 - **One name for the newsletter.** The site calls it "This week in [place]" and "place paper"; the proposal says "Our Town Weekly". **Recommend Our Town Weekly** everywhere, keeping the /this-week addresses.
 
 ## Old pages the proposal doesn't mention
 
-These addresses still work. Each needs a home in the new map, or a redirect.
+These addresses still work. Each gets a home in the new map, or a redirect. Decided December 16, 2026:
+do all of these.
 
 | Page | What it is now | Recommendation |
 |---|---|---|
 | `/events` | Says there is no events calendar yet and links to real meetings. The made-up events are gone | Replace with Your town events |
 | `/services` | "Coming soon" page | Redirect to Get help here |
-| `/hackathons` | "Coming soon" page | Fold into Open source |
+| `/hackathons` | "Coming soon" page | Move to the docs in agile-navigator |
 | `/home-original` | The previous home page | Retire |
+| `/opensource` | Open source and contributing | Move to the docs in agile-navigator |
 | `/design-lab` | Design experiments | Retire from the public site |
 | `/nonprofits-hf` | Second nonprofit list | Redirect to Nonprofits |
 | `/dashboard`, `/analytics`, `/heatmap` | Early overview pages | Review, then redirect to Data Explorer or Data stories |
