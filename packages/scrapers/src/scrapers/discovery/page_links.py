@@ -14,6 +14,8 @@ Kinds:
 * ``code``         municipal or county code (Municode, American Legal, eCode360, Code Publishing, ...)
 * ``public_comment`` how a resident takes part: the public-comment page, a request-to-speak or speaker-card form,
   an eComment portal (#2278). Only the government's own link is recorded; nothing is inferred when none is published.
+* ``meeting_documents`` agendas, minutes or packets on an outside host that is not a known meeting platform (#4371),
+  for example PowerDMS. The link is kept so the host can be counted; the host itself is never fetched.
 
 Links that are really news, jobs, forms, bill payment, agendas and minutes (already meeting
 sources), calendars or social media match nothing.
@@ -29,8 +31,9 @@ from urllib.parse import urljoin, urlsplit
 from bs4 import BeautifulSoup
 
 from scrapers.discovery.meeting_source_fingerprints import classify_url, same_site
+from scrapers.state_directories.crawl import is_government_host
 
-KINDS = ("officials", "directory", "bodies", "legislation", "code", "public_comment")
+KINDS = ("officials", "directory", "bodies", "legislation", "code", "public_comment", "meeting_documents")
 MAX_PER_KIND = 10
 MAX_TEXT = 200
 
@@ -78,6 +81,25 @@ _PUBLIC_COMMENT_NOT = re.compile(
     r"draft|proposed|plan|study|survey|notice)\b",
     re.IGNORECASE,
 )
+
+# Agendas and minutes kept on somebody else's site (#4371). "Minutes" as a length of time is not a record.
+_MEETING_DOCUMENT = re.compile(r"\b(?:agendas?|minutes|(?:agenda|meeting|board|council) packets?)\b", re.IGNORECASE)
+_MINUTES_AS_TIME = re.compile(r"\b(?:\d+|few|five|ten|fifteen|thirty|last|under|in|within)[ -]+minutes\b", re.IGNORECASE)
+# Hosts that keep a government's documents of every sort (policies, forms, agendas). A bare link to one of these counts
+# when the page it is on is the agendas page, since the link often says only "click here".
+_DOCUMENT_VAULT_HOSTS = (
+    "powerdms.com", "laserfiche.com", "docs.google.com", "drive.google.com", "dropbox.com", "box.com", "sharepoint.com",
+    "onedrive.live.com", "1drv.ms", "issuu.com", "scribd.com",
+)
+# A link that shares, translates, edits or searches for a page is not where the documents are kept.
+_NOT_A_DOCUMENT_HOST = (
+    "google.com", "translate.goog", "addtoany.com", "sharethis.com", "adobe.com", "bing.com", "reddit.com",
+)
+_NOT_A_DOCUMENT_PATH = re.compile(r"/(?:security|login|signin|sign-in|share|sharer|sharing|intent|submit)(?:[/.?]|$)", re.IGNORECASE)
+_IMAGE_EXTENSIONS = (".jpg", ".jpeg", ".png", ".gif", ".svg", ".mp3", ".mp4", ".ics")
+_NEWS_PATH = re.compile(r"/(?:19|20)\d\d/\d\d/(?:\d\d/)?[^/.]+(?:\.html?)?/?$|/news/|/article[s_]?/", re.IGNORECASE)
+_NEWS_HOSTS = ("patch.com", "al.com", "substack.com", "newsbreak.com", "msn.com")
+_FORM_TEXT = re.compile(r"\b(?:forms?|apply|applications?|register|registration|submit|polic(?:y|ies)|survey)\b", re.IGNORECASE)
 
 _DATED_POST = re.compile(r"^/(?:19|20)\d\d/\d\d/")
 # A language switch (?oc_lang=es, ?lang=fr, Google Translate) repeats a page in another language.
@@ -183,6 +205,34 @@ def classify_link(url: str, text: str) -> str | None:
     return None
 
 
+def is_outside_meeting_document(url: str, text: str, page_url: str, site_url: str) -> bool:
+    """``url`` is an agenda, minutes or packet link on an outside host we have no meeting platform for (#4371).
+
+    A PDF or Word file counts (it is the agenda itself); a picture, a news story and a language switch don't.
+    """
+    if not url.lower().startswith(("http://", "https://")) or same_site(url, site_url) or same_site(url, page_url):
+        return False
+    host = _host(url)
+    parts = urlsplit(url)
+    if parts.path.lower().endswith(_IMAGE_EXTENSIONS) or _NEWS_PATH.search(parts.path) or _host_in(host, _NEWS_HOSTS):
+        return False
+    if _LANG_QUERY.search(parts.query) or _LANG_TEXT.search(text):
+        return False
+    vault = _host_in(host, _DOCUMENT_VAULT_HOSTS)
+    if not host or _host_in(host, _SOCIAL_HOSTS) or _host_in(host, _CODE_HOSTS) or classify_url(url):
+        return False
+    if not vault and (_host_in(host, _NOT_A_DOCUMENT_HOST) or _NOT_A_DOCUMENT_PATH.search(urlsplit(url).path)):
+        return False
+    if is_government_host(host):
+        return False  # the government's second address, or another government's site: not a document vendor
+    words = _MINUTES_AS_TIME.sub(" ", text)
+    if _MEETING_DOCUMENT.search(words) or _MEETING_DOCUMENT.search(_slug(url)):
+        return True
+    if not vault or "/forms/" in parts.path or _FORM_TEXT.search(text):
+        return False
+    return _MEETING_DOCUMENT.search(_slug(page_url)) is not None
+
+
 def extract_page_links(html: str, page_url: str, site_url: str) -> list[PageLink]:
     """Every classifiable link on one page (not yet ranked or capped)."""
     found: dict[tuple[str, str], PageLink] = {}
@@ -197,6 +247,8 @@ def extract_page_links(html: str, page_url: str, site_url: str) -> list[PageLink
         if not text:
             text = " ".join(str(node.get("title") or node.get("aria-label") or "").split())
         kind = classify_link(url, text)
+        if kind is None and is_outside_meeting_document(url, text, page_url, site_url):
+            kind = "meeting_documents"
         if kind is None:
             continue
         key = (kind, url)
