@@ -50,6 +50,11 @@ to come: `ein` on upcoming items with `host_master_org_id`, and the action cards
 
 Code: `web_app/src/components/actions/GiveLine.tsx`, `web_app/src/utils/donateLink.ts`, `api/routes/donations.py`.
 
+**Never to a religious or political organization (owner, 17 December 2026, #4319).** The organization page offers a give link
+only when `GET /api/organizations/{id}` says `can_give`: a 501(c)(3) that the IRS doesn't class as a church or
+religion-related, whose name says neither religious nor political. Anything unknown is no. Code: `can_give` in
+`api/routes/organizations.py`. Why: [Nonprofit law and neutrality](./nonprofit-law-and-neutrality.md).
+
 ## The link
 
 Every.org's documented donate link: `https://www.every.org/<slug-or-EIN>?…#donate`. Each click builds its own link with:

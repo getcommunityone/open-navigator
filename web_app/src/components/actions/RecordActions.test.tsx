@@ -73,12 +73,18 @@ describe('recordActionPlan: which actions each record gets', () => {
     }
   })
 
+  it('offers no way to give when the API does not say it is allowed: a church, a political group or an unknown (#4319)', () => {
+    const org = { kind: 'organization', ein: '123456789', orgName: 'Grace Church', stateCode: 'AL' } as const
+    expect(recordActionPlan(org).donate).toBeNull()
+    expect(recordActionPlan({ ...org, canGive: false }).donate).toBeNull()
+  })
+
   it('an organization gets a donate action only with a valid 9-digit EIN and only when it is not a company', () => {
-    expect(recordActionPlan({ kind: 'organization', ein: '12-3456789', orgName: 'River Trust', stateCode: 'al' }).donate).toEqual({ ein: '123456789', name: 'River Trust', stateCode: 'AL' })
+    expect(recordActionPlan({ kind: 'organization', canGive: true, ein: '12-3456789', orgName: 'River Trust', stateCode: 'al' }).donate).toEqual({ ein: '123456789', name: 'River Trust', stateCode: 'AL' })
     for (const ein of [null, '', '1234', '12345678X']) {
-      expect(recordActionPlan({ kind: 'organization', ein, orgName: 'River Trust' }).donate).toBeNull()
+      expect(recordActionPlan({ kind: 'organization', canGive: true, ein, orgName: 'River Trust' }).donate).toBeNull()
     }
-    expect(recordActionPlan({ kind: 'organization', ein: '123456789', orgName: 'Acme', isCompany: true }).donate).toBeNull()
+    expect(recordActionPlan({ kind: 'organization', canGive: true, ein: '123456789', orgName: 'Acme', isCompany: true }).donate).toBeNull()
     expect(validEin('123456789')).toBe('123456789')
   })
 
@@ -121,7 +127,7 @@ describe('what renders', () => {
   it('shows nothing, not even the heading, when no action is available', () => {
     expect(render(<RecordActions kind="bill" placeName="Alabama" />)).toBe('')
     expect(render(<RecordActions kind="decision" placeName="Tuscaloosa County" jurisdictionType="county" stateCode="AL" />)).toBe('')
-    expect(render(<RecordActions kind="organization" ein="12" orgName="River Trust" />)).toBe('')
+    expect(render(<RecordActions kind="organization" canGive ein="12" orgName="River Trust" />)).toBe('')
   })
 
   it('renders the heading and loads nothing before the block is near the screen', () => {
@@ -158,7 +164,7 @@ describe('what renders', () => {
 })
 
 it('offers no giving while donations are off or not yet known, so an organization page shows no empty heading', () => {
-  const plan = recordActionPlan({ kind: 'organization', ein: '12-3456789', orgName: 'River Trust', stateCode: 'AL' })
+  const plan = recordActionPlan({ kind: 'organization', canGive: true, ein: '12-3456789', orgName: 'River Trust', stateCode: 'AL' })
   expect(plan.donate).not.toBeNull()
   expect(hasAnyAction(withGiving(plan, undefined))).toBe(false)
   expect(hasAnyAction(withGiving(plan, { enabled: false, communityone_slug: null }))).toBe(false)
@@ -191,7 +197,7 @@ describe('one main action per record (#4252)', () => {
     expect(primaryAction(recordActionPlan({ kind: 'question', topic }))).toBe('topic')
     expect(primaryAction(recordActionPlan({ kind: 'topic', topic }))).toBe('topic')
     expect(recordActionPlan({ kind: 'cause', causeName: 'Public health' }).nonprofits?.href).toBe('/search?q=Public+health&types=organizations')
-    expect(primaryAction(recordActionPlan({ kind: 'organization', ein: '123456789', orgName: 'River Trust' }))).toBe('donate')
+    expect(primaryAction(recordActionPlan({ kind: 'organization', canGive: true, ein: '123456789', orgName: 'River Trust' }))).toBe('donate')
     expect(primaryLabel(recordActionPlan({ kind: 'place', ...city }))).toBe('Get Tuscaloosa’s weekly email')
   })
 

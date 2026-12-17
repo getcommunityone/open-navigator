@@ -265,6 +265,10 @@ faith as (
     ) }}
 ),
 
+worship as (
+    {{ place_of_worship_flag('unioned') }}
+),
+
 tagged as (
     select
         u.*,
@@ -370,6 +374,7 @@ select
     fb.is_faith_based::boolean                                 as is_faith_based,
     fb.faith_affiliation::text                                 as faith_affiliation,
     fb.faith_basis::text                                       as faith_basis,
+    pw.is_place_of_worship::boolean                            as is_place_of_worship,
     array_remove(array[
         case when p.is_shelter then 'shelter' end,
         case when p.is_food_pantry then 'food_pantry' end,
@@ -403,6 +408,7 @@ select
     p.last_seen_at::timestamptz                                as last_seen_at
 from pt as p
 left join faith as fb on fb.resource_id = p.resource_id
+left join worship as pw on pw.resource_id = p.resource_id
 left join in_county as co on co.resource_id = p.resource_id
 left join county_j as cj on cj.geoid = co.geoid
 left join in_place as pl on pl.resource_id = p.resource_id

@@ -16,6 +16,7 @@ import { OfficeContactLine, OfficialList } from '../../components/actions/Offici
 import TownFollow from '../../components/place/TownFollow'
 import PanelSkeleton from '../../components/loading/PanelSkeleton'
 import GetHelpHere from '../../components/place/GetHelpHere'
+import PlacesOfWorship from '../../components/place/PlacesOfWorship'
 import MeetingHighlights from '../../components/place/MeetingHighlights'
 import { useMeetingHighlights } from '../../hooks/useMeetingHighlights'
 import { useDocumentTitle } from '../../utils/useDocumentTitle'
@@ -232,6 +233,7 @@ export function TownCommunity() {
         <SectionTitle>Community in {place.name}</SectionTitle>
       </div>
       <GetHelpHere jurisdictionId={place.jurisdiction_id} placeName={place.name} />
+      <PlacesOfWorship jurisdictionId={place.jurisdiction_id} placeName={place.name} />
     </div>
   )
 }
