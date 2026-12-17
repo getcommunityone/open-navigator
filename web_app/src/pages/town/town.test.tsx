@@ -165,18 +165,17 @@ describe('the front page', () => {
 })
 
 describe('what each tab ends in', () => {
-  it('Front Page: the weekly email, by following the town', () => {
+  it('Front Page: the weekly email, with links to the editions', () => {
     const html = draw(<TownFollow place={town} kind="weekly" />)
-    expect(html).toContain('Our Town Weekly')
+    expect(html).toContain('What&#x27;s happening in Testville?')
     expect(html).toContain('every Monday')
-    expect(html).toContain('aria-label="Follow Testville"')
     expect(html).toContain('href="/this-week/testville_0100001/archive"')
   })
 
-  it('Meetings and Show me my money: following the town', () => {
+  it('Meetings and Show me my money: the weekly email, with no edition links', () => {
     const html = draw(<TownFollow place={town} kind="follow" />)
-    expect(html).toContain('Keep up with Testville')
-    expect(html).toContain('aria-label="Follow Testville"')
+    expect(html).toContain('What&#x27;s happening in Testville?')
+    expect(html).not.toContain('/this-week/')
   })
 
   const official = {

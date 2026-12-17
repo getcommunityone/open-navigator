@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import ThisWeek, { editionTitle, groupByGovernment, lineHref, otherWeekLabel, weekLabel } from './ThisWeek'
 import type { EditionDetail, EditionLine, EditionList } from '../api/editions'
 
+vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ isAuthenticated: false, isLoading: false, login: () => {} }) }))
 vi.mock('../lib/api', () => ({ default: { get: vi.fn() } }))
 
 const SHERBORN = 'sherborn_2501761380'
@@ -240,7 +241,7 @@ describe('past newsletters (#4130)', () => {
     expect(html).toContain('Past newsletters · Sherborn, Massachusetts')
     expect(html.indexOf(`/this-week/${SHERBORN}/2026-11-30`)).toBeGreaterThan(-1)
     expect(html.indexOf(`/this-week/${SHERBORN}/2026-11-23`)).toBeGreaterThan(html.indexOf(`/this-week/${SHERBORN}/2026-11-30`))
-    expect(html).toContain('tab=following')
+    expect(html).toContain('Get Our Town Weekly · Sherborn every Monday') // #4251: asked for here, not through Settings
   })
   it('says so when the place has none, and asks for a place when none is chosen', () => {
     expect(render(`/this-week/${SHERBORN}/archive`, SHERBORN, list([], { display_name: 'Sherborn, Massachusetts' }))).toContain(

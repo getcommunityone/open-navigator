@@ -505,3 +505,18 @@ async def test_stop_all_then_confirm_mails_only_the_confirmed_place(db, mail):
         tok = await _signup(c, mail)
         await c.post("/api/newsletter/confirm", json={"token": tok})
     assert _readers(db) == [(3, PLACE)]
+
+
+@pytest.mark.asyncio
+async def test_a_reader_who_stopped_all_email_can_sign_up_for_the_same_place_again(db, mail):
+    db.add(User(user_id=3, email=ADDR.lower(), is_verified=True, is_active=True))
+    db.flush()
+    db.add(UserEmailPref(user_id=3, all_off_at=datetime.now(UTC)))
+    db.add(SocialFollow(follower_id=3, target_type="place", target_uid=PLACE, notify=True))
+    db.commit()
+    async with client(db, mail) as c:
+        tok = await _signup(c, mail)
+        r = await c.post("/api/newsletter/confirm", json={"token": tok})
+    assert r.status_code == 200 and r.json()["status"] == "subscribed"
+    db.expire_all()
+    assert db.get(UserEmailPref, 3).all_off_at is None

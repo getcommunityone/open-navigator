@@ -176,6 +176,11 @@ def _find_user(db: Session, email: str) -> User | None:
     ).scalar_one_or_none()
 
 
+def _stopped_all(db: Session, user_id: int) -> bool:
+    pref = db.get(UserEmailPref, user_id)
+    return pref is not None and pref.all_off_at is not None
+
+
 def _over_limit(request: Request, email: str) -> JSONResponse | None:
     ip = getattr(request.state, "client_ip", None) or resolve_client_ip(
         request.scope, _limiter.config.trusted_proxies
@@ -246,7 +251,13 @@ async def subscribe(
             user = _find_user(db, body.email)
             skip = user is not None and (
                 user.is_active is False
-                or follows._notify_on(db, user.user_id, "place", body.jurisdiction_id)
+                or (
+                    follows._notify_on(
+                        db, user.user_id, "place", body.jurisdiction_id
+                    )
+                    # A reader who stopped all email gets nothing now, so signing up again must work.
+                    and not _stopped_all(db, user.user_id)
+                )
             )
             if not skip:
                 row = db.execute(
