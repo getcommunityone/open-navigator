@@ -265,6 +265,7 @@ const sidebars: SidebarsConfig = {
       label: 'Reference',
       items: [
         'development/site-map',
+        'development/how-it-works-pages',
         'architecture',
         {
           type: 'category',
