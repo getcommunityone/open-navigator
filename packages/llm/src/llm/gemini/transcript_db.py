@@ -10,7 +10,8 @@ the row was captioned:
 
 1. ``segments``           — JSONB array of ``{text, start, duration}`` objects.
 2. ``caption_text_timed`` — text with ``{HH:MM:SS}`` timestamp markers inline.
-3. ``raw_text``           — a single untimed blob (last resort).
+3. ``raw_text``           — one blob (last resort): untimed, or with LocalView's
+   ``[H:MM:SS]`` stamps, which become segments (#4305).
 
 ``fetch_db_transcript`` normalizes whichever is present into the same ``yt`` dict
 shape the rest of the pipeline expects from ``fetch_youtube_transcript``:
@@ -23,6 +24,7 @@ from __future__ import annotations
 import re
 from typing import Any, Dict, List, Optional
 
+from core_lib.text import inline_timestamp_segments, strip_inline_timestamps
 from loguru import logger
 
 # ``{HH:MM:SS}`` or ``{MM:SS}`` markers used in ``caption_text_timed``.
@@ -85,13 +87,17 @@ def normalize_transcript_row(row: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     video_id = str(row.get("video_id") or "").strip()
     language = row.get("language") or "en"
     is_auto = bool(row.get("is_auto_generated"))
-    raw_text = (row.get("raw_text") or "").strip()
+    stamped_text = (row.get("raw_text") or "").strip()
+    raw_text = strip_inline_timestamps(stamped_text)  # LocalView's "[0:04:18]" stamps (#4305)
 
     segments = _norm_segments_jsonb(row.get("segments"))
     origin = "segments"
     if not segments:
         segments = _parse_caption_text_timed(row.get("caption_text_timed") or "")
         origin = "caption_text_timed"
+    if not segments:
+        segments = inline_timestamp_segments(stamped_text)
+        origin = "raw_text stamps"
     if not segments and raw_text:
         segments = [{"text": raw_text, "start": 0.0}]
         origin = "raw_text"

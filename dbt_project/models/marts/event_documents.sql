@@ -147,6 +147,21 @@ WITH cand AS MATERIALIZED (
         LIMIT {{ segments_batch }}
     )
 {%- endif %}
+{%- set strip_batch = var('strip_timestamps_batch', 0) | int %}
+{%- if strip_batch > 0 %}
+    -- #4305: rows built while LocalView's caption stamps were still in the text, N per run (off by default), once
+    -- events_text_search holds the clean text.
+    OR m.video_id IN (
+        SELECT t.video_id
+        FROM {{ this }} t
+        JOIN {{ ref('events_text_search') }} e ON e.video_id = t.video_id
+        WHERE t.document_source = 'localview'
+          AND {{ has_inline_timestamps('t.content') }}
+          AND NOT {{ has_inline_timestamps('e.raw_text') }}
+        ORDER BY t.video_id
+        LIMIT {{ strip_batch }}
+    )
+{%- endif %}
 ),
 
 cand_src AS MATERIALIZED (
