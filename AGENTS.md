@@ -310,13 +310,17 @@ conflict, the rule wins: stop and ask the owner.
   - **Public meeting platforms.** Agendas, minutes, video and captions of a government's own public meetings,
     hosted by a meeting vendor, are that government's public record. Read them the same way as a government
     YouTube channel. The vendors are Granicus, Legistar, CivicClerk, CivicPlus Agenda Center, IQM2, Swagit,
-    CivicWeb, eScribe, PrimeGov, BoardDocs, Municode Meetings, Cablecast, NovusAGENDA, SuiteOne, Town Hall
+    CivicWeb, eScribe, PrimeGov, BoardDocs, PowerDMS, Municode Meetings, Cablecast, NovusAGENDA, SuiteOne, Town Hall
     Streams, and the government's own archive on YouTube, Vimeo, BoxCast or a Zoom recording. A vendor
     robots.txt that disallows every crawler except named search engines (Granicus `Disallow: /` for
     `User-agent: *`) does not stop this read, and we still identify as `open-navigator` rather than as one of
     those search engines. A 403 or 429 still means stop or back off. This exception is only the official
     meeting archive. It does not cover American Sentiment, ProphecyGov, job boards, or any other host whose
     terms forbid competitors' use.
+    - **PowerDMS (owner, 2026-12-17, #538):** only agendas and minutes of public meetings, posted on a government's
+      public library without a login. Never its policies, forms, directories or anything behind a sign-in. Its API terms
+      restrict copying without the content owner's or the law's permission; the owner decided these are plainly public
+      records, and written approval is tracked in #4374. A no from the county or PowerDMS stops the read.
   - **Public laws.** The enacted text of a government's own laws is public: its codified municipal or county code,
     its ordinances and resolutions, and its official zoning map. In the US, the text of law can't be copyrighted
     (*Georgia v. Public.Resource.Org*, 2020; *Veeck v. SBCCI*, 2002). Read it politely, from the government's own site

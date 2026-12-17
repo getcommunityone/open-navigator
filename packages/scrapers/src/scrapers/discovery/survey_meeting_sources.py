@@ -94,7 +94,7 @@ PLATFORMS_ALREADY_READ = frozenset({
     "youtube", "legistar", "suiteone", "granicus",
     "civicclerk", "civicplus_agenda_center", "escribe", "swagit", "civicweb",
     "iqm2", "primegov", "novusagenda", "cablecast", "municode_meetings",
-    "vimeo",
+    "vimeo", "powerdms",
 })
 
 MAX_HTML_BYTES = 3_000_000
