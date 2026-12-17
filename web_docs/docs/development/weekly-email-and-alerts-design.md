@@ -55,6 +55,8 @@ out: the owner steps below come first.
    *Update (owner, 2026-12-16, #4216):* a reader can look up what is within a mile of a home address. The address is used
    for that one answer and never stored. A neighborhood can be followed by its Census block group only, an area of
    about 600 to 3,000 people, never by a point. Following shows it on `/near-home`; it sends no email or alert.
+   *Update (owner, 2026-12-17, #4340):* no page asks for a street address any more. The lookup takes the device's location
+   or a ZIP code, and only a location answer offers to follow the neighborhood.
 8. **Nothing new is written.** The email shows the same served fields as the web edition (#3555): the top decision's
    title word for word, up to 3 lines each of Decisions made, Meetings held and Coming up, each linked to its record.
    No AI text, no transcript passages, no speaker names.
