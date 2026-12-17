@@ -108,6 +108,40 @@ with the reason on click. No setting's value is ever sent, only provider names.
 - New data reaches the dev site only when someone publishes to the `dev` branch or resets it from `production`.
 - Admin pages that read the local warehouse or `data/cache` (Website lookup, for example) may be empty there.
 
+### Ship from GitHub (#4177)
+
+The workflow **Ship a branch to the dev site** (`.github/workflows/dev-site-ship.yml`) does the same build and ship
+without the owner's computer, so a branch can be shipped from a phone or by an agent. Start it from GitHub (Actions, the
+workflow, Run workflow, or the GitHub mobile app) with the branch, tag or commit to ship. It:
+
+1. builds that commit's image (tags `open-navigator:<9-character commit>` and `open-navigator:dev`), with the census map
+   files copied from the image the dev site runs now, because a runner has none (#1189). If that image has none, it warns
+   and the maps are gray;
+2. puts the image on `ca-opennav-nonprod-eastus-001`;
+3. waits until `/api/health` reports `dev-<commit>`, and fails after 15 minutes if it doesn't.
+
+Only one run goes at a time. It never touches the live site.
+
+**How it signs in.** With GitHub's OIDC token, exchanged for the identity `id-opennav-ship-nonprod-eastus-001`
+(`infra/azure/services/dev_site_ship.tf`). No password or client secret is stored in GitHub or anywhere else. The
+identity can push images to the registry (`AcrPush`), change the dev site's container app (`Contributor` on that app
+only) and place it in its environment (a custom role with that one action). It can't reach the live site, Key Vault,
+storage or the databases. Its federated credential accepts only jobs in this repository's GitHub environment `nonprod`.
+
+**One-time set-up (owner).**
+
+1. In `infra/azure`, run a plan and read it. It should create exactly: the identity, its federated credential, a custom
+   role definition, and three role assignments (registry push, the dev site's app, the environment join). Nothing is
+   changed, replaced or destroyed. Then apply.
+2. Read the three values: `terraform output -json services`, keys `dev_site_ship_client_id`, `tenant_id` and
+   `subscription_id`.
+3. In GitHub (Settings, Environments), create the environment `nonprod` and add three **variables** (not secrets; none
+   of them is secret): `DEV_SITE_SHIP_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`. Leave the environment
+   open to every branch, since shipping unmerged branches is the point. Optionally add yourself as a required reviewer,
+   so each run waits for your approval (the GitHub mobile app can approve).
+
+A run before the set-up stops at its first step and names the missing variables.
+
 ## Reading and writing meeting audio and crawl results (#3633)
 
 Code: `hosting.azure.blob_store`. One setting picks where every writer stores audio and crawl results:
