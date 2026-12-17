@@ -40,7 +40,7 @@ class EmailRefused(ValueError):
 class StopLink:
     """One place's weekly email or one topic's alerts, and the page link that stops it.
 
-    ``label`` is what stops, as the reader knows it ("This week in Tuscaloosa"); the footer reads "Stop <label>".
+    ``label`` is what stops, as the reader knows it ("Our Town Weekly for Tuscaloosa"); the footer reads "Stop <label>".
     """
 
     label: str

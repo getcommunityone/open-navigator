@@ -159,7 +159,7 @@ Local news, government and community.
   - ⬜ State / County / City breadcrumbs
   - 🟡 Wikimedia city banner: header and photo credit built, not placed on any page (#2327)
   - ⬜ Open-license photo search, for places with no photo: before any image is created
-  - 🟡 Our Town masthead: the place paper has "[Place] · week of…"
+  - 🟡 Our Town masthead: the place paper has "Our Town Weekly · [place]"
   - ⬜ Nickname, such as Around T-Town
   - ⬜ Date and weather
   - ✅ Follow this community
@@ -208,7 +208,7 @@ Local news, government and community.
   - ✅ Your bill
   - ✅ The guessing game
   - ✅ The grandkids forecast
-- 🟡 **Our Town Weekly** `/this-week/…`: built as "This week in [place]"
+- ✅ **Our Town Weekly** `/this-week/…`
   - ✅ Subscribe: turned on by following a place
   - ✅ Latest edition
   - ✅ Previous editions, by year
@@ -662,7 +662,7 @@ Today most paths stop at a record. "Has it today" says whether the action is the
 - **Where the new admin pages live.** **Decided December 16:** newsletter, editorial and geographic management go in the private agile-navigator repository. Admin pages that work on the data warehouse stay here.
 - **Data quality and Story quality.** **Done in the code:** both are admin only, with the data they load. communityone.com changes at its next update.
 - **Eight empty sections, or only the full ones?** Public safety and Public notices have nothing behind them yet, and Events has one venue. **Recommend showing a section only when the place has records for it**, the way story screens already work.
-- **One name for the newsletter.** The site calls it "This week in [place]" and "place paper"; the proposal says "Our Town Weekly". **Recommend Our Town Weekly** everywhere, keeping the /this-week addresses.
+- **One name for the newsletter.** **Decided December 16:** Our Town Weekly everywhere, with the place at the end ("Our Town Weekly · Tuscaloosa") and the same /this-week addresses (#4213). A nickname line ("Around T-Town") goes under it once a place has a checked one (#4212). The header item stays "Your town".
 
 ## Old pages the proposal doesn't mention
 
