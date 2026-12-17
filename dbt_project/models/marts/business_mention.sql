@@ -8,7 +8,9 @@
       meeting   source_record_id is the recording's video_id. Fed by topic_company_mention (meeting rows) and by the
                 meeting analysis's extracted organizations, whose quote is found in the meeting's own transcript.
       decision  source_record_id is event_decision_id. Fed by topic_company_mention (decision rows).
-    Bills and ballot measures join later (#1090).
+      bill      source_record_id is bills.bill_uid (#1090): the organizations the bill's title, subject or latest action
+                names, from the extraction run.
+      ballot_measure  source_record_id is the Ballotpedia measure_id (#1090): those its title or summary names.
 
     quote_text is verbatim text of the record that names the business, cut to about 300 characters around the name
     (whitespace collapsed); a mention with no quote is not in this table. The place (state_code, jurisdiction_name,

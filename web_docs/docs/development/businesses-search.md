@@ -104,7 +104,27 @@ First slice: the extraction modules, with no LLM call and no dbt change.
 - Scope: bills a meeting references (`event_bill`) plus bills of 2025 or later in states with such meetings; measures of
   election years 2025 and 2026.
 - **The real run awaits the owner.** `--apply` also needs `--yes-paid`, and the LLM wiring is not enabled yet.
-  The dbt span test and the `business_mention` wiring are a later slice.
+
+**Second slice: dbt (held for a rebuild).**
+
+- **Staging:** `stg_organizations__from_bills` and `stg_organizations__from_ballot_measures` type the bronze rows (one row
+  per source key and `org_name_normalized`, tested unique). Each builds empty until the extraction run creates its
+  bronze table, so no mention is made up.
+- **`business_mention.source_kind_code`** now takes `bill` and `ballot_measure` (accepted values and the ODCS contract):
+  - `bill`: `source_record_id` is `bills.bill_uid`, `source_url` the bill page `/bill/<bill_uid>`, `mention_date` the
+    latest action date, the place its state;
+  - `ballot_measure`: `source_record_id` is the Ballotpedia `measure_id`, `source_url` the measure page (else its
+    source link), `mention_date` the election date, the place the measure's state and jurisdiction.
+- **Quote:** the extracted verbatim span, whitespace collapsed and cut to about 300 characters, like every mention.
+- **Matching:** an organization matches the organization master by `normalize_org_name` and state. Otherwise its
+  `business_id` is `md5(name_key | state_code)`, the same key a meeting mention of that name in that state gets, so
+  one business collects both. Government and political organizations are left out, as for meetings.
+- **Test:** `assert_business_mention_bill_measure_quote_in_source` fails on any bill or measure mention whose quote
+  isn't in the record's own text (bill title, subject and latest action; measure title and summary), compared
+  lowercased with whitespace collapsed.
+
+Still to do: dry runs on the warehouse to confirm the scope, then the paid extraction run (owner's yes with the budget
+figures), which fills the bronze tables.
 
 ## Order of work
 

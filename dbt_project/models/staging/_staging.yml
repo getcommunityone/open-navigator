@@ -21,6 +21,28 @@ sources:
         columns:
           - name: gpu_run_id
             description: "Primary key (uuid)."
+      - name: bronze_organizations_from_bills
+        description: |
+          Organizations a bill names (#1090), one row per (bill_uid, org_name_normalized), with the
+          verbatim span of the bill's title, subject or latest action that names it. Written by
+          `python -m ingestion.organizations.from_bills --apply` (paid LLM run, owner's yes), which
+          creates the table; until then stg_organizations__from_bills builds empty.
+        columns:
+          - name: bill_uid
+            description: "bills.bill_uid (part of the primary key)."
+          - name: org_name_normalized
+            description: "normalize_org_name of org_name (part of the primary key)."
+      - name: bronze_organizations_from_ballot_measures
+        description: |
+          Organizations a ballot measure names (#1090), one row per (measure_id, org_name_normalized),
+          with the verbatim span of the measure's title or summary that names it. Written by
+          `python -m ingestion.organizations.from_ballot_measures --apply`; until then
+          stg_organizations__from_ballot_measures builds empty.
+        columns:
+          - name: measure_id
+            description: "stg_ballotpedia__measure.measure_id (part of the primary key)."
+          - name: org_name_normalized
+            description: "normalize_org_name of org_name (part of the primary key)."
       - name: bronze_ordinances
         description: |
           Raw ordinances as each source publishes them (CORE-1.1, #237). The CORE-1.1.2

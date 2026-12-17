@@ -19,6 +19,14 @@
       decision  topic_company_mention, mention_kind = 'decision'. It already carries the data-center decisions
                 (decision_company_mention), the short-term-rental decisions and the seeded topics' decisions, each with
                 a verbatim excerpt of the decision's headline and statement.
+      bill      the organizations a bill names (#1090: stg_organizations__from_bills, from the paid extraction run over
+                the bill's title, subject and latest action). source_record_id is bills.bill_uid, source_url the bill's
+                page (/bill/<bill_uid>), mention_date its latest action date, the place its state. The quote is the
+                extracted verbatim span.
+      ballot_measure  the organizations a ballot measure names (#1090: stg_organizations__from_ballot_measures, over the
+                measure's title and summary). source_record_id is the measure_id, source_url the measure's page, the
+                place the measure's state and jurisdiction. The quote is the extracted verbatim span.
+                Both build empty until the extraction run loads their bronze tables, so no mention is made up.
 
     Left out: organizations whose canonical type (canonical_org_type, or the organization master's own type) is
     government or political, since those are government bodies and political committees, not businesses.
@@ -165,10 +173,86 @@ ai_rows as (
     where coalesce(master_org_type, '') not in ('government', 'political')
 ),
 
+-- #1090: organizations named in bills and ballot measures, each with the verbatim span the extraction kept
+doc_orgs as (
+    select
+        o.org_name,
+        {{ canonical_org_type('o.org_type', 'business') }}                 as org_type_code,
+        'bill'::text                                                         as source_kind_code,
+        b.bill_uid::text                                                     as source_record_id,
+        ('/bill/' || b.bill_uid)::text                                       as source_url,
+        b.latest_action_date::date                                           as mention_date,
+        coalesce(b.state_code, o.state_code)                                 as state_code,
+        null::text                                                           as jurisdiction_name,
+        o.span_text
+    from {{ ref('stg_organizations__from_bills') }} as o
+    inner join {{ ref('bills') }} as b on b.bill_uid = o.bill_uid
+    where o.org_name is not null and o.span_text is not null
+
+    union all
+
+    select
+        o.org_name,
+        {{ canonical_org_type('o.org_type', 'business') }}                 as org_type_code,
+        'ballot_measure'::text                                               as source_kind_code,
+        m.measure_id::text                                                   as source_record_id,
+        coalesce(nullif(btrim(m.measure_page_url), ''), nullif(btrim(m.source_url), '')) as source_url,
+        case when m.election_date::text ~ '^\d{4}-\d{2}-\d{2}' then left(m.election_date::text, 10)::date end
+                                                                             as mention_date,
+        coalesce(m.state_code, o.state_code)                                 as state_code,
+        m.jurisdiction_name::text                                            as jurisdiction_name,
+        o.span_text
+    from {{ ref('stg_organizations__from_ballot_measures') }} as o
+    inner join {{ ref('int_ballotpedia__measure_resolved') }} as m on m.measure_id::text = o.measure_id
+    where o.org_name is not null and o.span_text is not null
+),
+
+doc_matched as (
+    select
+        d.*,
+        {{ normalize_org_name('d.org_name') }}                               as name_key,
+        by_name.master_org_id,
+        by_name.org_type                                                     as master_org_type
+    from doc_orgs as d
+    left join lateral (
+        select o.master_org_id, o.org_type
+        from {{ ref('mdm_organization') }} as o
+        where o.org_name_norm = {{ normalize_org_name('d.org_name') }}
+          and o.state_code = d.state_code
+        order by (o.ein is not null) desc, o.n_occurrences desc nulls last, o.master_org_id
+        limit 1
+    ) as by_name on true
+    where d.org_type_code not in ('government', 'political')
+),
+
+doc_rows as (
+    select
+        org_name                                                             as business_name,
+        name_key,
+        master_org_id,
+        null::text                                                           as ein,
+        org_type_code,
+        false                                                                as is_topic_company,
+        false                                                                as is_data_center_company,
+        source_kind_code,
+        source_record_id,
+        source_url,
+        mention_date,
+        state_code,
+        jurisdiction_name,
+        null::text                                                           as city,
+        span_text                                                            as raw_excerpt,
+        state_code                                                           as business_state_code
+    from doc_matched
+    where coalesce(master_org_type, '') not in ('government', 'political')
+),
+
 unioned as (
     select t.*, null::text as business_state_code from topic_rows as t
     union all
     select * from ai_rows
+    union all
+    select * from doc_rows
 ),
 
 cleaned as (
