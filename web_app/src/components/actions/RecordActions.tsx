@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { fetchDonationConfig, type DonationConfig } from '../../api/donations'
 import { fetchPlace } from '../../api/places'
 import { gaClientId, track } from '../../lib/analytics'
+import { actionClicked, isControl, useActionShown } from '../../lib/actionReach'
 import { fetchOfficialContacts } from '../../api/officialContacts'
 import { everyOrgDonateUrl, newPartnerDonationId } from '../../utils/donateLink'
 import FollowTargetButton from '../FollowTargetButton'
@@ -21,8 +22,10 @@ import {
   withContacts,
   withGiving,
   withPlace,
+  type ActionType,
   type RecordActionInput,
   type RecordActionPlan,
+  type RecordKind,
 } from './recordActionPlan'
 
 export const RECORD_ACTIONS_ID = 'record-actions'
@@ -30,6 +33,9 @@ const PHONE = '(max-width: 767px)'
 
 /** Filled: the page has one of these, its main action. */
 export const MAIN_BUTTON = 'inline-flex min-h-[44px] items-center rounded-lg bg-[#354F52] px-4 py-2 text-sm font-semibold text-white hover:bg-[#2b4043]'
+
+/** Tells one record from the next on the same page, so each counts as seen once. It stays in the page. */
+const recordKeyOf = (p: RecordActionInput) => [p.kind, p.jurisdictionId, p.placeName, p.topic?.slug, p.ein, p.causeName, p.meeting?.url].join('|')
 
 /**
  * "What you can do" on a record page (#4210, #4252): one main action, then the others the record has, at most two. The main
@@ -119,6 +125,9 @@ export default function RecordActions({ bar = true, heading = 'What you can do',
     ref.current?.focus({ preventScroll: true })
   }
 
+  const ready = near && (!plan.officials || contacts.isFetched)
+  useActionShown(ref, { recordType: props.kind, actionType: ready ? primaryAction(plan) : null, recordKey: recordKeyOf(props) })
+
   if (!any) return null
   // While the officials are still being looked up the bar waits: it never names an action that may not be there.
   const settled = !plan.officials || (contacts.isFetched && anyContact !== false)
@@ -133,9 +142,9 @@ export default function RecordActions({ bar = true, heading = 'What you can do',
         data-testid="record-actions"
       >
         <h2 className="text-lg font-bold text-gray-900">{heading}</h2>
-        {near ? <RecordActionsView plan={plan} donationConfig={giving.data} /> : <div className="mt-3 min-h-[44px]" aria-hidden="true" />}
+        {near ? <RecordActionsView plan={plan} donationConfig={giving.data} recordType={props.kind} /> : <div className="mt-3 min-h-[44px]" aria-hidden="true" />}
       </section>
-      {bar && phone && below && settled && <RecordActionBar plan={plan} donationConfig={giving.data} onGo={go} />}
+      {bar && phone && below && settled && <RecordActionBar plan={plan} donationConfig={giving.data} onGo={go} recordType={props.kind} recordKey={recordKeyOf(props)} />}
     </>
   )
 }
@@ -145,12 +154,22 @@ export default function RecordActions({ bar = true, heading = 'What you can do',
  * to the block, where the choices are. It leaves the lower right corner free for the page's own Close button, and sits on
  * top of a bottom menu when the page has one (`--phone-nav-height`).
  */
-export function RecordActionBar({ plan, donationConfig, onGo }: { plan: RecordActionPlan; donationConfig?: DonationConfig; onGo: () => void }) {
+export function RecordActionBar({ plan, donationConfig, onGo, recordType, recordKey = '' }: {
+  plan: RecordActionPlan
+  donationConfig?: DonationConfig
+  onGo: () => void
+  recordType: RecordKind
+  recordKey?: string
+}) {
+  const ref = useRef<HTMLDivElement | null>(null)
   const label = primaryLabel(plan)
-  if (!label) return null
   const main = primaryAction(plan)
+  useActionShown(ref, { recordType, actionType: main, recordKey, where: 'bar' })
+  if (!label || !main) return null
   return (
     <div
+      ref={ref}
+      onClickCapture={(e) => isControl(e.target) && actionClicked(recordType, main, 'bar')}
       className="fixed inset-x-0 z-30 border-t border-gray-200 bg-white py-3 pl-4 pr-20 shadow-[0_-2px_8px_rgba(0,0,0,0.08)] md:hidden"
       style={{ bottom: 'var(--phone-nav-height, 0px)', paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
       data-testid="record-actions-bar"
@@ -178,17 +197,19 @@ function LegislatorLink() {
 }
 
 /** The controls themselves (what the tests render): the main action first, the only filled one, the others after it. */
-export function RecordActionsView({ plan, donationConfig }: { plan: RecordActionPlan; donationConfig?: DonationConfig }) {
+export function RecordActionsView({ plan, donationConfig, recordType }: { plan: RecordActionPlan; donationConfig?: DonationConfig; recordType: RecordKind }) {
   const main = primaryAction(plan)
+  // Each action's wrapper counts the presses inside it, so the reused controls need no change.
+  const counts = (type: ActionType) => ({ onClickCapture: (e: React.MouseEvent) => void (isControl(e.target) && actionClicked(recordType, type)) })
   return (
     <div className="mt-3 space-y-4 [&_*]:max-w-full" data-main-action={main ?? undefined}>
       {plan.calendar && (
-        <div data-testid="record-actions-calendar">
+        <div data-testid="record-actions-calendar" {...counts('calendar')}>
           <MeetingActions item={plan.calendar} topic="" subject="" lead />
         </div>
       )}
       {plan.officials && (
-        <div data-testid="record-actions-officials">
+        <div data-testid="record-actions-officials" {...counts('officials')}>
           <p className="mb-1 text-sm font-semibold text-gray-800">Contact your officials in {plan.officials.city}</p>
           {/* No curated topic on this record: the empty topic is dropped from the analytics event, and the draft reads
               "about local government decisions". */}
@@ -196,25 +217,25 @@ export function RecordActionsView({ plan, donationConfig }: { plan: RecordAction
         </div>
       )}
       {plan.legislator && (
-        <div data-testid="record-actions-legislator">
+        <div data-testid="record-actions-legislator" {...counts('legislator')}>
           <LegislatorLink />
           <p className="mt-1 text-sm text-gray-600">Your state legislators write and vote on state law. Opens Plural, where you find yours by address.</p>
         </div>
       )}
-      {plan.donate && <DonateLinkView nonprofit={plan.donate} config={donationConfig} />}
+      {plan.donate && <div {...counts('donate')}><DonateLinkView nonprofit={plan.donate} config={donationConfig} /></div>}
       {plan.nonprofits && (
-        <div data-testid="record-actions-nonprofits">
+        <div data-testid="record-actions-nonprofits" {...counts('nonprofits')}>
           <Link to={plan.nonprofits.href} className={MAIN_BUTTON}>Find {plan.nonprofits.cause} nonprofits</Link>
           <p className="mt-1 text-sm text-gray-600">Searches our records for the name. Each nonprofit&apos;s page says how to give.</p>
         </div>
       )}
       {plan.topic && (
-        <div data-testid="record-actions-topic">
+        <div data-testid="record-actions-topic" {...counts('topic')}>
           <FollowTargetButton targetType="topic" targetId={plan.topic.slug} name={plan.topic.name} showCount={false} quiet={main !== 'topic'} />
         </div>
       )}
       {plan.place && (
-        <div data-testid="record-actions-place">
+        <div data-testid="record-actions-place" {...counts('place')}>
           {/* #4251: an address box for a signed-out reader, the one-press follow for a signed-in one. */}
           {main !== 'place' && <p className="mb-1 text-sm font-semibold text-gray-800">Get {plan.place.name}&apos;s week by email</p>}
           <NewsletterSignup jurisdictionId={plan.place.id} placeName={plan.place.name} quiet={main !== 'place'} />

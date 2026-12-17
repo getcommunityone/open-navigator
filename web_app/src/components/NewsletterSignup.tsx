@@ -1,10 +1,11 @@
-import { useId, useState, type FormEvent } from 'react'
+import { useId, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { confirmedPlaces, fetchNewsletterStatus, subscribeByEmail } from '../api/newsletter'
 import { fetchPlace } from '../api/places'
 import { useAuth } from '../contexts/AuthContext'
 import { track } from '../lib/analytics'
+import { useActionShown } from '../lib/actionReach'
 import { NEWSLETTER_NAME } from '../utils/newsletter'
 import FollowTargetButton from './FollowTargetButton'
 
@@ -71,11 +72,15 @@ function SignupForm({ jurisdictionId, placeName, showEditionLink = true, quiet =
     mutationFn: () => subscribeByEmail({ email: email.trim(), jurisdictionId, website }),
     onMutate: () => track('newsletter_signup_started'),
   })
+  // Every place this box shows is about one town, so the page kind is `place` wherever it sits.
+  const box = useRef<HTMLDivElement | null>(null)
+  useActionShown(box, { recordType: 'place', actionType: 'newsletter', recordKey: jurisdictionId })
   const submit = (e: FormEvent) => {
     e.preventDefault()
     if (!send.isPending) send.mutate()
   }
   return (
+    <div ref={box}>
     <SignupFormView
       id={id}
       placeName={placeName}
@@ -91,6 +96,7 @@ function SignupForm({ jurisdictionId, placeName, showEditionLink = true, quiet =
       onSubmit={submit}
       onAgain={() => send.reset()}
     />
+    </div>
   )
 }
 
