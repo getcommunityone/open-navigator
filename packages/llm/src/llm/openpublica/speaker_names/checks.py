@@ -7,6 +7,10 @@ import re
 MEMB = "(?:vice |deputy )?(?:mayor|chair\\w*|council\\s?\\w*|councill?or|counsell?or|alder\\w*|commissioner|supervisor|trustee|select\\w+|president|member|mr|mrs|ms|miss|madam|sir|judge|pro tem(?: at)?|doctor|dr)\\.?"
 
 
+_VOTES = re.compile(r"^\W*(?:(?:yes|aye|yea|yeah|no|nay|here|present)\b\W*){2,}$", re.IGNORECASE)
+"""Several members' votes heard as one voice ("Yes. Yes. Yes."): the name called just before is not this voice."""
+
+
 def name_words(n):
     return [
         x
@@ -62,7 +66,7 @@ def evidence(tr, s, name):
                     ):
                         return "says own name"
             continue
-        nxt = k + 1 < len(tr) and tr[k + 1][1] == s
+        nxt = k + 1 < len(tr) and tr[k + 1][1] == s and not _VOTES.match(tr[k + 1][3])
         prv = k > 0 and tr[k - 1][1] == s
         for q in keys:
             if nxt and re.search(f"\\b{re.escape(q)}\\b", low[-170:]):

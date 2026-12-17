@@ -136,6 +136,17 @@ def fsame(a, b):
     return bool(NICK.get(a, set()) & NICK.get(b, set())) or sim(a, b) >= 0.74
 
 
+def spelled_alike(a, b):
+    """Close in letters, not only in sound: Jolly and Jollie, but not Harrison and Ericson."""
+    return difflib.SequenceMatcher(None, a.lower(), b.lower()).ratio() >= 0.6
+
+
+def _first_alike(a, b):
+    a, b = a.lower(), b.lower()
+    nick = NICK.get(a, set()) & NICK.get(b, set())
+    return bool(nick) or (fsame(a, b) and difflib.SequenceMatcher(None, a, b).ratio() >= 0.7)
+
+
 class Town:
     """surname clusters with titles and first names, from every meeting and list we hold for one government"""
 
@@ -172,6 +183,8 @@ class Town:
                 ((sim(l, s.cl[i]["name"]), i) for i in s.blk[k] if s.cl[i]["member"] or s.cl[i]["name"] == l),
                 default=(0, -1),
             )
+            if best[0] >= 0.8 and best[0] < 1 and not s.joins(l, s.cl[best[1]]):
+                best = (0, -1)
             if best[0] >= 0.8 and (
                 best[0] >= 0.97
                 or (s.cl[best[1]]["member"] and len(s.mtg[l]) * 3 <= len(s.mtg[s.cl[best[1]]["name"]]) + 3)
@@ -210,6 +223,13 @@ class Town:
             c["firsts"] = g
             c["best"] = g[0][0] if g and len(g[0][0]) > 1 and (g[0][1] / tot >= 0.6) else None
 
+    def joins(s, l, c):
+        """Is surname ``l`` a misspelling of cluster ``c``? Not when someone else says it as their own full name."""
+        if not s.full[l] or any(MEMT.search(t) for t in s.title[l]):
+            return True
+        f = s.full[l].most_common(1)[0][0]
+        return spelled_alike(l, c["name"]) and any(_first_alike(f, g) for g in c["first"])
+
     def find(s, l):
         l = l.lower()
         if l in s.map:
@@ -229,9 +249,12 @@ def resolve(cl, words, town, summ, firstset, surset, says=None, drop=None, func=
         l = p[-1]
         f = p[0] if len(p) > 1 else None
         for q in summ:
-            if len(q) > 1 and same(q[-1], l) and (f is None or fsame(q[0], f)):
+            if len(q) > 1 and same(q[-1], l) and (f is None or (_first_alike(q[0], f) and spelled_alike(q[-1], l))):
                 return (q[0], q[-1], "summary")
         c = town.find(l) if town else None
+        if f and c and c["name"] != l.lower() and not (c["best"] and _first_alike(f, c["best"]) and spelled_alike(l, c["name"])):
+            # "Anna Reedis" is not Councilmember Reed: a full name keeps its own surname unless the first name agrees
+            return (f, l, None)
         if c and c["member"] and (f is None or c["best"] is None or fsame(f, c["best"])):
             return (f if f and len(f) > 1 else c["best"], c["name"], "town")
         return (f, l, None)
@@ -244,7 +267,7 @@ def resolve(cl, words, town, summ, firstset, surset, says=None, drop=None, func=
             and (p[0].lower() not in surset or firstset[p[0].lower()] >= surset[p[0].lower()])
         ):
             x = p[0].lower()
-            g = [e for e in ents if e["f"] and fsame(e["f"], x)]
+            g = [e for e in ents if e["f"] and _first_alike(e["f"], x)]
             if len(g) == 1:
                 return g[0]
             if g:
@@ -268,6 +291,8 @@ def resolve(cl, words, town, summ, firstset, surset, says=None, drop=None, func=
             f, l, s = canon(p)
         for e in ents:
             if e["l"] and same(e["l"], l) and (not f or not e["f"] or fsame(f, e["f"])):
+                if s and not f and e["f"] and not e["s"] and l.lower() != e["l"].lower():
+                    continue  # "Councilmember Reed", first name not known, is not the resident Anna Reedis
                 if f and (not e["f"] or len(e["f"]) == 1):
                     e["f"] = f
                 if s and (not e["s"]):

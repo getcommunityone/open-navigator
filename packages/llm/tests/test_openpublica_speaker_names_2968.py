@@ -3,7 +3,15 @@
 from types import SimpleNamespace
 
 import pytest
-from llm.openpublica.speaker_names import checks, choose, clues, people, prompt, rules, run
+from llm.openpublica.speaker_names import (
+    checks,
+    choose,
+    clues,
+    people,
+    prompt,
+    rules,
+    run,
+)
 
 
 def turn(voice, text, start=0):
@@ -211,3 +219,33 @@ def test_a_cut_off_answer_is_stored_as_cut_off():
     assert run.answer_row(result('[{"v":1,"name":"An', "max_tokens"))["status"] == "max_tokens"
     ok = run.answer_row(result('[{"v":"V1","name":"Anna"}]', "end_turn"))
     assert (ok["status"], ok["answer"], ok["output_tokens"]) == ("ok", [{"v": 1, "name": "Anna"}], 20)
+
+
+def council_of(name, n=3):
+    """Meetings where the chair calls on Councilmember ``name``, whose first name nobody says."""
+    talk = [turn(1, f"Thank you. Next I'll go to Councilmember {name}."),
+            turn(2, "Thank you. I support this plan and I want to thank the staff for their work on it. " * 3)]  # fmt: skip
+    return [meeting(mid=str(k) * 24, turns=talk * 10) for k in range(n)]
+
+
+@pytest.mark.parametrize(("member", "said"), [("Reed", "Reedis"), ("Johnson", "Janssen"), ("Wheeler", "Willer")])
+def test_a_resident_keeps_the_surname_they_say(member, said):
+    visit = meeting(mid="b" * 24, turns=[
+        turn(1, f"Councilmember {member}."), turn(2, "I have one question for staff about the cost of this plan tonight."),
+        turn(5, f"Good evening. My name is Desiree {said}. " + "Please fix the sidewalks on my block. " * 6),
+    ])  # fmt: skip
+    found = next(v for v in rules.read_place([*council_of(member), visit], rules.Lists()) if v.meeting.meeting_id[0] == "b")
+    assert (found.rules[5]["f"], found.rules[5]["l"], found.rules[5]["role"]) == ("Desiree", said, "public")
+
+
+def test_an_official_gets_the_listed_spelling_when_the_first_name_agrees():
+    lists = rules.build_lists([("Malcolm Jollie", "Council Member", "Testville", "MN")], [], [])
+    m = meeting(turns=[turn(4, "I'm Malcolm Jolly, council member for the third ward, and I have a short report. " * 3)] * 2)
+    found = rules.read_place([m], lists)[0].rules[4]
+    assert (found["f"], found["l"].lower()) == ("Malcolm", "jollie")
+
+
+def test_several_votes_heard_as_one_voice_name_nobody():
+    turns = [turn(1, "Moved and second. Voting, Mr. Adler."), turn(3, "Yes. Yes. Yes. Yes.")]
+    assert checks.evidence(turns, 3, "Adler") is None
+    assert checks.evidence([turns[0], turn(3, "Yes.")], 3, "Adler") == "called on"

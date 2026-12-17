@@ -159,7 +159,11 @@ def role(found: dict[str, Any] | None, does: dict[str, Any], town: people.Town) 
         and c
         and c["member"]
         and len(c["mtg"]) >= 2
-        and (not found["f"] or not c["best"] or people.fsame(found["f"], c["best"]))
+        and (
+            not found["f"]
+            or (c["best"] and people.fsame(found["f"], c["best"]))
+            or (not c["best"] and c["name"] == found["l"].lower())
+        )
     )
     if found and "chair" in found["kinds"]:
         return "official"
