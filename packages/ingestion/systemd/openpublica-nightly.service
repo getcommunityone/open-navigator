@@ -1,0 +1,11 @@
+# The nightly Open Publica pull (#4206). How to install, check and stop it: web_docs/docs/data-sources/openpublica.md
+[Unit]
+Description=Open Publica nightly pull: new meetings and transcripts
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/projects/open-navigator
+EnvironmentFile=%h/projects/open-navigator/.env
+ExecStart=%h/projects/open-navigator/.venv/bin/python -m ingestion.openpublica.load --nightly
+Nice=10
+TimeoutStartSec=4h
