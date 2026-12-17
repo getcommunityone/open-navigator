@@ -53,6 +53,7 @@ once, with `GET /api/places/lookup`, and each page reads that place from it.
 | Page | Section | Source | Left out when |
 |---|---|---|---|
 | Front Page | Top stories, each with a picture ([Story pictures](./story-pictures.md)) | The newest weekly edition with meetings: its decisions, then its meetings | The town has no edition with meetings |
+| | Week pills over Top stories (#4395) | The newest three editions with meetings, labelled "This week", "Last week", "2 weeks ago" or by date. An edition is published after its week ends, so on a weekday the newest is usually last week | Only one such edition |
 | | Coming up | Agenda items of the newest edition, dated today or later | None are left |
 | | Latest meetings | `GET /api/meetings?jurisdiction_id=` | None recorded |
 | | Events: the next four, linked to the Events tab | `GET /api/places/{id}/events` | None are coming up |

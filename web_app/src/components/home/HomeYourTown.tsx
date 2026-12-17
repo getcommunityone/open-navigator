@@ -1,9 +1,10 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { fetchEdition, fetchEditionList } from '../../api/editions'
 import { fetchPlace, type PlaceIdentity } from '../../api/places'
 import { ComingUp, TopStories } from '../../pages/town/TownFrontPage'
-import { comingUp, frontWeeks, localIsoDate, topStories } from '../../utils/townFront'
+import { comingUp, frontWeeks, localIsoDate, storyWeeks, topStories } from '../../utils/townFront'
 import { OPEN_FIND_TOWN_EVENT } from '../../utils/nextSteps'
 import { townPath } from '../../utils/townPaths'
 import LoadError from '../loading/LoadError'
@@ -26,11 +27,16 @@ export default function HomeYourTown({ town }: { town: HomeTown }) {
     queryFn: () => fetchEditionList({ jurisdictionId: id }),
     enabled: Boolean(id),
   })
-  const { lead, newest } = frontWeeks(list.data?.editions ?? [])
+  const { lead: newestLead, newest } = frontWeeks(list.data?.editions ?? [])
+  const weeks = storyWeeks(list.data?.editions ?? [])
+  const [picked, setPicked] = useState<string | null>(null)
+  const lead = picked && weeks.includes(picked) ? picked : newestLead
   const leadEdition = useQuery({
     queryKey: ['editions', 'edition', id, lead],
     queryFn: () => fetchEdition(id!, lead!),
     enabled: Boolean(id && lead),
+    // Another week of the same town keeps the cards in place while it loads; another town never shows this one's.
+    placeholderData: (previous, query) => (query?.queryKey[2] === id ? previous : undefined),
   })
   const newestEdition = useQuery({
     queryKey: ['editions', 'edition', id, newest],
@@ -79,16 +85,18 @@ export default function HomeYourTown({ town }: { town: HomeTown }) {
           }}
         />
       )}
-      {!loading && !failed && stories.length === 0 && upcoming.length === 0 && (
+      {!loading && !failed && stories.length === 0 && weeks.length < 2 && upcoming.length === 0 && (
         <p className="text-base text-gray-700" data-testid="home-town-empty">
           {place.data === null
             ? `We don’t have a page for ${town.name}, ${town.stateCode} yet.`
             : `We have no recent meeting records for ${town.name}. That doesn’t mean nothing happened: we may not have them yet.`}
         </p>
       )}
-      {place.data && (stories.length > 0 || upcoming.length > 0) && (
-        <div className={stories.length > 0 && upcoming.length > 0 ? 'grid gap-8 lg:grid-cols-[2fr_1fr]' : ''}>
-          {edition && stories.length > 0 && <TopStories edition={edition} place={place.data} compact={upcoming.length === 0} />}
+      {place.data && (stories.length > 0 || weeks.length > 1 || upcoming.length > 0) && (
+        <div className={(stories.length > 0 || weeks.length > 1) && upcoming.length > 0 ? 'grid gap-8 lg:grid-cols-[2fr_1fr]' : ''}>
+          {edition && (stories.length > 0 || weeks.length > 1) && (
+            <TopStories edition={edition} place={place.data} compact={upcoming.length === 0} today={today} weeks={weeks} onPick={setPicked} />
+          )}
           <ComingUp lines={upcoming.slice(0, 4)} today={today} place={place.data} rollup={rollup} />
         </div>
       )}
