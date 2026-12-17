@@ -5,7 +5,7 @@ title: "docs(web_docs): add topics, locations and the 30 actions to the site map
 author: jcbowyer
 reviewed_at: 2026-12-17
 reviewer: github-actions
-head_sha: 27392de211574e951c42bdf1b9e3ee89b70f2a52
+head_sha: 3775f0cc804a274036b115fe0e8c5b28fee5b9a2
 verdict: approve
 ---
 
@@ -18,11 +18,12 @@ Automated review (#648) for PR #4215 on `docs/4214-site-map-additions`. Heuristi
 
 ## Scope of Change
 
+- `pull_requests/pr-4215-review.md`
 - `web_docs/docs/development/site-map.md`
 
 ## CI Status
 
-See the PR checks on `27392de21157`.
+See the PR checks on `3775f0cc804a`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
