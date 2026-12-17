@@ -487,7 +487,7 @@ are you defining oppose? We should probably label it gun control. I can't tell w
 and "These titles are terrible. Is the proposal control or rights expansion? Define it better."
 
 - **The topic shows as "Gun control"** on the home tile, the /stories card, the story eyebrow, the Start button
-  ("Start the gun control story"), the tab ("Gun control — Data story | Open Navigator"), Next story labels and titles
+  ("Start the gun control story"), the tab ("Gun control — Data story | CommunityOne Navigator"), Next story labels and titles
   (`CAPTION_COPY.guns.topic` = "gun control"). The names come from the web copy layer (`homeTopicTiles.ts`,
   `topicStories.ts` `TOPIC_COPY`, `storyCaption.ts`), not the `curated_topics` seed: the seed's "Guns" is denormalized
   into `meeting_topic_link.link_label` and the browse/search marts, so renaming it would mean rebuilding those marts and

@@ -104,7 +104,7 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-echo "🚀 Open Navigator - Hugging Face Deployment"
+echo "🚀 CommunityOne Navigator - Hugging Face Deployment"
 echo "==========================================================="
 echo ""
 

@@ -419,9 +419,9 @@ def contract_for(
         "status": "active",
         "dataProduct": "open-navigator-public-api",
         "description": {
-            "purpose": f"The columns, keys and quality rules the Open Navigator public API relies on in "
+            "purpose": f"The columns, keys and quality rules the CommunityOne Navigator public API relies on in "
             f"`public.{name}`.",
-            "usage": "Read by the Open Navigator public API from the `public` schema, where the "
+            "usage": "Read by the CommunityOne Navigator public API from the `public` schema, where the "
             "publish_public_serving dbt macro publishes it (by default as a view over gold).",
             "limitations": _limitations(slimmed),
         },

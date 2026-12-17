@@ -1,7 +1,7 @@
 ---
 sidebar_position: 46
 title: Meeting platform readers (Granicus and Legistar)
-description: How Open Navigator reads meetings from Granicus, Legistar, and the other public meeting vendors, and what lands in bronze.
+description: How CommunityOne Navigator reads meetings from Granicus, Legistar, and the other public meeting vendors, and what lands in bronze.
 ---
 
 # Meeting platform readers (Granicus and Legistar)

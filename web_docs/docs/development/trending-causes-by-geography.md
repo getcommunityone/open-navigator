@@ -8,7 +8,7 @@ This guide explains how trending causes are computed and displayed based on the 
 
 ## Overview
 
-The Open Navigator homepage displays **trending causes** - policy areas that have received the most attention in recent government meetings. These causes are dynamically computed based on:
+The CommunityOne Navigator homepage displays **trending causes** - policy areas that have received the most attention in recent government meetings. These causes are dynamically computed based on:
 
 - **Geography**: National, State, County, or City level
 - **Time window**: Last 90 days of decisions

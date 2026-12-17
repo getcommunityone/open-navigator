@@ -518,7 +518,7 @@ Census maps and comparisons.
 
 Explain, earn trust and invite people in.
 
-- ✅ **About Open Navigator** `/how-it-works`: linked from the footer and the foot of home
+- ✅ **About CommunityOne Navigator** `/how-it-works`: linked from the footer and the foot of home
 - ✅ **About CommunityOne** `/about`
   - ✅ Sponsors *(added)*
 - ⬜ **How to use Data stories**

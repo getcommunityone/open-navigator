@@ -1,6 +1,6 @@
 ---
 title: Data center comments, comment by comment
-description: How Open Navigator splits meeting captions into public comments once per meeting, flags concerns, companies, AI, roles and places with free keyword rules, and how its 2026 numbers compare with americansentiment.com's data-center page.
+description: How CommunityOne Navigator splits meeting captions into public comments once per meeting, flags concerns, companies, AI, roles and places with free keyword rules, and how its 2026 numbers compare with americansentiment.com's data-center page.
 ---
 
 # Data center comments, comment by comment
