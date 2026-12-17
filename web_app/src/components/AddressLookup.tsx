@@ -364,7 +364,6 @@ export default function AddressLookup({ onLocationFound, initialAddress = '', co
     const addr = result.address || {}
 
     const stateCode = nominatimUsStateCode(addr) || ''
-    console.log(`🗺️ [AddressLookup] State from Nominatim address: → "${stateCode}"`)
 
     const county = (addr.county as string) || ''
     const city =
@@ -420,7 +419,6 @@ export default function AddressLookup({ onLocationFound, initialAddress = '', co
       longitude: parseFloat(result.lon),
     }
 
-    console.log('📍 [AddressLookup] Location found:', locationData)
     commitLocation(locationData)
   }
 

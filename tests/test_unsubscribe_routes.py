@@ -369,3 +369,26 @@ def test_the_request_span_hook_blanks_the_token() -> None:
     assert all(token not in v for v in span.attributes.values())
     assert span.attributes["http.target"] == "/api/unsubscribe"
     assert span.attributes["url.query"] == "token=***"
+
+
+def test_the_request_span_hook_blanks_a_typed_address() -> None:
+    """#4258: the geocoder takes a reader's address as q=, so its query never reaches a span; a search keeps its q."""
+
+    class FakeSpan:
+        def __init__(self, path: str, query: str):
+            self.attributes = {"http.url": f"http://testserver{path}?{query}", "url.query": query}
+
+        def is_recording(self):
+            return True
+
+        def set_attribute(self, key, value):
+            self.attributes[key] = value
+
+    query = "q=100+Example+St&limit=5"
+    typed = FakeSpan("/api/geocode/search", query)
+    redact_request_span(typed, {"path": "/api/geocode/search", "query_string": query.encode()})
+    assert all("Example" not in v for v in typed.attributes.values())
+
+    search = FakeSpan("/api/search", "q=zoning")
+    redact_request_span(search, {"path": "/api/search", "query_string": b"q=zoning"})
+    assert search.attributes["url.query"] == "q=zoning"
