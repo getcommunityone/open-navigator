@@ -5,7 +5,7 @@ description: The proposed future site map, with every page, section, filter and 
 
 # Site map
 
-The proposed future site, checked against the code on December 16, 2026. Issue:
+The proposed future site, checked against the code on December 17, 2026. Issue:
 [#4208](https://github.com/getcommunityone/open-navigator/issues/4208).
 
 | Mark | Meaning | Items |
@@ -646,12 +646,12 @@ Today most paths stop at a record. "Has it today" says whether the action is the
 | **Story** ✅ | National story → State story → City filter → Number on a screen → Records behind it → Meeting. The available screens change with the place. | Contact a leader, add a meeting, donate, follow | ✅ On the "What you can do" screen |
 | **Question** ✅ | All questions → One question → Outcome → Decision → Moment in the meeting | Contact a leader, follow the topic | 🟡 The meeting and decision pages offer "Contact your officials" for a city or town. The question page offers "Follow the topic" when its topic is a curated one; the bill page has no topic to follow |
 | **Topic** ✅ | All topics → One topic → Its meetings → Decision | Follow the topic and get alerts | 🟡 Follow is on the story pages and, for a curated topic, on the topic browse page |
-| **Cause** ✅ | All causes → One cause → Its meetings | Donate to a nonprofit in that cause | ⬜ No action |
+| **Cause** ✅ | All causes → One cause → Its meetings | Donate to a nonprofit in that cause | 🟡 "Find nonprofits" opens the nonprofits search for the cause; giving is on each nonprofit's page (#4252) |
 | **Nonprofit** ✅ | All nonprofits → Category → Organization page | Donate | 🟡 "Give to [name]" through Every.org, for a nonprofit with a 9-digit EIN, once giving is switched on |
 | **Place** ✅ | All places → State → Place page → Board or council → Official | Subscribe, follow, call or email the official | ✅ Place, official and board pages have it (the board page: contact the officials of a city or town, and follow the place) |
 | **Search** ✅ | Search → Result type → Filters → Record | The action that fits the record | ✅ Each record page ends in its action, where the record has what it needs (#4252) |
-| **Compare communities** ✅ | Topic → Place size → Place → What was said there | Ask the city, contact a leader | ⬜ No action |
-| **Money** ✅ | Home location → Your bill → Guess by government → Grandkids forecast. A pop-up, so no step can be linked to. Give it an address when it moves. | Contact a leader, subscribe | ⬜ No action |
+| **Compare communities** ✅ | Topic → Place size → Place → What was said there | Ask the city, contact a leader | 🟡 A chosen place offers its weekly email, and a topic offers Follow (#4252) |
+| **Money** ✅ | Home location → Your bill → Guess by government → Grandkids forecast. On home a pop-up; the town's own money page has an address to share (#4254). | Contact a leader, subscribe | 🟡 The town's money page has the town's weekly email in its header |
 | **Newsletter** ✅ | Place → Year → Week → Decision → Moment in the meeting | Subscribe | ✅ An address box on the edition and the archive (#4251) |
 | **Community data map** ✅ | United States → State → County → ZIP codes, or cities and towns → Address | Subscribe to the place's newsletter | ✅ "Get its weekly email" on a chosen place (#4252) |
 | **Your town news** ⬜ | Place → Section → Story → Meeting or decision it reports. Linking news to meetings is planned (#3038). | Subscribe, contact a leader | ⬜ Not built |
