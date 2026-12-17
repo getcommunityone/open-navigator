@@ -44,11 +44,13 @@ export function eventCategory(e: Pick<LocalEvent, 'title' | 'host_name' | 'host_
 }
 
 /** "2027-04-01" + "19:00" → parts; a time the source printed some other way is treated as no time. */
-function when(e: Pick<LocalEvent, 'event_date' | 'start_time'>) {
+function when(e: Pick<LocalEvent, 'event_date' | 'start_time'> & { event_end_date?: string | null }) {
   const day = e.event_date.slice(0, 10).replace(/-/g, '')
   const m = (e.start_time ?? '').match(/^([01]\d|2[0-3]):([0-5]\d)$/)
   if (!m) {
-    const next = new Date(`${e.event_date.slice(0, 10)}T12:00:00Z`)
+    // An all-day entry ends the day after its last day; a run the host prints as a range keeps its whole length (#4397).
+    const last = e.event_end_date && e.event_end_date > e.event_date ? e.event_end_date : e.event_date
+    const next = new Date(`${last.slice(0, 10)}T12:00:00Z`)
     next.setUTCDate(next.getUTCDate() + 1)
     return { allDay: true as const, start: day, end: next.toISOString().slice(0, 10).replace(/-/g, '') }
   }
