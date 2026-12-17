@@ -120,3 +120,11 @@ The has-a-channel filter matched `jurisdiction_id LIKE 'county_%'`. Jurisdiction
 `<slug>_<geoid>` (`coffee_01031`), so the filter excluded nothing, and every run re-searched every
 county in the cohort at about two minutes each. For Data centers that was 130 counties per run where
 about 30 were missing. Logs from Nov 21–30, 2026 show Coffee County, AL searched 33 times.
+
+## When the page says a job is stalled
+
+The header says Running, and names the job, when a process is writing the job's log, also when it was started outside
+the page. It says stalled only when the numbers were counted just now and nothing has moved for an hour. Right after an
+API restart the page opens on the last saved numbers; until the new count is in, it says "Checking…" and shows no "ago"
+times (#4346). A run that ended without an exit status leaves the red box after 3 days.
+

@@ -45,11 +45,13 @@ When you use certain features of the Service, we may collect:
 - Your US mobile number, when you agreed to get texts, and which wording you agreed to
 - The days we texted you, which alert it was and whether it went out (this record doesn't hold your number)
 
-**A street address or your location (only when you look something up with it):**
-- We use it to find your city, town or county, or what is near you. We don't save it to your account, our
+**Your ZIP code or location (only when you look something up with it):**
+- We never ask for your street address to look something up
+- We use your ZIP code or location to find your city, town or county, or what is near you. We don't save it to your account, our
   database or our logs
-- "Who governs my address?" and "What's near my home?" send it to the U.S. Census Bureau to find it on the map. The town
-  picker and the map search use OpenStreetMap. Neither gets your name or account from us
+- If you press "Use my location" on "Who governs where I live?" or "What's near my home?", we send that point to the U.S.
+  Census Bureau to find which town and county it is in. The town picker and the map search use OpenStreetMap. Neither gets
+  your name or account from us
 
 **User-Generated Content:**
 - Comments or feedback you submit

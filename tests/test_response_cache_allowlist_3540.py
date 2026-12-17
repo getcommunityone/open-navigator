@@ -20,8 +20,8 @@ NEVER_GET = (
     "/api/addresses/by-source/lookup",
     "/api/addresses/search",
     "/api/addresses/{address_id}",
-    "/api/governing-body",  # #244: takes the visitor's address
-    "/api/governing-body/officials",  # #245: takes the visitor's address
+    "/api/governing-body",  # #244: takes the visitor's location
+    "/api/governing-body/officials",  # #245: takes the visitor's location
     "/api/admin/application-links",
     "/api/admin/facebook-meetings",
     "/api/admin/facebook-meetings/download/{job_id}",

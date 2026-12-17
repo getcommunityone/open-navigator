@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, expect, it, vi } from 'vitest'
-import NearHomePage, { NearHomeResult, UNMATCHED_ADDRESS, UNMATCHED_ZIP } from './NearHomePage'
+import NearHomePage, { NearHomeResult, UNMATCHED_POINT, UNMATCHED_ZIP } from './NearHomePage'
 import { directionsUrl, distanceLabel, noneLine, phoneHref, type NearHome, type NearItem } from '../utils/nearHome'
 
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ isAuthenticated: false, user: null }) }))
@@ -14,7 +14,7 @@ const item = (over: Partial<NearItem>): NearItem => ({
   distance_miles: 0.4, source_url: 'https://example.org', ...over,
 })
 const answer = (over: Partial<NearHome>): NearHome => ({
-  matched: true, scope: 'mile', radius_miles: 1, matched_address: '9 ELM ST, TESTVILLE', block_group_geoid: '990010001001',
+  matched: true, scope: 'mile', radius_miles: 1, block_group_geoid: '990010001001',
   governing: { jurisdiction_id: 'testville_1', name: 'Testville', geoid: '9900100' }, county: null,
   counts: { decision: 12, food: 1, shelter: 0, health: 0, jobs: 0, data_center: 0 },
   items: [item({ kind: 'decision', id: 'd 1', name: 'Rezoning approved', detail: 'Testville · Approved', phone: null, day: '2026-01-02', source_url: null }), item({})],
@@ -28,24 +28,26 @@ const html = (el: JSX.Element) =>
   )
 
 describe('NearHomePage', () => {
-  it('says what happens to the address before it is sent', () => {
+  it('asks for the location or a ZIP code, never a street address (#4340)', () => {
     const out = html(<NearHomePage />)
-    expect(out).toContain('for="near-home-address"')
+    expect(out).toContain('Use my location')
+    expect(out).toContain('for="near-home-zip"')
     expect(out).toContain('aria-describedby="near-home-privacy"')
     expect(out).toContain('U.S. Census Bureau')
-    expect(out).toContain('don’t keep it')
+    expect(out).toContain('We don’t store it.')
+    expect(out.match(/<input/g)).toHaveLength(1)
+    expect(out.replace('No street address needed.', '')).not.toMatch(/address/i)
   })
 
-  it('never puts the address in a URL, analytics or storage', () => {
+  it('never puts the location or the ZIP in a URL, analytics or storage', () => {
     const src = readFileSync(new URL('./NearHomePage.tsx', import.meta.url), 'utf8')
-    expect(src).toContain("api.post<NearHome>('/near-home', { address: address.trim() })")
-    expect(src.match(/address\.trim\(\)/g)).toHaveLength(2) // the length check and the request body
-    expect(src).not.toMatch(/localStorage|sessionStorage|useSearchParams|navigate\(/)
+    expect(src).toContain("api.post<NearHome>('/near-home', where)")
+    expect(src).not.toMatch(/localStorage|sessionStorage|useSearchParams|navigate\(|track\([^)]*(zip|point|where)/)
   })
 
   it('lists what is near, with distance, the whole count and a way to act', () => {
     const out = html(<NearHomeResult data={answer({})} />)
-    expect(out).toContain('Within a mile of your home')
+    expect(out).toContain('Within a mile of you')
     expect(out).toContain('href="/decisions/d%201"')
     expect(out).toContain('The 1 newest of 12')
     expect(out).toContain('0.4 miles away')
@@ -58,7 +60,7 @@ describe('NearHomePage', () => {
   })
 
   it('a ZIP answer never says within a mile', () => {
-    const out = html(<NearHomeResult data={answer({ scope: 'zip', radius_miles: null, governing: null, matched_address: null, left_out: null, counts: { food: 25, jobs: 0 }, items: [item({ distance_miles: null })] })} />)
+    const out = html(<NearHomeResult data={answer({ scope: 'zip', radius_miles: null, governing: null, left_out: null, counts: { food: 25, jobs: 0 }, items: [item({ distance_miles: null })] })} />)
     expect(out).toContain('In your ZIP code')
     expect(out).toContain('1 of 25')
     expect(out).not.toMatch(/within a mile|away|nearest/i)
@@ -70,8 +72,8 @@ describe('NearHomePage', () => {
     expect(noneLine(data)).toBe('We have no shelters on record within a mile.')
   })
 
-  it('says when an address or a ZIP is not matched', () => {
-    expect(html(<NearHomeResult data={answer({ matched: false })} />)).toContain(UNMATCHED_ADDRESS)
+  it('says when a point or a ZIP is not matched', () => {
+    expect(html(<NearHomeResult data={answer({ matched: false })} />)).toContain(UNMATCHED_POINT)
     expect(html(<NearHomeResult data={answer({ matched: false, scope: 'zip' })} />)).toContain(UNMATCHED_ZIP)
   })
 

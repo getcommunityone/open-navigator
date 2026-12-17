@@ -21,7 +21,7 @@ const render = (node: React.ReactNode, eligible?: boolean) => {
 }
 
 describe('pages a reader can now reach (#4255)', () => {
-  it('a town’s front page links to who governs an address', () => {
+  it('a town’s front page links to who governs a home', () => {
     expect(render(<SectionTeasers place={place} />)).toContain('href="/who-governs"')
   })
 
