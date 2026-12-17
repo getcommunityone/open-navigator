@@ -12,13 +12,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {name: pre-1}
-          - {name: pre-2}
-          - {name: pre-3}
-          - {name: pre-4}
-          - {name: pre-debugmalloc, malloc: debug}
-          - {name: pre-fresh-pyc, pyc: /tmp/fresh-pyc}
-          - {name: pre-sqlalchemy20, pin: 'sqlalchemy<2.1'}
+          - {name: keep-1, keep: '1', args: '--tb=line'}
+          - {name: keep-2, keep: '1', args: '--tb=line'}
+          - {name: keep-3, keep: '1', args: '--tb=line'}
+          - {name: off-1}
+          - {name: off-2}
+          - {name: off-3}
+          - {name: off-4}
+          - {name: off-5}
     name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v4
@@ -43,6 +44,7 @@ jobs:
       - name: run
         env:
           REQUIRE_DB_TESTS: '1'
+          TMP_4176_KEEP_TRACING: ${{ matrix.keep }}
           PYTHONMALLOC: ${{ matrix.malloc || 'pymalloc' }}
         run: |
           ulimit -c unlimited

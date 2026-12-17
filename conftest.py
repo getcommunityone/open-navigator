@@ -61,3 +61,20 @@ def _fresh_search_cache():
     mod = sys.modules.get("api.search_cache")
     if mod is not None:
         mod.clear_search_cache()
+
+
+def pytest_runtest_setup(item):
+    """Importing ``api.main`` turns on tracing for every database driver, for the rest of the run. Switch it off again
+    before each test (#4176); the tests that check tracing turn it on themselves."""
+    import os
+
+    if os.environ.get("TMP_4176_KEEP_TRACING") == "1":
+        return
+    for module, name in (
+        ("opentelemetry.instrumentation.asyncpg", "AsyncPGInstrumentor"),
+        ("opentelemetry.instrumentation.psycopg2", "Psycopg2Instrumentor"),
+        ("opentelemetry.instrumentation.sqlalchemy", "SQLAlchemyInstrumentor"),
+    ):
+        mod = sys.modules.get(module)
+        if mod is not None and getattr(mod, name)().is_instrumented_by_opentelemetry:
+            getattr(mod, name)().uninstrument()
