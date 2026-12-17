@@ -17,17 +17,20 @@ page and `/events` all read one table, `local_event`.
 | Column | Meaning |
 |---|---|
 | `local_event_id` | Primary key: an md5 of the host kind and the source table's own key. |
-| `host_kind`, `host_name` | `venue` or `nonprofit`, and its name. |
-| `master_org_id` | The nonprofit, a foreign key to `mdm_organization`. Null for a venue. |
+| `host_kind`, `host_name` | `venue`, `nonprofit` or `city`, and its name. |
+| `master_org_id` | The nonprofit, a foreign key to `mdm_organization`. Null for a venue or a city. |
 | `jurisdiction_id`, `state_code`, `state` | The city or town, a foreign key to `jurisdictions`. Null when a nonprofit's city matches none we know. |
 | `title`, `event_date`, `start_time`, `location` | As the host prints them. A missing time or place stays empty. |
+| `event_end_date` | The last day of a multi-day event the host prints as a range (Holidays on the Plaza, Nov 23 to Jan 3). Null for a one-day event; `event_date` is the first day. |
 | `date_inferred` | True when the host printed no year and the loader worked it out. The page says so. |
 | `ticket_url`, `source_url`, `fetched_at` | The ticket link (stored, never fetched), the host's own page, and when it was last read. |
 
-Today it combines two tables:
+Today it combines three tables:
 
 - `venue_event`: shows at public venues ([Venue event calendars](./venue-event-calendars.md)). A show that dropped off the
   venue's calendar is left out.
+- `city_event`: a city's own events page ([City event calendars](./city-event-calendars.md)), `host_kind = city`. A show
+  that card-links to a public venue and is on that venue's own calendar the same day is served once, from the venue.
 - `organization_event`: events nonprofits publish on their own sites
   ([Upcoming events of nonprofits](./organization-events.md)).
 
@@ -40,6 +43,25 @@ API and the pages need no change beyond the new kind.
 - **Religious hosts** (NTEE codes starting with X). The site lists no worship services, classes or fundraisers, and a title
   alone can't rule those out ([Nonprofit law and neutrality](./nonprofit-law-and-neutrality.md)).
 - **Anything we'd have to guess.** With no events for a place, the page says we have none yet. It shows no example.
+
+## How the list looks
+
+Since [#4387](https://github.com/getcommunityone/open-navigator/issues/4387), each event is a row, from the owner's mock-up
+(`web_app/src/components/place/LocalEventList.tsx`): a date block (month, day, weekday), a badge for its kind and its time,
+the title, where it is, and on the right `Tickets ↗` (only when the host gives a ticket link) and `+ Calendar`. Below 560
+pixels the buttons go under the words.
+
+- **Its kind is our best guess** from the event's own words (`eventCategory()` in `web_app/src/utils/eventCalendar.ts`). Hosts
+  don't tell us the kind, so the rules read the title, then the host: Civic (council meetings, public hearings), Festival,
+  Sports (golf, races, games), Concert (concert and music words, and a music venue's own calendar). Anything else a
+  nonprofit puts on is Community, and the rest is a plain Event. The page says the kind is a guess.
+- **Pills** above the list (`All events` and each kind present) narrow it in the page, on the Events tab and `/events`. A kind
+  no event has gets no pill, and with only one kind there are no pills. The town front page shows rows without pills.
+- **Add to calendar** works in the browser; nothing is sent to us. Google Calendar opens with the event filled in, and
+  Apple or Outlook gets a `.ics` file. The time is the host's own local time with no time zone, so a calendar files it in the
+  reader's zone: right for anyone in the same town, and we never invent a zone. The host lists no end time, so the entry is
+  one hour long and its notes say so. With no start time it is an all-day entry.
+- The menu closes on Escape or a click outside. Escape there closes only the menu, not the page.
 
 ## The API
 

@@ -20,11 +20,12 @@ from __future__ import annotations
 from datetime import date
 from typing import List, Optional
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, HTTPException, Query
 from loguru import logger
 from opentelemetry import trace
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
+from api.place_scope import clean_place_id
 from api.routes.search_postgres import get_db_pool, normalize_state_input
 
 router = APIRouter(prefix="/api/money-and-talk", tags=["money-and-talk"])
@@ -184,4 +185,85 @@ async def get_money_and_talk(
                 spend_count=total_spend_count,
             ),
             themes=themes,
+        )
+
+
+# --- One government: its budget beside its decisions (#4226) -------------------------------------------------------
+
+_PLACE_SQL = """
+    SELECT budget_category, fiscal_year, budget_amount, budget_share_pct::float8 AS budget_share_pct,
+           decision_count, decision_share_pct::float8 AS decision_share_pct, total_decisions, first_month, last_month
+    FROM place_money_and_talk
+    WHERE jurisdiction_id = $1::text
+    ORDER BY budget_share_pct DESC NULLS LAST, budget_category
+"""
+
+
+class PlaceCategory(BaseModel):
+    category: str = Field(..., description="The budget category, as the Census finance survey groups it.")
+    budget_amount: int | None = Field(None, description="Whole dollars spent on it in the fiscal year.")
+    budget_share_pct: float | None = Field(None, description="Its percent of the government's direct spending.")
+    decision_count: int = Field(..., description="Decisions on its subjects since 2020.")
+    decision_share_pct: float | None = Field(None, description="Those decisions as a percent of all themed decisions.")
+
+
+class PlaceMoneyAndTalkResponse(BaseModel):
+    jurisdiction_id: str
+    available: bool = Field(..., description="False when the government lacks its own budget or 20 decisions since 2020.")
+    fiscal_year: str | None = Field(None, description="The budget's fiscal year, as a string.")
+    total_decisions: int = 0
+    first_month: str | None = Field(None, description="'YYYY-MM' of the first decision counted.")
+    last_month: str | None = Field(None, description="'YYYY-MM' of the last decision counted.")
+    categories: list[PlaceCategory] = []
+    source: str = (
+        "Budget: U.S. Census Bureau, Annual Survey of State and Local Government Finances. "
+        "Decisions: CommunityOne's reading of the government's recorded meetings."
+    )
+
+
+@router.get("/place", response_model=PlaceMoneyAndTalkResponse)
+async def get_place_money_and_talk(
+    jurisdiction_id: str = Query(..., description="One government exactly, by its id."),
+) -> PlaceMoneyAndTalkResponse:
+    """One government's budget by category beside the share of its meetings' decisions on each (#4226).
+
+    Read from ``place_money_and_talk``, which holds a government only when it has its own budget for fiscal year 2020 or
+    later and at least 20 themed decisions since 2020; anything else answers ``available: false``.
+    """
+    try:
+        place_id = clean_place_id(jurisdiction_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if not place_id:
+        raise HTTPException(status_code=422, detail="jurisdiction_id is required")
+    with tracer.start_as_current_span("money-and-talk-place") as span:
+        span.set_attribute("money_and_talk.jurisdiction_id", place_id)
+        try:
+            pool = await get_db_pool()
+            async with pool.acquire() as conn:
+                rows = await conn.fetch(_PLACE_SQL, place_id)
+        except Exception as exc:  # noqa: BLE001 - a missing mart or a failed read is "not available", never a guess
+            logger.warning("money-and-talk place query failed for {}: {}", place_id, exc)
+            span.record_exception(exc)
+            rows = []
+        if not rows:
+            return PlaceMoneyAndTalkResponse(jurisdiction_id=place_id, available=False)
+        first = rows[0]
+        return PlaceMoneyAndTalkResponse(
+            jurisdiction_id=place_id,
+            available=True,
+            fiscal_year=str(first["fiscal_year"]),
+            total_decisions=int(first["total_decisions"]),
+            first_month=first["first_month"].strftime("%Y-%m") if first["first_month"] else None,
+            last_month=first["last_month"].strftime("%Y-%m") if first["last_month"] else None,
+            categories=[
+                PlaceCategory(
+                    category=r["budget_category"],
+                    budget_amount=r["budget_amount"],
+                    budget_share_pct=r["budget_share_pct"],
+                    decision_count=int(r["decision_count"]),
+                    decision_share_pct=r["decision_share_pct"],
+                )
+                for r in rows
+            ],
         )

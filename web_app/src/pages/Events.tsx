@@ -55,7 +55,7 @@ export default function Events() {
             {place ? '' : ' in the places we read calendars for'}
             {events.data.total > events.data.events.length ? `. The next ${events.data.events.length} are below.` : '.'}
           </p>
-          <LocalEventList events={events.data.events} showPlace={!city} />
+          <LocalEventList events={events.data.events} showPlace={!city} filters />
           <LocalEventSource events={events.data.events} />
         </div>
       )}

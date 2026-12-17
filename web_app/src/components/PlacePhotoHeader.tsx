@@ -1,6 +1,5 @@
-import { useState, type PointerEvent, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { PlacePhoto } from '../api/placePhoto'
-import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
 import './PlacePhotoHeader.css'
 
 /**
@@ -38,32 +37,15 @@ export function PlacePhotoCredit({ photo }: { photo: PlacePhoto }) {
   )
 }
 
-/** Where the pointer is in the banner, as the percentages the spotlight reads. */
-// eslint-disable-next-line react-refresh/only-export-components
-export function spotlightAt(x: number, y: number, box: { left: number; top: number; width: number; height: number }): { mx: string; my: string } {
-  const pct = (v: number, size: number) => `${(size > 0 ? Math.min(100, Math.max(0, (v / size) * 100)) : 0).toFixed(1)}%`
-  return { mx: pct(x - box.left, box.width), my: pct(y - box.top, box.height) }
-}
-
 export default function PlacePhotoHeader({ placeName, photo, children }: PlacePhotoHeaderProps) {
-  const still = usePrefersReducedMotion()
   // The address that failed, not a flag, so another town's photo is still tried.
   const [failed, setFailed] = useState<string | null>(null)
   const shown = photo && photo.image_url !== failed ? photo : null
-
-  // Set on the element, not in state: following the pointer re-renders nothing. A finger scrolling past doesn't move it.
-  const follow = (e: PointerEvent<HTMLElement>) => {
-    if (still || e.pointerType === 'touch') return
-    const { mx, my } = spotlightAt(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect())
-    e.currentTarget.style.setProperty('--mx', mx)
-    e.currentTarget.style.setProperty('--my', my)
-  }
 
   return (
     <header
       className={shown || photo === undefined ? 'place-banner' : 'place-banner place-banner--plain'}
       data-testid={shown ? 'place-header-photo' : 'place-header-plain'}
-      onPointerMove={shown ? follow : undefined}
     >
       {shown && (
         <>

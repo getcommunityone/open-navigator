@@ -42,7 +42,6 @@ const STILL_TO_MOVE = [
   'pages/MeetingDetail.tsx',
   'pages/MeetingDocuments.tsx',
   'pages/MeetingKindsAdminPage.tsx',
-  'pages/MoneyTalk.tsx',
   'pages/Nonprofits.tsx',
   'pages/OpenPublicaMeeting.tsx',
   'pages/OrganizationPage.tsx',

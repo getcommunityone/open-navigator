@@ -4597,6 +4597,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/money-and-talk/place": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Place Money And Talk
+         * @description One government's budget by category beside the share of its meetings' decisions on each (#4226).
+         *
+         *     Read from ``place_money_and_talk``, which holds a government only when it has its own budget for fiscal year 2020 or
+         *     later and at least 20 themed decisions since 2020; anything else answers ``available: false``.
+         */
+        get: operations["get_place_money_and_talk_api_money_and_talk_place_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/money-flow": {
         parameters: {
             query?: never;
@@ -5167,6 +5190,29 @@ export interface paths {
          *         GET /api/places/tuscaloosa_0177256/events
          */
         get: operations["place_events_api_places__jurisdiction_id__events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/places/{jurisdiction_id}/upcoming-meetings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Place Upcoming Meetings
+         * @description One place's next public meetings and hearings, soonest first.
+         *
+         *     Example:
+         *         GET /api/places/roseville_0662938/upcoming-meetings?limit=10
+         */
+        get: operations["place_upcoming_meetings_api_places__jurisdiction_id__upcoming_meetings_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8032,6 +8078,11 @@ export interface components {
         };
         /** BodyMember */
         BodyMember: {
+            /**
+             * Biography
+             * @description The start of the official's published biography (600 characters), when we hold one.
+             */
+            biography?: string | null;
             /** Body Membership Id */
             body_membership_id: string;
             /** District */
@@ -8044,6 +8095,11 @@ export interface components {
             member_name: string;
             /** Person Id */
             person_id?: string | null;
+            /**
+             * Photo Url
+             * @description The official's photo on their government's own site, when we hold one (#4398).
+             */
+            photo_url?: string | null;
             /** Role */
             role: string;
             /** Role Title */
@@ -13902,6 +13958,11 @@ export interface components {
              */
             event_date: string;
             /**
+             * Event End Date
+             * @description The last day of a multi-day event the source prints as a range; event_date is the first day.
+             */
+            event_end_date?: string | null;
+            /**
              * Fetched At
              * Format: date-time
              * @description When that source was last read.
@@ -13911,10 +13972,10 @@ export interface components {
              * Host Kind
              * @enum {string}
              */
-            host_kind: "venue" | "nonprofit";
+            host_kind: "venue" | "nonprofit" | "city";
             /**
              * Host Name
-             * @description The venue or nonprofit putting it on.
+             * @description The venue, nonprofit or city putting it on.
              */
             host_name: string;
             /** Jurisdiction Id */
@@ -16241,6 +16302,34 @@ export interface components {
             /** Last Digits */
             last_digits?: string | null;
         };
+        /** PlaceCategory */
+        PlaceCategory: {
+            /**
+             * Budget Amount
+             * @description Whole dollars spent on it in the fiscal year.
+             */
+            budget_amount?: number | null;
+            /**
+             * Budget Share Pct
+             * @description Its percent of the government's direct spending.
+             */
+            budget_share_pct?: number | null;
+            /**
+             * Category
+             * @description The budget category, as the Census finance survey groups it.
+             */
+            category: string;
+            /**
+             * Decision Count
+             * @description Decisions on its subjects since 2020.
+             */
+            decision_count: number;
+            /**
+             * Decision Share Pct
+             * @description Those decisions as a percent of all themed decisions.
+             */
+            decision_share_pct?: number | null;
+        };
         /**
          * PlaceHit
          * @description One real geocoder hit for the place typeahead.
@@ -16290,6 +16379,16 @@ export interface components {
              */
             name: string;
             /**
+             * Nickname
+             * @description The place's approved Wikidata nickname, shown as 'Around [nickname]' (#4212); null when none is approved.
+             */
+            nickname?: string | null;
+            /**
+             * Nickname Source Url
+             * @description The Wikidata item the nickname comes from.
+             */
+            nickname_source_url?: string | null;
+            /**
              * Shares City Name
              * @description A town with a city of the same name in its state: records kept by name alone (officials, tax rates) are the city's, so the town's page leaves them out.
              * @default false
@@ -16335,6 +16434,46 @@ export interface components {
         PlaceMapResponse: {
             /** Levels */
             levels: components["schemas"]["PlaceMapLevel"][];
+        };
+        /** PlaceMoneyAndTalkResponse */
+        PlaceMoneyAndTalkResponse: {
+            /**
+             * Available
+             * @description False when the government lacks its own budget or 20 decisions since 2020.
+             */
+            available: boolean;
+            /**
+             * Categories
+             * @default []
+             */
+            categories: components["schemas"]["PlaceCategory"][];
+            /**
+             * First Month
+             * @description 'YYYY-MM' of the first decision counted.
+             */
+            first_month?: string | null;
+            /**
+             * Fiscal Year
+             * @description The budget's fiscal year, as a string.
+             */
+            fiscal_year?: string | null;
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /**
+             * Last Month
+             * @description 'YYYY-MM' of the last decision counted.
+             */
+            last_month?: string | null;
+            /**
+             * Source
+             * @default Budget: U.S. Census Bureau, Annual Survey of State and Local Government Finances. Decisions: CommunityOne's reading of the government's recorded meetings.
+             */
+            source: string;
+            /**
+             * Total Decisions
+             * @default 0
+             */
+            total_decisions: number;
         };
         /** PlacePhoto */
         PlacePhoto: {
@@ -22477,6 +22616,66 @@ export interface components {
             /** Upcoming Id */
             upcoming_id: string;
         };
+        /** UpcomingMeeting */
+        UpcomingMeeting: {
+            /**
+             * Body Name
+             * @description The board or council that meets.
+             */
+            body_name?: string | null;
+            /**
+             * Canceled
+             * @description The notice says the meeting is canceled.
+             * @default false
+             */
+            canceled: boolean;
+            /**
+             * Date
+             * @description ISO date, in the place's own time zone.
+             */
+            date: string;
+            /** Location */
+            location?: string | null;
+            /**
+             * Source Url
+             * @description The notice or calendar page the meeting was read from.
+             */
+            source_url?: string | null;
+            /**
+             * Tentative
+             * @description The date is expected but not yet posted.
+             * @default false
+             */
+            tentative: boolean;
+            /**
+             * Time
+             * @description The start time the notice gives, as written; null when it gives none.
+             */
+            time?: string | null;
+            /** Title */
+            title: string;
+            /**
+             * Topic Upcoming Id
+             * @description Pass to GET /api/meetings/{id}/calendar.ics for a calendar entry.
+             */
+            topic_upcoming_id: string;
+        };
+        /** UpcomingMeetings */
+        UpcomingMeetings: {
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["UpcomingMeeting"][];
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /**
+             * Total
+             * @description Upcoming meetings on record for the place, before the limit.
+             * @default 0
+             */
+            total: number;
+        };
         /** UserResponse */
         UserResponse: {
             /** Avatar Url */
@@ -28164,7 +28363,7 @@ export interface operations {
                 /** @description Place name within the state. */
                 city?: string | null;
                 /** @description Only events put on by this kind of host. */
-                kind?: ("venue" | "nonprofit") | null;
+                kind?: ("venue" | "nonprofit" | "city") | null;
                 limit?: number;
             };
             header?: never;
@@ -30611,6 +30810,38 @@ export interface operations {
             };
         };
     };
+    get_place_money_and_talk_api_money_and_talk_place_get: {
+        parameters: {
+            query: {
+                /** @description One government exactly, by its id. */
+                jurisdiction_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceMoneyAndTalkResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_money_flow_api_money_flow_get: {
         parameters: {
             query?: {
@@ -31607,6 +31838,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LocalEvents"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    place_upcoming_meetings_api_places__jurisdiction_id__upcoming_meetings_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description A jurisdiction_id, or a census geoid. */
+                jurisdiction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpcomingMeetings"];
                 };
             };
             /** @description Validation Error */

@@ -7,6 +7,7 @@ import { fetchPlace, type PlaceIdentity } from '../../api/places'
 import { fetchPlacePhoto, type PlacePhoto } from '../../api/placePhoto'
 import { GET_WEEKLY_HASH } from '../../components/place/townWeekly'
 import FollowTargetButton from '../../components/FollowTargetButton'
+import NicknameLine from '../../components/place/PlaceNickname'
 import PlacePhotoHeader from '../../components/PlacePhotoHeader'
 import SaveFavoritePlaceButton from '../../components/SaveFavoritePlaceButton'
 import LoadError from '../../components/loading/LoadError'
@@ -83,6 +84,7 @@ export function TownMasthead({ place, photo, front, weekly = true, events = fals
         <div data-testid="town-masthead">
           <p className="place-banner__eyebrow">Our Town</p>
           <Name className="place-banner__name">{place.name}</Name>
+          <NicknameLine nickname={place.nickname} sourceUrl={place.nickname_source_url} className="place-banner__nickname" />
           <p className="place-banner__dateline">{townDateline(place, today)}</p>
         </div>
       </PlacePhotoHeader>

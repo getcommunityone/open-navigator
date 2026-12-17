@@ -4801,3 +4801,10 @@ Listed in the [state grants, budgets and ACFR inventory](../development/state-gr
   files need the author, the licence and a link, so every place photo shows a credit line linking to its Commons page
   ("[author] · [licence] · via Wikimedia Commons"). The files are chosen through Wikidata (P948 page banner, then P18
   image), and Wikidata itself is CC0. Loader: `python -m ingestion.wikidata.place_images`. Date reviewed: 15 Dec 2026.
+
+### Wikidata place nicknames (#4212)
+
+- **Wikidata**: https://www.wikidata.org/ , the nickname property P1449, read through the Wikidata Query Service
+  https://query.wikidata.org/sparql . Wikidata is CC0. A nickname shows only after a person approves it, and it links to
+  its Wikidata item. Loader: `python -m ingestion.wikidata.place_nicknames`. Page:
+  [Place nicknames from Wikidata](./wikidata-place-nicknames.md). Date reviewed: 17 Dec 2026.

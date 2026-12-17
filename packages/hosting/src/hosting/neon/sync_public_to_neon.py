@@ -337,6 +337,7 @@ CIVIC_SERVING = frozenset(
         # ~1-2 MB — Neon event_documents has no transcript content, #496)
         "topic_transcript_link",
         "topic_money_and_talk",
+        "place_money_and_talk",  # one town's budget beside its decisions (#4226), ~800 rows
         "policy_question_trend",
         # decision detail + arguments
         "decision_speakers",
@@ -525,6 +526,7 @@ LAKEBASE_SERVING = frozenset(
         "jurisdiction_contact",
         "place_topic_contact",
         "place_photo",
+        "place_nickname",  # the approved Wikidata nickname, "Around [nickname]" (#4212)
         "special_districts",
         # map layers and nearby help: care, jobs, venues, deadly crashes, data center buildings and comments
         "care_location",

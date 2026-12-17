@@ -15,7 +15,7 @@ export default function TownEvents() {
   useDocumentTitle(`Events: ${townLabel(place)}`)
   return (
     <div data-testid="town-events">
-      <h1 className="text-3xl font-bold text-gray-900">Events in {place.name}</h1>
+      <h1 className="text-3xl font-bold text-gray-900" style={{ fontFamily: 'Merriweather, Georgia, serif' }}>Events in {place.name}</h1>
       <p className="mt-2 text-gray-700">
         Looking for council and board meetings?{' '}
         <Link to={townPath(place.jurisdiction_id, 'meetings')} className="font-semibold text-teal-800 underline">
@@ -31,7 +31,7 @@ export default function TownEvents() {
       )}
       {data && data.events.length > 0 && (
         <div className="mt-4">
-          <LocalEventList events={data.events} />
+          <LocalEventList events={data.events} filters />
           <LocalEventSource events={data.events} />
         </div>
       )}

@@ -23,15 +23,16 @@ from api.routes.search_postgres import get_db_pool
 router = APIRouter(tags=["events"])
 tracer = trace.get_tracer(__name__)
 
-HostKind = Literal["venue", "nonprofit"]
+HostKind = Literal["venue", "nonprofit", "city"]
 
 
 class LocalEvent(BaseModel):
     local_event_id: str
     host_kind: HostKind
-    host_name: str = Field(..., description="The venue or nonprofit putting it on.")
+    host_name: str = Field(..., description="The venue, nonprofit or city putting it on.")
     title: str
     event_date: date
+    event_end_date: date | None = Field(None, description="The last day of a multi-day event the source prints as a range; event_date is the first day.")
     date_inferred: bool = Field(False, description="The source printed no year; we worked it out from the weekday and the day we read it.")
     start_time: str | None = Field(None, description="HH:MM, local time, as the source prints it.")
     location: str | None = None
@@ -50,7 +51,7 @@ class LocalEvents(BaseModel):
 
 
 _COLS = """
-    e.local_event_id, e.host_kind, e.host_name, e.title, e.event_date, e.date_inferred, e.start_time, e.location,
+    e.local_event_id, e.host_kind, e.host_name, e.title, e.event_date, e.event_end_date, e.date_inferred, e.start_time, e.location,
     e.ticket_url, e.source_url, e.fetched_at, e.jurisdiction_id, j.name AS place_name, e.state_code
 """
 
@@ -59,7 +60,7 @@ def events_sql(
     *, jurisdiction_id: str | None, state: str | None, kind: str | None, limit: int
 ) -> tuple[str, list[Any]]:
     """The list query and its parameters. ``total`` is counted over the whole scope, before the limit."""
-    where, params = ["e.event_date >= current_date"], []
+    where, params = ["coalesce(e.event_end_date, e.event_date) >= current_date"], []
     for column, value in (("jurisdiction_id", jurisdiction_id), ("state_code", state), ("host_kind", kind)):
         if value:
             params.append(value)

@@ -255,11 +255,21 @@ outputPorts:
   contractId: open-navigator-public-topic_money_and_talk
   type: table
   description: Per (jurisdiction, canonical COFOG theme, month) rollup of the "talk" (decision_count) vs the "money" (spend_amount = SUM(ABS(net_dollar_impact))) signals, powering the topic money-vs-talk web feature.
+- name: place_money_and_talk
+  version: 1.0.0
+  contractId: open-navigator-public-place_money_and_talk
+  type: table
+  description: One government's budget by category beside how often its meetings decided on that category (#4226), for a town's Government tab.
 - name: civicsearch_topic
   version: 1.0.0
   contractId: open-navigator-public-civicsearch_topic
   type: table
   description: The CivicSearch policy-topic taxonomy CivicSearch uses to tag meeting transcript snippets.
+- name: place_nickname
+  version: 1.0.0
+  contractId: open-navigator-public-place_nickname
+  type: table
+  description: The approved nickname of a place (#4212), one row per jurisdiction, shown as "Around [nickname]" under the place's name on its front page and Our Town Weekly.
 - name: browse_transcript_count
   version: 1.0.0
   contractId: open-navigator-public-browse_transcript_count

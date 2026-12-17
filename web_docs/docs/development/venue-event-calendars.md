@@ -90,3 +90,5 @@ the amphitheater. A discovered venue's id is `<candidate_key>_<jurisdiction_id>`
 Confidence: **high** = curated, or a venue-type name on the city's own facility list or in 2 or more meetings;
 **medium** = a venue-type name in one meeting, a park on a facility list or in 3 or more meetings; **low** = the rest
 (for example a facility whose name carries no venue word). A meeting count is a size, not a trend.
+
+A city's own events page (not a venue's) is read by `scrapers.venues.city_calendar`: see [City event calendars](./city-event-calendars.md).
