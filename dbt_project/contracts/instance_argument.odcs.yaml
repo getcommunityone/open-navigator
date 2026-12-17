@@ -75,6 +75,7 @@ schema:
     name: verbatim_excerpt
     logicalType: string
     physicalType: text
+    description: The argument snippet from this decision that was clustered into the canonical argument, as the AI analysis wrote it (problem diagnosis, causal story or proposed remedy), cut to 600 characters. When several snippets from one instance fall in the same argument, the closest match is kept. Built by llm.policy_questions.cluster_arguments.
   - id: source_view
     name: source_view
     logicalType: string
@@ -84,3 +85,4 @@ schema:
     name: match_score
     logicalType: number
     physicalType: double precision
+    description: Cosine similarity between this snippet's embedding and the canonical argument's cluster centroid (higher is closer, at most 1). The best score among the instance's snippets in that cluster.

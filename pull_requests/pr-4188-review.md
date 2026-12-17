@@ -14,9 +14,9 @@ verdict: approve
 This PR covers the 136 marts models whose file names start with a through l. It fills every blank model and column description in their yml files. It also completes the column lists of the non-enforced models against their final SELECT, and adds a yml for `ballot_measures`. It changes yml description text and column lists only, with no SQL, tests, data types or constraints. `dbt parse` passes, and the manifest shows 2,136 columns across the 136 models with none blank. Spot-checks against the SQL agreed with the text. Verdict: approve.
 
 ## Scope of Change
-- Files changed: 26 (+~950 / -3), all under `dbt_project/models/marts/*.yml`, plus this review file
+- Files changed: 26 yml files under `dbt_project/models/marts/` (+~950 / -3), 27 generated ODCS contracts under `dbt_project/contracts/` (+263, description lines only, from `python -m models.odcs --write`), plus this review file
 - Areas touched: dbt_project (yml docs only)
-- Commits: e1faa4d1f docs(dbt): describe every column of marts models a-l
+- Commits (plus a contracts regeneration commit): e1faa4d1f docs(dbt): describe every column of marts models a-l
 - Range reviewed: `1a2c433e4..e1faa4d1f`
 
 ## CI Status
@@ -56,7 +56,7 @@ None.
 | Tests | n/a | No behaviour change; no tests added or removed, per the issue |
 
 ## Test Coverage
-`dbt parse` was run locally (offline profile, dbt 1.12.8, postgres adapter 1.11.0) and passed with no errors. A manifest check confirmed 0 blank model or column descriptions in the 136-model share. The warehouse isn't reachable from the cloud session, so `dbt ls --select <model>+` was not run; it isn't needed, because no SQL changed.
+The first CI run failed Backend Tests at `python -m models.odcs --check`: the generated ODCS contracts carry the column descriptions, so they were stale. They were regenerated with `python -m models.odcs --write`. Locally, `--check` now passes and `pytest packages/datamodels/tests` passes (38 tests). `dbt parse` was run locally (offline profile, dbt 1.12.8, postgres adapter 1.11.0) and passed with no errors. A manifest check confirmed 0 blank model or column descriptions in the 136-model share. The warehouse isn't reachable from the cloud session, so `dbt ls --select <model>+` was not run; it isn't needed, because no SQL changed.
 
 ## Verdict
 Approve. Merge once the required checks are green.
