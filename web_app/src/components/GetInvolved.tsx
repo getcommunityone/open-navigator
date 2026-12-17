@@ -1,5 +1,7 @@
 import { HeartIcon, LightBulbIcon, UserGroupIcon } from '@heroicons/react/24/outline'
+import { useSavedState } from '../contexts/LocationContext'
 import { contactMailto } from '../utils/contact'
+import { mayAsk } from '../utils/givingStates'
 
 /** CommunityOne's volunteer project on DemocracyLab (#2069). */
 export const DEMOCRACYLAB_PROJECT_URL = 'https://www.democracylab.org/projects/1951'
@@ -42,13 +44,20 @@ export const GET_INVOLVED = [
  * `/support` began opening Chat and contact (#4211).
  */
 export default function GetInvolved() {
+  const state = useSavedState()
+  return <GetInvolvedView canAsk={mayAsk(state, state)} />
+}
+
+/** The cards. Donate is left out unless the reader's saved town is in a state where we may ask for a gift (#4339). */
+export function GetInvolvedView({ canAsk }: { canAsk: boolean }) {
+  const cards = GET_INVOLVED.filter((c) => c.key !== 'donate' || canAsk)
   return (
     <section id="get-involved" className="mt-8" aria-labelledby="get-involved-heading">
       <h2 id="get-involved-heading" className="mb-4 text-2xl font-bold" style={{ color: '#354F52' }}>
         Get involved
       </h2>
-      <ul className="grid gap-6 md:grid-cols-3">
-        {GET_INVOLVED.map(({ key, title, body, cta, href, external, Icon }) => (
+      <ul className={`grid gap-6 ${canAsk ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}>
+        {cards.map(({ key, title, body, cta, href, external, Icon }) => (
           <li key={key} className="bg-white rounded-xl shadow p-6 flex flex-col">
             <Icon className="h-8 w-8 mb-3" style={{ color: '#354F52' }} aria-hidden="true" />
             <h3 className="text-lg font-semibold mb-2" style={{ color: '#354F52' }}>
