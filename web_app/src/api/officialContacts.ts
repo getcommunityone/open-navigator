@@ -31,6 +31,15 @@ export interface OfficialContactsResponse {
   office_contact?: OfficeContact | null
 }
 
+/** A county's current officers with an official phone or email (#2480), in the same shape; no general office is served. */
+export async function fetchCountyOfficialContacts(stateCode: string, county: string, limit = 10): Promise<OfficialContactsResponse> {
+  const { data } = await api.get<{ state_code: string; county: string; available: boolean; officials: OfficialContact[] }>(
+    '/officials/county-contacts',
+    { params: { state: stateCode, county, limit } },
+  )
+  return { state_code: data.state_code, city: data.county, available: data.available, officials: data.officials, office_contact: null }
+}
+
 export async function fetchOfficialContacts(stateCode: string, city: string, limit = 10): Promise<OfficialContactsResponse> {
   const { data } = await api.get<OfficialContactsResponse>('/officials/contacts', { params: { state: stateCode, city, limit } })
   return data
