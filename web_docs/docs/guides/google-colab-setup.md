@@ -308,7 +308,7 @@ for i in tqdm(range(100), desc="Processing"):
 **Recommended folder structure:**
 
 ```
-MyDrive/
+MyDrive/CommunityOne/
 ├── open-navigator/ # Git repository
 │ ├── scripts/
 │ ├── dbt_project/
