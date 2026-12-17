@@ -107,4 +107,5 @@ Suggested question:
   and nothing on it can take a number.
 - **The page stays out of the sitemap until texts are on,** so readers aren't sent to a feature they can't use yet. Anyone
   with the link can open it. When texts are turned on, set `sitemap` to true for `/text-alerts` in
-  `web_app/src/data/seo/routes.json`, and remove the line on the page that says texts aren't on yet.
+  `web_app/src/data/seo/routes.json`, and remove the line on the page that says
+  sign-up isn't open yet.

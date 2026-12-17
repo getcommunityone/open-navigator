@@ -43,7 +43,7 @@ When you use certain features of the Service, we may collect:
 
 **Mobile number (only if you turn on text alerts):**
 - Your US mobile number, when you agreed to get texts, and which wording you agreed to
-- The days we texted you and whether each text went out (this record doesn't hold your number)
+- The days we texted you, which alert it was and whether it went out (this record doesn't hold your number)
 
 **User-Generated Content:**
 - Comments or feedback you submit
@@ -103,6 +103,7 @@ We may use your email address to:
 your mobile number only to:
 - Text you a code to confirm the number is yours
 - Text you about public meetings and hearings on the topics and places you follow
+- Answer your replies, such as STOP or HELP, and make sure one number isn't used by two accounts
 
 You may receive up to 1 alert a day, plus a code each time you ask for one. Message and data rates may apply. Reply STOP
 to any text to stop, or HELP for help. We don't use your number for marketing or fundraising.
@@ -231,8 +232,8 @@ We may share information in other circumstances with your explicit consent.
 ### 6.5 Mobile Numbers and Text Message Consent
 
 **We don't sell mobile numbers or text message consent, and we don't share them with third parties or affiliates for
-marketing or promotional purposes.** Nothing else in this section changes that. The only companies that receive your
-number are those that deliver our texts to you and host our service.
+marketing or promotional purposes.** This holds even where sections 6.2 to 6.4 apply. The only companies that receive
+your number in the normal course of our work are those that deliver our texts to you and host our service.
 
 ## 7. Data Security
 
@@ -342,7 +343,8 @@ You have the right to request deletion of:
 You can opt out of:
 - **Email communications:** Unsubscribe link in all emails
 - **Text alerts:** Reply STOP to any text, or turn texts off in Settings → Following. Either way we delete your number
-  from our database at once. Deleting your account deletes it too.
+  and your agreement to get texts from our database at once. We keep the record of which days we texted you, without your
+  number, until your account is deleted.
 - **Cookies:** Browser settings (may affect functionality)
 - **Analytics:** if your browser sends Do Not Track or Global Privacy Control, Google Analytics is not loaded at all
 

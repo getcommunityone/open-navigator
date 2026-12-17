@@ -16,7 +16,7 @@ const inHtml = (s: string) => s.replace(/"/g, '&quot;').replace(/'/g, '&#x27;')
 describe('Text alerts page (#4290)', () => {
   it('says what the texts are, how often, who sends them and how to stop', () => {
     expect(html).toContain(TEXT_ALERTS_TITLE)
-    for (const words of ['at most one a day', '501(c)(3) nonprofit', 'We never text to raise money', 'Reply STOP to any text', 'HELP for help']) {
+    for (const words of ['plus a code each time you ask for one', '501(c)(3) nonprofit', 'We never text to raise money', 'Reply STOP to any text', 'HELP for help']) {
       expect(html).toContain(words)
     }
   })

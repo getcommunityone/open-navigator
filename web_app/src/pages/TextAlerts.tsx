@@ -47,15 +47,15 @@ export default function TextAlerts() {
         Get a text when a public meeting or hearing is coming up on something you follow, in a place you follow.
       </p>
       <p className="mt-3">
-        Each text names one meeting or hearing and links to the official agenda or notice. You get at most one a day,
-        between 9 a.m. and 8 p.m. where the place is.
+        Each alert names one meeting or hearing and links to the official agenda or notice. You get at most one alert a
+        day, between 9 a.m. and 8 p.m. where the place is, plus a code each time you ask for one to confirm your number.
       </p>
       <p className="mt-3">
         Texts come from CommunityOne Navigator, a service of CommunityOne, a 501(c)(3) nonprofit. They are notices from
         public records. We never text to raise money, or to ask you to support or oppose anything.
       </p>
       <p className="mt-3 text-sm text-slate-600">
-        We turn texts on once the phone carriers approve them. Until then, the switch doesn&apos;t show in Settings.
+        Sign-up opens once the phone carriers approve our texts. Until then, Settings doesn&apos;t offer them.
       </p>
 
       <section className="mt-8" aria-labelledby="sign-up">
