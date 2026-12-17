@@ -400,7 +400,7 @@ On every page, and the front door.
 - ✅ **Header**
   - ✅ CommunityOne Navigator (the logo): home, keeping the chosen place
   - ✅ Place or National
-    - ✅ Find your town, by address, ZIP or city *(added)*
+    - ✅ Find your town, by ZIP, city or county *(added)*
     - ✅ Saved places *(added)*
     - ✅ A question when a ZIP is split between towns *(added)*
   - ✅ Your Town: opens /your-town
@@ -411,7 +411,7 @@ On every page, and the front door.
   - ✅ Phone menu *(added)*
   - ✅ Phone bar *(added)*: Home, Your Town, Data Stories, Search
 - ✅ **Home** `/`: says what the site is for, finds your town, then the story map
-  - ✅ Find my town: an address, a city or a ZIP
+  - ✅ Find my town: a ZIP, or a city or county (#4306)
   - ✅ What's happening in your town *(added)*: for a reader with a saved town
   - ✅ Three doors: Your Town, Data Stories, Search
   - ✅ Data stories
@@ -436,7 +436,7 @@ On every page, and the front door.
 
 | Filter | Choices | Status |
 |---|---|---|
-| **Place** | National, state, or city, by address, ZIP or name | ✅ |
+| **Place** | National, state, or city, by ZIP or name | ✅ |
 
 **Home search box**
 
