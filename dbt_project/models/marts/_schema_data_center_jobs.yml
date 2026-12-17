@@ -95,10 +95,12 @@ models:
           - type: primary_key
         tests: [unique, not_null]
       - name: name
+        description: "The source's name as cited on the jobs screen (from the data_center_job_sources seed)."
         data_type: text
         constraints:
           - type: not_null
       - name: url
+        description: "The source's home page, linked from the jobs screen."
         data_type: text
         constraints:
           - type: not_null
@@ -111,6 +113,7 @@ models:
         description: "The site's own words, verbatim; null when none was read."
         data_type: text
       - name: description_source_url
+        description: "The page the verbatim description (or, for an official source, the data) was read from; null when none."
         data_type: text
       - name: automated_access
         description: "public_data, prohibited_by_terms or not_pulled."
