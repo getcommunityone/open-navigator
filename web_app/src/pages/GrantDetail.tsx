@@ -1,3 +1,4 @@
+import RecordActions from '../components/actions/RecordActions'
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import api from '../lib/api'
@@ -243,6 +244,9 @@ export default function GrantDetail() {
             )}
           </div>
         )}
+
+        {/* #4252: give to the nonprofit that received the grant, when its tax number is on the filing. */}
+        <div className="mb-6"><RecordActions kind="organization" ein={grant.grantee_ein} orgName={grant.grantee_name} stateCode={grant.grantee_state_code} /></div>
 
         {/* Source link */}
         {grant.source_url && (

@@ -386,8 +386,14 @@ function MeetingDetailBody() {
           </div>
         )}
 
-        {/* #4210: contact an official of the place. The meeting response has no jurisdiction_id, so no follow-place. */}
-        <RecordActions kind="meeting" placeName={data.jurisdiction_name} jurisdictionType={data.jurisdiction_type} stateCode={data.state_code} />
+        {/* #4210, #4252: a meeting still ahead leads with the calendar; a past one with an official of the place. */}
+        <RecordActions
+          kind="meeting"
+          placeName={data.jurisdiction_name}
+          jurisdictionType={data.jurisdiction_type}
+          stateCode={data.state_code}
+          meeting={{ date: data.meeting_date, title: null, bodyName: data.body_name, url: typeof window === 'undefined' ? null : `${window.location.origin}/meetings/${data.event_meeting_id}` }}
+        />
 
         {/* The same "how this summary was made" drill-down as the decision page (#798, #1099). */}
         <AnalysisProvenance provenance={data.provenance} />
