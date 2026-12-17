@@ -4,8 +4,7 @@ branch: docs/4301-credit-us
 title: "docs(license): tell people how to credit CommunityOne Navigator"
 author: jcbowyer
 reviewed_at: 2026-12-17
-reviewer: github-actions
-head_sha: 2c05b99a3b6344dab6eede4da6b306beec568ada
+reviewer: coordinator (the authoring agent; no separate reviewer)
 verdict: approve
 ---
 
@@ -13,30 +12,30 @@ verdict: approve
 
 ## Summary
 
-Automated review (#648) for PR #4325 on `docs/4301-credit-us`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Adds a "Credit us" section to the README, a `CITATION.cff` file, and the same wording on the two citation pages, all
+linking to communityone.com. The license stays standard MIT; only the copyright holder's name changes, to the
+nonprofit's name. No code changes.
 
 ## Scope of Change
 
-- `CITATION.cff`
-- `CITATIONS.md`
-- `LICENSE`
-- `README.md`
-- `web_docs/docs/data-sources/citations.md`
-- `web_docs/docs/development/brand-name.md`
+- Files changed: 6, plus this review
+- Areas touched: root files, web_docs
+- Range reviewed: `2bdf86949..2c05b99a3`
 
 ## CI Status
 
-See the PR checks on `2c05b99a3b63`.
+Running when this was written. The PR merges only if every required check passes on the latest commit.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
+- Secrets: clean
+- Fabricated data: clean. `CITATION.cff` leaves out version and release date, since none is set.
+- Personal data: clean. The author is the organization, not a person.
+- Destructive data changes: clean
 
 ## Strengths
 
-- Automated scans found no secret/credential patterns in added lines.
+- Says plainly which part is a request and which part the license requires.
 
 ## Findings
 
@@ -44,13 +43,25 @@ See the PR checks on `2c05b99a3b63`.
 
 None.
 
-### 🟡 Should fix (Important)
+### 🟡 Should fix (Important, non-blocking)
 
-None from automated heuristics.
+None.
 
-### 🔵 Nit (Minor)
+### 🔵 Nits / suggestions (Minor)
 
-None from automated heuristics.
+- Other docs pages still link to the repository's old address, which redirects. Fix them when they're next edited.
+
+## Repo-Rule Compliance
+
+| Rule | Pass? | Notes |
+|---|---|---|
+| Issue first | Yes | #4301, four parts, story MAP-16.4 |
+| Conventional Commits | Yes | |
+| Docs | Yes | No new root `.md`; `brand-name.md` updated |
+
+## Test Coverage
+
+`cffconvert --validate` passes against CFF 1.2.0, and `tests/test_brand_name.py` passes (9). The docs build runs in CI.
 
 ## Verdict
 
