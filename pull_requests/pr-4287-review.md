@@ -4,8 +4,8 @@ branch: fix/4282-topic-result-links
 title: "fix(search): topic results open their decision or meeting, not Page Not Found"
 author: jcbowyer
 reviewed_at: 2026-12-17
-reviewer: github-actions
-head_sha: 3c4d2b768fda7572cb909c068ebb863d11652b6b
+reviewer: the authoring agent (no separate reviewer)
+head_sha: 0dbc8cb97376de181e8099d8c112fca045c0f58c
 verdict: approve
 ---
 
@@ -13,34 +13,29 @@ verdict: approve
 
 ## Summary
 
-Automated review (#648) for PR #4287 on `fix/4282-topic-result-links`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Search results for meeting topics linked to a page that doesn't exist. They now open the topic's decision, or its
+meeting. Links already saved go to the same place. Nothing blocking was found. The author wrote this review, so it isn't
+an independent read.
 
 ## Scope of Change
 
-- `api/main.py`
-- `api/routes/event_topics.py`
-- `api/routes/search_postgres.py`
-- `tests/db/test_topic_links_4282.py`
-- `tests/test_api_in_site_links_4282.py`
-- `web_app/src/App.tsx`
-- `web_app/src/lib/api.types.ts`
-- `web_app/src/pages/TopicLinkRedirect.test.tsx`
-- `web_app/src/pages/TopicLinkRedirect.tsx`
-- `web_docs/docs/guides/site-navigation.md`
+- Areas: api / web_app / web_docs / tests.
 
 ## CI Status
 
-See the PR checks on `3c4d2b768fda`.
+See the PR's Checks tab; the four required checks must be green on the latest commit before merge.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
+- Secrets: clean.
+- Fabricated data: clean. Test rows live in temp tables.
+- Personal data and privacy: clean. The new route returns an id and a link.
+- Destructive or bulky data changes: none.
 
 ## Strengths
 
-- Automated scans found no secret/credential patterns in added lines.
+- Search and the old-link lookup share one rule, and a database test holds them to the same answer.
+- A new test checks every in-site link the API routes build against the web app's routes.
 
 ## Findings
 
@@ -48,13 +43,13 @@ See the PR checks on `3c4d2b768fda`.
 
 None.
 
-### 🟡 Should fix (Important)
+### 🟡 Should fix (Important, non-blocking)
 
-None from automated heuristics.
+None.
 
-### 🔵 Nit (Minor)
+### 🔵 Nits / suggestions (Minor)
 
-None from automated heuristics.
+- The link test reads the source text, so a link put together in an unusual way could be missed.
 
 ## Verdict
 
