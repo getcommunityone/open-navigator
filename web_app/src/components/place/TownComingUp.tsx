@@ -37,7 +37,7 @@ export function TownComingUpList({ items, total, place }: { items: UpcomingMeeti
                 {[meetingDay(m.date), m.time, m.tentative ? 'date expected, not yet posted' : null].filter(Boolean).join(' · ')}
               </p>
               <h3 className="mt-0.5 text-base font-semibold text-gray-900">
-                {m.canceled && <span className="mr-2 rounded bg-gray-200 px-1.5 py-0.5 text-xs font-bold uppercase text-gray-800">Canceled</span>}
+                {m.canceled && <span className="mr-2 rounded bg-gray-200 px-1.5 py-0.5 text-xs font-bold text-gray-800">Canceled</span>}
                 {m.title}
               </h3>
               {(body || m.location) && <p className="text-sm text-gray-700">{[body, m.location].filter(Boolean).join(' · ')}</p>}

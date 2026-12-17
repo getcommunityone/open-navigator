@@ -28,7 +28,7 @@ in <town>": up to 10 posted meetings and hearings from `public.topic_upcoming`, 
 (`GET /api/places/{jurisdiction_id}/upcoming-meetings`). Two sources posting the same body's meeting on the same day
 count as one. Each has Add to calendar and Send to someone (the same buttons as a topic card, firing the same
 `add_to_calendar` events) and a link to the notice. A meeting whose title says "Canceled" is marked and has no calendar
-button. A town with none on record says "No upcoming meetings on our records for <town>."
+button. A town with none on record says "No upcoming meetings on our records for [town]."
 
 A meeting with no known place, time or contact says so in plain words and offers only the actions that remain
 possible. For example, with no official contact there is no Write or Call. Only Attend shows, with "We don't have an
