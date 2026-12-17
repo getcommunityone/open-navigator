@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { fetchDonationConfig, type DonationConfig } from '../../api/donations'
+import { fetchPlace } from '../../api/places'
 import { gaClientId, track } from '../../lib/analytics'
 import { everyOrgDonateUrl, newPartnerDonationId } from '../../utils/donateLink'
 import FollowTargetButton from '../FollowTargetButton'
@@ -8,8 +9,10 @@ import OfficialActions from './OfficialActions'
 import {
   GENERAL_SUBJECT,
   hasAnyAction,
+  placeToLookUp,
   recordActionPlan,
   withGiving,
+  withPlace,
   type RecordActionInput,
   type RecordActionPlan,
 } from './recordActionPlan'
@@ -27,9 +30,18 @@ export default function RecordActions(props: RecordActionInput) {
   // Giving is the only thing an organization page offers, so ask whether it is switched on first: otherwise the heading
   // would show with nothing under it.
   const giving = useQuery({ queryKey: ['donations', 'config'], queryFn: fetchDonationConfig, staleTime: 60 * 60_000, retry: 0, enabled: Boolean(full.donate) })
-  const plan = withGiving(full, giving.data)
   const ref = useRef<HTMLElement | null>(null)
   const [near, setNear] = useState(false)
+  // A decision or meeting names its city but not its place id, so ask for it once the block is near the screen.
+  const lookup = placeToLookUp(full)
+  const found = useQuery({
+    queryKey: ['place', 'by-name', lookup?.state, lookup?.city],
+    queryFn: () => fetchPlace(lookup as { state: string; city: string }),
+    staleTime: 60 * 60_000,
+    retry: 0,
+    enabled: near && Boolean(lookup),
+  })
+  const plan = withPlace(withGiving(full, giving.data), found.data, props.jurisdictionType)
   useEffect(() => {
     const el = ref.current
     if (!el || near) return

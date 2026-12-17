@@ -23,6 +23,8 @@ export interface LocationPoint {
   town: string | null
   state_code: string | null
   source_url: string | null
+  /** Distinct meetings that name the place (#4135); null when it has no clear venue match. */
+  meeting_count?: number | null
   lat: number
   lon: number
 }

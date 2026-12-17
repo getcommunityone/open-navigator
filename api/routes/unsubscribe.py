@@ -1,6 +1,6 @@
 """Unsubscribe from email with a signed link, no sign-in (#3576).
 
-Every email carries stop links (one per place or topic, and "Stop all email from Open Navigator") and a
+Every email carries stop links (one per place or topic, and "Stop all email from CommunityOne Navigator") and a
 ``List-Unsubscribe`` header; each holds a token made by ``core_lib.email.make_token`` (HMAC-SHA256 over the user id,
 the scope and the place or topic key, signed with ``EMAIL_TOKEN_SECRET``; no email address, no expiry).
 
@@ -65,7 +65,7 @@ class UnsubscribeAnswer(BaseModel):
     target_id: str | None = None
     # The place or topic name; None for "all", or when the site no longer serves that place or topic.
     label: str | None = None
-    # What stops, in words: "Our Town Weekly for Tuscaloosa", "alerts for Data centers", "all email from Open Navigator".
+    # What stops, in words: "Our Town Weekly for Tuscaloosa", "alerts for Data centers", "all email from CommunityOne Navigator".
     what: str
     stopped: bool
 
@@ -105,7 +105,7 @@ def _db_failed(db: Session, exc: SQLAlchemyError) -> JSONResponse:
 
 def _what(db: Session, claim: UnsubscribeClaim) -> tuple[str | None, str]:
     if claim.scope == "all":
-        return None, "all email from Open Navigator"
+        return None, "all email from CommunityOne Navigator"
     label = follows._labels(db, claim.scope, [claim.target]).get(claim.target)
     if claim.scope == "place":
         return (

@@ -55,13 +55,13 @@ Google for Nonprofits gives eligible 501(c)(3) organizations free or heavily dis
 
 ## How CommunityOne Can Help
 
-Open Navigator surfaces **43,000+ nonprofits** with IRS Form 990 data so your organization can:
+CommunityOne Navigator surfaces **43,000+ nonprofits** with IRS Form 990 data so your organization can:
 
 - **Benchmark** your financials against similar nonprofits in your region
 - **Find partners** — identify organizations with overlapping missions for coalition-building
 - **Research funders** — spot foundations that fund work like yours based on past 990 grant data
 
-→ [Explore nonprofit data in Open Navigator](https://www.communityone.com)
+→ [Explore nonprofit data in CommunityOne Navigator](https://www.communityone.com)
 
 ---
 

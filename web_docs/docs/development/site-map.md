@@ -666,25 +666,25 @@ Today most paths stop at a record. "Has it today" says whether the action is the
 
 ## Old pages the proposal doesn't mention
 
-These addresses still work. Each gets a home in the new map, or a redirect. Decided December 16, 2026:
-do all of these.
+Each old address gets a home in the new map, or a redirect. Decided December 16, 2026: do all of these.
+✅ is done in the code (#4211).
 
 | Page | What it is now | Recommendation |
 |---|---|---|
 | `/events` | Says there is no events calendar yet and links to real meetings. The made-up events are gone | Replace with Your town events |
-| `/services` | "Coming soon" page | Redirect to Get help here |
+| `/services` | "Coming soon" page | ✅ Opens Find help on Explore, until Get help here has an address without a place |
 | `/hackathons` | "Coming soon" page | Move to the docs in agile-navigator |
-| `/home-original` | The previous home page | Retire |
+| `/home-original` | The previous home page | ✅ Retired; opens the home page |
 | `/opensource` | Open source and contributing | Move to the docs in agile-navigator |
-| `/design-lab` | Design experiments | Retire from the public site |
-| `/nonprofits-hf` | Second nonprofit list | Redirect to Nonprofits |
-| `/dashboard`, `/analytics`, `/heatmap` | Early overview pages | Review, then redirect to Data Explorer or Data stories |
-| `/policy-map`, `/opportunities`, `/advocacy-topics` | State policy and advocacy pages | Review; keep anything useful under State bills or Take action |
-| `/documents` | Older minutes search | Redirect to Search, with Meeting documents chosen |
-| `/fact-checking`, `/debate-grader` | Early tools | Review, then keep under Take action or retire |
+| `/design-lab` | Design experiments | ✅ Retired; opens the home page |
+| `/nonprofits-hf` | Second nonprofit list | ✅ Opens Nonprofits |
+| `/dashboard`, `/analytics`, `/heatmap` | Early overview pages | ✅ Open the Data Explorer |
+| `/policy-map`, `/opportunities`, `/advocacy-topics` | State policy and advocacy pages | ✅ `/opportunities` opens the state bills map; the other two stay |
+| `/documents` | Older minutes search | ✅ Opens Search with Meeting documents chosen |
+| `/fact-checking`, `/debate-grader` | Early tools | ✅ Open Explore, which is Take action |
 | `/money-and-talk` | Budgets beside what meetings discuss | Keep under Your town, Government |
-| `/feed-setup` | Choose what your feed shows | Merge into Profile, Newsletters and alerts |
-| `/support` | Contact page | Redirect to Chat and contact |
+| `/feed-setup` | Choose what your feed shows | ✅ Opens Settings, Following, which has places, topics and email alerts. The feed it set up was on no page any more; saved choices stay in the database |
+| `/support` | Contact page | ✅ Opens Chat and contact |
 
 ## Which site has what
 

@@ -337,7 +337,7 @@ POLITIFACT_SCALE = {
 
 ---
 
-## Use Cases for Open Navigator
+## Use Cases for CommunityOne Navigator
 
 ### 1. **Verify Claims from Government Meetings**
 

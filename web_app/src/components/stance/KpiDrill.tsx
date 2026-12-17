@@ -385,6 +385,8 @@ export function drillSummary(d: DrillKind, first: DrillPage | undefined, scopeLa
   }
   if (first.kind === 'speakers') return `${fmt(n)} ${n === 1 ? 'speaker' : 'speakers'} · ${scopeLabel}`
   // #1676: a meeting's reading carries no time, so the list says its links open the whole recording.
+  if (first.kind === 'readings' && d.kind === 'meetings')
+    return `${fmt(n)} ${n === 1 ? 'meeting' : 'meetings'} · ${scopeLabel} · each link opens the whole meeting`
   if (first.kind === 'readings')
     return `${fmt(n)} ${n === 1 ? 'meeting' : 'meetings'} · ${scopeLabel} · each link opens the whole meeting the AI read`
   if (first.kind === 'disagreement')

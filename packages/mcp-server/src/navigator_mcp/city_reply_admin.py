@@ -4,7 +4,7 @@
     .venv/bin/python -m navigator_mcp.city_reply_admin --check   # the database answers, the tools load
 
 Stdio only, on the owner's machine: it reads readers' unchecked replies and writes the local warehouse, so it is NOT
-part of the public, read-only Open Navigator MCP server. The logic and its safeguards live in
+part of the public, read-only CommunityOne Navigator MCP server. The logic and its safeguards live in
 ``ingestion.city_questions.review``; this file only exposes it.
 """
 

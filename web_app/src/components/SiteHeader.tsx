@@ -138,7 +138,6 @@ const HEADER_CSS = `
   body:has([data-story-bar]) .site-header .sh-trend { display: none; }
 }
 @media (max-width: 760px) {
-  .site-header .sh-brand-sub { display: none; }
   .site-header .sh-account-login { padding: 0 10px; font-size: 13px; }
   .site-header .sh-profile-name { display: none; }
 }
@@ -496,7 +495,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
     <header ref={headerRef} className="site-header" style={{ position: 'sticky', top: 0, zIndex: 50 }}>
       <style>{HEADER_CSS}</style>
       <div className="sh-top">
-        <Link to={homeHref} onClick={onNavClick(goHome)} aria-label="Open Navigator home" data-testid="header-home-link" className="sh-brand">
+        <Link to={homeHref} onClick={onNavClick(goHome)} aria-label="CommunityOne Navigator home" data-testid="header-home-link" className="sh-brand">
           {/* #3287: circular C1 badge is part of the full brand mark on desktop and mobile alike. */}
           <div
             className="font-mono-x"
@@ -506,11 +505,12 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
             C1
           </div>
           <div className="sh-brand-text">
+            {/* Owner, #4244: one name on two lines, "CommunityOne Navigator". Never "Open Navigator". */}
             <div className="font-display" style={{ fontSize: 18, fontWeight: 700, lineHeight: 1.05, letterSpacing: '-0.02em' }}>
-              Open Navigator
+              CommunityOne
             </div>
-            <div className="sh-brand-sub" style={{ fontSize: 11, color: '#78716c' }}>
-              by CommunityOne
+            <div className="sh-brand-sub" style={{ fontSize: 12, fontWeight: 600, color: '#57534e', letterSpacing: '0.02em' }}>
+              Navigator
             </div>
           </div>
         </Link>

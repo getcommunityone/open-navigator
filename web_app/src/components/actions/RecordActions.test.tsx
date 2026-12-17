@@ -8,7 +8,7 @@ vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ isAuthenticated
 vi.mock('../../lib/api', () => ({ default: { get: vi.fn(async () => ({ data: {} })), post: vi.fn(), delete: vi.fn() } }))
 
 import RecordActions, { DonateLinkView, RecordActionsView } from './RecordActions'
-import { curatedTopicOf, hasAnyAction, officialsCity, recordActionPlan, validEin, withGiving } from './recordActionPlan'
+import { curatedTopicOf, hasAnyAction, officialsCity, placeToLookUp, recordActionPlan, validEin, withGiving, withPlace } from './recordActionPlan'
 
 function render(ui: ReactElement): string {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -24,6 +24,27 @@ describe('recordActionPlan: which actions each record gets', () => {
     expect(p.place).toBeNull()
     expect(p.topic).toBeNull()
     expect(p.donate).toBeNull()
+  })
+
+  it('a decision or meeting follows the place looked up by its state and city', () => {
+    const p = recordActionPlan({ kind: 'meeting', placeName: 'Tuscaloosa', jurisdictionType: 'city', stateCode: 'AL' })
+    expect(placeToLookUp(p)).toEqual({ state: 'AL', city: 'Tuscaloosa' })
+    const city = { jurisdiction_id: 'tuscaloosa_0177256', name: 'Tuscaloosa', jurisdiction_type: 'city' }
+    expect(withPlace(p, city, 'city').place).toEqual({ id: 'tuscaloosa_0177256', name: 'Tuscaloosa' })
+    expect(withPlace(p, city, null).place?.id).toBe('tuscaloosa_0177256')
+    expect(withPlace(p, null, 'city').place).toBeNull()
+    expect(withPlace(p, undefined, 'city').place).toBeNull()
+  })
+
+  it('never follows a different government with the same name', () => {
+    const town = recordActionPlan({ kind: 'meeting', placeName: 'Auburn', jurisdictionType: 'town', stateCode: 'MA' })
+    expect(withPlace(town, { jurisdiction_id: 'x', name: 'Auburn', jurisdiction_type: 'city' }, 'town').place).toBeNull()
+    expect(withPlace(town, { jurisdiction_id: 'x', name: 'Auburn', jurisdiction_type: 'county' }, null).place).toBeNull()
+  })
+
+  it('asks for no place when the record has its id, or is a county', () => {
+    expect(placeToLookUp(recordActionPlan({ kind: 'body', jurisdictionId: 'tuscaloosa_0177256', placeName: 'Tuscaloosa city', stateCode: 'AL' }))).toBeNull()
+    expect(placeToLookUp(recordActionPlan({ kind: 'decision', placeName: 'Tuscaloosa County', jurisdictionType: 'county', stateCode: 'AL' }))).toBeNull()
   })
 
   it('a board with the place id gets officials, then follow the place', () => {

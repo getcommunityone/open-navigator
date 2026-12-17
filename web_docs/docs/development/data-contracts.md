@@ -85,6 +85,7 @@ one is left out but isn't listed here.
 | `news_story.paste_story_id` | `stg_news_paste_story.paste_story_id` | never on purpose: `stg_news_paste_story` is a staging view of pasted Google News stories, which Postgres can't reference; checked by a dbt relationships test instead (#3199) |
 | `organization_meeting_mention.event_person_id` | `event_person.event_person_id` | never as a constraint: `event_person` is partitioned and keyed with `extracted_at`, so Postgres can't reference `event_person_id` alone; checked by a dbt relationships test instead (#1063) |
 | `meeting_headline.video_id` | `event_youtube_with_jurisdiction.video_id` | `event_youtube_with_jurisdiction` is a view, which Postgres can't reference; checked by a dbt relationships test instead (#1846) |
+| `entertainment_location.venue_id` | `public_venue.venue_id` | `public_venue` is built in gold but not published to `public`; enforced in gold and checked by a dbt relationships test (#4135) |
 | `meeting_openpublica.government_id` | `openpublica_jurisdiction_crosswalk.government_id` | never on purpose: the crosswalk is matching machinery and stays in gold; the served row already carries `jurisdiction_id` (#2190) |
 
 ## What a contract holds

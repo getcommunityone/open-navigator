@@ -4,7 +4,7 @@ sidebar_position: 10
 
 # SEO Optimization Guide
 
-This guide explains the SEO improvements implemented for Open Navigator and provides recommendations for ongoing optimization.
+This guide explains the SEO improvements implemented for CommunityOne Navigator and provides recommendations for ongoing optimization.
 
 ## Yes Implemented Improvements
 
@@ -90,7 +90,7 @@ sitemap: {
 
 ```html
 <meta property="og:type" content="website" />
-<meta property="og:title" content="Open Navigator - AI-Powered Civic Engagement Platform" />
+<meta property="og:title" content="CommunityOne Navigator - AI-Powered Civic Engagement Platform" />
 <meta property="og:description" content="..." />
 <meta property="og:image" content="..." />
 ```
@@ -123,7 +123,7 @@ sitemap: {
 {
  "@context": "https://schema.org",
  "@type": "WebApplication",
- "name": "Open Navigator",
+ "name": "CommunityOne Navigator",
  "featureList": [...],
  "audience": {...}
 }
@@ -249,7 +249,7 @@ metadata: [
  - Example topics:
  - "How to Track Your City Council Meetings"
  - "Understanding Nonprofit Financial Data"
- - "Case Study: Using Open Navigator for Advocacy"
+ - "Case Study: Using CommunityOne Navigator for Advocacy"
 
 13. **Create FAQ Pages**
  - Answer common questions
@@ -268,7 +268,7 @@ metadata: [
  ```yaml
  ---
  sidebar_position: 1
- description: "Learn how to install and configure Open Navigator for tracking municipal meetings and policy opportunities."
+ description: "Learn how to install and configure CommunityOne Navigator for tracking municipal meetings and policy opportunities."
  ---
  ```
 

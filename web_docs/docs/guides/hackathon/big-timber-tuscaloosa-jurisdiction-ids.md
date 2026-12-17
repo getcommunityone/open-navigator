@@ -5,7 +5,7 @@ description: Bronze jurisdiction_id values (state, county, municipality, school 
 
 # Hackathon reference: Big Timber, MT & Tuscaloosa, AL jurisdiction IDs
 
-Open Navigator **`jurisdiction_id`** values follow the prefixed bronze convention (see migration `013_add_jurisdiction_id_prefix.sql`):
+CommunityOne Navigator **`jurisdiction_id`** values follow the prefixed bronze convention (see migration `013_add_jurisdiction_id_prefix.sql`):
 
 | Type | Pattern | Example |
 | ---- | ------- | ------- |

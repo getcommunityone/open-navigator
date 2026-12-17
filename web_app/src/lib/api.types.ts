@@ -6044,6 +6044,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/topics/{topic}/counted-meetings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Topic Counted Meetings
+         * @description One row per meeting behind a topic's meeting count; ``total`` equals caption-facts' ``meetings``.
+         */
+        get: operations["topic_counted_meetings_api_topics__topic__counted_meetings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/topics/{topic}/heat-by-year": {
         parameters: {
             query?: never;
@@ -9207,6 +9227,26 @@ export interface components {
              * @description count / comments; null when there are no comments.
              */
             share?: number | null;
+        };
+        /** CountedMeetingList */
+        CountedMeetingList: {
+            /**
+             * Available
+             * @description False until public.topic_meeting is published.
+             * @default false
+             */
+            available: boolean;
+            /** Items */
+            items?: components["schemas"]["ReadingMeeting"][];
+            /** State Code */
+            state_code?: string | null;
+            /** Topic Id */
+            topic_id?: number | null;
+            /**
+             * Total
+             * @description Meetings in scope: caption-facts' meetings for the nation or the state. Null when unavailable.
+             */
+            total?: number | null;
         };
         /** CountyCount */
         CountyCount: {
@@ -19877,6 +19917,12 @@ export interface components {
              */
             meetings?: number | null;
             /**
+             * Meetings Listed
+             * @description #1292: true when `meetings` is the nation's or a state's sum of topic_meeting_year, so GET /api/topics/{topic}/counted-meetings lists exactly those meetings. False under a city, for data centers without v4 readings, and when the count fell back to another source.
+             * @default false
+             */
+            meetings_listed: boolean;
+            /**
              * Official Against Meetings
              * @description #1330 reading: meetings where officials mostly opposed (P >= 0.7). Null when not loaded.
              */
@@ -22552,6 +22598,11 @@ export interface components {
             location_kind: "music_venue" | "arena_or_stadium" | "park";
             /** Lon */
             lon: number;
+            /**
+             * Meeting Count
+             * @description Distinct meetings that name the place (#4135); null when it has no clear venue match.
+             */
+            meeting_count?: number | null;
             /** Name */
             name: string;
             /**
@@ -32570,6 +32621,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TopicConferences"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    topic_counted_meetings_api_topics__topic__counted_meetings_get: {
+        parameters: {
+            query?: {
+                /** @description Optional 2-letter state code. */
+                state?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Topic query slug (e.g. data-centers) or topic id. */
+                topic: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CountedMeetingList"];
                 };
             };
             /** @description Validation Error */

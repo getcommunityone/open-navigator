@@ -1,7 +1,7 @@
 ---
 sidebar_position: 3
 title: Savings decisions
-description: Each decision taken to spend less on running Open Navigator, with its reason and whether the effect has been measured.
+description: Each decision taken to spend less on running CommunityOne Navigator, with its reason and whether the effect has been measured.
 ---
 
 # Savings decisions

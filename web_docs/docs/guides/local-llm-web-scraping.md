@@ -6,7 +6,7 @@ sidebar_position: 9
 
 Government sites change layout often. CSS selectors and regex break; a **local LLM** can extract **meetings, dates, and contacts** from cleaned page text without sending data to a cloud API.
 
-Open Navigator implements this as an optional layer on top of the existing meeting crawl (httpx / Playwright / BeautifulSoup).
+CommunityOne Navigator implements this as an optional layer on top of the existing meeting crawl (httpx / Playwright / BeautifulSoup).
 
 ## Pipeline
 

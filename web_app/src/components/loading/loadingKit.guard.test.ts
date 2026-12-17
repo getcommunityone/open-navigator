@@ -21,7 +21,6 @@ const STILL_TO_MOVE = [
   'components/MoneyGameModal.tsx',
   'components/OpenPublicaTranscript.tsx',
   'components/SocialStats.tsx',
-  'components/StoryLenses.tsx', // its Live update dot stays; its grey boxes move
   'components/TopicMeetingList.tsx',
   'components/batch/DataSourcesPanel.tsx',
   'components/bills/MeetingBillLinks.tsx',
@@ -34,7 +33,6 @@ const STILL_TO_MOVE = [
   'pages/DecisionDetail.tsx',
   'pages/EventBillDetail.tsx',
   'pages/FacebookMeetingsAdminPage.tsx',
-  'pages/FeedSetup.tsx',
   'pages/GrantDetail.tsx',
   'pages/HomeV9.tsx',
   'pages/JurisdictionsSearch.tsx',

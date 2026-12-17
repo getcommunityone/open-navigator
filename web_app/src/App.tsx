@@ -23,7 +23,6 @@ import KeepQueryRedirect from './components/KeepQueryRedirect'
 import { OLD_PAGE_REDIRECTS } from './data/oldPageRedirects'
 import { ADMIN_JURISDICTION_QUALITY, ADMIN_STORY_QUALITY } from './utils/adminPaths'
 import Profile from './pages/Profile'
-import FeedSetup from './pages/FeedSetup'
 import Explore from './pages/Explore'
 import Events from './pages/Events'
 import Developers from './pages/Developers'
@@ -408,7 +407,6 @@ function App() {
         <Route path="bills/:id" element={<EventBillDetail />} />
         <Route path="nonprofits" element={<Nonprofits />} />
         <Route path="profile" element={<Profile />} />
-        <Route path="feed-setup" element={<FeedSetup />} />
         <Route path="settings" element={<Settings />} />
         {/* Stop links in every email (#3576): what the link stops, one button, then a confirmation. No sign-in. */}
         <Route path="unsubscribe" element={<Unsubscribe />} />

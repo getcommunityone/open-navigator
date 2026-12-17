@@ -1,6 +1,6 @@
 /**
  * Settings → Following: the reader's email settings (#3578). How topic alerts arrive (in the Monday email, the default,
- * or an email of their own on days with something new) and one switch for all email from Open Navigator. Only the
+ * or an email of their own on days with something new) and one switch for all email from CommunityOne Navigator. Only the
  * server's settings are shown; nothing while they load or if they can't be loaded.
  * Design: web_docs/docs/development/weekly-email-and-alerts-design.md (Decision 5).
  */
@@ -13,7 +13,7 @@ const CHOICES: { value: AlertFrequency; label: string }[] = [
 ]
 
 // eslint-disable-next-line react-refresh/only-export-components
-export const ALL_EMAIL_LABEL = 'Email from Open Navigator'
+export const ALL_EMAIL_LABEL = 'Email from CommunityOne Navigator'
 
 export default function EmailPrefsPanel() {
   const e = useEmailPrefs()

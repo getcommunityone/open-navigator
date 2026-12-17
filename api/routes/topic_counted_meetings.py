@@ -1,0 +1,120 @@
+"""``GET /api/topics/{topic}/counted-meetings`` (#1292): the meetings behind a topic's meeting count, so the story
+Overview's meetings tile opens its list and the list adds up to it.
+
+The tile reads ``caption-facts``' ``meetings``, which for the nation and a state is ``sum(topic_meeting_year.meetings)``
+over rows with a state (``_fetch_topic_state_counts``). ``topic_meeting`` holds those meetings one row per topic and
+meeting, and ``topic_meeting_year`` aggregates it, so ``total`` here is that number:
+
+* ``state`` narrows to one state; without it, every meeting with a state (the nation is the states' sum).
+* A city scope is not served: the city count comes from other sources (``topic_place_meeting``, the data center
+  mentions), so a list could not promise to add up to it. The tile stays plain there.
+
+Each row is the meeting's place and date, newest first, with its title where ``topic_meeting_lean`` holds one. Nothing
+is estimated: a missing title is null. Until ``topic_meeting`` is published the route answers ``available: false`` and
+no rows, never a stand-in total. A count of meetings is a size, not a trend (CLAUDE.md, Trends Are Shares).
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+import asyncpg
+from fastapi import APIRouter, HTTPException, Path, Query
+from loguru import logger
+from opentelemetry import trace
+from pydantic import BaseModel, Field
+
+from api.routes.search_postgres import get_db_pool
+from api.routes.topic_caption_facts import RESOLVE_SQL, TOPIC_ALIASES
+from api.routes.topic_reading_meetings import ReadingMeeting, to_item
+
+router = APIRouter(prefix="/api/topics", tags=["topics"])
+tracer = trace.get_tracer(__name__)
+
+MAX_LIMIT = 100
+
+# $1 topic id, $2 state or null. Only meetings with a state: the nation's count is the states' sum.
+_WHERE = "m.topic_id = $1 AND m.state_code IS NOT NULL AND ($2::text IS NULL OR m.state_code = $2::text)"
+COUNT_SQL = f"SELECT count(*)::int FROM topic_meeting m WHERE {_WHERE}"
+# $3 limit, $4 offset.
+LIST_SQL = f"""
+    SELECT m.video_id, t.title, m.meeting_date, m.jurisdiction_name, m.state_code
+    FROM topic_meeting m
+    LEFT JOIN LATERAL (
+        SELECT l.event_title AS title FROM topic_meeting_lean l
+        WHERE l.video_id = m.video_id AND l.topic_id = m.topic_id AND l.event_title IS NOT NULL
+        ORDER BY l.event_title LIMIT 1
+    ) t ON TRUE
+    WHERE {_WHERE}
+    ORDER BY m.meeting_date DESC, m.video_id
+    LIMIT $3 OFFSET $4
+"""
+# The same list without titles, for a serving copy without topic_meeting_lean.
+LIST_NO_TITLE_SQL = f"""
+    SELECT m.video_id, NULL::text AS title, m.meeting_date, m.jurisdiction_name, m.state_code
+    FROM topic_meeting m
+    WHERE {_WHERE}
+    ORDER BY m.meeting_date DESC, m.video_id
+    LIMIT $3 OFFSET $4
+"""
+
+
+class CountedMeetingList(BaseModel):
+    available: bool = Field(False, description="False until public.topic_meeting is published.")
+    topic_id: int | None = None
+    state_code: str | None = None
+    total: int | None = Field(
+        None, description="Meetings in scope: caption-facts' meetings for the nation or the state. Null when unavailable."
+    )
+    items: list[ReadingMeeting] = Field(default_factory=list)
+
+
+async def _rows(conn: Any, params: list[Any]) -> list[Any]:
+    try:
+        return list(await conn.fetch(LIST_SQL, *params))
+    except asyncpg.exceptions.UndefinedTableError as e:
+        if "topic_meeting_lean" not in str(e):
+            raise
+        logger.warning("counted-meetings: topic_meeting_lean not published ({}); no titles", e)
+        return list(await conn.fetch(LIST_NO_TITLE_SQL, *params))
+
+
+@router.get("/{topic}/counted-meetings", response_model=CountedMeetingList)
+async def topic_counted_meetings(
+    topic: str = Path(..., description="Topic query slug (e.g. data-centers) or topic id."),
+    state: str | None = Query(None, description="Optional 2-letter state code."),
+    limit: int = Query(25, ge=1, le=MAX_LIMIT),
+    offset: int = Query(0, ge=0),
+) -> CountedMeetingList:
+    """One row per meeting behind a topic's meeting count; ``total`` equals caption-facts' ``meetings``."""
+    slug = TOPIC_ALIASES.get(topic.strip().lower(), topic.strip().lower())
+    state_code = state.strip().upper() if state and state.strip() else None
+    with tracer.start_as_current_span("topics.counted-meetings") as span:
+        span.set_attribute("counted.topic", slug)
+        span.set_attribute("counted.state", state_code or "")
+        try:
+            pool = await get_db_pool()
+            async with pool.acquire() as conn:
+                found = await conn.fetch(RESOLVE_SQL, slug)
+                if not found:
+                    raise HTTPException(status_code=404, detail="No such topic.")
+                topic_id = int(found[0]["topic_id"])
+                total = await conn.fetchval(COUNT_SQL, topic_id, state_code)
+                rows = await _rows(conn, [topic_id, state_code, limit, offset])
+        except HTTPException:
+            raise
+        except asyncpg.exceptions.UndefinedTableError as e:
+            logger.warning("counted-meetings: topic_meeting not published yet ({})", e)
+            span.set_attribute("counted.available", False)
+            return CountedMeetingList(state_code=state_code)
+        except Exception as exc:
+            logger.exception("counted-meetings failed")
+            span.record_exception(exc)
+            raise HTTPException(status_code=503, detail="This topic's meetings are unavailable right now.") from exc
+        return CountedMeetingList(
+            available=True,
+            topic_id=topic_id,
+            state_code=state_code,
+            total=int(total or 0),
+            items=[to_item(r) for r in rows],
+        )

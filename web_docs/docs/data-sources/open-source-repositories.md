@@ -4,7 +4,7 @@ displayed_sidebar: developersSidebar
 
 # Open Source Repository Data Sources
 
-Open Navigator treats **open source community projects as first-class citizens** alongside government jurisdictions and nonprofit organizations. This document lists civic tech and community infrastructure repositories related to public engagement.
+CommunityOne Navigator treats **open source community projects as first-class citizens** alongside government jurisdictions and nonprofit organizations. This document lists civic tech and community infrastructure repositories related to public engagement.
 
 ---
 
@@ -16,7 +16,7 @@ Open source projects are critical infrastructure for:
 - **Digital Public Goods** - Shared resources for common challenges
 - **Collaboration Networks** - Where maintainers and contributors work together
 
-**Mapping to Open Navigator Concepts:**
+**Mapping to CommunityOne Navigator Concepts:**
 - **Repositories** → "Jurisdictions" (each repo is a community)
 - **Maintainers/Contributors** → "Decision Makers" (people who merge PRs)
 - **Issues/Pull Requests** → "Causes" (opportunities to contribute)
@@ -232,7 +232,7 @@ for topic in topics:
 
 ---
 
-## Integration with Open Navigator
+## Integration with CommunityOne Navigator
 
 ### People Finder
 **Add maintainers and core contributors:**

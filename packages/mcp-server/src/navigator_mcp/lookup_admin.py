@@ -3,7 +3,7 @@
     claude mcp add website-lookup -- .venv/bin/python -m navigator_mcp.lookup_admin
 
 Stdio only, on the owner's machine: it writes the local warehouse (OPEN_NAVIGATOR_DATABASE_URL from .env) and is NOT
-part of the public, read-only Open Navigator MCP server. The logic lives in ``ingestion.website_lookup.assistant``
+part of the public, read-only CommunityOne Navigator MCP server. The logic lives in ``ingestion.website_lookup.assistant``
 (tested in CI); this file only exposes it. No tool fetches Google: the owner opens the link and pastes the answer.
 """
 

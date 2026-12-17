@@ -159,7 +159,7 @@ async def test_get_describes_what_it_would_stop_and_changes_nothing(session) -> 
         "scope": "all",
         "target_id": None,
         "label": None,
-        "what": "all email from Open Navigator",
+        "what": "all email from CommunityOne Navigator",
         "stopped": False,
     }
     assert _notify(session, 1, "place", "test_place_al") is True

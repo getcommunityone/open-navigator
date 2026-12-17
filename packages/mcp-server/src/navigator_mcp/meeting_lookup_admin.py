@@ -7,7 +7,7 @@ User scope and an absolute path (#3432): the default local scope only loads in t
 phone session started anywhere else had no meeting lookup tools.
 
 Stdio only, on the owner's machine: it writes the local warehouse (OPEN_NAVIGATOR_DATABASE_URL from .env) and is NOT
-part of the public, read-only Open Navigator MCP server. The logic lives in ``ingestion.meeting_lookup.assistant``
+part of the public, read-only CommunityOne Navigator MCP server. The logic lives in ``ingestion.meeting_lookup.assistant``
 (tested in CI); this file only exposes it. No tool fetches Google: the owner opens each link and pastes the answer.
 """
 

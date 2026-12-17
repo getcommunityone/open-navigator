@@ -1,7 +1,7 @@
 ---
 title: Explore census figures
 sidebar_label: Explore census figures
-description: The Analysis tab in Data explorer (Explore census figures) is one scrolling report over the ACS bundle, in five groups and twelve screens, each headed by a sentence computed from the data in view, paged with Continue and Back or the keyboard, every screen sized to fit the window, with data tables under every figure, the Open Navigator house theme, and a URL for every view.
+description: The Analysis tab in Data explorer (Explore census figures) is one scrolling report over the ACS bundle, in five groups and twelve screens, each headed by a sentence computed from the data in view, paged with Continue and Back or the keyboard, every screen sized to fit the window, with data tables under every figure, the CommunityOne Navigator house theme, and a URL for every view.
 ---
 
 # Data explorer: Explore census figures
@@ -31,7 +31,7 @@ heading ("Census Bureau figures for 52 states and territories, 2023."), plain te
 Under the heading a **Try** row offers the other real metrics in the bundle that have data (up to eight, in bundle order; the rest
 are in the picker), and **Surprise me** picks a random metric that has data and announces it through a polite live region. The
 ordering lives in `web_app/src/utils/matrixSuggest.ts` and the picker helpers in `web_app/src/utils/sentenceHeading.ts`, both
-unit tested. There is **no theme control**: the page always renders in the Open Navigator house theme (`?theme=<id>` still works
+unit tested. There is **no theme control**: the page always renders in the CommunityOne Navigator house theme (`?theme=<id>` still works
 as a silent deep link, and the other themes and their contrast tests stay in the code). The old name of this tab no longer
 appears anywhere the reader can see.
 
@@ -260,7 +260,7 @@ rate, reads `—`. Hovering or focusing a Pivot row picks out that geography's t
 
 ## Themes
 
-Eight themes exist (there is no on-page control; `?theme=` selects one). **Open Navigator** is the default (it is used whenever `theme` is absent): it is
+Eight themes exist (there is no on-page control; `?theme=` selects one). **CommunityOne Navigator** is the default (it is used whenever `theme` is absent): it is
 built from the product's own colours, a warm off-white page, near-black ink, the slate of the site's primary colour for the
 band, and a ramp that runs from a light teal tint through the teal of the logo to dark slate. The opposite pole (below the
 median, alerts) is amber, and a muted red is kept for "worse" in better and worse colouring. Series are teal, amber, red and
@@ -269,7 +269,7 @@ Night Edition, Gazette Mono, Swiss Poster, Forest Ochre and Riso Pastel.
 
 A theme is a set of CSS custom properties applied only inside the Matrix workspace, so no other tab or page changes. It is kept
 in `theme`. Text, chart labels and the section band meet 4.5:1 contrast in every theme, bars and sparklines 3:1, and the
-Open Navigator series stay apart for protan, deutan and tritan colour vision; tests check all of it.
+CommunityOne Navigator series stay apart for protan, deutan and tritan colour vision; tests check all of it.
 
 ## Reading the colours
 

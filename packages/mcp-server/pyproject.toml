@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "communityone-mcp"
 version = "0.1.0"
-description = "Open Navigator MCP server: CommunityOne's public meeting, body and document data for AI assistants, with the same tool names and arguments as the Open Publica MCP server so either can be plugged in. Reads only the public Open Navigator API."
+description = "CommunityOne Navigator MCP server: CommunityOne's public meeting, body and document data for AI assistants, with the same tool names and arguments as the Open Publica MCP server so either can be plugged in. Reads only the public CommunityOne Navigator API."
 requires-python = ">=3.11.5"
 dependencies = [
     "mcp>=2.3,<3",
