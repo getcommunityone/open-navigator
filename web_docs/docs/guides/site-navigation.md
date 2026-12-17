@@ -102,6 +102,10 @@ back to page 1.
   for stay.
 - **Result types** sit under plain headings (`web_app/src/utils/resultGroups.ts`). `types=` lists the ones picked; with none
   listed the search covers all of them, and `types=none` means none is ticked.
+- **Dates** ([#4268](https://github.com/getcommunityone/open-navigator/issues/4268)): Any time, Past 30 days, This year, or two
+  dates of the reader's own. The days themselves go in the address (`date_from`, `date_to`), so a copied link doesn't drift.
+  Only meetings, decisions, meeting videos, agendas and minutes, bills and news have dates. The other kinds are left out while
+  a range is set, and the page says so (`DateFilter.tsx`, `searchDates.ts`).
 - **Nothing found** names the place and filters, and offers a wider place, each filter to take off, the town's page, topics
   and the meeting chat (`NothingFound.tsx`).
 - **Before a search** the page offers words to try and the lookups that aren't a word search: who governs an address,
