@@ -224,7 +224,9 @@ MAX_REVIEW_PAGE = 200
 
 
 class SpeakerClaimReviewOut(SpeakerClaimOut):
-    comment_source: Literal["public_comment", "meeting_comment"]
+    # passage_speaker is a self-introduction (#1281). Leaving it off made one such
+    # request 500 the whole moderator list (#4299).
+    comment_source: Literal["public_comment", "meeting_comment", "passage_speaker"]
     confirms_meeting: bool
     gist: str | None
     display_name: str | None
