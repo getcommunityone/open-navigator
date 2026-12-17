@@ -46,3 +46,29 @@ export async function fetchMoneyAndTalk(params?: {
   const res = await api.get<MoneyTalk>(`/money-and-talk${qs ? `?${qs}` : ''}`)
   return res.data
 }
+
+/** One budget category of one government, beside the decisions its meetings made on it (#4226). */
+export interface PlaceMoneyTalkCategory {
+  category: string
+  budget_amount: number | null
+  budget_share_pct: number | null
+  decision_count: number
+  decision_share_pct: number | null
+}
+
+export interface PlaceMoneyTalk {
+  jurisdiction_id: string
+  /** False when the government lacks its own budget or 20 decisions since 2020: then nothing is drawn. */
+  available: boolean
+  fiscal_year: string | null
+  total_decisions: number
+  first_month: string | null
+  last_month: string | null
+  categories: PlaceMoneyTalkCategory[]
+  source: string
+}
+
+export async function fetchPlaceMoneyAndTalk(jurisdictionId: string): Promise<PlaceMoneyTalk> {
+  const res = await api.get<PlaceMoneyTalk>('/money-and-talk/place', { params: { jurisdiction_id: jurisdictionId } })
+  return res.data
+}

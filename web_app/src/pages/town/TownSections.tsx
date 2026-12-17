@@ -16,6 +16,7 @@ import { OfficeContactLine, OfficialList } from '../../components/actions/Offici
 import TownFollow from '../../components/place/TownFollow'
 import PanelSkeleton from '../../components/loading/PanelSkeleton'
 import GetHelpHere from '../../components/place/GetHelpHere'
+import PlaceMoneyAndTalk from '../../components/place/PlaceMoneyAndTalk'
 import PlacesOfWorship from '../../components/place/PlacesOfWorship'
 import MeetingHighlights from '../../components/place/MeetingHighlights'
 import { useMeetingHighlights } from '../../hooks/useMeetingHighlights'
@@ -186,6 +187,7 @@ export function TownGovernment() {
       </div>
       <PlaceGovernance jurisdictionId={place.jurisdiction_id} />
       {laws.data && <LocalLaws items={laws.data.items} total={laws.data.total} placeName={place.name} />}
+      <PlaceMoneyAndTalk jurisdictionId={place.jurisdiction_id} placeName={place.name} />
       {contacts.data && <ContactOfficials contacts={contacts.data} place={place} />}
     </div>
   )

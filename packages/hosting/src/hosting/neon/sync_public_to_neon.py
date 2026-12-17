@@ -337,6 +337,7 @@ CIVIC_SERVING = frozenset(
         # ~1-2 MB — Neon event_documents has no transcript content, #496)
         "topic_transcript_link",
         "topic_money_and_talk",
+        "place_money_and_talk",  # one town's budget beside its decisions (#4226), ~800 rows
         "policy_question_trend",
         # decision detail + arguments
         "decision_speakers",
