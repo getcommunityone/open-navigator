@@ -1,4 +1,4 @@
-"""GET /api/governing-body/officials (#245): the officials of the body that governs an address. Fakes only.
+"""POST /api/governing-body/officials (#245): the officials of the body that governs an address. Fakes only.
 
 Census-shaped rows and officials below are test-only stand-ins (made-up names, GEOIDs and contacts).
 """
@@ -85,9 +85,9 @@ def _get(monkeypatch, match, *, rows=(), ours=None, missing=False):
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app), base_url="http://t"
         ) as c:
-            return await c.get(
+            return await c.post(
                 "/api/governing-body/officials",
-                params={"address": "1 Main St, Testville, AL"},
+                json={"address": "1 Main St, Testville, AL"},
             )
 
     return asyncio.run(go()), calls
