@@ -46,5 +46,5 @@ jobs:
           echo ==== LAST; grep -E "%\]| passed|PASSED|FAILED" /tmp/out.txt | tail -5
           echo ==== FATAL; grep -nA25 -E "Fatal Python|Debug memory block" /tmp/out.txt | head -110
           echo ==== FAILURES; grep -E "FAILED" /tmp/out.txt | head -20
-          for c in /tmp/core.*; do [ -f "$c" ] && gdb -batch -ex "bt 45" -ex "info sharedlibrary" -ex "info registers rip rsp" -ex "x/6i \$rip" "$(which python)" "$c" 2>/dev/null | tail -60; done
+          for c in /tmp/core.*; do [ -f "$c" ] && gdb -batch -ex "bt 45" -ex "info registers" -ex "x/8i \$rip" "$(which python)" "$c" 2>&1 | grep -v "^\[New LWP\|^warning" | head -110; done
           echo ==== END; exit $rc
