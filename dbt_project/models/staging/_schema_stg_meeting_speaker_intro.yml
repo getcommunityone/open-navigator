@@ -8,10 +8,13 @@ models:
       name_tokens are private (never served); meeting_speaker_intro serves the display form only.
     columns:
       - name: video_id
+        description: "YouTube video id of the meeting transcript the introduction was heard in."
         data_tests: [not_null]
       - name: char_offset
+        description: "Character position in the transcript text where the matched introduction starts."
         data_tests: [not_null]
       - name: pattern_id
+        description: "Which phrase pattern matched: my_name_is, i_am_live, i_am_name, this_is_from, greeting_name or next_speaker (a chair calling the next speaker)."
         data_tests:
           - not_null
           - accepted_values:
@@ -24,3 +27,15 @@ models:
         description: "The speaker's next words mention a student, grade, school or an age under 18."
       - name: says_resident
         description: "The introduction says the speaker lives here or is a resident."
+      - name: start_seconds
+        description: "Video time in seconds where the introduction starts, from the caption segments; null when it can't be placed."
+      - name: end_seconds
+        description: "Video time in seconds where the last name word ends; null when it can't be placed."
+      - name: confidence
+        description: "Fixed confidence the extractor gives the matching pattern, 0 to 1."
+      - name: title_token
+        description: "A title said before the name (for example council member), lower case; null when none."
+      - name: extractor_version
+        description: "Version of ingestion.youtube.speaker_intros that produced the row."
+      - name: extracted_at
+        description: "When the row was extracted and written to bronze."
