@@ -149,6 +149,16 @@ describe('the front page', () => {
     expect(draw(<TopStories edition={edition({})} place={town} />)).toBe('')
   })
 
+  it('gives every story a drawing, and keeps the real video still for the lead where there is one', () => {
+    const e = edition({
+      decisions: [line({ title: 'Brewery permit', source_kind: 'decision', source_url: video }), line({ title: 'Agreement 12', source_kind: 'decision', subject: 'Public Works', rank_in_section: 2 })],
+      meetings: [line({ title: 'Briefing', rank_in_section: 1 })],
+    })
+    const pictures = (html: string) => [...html.matchAll(/data-story-picture="([^"]+)"/g)].map((m) => m[1])
+    expect(pictures(draw(<TopStories edition={e} place={town} video={false} />))).toEqual(['bars-and-restaurants', 'construction', 'public-meeting'])
+    expect(pictures(draw(<TopStories edition={e} place={town} />))).toEqual(['construction', 'public-meeting'])
+  })
+
   it("says a county's stories come from the places in it", () => {
     const sections = { meetings: [line({ title: 'A meeting', from_name: 'Testville, Alabama' })] }
     expect(draw(<TopStories edition={edition(sections)} place={town} />)).toContain('From Testville meetings')

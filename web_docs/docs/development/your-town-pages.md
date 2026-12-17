@@ -47,7 +47,7 @@ once, with `GET /api/places/lookup`, and each page reads that place from it.
 
 | Page | Section | Source | Left out when |
 |---|---|---|---|
-| Front Page | Top stories | The newest weekly edition with meetings: its decisions, then its meetings | The town has no edition with meetings |
+| Front Page | Top stories, each with a picture ([Story pictures](./story-pictures.md)) | The newest weekly edition with meetings: its decisions, then its meetings | The town has no edition with meetings |
 | | Coming up | Agenda items of the newest edition, dated today or later | None are left |
 | | Latest meetings | `GET /api/meetings?jurisdiction_id=` | None recorded |
 | | Money, Government and Community teasers, data stories | Links | Never |

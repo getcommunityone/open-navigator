@@ -11533,6 +11533,11 @@ export interface components {
              */
             start_seconds?: number | null;
             /**
+             * Subject
+             * @description Decision lines: the broad subject our reading gave it, e.g. 'Zoning and Land Use'; picks its drawing.
+             */
+            subject?: string | null;
+            /**
              * Summary
              * @description Copied from the source record; may hold <mark> around matched words.
              */
