@@ -211,7 +211,7 @@ export default function OpenPublicaMeeting() {
           <section className="mt-6 rounded-lg border border-gray-200 bg-white p-6">
             <div className="mb-4 flex items-center justify-between gap-2">
               <h2 className="inline-flex items-center gap-2 text-lg font-semibold text-gray-900">
-                <DocumentTextIcon className="h-5 w-5 text-gray-400" />
+                <DocumentTextIcon className="h-5 w-5 text-gray-500" />
                 Transcript
               </h2>
               <span className="text-xs text-gray-500">Machine transcript by Open Publica</span>

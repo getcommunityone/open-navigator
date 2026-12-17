@@ -99,7 +99,7 @@ export default function RegistrationModal({ isOpen, onClose, onComplete, initial
                   </div>
                   <button
                     onClick={onClose}
-                    className="text-gray-400 hover:text-gray-500 transition-colors"
+                    className="text-gray-500 hover:text-gray-700 transition-colors"
                   >
                     <XMarkIcon className="h-6 w-6" />
                   </button>
@@ -174,7 +174,7 @@ export default function RegistrationModal({ isOpen, onClose, onComplete, initial
                   {/* School Board */}
                   <div>
                     <label htmlFor="school_board" className="block text-sm font-medium text-gray-700 mb-1">
-                      School Board / District <span className="text-gray-400 text-xs">(Optional)</span>
+                      School Board / District <span className="text-gray-500 text-xs">(Optional)</span>
                     </label>
                     <input
                       type="text"

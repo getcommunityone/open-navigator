@@ -50,6 +50,10 @@ describe('Filters in use (#4267)', () => {
     ).toEqual(['Alabama', 'Tuscaloosa', 'Showing: Bills and Meetings', 'Documents: Minutes', 'Cause: Environment', 'Full text', 'Sorted: Newest first'])
   })
 
+  it('a filter that can’t search on its own still leaves something to do', () => {
+    for (const search of ['?sort=date_desc', '?document_type=minutes', '?types=none']) expect(page(search)).toContain('search-start')
+  })
+
   it('shows none when nothing is filtered', () => {
     expect(chips('?q=zoning')).toEqual([])
   })

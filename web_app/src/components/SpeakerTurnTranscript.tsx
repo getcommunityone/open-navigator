@@ -144,14 +144,14 @@ export default function SpeakerTurnTranscript({
         <h3 className="flex items-center gap-1.5 text-sm font-semibold text-gray-900">
           Transcript
           <HowCalculated caption={{ method: TRANSCRIPT_HOW_LINES.join(' '), basis: null }} />
-          <span className="ml-1 font-normal text-gray-400">
+          <span className="ml-1 font-normal text-gray-500">
             {blocks.length.toLocaleString()} speaker turns · click to jump
           </span>
         </h3>
       </div>
 
       <div className="relative mb-2">
-        <MagnifyingGlassIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+        <MagnifyingGlassIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" />
         <input
           type="text"
           value={query}
@@ -199,7 +199,7 @@ export default function SpeakerTurnTranscript({
                   <span className={`block text-sm leading-relaxed ${isActive ? 'text-gray-900' : 'text-gray-700'}`}>
                     {blockSegments(block.parts).map((seg, i) =>
                       seg === null ? (
-                        <em key={i} className="text-gray-400" data-testid="turn-held-back">
+                        <em key={i} className="text-gray-500" data-testid="turn-held-back">
                           {i > 0 ? ' ' : ''}[{HELD_BACK_TEXT}]{' '}
                         </em>
                       ) : (

@@ -27,6 +27,11 @@ describe('Nothing found (#4267)', () => {
     expect(out).not.toContain('Search the whole country')
   })
 
+  it('talks about words only when there are some', () => {
+    expect(html({})).toContain('Try fewer or different words.')
+    expect(html({ q: '', chips: [{ key: 'ein', label: 'EIN', remove: noop }] })).toContain('Try taking a filter off.')
+  })
+
   it('nationwide with no filter: still leads somewhere', () => {
     const out = html({})
     expect(out).not.toContain('<button')

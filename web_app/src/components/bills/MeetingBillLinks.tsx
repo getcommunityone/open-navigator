@@ -63,13 +63,13 @@ export function BillsMentioned({
       <h2 className="text-lg font-bold text-gray-900 mb-1 flex items-center gap-2">
         <BuildingLibraryIcon className="h-5 w-5 text-[#1d6b5f]" />
         {title}
-        {bills.length > 0 && <span className="text-sm font-normal text-gray-400">({bills.length})</span>}
+        {bills.length > 0 && <span className="text-sm font-normal text-gray-500">({bills.length})</span>}
       </h2>
       <p className="mb-4 text-xs text-gray-500">State bills named by number in this meeting's records.</p>
       {isError || data?.available === false ? (
-        <p className="text-sm text-gray-400">Bill links aren't available right now.</p>
+        <p className="text-sm text-gray-500">Bill links aren't available right now.</p>
       ) : bills.length === 0 ? (
-        <p className="text-sm text-gray-400">No state bill was named by number in this meeting's records.</p>
+        <p className="text-sm text-gray-500">No state bill was named by number in this meeting's records.</p>
       ) : (
         <ul className="divide-y divide-gray-100">
           {bills.map((b) => (
@@ -111,15 +111,15 @@ export function DiscussedAtMeetings({ billUid }: { billUid: string }) {
       <h2 className="text-lg font-bold text-gray-900 mb-1 flex items-center gap-2">
         <ChatBubbleBottomCenterTextIcon className="h-5 w-5 text-[#1d6b5f]" />
         Discussed at meetings
-        {data && data.total > 0 && <span className="text-sm font-normal text-gray-400">({data.total})</span>}
+        {data && data.total > 0 && <span className="text-sm font-normal text-gray-500">({data.total})</span>}
       </h2>
       <p className="mb-4 text-xs text-gray-500">Local meetings whose records name this bill by number, newest first.</p>
       {isLoading ? (
         <div className="h-16 animate-pulse rounded bg-gray-50" />
       ) : isError || data?.available === false ? (
-        <p className="text-sm text-gray-400">Meeting links aren't available right now.</p>
+        <p className="text-sm text-gray-500">Meeting links aren't available right now.</p>
       ) : meetings.length === 0 ? (
-        <p className="text-sm text-gray-400">No recorded meeting has named this bill yet.</p>
+        <p className="text-sm text-gray-500">No recorded meeting has named this bill yet.</p>
       ) : (
         <>
           <ul className="divide-y divide-gray-100">
@@ -139,7 +139,7 @@ export function DiscussedAtMeetings({ billUid }: { billUid: string }) {
             ))}
           </ul>
           {data && data.total > meetings.length && (
-            <p className="mt-3 text-xs text-gray-400">
+            <p className="mt-3 text-xs text-gray-500">
               Showing the {meetings.length} newest of {data.total} meetings.
             </p>
           )}

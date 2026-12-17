@@ -248,14 +248,14 @@ export default function MeetingPlayer({
           <div className="flex items-center justify-between gap-3 mb-2">
             <h3 className="text-sm font-semibold text-gray-900">
               Transcript
-              <span className="ml-2 font-normal text-gray-400">
+              <span className="ml-2 font-normal text-gray-500">
                 {cues.length.toLocaleString()} cues · click to jump
               </span>
             </h3>
           </div>
 
           <div className="relative mb-2">
-            <MagnifyingGlassIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+            <MagnifyingGlassIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" />
             <input
               type="text"
               value={query}

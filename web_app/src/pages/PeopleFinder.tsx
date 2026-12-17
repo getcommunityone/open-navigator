@@ -236,7 +236,7 @@ export default function PeopleFinder() {
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full px-4 py-3 pl-12 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent text-gray-900"
           />
-          <MagnifyingGlassIcon className="absolute left-4 top-3.5 h-6 w-6 text-gray-400" />
+          <MagnifyingGlassIcon className="absolute left-4 top-3.5 h-6 w-6 text-gray-500" />
         </div>
 
         {/* City Filter Dropdown */}
@@ -287,7 +287,7 @@ export default function PeopleFinder() {
               • Filtered to {selectedCity}
             </span>
           )}
-          <span className="text-gray-400">
+          <span className="text-gray-500">
             • Page {currentPage} • {effectiveState}
           </span>
         </div>
