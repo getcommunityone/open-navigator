@@ -217,10 +217,12 @@ export function TownMoney() {
         <FollowTheMoney embedded jurisdictionId={place.jurisdiction_id} placeName={place.name} />
       </section>
       <TownFollow place={place} kind="follow" />
+      <GiveLine lead="Was this useful?" action="" topic="" stateCode={place.state_code ?? null} />
     </div>
   )
 }
 
+/** Where to find shelter, food and care. Never an ask for money here: the reader may need help now (#4288). */
 export function TownCommunity() {
   const place = useTown()
   useDocumentTitle(`Community: ${townLabel(place)}`)
@@ -230,7 +232,6 @@ export function TownCommunity() {
         <SectionTitle>Community in {place.name}</SectionTitle>
       </div>
       <GetHelpHere jurisdictionId={place.jurisdiction_id} placeName={place.name} />
-      <GiveLine lead="Is this page useful?" action="" topic="" stateCode={place.state_code ?? null} />
     </div>
   )
 }

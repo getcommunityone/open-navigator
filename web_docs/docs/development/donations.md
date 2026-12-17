@@ -21,12 +21,15 @@ After a key event fires (a meeting added to a calendar, a meeting sent to someon
 card appears under the action:
 
 > **Did this help?** We're a small nonprofit. $1 a year helps keep local meetings free and searchable for everyone.
+> It repeats every year until you stop it.
 > **Give $1 a year ↗** · **Use PayPal ↗** · Not now
 
-A town's Community tab ends with the same card, asking "Is this page useful?" instead.
+A town's Money tab ends with the same card, asking "Was this useful?" instead. The Community tab has no ask: it is where
+a reader looks for shelter, food or care (#4288).
 
 It shows at most once per visit (one browser tab, `sessionStorage` key `give_ask_seen`) and never before the action.
-"Not now" closes it. The card gives no figure for our costs or for what others gave. Code: `DollarAsk.tsx`; the form's
+"Not now" closes it and keeps it away for 90 days on that device; a press on either give button, for a year (`localStorage`
+key `give_ask_quiet_until`). We can't see whether a Zeffy or PayPal gift was completed, so the press is what we go by. The card gives no figure for our costs or for what others gave. Code: `DollarAsk.tsx`; the form's
 address is `ZEFFY_FORM_URL` there, and the PayPal button's is `PAYPAL_DONATE_URL`.
 
 **PayPal is the second choice, not the first.** It is our hosted donate button, and the owner confirmed it takes $1. PayPal's
