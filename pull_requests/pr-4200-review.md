@@ -4,8 +4,8 @@ branch: docs/4198-arithmetic-first
 title: "docs(agents): work out whether a big job can finish before starting it"
 author: jcbowyer
 reviewed_at: 2026-12-17
-reviewer: github-actions
-head_sha: a87d09c44478d89a82513b4544a0e86bab133f5f
+reviewer: claude-code
+head_sha: fae1ab6cefc1e7e05ff8925d947e4b91d6e91261
 verdict: approve
 ---
 
@@ -13,8 +13,9 @@ verdict: approve
 
 ## Summary
 
-Automated review (#648) for PR #4200 on `docs/4198-arithmetic-first`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Adds one section to AGENTS.md, recording the owner's own request of 2026-12-16: work out the total, the speed, the
+days and the cost before starting a job over more than a few hundred records, and don't start one that can't finish.
+Documentation only; no code or data changes.
 
 ## Scope of Change
 
@@ -22,16 +23,17 @@ Automated review (#648) for PR #4200 on `docs/4198-arithmetic-first`. Heuristic 
 
 ## CI Status
 
-See the PR checks on `a87d09c44478`.
+See the PR checks on `fae1ab6cefc1`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
 - Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
+- Fabricated data / personal / destructive: none
 
 ## Strengths
 
-- Automated scans found no secret/credential patterns in added lines.
+- The rule gives a number to act on (3 days) and says what to do instead.
+- The event behind it and its figures are recorded, so a later reader knows why it exists.
 
 ## Findings
 
@@ -41,11 +43,11 @@ None.
 
 ### 🟡 Should fix (Important)
 
-None from automated heuristics.
+None.
 
 ### 🔵 Nit (Minor)
 
-None from automated heuristics.
+None.
 
 ## Verdict
 
