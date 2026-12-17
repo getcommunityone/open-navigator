@@ -304,7 +304,7 @@ the alerts in website" and "some sort of toast thing" (2026-12-16).
   alerts here, because nothing is sent to anyone.
 - **No waiting for a job.** `GET /api/me/alerts` records the reader's new matches in `alert_match`, then lists every one
   still to come, soonest first, with how many are new. Today is Hawaii's date, so tonight's meeting never drops off early.
-- **Read.** `alert_match.read_at` (migration 132) is set by `POST /api/me/alerts/read`, which the page calls when it shows
+- **Read.** `alert_match.read_at` (migration 133) is set by `POST /api/me/alerts/read`, which the page calls when it shows
   them. An item already emailed still counts as new on the site until the page is opened.
 - **`site` as a frequency.** "Only on this website, no email" in Settings → Following. The weekly and daily jobs pick
   readers by their own frequency, so they skip `site`. A place's weekly email is a separate switch and keeps coming. The
@@ -312,8 +312,8 @@ the alerts in website" and "some sort of toast thing" (2026-12-16).
 - **On the page.** The header's bell (`AlertBell.tsx`) links to `/alerts` and shows how many are new. One message a visit
   says so at the bottom of the screen. It leaves after ten seconds, or stays while the reader is on it, and never shows on a
   story or on `/alerts`. Each alert has its agenda or notice, Add to calendar and Send to someone (`MeetingActions`).
-- **If the API can't answer** (migration 132 not applied, or the database is down) it says 503, the bell stays away, and
-  `/alerts` offers Try again. **Apply migration 132 before deploying this**, or no reader has alerts on the site.
+- **If the API can't answer** (migration 133 not applied, or the database is down) it says 503, the bell stays away, and
+  `/alerts` offers Try again. **Apply migration 133 before deploying this**, or no reader has alerts on the site.
 - **An email's stop link** for a topic turns that topic's alerts off everywhere, the website included.
 - **Not yet:** alerts on people, elections and single meetings (#2896).
 

@@ -1,7 +1,7 @@
-"""#4295: alerts on the website, on Postgres (migration 132, core_lib.notify.site_alerts, api/routes/site_alerts.py).
+"""#4295: alerts on the website, on Postgres (migration 133, core_lib.notify.site_alerts, api/routes/site_alerts.py).
 
 The same synthetic readers, follows and agenda items as ``test_topic_alerts_db`` (fresh databases inside the throwaway
-cluster), with migration 132 applied. Nothing touches the network, and the website's own path sends no email.
+cluster), with migration 133 applied. Nothing touches the network, and the website's own path sends no email.
 """
 
 from __future__ import annotations
@@ -39,7 +39,7 @@ pytestmark = pytest.mark.db
 
 @pytest.fixture()
 def site_dbs(dbs):  # noqa: F811
-    asyncio.run(_run(dbs[0], _migration("132")))
+    asyncio.run(_run(dbs[0], _migration("133")))
     return dbs
 
 
@@ -172,10 +172,10 @@ def test_site_only_readers_get_no_topic_alert_email_weekly_or_daily(site_dbs):
     assert _alerts(site_dbs, 1).unread == 2
 
 
-def test_migration_132_runs_twice_keeps_the_check_and_leaves_site_alerts_out_of_the_email_count(
+def test_migration_133_runs_twice_keeps_the_check_and_leaves_site_alerts_out_of_the_email_count(
     site_dbs,
 ):
-    asyncio.run(_run(site_dbs[0], _migration("132")))
+    asyncio.run(_run(site_dbs[0], _migration("133")))
     count = (
         "SELECT coalesce(sum(readers), 0)::int FROM email_subscription_daily_count "
         "WHERE kind = 'topic_alert'"

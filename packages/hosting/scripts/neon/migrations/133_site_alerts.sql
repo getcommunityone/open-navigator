@@ -8,7 +8,7 @@
 -- The constraint name matches api/models.py, so Base.metadata.create_all and this file build the same table.
 --
 -- Safe to run more than once. Needs 120 (alert_match, user_email_pref). Dev and local only:
---   psql "$NEON_DATABASE_URL_DEV" -v ON_ERROR_STOP=1 -f packages/hosting/scripts/neon/migrations/132_site_alerts.sql
+--   psql "$NEON_DATABASE_URL_DEV" -v ON_ERROR_STOP=1 -f packages/hosting/scripts/neon/migrations/133_site_alerts.sql
 -- Applying it to production is the owner's call. Undo: drop the column; set 'site' rows to 'weekly', then put the old
 -- CHECK back.
 
