@@ -14,7 +14,8 @@ from typing import Any
 
 from llm.mentions.patterns import BRAND_RE, LEAD_STOP, ORG_RE
 
-MAX_CHARS = 14_000  # about 3,500 tokens a meeting
+MAX_CHARS = 26_000  # about 6,500 tokens a meeting, asked in parts
+PART_CHARS = 9_000  # a long list of lines in one question makes the model skip names
 MAX_LINE = 330
 LINES_PER_NAME = 2
 
@@ -48,7 +49,7 @@ _GENERIC = frozenset(
     "second section selectmen sepa september seqra service services session she sir so south spanish state "
     "states street sunday supervisor supervisors tbd tem thank thanks thanksgiving the they third thursday tif "
     "town township trustees tuesday uh um united usa veterans vice village ward we wednesday west works workshop "
-    "year yes you zoning zoom"
+    "year yes you zoning zoom parks recreation rec finance police fire engineering utilities building water sewer and"
   ).split()
 )
 _FILLER = LEAD_STOP | frozenset(
@@ -145,7 +146,7 @@ def pick(lines: list[Line], skip: Iterable[str] = (), max_chars: int = MAX_CHARS
             scored.append((best, i))
     keep, size = [], 0
     for _, i in sorted(scored, key=lambda t: (-t[0], t[1])):
-        n = min(len(lines[i].text), MAX_LINE) + 8
+        n = len(shorten(lines[i].text)) + 8
         if size + n > max_chars:
             continue
         keep.append(i)
@@ -154,4 +155,27 @@ def pick(lines: list[Line], skip: Iterable[str] = (), max_chars: int = MAX_CHARS
 
 
 def shorten(text: str) -> str:
-    return text if len(text) <= MAX_LINE else text[: MAX_LINE - 6] + " [...]"
+    """A long line as the stretch that names the most, so a name near its end is not cut off."""
+    if len(text) <= MAX_LINE:
+        return text
+    spots = [m.start() for rx in (ORG_RE, BRAND_RE, POLITICAL_RE, BUSINESS_RE, RUN_RE, ACRONYM_RE) for m in rx.finditer(text)
+             if not generic(trim(m[0]))]  # fmt: skip
+    size = MAX_LINE + 120
+    starts = [0, *(max(0, x - 60) for x in spots)]
+    best = max(starts, key=lambda a: (sum(a <= x < a + size - 40 for x in spots), -a))
+    if best:
+        best = text.rfind(" ", 0, best) + 1
+    end = len(text) if best + size >= len(text) else text.rfind(" ", best, best + size)
+    return ("[...] " if best else "") + text[best:end] + (" [...]" if end < len(text) else "")
+
+
+def parts(lines: list[Line], size: int = PART_CHARS) -> list[list[Line]]:
+    """The picked lines in even parts of at most ``size`` characters, in order."""
+    total = sum(len(shorten(x.text)) + 8 for x in lines)
+    count = -(-total // size) or 1
+    out: list[list[Line]] = [[] for _ in range(count)]
+    used = 0
+    for x in lines:
+        out[min(count - 1, used * count // max(total, 1))].append(x)
+        used += len(shorten(x.text)) + 8
+    return [p for p in out if p]

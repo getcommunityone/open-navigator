@@ -10,6 +10,8 @@ from dataclasses import dataclass
 from difflib import SequenceMatcher
 from typing import Any
 
+from llm.mentions.patterns import BRAND_RE, ORG_SUFFIX
+from llm.mentions.referenced import officials
 from llm.mentions.referenced.lines import Line, generic, key
 from llm.mentions.referenced.prompt import KINDS
 
@@ -22,14 +24,43 @@ _LEADER_WORD = re.compile(
     r"superintendent|sheriff|gov|vice|leader|executive|premier|chancellor)\b"
 )
 _LEADS = re.compile(
-    r"(?i)\b(?:ceo|cfo|coo|chief|president|owner|founder|co-?owner|co-?founder|developer|director|partner|principal|manager|chair\w*|"
-    r"executive|head|proprietor|superintendent|chancellor|publisher|operator)\b"
+    r"(?i)\b(?:ceo|cfo|coo|chief|president|owner|founder|co-?owner|co-?founder|developer|director|partner|principal|general manager|chair\w*|"
+    r"chief \w+ officer|head|proprietor|superintendent|chancellor|publisher|operator)\b"
 )
 
 
 _CLERGY = re.compile(  # a faith is never tied to a person (AGENTS.md)
     r"(?i)\b(?:pastor|reverend|rev|rabbi|imam|priest|bishop|deacon|chaplain|minister|monk|nun|father|sister|elder|cantor|clergy)\b"
 )
+
+
+_ORG_WORD = re.compile(
+    rf"\b(?:{ORG_SUFFIX}|Association|Society|Alliance|Coalition|Council|Club|League|Union|Center|Centre|Institute|School|Academy|"
+    r"District|Department|Agency|Commission|Committee|Network|Trust|Fund|Museum|Hospital|Clinic|Health|Services|Systems|Solutions|"
+    r"Museum|Theat(?:er|re)|Library|Brewery|Restaurant|Market|Farms?|Homes|News|Times|Post|Chamber|Ministries|Temple|Mosque|"
+    r"Synagogue|Parish|Local \d+|Friends of|League of|Bureau|Office|Tribe|Nation|Law|Architects|Media|Motors|Brothers|Sons)\b"
+)
+_GOVERNMENT = re.compile(r"(?i)\b(?:city|town|village|county|township|borough|department|dept|division|commission|council|state) of\b|"
+                         r"\b(?:city|county|town|police|fire|sheriff'?s?) (?:department|council|office|commission|government)\b")  # fmt: skip
+_STAFF = re.compile(r"(?i)\b(?:commissioner|city|county|town|mayor|council\w*|police|fire chief|planner|economic development)\b")
+_DEPUTY = re.compile(r"(?i)\b(?:deputy|assistant|associate|chief of staff|aide|liaison)\b(?! (?:mayor|governor|secretary|justice))")
+_PRIVATE = re.compile(  # its president runs an organization, not a government
+    r"(?i)\b(?:college|university|school|academy|institute|association|chamber|foundation|society|club|inc|llc|company|corporation|"
+    r"union|hospital|league|alliance|coalition|bank|partnership)\b"
+)
+_NOT_A_GROUP = re.compile(
+    r"(?i)\b(?:program|project|event|festival|award|rules?|act|ordinance|plan|code|grant|initiative|agreement|survey|contract|conference|manual|report|parade|"
+    r"tournament)s?$|^(?:walk|run|ride|taste) (?:for|of)\b"
+)
+_KNOWN_LETTERS = frozenset(
+    "AARP ACLU AFSCME AAA ABC AMA ATT BBK CBS CNN CVS DHL ESPN GE GM HUD IBEW IBM KPMG LGBTQ NAACP NAMI NASA NBA NBC NCAA NFL NPR NRA "
+    "PBS PGE SEIU UCLA UFCW UNESCO UPS USA USC USDA USPS UPMC YMCA YWCA".split()
+)
+_SAYS_OWN_NAME = r"(?i:\bmy name is|\bmy name's|\bi'm|\bi am|\bthis is|\bname is)\s+(?:(?:uh|um|also)\s+)*"
+_ROLE_WORDS = {
+    "opponent": re.compile(r"(?i)\b(?:oppos\w+|against|object\w*|appeal\w*|lawsuit|su(?:e|ed|ing)|challeng\w+|reject|vote no|deny|stop)\b"),
+    "supporter": re.compile(r"(?i)\b(?:support\w*|in favor|endors\w+|back(?:s|ed|ing)|vote yes|approve)\b"),
+}
 
 
 @dataclass(frozen=True)
@@ -69,10 +100,27 @@ def follows(heard: str, name: str) -> bool:
     return any(s in i or i in s for s in squeezed for i in initials if len(i) > 1 and len(s) > 1)
 
 
+def is_own(text: str | None, place: str) -> bool:
+    """ "Torrance", "City of Torrance" or "Torrance City Council", for a meeting in Torrance."""
+    words = key(text or "")
+    base = re.sub(r"^(?:city|town|village|county|township|borough) of | (?:city|town|village|county|township|borough)$", "", place)
+    return bool(base) and bool(re.search(
+        rf"^(?:(?:city|town|village|county|township|borough) of )?{re.escape(base)}(?: (?:city|town|village|county|township|borough))?"
+        r"(?:$| (?:\w+ ){0,3}(?:council|commission|board|boards|department|office|supervisors|assembly|committee|division|police|fire|sheriffs?|"
+        r"public works|parks and recreation|government|staff)$)", words))  # fmt: skip
+
+
 def check(
-    answer: Iterable[dict[str, Any]], lines: Iterable[Line], own_people: Iterable[str], own_place: str
+    answer: Iterable[dict[str, Any]],
+    lines: Iterable[Line],
+    own_people: Iterable[str],
+    own_place: str,
+    politicians: Iterable[officials.Official] | None = None,
 ) -> tuple[list[Reference], Counter]:
-    """The references to keep, and a count of refusals by reason."""
+    """The references to keep, and a count of refusals by reason.
+
+    ``politicians``: the state's own list and its members of Congress. With it, a legislator must be on the list."""
+    politicians = None if politicians is None else list(politicians)
     lines = list(lines)
     by_number = {line.number: line for line in lines}
     own_last = {w[-1] for w in map(_words, own_people) if w}
@@ -91,28 +139,60 @@ def check(
         if kind == "organization" and line and heard_in(heard, line.text) and not follows(heard, name):
             name = heard  # keep what was said rather than a name the words don't support
         role = row.get("role") if row.get("role") in ROLES else "mention"
+        if line and role in _ROLE_WORDS and not _ROLE_WORDS[role].search(line.text):
+            role = "mention"  # being there is not taking a side
+        if kind == "political_leader" and _PRIVATE.search(org or "") and not _GOVERNMENT.search(org or ""):
+            kind = "business_leader"
+        found = None
+        if kind == "political_leader" and politicians is not None and officials.listed(title or ""):
+            found = officials.find(name, title or "", org or "", politicians)
+            if found and line and heard_in(heard, line.text):
+                name, sure = found.name, "high"
+        if kind != "organization":
+            name = officials.bare(name)
         if not kind or not name or not line:
             reason = "not readable"
-        elif sure not in TRUSTED:
+        elif sure not in TRUSTED and not (
+            kind == "organization" and len(_words(heard)) > 1 and _words(heard) == _words(name) and _ORG_WORD.search(heard)
+        ):
             reason = "not sure"
         elif not heard_in(heard, line.text):
             reason = "not in the line"
-        elif not follows(heard, name):
+        elif not found and not follows(heard, name):
             reason = "name does not follow from the words"
         elif generic(name):
             reason = "everyday words"
         elif kind == "organization" and row.get("type") not in ORG_TYPES:
             reason = "no type"
-        elif kind == "organization" and place and re.fullmatch(
-            rf"(?:(?:city|town|village|county|township|borough) of )?{re.escape(place)}(?: (?:city|town|county|village|township|borough))?"
-            r"(?: (?:city |town |county )?(?:council|commission|board|planning \w+|\w+ department|\w+ committee|board of \w+))?",
-            key(name),
-        ):
+        elif kind == "organization" and (is_own(name, place) or is_own(heard, place)):
             reason = "this place itself"
         elif kind != "organization" and len(_words(name)) < 2:
             reason = "surname only"
         elif kind != "organization" and _words(name)[-1] in own_last and (kind == "political_leader"):
             reason = "this place's own official"
+        elif kind == "organization" and (
+            _NOT_A_GROUP.search(name) or re.search(r"(?i)\b(?:program|event|festival|award)\b", heard)
+        ):
+            reason = "a program, event or rule"
+        elif kind == "organization" and re.fullmatch(r"[A-Z]{2,5}", name) and name not in _KNOWN_LETTERS and not BRAND_RE.search(name):
+            reason = "letters nobody spelled out"
+        elif kind == "political_leader" and not found and politicians is not None and officials.listed(title or ""):
+            reason = "not on the state's list"
+        elif (
+            kind == "organization"
+            and not _ORG_WORD.search(name)
+            and not BRAND_RE.search(name)
+            and re.search(_SAYS_OWN_NAME + re.escape(heard), line.text)
+        ):
+            reason = "a person"
+        elif kind != "organization" and (_ORG_WORD.search(name) or key(name) == key(org or "")):
+            reason = "not a person"
+        elif kind != "organization" and is_own(org, place):
+            reason = "this place's own official"
+        elif (kind != "organization" and _DEPUTY.search(title or "")) or (
+            kind == "business_leader" and (_GOVERNMENT.search(org or "") or _STAFF.search(title or ""))
+        ):
+            reason = "government staff"
         elif kind != "organization" and _CLERGY.search(f"{title} {heard}"):
             reason = "clergy"
         elif kind == "political_leader" and not (title and _LEADER_WORD.search(title)):

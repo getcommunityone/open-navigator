@@ -9,7 +9,7 @@ from typing import Any
 
 from llm.mentions.referenced.lines import Line, shorten
 
-PROMPT_VERSION = "meeting_references_v2"
+PROMPT_VERSION = "meeting_references_v3"
 
 SYSTEM = """You list the organizations and the outside leaders that a US local government meeting talks about. Each line is numbered and comes from software that mishears names.
 
@@ -24,7 +24,7 @@ Leave out:
 - streets, parks, buildings, programs, laws, awards, software and products, unless the line means the company behind them;
 - vague words ("the developer", "a nonprofit") and names too garbled to tell what they are. A missed name is better than a wrong one.
 
-Give each one once, with the number of the line that shows best what it is. name: the usual full name when you are sure what was meant ("Pacific Gas and Electric" for "PG and E"), else exactly as heard; never guess at a garbled name. heard: the words exactly as they stand in that line; leave heard out when it is the same as name.
+Go through the lines in order and list every one you find, not only the main ones. Give each one once, with the number of the line that shows best what it is. name: the usual full name when you are sure what was meant ("Pacific Gas and Electric" for "PG and E"), else exactly as heard; never guess at a garbled name. heard: the words exactly as they stand in that line; leave heard out when it is the same as name.
 type, for org: company, nonprofit, government, school, worship (any faith), community (neighborhood, advocacy or civic group), union.
 title and org, for pol and biz: their job and whose it is ("governor", "California"; "owner", "Acme Homes").
 role: what it is to THIS place, only when the line says so: applicant (asks this place for an approval), contractor (hired or paid by this place, or bidding), partner (does something jointly with this place's own government), funder (gives this place money), recipient (gets money or support from this place), regulator (sets rules this place must follow), opponent or supporter (the line says they oppose or back an item; being present is not support), subject (the item is about it). Leave role out when it is only named in passing or you are unsure.

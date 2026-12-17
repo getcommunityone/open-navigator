@@ -1,7 +1,7 @@
 """Organizations and leaders a meeting mentions (#4321). Names here are made up, apart from public figures."""
 
 import pytest
-from llm.mentions.referenced import check, lines, prompt
+from llm.mentions.referenced import check, lines, officials, prompt
 
 
 def seg(text, start=0, speaker=1):
@@ -50,6 +50,15 @@ def test_keeps_an_organization_the_line_names():
          "name does not follow from the words"),
         ("Pastor Mark Adler will open.", {"k": "biz", "heard": "Mark Adler", "name": "Mark Adler", "title": "pastor and director",
          "org": "Elm Chapel"}, "clergy"),
+        ("I, Mark Adler, as mayor of the city of Testville, declare it.",
+         {"k": "pol", "heard": "Mark Adler", "name": "Mark Adler", "title": "mayor", "org": "Testville"}, "this place's own official"),
+        ("Testville Police Department will help.",
+         {"k": "org", "heard": "Testville Police Department", "name": "Testville Police Department", "type": "government"}, "this place itself"),
+        ("My name is Mark Adler.", {"k": "org", "heard": "Mark Adler", "name": "Mark Adler", "type": "company"}, "a person"),
+        ("The owner is Adler Homes.", {"k": "biz", "heard": "Adler Homes", "name": "Adler Homes", "title": "owner", "org": "Adler Homes"},
+         "not a person"),
+        ("Mark Adler, deputy commissioner.", {"k": "biz", "heard": "Mark Adler", "name": "Mark Adler", "title": "deputy commissioner",
+         "org": "Department of Buildings"}, "government staff"),
         ("The city of Testville did it.", {"k": "org", "heard": "city of Testville", "name": "City of Testville", "type": "government"},
          "this place itself"),
         ("Senator Torvald is here.", {"k": "pol", "heard": "Senator Torvald", "name": "Anna Torvald", "title": "senator"},
@@ -77,7 +86,8 @@ def test_short_answers_and_a_wrong_line_number():
 
 def test_low_sure_and_unknown_role():
     row = {"k": "org", "heard": "Adler Homes", "name": "Adler Homes", "type": "company"}
-    assert one("Adler Homes spoke.", **row, sure="low")[0] == []
+    assert len(one("Adler Homes spoke.", **row, sure="low")[0]) == 1  # said in full, so nothing was guessed
+    assert one("Adler Home spoke.", **{**row, "heard": "Adler Home"}, sure="low")[0] == []
     assert one("Adler Homes spoke.", **row, role="villain")[0][0].role == "mention"
 
 
@@ -86,3 +96,67 @@ def test_question_and_answer_round_trip():
     assert "3: A\n--\n9: B" in q and "Anna Torvald" in q
     assert prompt.parse_answer('Here: [{"k":"org"}]') == [{"k": "org"}]
     assert prompt.parse_answer("[]") == [] and prompt.parse_answer("none") is None
+
+
+def test_a_long_line_keeps_the_stretch_with_the_names():
+    text = "we went on to talk about this for a while and then some more " * 8 + "with the California Highway Patrol and Adler Homes LLC."
+    short = lines.shorten(text)
+    assert "California Highway Patrol and Adler Homes LLC." in short and len(short) < 480
+
+
+def test_parts_keep_every_line_in_order():
+    said = [lines.Line(k, k, 1, "Adler Construction will fix the bridge. " * 5) for k in range(100)]
+    got = lines.parts(said, 5000)
+    assert [x for p in got for x in p] == said and len(got) > 3
+
+
+def test_a_side_needs_words_that_take_it():
+    row = {"k": "org", "name": "Adler Homes", "type": "company", "role": "opponent"}
+    assert one("Adler Homes is here tonight.", **row)[0][0].role == "mention"
+    assert one("Adler Homes is against the fee.", **row)[0][0].role == "opponent"
+
+
+def test_a_neighbouring_place_is_not_this_place():
+    assert check.is_own("Testville City Council", "testville") and check.is_own("City of Testville", "testville")
+    assert not check.is_own("Testville Chamber of Commerce", "testville") and not check.is_own("Elmtown", "testville")
+
+
+def _list():
+    ca = "ocd-jurisdiction/country:us/state:ca/government"
+    us = "ocd-jurisdiction/country:us/government"
+    rows = [
+        ("Ola Marsutchi", "Marsutchi", ca, "Assemblymember", "lower", "ocd-division/country:us/state:ca/sldl:66"),
+        ("Emil Jordahl", "Jordahl", ca, "Senator", "upper", "ocd-division/country:us/state:ca/sldu:3"),
+        ("Kari Skiff", "Skiff", us, "Senator", "upper", "ocd-division/country:us/state:ca"),
+        ("Nils Oldman", "Oldman", ca, None, None, None),
+    ]
+    keys = ("name", "family_name", "place", "title", "chamber", "division")
+    return officials.from_rows([dict(zip(keys, r, strict=True)) for r in rows])["CA"]
+
+
+def test_politicians_take_the_spelling_on_the_states_list():
+    find = lambda name, title, org="California": officials.find(name, title, org, _list())
+    assert find("Ola Marisucci", "assemblymember").name == "Ola Marsutchi"
+    assert find("Senator Jordahl", "state senator").name == "Emil Jordahl"
+    assert find("Kari Skiff", "senator", "United States").name == "Kari Skiff"
+    assert find("Kari Skiff", "state senator") is None
+    assert find("Nils Oldman", "former state senator").name == "Nils Oldman"
+    assert find("Senator Oldman", "former state senator") is None and find("Per Nobody", "senator") is None
+
+
+def test_a_legislator_not_on_the_list_is_refused():
+    said = [lines.Line(1, 5, 1, "Senator Per Nobody and Assemblymember Ola Marisucci came.")]
+    rows = [{"k": "pol", "n": 1, "name": "Per Nobody", "title": "state senator", "org": "California"},
+            {"k": "pol", "n": 1, "heard": "Ola Marisucci", "name": "Ola Marisucci", "title": "assemblymember", "org": "California"}]  # fmt: skip
+    kept, refused = check.check(rows, said, [], "Testville", _list())
+    assert [k.name for k in kept] == ["Ola Marsutchi"] and refused == {"not on the state's list": 1}
+
+
+@pytest.mark.parametrize("name", ["Dock Use Rules", "Adler's contract", "Walk for Warriors", "IAD", "Parks and Rec"])
+def test_rules_contracts_events_and_bare_letters_are_not_organizations(name):
+    assert one(f"We heard about {name} today.", k="org", name=name, type="nonprofit")[0] == []
+
+
+def test_a_college_president_is_not_a_politician():
+    kept, _ = one("Ola Berg, president of Elm College, spoke.", k="pol", name="Ola Berg", title="president", org="Elm College")
+    assert kept[0].kind == "business_leader"
