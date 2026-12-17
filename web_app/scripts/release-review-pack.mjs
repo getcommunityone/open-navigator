@@ -62,6 +62,8 @@ const VIEWS = {
 }
 const QUIET_MS = 2000
 const MAX_WAIT_MS = 45_000
+const STEADY_SHOTS = 4
+const MAX_SETTLE_MS = 40_000
 
 async function recordPath(type, prefix) {
   const res = await fetch(`${base}/api/search/?q=data%20centers&types=${type}&limit=10`)
@@ -69,6 +71,31 @@ async function recordPath(type, prefix) {
   const { results } = await res.json()
   const rows = Array.isArray(results) ? results : Object.values(results ?? {}).flat()
   return rows.map((r) => r.url).find((u) => u?.startsWith(prefix)) ?? null
+}
+
+/**
+ * Wait until the screen stops changing: maps draw after their data arrives, so a quiet network isn't enough. True when
+ * nothing on screen says "Loading" and STEADY_SHOTS shots in a row are the same; false after MAX_SETTLE_MS.
+ */
+async function settle(page) {
+  const started = Date.now()
+  let last = null
+  let same = 0
+  while (Date.now() - started < MAX_SETTLE_MS) {
+    await page.waitForTimeout(1000)
+    const shot = await page.screenshot({ type: 'jpeg', quality: 40 })
+    same = last?.equals(shot) ? same + 1 : 0
+    last = shot
+    const loading = await page.evaluate(() =>
+      [...document.querySelectorAll('p, span, div, h2, h3, td')].some((el) => {
+        if (el.childElementCount > 0 || !/^Loading\b/.test(el.textContent.trim())) return false
+        const box = el.getBoundingClientRect()
+        return box.width > 1 && box.height > 1 && box.top < innerHeight && box.bottom > 0
+      }),
+    )
+    if (!loading && same >= STEADY_SHOTS - 1) return true
+  }
+  return false
 }
 
 async function capture(browser, path, name, image, screenOnly) {
@@ -112,7 +139,7 @@ async function capture(browser, path, name, image, screenOnly) {
     // A taller window, not a full-page shot: that one draws the fixed bottom bar across the middle of the page.
     const height = screenOnly ? options.viewport.height : Math.min(Math.max(view.height, options.viewport.height), maxHeight)
     await page.setViewportSize({ ...options.viewport, height })
-    await page.waitForTimeout(800)
+    view.settled = await settle(page)
     await page.screenshot({ path: join(out, 'images', image), type: 'jpeg', quality: 72 })
     view.image = image
     view.cut = !screenOnly && view.height > maxHeight
