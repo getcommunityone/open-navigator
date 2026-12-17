@@ -20,11 +20,27 @@ not clicked through. communityone.com runs an older build than the code: see [Wh
 How the header works today: [Site navigation](../guides/site-navigation.md). Why it has three items:
 [Top navigation decision](./top-navigation-decision.md).
 
+## The goal: conversions
+
+Decided December 16, 2026: the site succeeds when people act, so every path should end in one of these. Google Analytics is
+set up to count each one: [Analytics events and conversions](./analytics-events.md).
+
+| Conversion | What the reader does | Counted as | Kind |
+|---|---|---|---|
+| **Subscribe** | Turn on a town's weekly newsletter | `subscribe_town_newsletter` | Main |
+| **Donate** | Give through Every.org, to a nonprofit or to CommunityOne | `donation_completed` | Main |
+| **Interact with a leader** | Call or email an official at their office contact, or ask the city a question | `take_action` | Main |
+| **Follow or set an alert** | Follow a place, leader or topic, or get its alerts | `follow`, `set_alert` | Main |
+| **Show up** | Add a meeting, hearing or comment deadline to a calendar | `take_action` | Supporting |
+| **Send it to someone** | Text, copy or share an action | `share_action` | Supporting |
+| **Create an account** | Sign in for the first time | `sign_up` | Supporting |
+
 ## Build order
 
 | Step | Work | Starting point |
 |---|---|---|
 | **1. Clean up** | Quality reports admin only, made-up events removed, every state in search, working Places filters | Done in the code December 16, 2026; not on communityone.com yet |
+| **Next. An action on every path** | Subscribe, donate, contact a leader or follow on every record page, and each one counted | The buttons and the Google tracking exist; most record pages don't use them |
 | **2. Three doors** | Data stories opens /stories; Your town gets its own page; home introduces all three | Header, home page and story pages exist |
 | **3. Your town front page** | Photo banner, masthead, place paper, meetings, government and Get help here on one page | Nearly every part exists, on separate pages |
 | **4. Money and meetings move in** | Show me my money and Money Moves get addresses under Your town | Both work today |
@@ -477,23 +493,26 @@ view can be shared.
 | **Story quality** | Story, state, city | ✅ | story, state, city |
 | **Batch jobs** | State, group, stage, status | ✅ | state, cohort, stage, status |
 
-## Every drill-down
+## Every drill-down, and the action it should end in
 
-| From | Path | Status | Note |
+Today most paths stop at a record. "Has it today" says whether the action is there now.
+
+| From | Path | Should end in | Has it today |
 |---|---|---|---|
-| **Topic map** | U.S. map → State → County → Meeting pop-up → Summary, transcript or video | ✅ | The state is in the address. The county is not, so a county view can't be shared. |
-| **Story** | National story → State story → City filter → Number on a screen → Records behind it → Meeting | ✅ | The available screens change with the place. |
-| **Question** | All questions → One question → Outcome → Decision → Moment in the meeting | ✅ | — |
-| **Topic** | All topics → One topic → Its meetings → Decision | ✅ | — |
-| **Cause** | All causes → One cause → Its meetings | ✅ | — |
-| **Place** | All places → State → Place page → Board or council → Official | ✅ | — |
-| **Search** | Search → Result type → Filters → Record | ✅ | — |
-| **Where towns stand** | Topic → Place size → Place → What was said there | ✅ | — |
-| **Money** | Home location → Your bill → Guess by government → Grandkids forecast | ✅ | A pop-up, so no step can be linked to. Give it an address when it moves. |
-| **Newsletter** | Place → Year → Week → Decision → Moment in the meeting | ✅ | — |
-| **Data Explorer map** | United States → State → County → ZIP codes, or cities and towns → Address | ✅ | — |
-| **Your town news** | Place → Section → Story → Meeting or decision it reports | ⬜ | Linking news to meetings is planned (#3038). |
-| **Your town events** | Place → Date → Event → Venue | ⬜ | — |
+| **Topic map** ✅ | U.S. map → State → County → Meeting pop-up → Summary, transcript or video. The state is in the address. The county is not, so a county view can't be shared. | Follow the topic, contact a leader | ⬜ The pop-up has no action |
+| **Story** ✅ | National story → State story → City filter → Number on a screen → Records behind it → Meeting. The available screens change with the place. | Contact a leader, add a meeting, donate, follow | ✅ On the "What you can do" screen |
+| **Question** ✅ | All questions → One question → Outcome → Decision → Moment in the meeting | Contact a leader, follow the topic | ⬜ No action on the question or meeting page |
+| **Topic** ✅ | All topics → One topic → Its meetings → Decision | Follow the topic and get alerts | ⬜ Follow is only on the story pages |
+| **Cause** ✅ | All causes → One cause → Its meetings | Donate to a nonprofit in that cause | ⬜ No action |
+| **Nonprofit** ✅ | All nonprofits → Category → Organization page | Donate | ⬜ The page links only to the nonprofit's website |
+| **Place** ✅ | All places → State → Place page → Board or council → Official | Subscribe, follow, call or email the official | 🟡 Place and official pages have it; the board page doesn't |
+| **Search** ✅ | Search → Result type → Filters → Record | The action that fits the record | ⬜ Most record pages have none |
+| **Where towns stand** ✅ | Topic → Place size → Place → What was said there | Ask the city, contact a leader | ⬜ No action |
+| **Money** ✅ | Home location → Your bill → Guess by government → Grandkids forecast. A pop-up, so no step can be linked to. Give it an address when it moves. | Contact a leader, subscribe | ⬜ No action |
+| **Newsletter** ✅ | Place → Year → Week → Decision → Moment in the meeting | Subscribe | 🟡 "Get it by email" opens another page first |
+| **Data Explorer map** ✅ | United States → State → County → ZIP codes, or cities and towns → Address | Subscribe to the place's newsletter | ⬜ No action |
+| **Your town news** ⬜ | Place → Section → Story → Meeting or decision it reports. Linking news to meetings is planned (#3038). | Subscribe, contact a leader | ⬜ Not built |
+| **Your town events** ⬜ | Place → Date → Event → Venue | Add to calendar, subscribe | ⬜ Not built |
 
 ## Decisions
 
