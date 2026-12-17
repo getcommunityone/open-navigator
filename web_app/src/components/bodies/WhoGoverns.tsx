@@ -60,7 +60,7 @@ export function WhoGoverns({ data }: { data: JurisdictionBodies }) {
                     </span>
                   )}
                 </span>
-                <ChevronRightIcon aria-hidden="true" className="mt-0.5 h-5 w-5 flex-none text-gray-400" />
+                <ChevronRightIcon aria-hidden="true" className="mt-0.5 h-5 w-5 flex-none text-gray-500" />
               </Link>
             </li>
           ))}

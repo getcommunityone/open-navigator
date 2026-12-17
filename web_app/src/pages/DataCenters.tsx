@@ -105,7 +105,7 @@ export default function DataCenters() {
     <div className="min-h-screen page-bg py-5">
       <div className="mx-auto max-w-7xl px-4">
         <h1 className="mb-3 text-3xl font-bold text-gray-900">
-          Data centers <span className="font-normal text-gray-400">· {scope.label}</span>
+          Data centers <span className="font-normal text-gray-500">· {scope.label}</span>
         </h1>
 
         <p className="mb-3 text-sm">
@@ -559,7 +559,7 @@ function SitesSection({ rawState, cityName }: { rawState?: string; cityName?: st
   return (
     <section aria-labelledby="sites-heading" className="mt-6">
       <h2 id={RECORD_NAMES.sites.anchor} className="mb-1 text-xl font-semibold text-gray-900">
-        {recordName('sites')} <span className="font-normal text-gray-400">· {sitesScope}</span>
+        {recordName('sites')} <span className="font-normal text-gray-500">· {sitesScope}</span>
       </h2>
       <p className="mb-2 text-sm text-gray-600">
         Data center sites from open inventories: Epoch AI (the largest AI sites) and the US Data Center Registry. Each
@@ -858,7 +858,7 @@ function CommunityEventsSection({ rawState, cityName, scopeLabel }: { rawState?:
   return (
     <section aria-labelledby="community-events-heading" className="mt-6">
       <h2 id={RECORD_NAMES.gatherings.anchor} className="mb-1 text-xl font-semibold text-gray-900">
-        {recordName('gatherings')} <span className="font-normal text-gray-400">· {scopeLabel}</span>
+        {recordName('gatherings')} <span className="font-normal text-gray-500">· {scopeLabel}</span>
       </h2>
       <p className="mb-3 text-sm text-gray-600">
         Town halls, open houses and information sessions held by data center companies, as local news and the
@@ -973,7 +973,7 @@ function ProjectsSection({ rawState, cityName, scopeLabel }: { rawState?: string
   return (
     <section aria-labelledby="projects-heading" className="mt-6">
       <h2 id={RECORD_NAMES.projects.anchor} className="mb-1 text-xl font-semibold text-gray-900">
-        {recordName('projects')} <span className="font-normal text-gray-400">· {scopeLabel}</span>
+        {recordName('projects')} <span className="font-normal text-gray-500">· {scopeLabel}</span>
       </h2>
       <p className="mb-3 text-sm text-gray-600">
         Data center projects named in company announcements and news, with who is building them and each figure

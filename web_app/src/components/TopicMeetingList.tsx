@@ -200,7 +200,7 @@ export default function TopicMeetingList({ topicId, topicName, state, city, plac
       </p>
 
       {isLoading ? (
-        <p className="py-6 text-center text-sm text-gray-400">Loading meetings…</p>
+        <p className="py-6 text-center text-sm text-gray-500">Loading meetings…</p>
       ) : isError ? (
         <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
           Couldn&apos;t load meetings for this topic. Please try again.

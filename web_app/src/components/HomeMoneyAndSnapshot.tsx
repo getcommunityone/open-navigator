@@ -15,7 +15,7 @@
 //   <TrendingQuestions>  Real policy-question chips (/api/policy-question/).
 //
 // Palette/fonts follow the repo's existing teal/DM Sans conventions used by the
-// hero + StoryLenses (#1a6b6b / #0f2b2b / #6b8a8a), not the prototype's raw hex.
+// hero + StoryLenses (#1a6b6b / #0f2b2b / #4f6f6f), not the prototype's raw hex.
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
@@ -138,7 +138,7 @@ function StatCard({ card }: { card: SnapshotCard }) {
     >
       <span
         className={`mb-3 flex h-9 w-9 items-center justify-center rounded-full ${
-          available ? 'bg-[#e8f4f4] text-[#1a6b6b]' : 'bg-white text-[#9bb8b8]'
+          available ? 'bg-[#e8f4f4] text-[#1a6b6b]' : 'bg-white text-[#4f6f6f]'
         }`}
       >
         <card.Icon className="h-5 w-5" aria-hidden />
@@ -151,14 +151,14 @@ function StatCard({ card }: { card: SnapshotCard }) {
           {card.value}
         </span>
       ) : (
-        <span className="text-base font-medium text-[#9bb8b8]" style={FONT}>
+        <span className="text-base font-medium text-[#4f6f6f]" style={FONT}>
           —
         </span>
       )}
       <span className="mt-2 text-[13px] font-medium text-[#56635e]" style={FONT}>
         {card.label}
       </span>
-      <span className="mt-0.5 text-[12px] text-[#9bb8b8]" style={FONT}>
+      <span className="mt-0.5 text-[12px] text-[#4f6f6f]" style={FONT}>
         {available ? card.sub : 'No data available'}
       </span>
     </div>
@@ -255,7 +255,7 @@ export function TrendingQuestions({ onOpen }: { onOpen: (questionId: string) => 
 
   return (
     <div className="mt-4 flex flex-nowrap items-center gap-2 overflow-x-auto px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-      <span className="shrink-0 whitespace-nowrap text-[13px] font-medium text-[#9bb8b8]" style={FONT}>
+      <span className="shrink-0 whitespace-nowrap text-[13px] font-medium text-[#4f6f6f]" style={FONT}>
         Pinned questions:
       </span>
       {chips.map((q) => (
@@ -317,7 +317,7 @@ export function MoneyHook({
           >
             How much of <span className="text-[#1a6b6b]">your money</span> is on the line?
           </h2>
-          <p className="mx-auto mt-3 max-w-xl text-[15px] md:text-[17px] leading-relaxed text-[#6b8a8a]" style={FONT}>
+          <p className="mx-auto mt-3 max-w-xl text-[15px] md:text-[17px] leading-relaxed text-[#4f6f6f]" style={FONT}>
             Enter your address and discover how local decisions affect your wallet — and your
             grandkids&apos; future.
           </p>
@@ -327,14 +327,14 @@ export function MoneyHook({
         <div className="mx-auto mt-7 w-full max-w-[640px] rounded-2xl border border-[#e2eaea] bg-white p-5 md:p-6 shadow-[0_8px_30px_rgba(26,107,107,0.08)]">
           <label
             htmlFor="moneyhook-address"
-            className="mb-2 block text-[11px] font-semibold text-[#9bb8b8]"
+            className="mb-2 block text-[11px] font-semibold text-[#4f6f6f]"
             style={{ fontFamily: "'DM Mono', ui-monospace, monospace" }}
           >
             Address or ZIP
           </label>
           <div className="flex flex-col gap-2.5 sm:flex-row">
             <div className="relative flex-1">
-              <MapPinIcon className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-[#9bb8b8]" aria-hidden />
+              <MapPinIcon className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-[#4f6f6f]" aria-hidden />
               <input
                 id="moneyhook-address"
                 type="text"
@@ -347,7 +347,7 @@ export function MoneyHook({
                   }
                 }}
                 placeholder="Enter your address or ZIP code"
-                className="w-full rounded-xl border border-[#d4e8e8] bg-white py-3 pl-10 pr-3 text-[15px] text-[#0f2b2b] placeholder-[#9bb8b8] outline-none transition-colors focus:border-[#1a6b6b] focus:ring-2 focus:ring-[#1a6b6b]/20"
+                className="w-full rounded-xl border border-[#d4e8e8] bg-white py-3 pl-10 pr-3 text-[15px] text-[#0f2b2b] placeholder-[#4f6f6f] outline-none transition-colors focus:border-[#1a6b6b] focus:ring-2 focus:ring-[#1a6b6b]/20"
                 style={FONT}
               />
             </div>
@@ -362,12 +362,12 @@ export function MoneyHook({
           </div>
           <div className="mt-3 flex flex-col gap-1 text-[12px] sm:flex-row sm:items-center sm:justify-between">
             <span
-              className="font-medium text-[#9bb8b8]"
+              className="font-medium text-[#4f6f6f]"
               style={{ fontFamily: "'DM Mono', ui-monospace, monospace" }}
             >
               Takes 15 seconds · No data stored
             </span>
-            <span className="text-[#9bb8b8]" style={FONT}>
+            <span className="text-[#4f6f6f]" style={FONT}>
               {canPlay
                 ? 'See your real local tax split.'
                 : 'Set your community to see your real local tax split.'}

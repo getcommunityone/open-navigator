@@ -548,7 +548,7 @@ export default function AddressLookup({ onLocationFound, initialAddress = '', co
             disabled={isLoading}
             autoComplete="off"
           />
-          <MapPinIcon className="absolute left-3 top-2.5 h-5 w-5 text-gray-400" />
+          <MapPinIcon className="absolute left-3 top-2.5 h-5 w-5 text-gray-500" />
           <button
             type="submit"
             disabled={isLoading}
