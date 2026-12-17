@@ -345,6 +345,9 @@ def test_a_student_member_called_on_is_not_named():
         "My name is Anna Torvald. I'm going to be a junior at Elm High School this fall.",
         "My name is Anna Torvald. I am the future president of the Key Club.",
         "My name is Anna Torvald and I'm going into my junior year.",
+        "Hi, my name is Anna Torvald. I'm an 11-year-old girl who likes the park.",
+        "I'm Anna Torvald. I was a senior this season and we wanted to thank you.",
+        "My name is Anna Torvald. I am an Elm State senior, history major.",
         "I'm Anna Torvald. One thing the youth advisory committee does is help with the derby.",
     ],
 )

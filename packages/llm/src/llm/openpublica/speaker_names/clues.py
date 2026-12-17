@@ -413,7 +413,9 @@ MAYBE_YOUNG = re.compile(  # wider than KID on purpose: a parent or teacher left
     "(?i)\\bstudents?\\b|\\b(?:high|middle|elementary|junior high|grade) school|\\b(?:my|our) (?:school|teacher|class|classmates|campus|troop|team|coach|mom|dad|mother|father|parents)\\b|"
     f"\\b{_YOUTH}s? (?:\\w+ )?(?:{_PANEL}|group|program|club)\\b|\\b(?:junior|senior|sophomore|freshman|first|second|third|final) year\\b|"
     "\\b(?:sophomore|freshman|homework|scouts?|key club|grader|\\d{1,2}th grade|when i grow up|when i'm older|asb|fbla|deca|rotc|4-?h)\\b|"
-    "\\b(?:[5-9]|1[0-7]|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen) years? old\\b"
+    "\\b(?:[5-9]|1[0-7]|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen)[- ]years?[- ]old\\b|"
+    "\\bsenior (?:this|last|next|here at) |\\b(?:state|university|college|uc \\w+) senior\\b(?! (?:center|living|planner))|\\b(?:\\w+ )?major(?: at|ing)\\b|"
+    "\\b(?:history|biology|english|business|psychology|engineering|political science|\\w+ studies|philosophy|economics) major\\b"
 )
 
 
