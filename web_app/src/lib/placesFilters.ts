@@ -10,7 +10,6 @@ export interface PlacesFilters {
   q: string
   state: string
   city: string
-  county: string
   geoid: string
   levels: string[]
   /** #2873: Census special-district function code, only with the Special Districts level. */
@@ -27,7 +26,6 @@ export const NO_PLACES_FILTERS: PlacesFilters = {
   q: '',
   state: '',
   city: '',
-  county: '',
   geoid: '',
   levels: [],
   districtFunction: '',
@@ -45,7 +43,6 @@ export function readPlacesFilters(p: URLSearchParams): PlacesFilters {
     q: p.get('q') ?? '',
     state: p.get('state') ?? '',
     city: p.get('city') ?? '',
-    county: p.get('county') ?? '',
     geoid: p.get('geoid') ?? '',
     levels,
     districtFunction: p.get('function') ?? '',
@@ -63,7 +60,6 @@ export function writePlacesFilters(f: PlacesFilters): URLSearchParams {
   if (f.q.trim()) p.set('q', f.q)
   if (f.state) p.set('state', f.state)
   if (f.city) p.set('city', f.city)
-  if (f.county) p.set('county', f.county)
   if (f.geoid) p.set('geoid', f.geoid)
   if (f.levels.length) p.set('levels', f.levels.join(','))
   if (f.districtFunction && districts) p.set('function', f.districtFunction)
@@ -76,7 +72,7 @@ export function writePlacesFilters(f: PlacesFilters): URLSearchParams {
 
 /** True when any filter narrows the list (the search text is not a filter). */
 export function hasPlacesFilter(f: PlacesFilters): boolean {
-  return Boolean(f.state || f.city || f.county || f.geoid || f.levels.length || f.minPopulation || f.hasWebsite)
+  return Boolean(f.state || f.city || f.geoid || f.levels.length || f.minPopulation || f.hasWebsite)
 }
 
 /** The page numbers to show: at most 5, around the current page. */
