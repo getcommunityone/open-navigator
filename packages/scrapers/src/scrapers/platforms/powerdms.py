@@ -20,6 +20,7 @@ from datetime import date
 from typing import Any
 from urllib.parse import urlsplit
 
+from scrapers.discovery.survey_meeting_sources import STATE_NAMES
 from scrapers.platforms.dates import all_dates
 from scrapers.platforms.http import PlatformFetchError, PoliteClient
 from scrapers.platforms.model import PlatformMeeting, PortalResult
@@ -93,10 +94,12 @@ def meetings_from_documents(
     """One meeting per body and date, with its agenda and minutes. Undated documents and other papers are left out."""
     portal = portal_name(key)
     meetings: dict[str, PlatformMeeting] = {}
-    for doc in documents:
-        doc_id, name = str(doc.get("id") or "").strip(), " ".join(str(doc.get("name") or "").split())
-        if not doc_id.isdigit():
-            continue
+    # Oldest paper first, whatever order the library lists them in, so a meeting keeps its uid between runs. Keyed by id,
+    # because a paper filed in two folders is listed twice.
+    unique = {str(d.get("id") or "").strip(): d for d in documents}
+    for doc_id in sorted((i for i in unique if i.isdigit()), key=int):
+        doc = unique[doc_id]
+        name = " ".join(str(doc.get("name") or "").split())
         dates = all_dates(name)
         folders = _folders(doc)
         kind = document_kind(name, folders)
@@ -132,13 +135,29 @@ def meetings_from_documents(
     return sorted(meetings.values(), key=lambda m: (m.meeting_date or date.min, m.meeting_uid))
 
 
-def library_is_for(jurisdiction_id: str | None, key: str, site_name: str | None) -> bool:
-    """The library's own name or key carries the government's name (``beloit_5506500`` and "City of Beloit").
+def library_is_for(jurisdiction_id: str | None, state_code: str | None, key: str, site_name: str | None) -> bool:
+    """The library's own name is this government's (``beloit_5506500`` and "City of Beloit").
 
-    A government can link another agency's library, and those meetings are not its own.
+    A government can link another agency's library, and those meetings are not its own. The name must appear as whole
+    words, and a state or a kind of government that the library names must be the right one.
     """
-    name = re.sub(r"[^a-z]", "", re.sub(r"_\d+$", "", (jurisdiction_id or "").lower()))
-    return bool(name) and any(name in re.sub(r"[^a-z]", "", (s or "").lower()) for s in (site_name, key))
+    match = re.fullmatch(r"(.+)_(\d+)", (jurisdiction_id or "").lower())
+    label = site_name or ""
+    if not match or not label:
+        return False
+    name, geoid = " ".join(re.findall(r"[a-z]+", match.group(1))), match.group(2)
+    words = " ".join(re.findall(r"[a-z]+", label.lower()))
+    if not name or not re.search(rf"\b{re.escape(name)}\b", words):
+        return False
+    shown = set(re.findall(r"\b[A-Z]{2}\b", label)) | set(re.findall(r"(?<=[a-z])[A-Z]{2}$", key))
+    states = shown & set(STATE_NAMES)
+    if states and (state_code or "").upper() not in states:
+        return False
+    county = bool(re.search(r"\bcounty\b", words))
+    place = bool(re.search(r"\b(?:city|town|village|borough)\b", words))
+    if county != place:  # a county's geoid has 5 digits, a city's or town's 7 or more
+        return county == (len(geoid) == 5)
+    return True
 
 
 async def read_portal(
@@ -168,7 +187,7 @@ async def read_portal(
     try:
         if found_via not in ("registered", "manual"):
             info = json.loads((await http.get(f"https://{HOST}/{key}/info")).text).get("data") or {}
-            if not library_is_for(jurisdiction_id, key, info.get("siteName")):
+            if not library_is_for(jurisdiction_id, state_code, key, info.get("siteName")):
                 result.status = "error"
                 result.detail = f"the library is {info.get('siteName')!r}, not {jurisdiction_id}"[:500]
                 return result

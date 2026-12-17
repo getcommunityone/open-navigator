@@ -160,10 +160,11 @@ python -m scrapers.platforms.doctext --platform powerdms --min-interval 2
   Policies, forms and undated papers are dropped, and never fetched or stored. A dated paper that says neither is dropped too.
 - **One meeting per body and date.** The body comes from the folder ("Commission Agendas and Minutes" gives "Commission").
   A second agenda or set of minutes on the same date, such as an amendment, gets its own row.
-- **Where libraries come from.** The survey's `meeting_documents` links (#4371). Tuscaloosa County is registered by hand in
+- **Where libraries come from.** The survey's `meeting_documents` links, once #4371 is merged and the survey has run
+  again. Tuscaloosa County is registered by hand in
   `discover.REGISTERED_PORTALS`, because its website refuses the survey.
-- **Whose library it is.** A library the survey found is read only when its name carries the government's name, since a city
-  can link another agency's library.
+- **Whose library it is.** A library the survey found is read only when its own name is this government's, in the same state
+  and of the same kind (county or city), since a city can link another agency's library.
 - **Cost to PowerDMS.** One list request per library (two when the survey found it), then one request per document.
 
 **Decision (owner, 2026-12-17).** PowerDMS's API terms say not to use undocumented APIs or keep permanent copies "unless

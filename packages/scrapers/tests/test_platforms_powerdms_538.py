@@ -58,6 +58,30 @@ def test_an_amendment_gets_its_own_row_and_two_bodies_stay_apart():
     assert {m.body_name for m in got} == {"Commission", "Planning Board"}
 
 
+def test_the_uid_does_not_depend_on_the_order_of_the_list():
+    docs = [_doc("3", "12-02-2026 Minutes"), _doc("5", "12-02-2026 Minutes amendment"), _doc("9", "12-02-2026 Agenda")]
+    forward, back = ({m.meeting_uid: (m.agenda_url, m.minutes_url) for m in _read(d)} for d in (docs, docs[::-1]))
+    assert forward == back
+    assert forward["public.powerdms.com/ExampleAL:2026-12-02:commission"][1].endswith("/3")
+
+
+def test_a_paper_listed_in_two_folders_is_one_row():
+    assert len(_read([_doc("3", "12-02-2026 Minutes"), _doc("3", "12-02-2026 Minutes")])) == 1
+
+
+@pytest.mark.parametrize("jid,state,key,site,ok", [
+    ("tuscaloosa_01125", "AL", "TuscaloosaAL", "Tuscaloosa, County of (AL)", True),
+    ("beloit_5506500", "WI", "CityOfBeloit", "City of Beloit", True),
+    ("ada_16001", "ID", "AdamsCountyCO", "Adams County", False),
+    ("lee_01081", "AL", "BleeckerNY", "Town of Bleecker", False),
+    ("springfield_1772000", "IL", "SpringfieldMO", "City of Springfield", False),
+    ("tuscaloosa_0177256", "AL", "TuscaloosaAL", "Tuscaloosa, County of (AL)", False),  # the city isn't the county
+    ("beloit_5506500", "WI", "CityOfBeloit", None, False),
+])
+def test_library_is_for(jid, state, key, site, ok):
+    assert powerdms.library_is_for(jid, state, key, site) is ok
+
+
 def test_since_drops_older_meetings():
     docs = [_doc("1", "01-05-2005 Minutes"), _doc("2", "12-02-2026 Minutes")]
     assert len(_read(docs)) == 2 and len(_read(docs, since=date(2026, 9, 1))) == 1
@@ -93,7 +117,8 @@ def _portal(http, **kw):
 
 def test_a_surveyed_library_is_read_only_when_it_is_the_governments_own():
     docs = [_doc("1", "12-02-2026 Agenda", ("Council Agendas",))]
-    own = _portal(_Http({"info": {"siteName": "City of Beloit"}, "documents": docs}), jurisdiction_id="beloit_5506500")
+    own = _portal(_Http({"info": {"siteName": "City of Beloit"}, "documents": docs}), jurisdiction_id="beloit_5506500",
+                  state_code="WI")
     assert own.status == "ok" and own.portal == "public.powerdms.com/CityOfBeloit" and len(own.meetings) == 1
     http = _Http({"info": {"siteName": "City of Beloit"}, "documents": docs})
     other = _portal(http, jurisdiction_id="janesville_5537825")
