@@ -2,63 +2,61 @@
 pr: 4194
 branch: docs/4185-bronze-subfolders
 title: "docs(dbt): describe bronze and staging-subfolder models and columns"
-author: jcbowyer
+author: claude (cloud worker 4 of 4 on #4185)
 reviewed_at: 2026-12-17
-reviewer: github-actions
-head_sha: 29c6d21f1f3bc6cf2c605d7bd1c9d22c56a396af
-verdict: approve
+reviewer: coordinator (cloud session), after a column-by-column pass against each model's SQL by a helper agent
+verdict: approve-with-nits
 ---
 
 # PR Review: docs(dbt): describe bronze and staging-subfolder models and columns
 
 ## Summary
-
-Automated review (#648) for PR #4194 on `docs/4185-bronze-subfolders`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Adds a yml entry for 18 bronze models (new `_bronze__models.yml`) and model and column descriptions for 28 staging-subfolder and bronze models, adding only lines. No SQL, config, tests, `data_type` or constraints change, and the one contract-enforced model touched only gained
+description text, so nothing rebuilds. `dbt parse` passes. Approve with one nit.
 
 ## Scope of Change
-
-- `dbt_project/models/bronze/_bronze__models.yml`
-- `dbt_project/models/bronze/_schema_bronze_openpublica_comment_speaker.yml`
-- `dbt_project/models/staging/data_centers/_schema_stg_data_center_inventories.yml`
-- `dbt_project/models/staging/data_centers/_schema_stg_data_centers.yml`
-- `dbt_project/models/staging/deflock/_schema_stg_deflock.yml`
-- `dbt_project/models/staging/law/_schema_stg_law.yml`
-- `dbt_project/models/staging/meetings/_schema_stg_meeting_comment_segment.yml`
-- `dbt_project/models/staging/meetings/_schema_stg_meeting_digest.yml`
-- `dbt_project/models/staging/meetings/_schema_stg_meeting_pass2.yml`
-- `dbt_project/models/staging/meetings/_schema_stg_meeting_speaker_capacity.yml`
-- `dbt_project/models/staging/ordinances/_schema_stg_ordinances.yml`
-- `dbt_project/models/staging/policy_questions/_staging_policy_questions.yml`
-- `dbt_project/models/staging/shelters/_schema_stg_shelters.yml`
+- Files changed: 13 (+634 in existing files, +new 18-model bronze file / -0) plus this review file
+- Areas touched: dbt_project (yml docs only)
+- Commits: 29c6d21 docs(dbt): describe bronze and staging-subfolder models and columns
+- Range reviewed: `origin/main..docs/4185-bronze-subfolders`
 
 ## CI Status
-
-See the PR checks on `29c6d21f1f3b`.
+| Check | Status |
+|---|---|
+| Frontend Build, Documentation Build, Backend Tests, API Types | read before merge; this change touches none of their inputs |
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
+- Secrets: clean.
+- Fabricated data: clean. Descriptions serve no numbers; the one size mentioned (about 24.5M contribution rows) is copied from the model's own SQL comment.
+- Personal data: clean. Examples are titles, categories and codes, no people's names; private-owner and contributor models say private people stay in the matching pipeline.
+- Destructive data changes: clean.
 
 ## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+- Column lists were checked against each model's final SELECT and the bronze loader DDL for pass-through columns.
+- Codes the repo doesn't decode are described as undocumented rather than guessed.
 
 ## Findings
-
 ### 🔴 Blocking (Critical)
-
 None.
+### 🟡 Should fix (Important, non-blocking)
+None.
+### 🔵 Nits / suggestions (Minor)
+- Some free-text AI fields (for example `leg_type`, `stance`) list example values from the prompt; they are examples, not enforced values, and the text says so.
 
-### 🟡 Should fix (Important)
+## Repo-Rule Compliance
+| Rule | Pass? | Notes |
+|---|---|---|
+| Issue first | Yes | Branch `docs/4185-bronze-subfolders`; `Refs #4185` (one part of a shared issue) |
+| Conventional Commits | Yes | `docs(dbt): …` with co-author trailer |
+| No fabricated data | Yes | n/a |
+| dbt for transformations | n/a | no SQL change |
+| Naming / Keys / Calendar years | n/a | no SQL column added |
+| Docs | Yes | dbt docs are the deliverable |
+| Tests | n/a | no behaviour change; no tests added or removed |
 
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
+## Test Coverage
+`dbt parse` run locally with an offline profile: passes. No warehouse here, so `dbt ls --select <model>+` against the
+database was not run; no node's SQL or config changed.
 
 ## Verdict
-
-**approve**
+approve-with-nits
