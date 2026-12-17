@@ -70,6 +70,8 @@ DIMENSIONS = (
     ("state_code", "State code"),
     ("level", "Level"),
     ("method", "Method"),
+    ("record_type", "Page type"),
+    ("action_type", "Action type"),
 )
 
 #: (method, path, body) -> the parsed answer.

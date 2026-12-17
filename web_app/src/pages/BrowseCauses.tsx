@@ -1,3 +1,4 @@
+import RecordActions from '../components/actions/RecordActions'
 import { useCallback, useMemo, useState } from 'react'
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -233,6 +234,8 @@ export default function BrowseCauses() {
             </label>
           }
         />
+        {/* #4252: a cause leads to nonprofits working on it. */}
+        {selectedCause && <RecordActions kind="cause" causeName={selectedCause.name} />}
       </div>
     </div>
   )

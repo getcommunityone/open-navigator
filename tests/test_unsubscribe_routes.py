@@ -392,3 +392,8 @@ def test_the_request_span_hook_blanks_a_typed_address() -> None:
     search = FakeSpan("/api/search", "q=zoning")
     redact_request_span(search, {"path": "/api/search", "query_string": b"q=zoning"})
     assert search.attributes["url.query"] == "q=zoning"
+
+    zip_lookup = FakeSpan("/api/lookup/zip/35401", "")
+    zip_lookup.attributes["url.path"] = "/api/lookup/zip/35401"
+    redact_request_span(zip_lookup, {"path": "/api/lookup/zip/35401", "query_string": b""})
+    assert all("35401" not in v for v in zip_lookup.attributes.values())

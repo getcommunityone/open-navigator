@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { cleanParams, gaEvent, shouldLoadAnalytics } from './analytics'
+import { describe, expect, it, vi } from 'vitest'
+import { cleanParams, gaEvent, shouldLoadAnalytics, track } from './analytics'
 
 describe('analytics (#2323)', () => {
   it('keeps only known keys with short coded values', () => {
@@ -50,5 +50,33 @@ describe('key events are grouped (#4121)', () => {
     expect(gaEvent('share', { content_type: 'story' })).toEqual(['share', { content_type: 'story' }])
     expect(gaEvent('set_alert', { content_type: 'topic' })).toEqual(['set_alert', { content_type: 'topic' }])
     expect(gaEvent('subscribe_town_newsletter')).toEqual(['subscribe_town_newsletter', {}])
+  })
+})
+
+describe('each kind of action under its own name, and reach (#4253)', () => {
+  const sentBy = (run: () => void): [string, Record<string, unknown>][] => {
+    const out: [string, Record<string, unknown>][] = []
+    vi.stubGlobal('window', { __gaOn: true, gtag: (_: string, name: string, p: Record<string, unknown>) => out.push([name, p]) })
+    run()
+    vi.unstubAllGlobals()
+    return out
+  }
+  it('sends the group first, as before, then the kind', () => {
+    expect(sentBy(() => track('call_representative', { state_code: 'al' }))).toEqual([
+      ['take_action', { state_code: 'AL', content_type: 'call_representative' }],
+      ['call_official', { state_code: 'AL', content_type: 'call_representative' }],
+    ])
+    expect(sentBy(() => track('email_representative')).map((e) => e[0])).toEqual(['take_action', 'email_official'])
+    expect(sentBy(() => track('ask_city')).map((e) => e[0])).toEqual(['take_action', 'ask_city'])
+    expect(sentBy(() => track('add_public_hearing')).map((e) => e[0])).toEqual(['take_action', 'add_to_calendar'])
+  })
+  it('sends one event for everything else', () => {
+    for (const name of ['add_to_home_screen', 'add_ai_assistant', 'share_representative', 'share_public_hearing', 'contact_shelter', 'follow', 'subscribe_town_newsletter'] as const) {
+      expect(sentBy(() => track(name))).toHaveLength(1)
+    }
+  })
+  it('reach carries the kind of page and action, never an id or a name', () => {
+    expect(cleanParams({ record_type: 'decision', action_type: 'officials', method: 'bar' })).toEqual({ record_type: 'decision', action_type: 'officials', method: 'bar' })
+    expect(cleanParams({ record_type: 'Walt Maddox', action_type: 'me@example.org' })).toEqual({})
   })
 })

@@ -7,12 +7,14 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ isAuthenticated: false, isLoading: false, login: () => {} }) }))
 vi.mock('../../lib/api', () => ({ default: { get: vi.fn(async () => ({ data: {} })), post: vi.fn(), delete: vi.fn() } }))
 
-import RecordActions, { DonateLinkView, RecordActionsView } from './RecordActions'
-import { curatedTopicOf, hasAnyAction, officialsCity, placeToLookUp, recordActionPlan, validEin, withGiving, withPlace } from './recordActionPlan'
+import { MemoryRouter } from 'react-router-dom'
+import { OfficialList } from './OfficialActions'
+import RecordActions, { DonateLinkView, RecordActionBar, RecordActionsView } from './RecordActions'
+import { curatedTopicOf, hasAnyAction, officialsCity, placeToLookUp, primaryAction, primaryLabel, recordActionPlan, validEin, withContacts, withGiving, withPlace } from './recordActionPlan'
 
 function render(ui: ReactElement): string {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return renderToStaticMarkup(<QueryClientProvider client={qc}>{ui}</QueryClientProvider>)
+  return renderToStaticMarkup(<MemoryRouter><QueryClientProvider client={qc}>{ui}</QueryClientProvider></MemoryRouter>)
 }
 
 const ON = { enabled: true, communityone_slug: 'communityone', webhook_token: null }
@@ -57,7 +59,8 @@ describe('recordActionPlan: which actions each record gets', () => {
     const none = recordActionPlan({ kind: 'bill', placeName: 'Alabama', stateCode: 'AL', jurisdictionId: 'x' })
     expect(none.officials).toBeNull()
     expect(none.place).toBeNull()
-    expect(hasAnyAction(none)).toBe(false)
+    expect(none.legislator).toEqual({ stateCode: 'AL' })
+    expect(hasAnyAction(recordActionPlan({ kind: 'bill', placeName: 'Alabama' }))).toBe(false)
     const withTopic = recordActionPlan({ kind: 'bill', topic: { slug: 'data-centers', name: 'Data centers' } })
     expect(withTopic.topic).toEqual({ slug: 'data-centers', name: 'Data centers' })
   })
@@ -116,7 +119,7 @@ describe('county and school-district records', () => {
 
 describe('what renders', () => {
   it('shows nothing, not even the heading, when no action is available', () => {
-    expect(render(<RecordActions kind="bill" placeName="Alabama" stateCode="AL" />)).toBe('')
+    expect(render(<RecordActions kind="bill" placeName="Alabama" />)).toBe('')
     expect(render(<RecordActions kind="decision" placeName="Tuscaloosa County" jurisdictionType="county" stateCode="AL" />)).toBe('')
     expect(render(<RecordActions kind="organization" ein="12" orgName="River Trust" />)).toBe('')
   })
@@ -129,7 +132,7 @@ describe('what renders', () => {
 
   it('the officials come first, then the place follow, with the general subject when there is no topic', () => {
     const plan = recordActionPlan({ kind: 'body', jurisdictionId: 'tuscaloosa_0177256', placeName: 'Tuscaloosa', stateCode: 'AL' })
-    const html = render(<RecordActionsView plan={plan} />)
+    const html = render(<RecordActionsView recordType="decision" plan={plan} />)
     expect(html.indexOf('record-actions-officials')).toBeGreaterThan(-1)
     expect(html.indexOf('record-actions-place')).toBeGreaterThan(html.indexOf('record-actions-officials'))
     expect(html).toContain('Contact your officials in Tuscaloosa')
@@ -138,7 +141,7 @@ describe('what renders', () => {
   })
 
   it('a topic page renders only the topic follow', () => {
-    const html = render(<RecordActionsView plan={recordActionPlan({ kind: 'topic', topic: { slug: 'data-centers', name: 'Data centers' } })} />)
+    const html = render(<RecordActionsView recordType="decision" plan={recordActionPlan({ kind: 'topic', topic: { slug: 'data-centers', name: 'Data centers' } })} />)
     expect(html).toContain('record-actions-topic')
     expect(html).not.toContain('record-actions-officials')
     expect(html).not.toContain('record-actions-place')
@@ -160,4 +163,69 @@ it('offers no giving while donations are off or not yet known, so an organizatio
   expect(hasAnyAction(withGiving(plan, undefined))).toBe(false)
   expect(hasAnyAction(withGiving(plan, { enabled: false, communityone_slug: null }))).toBe(false)
   expect(hasAnyAction(withGiving(plan, { enabled: true, communityone_slug: 'communityone' }))).toBe(true)
+})
+
+describe('one main action per record (#4252)', () => {
+  const TODAY = '2026-12-16'
+  const city = { placeName: 'Tuscaloosa', jurisdictionType: 'city', stateCode: 'AL', jurisdictionId: 'tuscaloosa_0177256' }
+  const meeting = (date: string | null) => recordActionPlan({ kind: 'meeting', ...city, meeting: { date, bodyName: 'City Council', url: 'https://example.gov/m' } }, TODAY)
+
+  it('a meeting still ahead leads with the calendar; today counts; a past or undated one never offers it', () => {
+    expect(primaryAction(meeting('2027-01-05'))).toBe('calendar')
+    expect(primaryAction(meeting(TODAY))).toBe('calendar')
+    for (const d of ['2026-12-15', null, '2026', 'soon']) {
+      expect(meeting(d).calendar).toBeNull()
+      expect(primaryAction(meeting(d))).toBe('officials')
+    }
+  })
+
+  it('a decision, a board and an ordinance lead with officials; a state bill with state legislators', () => {
+    for (const kind of ['decision', 'body', 'ordinance'] as const) expect(primaryAction(recordActionPlan({ kind, ...city }))).toBe('officials')
+    const bill = recordActionPlan({ kind: 'bill', stateCode: 'AL' })
+    expect(primaryAction(bill)).toBe('legislator')
+    expect(bill.officials).toBeNull()
+  })
+
+  it('a question and a topic follow the topic, a cause finds nonprofits, an organization gives, a place gets the weekly email', () => {
+    const topic = { slug: 'data-centers', name: 'Data centers' }
+    expect(primaryAction(recordActionPlan({ kind: 'question', topic }))).toBe('topic')
+    expect(primaryAction(recordActionPlan({ kind: 'topic', topic }))).toBe('topic')
+    expect(recordActionPlan({ kind: 'cause', causeName: 'Public health' }).nonprofits?.href).toBe('/search?q=Public+health&types=organizations')
+    expect(primaryAction(recordActionPlan({ kind: 'organization', ein: '123456789', orgName: 'River Trust' }))).toBe('donate')
+    expect(primaryLabel(recordActionPlan({ kind: 'place', ...city }))).toBe('Get Tuscaloosa’s weekly email')
+  })
+
+  it('with no contact on record, following the place leads; unknown contacts change nothing', () => {
+    const p = recordActionPlan({ kind: 'decision', ...city })
+    expect(primaryAction(withContacts(p, false))).toBe('place')
+    expect(primaryAction(withContacts(p, undefined))).toBe('officials')
+    const noPlace = recordActionPlan({ kind: 'decision', ...city, jurisdictionId: null })
+    expect(withContacts(noPlace, false).officials).not.toBeNull()
+  })
+
+  it('never shows more than three actions, and fills only the main one', () => {
+    const p = meeting('2027-01-05')
+    expect(Object.values(p).filter(Boolean)).toHaveLength(3)
+    const html = render(<RecordActionsView recordType="decision" plan={p} />)
+    expect(html).toContain('data-main-action="calendar"')
+    expect(html.match(/ma-btn-lead/g)).toHaveLength(1)
+    // The follow button is outlined, not filled.
+    expect(html).not.toContain('bg-[#354F52] border-[#354F52]')
+  })
+
+  it('shows one official first, with Call filled, and the rest on request', () => {
+    const o = (n: number, phone: string | null) => ({ official_id: `o${n}`, full_name: `Leader ${n}`, title: 'Council member', phone, email: `l${n}@example.gov` }) as never
+    const html = renderToStaticMarkup(<OfficialList officials={[o(1, '205-555-0100'), o(2, '205-555-0101'), o(3, null)]} topic="" stateCode="AL" city="Tuscaloosa" subject="x" lead />)
+    expect(html.match(/ma-btn-lead/g)).toHaveLength(1)
+    expect(html).toContain('Show 2 more officials')
+    expect(html).not.toContain('Leader 2')
+    const emailOnly = renderToStaticMarkup(<OfficialList officials={[o(3, null)]} topic="" stateCode="AL" city="Tuscaloosa" subject="x" lead />)
+    expect(emailOnly).toMatch(/ma-btn-lead"[^>]*>[^<]*Email/)
+  })
+
+  it('the phone bar names the main action, and shows nothing without one', () => {
+    expect(render(<RecordActionBar recordType="decision" plan={recordActionPlan({ kind: 'decision', ...city })} onGo={() => {}} />)).toContain('Contact Tuscaloosa’s officials')
+    expect(render(<RecordActionBar recordType="decision" plan={recordActionPlan({ kind: 'bill' })} onGo={() => {}} />)).toBe('')
+    expect(render(<RecordActionBar recordType="decision" plan={recordActionPlan({ kind: 'bill', stateCode: 'AL' })} onGo={() => {}} />)).toContain('find-your-legislator')
+  })
 })

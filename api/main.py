@@ -56,7 +56,7 @@ logger.add(
 
 # Uvicorn's access log quotes each path with its query string: blank credentials such as the unsubscribe ?token=
 # before the line is written (#3576).
-from core_lib.redact import install_access_log_redaction
+from core_lib.redact import install_access_log_redaction, redact_locations
 
 install_access_log_redaction()
 
@@ -276,6 +276,7 @@ app.add_middleware(GZipMiddleware, minimum_size=1000)
 async def log_requests(request: Request, call_next):
     """Log all API requests with timing and response info"""
     start_time = time.time()
+    path = redact_locations(request.url.path)  # the ZIP lookup's ZIP is never logged (#2927)
     
     # The caller's real IP (behind nginx, from X-Forwarded-For sent by a trusted proxy), as the rate limiter sees it.
     client_host = resolve_client_ip(request.scope, rate_limit_config.trusted_proxies)
@@ -285,7 +286,7 @@ async def log_requests(request: Request, call_next):
         client_host = "-"
     
     # Log incoming request
-    logger.info(f"➡️  {request.method} {request.url.path} - Client: {client_host}")
+    logger.info(f"➡️  {request.method} {path} - Client: {client_host}")
     
     # Process request
     try:
@@ -300,20 +301,20 @@ async def log_requests(request: Request, call_next):
         # Log response with appropriate emoji based on status
         if response.status_code < 400:
             logger.info(
-                f"✅ {request.method} {request.url.path} - "
+                f"✅ {request.method} {path} - "
                 f"Status: {response.status_code} - "
                 f"Duration: {duration_ms:.2f}ms - "
                 f"Size: {response_size} bytes"
             )
         elif response.status_code < 500:
             logger.warning(
-                f"⚠️  {request.method} {request.url.path} - "
+                f"⚠️  {request.method} {path} - "
                 f"Status: {response.status_code} - "
                 f"Duration: {duration_ms:.2f}ms"
             )
         else:
             logger.error(
-                f"❌ {request.method} {request.url.path} - "
+                f"❌ {request.method} {path} - "
                 f"Status: {response.status_code} - "
                 f"Duration: {duration_ms:.2f}ms"
             )
@@ -335,13 +336,13 @@ async def log_requests(request: Request, call_next):
             and await request.is_disconnected()
         ):
             logger.info(
-                f"🚫 {request.method} {request.url.path} - "
+                f"🚫 {request.method} {path} - "
                 f"Client disconnected - Duration: {duration_ms:.2f}ms"
             )
             return Response(status_code=499)
 
         logger.error(
-            f"💥 {request.method} {request.url.path} - "
+            f"💥 {request.method} {path} - "
             f"Error: {str(e)} - "
             f"Duration: {duration_ms:.2f}ms"
         )

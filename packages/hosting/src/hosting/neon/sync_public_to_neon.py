@@ -467,6 +467,8 @@ LAKEBASE_SERVING = frozenset(
         "public_service_link",
         # ZIP centroids for /api/health-centers/nearby (#2375): one small row per ZCTA, ~33k rows, a few MB.
         "zip_centroid",
+        # ZIP -> city, county and school district by 2020 population for /api/lookup/zip (#2927).
+        "zip_jurisdiction_overlap",
         # federal awards (/api/benchmark federal_opioid) and license-plate reader cameras (alpr routes)
         "federal_award",
         "alpr_camera",

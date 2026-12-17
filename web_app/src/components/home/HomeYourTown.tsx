@@ -14,8 +14,8 @@ import type { HomeTown } from './HomeHero'
 export default function HomeYourTown({ town }: { town: HomeTown }) {
   const today = localIsoDate(new Date())
   const place = useQuery({
-    queryKey: ['place', 'by-name', town.stateCode, town.name],
-    queryFn: () => fetchPlace({ state: town.stateCode, city: town.name }),
+    queryKey: town.id ? ['place', 'by-id', town.id] : ['place', 'by-name', town.stateCode, town.name],
+    queryFn: () => fetchPlace(town.id ? { jurisdictionId: town.id } : { state: town.stateCode, city: town.name }),
     staleTime: 60 * 60_000,
     retry: 1,
   })
