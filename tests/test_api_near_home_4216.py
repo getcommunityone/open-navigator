@@ -1,0 +1,218 @@
+"""POST /api/near-home (#4216): records within a mile of a home, with the address used once. No network, no warehouse.
+
+The address, the points and the rows below are made-up test stand-ins.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from contextlib import asynccontextmanager
+from typing import Any
+
+import asyncpg
+import httpx
+import pytest
+from fastapi import FastAPI
+from loguru import logger
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+
+from api.routes import governing_body as gb
+from api.routes import near_home as nh
+
+ADDRESS = "12345 Zzyzx Test Lane, Testville, ZZ 99999"
+LAT, LON = 33.123456, -87.654321
+MATCH = {
+    "matchedAddress": "12345 ZZYZX TEST LN, TESTVILLE, ZZ, 99999",
+    "coordinates": {"x": LON, "y": LAT},
+    "geographies": {
+        "Incorporated Places": [{"GEOID": "9900100", "NAME": "Testville city", "FUNCSTAT": "A"}],
+        "Counties": [{"GEOID": "99001", "NAME": "Test County", "FUNCSTAT": "A"}],
+        "Census Block Groups": [{"GEOID": "990010001001"}],
+    },
+}
+
+
+def row(id_: str, miles: float | None = 0.24, total: int = 1, **over: Any) -> dict[str, Any]:
+    return {"id": id_, "name": f"Name {id_}", "detail": None, "phone": None, "day": None, "source_url": None,
+            "miles": miles, "total": total, "state_code": "ZZ", "jurisdiction_name": "Testville",
+            "jurisdiction_type": "city", **over}
+
+
+class Conn:
+    """Answers by the table a query reads; a table in ``broken`` raises."""
+
+    def __init__(self, rows: dict[str, list[dict]] | None = None, broken: tuple[str, ...] = (), zip_known: bool = True) -> None:
+        self.rows, self.broken, self.zip_known = rows or {}, broken, zip_known
+        self.calls: list[tuple[str, tuple]] = []
+
+    async def fetch(self, sql: str, *args: Any) -> list[dict]:
+        self.calls.append((sql, args))
+        for table in self.broken:
+            if f"FROM {table} " in sql:
+                raise asyncpg.PostgresError(f"bad value {ADDRESS}")
+        key = "shelter" if "= 'shelter'" in sql else next((k for k in self.rows if f"FROM {k} " in sql), "")
+        return self.rows.get(key, [])
+
+    async def fetchval(self, sql: str, *args: Any) -> int | None:
+        return 1 if self.zip_known else None
+
+
+def ask(monkeypatch, conn: Conn, address: str = ADDRESS, match: Any = MATCH, transport: Any = None) -> httpx.Response:
+    class Pool:
+        @asynccontextmanager
+        async def acquire(self):
+            yield conn
+
+    async def pool():
+        return Pool()
+
+    async def fake_match(_address: str, _layers: tuple[str, ...] = ()):
+        if isinstance(match, Exception):
+            raise match
+        return match
+
+    async def fake_lookup(_geoids: list[str]):
+        return {"9900100": {"jurisdiction_id": "testville_9900100", "name": "Testville", "jurisdiction_type": "city",
+                            "geoid": "9900100", "state_code": "ZZ"}}
+
+    async def no_officials():
+        return None
+
+    monkeypatch.setattr(nh, "ensure_officials", no_officials)
+    monkeypatch.setattr(nh, "get_db_pool", pool)
+    monkeypatch.setattr(nh, "lookup", fake_lookup)
+    if transport is None:
+        monkeypatch.setattr(nh, "census_match", fake_match)
+    app = FastAPI()
+    app.include_router(nh.router, prefix="/api")
+
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
+            return await c.post("/api/near-home", json={"address": address})
+
+    return asyncio.run(go())
+
+
+def test_an_address_gives_what_is_within_a_mile_and_who_governs(monkeypatch) -> None:
+    conn = Conn({"care_location": [row("c1", total=9)], "event_place_geocoded": [row("d1", day="2026-01-02")]})
+    r = ask(monkeypatch, conn)
+    body = r.json()
+    assert r.headers["cache-control"] == "no-store"
+    assert body["matched"] and body["scope"] == "mile" and body["radius_miles"] == 1.0
+    assert body["block_group_geoid"] == "990010001001"
+    assert body["governing"]["jurisdiction_id"] == "testville_9900100" and body["county"]["name"] == "Test County"
+    assert body["counts"] == {"decision": 1, "data_center": 0, "health": 9, "food": 0, "shelter": 0, "jobs": 0}
+    assert [(i["kind"], i["id"], i["distance_miles"]) for i in body["items"]] == [("decision", "d1", 0.2), ("health", "c1", 0.2)]
+    assert "left out" in body["left_out"]
+    # The point itself isn't sent back.
+    assert str(LAT) not in r.text and str(LON) not in r.text
+
+
+def test_the_address_and_the_point_reach_no_log_span_or_error(monkeypatch, caplog) -> None:
+    """The real Census call, answered by a stand-in, with every log level on, and a table that fails with the address in its error."""
+    spans = InMemorySpanExporter()
+    provider = TracerProvider()
+    provider.add_span_processor(SimpleSpanProcessor(spans))
+    monkeypatch.setattr(nh, "tracer", provider.get_tracer("t"))
+    lines: list[str] = []
+    sink = logger.add(lambda m: lines.append(str(m)), level=0)
+    real = httpx.AsyncClient
+    seen: list[str] = []
+
+    def census(request: httpx.Request) -> httpx.Response:
+        seen.append(request.url.params["address"])
+        return httpx.Response(200, json={"result": {"addressMatches": [MATCH]}})
+
+    monkeypatch.setattr(gb.httpx, "AsyncClient", lambda **kw: real(**{"transport": httpx.MockTransport(census), **kw}))
+    try:
+        with caplog.at_level(logging.INFO):
+            r = ask(monkeypatch, Conn(broken=("care_location",)), transport="census")
+    finally:
+        logger.remove(sink)
+    assert r.status_code == 200 and seen == [ADDRESS]
+    said = " ".join([*lines, *(rec.getMessage() for rec in caplog.records), *(s.to_json() for s in spans.get_finished_spans())])
+    assert "near home: health could not be read" in said and "near_home.scope" in said
+    for secret in ("Zzyzx", "ZZYZX", "99999", str(LAT), str(LON), "990010001001"):
+        assert secret not in said
+
+
+def test_a_decision_headline_is_masked_as_on_its_own_page(monkeypatch) -> None:
+    rows = [row("d1", name="Variance approved for the home of 14 Zinnia Street"), row("d2", name="Appeal by Mary Johnson denied")]
+    r = ask(monkeypatch, Conn({"event_place_geocoded": rows}))
+    assert "14 Zinnia" not in r.text and "[address]" in r.text
+    assert "Mary Johnson" not in r.text and "Mary J." in r.text
+
+
+def test_a_kind_that_cannot_be_read_is_not_shown_as_none(monkeypatch) -> None:
+    body = ask(monkeypatch, Conn({"job_resource": [row("j1")]}, broken=("care_location",))).json()
+    assert body["unavailable"] == ["health"] and "health" not in body["counts"]
+    assert body["counts"]["jobs"] == 1
+
+
+def test_a_zip_is_never_called_within_a_mile(monkeypatch) -> None:
+    conn = Conn({"care_location": [row("c1", miles=None)]})
+    body = ask(monkeypatch, conn, address=" 99999 ").json()
+    assert body["matched"] and body["scope"] == "zip" and body["radius_miles"] is None
+    assert body["items"][0]["distance_miles"] is None and "decision" not in body["counts"]
+    assert all(args == ("99999",) for _, args in conn.calls)
+
+
+def test_a_zip_or_an_address_nobody_knows_is_not_matched(monkeypatch) -> None:
+    assert ask(monkeypatch, Conn(zip_known=False), address="00000").json()["matched"] is False
+    assert ask(monkeypatch, Conn(), match=None).json()["matched"] is False
+
+
+def test_census_down_is_a_503_without_the_address(monkeypatch) -> None:
+    r = ask(monkeypatch, Conn(), match=httpx.ConnectError(f"GET {ADDRESS}"))
+    assert r.status_code == 503 and "Zzyzx" not in r.text
+
+
+def test_a_get_with_the_address_in_its_url_is_not_offered() -> None:
+    assert {m for route in nh.router.routes for m in route.methods} == {"POST"}
+
+
+@pytest.mark.parametrize("sql_of", [nh.mile_sql, nh.zip_sql])
+@pytest.mark.parametrize("kind", ["food", "shelter"])
+def test_a_private_shelter_is_never_listed(sql_of, kind) -> None:
+    assert "NOT h.location_withheld" in sql_of(kind)
+
+
+@pytest.mark.parametrize("sql_of", [nh.mile_sql, nh.zip_sql])
+def test_food_leaves_out_the_rows_that_are_hospices_and_dialysis_centers(sql_of) -> None:
+    assert "(h.source <> 'feedam' OR h.website_url IS NOT NULL)" in sql_of("food")  # #4281
+
+
+def test_only_exact_places_are_measured() -> None:
+    assert "h.coordinate_precision IN ('exact', 'address')" in nh.mile_sql("data_center")
+    decision = nh.mile_sql("decision")
+    assert "'road'" not in decision and "'neighborhood'" not in decision and "'jurisdiction'" not in decision
+
+
+@pytest.mark.parametrize(
+    ("value", "link"),
+    [("https://a.org/x", "https://a.org/x"), ("www.a.org/x", "https://www.a.org/x"), ("NOT AVAILABLE", None),
+     ("javascript:alert(1)", None), (None, None)],
+)
+def test_links_are_web_addresses(value, link) -> None:
+    assert nh.web_link(value) == link
+
+
+def test_the_box_holds_the_circle() -> None:
+    south, north, west, east = nh.box(LAT, LON, 1.0)
+    assert north - LAT > 1 / 69.0 and LAT - south > 1 / 69.0
+    assert (east - LON) * 69.17 * 0.8374 > 1 and (LON - west) * 69.17 * 0.8374 > 1
+
+
+def test_look_ups_are_rate_limited_and_never_cached() -> None:
+    from api.main import rate_limit_config, response_cache_config
+
+    assert rate_limit_config.rule_for("/api/near-home") is not rate_limit_config.default
+    assert not response_cache_config.matches("/api/near-home")
+
+
+def test_decisions_are_newest_first_and_places_nearest_first() -> None:
+    assert "ORDER BY day DESC NULLS LAST, miles" in nh.mile_sql("decision")
+    assert "ORDER BY miles, name" in nh.mile_sql("food")

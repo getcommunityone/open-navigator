@@ -234,6 +234,8 @@ rate_limit_config = RateLimitConfig.from_env(
         # #244: every address lookup (and #245's officials, which runs it) calls the Census Geocoder once; a resident
         # looks up an address or two. Answers are never cached: the address must not be kept.
         "/api/governing-body": "20/minute burst 5",
+        # #4216: the same Census lookup, then our records around it. Never cached either.
+        "/api/near-home": "20/minute burst 5",
         # #2297: identity-free action counts; a page sends a handful per visit.
         "/api/conversion-events": "30/minute burst 10",
         # #4059: a reader asks one city and sends one reply.
@@ -713,6 +715,10 @@ app.include_router(free_medicine_routes.router, prefix="/api")
 from api.routes import governing_body as governing_body_routes
 
 app.include_router(governing_body_routes.router, prefix="/api")
+# What our records hold within a mile of a home; the address is used once and never kept (#4216)
+from api.routes import near_home as near_home_routes
+
+app.include_router(near_home_routes.router, prefix="/api")
 # Help near a place: shelters, food, health centers (#2289, for the help agent #2294)
 from api.routes import homeless_resources as homeless_resources_routes
 

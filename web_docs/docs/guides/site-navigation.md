@@ -106,6 +106,26 @@ rules in `web_app/src/utils/findMyTown.ts`).
 A reader with a saved town sees "What's happening in [town]" in its place: the top stories and what is coming up, from the
 same records as the town's front page (`HomeYourTown.tsx`). National, a whole state, or a drilled map never count as a town.
 
+## What's near my home
+
+`/near-home` (`web_app/src/pages/NearHomePage.tsx`, words in `web_app/src/utils/nearHome.ts`, #4216) answers "what is
+going on near my home?". Each town's front page links to it. The reader types a street address or a 5-digit ZIP, and
+`POST /api/near-home` (`api/routes/near_home.py`) answers.
+
+- **An address** gives what we hold within a mile in a straight line: local decisions (newest first), then food, shelter,
+  health care, job centers and data centers (nearest first), up to five of each with the whole count. The U.S. Census
+  Geocoder places the address and names the city, town or county that governs it.
+- **A ZIP** is an area, not a point. It lists places with that ZIP in their address, under "In your ZIP code", with no
+  distance and no decisions.
+- **Left out, and the page says so:** meetings (they have no location), data center sites known only by town, and
+  shelters that keep their location private. Feed America rows with no page of their own are left out too (#4281).
+- **A kind that can't be read** says "We couldn't load …", never "none".
+- **A decision's headline is masked** as on its own page: private names shortened, street addresses shown as `[address]`.
+- **The address is used once.** It travels in the request body, and is in no URL, log, trace, analytics event or storage.
+  `tests/test_api_near_home_4216.py` and `NearHomePage.test.tsx` check this.
+
+Following a neighborhood (its Census block group) isn't built yet.
+
 ## Our Town Weekly on home
 
 When home knows the reader's town and that town has a weekly edition, the town block ends with the weekly email's sign-up
