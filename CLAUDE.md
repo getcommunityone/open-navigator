@@ -19,7 +19,7 @@ branch and pull request names it. This file adds the architecture, data, UX, doc
 - When a task would naturally extend a `scripts/` file, port the needed piece into the appropriate package first, then build on the package version. Route such work to the `python-packages-specialist` sub-agent, which enforces this rule.
 
 ## Running Locally — Three Services
-1. **Documentation** (Docusaurus) — port 3000
+1. **Documentation** (Docusaurus) — port 3000, off by default: the page there has a **Start docs** button (#4382)
 2. **Main Application** (React + Vite) — port 5173
 3. **API Backend** (FastAPI) — port 8001
 - Launch command: `./start-all.sh`
