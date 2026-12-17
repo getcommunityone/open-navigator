@@ -24,6 +24,7 @@ models:
           - unique
           - not_null
       - name: name
+        description: "Display name of the division: the source jurisdiction_id, else the election name, else the division id itself (trimmed, capped at 500 characters)."
         data_type: varchar(500)
       - name: classification
         description: "Always 'jurisdiction'."
@@ -35,13 +36,16 @@ models:
         description: "Always NULL (no division hierarchy in this promotion)."
         data_type: text
       - name: jurisdiction_id
+        description: "Source jurisdiction id from the election scrape (bronze_elections_scraped.jurisdiction_id), trimmed and capped at 300 characters. NULL when the source gave only an OCD division id."
         data_type: varchar(300)
       - name: state_code
+        description: "2-letter US state code (uppercased) of the source record."
         data_type: varchar(2)
       - name: extras
         description: "{\"source\": source_name}."
         data_type: json
       - name: dbt_loaded_at
+        description: "Timestamp when dbt built this row (current_timestamp at model run)."
         data_type: timestamp with time zone
         constraints:
           - type: not_null
@@ -74,33 +78,46 @@ models:
         description: "bronze_record_id of the representative bronze row."
         data_type: bigint
       - name: name
+        description: "Election name from the source; falls back to the source name, then the literal 'Election'."
         data_type: text
       - name: election_date
+        description: "Date of the election as given by the source."
         data_type: date
       - name: election_type
+        description: "Election type label as given by the source (free text from the scrape; values not standardized upstream)."
         data_type: text
       - name: election_status
+        description: "Election status label as given by the source (free text from the scrape; values not standardized upstream)."
         data_type: text
       - name: jurisdiction_id
+        description: "Source jurisdiction id from the election scrape, trimmed and capped at 300 characters."
         data_type: varchar(300)
       - name: division_id
         description: "FK to dim_election_divisions.id (when present)."
         data_type: varchar(300)
       - name: state_code
+        description: "2-letter US state code (uppercased) of the source record."
         data_type: varchar(2)
       - name: dedupe_key
+        description: "Deduplication key built from jurisdiction, election date, name and type (see int_google_civic__election_ids); capped at 500 characters. NULL when every part is empty."
         data_type: varchar(500)
       - name: source
+        description: "Name of the scrape source (bronze source_name), default 'bronze_elections_scraped'; capped at 100 characters."
         data_type: varchar(100)
       - name: source_url
+        description: "URL the record was scraped from."
         data_type: text
       - name: links
+        description: "JSON array of links from the source payload (raw_row->'links'); empty array when absent."
         data_type: jsonb
       - name: sources
+        description: "JSON array of source references from the source payload (raw_row->'sources'); empty array when absent. Kept for a later election-sources table."
         data_type: jsonb
       - name: extras
+        description: "Full original source payload (raw_row JSON) of the representative bronze row; empty object when absent."
         data_type: jsonb
       - name: dbt_loaded_at
+        description: "Timestamp when dbt built this row (current_timestamp at model run)."
         data_type: timestamp with time zone
         constraints:
           - type: not_null
@@ -129,6 +146,7 @@ models:
           - unique
           - not_null
       - name: legacy_id
+        description: "bronze_record_id of the representative bronze row (the lowest id in the contest group)."
         data_type: bigint
       - name: election_id
         description: "FK to fct_elections.id."
@@ -138,24 +156,34 @@ models:
               to: ref('fct_elections')
               field: id
       - name: name
+        description: "Contest name: the office or post being contested, else the first candidate's name, else the election name, else the literal 'Contest'."
         data_type: text
       - name: office
+        description: "Office or post being contested (source candidate_post). NULL when the source gave none."
         data_type: text
       - name: status
+        description: "Candidate status label from the representative source row (source candidate_status; values not standardized upstream)."
         data_type: text
       - name: jurisdiction_id
+        description: "Source jurisdiction id from the election scrape, trimmed and capped at 300 characters."
         data_type: varchar(300)
       - name: state_code
+        description: "2-letter US state code (uppercased) of the source record."
         data_type: varchar(2)
       - name: dedupe_key
+        description: "Contest key built from election id, post and party; capped at 500 characters. NULL when every part is empty. The grain of this table."
         data_type: varchar(500)
       - name: source
+        description: "Name of the scrape source (bronze source_name), default 'bronze_elections_scraped'; capped at 100 characters."
         data_type: varchar(100)
       - name: source_url
+        description: "URL the representative record was scraped from."
         data_type: text
       - name: extras
+        description: "Full original source payload (raw_row JSON) of the representative row; empty object when absent."
         data_type: jsonb
       - name: dbt_loaded_at
+        description: "Timestamp when dbt built this row (current_timestamp at model run)."
         data_type: timestamp with time zone
         constraints:
           - type: not_null
@@ -181,6 +209,7 @@ models:
           - unique
           - not_null
       - name: legacy_id
+        description: "bronze_record_id of the representative bronze row (the highest id among rows sharing the dedupe key)."
         data_type: bigint
       - name: election_id
         description: "FK to fct_elections.id."
@@ -197,34 +226,49 @@ models:
               to: ref('dim_candidate_contests')
               field: id
       - name: contest_name
+        description: "Contest name: the office or post, else the candidate's name, else the election name, else the literal 'Contest'."
         data_type: text
       - name: person_name
+        description: "Candidate name as given by the source (a candidate for public office)."
         data_type: text
       - name: person_id
+        description: "Always NULL: candidacies are not yet linked to a person record."
         data_type: text
       - name: party
+        description: "Candidate's party label as given by the source."
         data_type: text
       - name: status
+        description: "Candidate status label as given by the source (values not standardized upstream)."
         data_type: text
       - name: vote_count
+        description: "Votes the candidate received, as reported by the source. NULL when not reported."
         data_type: bigint
       - name: vote_percent
+        description: "Candidate's share of the vote as reported by the source; scale (0-1 or 0-100) is not documented upstream."
         data_type: double precision
       - name: jurisdiction_id
+        description: "Source jurisdiction id from the election scrape, trimmed and capped at 300 characters."
         data_type: varchar(300)
       - name: state_code
+        description: "2-letter US state code (uppercased) of the source record."
         data_type: varchar(2)
       - name: dedupe_key
+        description: "Candidacy key built from election id, contest id, candidate name and party; capped at 500 characters. Rows sharing it collapse to one."
         data_type: varchar(500)
       - name: source
+        description: "Name of the scrape source (bronze source_name), default 'bronze_elections_scraped'; capped at 100 characters."
         data_type: varchar(100)
       - name: source_url
+        description: "URL the record was scraped from."
         data_type: text
       - name: extras
+        description: "Full original source payload (raw_row JSON); empty object when absent."
         data_type: jsonb
       - name: raw_row
+        description: "Same original source payload as extras, kept separately for a later candidacy-sources table."
         data_type: jsonb
       - name: dbt_loaded_at
+        description: "Timestamp when dbt built this row (current_timestamp at model run)."
         data_type: timestamp with time zone
         constraints:
           - type: not_null
@@ -255,6 +299,7 @@ models:
           - unique
           - not_null
       - name: legacy_id
+        description: "bronze_record_id of the representative bronze row (the highest id among rows sharing the dedupe key)."
         data_type: bigint
       - name: election_id
         description: "FK to fct_elections.id."
@@ -264,38 +309,55 @@ models:
               to: ref('fct_elections')
               field: id
       - name: name
+        description: "Measure name: the measure title, else the election name, else the literal 'Ballot measure'."
         data_type: text
       - name: title
+        description: "Measure title as given by the source."
         data_type: text
       - name: summary
+        description: "Measure summary text as given by the source."
         data_type: text
       - name: classification
+        description: "Measure classification label as given by the source (values not standardized upstream)."
         data_type: text
       - name: status
+        description: "Measure outcome label as given by the source (source measure_outcome); same value as result."
         data_type: text
       - name: result
+        description: "Measure outcome label as given by the source (source measure_outcome); same value as status."
         data_type: text
       - name: yes_votes
+        description: "Yes votes reported by the source. NULL when not reported."
         data_type: bigint
       - name: no_votes
+        description: "No votes reported by the source. NULL when not reported."
         data_type: bigint
       - name: yes_percentage
+        description: "Always NULL: the source gives no yes percentage."
         data_type: double precision
       - name: jurisdiction_id
+        description: "Source jurisdiction id from the election scrape, trimmed and capped at 300 characters."
         data_type: varchar(300)
       - name: state_code
+        description: "2-letter US state code (uppercased) of the source record."
         data_type: varchar(2)
       - name: dedupe_key
+        description: "Measure key built from election id, title, classification and outcome; capped at 500 characters. Rows sharing it collapse to one."
         data_type: varchar(500)
       - name: source
+        description: "Name of the scrape source (bronze source_name), default 'bronze_elections_scraped'; capped at 100 characters."
         data_type: varchar(100)
       - name: source_url
+        description: "URL the record was scraped from."
         data_type: text
       - name: extras
+        description: "Full original source payload (raw_row JSON); empty object when absent."
         data_type: jsonb
       - name: raw_row
+        description: "Same original source payload as extras, kept separately for a later measure-sources table."
         data_type: jsonb
       - name: dbt_loaded_at
+        description: "Timestamp when dbt built this row (current_timestamp at model run)."
         data_type: timestamp with time zone
         constraints:
           - type: not_null

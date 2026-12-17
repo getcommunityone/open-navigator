@@ -4,14 +4,19 @@ import { useQuery } from '@tanstack/react-query'
 import { fetchEdition, fetchEditionList } from '../api/editions'
 import type { EditionDetail, EditionLine, EditionSectionKey, EditionSummary } from '../api/editions'
 import { highlightSnippet } from '../lib/highlight'
+import { SUBSCRIPTIONS_PATH } from '../utils/headerPlace'
+import { NEWSLETTER_NAME, newsletterTitle } from '../utils/newsletter'
+import { OPEN_FIND_TOWN_EVENT } from '../utils/nextSteps'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
 
 /**
- * "This week in <place>" (#3514; design: web_docs/docs/development/weekly-edition-design.md).
+ * Our Town Weekly, "Our Town Weekly · <place>" (#4213; #3514, design: web_docs/docs/development/weekly-edition-design.md).
  *
  *   /this-week/:jurisdictionId              the latest edition
  *   /this-week/:jurisdictionId/:weekStart   one week, with previous and next links and the archive
- *   /this-week?state=&city=                 the header's saved place (it has no id): resolved, then redirected
+ *   /this-week/:jurisdictionId/archive      every past week, newest first (#4130)
+ *   /this-week?state=&city=                 the header's saved place (it has no id): resolved, then redirected; with
+ *                                           &view=archive, to its archive
  *
  * Reads GET /api/editions and GET /api/editions/{jurisdiction_id}/{week_start}. Every line is copied from a record and
  * links to it; a missing piece is said to be missing ("No agenda posted yet"), never filled in. The page title names
@@ -198,7 +203,7 @@ function Section({
   )
 }
 
-function Archive({ jurisdictionId, editions, current }: { jurisdictionId: string; editions: EditionSummary[]; current: string }) {
+function Archive({ jurisdictionId, editions, current = null, title = 'Archive' }: { jurisdictionId: string; editions: EditionSummary[]; current?: string | null; title?: string }) {
   if (editions.length === 0) return null
   const years: { year: string; weeks: EditionSummary[] }[] = []
   for (const e of editions) {
@@ -209,9 +214,9 @@ function Archive({ jurisdictionId, editions, current }: { jurisdictionId: string
   }
   return (
     <section className="mb-6 rounded-lg border border-gray-200 bg-white p-5" data-testid="archive">
-      <h2 className="mb-2 text-xl font-bold text-gray-900">Archive</h2>
+      <h2 className="mb-2 text-xl font-bold text-gray-900">{title}</h2>
       {years.map(({ year, weeks }) => (
-        <details key={year} open={year === current.slice(0, 4)} className="mb-2">
+        <details key={year} open={year === (current ?? editions[0]!.week_start).slice(0, 4)} className="mb-2">
           <summary className="cursor-pointer font-semibold text-gray-700">{year}</summary>
           <ul className="mt-1 grid gap-1 sm:grid-cols-2">
             {weeks.map((w) => (
@@ -268,12 +273,9 @@ export function EditionView({ edition, archive }: { edition: EditionDetail; arch
   return (
     <Shell>
       <header className="mb-6">
-        <p className="text-sm font-medium text-gray-500">
-          {rollup ? 'County edition: the county and every place in it' : 'Weekly edition'}
-        </p>
-        <h1 className="text-3xl font-bold text-gray-900">
-          This week in {place} · {label}
-        </h1>
+        <h1 className="text-3xl font-bold text-gray-900">{newsletterTitle(place)}</h1>
+        <p className="mt-1 text-lg text-gray-700" data-testid="edition-week">{label}</p>
+        {rollup && <p className="text-sm font-medium text-gray-500">County edition: the county and every place in it</p>}
         {edition.is_quiet ? (
           <p className="mt-2 text-gray-700" data-testid="quiet">
             No meetings were recorded in {shortPlace} this week.
@@ -334,32 +336,89 @@ export function EditionView({ edition, archive }: { edition: EditionDetail; arch
   )
 }
 
+/** Opens the header's place picker. */
+function PickPlaceButton({ label }: { label: string }) {
+  return (
+    <button
+      type="button"
+      className="mt-4 rounded-full bg-[#1d6b5f] px-5 py-2 font-semibold text-white hover:bg-[#17564c]"
+      onClick={() => window.dispatchEvent(new Event(OPEN_FIND_TOWN_EVENT))}
+    >
+      {label}
+    </button>
+  )
+}
+
+/** Every past newsletter of one place, newest first (#4130, owner: "an archive of past weekly newsletters"). */
+function PastNewsletters({ jurisdictionId }: { jurisdictionId: string }) {
+  const list = useQuery({
+    queryKey: ['editions', 'list', jurisdictionId],
+    queryFn: () => fetchEditionList({ jurisdictionId }),
+  })
+  const place = list.data?.display_name
+  useDocumentTitle(place ? `Past newsletters · ${place}` : 'Past newsletters')
+  if (list.isError) return <Message>We couldn't load the past newsletters. Please try again.</Message>
+  if (!list.data) return <Message>Loading…</Message>
+  if (list.data.editions.length === 0) {
+    return (
+      <Message testId="empty">
+        <p>No {NEWSLETTER_NAME} for {place ?? 'this place'} yet.</p>
+        <PickPlaceButton label="Pick another place" />
+      </Message>
+    )
+  }
+  return (
+    <Shell>
+      <header className="mb-6">
+        <h1 className="text-3xl font-bold text-gray-900">Past newsletters · {place ?? 'this place'}</h1>
+        <p className="mt-2 text-gray-700">Newest first.</p>
+        <nav className="mt-3 flex flex-wrap gap-4 text-sm" aria-label="Newsletter">
+          <Link to={`/this-week/${encodeURIComponent(jurisdictionId)}`} className="text-[#1d6b5f] hover:underline">
+            Read the latest
+          </Link>
+          <Link to={SUBSCRIPTIONS_PATH} className="text-[#1d6b5f] hover:underline">
+            Get it by email
+          </Link>
+        </nav>
+      </header>
+      <Archive jurisdictionId={jurisdictionId} editions={list.data.editions} title="All newsletters" />
+    </Shell>
+  )
+}
+
 function ResolveSavedPlace() {
   const [params] = useSearchParams()
   const state = (params.get('state') ?? '').trim().toUpperCase()
   const city = (params.get('city') ?? '').trim()
   const ok = state.length === 2 && city.length > 0
+  const archive = params.get('view') === 'archive'
   const { data, isLoading, isError } = useQuery({
     queryKey: ['editions', 'resolve', state, city],
     queryFn: () => fetchEditionList({ state, city }),
     enabled: ok,
   })
-  useDocumentTitle(ok ? `This week in ${city}, ${state}` : 'This week')
-  if (!ok) return <Message testId="empty">Pick a place to see its weekly edition.</Message>
+  useDocumentTitle(newsletterTitle(ok ? `${city}, ${state}` : null))
+  if (!ok) {
+    return (
+      <Message testId="empty">
+        <p>Pick a place to {archive ? 'see its past newsletters' : `read ${NEWSLETTER_NAME}`}.</p>
+        <PickPlaceButton label="Pick a place" />
+      </Message>
+    )
+  }
   if (isLoading) return <Message>Loading…</Message>
   if (isError) return <Message>We couldn't load this place's editions. Please try again.</Message>
-  if (data?.jurisdiction_id) return <Navigate to={`/this-week/${encodeURIComponent(data.jurisdiction_id)}`} replace />
+  if (data?.jurisdiction_id) return <Navigate to={`/this-week/${encodeURIComponent(data.jurisdiction_id)}${archive ? '/archive' : ''}`} replace />
   return (
     <Message testId="empty">
-      No weekly edition for {city}, {state} yet: {data?.reason ?? 'no editions yet for this place'}.
+      No {NEWSLETTER_NAME} for {city}, {state} yet: {data?.reason ?? 'no editions yet for this place'}.
     </Message>
   )
 }
 
 /** The title names the place and the week shown (web_app/CLAUDE.md: the label matches the scope). */
 export function editionTitle(place: string | null | undefined, weekStart: string | null | undefined): string {
-  if (!place) return 'This week'
-  return weekStart ? `This week in ${place} · ${weekLabel(weekStart)}` : `This week in ${place}`
+  return place && weekStart ? `${newsletterTitle(place)} · ${weekLabel(weekStart)}` : newsletterTitle(place)
 }
 
 function PlaceEditions({ jurisdictionId, weekStart }: { jurisdictionId: string; weekStart?: string }) {
@@ -383,7 +442,7 @@ function PlaceEditions({ jurisdictionId, weekStart }: { jurisdictionId: string; 
   if (list.data && list.data.editions.length === 0) {
     return (
       <Message testId="empty">
-        No weekly edition for {listName ?? jurisdictionId} yet: {list.data.reason ?? 'no editions yet for this place'}.
+        No {NEWSLETTER_NAME} for {listName ?? jurisdictionId} yet: {list.data.reason ?? 'no editions yet for this place'}.
       </Message>
     )
   }
@@ -403,5 +462,6 @@ function PlaceEditions({ jurisdictionId, weekStart }: { jurisdictionId: string; 
 
 export default function ThisWeek() {
   const { jurisdictionId, weekStart } = useParams<{ jurisdictionId?: string; weekStart?: string }>()
+  if (jurisdictionId && weekStart === 'archive') return <PastNewsletters jurisdictionId={jurisdictionId} />
   return jurisdictionId ? <PlaceEditions jurisdictionId={jurisdictionId} weekStart={weekStart} /> : <ResolveSavedPlace />
 }

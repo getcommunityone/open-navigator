@@ -108,7 +108,7 @@ describe('place paper (#3555)', () => {
       },
     })
     const html = render(TUSC, list([e]), [e])
-    expect(html).toContain('Tuscaloosa, Alabama · week of 7–13 December 2026')
+    expect(html).toContain('Our Town Weekly · Tuscaloosa, Alabama<span class=\"block font-normal text-gray-600\">Week of 7–13 December 2026')
     expect(html).toContain('data-testid="place-paper-headline">Council adopts the 2027 budget<')
     expect(html).toContain('Decision 3')
     expect(html).not.toContain('Decision 4')
@@ -152,7 +152,7 @@ describe('place paper (#3555)', () => {
       },
     })
     const html = render(TUSC, list([quiet, older]), [quiet, older])
-    expect(html).toContain('Tuscaloosa, Alabama · week of 23–29 November 2026')
+    expect(html).toContain('Our Town Weekly · Tuscaloosa, Alabama<span class=\"block font-normal text-gray-600\">Week of 23–29 November 2026')
     expect(html).toContain('data-testid="place-paper-headline">2 meetings recorded<')
     expect(html).toContain('City Council')
     expect(html).toContain('Board of Education')
@@ -195,7 +195,7 @@ describe('place paper (#3555)', () => {
       },
     })
     const html = render('01125', list([county]), [county])
-    expect(html).toContain('Tuscaloosa County, Alabama · week of 7–13 December 2026')
+    expect(html).toContain('Our Town Weekly · Tuscaloosa County, Alabama<span class=\"block font-normal text-gray-600\">Week of 7–13 December 2026')
     expect(html).toContain('Tuscaloosa County: </span>')
     expect(html).toContain('Northport: </span>')
     expect(html).toContain('href="/this-week/tuscaloosa_01125/2026-12-07"')

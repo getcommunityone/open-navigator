@@ -4,7 +4,7 @@
     python -m ingestion.osm.entertainment_locations --extract PATH --state AL      # only features tagged addr:state=AL
     python -m ingestion.osm.entertainment_locations --extract PATH --write         # upsert into bronze
 
-Source: a local OpenStreetMap bulk extract (for example a Geofabrik state file filtered and exported with
+Source: a local OpenStreetMap bulk extract (the one ``ingestion.osm.layercake`` writes, or a Geofabrik state file filtered and exported with
 ``osmium export --add-unique-id=type_id``), read as GeoJSON (a FeatureCollection, or one feature per line in
 ``.geojsonseq`` / ``.jsonl`` / ``.ndjson``). This module never calls Overpass or any live query service and
 never downloads anything. The data is ODbL: credit "© OpenStreetMap contributors" wherever a place shows.
@@ -12,14 +12,15 @@ never downloads anything. The data is ODbL: credit "© OpenStreetMap contributor
 Tag rules (first match wins; a feature without a ``name`` is skipped, as is one marked ``access=private|no``):
 
 * ``music_venue``: ``amenity=music_venue``; ``amenity=concert_hall``; ``amenity=theatre`` only when it is an
-  amphitheater (``theatre:type`` of amphi/amphitheatre/amphitheater) or carries concert or music tags
+  amphitheater (``theatre:type`` of amphi/amphitheatre/amphitheater, or a name that says so) or carries concert or music tags
   (``theatre:genre`` or ``theatre:type`` mentioning concert or music). A plain playhouse is not a music venue.
 * ``arena_or_stadium``: ``leisure=stadium``, ``building=stadium``, ``amenity=arena``.
 * ``park``: ``leisure=park``.
 
 Each place lands once, keyed by (osm_type, osm_id), with a point (the feature's point, or the area centroid of
 its outline). ``first_seen_at`` is kept and ``last_seen_at`` moves to this run. Jurisdiction and state matching
-is dbt's job (the later ``entertainment_location`` mart). Venues and parks are places, not people; nothing
+is dbt's job (the ``entertainment_location`` mart). dbt shows only the newest load, so every ``--write`` must be
+a whole-country extract; ``--state`` is for dry runs and is refused with ``--write``. Venues and parks are places, not people; nothing
 personal is stored.
 """
 
@@ -68,6 +69,9 @@ _TYPE_PREFIX = {"n": "node", "w": "way", "r": "relation"}
 
 
 def _theatre_is_concert(tags: dict[str, str]) -> bool:
+    # The bulk file has no theatre:type, and mappers often leave it off: "Andrews Amphitheater" says it itself.
+    if "amphithea" in (tags.get("name") or "").lower():
+        return True
     ttype = (tags.get("theatre:type") or "").lower()
     if ttype in _AMPHI:
         return True
@@ -305,7 +309,9 @@ def main(argv: list[str] | None = None) -> int:
         help="Local GeoJSON extract (no download).",
     )
     parser.add_argument(
-        "--state", default="", help="Keep only features tagged addr:state=ST."
+        "--state",
+        default="",
+        help="Dry run only: keep features tagged addr:state=ST.",
     )
     parser.add_argument(
         "--write", action="store_true", help="Upsert into bronze (default: dry run)."
@@ -317,6 +323,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
+    if args.write and args.state:
+        logger.error(
+            "--state can't be used with --write: dbt shows only the newest load, so one state would replace the country"
+        )
+        return 2
     if not args.extract.exists():
         logger.error("{} not found", args.extract)
         return 2

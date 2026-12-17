@@ -70,7 +70,9 @@ def test_ranks_the_amendments_page_first_and_stays_on_official_hosts() -> None:
     assert not any(
         "news.example.com" in u for u in fetch.calls
     )  # off the official host
-    assert not any(u.endswith(".pdf") or "login" in u for u in fetch.calls)
+    assert not any("login" in u for u in fetch.calls)
+    # A ballot-worded PDF link is now read (#2110, PDF lists); this one isn't on the test site, so it is skipped.
+    assert "https://www.sos.test.gov/files/amendments.pdf" in fetch.calls
     assert (
         "https://www.sos.test.gov/about" not in fetch.calls
     )  # no ballot words, not followed

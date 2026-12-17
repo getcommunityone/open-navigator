@@ -55,6 +55,7 @@ schema:
     name: meeting_date
     logicalType: date
     physicalType: date
+    description: Meeting date, from segmented_meeting; null when unknown or the source date is in the future.
   - id: jurisdiction_id
     name: jurisdiction_id
     logicalType: string
@@ -67,14 +68,17 @@ schema:
     name: jurisdiction_name
     logicalType: string
     physicalType: text
+    description: Name of the government whose meeting it is, from segmented_meeting.
   - id: state_code
     name: state_code
     logicalType: string
     physicalType: text
+    description: 2-letter state code, from segmented_meeting.
   - id: state
     name: state
     logicalType: string
     physicalType: text
+    description: Full state name, from segmented_meeting.
   - id: speaker_number
     name: speaker_number
     logicalType: integer
@@ -91,6 +95,7 @@ schema:
     name: speaker_named
     logicalType: boolean
     physicalType: boolean
+    description: True when speaker_label is a name ("First L." or an official's name and title); false when it is "Speaker N".
     required: true
   - id: speaker_role
     name: speaker_role
@@ -107,11 +112,13 @@ schema:
     name: possible_minor
     logicalType: boolean
     physicalType: boolean
+    description: True when any of the speaker's introductions gives a child's age, grade or school year; the speaker is then never named.
     required: true
   - id: segment_count
     name: segment_count
     logicalType: integer
     physicalType: int
+    description: Number of meeting_comment segments that make up the speaker's turns.
     required: true
   - id: possible_name
     name: possible_name

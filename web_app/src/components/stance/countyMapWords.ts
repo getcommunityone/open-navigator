@@ -35,8 +35,6 @@ export const RING_LABEL = 'Circle: a city or town with meetings (bigger = more m
 export const STATE_GRID_CAPTION_SPEAKERS = "squares fill each state's shape; colour bands show the share of speakers on each side"
 export const STATE_GRID_CAPTION_MEETINGS = "squares fill each state's shape; colour bands show the share of meetings leaning each way"
 
-export const SCHOOL_RING_LABEL = 'Square: a school district with meetings'
-
 /** #1693: the county map can't yet tell a county we record from one we don't, so its empty color says so, not "calm". */
 export const COVERAGE_NOTE =
   'A county with no color may be one where this never came up, or one we have no recordings from. We can’t yet tell them apart by county.'

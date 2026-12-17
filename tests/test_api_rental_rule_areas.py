@@ -23,6 +23,9 @@ def _row(**o):
         "rule_text": "Every home needs approval.", "limit_text": None, "section_cite": "Sec. 1",
         "law_url": "https://example.org", "law_effective_on": date(2025, 1, 1), "checked_on": date(2026, 12, 15),
         "geometry": json.dumps(SHAPE), "boundary_map_url": None, "boundary_read_at": datetime(2026, 12, 16, tzinfo=UTC),
+        "license_cap": None, "license_cap_scope": None, "license_count": None, "license_count_on": None,
+        "license_count_url": None, "place_license_count": None, "place_license_count_what": None,
+        "place_license_count_on": None, "place_license_count_url": None,
         **o,
     }  # fmt: skip
 
@@ -100,3 +103,20 @@ def test_unpublished_table_says_unavailable(monkeypatch):
 
 def test_bad_state_is_rejected(monkeypatch):
     assert _get(monkeypatch, _Conn(), state="Alabama").status_code == 422
+
+
+def test_a_cap_and_the_whole_place_count_stay_apart(monkeypatch):
+    row = _row(
+        license_cap=150,
+        license_cap_scope="homes in larger buildings",
+        place_license_count=429,
+        place_license_count_what="active rentals of every kind",
+        place_license_count_on=date(2026, 11, 17),
+        place_license_count_url="https://example.org/meeting",
+    )
+    place = _get(monkeypatch, _Conn([row])).json()["places"][0]
+    assert (place["license_count"], place["license_count_on"]) == (429, "2026-11-17")
+    area = place["areas"][0]
+    assert area["license_cap"] == 150
+    # No count against the cap was published: null, never the citywide number.
+    assert area["license_count"] is None and area["license_count_on"] is None

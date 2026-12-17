@@ -45,6 +45,7 @@ schema:
     name: data_center_comment_id
     logicalType: string
     physicalType: text
+    description: The data-center public comment the place was named in (FK to data_center_comment).
     required: true
     relationships:
     - type: foreignKey
@@ -53,6 +54,7 @@ schema:
     name: place_kind
     logicalType: string
     physicalType: text
+    description: 'What kind of public place: road, school, county, neighborhood, district or site (shape rules in seed comment_place_patterns), jurisdiction (one of our jurisdictions in the meeting''s state) or project (a curated data_center_project name).'
     required: true
     quality:
     - type: library
@@ -74,4 +76,5 @@ schema:
     name: place_name
     logicalType: string
     physicalType: text
+    description: 'The place name as said in the comment, with a leading filler word (The, On, I ...) trimmed. Never a home address: addresses were removed before the text was stored, and the speaker''s own name is blanked first.'
     required: true

@@ -26,7 +26,7 @@ place control and page titles are described in [Site navigation](../guides/site-
 | Tab | Home section | Detail pages it opens |
 | --- | --- | --- |
 | Data Stories | `#data-stories` (the story card, its real counts) | `/stories/data-centers`, the challenge, `/stories` (All data stories) |
-| Places | none: opens `/jurisdictions` (with the carried `?state=&city=`) | `/jurisdiction/:id/meetings` |
+| Places | none: opens `/jurisdictions` (with the carried `?state=&city=`) | `/jurisdiction/:id`, the town's front page and its tabs ([Your town pages](./your-town-pages.md)) |
 | Search | `#search` (the hero search) | `/search` from a search, a trending question or a browse pill |
 | How It Works | `#how-it-works` | the steps' own links |
 
@@ -304,8 +304,9 @@ readings (`useQuestionReads`, which asks the state's read first and then the nat
 though the state and county shapes were in the browser a second or two before.
 
 - **Shapes first.** `MapSkeleton` (`web_app/src/components/stance/MapSkeleton.tsx`) draws the static shapes as soon as they
-  load: every state on the national map, or the drilled state's county lines (`stateCode`). They are the plain no-data
-  colour, breathing gently (still under reduced motion). The shading fills in when the readings arrive.
+  load: every state on the national map, or the drilled state's county lines (`stateCode`). They are the loading
+  kit's grey with its one slow sweep (none under reduced motion); see [Loading states](loading-states.md) (#3687). The
+  shading fills in when the readings arrive.
 - **No numbers while loading.** The box holds no count, caption, legend or card. A placeholder never carries a figure.
 - **One plain line.** After 2.5 s: "Loading Georgia's meetings…" (the national map: "Loading the meetings…"). A failure
   says "The map could not be loaded right now." with Try again, over the outline.

@@ -25,6 +25,7 @@ schema:
     name: ballot_measure_result_id
     logicalType: string
     physicalType: text
+    description: 'FK -> ballot_measure_result.ballot_measure_result_id: the statewide measure. Part of the primary key.'
     required: true
     primaryKey: true
     primaryKeyPosition: 1
@@ -41,6 +42,7 @@ schema:
     name: topic_id
     logicalType: integer
     physicalType: integer
+    description: 'FK -> civicsearch_topic.topic_id: the curated topic whose keyword phrase matched the measure''s title, summary or NCSL topics (or a ballot_measure_topic_term seed row). Part of the primary key.'
     required: true
     primaryKey: true
     primaryKeyPosition: 2

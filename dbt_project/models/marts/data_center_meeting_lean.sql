@@ -78,12 +78,15 @@ op_comment as (
     select
         case when mo.video_id in (select video_id from youtube_keys) then mo.video_id
              else 'openpublica:' || c.meeting_id end                        as video_id,
-        count(*) filter (where c.side = 'for')                               as comments_for,
-        count(*) filter (where c.side = 'against')                           as comments_against
+        -- #4040: the side on data centers where the comment was read against the data-centers questions
+        count(*) filter (where {{ openpublica_side_on_centers('c.side', 'ds') }} = 'for')     as comments_for,
+        count(*) filter (where {{ openpublica_side_on_centers('c.side', 'ds') }} = 'against') as comments_against
     from {{ ref('openpublica_meeting_comment') }} as c
     inner join {{ ref('meeting_openpublica') }} as mo on mo.meeting_id = c.meeting_id
     left join {{ ref('openpublica_meeting_vote') }} as v on v.openpublica_meeting_vote_id = c.openpublica_meeting_vote_id
-    where c.side in ('for', 'against')
+    left join {{ ref('int_openpublica_comment__data_center_side') }} as ds
+        on ds.openpublica_meeting_comment_id = c.openpublica_meeting_comment_id
+    where {{ openpublica_side_on_centers('c.side', 'ds') }} in ('for', 'against')
       and not coalesce(c.is_official, false)
       and (c.comment_text ~* '{{ data_center_regex() }}' or v.outcome_text ~* '{{ data_center_regex() }}')
     group by 1

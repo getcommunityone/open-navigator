@@ -11,6 +11,36 @@ models:
       - name: grant_id
         description: "Surrogate grant-line id."
         tests: [unique, not_null]
+      - name: grantor_ein
+        description: "9-digit EIN of the organization that filed the return and made the grant."
+      - name: grantor_name
+        description: "Name of the grantor organization as filed (on 990-PF, both filer name lines joined)."
+      - name: tax_year
+        description: "Tax year of the return (integer)."
+      - name: grantee_name
+        description: "Name of the recipient as filed (on 990-PF, both name lines joined)."
+      - name: grantee_ein
+        description: "EIN of the recipient from Schedule I. Always NULL on 990-PF lines: that form lists none."
+      - name: grantee_city
+        description: "City of the recipient address."
+      - name: grantee_state_code
+        description: "2-letter state code of the recipient address, upper-cased. NULL when blank; on 990-PF lines also NULL when the value is not a clean 2-letter code (for example a foreign address)."
+      - name: grantee_zip
+        description: "ZIP code of the recipient address."
+      - name: irc_section
+        description: "On 990 lines, the IRC section of the recipient (for example 501(c)(3)). On 990-PF lines, the recipient foundation status (for example PUBLIC CHARITY)."
+      - name: cash_grant_amount
+        description: "Cash grant amount, US dollars (numeric)."
+      - name: noncash_assistance_amount
+        description: "Non-cash assistance amount, US dollars (numeric). Always NULL on 990-PF lines."
+      - name: valuation_method
+        description: "How the non-cash assistance was valued, as filed on Schedule I. Always NULL on 990-PF lines."
+      - name: noncash_description
+        description: "Description of the non-cash assistance, as filed on Schedule I. Always NULL on 990-PF lines."
+      - name: purpose
+        description: "Purpose of the grant, as filed."
+      - name: source_url
+        description: "URL of the IRS e-file the line was read from; it carries the e-file object id."
       - name: filing_form
         description: "'990' or '990-PF'."
         tests:
@@ -22,3 +52,83 @@ models:
         description: "is_same_charity_transfer on a 990-PF line; the lines `grant` leaves out (owner decision 2026-12-09)."
       - name: patient_assistance_rule_id
         description: "pattern_id of the patient_assistance_pattern row the line matched; null when none (or same-charity)."
+      - name: filing_key
+        description: "The filing the line came from (int_grants__filing)."
+        tests: [not_null]
+      - name: filing_hash
+        description: "int_grants__filing.content_hash when the line was read; a different hash means the filing changed."
+      - name: line_rule_version
+        description: "Version of the rules that classified the line (macro grant_line_rule_version)."
+
+  - name: int_grants__filing
+    description: >
+      One row per 990 or 990-PF filing that lists grants, with a hash of its lines (#4054). int_grants__line compares it
+      with the filings it holds, so a run reads only new and changed ones.
+    columns:
+      - name: filing_key
+        description: "md5 of grantor EIN, tax year, form and IRS e-file object id. Primary key."
+        tests: [unique, not_null]
+      - name: grantor_ein
+        description: "EIN of the filer."
+      - name: tax_year
+        description: "Tax year of the return (integer)."
+      - name: filing_form
+        description: "'990' or '990-PF'."
+      - name: filing_object_id
+        description: "IRS e-file object id from source_url; null when the URL has none."
+      - name: line_count
+        description: "Grant lines in bronze for the filing, duplicates included."
+      - name: content_hash
+        description: "Hash of the filing's lines, whatever order they were loaded in."
+        tests: [not_null]
+      - name: is_latest
+        description: "True for the one filing kept per grantor, tax year and form (#3791)."
+        tests: [not_null]
+
+  - name: int_grants__source_line
+    description: >
+      One row per grant line from both filings, 990 Schedule I (stg_grants_gt990__schedule_i) and 990-PF Part XV
+      (stg_grants_gt990pf__grants), with its grant_id and the filing it belongs to (#4054). Not deduplicated:
+      identical lines appear more than once and share a grant_id. Ephemeral (not built as a table); int_grants__filing
+      and int_grants__line both read it so they name a filing the same way.
+    columns:
+      - name: grant_id
+        description: "Surrogate hash over the full line grain (grantor, tax year, grantee, amounts, purpose and source_url). Identical lines share it."
+      - name: grantor_ein
+        description: "9-digit EIN of the organization that filed the return and made the grant."
+      - name: grantor_name
+        description: "Name of the grantor organization as filed (on 990-PF, both filer name lines joined)."
+      - name: tax_year
+        description: "Tax year of the return (integer)."
+      - name: grantee_name
+        description: "Name of the recipient as filed (on 990-PF, both name lines joined)."
+      - name: grantee_ein
+        description: "EIN of the recipient from Schedule I. Always NULL on 990-PF lines: that form lists none."
+      - name: grantee_city
+        description: "City of the recipient address."
+      - name: grantee_state_code
+        description: "2-letter state code of the recipient address, upper-cased. NULL when blank; on 990-PF lines also NULL when the value is not a clean 2-letter code (for example a foreign address)."
+      - name: grantee_zip
+        description: "ZIP code of the recipient address."
+      - name: irc_section
+        description: "On 990 lines, the IRC section of the recipient (for example 501(c)(3)). On 990-PF lines, the recipient foundation status (for example PUBLIC CHARITY)."
+      - name: cash_grant_amount
+        description: "Cash grant amount, US dollars (numeric)."
+      - name: noncash_assistance_amount
+        description: "Non-cash assistance amount, US dollars (numeric). Always NULL on 990-PF lines."
+      - name: valuation_method
+        description: "How the non-cash assistance was valued, as filed on Schedule I. Always NULL on 990-PF lines."
+      - name: noncash_description
+        description: "Description of the non-cash assistance, as filed on Schedule I. Always NULL on 990-PF lines."
+      - name: purpose
+        description: "Purpose of the grant, as filed."
+      - name: source_url
+        description: "URL of the IRS e-file the line was read from; it carries the e-file object id."
+      - name: filing_form
+        description: "'990' or '990-PF'."
+      - name: is_same_charity_transfer
+        description: "TRUE when grantor and grantee have the same core name (set in staging for both forms)."
+      - name: filing_object_id
+        description: "IRS e-file object id: the 8–32 digit number at the end of source_url. NULL when the URL has none."
+      - name: filing_key
+        description: "md5 of grantor EIN, tax year, form and filing_object_id: one filing of one grantor, tax year and form. Lines with no object id count as one filing."

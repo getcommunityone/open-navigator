@@ -5,7 +5,15 @@ import { STATE_CODES } from '../lib/usStates'
 import { resolveZipToChoices } from '../utils/resolvePlace'
 import { useLocation as useLocationContext, type LocationData, type LocationGranularity } from '../contexts/LocationContext'
 import { tracedFetch } from '../lib/api'
-import { fetchZipLookup, locationFromAnswer, planZipLookup, type ZipLookup } from '../utils/zipLookup'
+import {
+  fetchZipLookup,
+  locationFromAnswer,
+  planZipLookup,
+  specialDistrictsHref,
+  specialDistrictsLabel,
+  type SpecialDistrictCount,
+  type ZipLookup,
+} from '../utils/zipLookup'
 import ZipSplitQuestions from './ZipSplitQuestions'
 
 interface AddressLookupProps {
@@ -93,6 +101,8 @@ export default function AddressLookup({ onLocationFound, initialAddress = '', co
   // state/county/coordinates; the answered place goes on top of it.
   const [zipSplit, setZipSplit] = useState<{ lookup: ZipLookup; base: LocationData } | null>(null)
   const [zipAnswers, setZipAnswers] = useState<Record<string, string>>({})
+  // #2927: districts listed in the ZIP's counties, shown as links once the place is found.
+  const [districtCounts, setDistrictCounts] = useState<SpecialDistrictCount[]>([])
   const [address, setAddress] = useState(initialAddress)
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -133,6 +143,7 @@ export default function AddressLookup({ onLocationFound, initialAddress = '', co
     setChoices(null)
     setZipSplit(null)
     setZipAnswers({})
+    setDistrictCounts([])
     try {
       const opts = await resolveZipToChoices(zip)
       // Boundary overlap (#2927). Unavailable or failing falls back to the geocoder choices unchanged.
@@ -140,9 +151,11 @@ export default function AddressLookup({ onLocationFound, initialAddress = '', co
       const plan = opts.length > 0 && lookup ? planZipLookup(lookup) : 'fallback'
       if (lookup && plan === 'ask') {
         setZipSplit({ lookup, base: opts[0].loc })
+        setDistrictCounts(lookup.special_districts)
         return
       }
       if (lookup && plan === 'resolve') {
+        setDistrictCounts(lookup.special_districts)
         const place = lookup.resolved.find((r) => r.layer === 'place')
         const sd = lookup.resolved.find((r) => r.layer === 'school_district')
         commitLocation(locationFromAnswer(opts[0].loc, place?.name ?? null, sd?.name ?? null))
@@ -189,6 +202,7 @@ export default function AddressLookup({ onLocationFound, initialAddress = '', co
     setChoices(null)
     setZipSplit(null)
     setZipAnswers({})
+    setDistrictCounts([])
     setSuggestions([])
     setShowSuggestions(false)
   }
@@ -925,32 +939,27 @@ export default function AddressLookup({ onLocationFound, initialAddress = '', co
                 </button>
               )}
 
-              {/* School District */}
-              {foundLocation.city && (
-                <button
-                  onClick={() => {
-                    window.location.href = `/?scope=community`
-                  }}
-                  className="bg-white rounded-lg p-4 shadow-sm hover:shadow-md hover:border-2 hover:border-amber-500 transition-all text-left w-full group"
-                >
-                  <div className="flex items-start gap-3">
-                    <div className="p-2 bg-amber-100 rounded-lg group-hover:bg-amber-200 transition-colors">
-                      <svg className="h-6 w-6 text-amber-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
-                      </svg>
-                    </div>
-                    <div className="flex-1">
-                      <p className="text-xs font-medium text-gray-500">School District</p>
-                      <p className="text-lg font-semibold text-gray-900 mt-1 group-hover:text-amber-600">{foundLocation.city} Unified</p>
-                      <p className="text-sm text-gray-600 mt-1">School Board</p>
-                      <p className="text-xs text-amber-600 mt-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                        Click to explore →
-                      </p>
-                    </div>
-                  </div>
-                </button>
-              )}
+              {/* School District: only a real resolved name (#4105), never one built from the city. */}
+              <SchoolDistrictTile name={foundLocation.school_board} />
             </div>
+
+            {districtCounts.length > 0 && (
+              // #2927: no district boundaries here, so these are the districts listed in the county, not "yours".
+              <div className="pt-4 border-t border-primary-200" data-testid="zip-special-districts">
+                <ul className="space-y-1">
+                  {districtCounts.map((c) => (
+                    <li key={c.county_jurisdiction_id}>
+                      <a
+                        href={specialDistrictsHref(c)}
+                        className="text-sm text-primary-700 hover:text-primary-800 underline font-medium"
+                      >
+                        {specialDistrictsLabel(c)}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             {/* Action Buttons */}
             <div className="pt-4 border-t border-primary-200">
@@ -958,10 +967,9 @@ export default function AddressLookup({ onLocationFound, initialAddress = '', co
               <div className="flex flex-wrap gap-3">
                 <button
                   onClick={() => {
-                    const cityQ = foundLocation.city
-                      ? `&city=${encodeURIComponent(foundLocation.city)}`
-                      : ''
-                    window.location.href = `/documents?state=${foundLocation.state}${cityQ}`
+                    const q = new URLSearchParams({ types: 'meeting_documents', state: foundLocation.state ?? '' })
+                    if (foundLocation.city) q.set('city', foundLocation.city)
+                    window.location.assign(`/search?${q.toString()}`)
                   }}
                   className="flex-1 min-w-[200px] px-4 py-2 bg-white border-2 border-primary-600 text-primary-700 rounded-lg hover:bg-primary-50 transition-colors font-medium"
                 >
@@ -989,6 +997,7 @@ export default function AddressLookup({ onLocationFound, initialAddress = '', co
                   setAddress('')
                   setZip('')
                   setChoices(null)
+                  setDistrictCounts([])
                   setMode('zip')
                   setError(null)
                   clearLocation() // Clear the global location context
@@ -1002,5 +1011,38 @@ export default function AddressLookup({ onLocationFound, initialAddress = '', co
         </div>
       )}
     </div>
+  )
+}
+
+/**
+ * The found place's school district (#4105). Shows only a real name (the ZIP lookup's resolved or answered
+ * `school_district` layer, #2927); with none, the tile is left out rather than naming a district after the city.
+ */
+export function SchoolDistrictTile({ name }: { name?: string | null }) {
+  const district = name?.trim()
+  if (!district) return null
+  return (
+    <button
+      onClick={() => {
+        window.location.href = `/?scope=community`
+      }}
+      className="bg-white rounded-lg p-4 shadow-sm hover:shadow-md hover:border-2 hover:border-amber-500 transition-all text-left w-full group"
+    >
+      <div className="flex items-start gap-3">
+        <div className="p-2 bg-amber-100 rounded-lg group-hover:bg-amber-200 transition-colors">
+          <svg className="h-6 w-6 text-amber-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+          </svg>
+        </div>
+        <div className="flex-1">
+          <p className="text-xs font-medium text-gray-500">School District</p>
+          <p className="text-lg font-semibold text-gray-900 mt-1 group-hover:text-amber-600">{district}</p>
+          <p className="text-sm text-gray-600 mt-1">School Board</p>
+          <p className="text-xs text-amber-600 mt-2 opacity-0 group-hover:opacity-100 transition-opacity">
+            Click to explore →
+          </p>
+        </div>
+      </div>
+    </button>
   )
 }

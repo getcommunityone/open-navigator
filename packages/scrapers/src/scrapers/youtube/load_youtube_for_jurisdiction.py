@@ -239,9 +239,10 @@ def main() -> None:
 
 
 def load_and_stamp(loader: YouTubeEventsLoader, jurisdiction: dict) -> int:
-    """Load the jurisdiction's channel, then stamp its scraped row whatever happened (#770).
+    """Load the jurisdiction's channel, then stamp its scraped row, with or without new videos (#770).
 
-    The stamp is what moves Discover's Last activity while ``discover --load`` runs.
+    The stamp is what moves Discover's Last activity while ``discover --load`` runs. A load that fails is not
+    stamped: the stamp keeps Discover away for 60 days, and the channel would be lost (#4108).
     """
     jurisdiction_id = str(jurisdiction.get("jurisdiction_id") or "")
     try:
@@ -249,9 +250,8 @@ def load_and_stamp(loader: YouTubeEventsLoader, jurisdiction: dict) -> int:
     except Exception:
         try:
             loader.conn.rollback()  # a failed load can leave the transaction aborted
-        except Exception:  # noqa: BLE001 - the stamp below then just warns
+        except Exception:  # noqa: BLE001 - the load's own error is the one to raise
             pass
-        stamp_channel_checked_for_jurisdiction(loader.conn, jurisdiction_id)
         raise
     stamp_channel_checked_for_jurisdiction(loader.conn, jurisdiction_id)
     return inserted

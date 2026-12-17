@@ -1,7 +1,7 @@
 /**
  * Entity-first jurisdiction mapping quality dashboard (layout inspired by internal mock:
  * entity tiles (incl. State) → Overview / By population / By income tabs directly under the selected tile.
- * Uses live JSON from export_jurisdiction_mapping_quality_json.py including entity_state_rollup.
+ * Uses live JSON from ingestion.jurisdictions.mapping.export_quality_json including entity_state_rollup.
  * Styling stays on the light `.jmq-quality-page` tokens — do not switch the page to a dark/black background.
  */
 import { Link, useLocation, useNavigate } from 'react-router-dom'
@@ -877,7 +877,7 @@ function TypicalStatePortalSourcesCard({
         <p className="text-xs text-[var(--jmq-text-muted)]">No state summary row.</p>
       ) : !hasPrimaryCols ? (
         <p className="text-xs text-[#4d2d00]">
-          Re-run dbt + <code className="text-[10px]">export_jurisdiction_mapping_quality_json.py</code> for{' '}
+          Re-run dbt + <code className="text-[10px]">ingestion.jurisdictions.mapping.export_quality_json</code> for{' '}
           <code className="text-[10px]">primary_from_*</code>.
         </p>
       ) : (
@@ -936,7 +936,7 @@ function SourceMappingBarChart({
   if (!hasPrimaryCols && withUrl > 0) {
     return (
       <p className="text-xs text-[#4d2d00]">
-        Re-run dbt quality marts and <code className="text-[10px]">export_jurisdiction_mapping_quality_json.py</code> for{' '}
+        Re-run dbt quality marts and <code className="text-[10px]">ingestion.jurisdictions.mapping.export_quality_json</code> for{' '}
         <code className="text-[10px]">primary_from_*</code> columns.
       </p>
     )
@@ -1015,7 +1015,7 @@ function SourceMappingRatesCard({
       <div className="jmq-card !py-3">
         <div className="jmq-card-title text-sm">{title}</div>
         <p className="mt-1 text-xs text-[#4d2d00]">
-          Re-run dbt quality marts and <code className="text-[10px]">export_jurisdiction_mapping_quality_json.py</code> for{' '}
+          Re-run dbt quality marts and <code className="text-[10px]">ingestion.jurisdictions.mapping.export_quality_json</code> for{' '}
           <code className="text-[10px]">primary_from_*</code> columns.
         </p>
       </div>
@@ -2861,7 +2861,7 @@ export default function EntityQualityDashboard({
           {rollup.length === 0 ? (
             <div className="jmq-placeholder">
               <strong>No state rollup in JSON</strong>
-              Re-run <code>export_jurisdiction_mapping_quality_json.py</code> after updating the repo.
+              Re-run <code>ingestion.jurisdictions.mapping.export_quality_json</code> after updating the repo.
             </div>
           ) : (
             <StateAnalysisSection rollup={rollup} stateQuality={stateQualityRows} />
@@ -2908,7 +2908,7 @@ export default function EntityQualityDashboard({
           {!hasStateAcs ? (
             <div className="mb-3 rounded-lg border border-[var(--jmq-amber)]/40 bg-[var(--jmq-amber-dim)] px-3 py-2 text-sm text-[#4d2d00]">
               State ACS is missing from the export. Re-run{' '}
-              <code className="text-[11px]">export_jurisdiction_mapping_quality_json.py</code> (see Refresh).
+              <code className="text-[11px]">ingestion.jurisdictions.mapping.export_quality_json</code> (see Refresh).
             </div>
           ) : null}
           <SectionTable
@@ -3034,7 +3034,7 @@ export default function EntityQualityDashboard({
           {rollup.length === 0 ? (
             <div className="jmq-placeholder">
               <strong>No per-state rollup in JSON</strong>
-              Re-run <code>export_jurisdiction_mapping_quality_json.py</code> so <code>entity_state_rollup</code> is populated.
+              Re-run <code>ingestion.jurisdictions.mapping.export_quality_json</code> so <code>entity_state_rollup</code> is populated.
             </div>
           ) : (
             <EntityStateRollupSection
@@ -3174,7 +3174,7 @@ export default function EntityQualityDashboard({
                 <li>
                   Export:{' '}
                   <code className="text-[11px]">
-                    .venv/bin/python scripts/datasources/jurisdictions/export_jurisdiction_mapping_quality_json.py
+                    .venv/bin/python -m ingestion.jurisdictions.mapping.export_quality_json
                   </code>
                 </li>
                 <li>Hard-refresh this page.</li>

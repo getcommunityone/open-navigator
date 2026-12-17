@@ -1,20 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
-import EntityQualityDashboard, {
-  type QualityPayload,
-} from './jurisdiction-quality/EntityQualityDashboard'
+import { QUALITY_SNAPSHOT_URL, fetchQualitySnapshot } from '../api/jurisdictionMappingSnapshot'
+import EntityQualityDashboard from './jurisdiction-quality/EntityQualityDashboard'
 
-async function fetchPayload(): Promise<QualityPayload> {
-  const res = await fetch('/data/jurisdiction_mapping_quality.json', { cache: 'no-store' })
-  if (!res.ok) throw new Error(`HTTP ${res.status}`)
-  return (await res.json()) as QualityPayload
-}
-
+/** /admin/jurisdiction-quality, for admins only (#4146). */
 export default function JurisdictionMappingQualityPage() {
   const [refreshOpen, setRefreshOpen] = useState(false)
   const { data, isPending, isError, error } = useQuery({
-    queryKey: ['jurisdiction-mapping-quality-json'],
-    queryFn: fetchPayload,
+    queryKey: ['jurisdiction-mapping-quality-snapshot'],
+    queryFn: ({ signal }) => fetchQualitySnapshot(signal),
     staleTime: 60_000,
   })
 
@@ -45,9 +39,18 @@ export default function JurisdictionMappingQualityPage() {
             </div>
             <div className="p-4">
               <p className="font-mono text-sm">
-                <code>/data/jurisdiction_mapping_quality.json</code>: {(error as Error)?.message ?? 'unknown error'}
+                <code>{QUALITY_SNAPSHOT_URL}</code>: {(error as Error)?.message ?? 'unknown error'}
               </p>
             </div>
+          </div>
+        </div>
+      )}
+
+      {data === null && (
+        <div className="jmq-main">
+          <div className="jmq-card text-sm text-[var(--jmq-text-muted)]">
+            No snapshot is saved on this server. Where the warehouse is, run{' '}
+            <code>python -m ingestion.jurisdictions.mapping.export_quality_json</code>, then refresh.
           </div>
         </div>
       )}
@@ -56,7 +59,7 @@ export default function JurisdictionMappingQualityPage() {
         <div className="jmq-main">
           <div className="jmq-card text-sm text-[var(--jmq-text-muted)]">
             No summary rows yet — run dbt and{' '}
-            <code>export_jurisdiction_mapping_quality_json.py</code>, then refresh.
+            <code>python -m ingestion.jurisdictions.mapping.export_quality_json</code>, then refresh.
           </div>
         </div>
       )}

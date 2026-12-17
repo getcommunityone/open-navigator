@@ -26,7 +26,7 @@ import os
 from datetime import datetime, timedelta
 
 from api.errors import parse_error
-from api.database import DATA_SEARCH_PATH
+from api.database import create_serving_pool
 
 router = APIRouter(prefix="/bills", tags=["bills"])
 
@@ -53,12 +53,11 @@ async def get_pool():
     """Get or create asyncpg connection pool (search_path = data schema, public)."""
     global _pool
     if _pool is None and DATABASE_URL:
-        _pool = await asyncpg.create_pool(
+        _pool = await create_serving_pool(
             DATABASE_URL,
             min_size=1,
             max_size=10,
             command_timeout=60,
-            server_settings={"search_path": DATA_SEARCH_PATH},
         )
     return _pool
 

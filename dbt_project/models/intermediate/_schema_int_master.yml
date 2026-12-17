@@ -28,20 +28,28 @@ models:
           - accepted_values:
               values: ['organization_location', 'jurisdictions_wikidata', 'jurisdiction']
       - name: source_id
+        description: "Id of the row in the winning source table (organization_location.id, jurisdictions_wikidata.id or jurisdiction.id)."
         data_type: integer
       - name: source_url
+        description: "Website URL the domain was taken from (website, official_website or website_url, by source)."
         data_type: text
       - name: jurisdiction_name
+        description: "Name of the organization or jurisdiction that owns the domain."
         data_type: varchar
       - name: state_code
+        description: "2-letter state code of the owning record."
         data_type: varchar(2)
       - name: city
+        description: "City of the organization location; NULL for Wikidata and jurisdiction rows."
         data_type: varchar
       - name: organization_type
+        description: "Organization type (organization_location) or jurisdiction type (Wikidata and jurisdiction rows)."
         data_type: varchar
       - name: confidence_score
+        description: "Confidence in the domain-to-record link, 0–1. Always 1.00 today."
         data_type: decimal(3,2)
       - name: dbt_loaded_at
+        description: "When dbt built this row (current_timestamp at build time)."
         data_type: timestamp with time zone
         constraints:
           - type: not_null
@@ -95,6 +103,26 @@ models:
         description: "jurisdiction.id — the Python `search_id` (nullable)."
       - name: details_search_id
         description: "jurisdiction.id used as the Python `details_search_id` (nullable)."
+      - name: nces_id
+        description: "NCES school district id (the organization_location source_id); set only on nces_id_exact rows."
+      - name: fips_code
+        description: "FIPS code of the place. Always NULL today: no strategy fills it; kept for the legacy crosswalk shape."
+      - name: geoid
+        description: "Census GEOID of the jurisdiction; set only on geoid_exact rows."
+      - name: primary_name
+        description: "Display name for the matched pair: the organization name, the jurisdiction name or the Wikidata name, depending on the strategy."
+      - name: state_code
+        description: "2-letter state code of the matched record."
+      - name: state_name
+        description: "Full state name from the jurisdiction table; set only on geoid_exact rows (otherwise NULL)."
+      - name: county
+        description: "County name from the jurisdiction table; set only on geoid_exact rows."
+      - name: city
+        description: "City of the organization location (or of the domain registry row); NULL for strategies that do not use a city."
+      - name: jurisdiction_type
+        description: "Type of the matched jurisdiction, for example 'school_district', 'city', 'county' or 'township'."
+      - name: organization_type
+        description: "Type of the organization_location record; NULL when the edge has no organization side."
       - name: match_method
         description: "Which strategy produced this edge."
         tests:
@@ -113,6 +141,8 @@ models:
                 - name_state_type
       - name: match_confidence
         description: "0.0-1.0 confidence copied verbatim from the Python strategy."
+      - name: dbt_loaded_at
+        description: "When dbt built this row (current_timestamp at build time)."
 
   - name: int_master__crosswalk_enriched
     description: |
@@ -125,8 +155,43 @@ models:
       materialized: table
     columns:
       - name: crosswalk_id
+        description: "Surrogate row id for this crosswalk edge, numbered by match_method then the source ids. Unique."
         tests:
           - unique
           - not_null
+      - name: org_location_id
+        description: "organization_location.id (nullable)."
+      - name: wikidata_id
+        description: "jurisdictions_wikidata.id (nullable)."
+      - name: jurisdiction_ref_id
+        description: "jurisdiction.id — the Python `search_id` (nullable)."
+      - name: details_search_id
+        description: "jurisdiction.id used as the Python `details_search_id` (nullable)."
+      - name: nces_id
+        description: "NCES school district id (the organization_location source_id); set only on nces_id_exact rows."
+      - name: fips_code
+        description: "FIPS code of the place. Always NULL today: no strategy fills it; kept for the legacy crosswalk shape."
+      - name: geoid
+        description: "Census GEOID of the jurisdiction; set only on geoid_exact rows."
+      - name: primary_name
+        description: "Display name for the matched pair: the organization name, the jurisdiction name or the Wikidata name, depending on the strategy."
+      - name: state_code
+        description: "2-letter state code of the matched record."
+      - name: state_name
+        description: "Full state name from the jurisdiction table; set only on geoid_exact rows (otherwise NULL)."
+      - name: county
+        description: "County name from the jurisdiction table; set only on geoid_exact rows."
+      - name: city
+        description: "City of the organization location (or of the domain registry row); NULL for strategies that do not use a city."
+      - name: jurisdiction_type
+        description: "Type of the matched jurisdiction, for example 'school_district', 'city', 'county' or 'township'."
+      - name: organization_type
+        description: "Type of the organization_location record; NULL when the edge has no organization side."
+      - name: match_method
+        description: "Which strategy produced this edge."
+      - name: match_confidence
+        description: "0.0-1.0 confidence copied verbatim from the Python strategy."
+      - name: dbt_loaded_at
+        description: "When dbt built this row (current_timestamp at build time)."
       - name: full_state_name
         description: "Resolved full state name."

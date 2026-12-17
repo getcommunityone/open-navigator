@@ -9,6 +9,7 @@ models:
       in its parent's body. Feeds openpublica_meeting_vote and openpublica_meeting_comment.
     columns:
       - name: meeting_id
+        description: "Open Publica meeting id, from stg_openpublica__meetings (only meetings with a stored summary)."
         data_type: text
         tests: [not_null]
       - name: section
@@ -23,8 +24,14 @@ models:
         data_type: integer
         tests: [not_null]
       - name: label
+        description: >
+          The bullet's bold lead-in (the text inside the leading double asterisks), trailing colon dropped. Null when
+          the bullet has no bold lead-in.
         data_type: text
       - name: body
+        description: >
+          The rest of the bullet after the lead-in (the whole bullet when it has none), including any indented
+          sub-bullets. Null when nothing is left.
         data_type: text
     tests:
       - dbt_utils.unique_combination_of_columns:
@@ -37,23 +44,40 @@ models:
       and by the bronze name map. Never published to public.
     columns:
       - name: openpublica_meeting_comment_id
+        description: "Primary key: md5 of meeting_id, ':' and comment_index."
         data_type: text
         tests: [unique, not_null]
       - name: meeting_id
+        description: "Open Publica meeting id (int_openpublica_summary__bullet.meeting_id)."
         data_type: text
         tests: [not_null]
       - name: comment_index
+        description: >
+          The bullet's 1-based bullet_index in the meeting's public_comment section. Has gaps where nobody-spoke and
+          catch-all bullets were dropped.
         data_type: integer
       - name: speaker_name
         description: "Full name as written; null when the bullet names a topic, not a person."
         data_type: text
       - name: speaker_role
+        description: >
+          The role or organization written in parentheses after the speaker (or after a topic label), as written.
+          Null when there is none, or when it only says "Public comment / hearing / testimony on ...".
         data_type: text
       - name: is_official
+        description: >
+          TRUE when the parenthesized role names a public office or government staff (council, mayor, commissioner,
+          clerk, city staff, superintendent, school board and similar); FALSE otherwise.
         data_type: boolean
       - name: is_person
+        description: >
+          TRUE when a person's name was found in the bold label or at the start of the bullet; FALSE when the bullet
+          names a topic or no one.
         data_type: boolean
       - name: comment_text
+        description: >
+          The bullet's body text (empty string when it has none). Can name private people in full, so it stays
+          internal.
         data_type: text
 
   - name: int_openpublica_comment__vote_candidate
@@ -66,18 +90,31 @@ models:
       shown as a link until Jev confirms it.
     columns:
       - name: openpublica_meeting_comment_id
+        description: "The public comment (int_openpublica_comment__speaker.openpublica_meeting_comment_id)."
         data_type: text
         tests: [not_null]
       - name: openpublica_meeting_vote_id
+        description: "The candidate vote (openpublica_meeting_vote.openpublica_meeting_vote_id, md5 of meeting_id and vote_index)."
         data_type: text
         tests: [not_null]
       - name: meeting_id
+        description: "Open Publica meeting id that both the comment and the vote belong to."
         data_type: text
       - name: item_label
+        description: >
+          The vote's item label, copied from openpublica_meeting_vote.item_label (the bullet's bold lead-in, or its
+          first 160 characters when it has none).
         data_type: text
       - name: shared_words
+        description: >
+          How many distinct distinctive words the comment and the item label share (1 or more). A distinctive word
+          has 5+ letters, is not a number, is not on the generic meeting-word list and is outside the label's
+          parentheses.
         data_type: integer
       - name: candidate_rank
+        description: >
+          This vote's rank among the comment's candidates, 1 to 5: 1 has the most shared words; ties go to the lower
+          vote id.
         data_type: integer
     tests:
       - dbt_utils.unique_combination_of_columns:

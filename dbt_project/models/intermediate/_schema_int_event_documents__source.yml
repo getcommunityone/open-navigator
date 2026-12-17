@@ -9,27 +9,88 @@ models:
     config:
       materialized: view
     columns:
+      - name: event_id
+        description: "Golden event, validated against the current `event` build; null for orphans."
       - name: video_id
         description: "Transcript key: YouTube id, '<platform>:<meeting_uid>' or 'openpublica:<meeting_id>'."
         data_tests:
           - not_null
           - unique
-      - name: event_id
-        description: "Golden event, validated against the current `event` build; null for orphans."
       - name: raw_text
         description: "Transcript text."
+      - name: segments
+        description: >
+          Timed transcript segments (JSONB), when available. From events_text_search, the platform caption staging
+          model or stg_openpublica__transcript (Open Publica segments carry no speaker names).
+      - name: language
+        description: "Transcript language code (e.g. 'en'). Always 'en' for Open Publica rows."
+      - name: is_auto_generated
+        description: >
+          TRUE when the transcript was machine-generated. FALSE for platform captions; TRUE for Open Publica
+          transcripts; from events_text_search for YouTube / CivicSearch rows.
       - name: transcript_source
         description: "Provenance, served as event_documents.document_source."
       - name: created_at
         description: "When the transcript was fetched; the incremental high-water mark."
+      - name: event_title
+        description: >
+          Meeting title. The golden event's title when there is one, else the YouTube catalog title, else
+          LocalView's (#2507); the platform meeting title or Open Publica title on those legs.
+      - name: event_date
+        description: "Meeting date (ISO date). Same precedence as event_title: golden event, YouTube, then LocalView."
+      - name: jurisdiction_name
+        description: >
+          Display name of the government that held the meeting. A hand-reviewed attribution override
+          (int_youtube__attribution_override, #3381) wins over every other source, even when it is null; otherwise
+          golden event, YouTube, then LocalView. Platform rows take it from int_jurisdictions; Open Publica from
+          meeting_openpublica.
+      - name: jurisdiction_type
+        description: "Type of that government (county, city, town, ...), with the same precedence as jurisdiction_name."
+      - name: state_code
+        description: "2-letter state code of the meeting's place, with the same precedence as jurisdiction_name."
+      - name: state
+        description: "Full state name of the meeting's place, with the same precedence as jurisdiction_name."
+      - name: city
+        description: >
+          City name of the meeting's place, with the same precedence as jurisdiction_name. On the platform and Open
+          Publica legs it is the jurisdiction name when the jurisdiction is not a county, else null.
+      - name: video_url
+        description: >
+          Link to the recording: golden event, YouTube, then LocalView URL; the platform meeting's video URL; or the
+          meeting's openpublica.com page for Open Publica rows (their terms ask for a link).
 
   - name: int_event_documents__meta
-    description: "int_event_documents__source without the text (#1496), one row per video_id; read by event_documents' incremental filter and sync hook."
+    description: >
+      int_event_documents__source without the text, segments, language or is_auto_generated (#1496): one row per
+      video_id, built as a table once per run. Read by event_documents' incremental filter and sync post-hook
+      (removals, metadata, event_id) so they don't evaluate the source view again.
     config:
       materialized: table
     columns:
       - name: video_id
-        description: "Primary key."
+        description: "Primary key. Transcript key: YouTube id, '<platform>:<meeting_uid>' or 'openpublica:<meeting_id>'."
         data_tests:
           - not_null
           - unique
+      - name: event_id
+        description: "Golden event id when the transcript has one in the current `event` build; null for orphans."
+      - name: transcript_source
+        description: "Provenance of the transcript, served as event_documents.document_source."
+      - name: created_at
+        description: "When the transcript was fetched; event_documents' incremental high-water mark."
+      - name: event_title
+        description: "Meeting title, as int_event_documents__source resolves it."
+      - name: event_date
+        description: "Meeting date (ISO date), as int_event_documents__source resolves it."
+      - name: jurisdiction_name
+        description: "Display name of the government that held the meeting (reviewed override first; see the source model)."
+      - name: jurisdiction_type
+        description: "Type of that government (county, city, town, ...)."
+      - name: state_code
+        description: "2-letter state code of the meeting's place."
+      - name: state
+        description: "Full state name of the meeting's place."
+      - name: city
+        description: "City name of the meeting's place, when known."
+      - name: video_url
+        description: "Link to the recording or, for Open Publica rows, the meeting's openpublica.com page."

@@ -12,6 +12,7 @@ export default function BasisLine({
   children,
   hideLead = false,
   foldLead = false,
+  pending = false,
 }: {
   text: string | null | undefined
   className: string
@@ -20,7 +21,10 @@ export default function BasisLine({
   hideLead?: boolean
   /** #3179: the counts beside it already say the lead's count, so the lead moves behind "How we counted" (not dropped). */
   foldLead?: boolean
+  /** #3687: the counts are still loading. One empty line is held and nothing is claimed ("Not enough recorded meetings…"). */
+  pending?: boolean
 }) {
+  if (pending) return <p className={className} aria-hidden="true">{'\u00a0'}</p>
   const { lead: first, rest: more } = splitBasis(text)
   const lead = hideLead || foldLead ? '' : first
   const rest = foldLead && !hideLead ? [first, more].filter(Boolean).join(' ') : more

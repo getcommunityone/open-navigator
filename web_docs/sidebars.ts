@@ -66,7 +66,7 @@ function developersTechnicalItems() {
     {
       type: 'category' as const,
       label: 'Setup & Quick Start',
-      items: ['quickstart', 'quick-reference', 'architecture'],
+      items: ['quickstart', 'quick-reference', 'architecture', 'development/site-map'],
     },
     youtubeNavCategory,
     {
@@ -153,6 +153,7 @@ function developersTechnicalItems() {
         'development/news-paste-refresh',
         'development/parcel-boundaries-and-tiles',
         'development/app-docs-linking-design',
+        'development/terraform-plan-review',
       ],
     },
     {
@@ -263,6 +264,7 @@ const sidebars: SidebarsConfig = {
       type: 'category',
       label: 'Reference',
       items: [
+        'development/site-map',
         'architecture',
         {
           type: 'category',

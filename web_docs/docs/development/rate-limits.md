@@ -191,13 +191,12 @@ reads only served tables, and its answer is the same for every visitor until the
 | `/api/grants/` | `/top`, `/{grant_id}` |
 | `/api/event-bill/` | `/{event_bill_id}` |
 | `/api/job-resources/` | `/points` |
-| `/api/jurisdiction/` | `/{id}/documents`, `/{id}/meeting-documents` (the slash keeps `/api/jurisdiction-mapping/*` and `/api/jurisdictions/*` out) |
+| `/api/jurisdiction/` | `/{id}/documents`, `/{id}/meeting-documents` (the slash keeps `/api/jurisdictions/*` out, and `/api/jurisdiction-mapping/*`, which is for admins only and must never be cached, #4146) |
 | `/api/meeting/by-video/` | `/{video_id}` |
 | `/api/meetings/bodies` | the list of bodies |
 | `/api/alpr-cameras/states`, `/api/alpr-cameras/counties` | camera counts by state and county |
 | `/api/health/center-` | `/api/health/center-clusters`, `/api/health/center-states` (not `/api/health` or `/api/ready`) |
 | `/api/openpublica/meetings/by-video/` | `/{video_id}` |
-| `/api/jurisdiction-mapping/unmapped`, `/api/jurisdiction-mapping/missing-youtube-channel` | those two reports |
 
 **Exact paths (#3540),** where a prefix would also catch a route that must never be cached:
 

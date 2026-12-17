@@ -3,7 +3,8 @@ version: 2
 models:
   - name: stg_powerbi__ballot_measure
     description: |
-      Power BI ballot measures — one row per bronze raw row. 1:1 with
+      Power BI ballot measures — one row per bronze raw row, keeping only the newest
+      export (scrape batch) for each election year. From
       bronze.bronze_ballot_measures_powerbi (RAW landing from
       ingestion.ncls.ballot_measures). Reproduces the former Python loader
       derivation in SQL against raw_row JSONB: the COLUMN_ALIASES header→column
@@ -32,12 +33,16 @@ models:
         tests:
           - not_null
       - name: measure_id
+        description: "Measure id from the export: the first present of the MeasureID / ID / BallotMeasureID / OCDID / G10 headers, trimmed. Not guaranteed unique: when the export has only an ID header it is the same value as ballot_label."
         data_type: text
       - name: measure_title
+        description: "Measure title: first present of the MeasureTitle / Title / MeasureName / Name / BallotMeasure / Measure / G2 headers, trimmed."
         data_type: text
       - name: measure_summary
+        description: "Measure summary text: first present of the MeasureSummary / Summary / Description / BallotSummary / G3 headers, trimmed."
         data_type: text
       - name: measure_type
+        description: "Measure type as the export labels it (e.g. legislative referral or initiative): first present of the MeasureType / Type / Classification / BallotType / IRTypeDefinition / G4 / BallotTypeCombined / G9 headers."
         data_type: text
       - name: state_code
         description: "2-letter state code: the CSV's own clean code, else derived from the state name via the state_code_to_name macro (the NCSL export carries StateName only)."
@@ -46,6 +51,7 @@ models:
         description: "State name / label from the CSV."
         data_type: text
       - name: jurisdiction_name
+        description: "Jurisdiction, locality, city or county name when the export has one; null for statewide measures in exports without it."
         data_type: text
       - name: election_date
         description: "Parsed election date (NULL when the raw value is not date-shaped)."
@@ -54,14 +60,19 @@ models:
         description: "Calendar year label as VARCHAR(4) (4-digit token, else 1900..2100 int)."
         data_type: varchar(4)
       - name: outcome
+        description: "Result as the export writes it (Outcome / Result / Status / PassFail / PassFailCalculation / G7), e.g. pass or fail; not normalised here."
         data_type: text
       - name: yes_count
+        description: "Yes votes, digits parsed from the YesCount / YesVotes / VotesYes / Yes header; null when not numeric."
         data_type: bigint
       - name: no_count
+        description: "No votes, digits parsed from the NoCount / NoVotes / VotesNo / No header; null when not numeric."
         data_type: bigint
       - name: yes_percent
+        description: "Yes share as the export gives it, with the % sign stripped (so usually 0 to 100), from YesPercent / YesPct / PercentYes / Approval / PercentageVote / G8; null when not numeric."
         data_type: double precision
       - name: source_url
+        description: "Source link from the export (SourceURL / URL / Link / BallotpediaURL), when present."
         data_type: text
       - name: ballot_label
         description: "Raw BallotTypeCombined, e.g. 'Amendment 1' / 'Proposition 312'."
@@ -73,11 +84,13 @@ models:
         description: "Raw Election: General / Primary / Special."
         data_type: text
       - name: source_csv_path
+        description: "Path of the exported CSV file the row was loaded from; its timestamp picks the newest export per election year."
         data_type: text
       - name: scraped_at
         description: "scraped_at from the bronze landing table."
         data_type: timestamp with time zone
       - name: dbt_loaded_at
+        description: "When dbt built this row (the time the view was queried, with time zone)."
         # `current_timestamp` in Postgres returns `timestamp with time zone`;
         # the contract has to match or dbt aborts the view creation.
         data_type: timestamp with time zone

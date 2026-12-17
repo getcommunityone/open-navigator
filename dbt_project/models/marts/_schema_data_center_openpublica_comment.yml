@@ -43,6 +43,7 @@ models:
         description: "Our jurisdiction for the meeting (meeting_openpublica), when crosswalked."
         data_type: text
       - name: jurisdiction_name
+        description: "Name of the meeting's government, from meeting_openpublica: our jurisdiction's name, or Open Publica's place name when it is not crosswalked to one of ours."
         data_type: text
       - name: state_code
         description: "2-letter state code."

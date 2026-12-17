@@ -38,9 +38,11 @@ models:
               to: ref('canonical_argument')
               field: argument_id
       - name: verbatim_excerpt
+        description: "The argument snippet from this decision that was clustered into the canonical argument, as the AI analysis wrote it (problem diagnosis, causal story or proposed remedy), cut to 600 characters. When several snippets from one instance fall in the same argument, the closest match is kept. Built by llm.policy_questions.cluster_arguments."
         data_type: text
       - name: source_view
         description: "dominant | counter | sponsor | fiscal_note | testimony."
         data_type: text
       - name: match_score
+        description: "Cosine similarity between this snippet's embedding and the canonical argument's cluster centroid (higher is closer, at most 1). The best score among the instance's snippets in that cluster."
         data_type: double precision

@@ -26,14 +26,17 @@ from typing import Any, Literal
 
 import asyncpg
 from fastapi import APIRouter, HTTPException, Query
+from fastapi.concurrency import run_in_threadpool
 from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel, Field, model_validator
 
 from api.attribution_tier import TIER_FILTER, fetch_tier_aware
 from api.privacy_redaction import SNIPPET_FIELDS, TEXT_FIELDS, redact_response
+from api.speaker_hide import without_hidden_speakers
 from core_lib.text import normalize_place_name, place_name_sql
 
+from api.routes import speaker_claims
 from api.routes.decision_people import DecisionPeople, DecisionPerson
 from api.routes.jurisdiction_match import fetch_matched_places, jurisdiction_match_ctes
 from api.routes.search_postgres import (
@@ -1446,7 +1449,8 @@ name, whose whole verbatim quote (20+ characters) is inside the passage's excerp
 words that show it come from the same row; `stances` > 1 (the one speaker's matched comments disagree) serves neither."""
 
 MENTION_INTRO_SPEAKER_SQL = (
-    "SELECT s.data_center_meeting_mention_id, s.speaker_kind, s.speaker_display_name, s.speaker_role "
+    "SELECT s.data_center_meeting_mention_id, s.speaker_kind, s.speaker_display_name, s.speaker_role, "
+    "s.meeting_passage_speaker_id, s.meeting_speaker_intro_id "
     "FROM meeting_passage_speaker s "
     "WHERE s.data_center_meeting_mention_id = ANY($1::text[]) AND s.speaker_display_name IS NOT NULL "
     f"{TIER_FILTER}"
@@ -1515,8 +1519,11 @@ async def _mention_extras(conn: Any, rows: list[dict[str, Any]]) -> None:
     unnamed = [m for m in mention_ids if str(m) not in speakers]
     if unnamed:
         try:
-            for r in await fetch_tier_aware(conn, MENTION_INTRO_SPEAKER_SQL, unnamed, what="data-centers mention cards"):
-                intro_speakers[str(r["data_center_meeting_mention_id"])] = dict(r)
+            intro_rows = await fetch_tier_aware(
+                conn, MENTION_INTRO_SPEAKER_SQL, unnamed, what="data-centers mention cards"
+            )
+            for r in await without_hidden_speakers(conn, intro_rows):
+                intro_speakers[str(r["data_center_meeting_mention_id"])] = r
         except asyncpg.exceptions.PostgresError as e:
             logger.warning("data-centers: meeting_passage_speaker unavailable for mention cards ({}); speakers null", e)
     for r in rows:
@@ -2921,6 +2928,11 @@ async def data_center_positions(
                     )
                     sides[side].append(PositionQuote(**row))
                 scope_source = "caption_shape"
+        # #1064: an approved hide shows "A resident", an approved remove drops the quote (the recording stays).
+        claim_actions = await run_in_threadpool(
+            speaker_claims.approved_hide_remove, [q.public_comment_id for v in sides.values() for q in v]
+        )
+        sides = {k: speaker_claims.apply_speaker_claims(v, claim_actions) for k, v in sides.items()}
         by_state, national_source = merge_caption_speakers_by_state(
             merge_lean_by_state(state_rows, state_lean), cap_state_rows
         )

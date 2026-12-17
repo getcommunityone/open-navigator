@@ -25,6 +25,7 @@ from api.routes import speaker_claims
 
 PUBLIC_ID = "5f2b0c1e9a7d4c3b8e6f0a1b2c3d4e5f"
 MEETING_ID = "yt-abc123:seg-0042"
+PASSAGE_ID = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 
 
 class _Conn:
@@ -69,7 +70,7 @@ def db_session():
 
 @pytest.fixture()
 def call(monkeypatch, db_session):
-    conn = _Conn({PUBLIC_ID: "public_comment", MEETING_ID: "meeting_comment"})
+    conn = _Conn({PUBLIC_ID: "public_comment", MEETING_ID: "meeting_comment", PASSAGE_ID: "passage_speaker"})
 
     async def pool():
         return _Pool(conn)
@@ -126,6 +127,16 @@ def test_a_claim_is_stored_pending_with_what_the_person_typed(call, db_session) 
     row = db_session.query(SpeakerClaim).one()
     assert row.user_id == 1 and row.comment_source == "public_comment" and row.confirms_meeting is True
     assert row.display_name == "Riverside Neighbors Association" and row.gist.startswith("I asked")
+
+
+def test_a_passage_speaker_id_is_stored_as_passage_speaker(call, db_session) -> None:
+    resp = call("POST", _url(PASSAGE_ID), user_id=1, json={"requested_action": "hide"})
+    assert resp.status_code == 201, resp.text
+    row = db_session.query(SpeakerClaim).one()
+    assert row.comment_source == "passage_speaker" and row.public_comment_id == PASSAGE_ID
+    assert row.requested_action == "hide" and row.status == "pending"
+    assert "meeting_passage_speaker_id" in speaker_claims._PASSAGE_SPEAKER_SQL
+    assert "meeting_speaker_intro_id" in speaker_claims._PASSAGE_SPEAKER_SQL
 
 
 def test_a_data_center_quote_id_is_a_meeting_comment(call, db_session) -> None:

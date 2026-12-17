@@ -5,8 +5,8 @@
     One row per (topic_id, master_org_id): the most recent such mention.
 
     High precision by construction:
-      1. Passages: each topic meeting's evidence passage (topic_transcript_link.evidence_passage), the transcript's
-         own words around the topic's keyword phrases. A name said elsewhere in a three-hour meeting does not count.
+      1. Passages: the transcript's own words (~125 characters either side) around every hit of the topic's keyword
+         phrases (topic_passage, #1364), plus the meeting's stored evidence passage (topic_transcript_link.evidence_passage). A name said elsewhere in a three-hour meeting does not count.
       2. Candidates: nonprofits in the meeting's state whose cleaned name (Inc, Corp, The ... dropped) is at least 12
          characters and two indexed words long, is held by no other nonprofit in that state, and has at least one
          word that is not common in topic passages (in 2% of them or fewer; 0.1% for a two-word name), so "Health Services" or "People Place"
@@ -52,15 +52,25 @@ topic_doc as (
     order by k.topic_id, k.video_id, k.event_date desc nulls last
 ),
 
--- The topic's evidence passage of each meeting (topic_transcript_link.evidence_passage: the transcript's own words
--- around the topic's phrases), without its <mark> tags. Splitting every full transcript at the phrases was tried and
--- took too long for a nightly build; widening the window is follow-up #1364.
+-- Passages (#1364): every ~250-character window around each phrase hit (topic_passage, passage_no 1..100), plus the
+-- topic's stored evidence passage (topic_transcript_link.evidence_passage, passage_no 0) without its <mark> tags. The
+-- evidence passage is kept because ts_headline picks its own fragments and can reach words outside the fixed windows,
+-- so dropping it could lose a match. Matching is case-insensitive; the quote shown is verbatim.
 passage as (
     select
         d.topic_id, d.video_id, d.state_code, d.city, d.event_date, d.video_url, d.place_name, r.rx,
-        1                                                                as passage_no,
-        -- As the transcript has it (matching is case-insensitive), so the quote shown is verbatim.
-        regexp_replace(k.evidence_passage, '</?mark>', '', 'g')         as passage_text
+        p.passage_no, p.passage_text, p.passage_tsv
+    from topic_doc as d
+    inner join topic_rx as r on r.topic_id = d.topic_id
+    inner join {{ ref('topic_passage') }} as p on p.topic_id = d.topic_id and p.video_id = d.video_id
+
+    union all
+
+    select
+        d.topic_id, d.video_id, d.state_code, d.city, d.event_date, d.video_url, d.place_name, r.rx,
+        0                                                                as passage_no,
+        regexp_replace(k.evidence_passage, '</?mark>', '', 'g')         as passage_text,
+        to_tsvector('english', regexp_replace(k.evidence_passage, '</?mark>', '', 'g')) as passage_tsv
     from topic_doc as d
     inner join topic_rx as r on r.topic_id = d.topic_id
     inner join {{ ref('topic_transcript_link') }} as k on k.topic_id = d.topic_id and k.video_id = d.video_id
@@ -70,7 +80,7 @@ passage as (
 passage_lex as (
     select distinct p.topic_id, p.video_id, p.passage_no, p.state_code, x.lexeme
     from passage as p
-    cross join lateral unnest(to_tsvector('english', p.passage_text)) as x
+    cross join lateral unnest(p.passage_tsv) as x
 ),
 
 lex_df as (
@@ -142,7 +152,7 @@ pairs as (
 
 matched as (
     select
-        pr.topic_id, pr.master_org_id, pr.org_name, p.video_id, p.event_date, p.video_url, p.place_name, p.rx, p.passage_text,
+        pr.topic_id, pr.master_org_id, pr.org_name, pr.passage_no, p.video_id, p.event_date, p.video_url, p.place_name, p.rx, p.passage_text,
         '\m' || regexp_replace(pr.clean, ' +', '\W+', 'g') || '\M'      as name_rx
     from pairs as pr
     inner join passage as p
@@ -150,7 +160,7 @@ matched as (
     inner join candidate as c on c.master_org_id = pr.master_org_id
     where (c.city_norm = p.city
            or exists (select 1 from rule_linked as r where r.topic_id = pr.topic_id and r.master_org_id = pr.master_org_id))
-      and to_tsvector('english', p.passage_text) @@ phraseto_tsquery('english', pr.clean)
+      and p.passage_tsv @@ phraseto_tsquery('english', pr.clean)
 ),
 
 verified as (
@@ -176,4 +186,4 @@ from (
             '(\m' || vv.rx || '\M)(?![^<]*</mark>)', '<mark>\1</mark>', 'gi')                       as both_marked
     from verified as vv
 ) as v
-order by v.topic_id, v.master_org_id, v.event_date desc nulls last, v.video_id
+order by v.topic_id, v.master_org_id, v.event_date desc nulls last, v.video_id, v.passage_no

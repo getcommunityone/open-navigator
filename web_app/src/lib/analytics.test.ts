@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cleanParams, shouldLoadAnalytics } from './analytics'
+import { cleanParams, gaEvent, shouldLoadAnalytics } from './analytics'
 
 describe('analytics (#2323)', () => {
   it('keeps only known keys with short coded values', () => {
@@ -37,5 +37,18 @@ describe('sign-in events (#2595)', () => {
     expect(authEventFromSearch('?auth=login&auth_method=google')).toBeNull()
     expect(authEventFromSearch('?token=t&auth=signup&auth_method=google')).toBeNull()
     expect(authEventFromSearch('?token=t&auth=login&auth_method=me@x.com')).toBeNull()
+  })
+})
+
+describe('key events are grouped (#4121)', () => {
+  it('sends an action as its group, with the action as content_type and the rest kept', () => {
+    expect(gaEvent('call_representative', { topic: 'data-centers', state_code: 'al', level: 'local' })).toEqual(['take_action', { topic: 'data-centers', state_code: 'AL', level: 'local', content_type: 'call_representative' }])
+    expect(gaEvent('share_public_hearing', { method: 'text', for_someone_else: true })).toEqual(['share_action', { method: 'text', for_someone_else: true, content_type: 'share_public_hearing' }])
+    expect(gaEvent('add_to_home_screen')).toEqual(['take_action', { content_type: 'add_to_home_screen' }])
+  })
+  it('sends every other event under its own name', () => {
+    expect(gaEvent('share', { content_type: 'story' })).toEqual(['share', { content_type: 'story' }])
+    expect(gaEvent('set_alert', { content_type: 'topic' })).toEqual(['set_alert', { content_type: 'topic' }])
+    expect(gaEvent('subscribe_town_newsletter')).toEqual(['subscribe_town_newsletter', {}])
   })
 })

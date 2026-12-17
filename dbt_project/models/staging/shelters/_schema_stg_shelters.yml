@@ -38,6 +38,58 @@ models:
         description: "WGS 84 longitude; null when missing, 0 or outside the U.S. range."
       - name: source_url
         description: "The listing's page on HomelessShelterDirectory.org."
+      - name: address
+        description: "Street address, with the second address line appended; null when blank."
+      - name: city
+        description: "City as the site wrote it."
+      - name: county_name
+        description: "County name as the site wrote it."
+      - name: phone
+        description: "The shelter's listed phone number."
+      - name: source_updated_at
+        description: "When the site last updated the listing; null when not a valid timestamp."
+      - name: flag_men
+        description: "True when the site marks the listing as serving or offering men."
+      - name: flag_women
+        description: "True when the site marks the listing as serving or offering women."
+      - name: flag_family
+        description: "True when the site marks the listing as serving or offering families."
+      - name: flag_seniors
+        description: "True when the site marks the listing as serving or offering seniors."
+      - name: flag_youth
+        description: "True when the site marks the listing as serving or offering teens (the site's 'teens' flag)."
+      - name: flag_children
+        description: "True when the site marks the listing as serving or offering children."
+      - name: flag_veterans
+        description: "True when the site marks the listing as serving or offering veterans."
+      - name: flag_domestic_violence
+        description: "True when the site marks the listing as serving or offering people leaving domestic violence."
+      - name: flag_transitional
+        description: "True when the site marks the listing as serving or offering transitional housing."
+      - name: flag_housing
+        description: "True when the site marks the listing as serving or offering housing help."
+      - name: flag_emergency
+        description: "True when the site marks the listing as serving or offering emergency shelter."
+      - name: flag_day_shelter
+        description: "True when the site marks the listing as serving or offering a day shelter."
+      - name: flag_food_bank
+        description: "True when the site marks the listing as serving or offering a food bank."
+      - name: flag_soup_kitchen
+        description: "True when the site marks the listing as serving or offering a soup kitchen."
+      - name: flag_bag_lunch
+        description: "True when the site marks the listing as serving or offering bag lunches."
+      - name: flag_medical
+        description: "True when the site marks the listing as serving or offering medical care."
+      - name: flag_mental_health
+        description: "True when the site marks the listing as serving or offering mental health care."
+      - name: flag_substance_use
+        description: "True when the site marks the listing as serving or offering alcohol or drug treatment (the site's alcohol or drug flag)."
+      - name: flag_legal_aid
+        description: "True when the site marks the listing as serving or offering legal aid."
+      - name: first_seen_at
+        description: "When our loader first saw the listing."
+      - name: last_seen_at
+        description: "When our loader last saw the listing."
   - name: stg_hrsa__health_center_site
     description: >
       Active HRSA health center service sites (FQHCs and look-alikes), one row per site in the newest load of
@@ -55,6 +107,30 @@ models:
         description: "WGS 84 latitude (HRSA's Y coordinate)."
       - name: longitude
         description: "WGS 84 longitude (HRSA's X coordinate)."
+      - name: health_center_name
+        description: "Name of the health center organization that runs the site."
+      - name: health_center_type
+        description: "HRSA health center type (for example a federally funded health center or a look-alike), as given."
+      - name: location_setting
+        description: "HRSA's description of the site's location setting, as given."
+      - name: address
+        description: "Site street address."
+      - name: city
+        description: "Site city."
+      - name: zip
+        description: "5-digit ZIP code; null when the postal code doesn't start with five digits."
+      - name: phone
+        description: "Site telephone number."
+      - name: website_url
+        description: "Site website, http or https only (a bare www. address gets https:// added)."
+      - name: county_fips
+        description: "State and county FIPS code HRSA gives for the site."
+      - name: source_url
+        description: "HRSA file the row was loaded from."
+      - name: first_seen_at
+        description: "When our loader first saw the site."
+      - name: last_seen_at
+        description: "When our loader last saw the site (the newest load only is kept)."
   - name: stg_hsds__service_location
     description: >
       One row per service at its location from an HSDS 3.0 feed (bronze.bronze_hsds_record), with the feed's own
@@ -76,6 +152,32 @@ models:
         description: "WGS 84 latitude; null when missing, 0,0 or out of range."
       - name: longitude
         description: "WGS 84 longitude; null when missing, 0,0 or out of range."
+      - name: location_id
+        description: "The feed's location id for the service (the first service_at_location link)."
+      - name: name
+        description: "Service name, else the location name."
+      - name: description
+        description: "Service description from the feed."
+      - name: website_url
+        description: "Service website, http or https only."
+      - name: status
+        description: "Service status from the feed; only active (or blank) services are kept."
+      - name: application_process
+        description: "How to apply for or use the service, as the feed says."
+      - name: address
+        description: "Street address of the location (physical address preferred), lines 1 and 2 joined."
+      - name: city
+        description: "City of the location."
+      - name: state_code
+        description: "2-letter state code; null when not two letters."
+      - name: zip
+        description: "5-digit ZIP code."
+      - name: phone
+        description: "First phone number listed for the service."
+      - name: source_updated_at
+        description: "When the feed last modified the service; null when not a valid timestamp."
+      - name: last_seen_at
+        description: "When our loader last saw the service."
 
   - name: stg_shelter_open_data__feature
     description: >

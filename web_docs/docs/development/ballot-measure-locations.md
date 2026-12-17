@@ -42,7 +42,7 @@ on the chosen page. Below the bar, or with no cases, the location is "not found"
   measures", "constitutional amendments", "sample ballot", "propositions", "elections"; weights in `KEYWORDS`), scores
   each page by those words and the measure labels on it ("Amendment 1"), and writes the top 10 to
   `data/cache/ballot_locations/candidates/<scope>.json` (`scope`, `url`, `rank`, `score`, `page_score`, `link_score`,
-  `depth`, `found_at`). Budget: 25 pages, depth 3. PDFs, logins and files are not followed yet.
+  `depth`, `found_at`). Budget: 25 pages, depth 3. Logins and other files are never followed; PDFs are read (below).
   - **Scraping rules:** `PoliteFetcher` names `open-navigator`, makes one request at a time per host at least 2
     seconds apart (or the host's Crawl-delay, if longer). A government host (`.gov`, `.mil`, a state or local `.us`
     such as `state.nj.us`) isn't stopped by robots.txt Disallow; on any other host a disallowed path is skipped. The
@@ -50,6 +50,12 @@ on the chosen page. Below the bar, or with no cases, the location is "not found"
     site for the run. Redirects are followed by hand, and a hop that leaves the official hosts is never requested.
   - The crawl runs on the owner's machine; the tests drive it with a fake fetcher
     (`packages/ingestion/tests/test_ballot_location_find_2110.py`).
+  - **PDF measure lists** (16 Dec 2026, cloud worker 4; `ballot_locations/pdf.py`): a link to a `.pdf` whose anchor
+    text or path reads like a ballot-measure page is followed, at most 5 a run (`MAX_PDFS`). `PoliteFetcher` fetches it under the same rules and, when the answer is a PDF (`application/pdf`, or an
+    octet-stream whose path or first bytes say PDF), extracts its text with `pypdf` (a dependency of `packages/ingestion`): at most 15 MB, never read past that even while downloading, and 60 pages. The 5 PDFs fetched are the best-scoring links, since the crawl takes links in score order. A
+    PDF is a leaf (its links aren't followed). It is scored like a page, and `validate` matches past measures in its
+    text. A PDF too big, encrypted, broken or scanned with no text layer reads as empty: a page with no measures, never
+    a guess. Tests: `packages/ingestion/tests/test_ballot_location_pdf_2110.py` (PDFs built in the test).
 
 ## Validate
 
@@ -73,12 +79,57 @@ python -m ingestion.ballot_locations.validate --scope state:AL --from-warehouse 
 - **Bar:** statewide recall of at least 90% (`passes_bar`). Below it the location is "not found", never guessed, and
   the command exits 1.
 
+## Bronze and `ballot_measure_location`
+
+`python -m ingestion.ballot_locations.load_bronze` (`--dry-run` counts the files, `--bootstrap` creates the empty
+tables) lands what `find` and `validate` wrote, typed, one scope at a time. A rerun replaces the rows of the scopes
+in the files and leaves the others.
+
+| Table | Grain (primary key) | Columns |
+|---|---|---|
+| `bronze.bronze_ballot_location_candidate` | (scope, url) | rank, score, page_score, link_score, depth, found_at |
+| `bronze.bronze_ballot_location_validation` | (scope, measure_key) | title, label, election_year, matched, url and passage (evidence), and the run's chosen_url, passes_bar, bar, checked_at |
+
+dbt reads the validation rows through `stg_ballot_location__validation` (scope parsed into `scope_level`,
+`state_code`, `county_name`) into **`ballot_measure_location`**: one row per state or county whose chosen page passed
+the bar. PK `ballot_measure_location_id` (md5 of the scope), FK `jurisdiction_id` → `jurisdictions`; `state_code`,
+`state`, `url`, `recall` (matched_cases / cases), `cases`, `matched_cases`, `validated_at`. A scope below the bar has
+no row ("not found"). A county scope joins to its county by state and name ("Jefferson", "Jefferson County",
+"Jefferson Parish" or "Jefferson Borough"); one that matches no county is left out. The `on-run-start` hook
+`ensure_ballot_location_tables` creates the bronze tables empty, so the models build before the first load.
+
+**Decision (cloud worker 3, 2026-12-16):** the model keeps only scopes that passed, so `url` is never null. It isn't
+in `public` yet: it is published when "On the ballot" reads it.
+
+## Watch for upcoming measures
+
+`python -m ingestion.ballot_locations.watch` rechecks every location that passed the bar (`--scope` for one,
+`--dry-run` to list them and fetch nothing). It fetches the chosen page again through the same polite fetcher and
+lists the measures the page names that are **upcoming**:
+
+- a measure label ("Amendment 3", "Question 1", "Prop 50", "Measure A"): a number that isn't a year, or one or two
+  capital letters as written, so prose ("this measure to fund", "the issue is") and the plural ("ballot measures")
+  are not labels;
+- whose nearest election year, within 160 characters, is this year or later; that year is its `election_year`. A
+  year counts only with an election word or a month within 40 characters ("November 3, 2026", "2026 general
+  election"), so a page date ("© 2026", "Updated 2026") is not an election;
+- that isn't one of the scope's known past measures (the labelled validation cases).
+
+A label with no year near it, or a past year nearest it, is not listed: nothing is guessed. Each measure keeps its
+`url` and `passage` as evidence. The run writes `data/cache/ballot_locations/upcoming/<scope>.json` (`scope`,
+`location`, `checked_at`, `measures`); a measure keeps its `first_seen` from the earlier run, and `new` marks one the
+earlier run didn't list. A page that can't be read (403, 429, a robots rule, a timeout or other error, any status but
+200, or no readable text) leaves the earlier file as it was, the other scopes go on, and the run exits 1. After a 403
+or 429 the run asks that site nothing more. Files are written whole (a temporary file, then renamed).
+
+**Decision (cloud worker 1, 2026-12-16):** the year nearest the label decides, not any year on the page, so a past
+measure listed beside next year's calendar ("Amendment 1 (2024)") is not read as upcoming. The watch reads only the
+chosen page, not its PDFs or links.
+
 ## Not built yet
 
 - The seed list: each state's Secretary of State (or elections) site and each county's `website_url` from
   `jurisdictions`, and a first run of the finder for the 27 states with 2024 answers (owner's machine).
-- PDF lists of measures (many counties post them as PDF).
-- Bronze `bronze_ballot_location_candidate` and `bronze_ballot_location_validation`. dbt `ballot_measure_location`
-  (PK, FK to the jurisdiction, recall, cases, validated_at).
-- Scheduled checks of passing locations for new measures, feeding "On the ballot".
+- Scanned PDFs (no text layer) read as empty; reading them would need OCR.
+- A schedule for `watch`, landing its files in bronze, and "On the ballot" reading them (with the source link).
 - Results, per state, once the harness runs.

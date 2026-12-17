@@ -18,6 +18,7 @@ import {
   DocumentIcon,
   BuildingOffice2Icon,
 } from '@heroicons/react/24/outline'
+import DecisionPublicComment from '../components/DecisionPublicComment'
 import AnalysisProvenance, { type Provenance } from '../components/AnalysisProvenance'
 import { withSpan } from '../instrumentation'
 import { expandStateName } from '../utils/formatters'
@@ -688,7 +689,7 @@ function CompetingViews({
           </svg>
           Summarized from the meeting transcript
         </span>
-        <Link to="/documents" className="shrink-0 font-medium text-[#1d6b5f] hover:underline">
+        <Link to="/search?types=meeting_documents" className="shrink-0 font-medium text-[#1d6b5f] hover:underline">
           Read the discussion →
         </Link>
       </div>
@@ -1549,6 +1550,9 @@ export default function DecisionDetail() {
             deferred={isDeferralOutcome(decision.outcome)}
           />
         )}
+
+        {/* Public comment by stance (#854): one diverging bar, or "No public comment recorded" */}
+        <DecisionPublicComment id={decision.event_decision_id} place={location || undefined} stateCode={decision.state_code} />
 
         {/* Official record — parsed agenda/minutes (item numbers, motions, votes) */}
         <MeetingRecordCard record={decision.meeting_record} />

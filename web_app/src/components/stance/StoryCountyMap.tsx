@@ -8,7 +8,6 @@ import { tabBetweenMapAndCard } from './mapCardKeys'
 import { COUNTIES_ALBERS_TOPO, albersPoint, bboxOf, dotsFor, featAt, fetchTopo, toFeats } from '../../lib/dotMatrix'
 import { STATE_FIPS_TO_CODE } from '../../utils/stateFips'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
-import { HOUSE_THEME } from '../../utils/houseTheme'
 import { dotSides, speakersOf, sumStances, type StanceCounts } from '../../utils/boxSplit'
 import {
   areaReading,
@@ -40,7 +39,7 @@ import {
 } from '../home/storyColors'
 import { excerptAroundMark } from '../../lib/highlight'
 import QuoteCard from './QuoteCard'
-import { COMMENT_NOTE, COVERAGE_NOTE, READING_NOTE, SCHOOL_RING_LABEL, placeWords } from './countyMapWords'
+import { COMMENT_NOTE, COVERAGE_NOTE, READING_NOTE, placeWords } from './countyMapWords'
 import { countyPlaceIds, isSchoolDistrict, placesInCounty, townName, type CountySides } from './countyPlaces'
 import CountyMeetingPager from './CountyMeetingPager'
 import { dataCenterQuoteNote } from '../../utils/topicPositions'
@@ -60,9 +59,9 @@ import { rollUpCounties } from './countyRollup'
 import { drawableSites, featCentre, scaledUnit, siteKey, zoomFactor, zoomHelps, zoomSplits, zoomToBox, type MapSite, type SiteBox } from './siteMarkers'
 import { SHELTER_PRIVACY_NOTE, layerNote, locationTopicSlug, ownLayer, resolveLayer, type MapLayer, type PickableLayer, type UnplacedSplit } from './mapLayer'
 import LayerSwitch from './LayerSwitch'
-import CameraLayerFrame from './CameraLayerFrame'
-import HealthLayerFrame from './HealthLayerFrame'
 import RulesLayerFrame from './RulesLayerFrame'
+import { PointCredit, PointMarks, PointStatus, PointStreet } from './PointLayer'
+import { POINT_LAYERS, pointLayerOf, pointMarks, pointStateKey, streetFocus, usePointGroups, usePointStates, type StreetFocus } from './pointLayers'
 import { useRuleAreas } from '../../api/rentalRules'
 import SiteMarks from './SiteMarks'
 import SiteCard, { useSiteCard, useTopicPlaceSites } from './SiteCard'
@@ -198,6 +197,10 @@ interface Props {
   cameraLayer?: boolean
   /** #2960: the Access to health care story: the switch offers Health center locations, drawn as clustered pins. */
   healthLayer?: boolean
+  /** #4022: the Traffic safety story: the switch offers Deadly crashes, drawn as clustered pins. */
+  crashLayer?: boolean
+  /** #3978: the Entertainment story: the switch offers Venues and parks, drawn as clustered pins. */
+  venueLayer?: boolean
   /** #3102: the Short-term rentals story: the switch offers where a place's own law allows them, once one has been read. */
   rulesLayer?: boolean
   /**
@@ -226,10 +229,10 @@ const norm = (s?: string | null) => (s ?? '').trim().toLowerCase()
  * toward the county the API names (`county_geoid`); one with none is placed in the county its coordinates fall in. The page's national -> state zoom
  * is one eased flight (utils/heroZoom). United States broadens back to the national map.
  */
-export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel, byPlace, recordedPlaces = null, onPickState, labelledBy, passages, cardSlot = null, onDrill, onDrillStart, onTown, meetingsTopic, subject, positions, unplacedMeetings = 0, chrome = true, insightExtras, positionReading = null, compareControl = null, readingNotes = null, sites = null, sitesPending = false, layer: askedLayer = null, onLayer, cameraLayer = false, healthLayer = false, rulesLayer = false, unplacedSplit = null, locationsLayer = null }: Props) {
+export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel, byPlace, recordedPlaces = null, onPickState, labelledBy, passages, cardSlot = null, onDrill, onDrillStart, onTown, meetingsTopic, subject, positions, unplacedMeetings = 0, chrome = true, insightExtras, positionReading = null, compareControl = null, readingNotes = null, sites = null, sitesPending = false, layer: askedLayer = null, onLayer, cameraLayer = false, healthLayer = false, crashLayer = false, venueLayer = false, rulesLayer = false, unplacedSplit = null, locationsLayer = null }: Props) {
   const rules = useRuleAreas(stateCode, rulesLayer)
   const hasRules = rules.places.length > 0
-  const requestedLayer = ownLayer(askedLayer, cameraLayer ? 'cameras' : healthLayer ? 'health' : rulesLayer ? 'rules' : locationsLayer)
+  const requestedLayer = ownLayer(askedLayer, cameraLayer ? 'cameras' : healthLayer ? 'health' : crashLayer ? 'crashes' : venueLayer ? 'venues' : rulesLayer ? 'rules' : locationsLayer)
   // #2675: the homelessness story's locations are shelters, drawn with the same site marks and clusters.
   const shelterLayer = locationsLayer === 'shelters'
   // #2709: the Jobs and workforce story's locations are American Job Centers, drawn the same way.
@@ -353,7 +356,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const placed = useMemo(() => {
     if (!grid) return null
     // #2916: each government counts toward its county (the API's county_geoid; coordinates only where it gave none).
-    const { byCounty, rings, unplaced } = rollUpCounties(byPlace, new Set(grid.feats.map((f) => f.id)), albersPoint, (x, y) => featAt(x, y, grid.feats)?.id ?? null)
+    const { byCounty, unplaced } = rollUpCounties(byPlace, new Set(grid.feats.map((f) => f.id)), albersPoint, (x, y) => featAt(x, y, grid.feats)?.id ?? null)
     const counts = new Map([...byCounty].map(([id, ps]) => [id, ps.reduce((a, p) => a + p.meetings, 0)]))
     const stances = new Map<string, StanceCounts>()
     const captions = new Map<string, StanceCounts>()
@@ -392,7 +395,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
       )
       if (l.public_against_meetings > 0 || l.disagreement_meetings > 0) leans.set(id, l)
     }
-    return { byCounty, counts, stances, captions, leans, rings, unplaced, readings, fills }
+    return { byCounty, counts, stances, captions, leans, unplaced, readings, fills }
   }, [grid, byPlace, positionReading])
 
   // Each dot's side (grid order): a county with speakers on record is banded left to right by its real counts, as on the home map.
@@ -478,8 +481,17 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   })
   keyboardKeyed.current = keyNav.keyed
 
+  // #3978: venues, crashes, health centers and cameras are grouped by the server and drawn on these same county shapes.
+  const pointLayer = requestedLayer ? pointLayerOf(requestedLayer) : null
+  const pointBox = grid ? bboxOf(grid.feats) : null
+  const pointUnit = pointBox ? (pointBox[2] - pointBox[0]) / Math.max(240, drawnWidth || 640) : 1
+  const pointStates = usePointStates(pointLayer)
+  const pointGroups = usePointGroups(pointLayer, stateCode, pointUnit)
+  const [pointStreet, setPointStreet] = useState<StreetFocus | null>(null)
+  useEffect(() => setPointStreet(null), [pointLayer, stateCode])
+
   // Loading (#1328): the map's box and a quiet shimmer; a failure says so with Try again.
-  if (isError) return <MapSkeleton fit aspect={aspect} error onRetry={() => void refetch()} />
+  if (isError) return <MapSkeleton fit aspect={aspect} stateCode={stateCode} error onRetry={() => void refetch()} />
   if (topo && !grid) {
     return (
       <p className="stance-note" role="status">
@@ -487,9 +499,9 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
       </p>
     )
   }
-  if (!grid || !placed || !sides) return <MapSkeleton fit aspect={aspect} />
+  if (!grid || !placed || !sides) return <MapSkeleton fit aspect={aspect} stateCode={stateCode} />
 
-  const { byCounty, counts, stances, captions, leans, rings, unplaced, readings } = placed
+  const { byCounty, counts, stances, captions, leans, unplaced, readings } = placed
   countyBounds.current = new Map(grid.feats.map((f) => [f.id, f.bbox]))
   // One colour per county (#2402): where its dots were banded by side, the side with the most dots; else its first dot.
   const repDot = new Map<string, number>()
@@ -527,7 +539,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const noSideScale = shareOn ? shareScale(shareList((id) => !sidedIds.has(id))) : null
   // #3202: the key's plain row whenever a county is drawn plain (below the floor, or nothing recorded or found).
   const sharePlain = (keep: (id: string) => boolean) => grid.dots.some((d, i) => keep(d.id) && !noRecordings.has(d.id) && colorFor(i, counts.get(d.id)) === MEETINGS_NONE)
-  const choice = resolveLayer({ requested: requestedLayer, hasSides, hasSites: siteMarks.length > 0, hasCameras: cameraLayer, hasHealth: healthLayer, hasRules: rules.pending || hasRules, sitesPending, unplacedSides: unplacedSplit != null })
+  const choice = resolveLayer({ requested: requestedLayer, hasSides, hasSites: siteMarks.length > 0, hasCameras: cameraLayer, hasHealth: healthLayer, hasCrashes: crashLayer, hasVenues: venueLayer, hasRules: rules.pending || hasRules, sitesPending, unplacedSides: unplacedSplit != null })
   const shown = choice.layer
   // Home map colours (#1106): a side's colour, else grey by real meetings, else the empty colour.
   // #2134: a question whose action is itself a restriction draws for = red, against = teal.
@@ -773,7 +785,9 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     // A Jev reading (v4 positionReading or v1 positions) counts meetings, never speakers (#2123).
     lean: speakersOf(leanSum) > 0 ? { unit: positions || positionReading ? 'meetings' : 'speakers', against: leanSum.speakers_against, for: leanSum.speakers_for, other: leanSum.speakers_neutral + leanSum.speakers_question } : undefined,
   }, { map: true })
-  const title = insight.kind === 'none' ? `${subjectCap} meetings by county · ${stateName}` : insight.title
+  const points = pointLayer && pointGroups.data ? pointMarks(pointLayer, pointGroups.data.groups, albersPoint, siteUnit) : []
+  const pointLine = pointLayer ? pointStates.data?.line(stateCode) ?? null : null
+  const title = pointLayer ? pointLine?.text.replace(/\.$/, '') ?? `${POINT_LAYERS[pointLayer].things} · ${stateName}` : insight.kind === 'none' ? `${subjectCap} meetings by county · ${stateName}` : insight.title
   const caption =
     shown === 'sites'
       ? shelterLayer
@@ -789,7 +803,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     ? { ...LEGEND_LABEL, against: positions.against, for: positions.for, neutral: positions.split }
     : { ...LEGEND_LABEL, against: 'Against', for: 'For', neutral: 'Neutral' }
   // v4 (#2016): the shared key, the same entries and words as the national and state maps; only the geometry's own entries
-  // (a ring for a town, the focus county) are this map's.
+  // (the focus county) are this map's.
   const showDivergenceKey = compareMode === 'divergence' && officialsOk
   const fullKey: LegendItem[] = positionReading
     ? [
@@ -800,20 +814,18 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     ...(scopeCity ? [{ key: 'focus', label: `${scopeCity}’s county`, color: '#0f172a', shape: 'hatch' as const }] : []),
     // #2449: For, Against, Neither (grey); no graded meeting greys, plum or empty row.
     ...countyReadingKey({ lighter: false }).filter((i) => anySide || i.key === 'unknown').map((i) => ({ ...i, label: i.key === 'unknown' && !anySide ? `Meetings on ${subjectWords}` : i.key === 'for' ? sideWords.for : i.key === 'against' ? sideWords.against : i.label })),
-    ...(rings.some((g) => isSchoolDistrict(g.place)) ? [{ key: 'school', label: SCHOOL_RING_LABEL, color: HOUSE_THEME.ramp[5] ?? '#0f766e', shape: 'box' as const }] : []),
   ]
   // The grey rows wait in "How to read this map" when sides are drawn (#1840, #2207): the v4 question maps always draw sides.
   // #2233: the key lists only the layer shown.
-  const placeRows = fullKey.filter((i) => i.key === 'focus' || i.key === 'ring' || i.key === 'school')
-  const commentRows = fullKey.filter((i) => i.key !== 'ring' && i.key !== 'school')
+  const placeRows = fullKey.filter((i) => i.key === 'focus')
   const { key: legend, reading: readingKey } =
     shown === 'comments' && !hasSides
       ? { key: [...placeRows, ...(shareOn ? shareKey(subjectWords, { ramp: MEETINGS_RAMP, plain: sharePlain(() => true) }) : meetingsKey(subjectWords, max))], reading: [] as LegendItem[] }
       : shown === 'comments'
-      ? withNoSideMeetings(splitCountyKey(commentRows, Boolean(positionReading) || anySide), shareOn ? shareKey(subjectWords, { plain: sharePlain((id) => !sidedIds.has(id)) }) : meetingsNoSideKey(subjectWords, max))
+      ? withNoSideMeetings(splitCountyKey(fullKey, Boolean(positionReading) || anySide), shareOn ? shareKey(subjectWords, { plain: sharePlain((id) => !sidedIds.has(id)) }) : meetingsNoSideKey(subjectWords, max))
       : shown === 'sites'
         ? { key: siteKey(siteList), reading: [] as LegendItem[] }
-        : { key: placeRows, reading: [] as LegendItem[] }
+        : { key: pointLayer ? [...placeRows, ...pointStateKey(pointLayer, points)] : placeRows, reading: [] as LegendItem[] }
   // #1918: the outlined "no recordings" row, only when a county is drawn that way.
   const noRecRow: LegendItem[] = shown === 'comments' && noRecordings.size > 0 ? [{ key: 'no-recordings', label: COUNTY_NO_RECORDINGS_LABEL, color: COUNTY_NO_RECORDINGS_FILL, shape: 'box' }] : []
   const legendShown: LegendItem[] = [...legend, ...noRecRow]
@@ -824,15 +836,10 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const note = shelterLayer && shown === 'sites' ? [layerLine, SHELTER_PRIVACY_NOTE].filter(Boolean).join(' ') : layerLine
 
   // #2393: the reader chose the locations layer; wait for the state's locations rather than flash comment squares.
-  if (choice.pending) return <MapSkeleton fit aspect={aspect} label={`Loading ${shelterLayer ? 'shelter' : jobLayer ? 'job center' : 'data center'} locations in ${stateName}`} />
+  if (choice.pending) return <MapSkeleton fit aspect={aspect} stateCode={stateCode} label={`Loading ${shelterLayer ? 'shelter' : jobLayer ? 'job center' : 'data center'} locations in ${stateName}`} />
 
-  // #2229: the camera layer is its own clustered pin map in the same frame, with the switch to go back to comments.
   if (shown === 'rules')
     return rules.pending ? <MapSkeleton fit aspect={aspect} label={`Loading short-term rental rules in ${stateName}`} /> : <RulesLayerFrame places={rules.places} scopeLabel={stateName} controls={onLayer ? <LayerSwitch layer={shown} onLayer={onLayer} locations="rules" /> : null} />
-  if (shown === 'health')
-    return <HealthLayerFrame stateCode={stateCode} scopeLabel={stateName} note={note} controls={onLayer ? <LayerSwitch layer={shown} onLayer={onLayer} locations="health" /> : null} />
-  if (shown === 'cameras')
-    return <CameraLayerFrame stateCode={stateCode} scopeLabel={stateName} note={note} controls={onLayer ? <LayerSwitch layer={shown} onLayer={onLayer} locations="cameras" /> : null} />
   // #2454 (owner: "simple county shapes like others not road background"): data center sites are drawn on the county
   // shapes (SiteMarks below), not a street map.
 
@@ -871,20 +878,20 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
           query itself). */}
       <ChartFrame
         title={title}
-        titleSupport={shareSupport ? [insight.support, shareSupport].filter(Boolean).join(' ') : insight.support}
-        caption={shown === 'comments' && insight.kind === 'none' && !positionReading?.question ? undefined : caption}
+        titleSupport={pointLayer ? pointLine?.basis : shareSupport ? [insight.support, shareSupport].filter(Boolean).join(' ') : insight.support}
+        caption={pointLayer || (shown === 'comments' && insight.kind === 'none' && !positionReading?.question) ? undefined : caption}
         legend={legendShown}
-        source={jobLayer && shown === 'sites' && siteMarks.length > 0 ? <SiteCreditLine sites={siteList} /> : undefined}
+        source={pointLayer ? <PointCredit layer={pointLayer} /> : jobLayer && shown === 'sites' && siteMarks.length > 0 ? <SiteCreditLine sites={siteList} /> : undefined}
         className="stance-map-layout"
         headClassName="stance-map-head"
         titleClassName="stance-map-title"
         legendClassName="stance-map-key"
         rootProps={{ 'data-shape': mapAspect(vbW, vbH) < TALL_ASPECT ? 'tall' : 'wide', 'data-chrome': chrome ? undefined : 'off' }}
         controls={
-          chrome || compareControl || ((siteMarks.length > 0 || cameraLayer || healthLayer || hasRules || choice.missing) && onLayer) || (!chrome && note) ? (
+          chrome || compareControl || ((siteMarks.length > 0 || cameraLayer || healthLayer || crashLayer || venueLayer || hasRules || choice.missing) && onLayer) || (!chrome && note) ? (
             <>
               {/* Outside .stance-map-controls: a phone's overview hides those, and the Compare menu has to stay (#2038). */}
-              {(siteMarks.length > 0 || cameraLayer || healthLayer || hasRules || choice.missing) && onLayer && <LayerSwitch layer={shown} onLayer={onLayer} locations={cameraLayer ? 'cameras' : healthLayer ? 'health' : hasRules ? 'rules' : shelterLayer ? 'shelters' : jobLayer ? 'jobs' : 'sites'} />}
+              {(siteMarks.length > 0 || cameraLayer || healthLayer || crashLayer || venueLayer || hasRules || choice.missing) && onLayer && <LayerSwitch layer={shown} onLayer={onLayer} locations={cameraLayer ? 'cameras' : healthLayer ? 'health' : crashLayer ? 'crashes' : venueLayer ? 'venues' : hasRules ? 'rules' : shelterLayer ? 'shelters' : jobLayer ? 'jobs' : 'sites'} />}
               {shown === 'comments' && compareControl}
               {/* Off-chrome (home page) the side panel is hidden, so the layer note rides with the switch (#2393). */}
               {!chrome && note && (
@@ -970,6 +977,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
           })}
           {/* #2454: the state's data center sites on its county shapes, about 7 screen pixels a mark. */}
           {shown === 'sites' && siteMarks.length > 0 && <SiteMarks onPick={siteCard.pick} onCluster={zoomIntoCluster} onHover={touch ? undefined : siteCard.hover} marks={siteMarks} unit={siteUnit} near={SITE_NEAR} />}
+          {pointLayer && <PointMarks layer={pointLayer} marks={points} unit={siteUnit} onPick={(m) => setPointStreet(streetFocus(m, pointGroups.zoom))} />}
           {/* Divergence (#2038): an orange outline on a white halo and a soft tint over each county where the public and the
               voting officials took opposite sides. */}
           {divergentCounties.size > 0 && (
@@ -995,6 +1003,8 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
             />
           )}
         </svg>
+        {pointLayer && <PointStatus layer={pointLayer} query={pointGroups} scopeLabel={stateName} drawn={points.length} />}
+        {pointLayer && pointStreet && <PointStreet layer={pointLayer} stateCode={stateCode} scopeLabel={stateName} focus={pointStreet} onBack={() => setPointStreet(null)} />}
         {shown === 'sites' && siteZoom.length > 0 && (
           <button type="button" className="folio-link-btn" data-site-zoom-back="" style={{ position: 'absolute', top: 4, left: 4, background: '#fff', padding: '2px 8px', borderRadius: 4 }} onClick={() => { siteCard.close(); setSiteZoom((z) => z.slice(0, -1)) }}>
             {siteZoom.length > 1 ? 'Zoom out' : `Back to ${stateName}`}

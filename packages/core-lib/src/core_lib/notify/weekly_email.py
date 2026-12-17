@@ -1,4 +1,4 @@
-"""The weekly place paper email (#3577): ``python -m core_lib.notify.weekly_email --week YYYY-MM-DD``.
+"""Our Town Weekly, the weekly town newsletter email (#3577, #4213): ``python -m core_lib.notify.weekly_email --week YYYY-MM-DD``.
 
 Design: ``web_docs/docs/development/weekly-email-and-alerts-design.md`` ("Jobs", "Never twice", "Privacy").
 
@@ -567,7 +567,7 @@ async def _main(args: argparse.Namespace) -> RunCounts:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="python -m core_lib.notify.weekly_email",
-        description="Send the weekly place paper email to readers who follow places (#3577). Dry run by default.",
+        description="Send Our Town Weekly to readers who follow places (#3577). Dry run by default.",
     )
     parser.add_argument(
         "--week",

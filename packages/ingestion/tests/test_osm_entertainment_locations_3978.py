@@ -208,3 +208,13 @@ def test_dry_run_writes_nothing(tmp_path, monkeypatch):
     monkeypatch.setitem(sys.modules, "psycopg2", types.SimpleNamespace(connect=boom))
     assert el.main(["--extract", str(path)]) == 0
     assert el.main(["--extract", str(tmp_path / "missing.geojson")]) == 2
+
+
+def test_one_state_is_never_written(tmp_path, monkeypatch):
+    """dbt shows only the newest load, so writing one state would take every other state off the map."""
+    path = tmp_path / "x.geojsonseq"
+    path.write_text("", encoding="utf-8")
+    monkeypatch.setattr(
+        el, "write_rows", lambda *a: pytest.fail("wrote a partial load")
+    )
+    assert el.main(["--extract", str(path), "--state", "AL", "--write"]) == 2

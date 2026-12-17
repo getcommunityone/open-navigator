@@ -19,11 +19,13 @@ models:
         columns: [openpublica_meeting_comment_id]
     columns:
       - name: openpublica_meeting_comment_id
+        description: "Primary key: the public-comment bullet's id, the same key as gold.openpublica_meeting_comment."
         data_type: text
         constraints:
           - type: not_null
         tests: [unique, not_null]
       - name: meeting_id
+        description: "Open Publica meeting the comment was given at."
         data_type: text
         constraints:
           - type: not_null
@@ -33,8 +35,10 @@ models:
         constraints:
           - type: not_null
       - name: speaker_role
+        description: "Role or affiliation written next to the speaker in the summary (for example a body or group name); null when none."
         data_type: text
       - name: is_official
+        description: "True when the role names a public office (the speaker spoke as an official); false for residents and other private speakers."
         data_type: boolean
       - name: source
         description: "openpublica_summary."

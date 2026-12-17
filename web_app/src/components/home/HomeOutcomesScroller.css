@@ -22,6 +22,12 @@
   .home-outcome-num { font-size: 22px; }
 }
 
+/* #3687: the line under the headline, still loading. */
+.home-story-subhead.is-pending { box-sizing: border-box; padding-top: 5px; }
+/* #3687: a card still loading holds its two lines of words, so it doesn't grow when they arrive. */
+.home-outcome-line:empty { min-height: 2.7em; }
+.home-outcome-num[data-ld-inline], .home-kpi-num[data-ld-inline] { --ld-w: 1.6ch; }
+
 /* #2484: the same cards as compact rows in the drilled map's place card. */
 .home-kpi-rows { margin-top: 8px; padding-top: 6px; border-top: 1px solid #e7e5e4; display: flex; flex-direction: column; }
 /* #2697: "What happens next · Alabama" is 14px in near-black. */
@@ -54,6 +60,9 @@
 [data-callout-columns] .home-kpi-rows { margin-top: 0; padding-top: 0; border-top: 0; }
 /* #3107: in the home text column the drilled rows are the national map's: the same rule above them and no box around. */
 [data-callout-in-column] [data-callout-columns] .home-kpi-rows { margin-top: 8px; padding-top: 6px; border-top: 1px solid #e7e5e4; }
+/* #3687: a drilled state's rows show from the first frame; once the map has drawn its own copy in the card slot (which follows
+   the pointer), the page's copy gives way. One set of rows shows at a time, and never none. */
+.home-kpi-rows:has(~ .map-card-slot [data-home-kpis]) { display: none; }
 /* #3107: the map's meeting counts at the top of the panel, under Start. */
 .map-kpi-slot:not(:empty) { margin-top: 14px; }
 /* #2594: the locations row is a button (it switches the map's layer); a row with 0 or "—" is plain text, not a link. */

@@ -83,6 +83,7 @@ function render(path: string, id: string, listData: EditionList, editions: Editi
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
+          <Route path="/this-week" element={<ThisWeek />} />
           <Route path="/this-week/:jurisdictionId" element={<ThisWeek />} />
           <Route path="/this-week/:jurisdictionId/:weekStart" element={<ThisWeek />} />
         </Routes>
@@ -98,8 +99,8 @@ describe('weekLabel (#3514)', () => {
     expect(weekLabel('2025-12-29')).toBe('29 December 2025 – 4 January 2026')
   })
   it('puts the place and the week in the title', () => {
-    expect(editionTitle('Sherborn, Massachusetts', '2026-12-07')).toBe('This week in Sherborn, Massachusetts · 7–13 December 2026')
-    expect(editionTitle(null, null)).toBe('This week')
+    expect(editionTitle('Sherborn, Massachusetts', '2026-12-07')).toBe('Our Town Weekly · Sherborn, Massachusetts · 7–13 December 2026')
+    expect(editionTitle(null, null)).toBe('Our Town Weekly')
   })
   it('links a YouTube recording at its moment, other links as they are', () => {
     expect(lineHref({ source_url: 'https://www.youtube.com/watch?v=abcdefghijk', start_seconds: 95 })).toBe(
@@ -124,7 +125,8 @@ describe('This week page (#3514)', () => {
       },
     })
     const html = render(`/this-week/${SHERBORN}/2026-11-30`, SHERBORN, list([e]), [e])
-    expect(html).toContain('This week in Sherborn, Massachusetts · 30 November – 6 December 2026')
+    expect(html).toContain('Our Town Weekly · Sherborn, Massachusetts</h1>')
+    expect(html).toContain('30 November – 6 December 2026')
     expect(html).toContain('2 meetings recorded · 1 decision found')
     expect(html).toContain('1 meeting is still being analysed')
     expect(html).toContain('Budget adopted')
@@ -229,5 +231,21 @@ describe('This week page (#3514)', () => {
     const html = render(`/this-week/${SHERBORN}/2026-11-30`, SHERBORN, list([e]), [e])
     expect(html).toContain('data-testid="topics-note"')
     expect(html).toContain('The 10 most-discussed of 23 topics that came up.')
+  })
+})
+
+describe('past newsletters (#4130)', () => {
+  it('lists every week, newest first, each linking to its paper', () => {
+    const html = render(`/this-week/${SHERBORN}/archive`, SHERBORN, list([edition(), edition({ week_start: '2026-11-23' })]))
+    expect(html).toContain('Past newsletters · Sherborn, Massachusetts')
+    expect(html.indexOf(`/this-week/${SHERBORN}/2026-11-30`)).toBeGreaterThan(-1)
+    expect(html.indexOf(`/this-week/${SHERBORN}/2026-11-23`)).toBeGreaterThan(html.indexOf(`/this-week/${SHERBORN}/2026-11-30`))
+    expect(html).toContain('tab=following')
+  })
+  it('says so when the place has none, and asks for a place when none is chosen', () => {
+    expect(render(`/this-week/${SHERBORN}/archive`, SHERBORN, list([], { display_name: 'Sherborn, Massachusetts' }))).toContain(
+      'No Our Town Weekly for Sherborn, Massachusetts yet.',
+    )
+    expect(render('/this-week?view=archive', SHERBORN, list([]))).toContain('Pick a place to see its past newsletters.')
   })
 })

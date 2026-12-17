@@ -321,8 +321,11 @@ A takedown request hides a place's page at once. Claim and "From [government]" l
   `jurisdiction_id` or the Census geoid. Answers 200 `{jurisdiction_id, hidden: true, already_hidden, requested_at}`,
   404 for an unknown place, 422 for a missing, blank or over-long reason.
 - **Effect:** `GET /api/community-sites/{id}` answers **410** with `{"detail": {"hidden": true, "message": ...}}` and
-  no page content, and the page drops out of `GET /api/community-sites`. Other pages are untouched. The UI on
-  `/community/:jurisdictionId` can show a plain "taken down" state on that 410.
+  no page content, and the page drops out of `GET /api/community-sites`. Other pages are untouched.
+- **Page:** on that 410, `/community/:jurisdictionId` shows a plain "Page taken down" state: the API's message and a
+  link to the home page, with no place name, banner or section. It is shown at once, with no retry (a 410 is an
+  answer, not a failure). Any other error still shows "This page could not be loaded." Tests:
+  `web_app/src/pages/CommunitySite.test.tsx`.
 - **Data minimisation:** only the reason and the time are stored. No name, email or contact is collected, and the
   reason is never logged. Anyone can ask; the review needs nothing more.
 - **Restore:** an admin sets `status = 'restored'` and `restored_at`. The admin screen belongs in agile-navigator and is
@@ -331,3 +334,61 @@ A takedown request hides a place's page at once. Claim and "From [government]" l
   together 20 an hour (per API process). Over that the answer is a 429 that points to the contact page, so nobody can
   hide every page with a script.
 - Tests: `tests/test_api_community_site_takedown_3912.py`.
+
+## Built: a government claims its page (2026-12-16, #3912)
+
+`POST /api/community-sites/{jurisdiction_id}/claim` (signed in) claims a government's page;
+`GET /api/community-sites/{jurisdiction_id}/claim` returns the signed-in user's own claim, or null
+(`api/routes/community_site_claims.py`, tests in `tests/test_api_community_site_claim_3912.py`).
+
+- **The check is the person-claim check** ([People in meetings, claims and privacy](people-claim-and-privacy.md)). The
+  user's sign-in email is hashed (sha256 of the trimmed, lower-cased address) and compared with `email_sha256` of the
+  government's **current** officials in `person_government`. A match makes the claim `verified`
+  (`verified_via = official_email`); anything else is `pending`, for review by hand. A `rejected` claim stays rejected.
+  The email and the hashes are never returned, stored on the claim or logged.
+- **Why an official's address and not the website's domain:** a page is hosted only for a government with no website
+  (Eligibility rule), so there is no domain to match. An official's address on record is the government's own
+  address for this purpose.
+- **Only a government's page can be claimed.** A community's page has no owner: it answers 409. An unknown place is a
+  404, and a page that was taken down a 410, as its detail route answers.
+- **Table `community_site_claim`** (app-owned ORM table, `api/models.py`, created by `create_all`): one row per
+  (`jurisdiction_id`, `user_id`); `community_site_claim_id` integer primary key; `user_id` foreign key to `user`;
+  `status` `pending` | `verified` | `rejected`; `verified_via`; `person_id` (the matching official, kept for review);
+  `created_at`, `updated_at`. `jurisdiction_id` has no database foreign key, for the same reason as the takedown table
+  (`public.jurisdictions` is a view). It is a runtime table: in `RUNTIME_WRITTEN_TABLES`, `RUNTIME_OWNED`, the
+  Makefile's `PII_EXCLUDE_TABLES` and migration 119's revoke list, so the read-only role, the cache hash and the
+  shareable dumps all leave it out.
+- **A claim changes nothing on the page yet.** The government's own links and short description, shown as "From
+  [government]", are the next slice; review of pending claims belongs in agile-navigator (AGENTS.md, "Admin pages live
+  in agile-navigator").
+
+**Decision (cloud worker 1, 2026-12-16):** a claim can be made only by a current official's address. A former
+official's address on record doesn't verify, because it no longer speaks for the government.
+
+## Built: "From [government]" (2026-12-16, #3912)
+
+A government that has claimed its page through an official's address can add its own short description and links.
+The page shows them in their own section, headed "From [government]" and marked "Written by [government], not by
+CommunityOne". They sit under the page heading and never replace or edit a section built from the record.
+
+- `PUT /api/community-sites/{jurisdiction_id}/statement` (signed in) takes `{description, links}`. Only a user whose
+  claim on that place is `verified` may write (403 otherwise). A community's page answers 409 and a taken-down page 410,
+  as the claim route does.
+  - `description`: plain text, at most 400 characters.
+  - `links`: at most 5, each `{label, url}`, a label of at most 60 characters and an `https://` address.
+  - An empty description with no links removes the statement.
+- `GET /api/community-sites/{jurisdiction_id}` returns it as `from_government` (`government_name`, `description`,
+  `links`, `updated_at`), or null. It shows only while the claim it was written under is still verified, so rejecting
+  the claim hides it at once. A takedown hides the whole page, statement included.
+- Table `community_site_statement`: app-owned, one row per `jurisdiction_id` (unique). Primary key
+  `community_site_statement_id`; foreign key `community_site_claim_id` → `community_site_claim` (delete cascades). No
+  email, name or user id is stored on it. It is listed as a runtime table everywhere the claim table is (the cache hash
+  exclusions, the Neon sync, the backup exclusions and migration 119's revoke list).
+- Tests: `tests/test_api_community_site_statement_3912.py`, `web_app/src/pages/CommunitySite.test.tsx`.
+
+**Decision (cloud worker 1, 2026-12-16):** any `https://` address may be linked, because a hosted page exists only for
+a government with no website of its own, so there is no domain to hold the links to. The links carry
+`rel="nofollow"`.
+
+Not built yet: the form a verified claimant uses on the page (the API is ready), suggested links from civic groups
+("Suggested by [group]"), and the admin review of pending claims in agile-navigator.

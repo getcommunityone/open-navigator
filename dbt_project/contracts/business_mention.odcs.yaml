@@ -73,6 +73,7 @@ schema:
     name: source_record_id
     logicalType: string
     physicalType: text
+    description: 'ID of the record that names the business: the recording''s video_id when source_kind_code = meeting, the event_decision_id when it is decision.'
     required: true
   - id: source_url
     name: source_url
@@ -88,14 +89,17 @@ schema:
     name: state_code
     logicalType: string
     physicalType: text
+    description: 2-letter state code of the meeting or decision that names the business (where the mention shows), not necessarily where the business is based.
   - id: jurisdiction_name
     name: jurisdiction_name
     logicalType: string
     physicalType: text
+    description: Name of the jurisdiction (city, county, etc.) that held the meeting or made the decision.
   - id: city
     name: city
     logicalType: string
     physicalType: text
+    description: City of the meeting or decision that names the business, when known.
   - id: quote_text
     name: quote_text
     logicalType: string

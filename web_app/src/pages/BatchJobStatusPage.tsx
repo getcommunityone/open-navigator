@@ -27,6 +27,10 @@ import {
   type StageReportRow,
 } from '../api/batchJobs'
 import DeploymentPanel from '../components/DeploymentPanel'
+import LoadError from '../components/loading/LoadError'
+import PanelSkeleton from '../components/loading/PanelSkeleton'
+import TableSkeleton from '../components/loading/TableSkeleton'
+import { STAGE_COLS, STAGE_HEADS, STAGE_LABEL, STAGE_LIST } from '../components/batch/stageTable'
 import DataSourcesPanel from '../components/batch/DataSourcesPanel'
 import SpendPanel from '../components/batch/SpendPanel'
 import BudgetPanel from '../components/batch/BudgetPanel'
@@ -355,12 +359,15 @@ function FailedVideosPanel({
   rows,
   scopeLabel,
   subtitle,
+  loading = false,
   onClose,
   onSelectJurisdiction,
 }: {
   rows: FailedVideoRow[]
   scopeLabel: string
   subtitle?: string
+  /** No rows yet because they are still on their way: no count and no "none" sentence until they are in (#3687). */
+  loading?: boolean
   onClose: () => void
   onSelectJurisdiction?: (batchId: string, jurisdictionId: string) => void
 }) {
@@ -370,8 +377,9 @@ function FailedVideosPanel({
         <div>
           <h3 className="text-sm font-semibold text-red-900">Failed videos</h3>
           <p className="text-xs text-red-800/80">
-            {scopeLabel} · {rows.length} video{rows.length === 1 ? '' : 's'}
-            {subtitle ? ` · ${subtitle}` : ''}
+            {scopeLabel}
+            {loading ? '' : ` · ${rows.length} video${rows.length === 1 ? '' : 's'}`}
+            {!loading && subtitle ? ` · ${subtitle}` : ''}
           </p>
         </div>
         <button
@@ -383,7 +391,9 @@ function FailedVideosPanel({
         </button>
       </div>
       <div className="overflow-auto max-h-[min(420px,55vh)]">
-        {rows.length === 0 ? (
+        {loading ? (
+          <PanelSkeleton what="the failed videos" minHeight={120} className="border-0" />
+        ) : rows.length === 0 ? (
           <p className="px-4 py-6 text-center text-sm text-slate-500">
             No per-video failure log yet. Failures are recorded when backfill runs with{' '}
             <code className="rounded bg-slate-100 px-1">--batch-id</code>.
@@ -1642,25 +1652,33 @@ export default function BatchJobStatusPage() {
   }
 
   return (
-    <div className="min-h-0 w-full space-y-4">
+    <div className="min-h-0 w-full space-y-4" aria-busy={isFetching || undefined}>
       <JobTypeTabs active={jobType} onChange={setJobType} />
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-slate-600">
-          Live from <code>bronze.youtube_batch_job_runs</code> via{' '}
-          <code>GET /api/batch-jobs/stream</code>
+        {/* #3687: said only once it is true; the line's height is held so nothing moves. */}
+        <p className="min-h-[1.25rem] text-xs text-slate-600">
           {streamLive && (
-            <span className="ml-2 inline-flex items-center gap-1 text-emerald-700">
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
-              connected
-            </span>
+            <>
+              Live from <code>bronze.youtube_batch_job_runs</code> via{' '}
+              <code>GET /api/batch-jobs/stream</code>
+              <span className="ml-2 inline-flex items-center gap-1 text-emerald-700">
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
+                connected
+              </span>
+            </>
           )}
         </p>
       </div>
 
       {isPending && !data && (
-        <div className="rounded-lg border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
-          Loading batch summary…
-        </div>
+        <TableSkeleton
+          what="the batch jobs"
+          className="shadow-sm [--ld-radius:12px]"
+          gridClass={STAGE_COLS}
+          rowHeight={63}
+          rowNames={STAGE_LIST.map((s, i) => `${i + 1} · ${STAGE_LABEL[s]}`)}
+          columns={STAGE_HEADS}
+        />
       )}
 
       {data?.from_saved ? (
@@ -1673,26 +1691,14 @@ export default function BatchJobStatusPage() {
 
       {isError && (
         <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">
-          Could not load batch jobs: {batchJobsFetchErrorMessage(error)}
+          <LoadError what="the batch jobs" onRetry={() => void refetch()} />
           <p className="mt-2 text-xs text-red-700">
-            Start or restart the API:{' '}
+            {batchJobsFetchErrorMessage(error)} Start or restart the API:{' '}
             <code className="rounded bg-red-100 px-1">
               uvicorn api.main:app --reload --port 8001
             </code>
             . Apply migration 073 if needed. Batch runs sync from{' '}
             <code>run_priority_states_last_n.sh</code>.
-            {!streamLive && (
-              <>
-                {' '}
-                <button
-                  type="button"
-                  className="underline"
-                  onClick={() => refetch()}
-                >
-                  Retry load
-                </button>
-              </>
-            )}
           </p>
         </div>
       )}
@@ -1747,26 +1753,6 @@ export default function BatchJobStatusPage() {
               if (sc) next.set('state', sc)
               else next.delete('state')
               setSearchParams(next, { replace: true })
-            }
-            const stageList: PipelineStage[] = [
-              'discover',
-              'videos',
-              'transcripts',
-              'transcripts_diarized',
-              'analyses_light',
-              'reports_light',
-              'analyses_full',
-              'reports_full',
-            ]
-            const stageLabel: Record<string, string> = {
-              discover: 'Discover',
-              videos: 'Videos',
-              transcripts: 'Transcripts',
-              transcripts_diarized: 'Speaker-labelled transcripts (Gemini)',
-              analyses_light: 'Analysis light',
-              reports_light: 'Reports light',
-              analyses_full: 'Analysis full',
-              reports_full: 'Reports full',
             }
             // Discover-stage per-entity split labels (#3072: counties, cities, townships, school districts).
             const entityShort: Record<string, string> = {
@@ -1926,9 +1912,6 @@ export default function BatchJobStatusPage() {
                 inRunAll: false,
               },
             ]
-            // Fixed-width Failed/Run columns so the progress column lines up across rows.
-            const cols =
-              'grid grid-cols-[1.4fr_0.8fr_minmax(0,1.7fr)_4.5rem_6.5rem] items-center gap-3'
             const ls = launchStatus
             // Until the status answers once, say so instead of hiding every
             // Run/Stop button with no word (#3695).
@@ -2043,7 +2026,7 @@ export default function BatchJobStatusPage() {
               return null
             }
             // Header "last activity" = freshest stage stamp (parsed time, not string).
-            const freshestIso = stageList
+            const freshestIso = STAGE_LIST
               .map((s) => rowFor(scope, s)?.last_at || '')
               .filter(Boolean)
               .reduce<(string | null)>((best, iso) => {
@@ -2329,13 +2312,13 @@ export default function BatchJobStatusPage() {
                   </div>
                 ) : null}
                 <div
-                  className={`${cols} px-4 py-2 text-[10px] font-semibold text-slate-400`}
+                  className={`${STAGE_COLS} px-4 py-2 text-[10px] font-semibold text-slate-400`}
                 >
-                  <div>Stage</div>
-                  <div>Last activity</div>
-                  <div>Progress</div>
-                  <div className="text-right">Failed</div>
-                  <div className="text-right">Run</div>
+                  {STAGE_HEADS.map((h) => (
+                    <div key={h.head} className={h.align === 'right' ? 'text-right' : undefined}>
+                      {h.head}
+                    </div>
+                  ))}
                 </div>
                 {defs.map((st, idx) => {
                   const r = rowFor(scope, st.stage)
@@ -2378,7 +2361,7 @@ export default function BatchJobStatusPage() {
                       : null
                   return (
                     <Fragment key={st.stage}>
-                    <div className={`${cols} border-t border-slate-100 px-4 py-3`}>
+                    <div className={`${STAGE_COLS} border-t border-slate-100 px-4 py-3`}>
                       <button
                         type="button"
                         onClick={() =>
@@ -2389,7 +2372,7 @@ export default function BatchJobStatusPage() {
                       >
                         <div className="flex items-center gap-1 text-sm font-semibold text-slate-800">
                           <span className="text-slate-400">{expanded ? '▾' : '▸'}</span>
-                          {idx + 1} · {stageLabel[st.stage]}
+                          {idx + 1} · {STAGE_LABEL[st.stage]}
                         </div>
                         {st.sub ? (
                           <div className="mt-0.5 flex items-center gap-1 text-[11px] text-amber-600">
@@ -2793,9 +2776,9 @@ export default function BatchJobStatusPage() {
                       <thead>
                         <tr className="text-[10px] text-slate-400">
                           <th className="px-4 py-2 text-left font-semibold">State</th>
-                          {stageList.map((s) => (
+                          {STAGE_LIST.map((s) => (
                             <th key={s} className="px-3 py-2 text-right font-semibold">
-                              {stageLabel[s]}
+                              {STAGE_LABEL[s]}
                             </th>
                           ))}
                         </tr>
@@ -2810,7 +2793,7 @@ export default function BatchJobStatusPage() {
                             }`}
                           >
                             <td className="px-4 py-2 font-semibold text-slate-800">{stCode}</td>
-                            {stageList.map((s) => {
+                            {STAGE_LIST.map((s) => {
                               const r = rowFor(stCode, s)
                               const done = r?.done ?? 0
                               const total = r?.total ?? 0
@@ -3116,11 +3099,8 @@ export default function BatchJobStatusPage() {
             <FailedVideosPanel
               rows={allFailedVideoRows}
               scopeLabel={failedScopeLabel}
-              subtitle={
-                failedVideosFetching
-                  ? 'loading…'
-                  : failedVideosSubtitle
-              }
+              subtitle={failedVideosSubtitle}
+              loading={failedVideosFetching && allFailedVideoRows.length === 0}
               onClose={() => setShowFailedVideos(false)}
               onSelectJurisdiction={(bid, jid) => {
                 setShowFailedVideos(true, { batchId: bid, jurisdictionId: jid })
@@ -3129,13 +3109,6 @@ export default function BatchJobStatusPage() {
           )}
 
           <div className="grid min-h-0 gap-4 lg:grid-cols-[minmax(220px,280px)_1fr]">
-            {videosLoading || stateJurisdictionsFetching ? (
-              <p className="text-xs text-slate-500 lg:col-span-2">
-                {videosLoading
-                  ? 'Loading per-video details…'
-                  : 'Loading jurisdictions for selected state…'}
-              </p>
-            ) : null}
             <aside className="rounded-lg border border-slate-200 bg-white shadow-sm">
               <div className="border-b border-slate-100 px-3 py-2 text-sm font-semibold text-slate-800">
                 Batches
@@ -3215,6 +3188,12 @@ export default function BatchJobStatusPage() {
                   Select a batch
                 </div>
               )}
+              {/* #3687: below the panel, so it pushes nothing down; a refetch keeps what is already shown. */}
+              {videosLoading || (stateJurisdictionsFetching && !stateJurisdictions) ? (
+                <div className="mt-4">
+                  <PanelSkeleton what={videosLoading ? 'the video details' : 'the places in this state'} minHeight={110} />
+                </div>
+              ) : null}
             </section>
           </div>
         </>

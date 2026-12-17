@@ -279,6 +279,8 @@ export const CLUSTER_KEY: LegendItem = { key: 'site-cluster', label: 'Number: da
 export interface StateSiteBubble {
   code: string
   n: number
+  /** #3978: the hover words of a layer that isn't data center sites, shelters or job centers. */
+  title?: string
   counts: SiteCounts
   x: number
   y: number
@@ -319,7 +321,8 @@ export function stateSiteBubbles(
   return out.sort((a, b) => b.n - a.n || a.code.localeCompare(b.code))
 }
 
-export function stateBubbleTitle(name: string, b: { n: number; counts: SiteCounts }): string {
+export function stateBubbleTitle(name: string, b: { n: number; title?: string; counts: SiteCounts }): string {
+  if (b.title) return b.title
   if (b.counts.job_center) return `${name}: ${b.n.toLocaleString('en-US')} ${b.n === 1 ? 'job center' : 'job centers'}`
   if (b.counts.shelter) return `${name}: ${b.n.toLocaleString('en-US')} ${b.n === 1 ? 'shelter' : 'shelters'}`
   const parts = ORDER.filter((s) => b.counts[s] > 0).map((s) => `${b.counts[s]} ${SITE_STYLE[s].words}`)
@@ -428,10 +431,23 @@ export function zoomSplits(points: SiteBox, current: SiteBox, target: SiteBox, c
  * #2792: the key of the data center locations layer: one row per mark drawn, plus the numbered circle when at least two
  * sites sit close enough (within `radius`, map units) to be grouped. No circle drawn, no row.
  */
-export function siteLayerKey(points: readonly { site: MapSite; x: number; y: number }[], radius: number): LegendItem[] {
+export function siteLayerKey(
+  points: readonly { site: MapSite; x: number; y: number }[],
+  radius: number,
+  clusterKey: LegendItem = CLUSTER_KEY,
+): LegendItem[] {
   const rows = siteKey(points.map((p) => p.site))
   const grouped = clusterSites(points, radius).some((c) => c.members.length > 1)
-  return grouped ? [...rows, CLUSTER_KEY] : rows
+  return grouped ? [...rows, clusterKey] : rows
+}
+
+/**
+ * #4044: the key entry for grouped pins names the layer's own places: job centers on the Job centers layer, shelters on
+ * the Shelters layer, data center sites otherwise. `siteLayerKey` adds only this one, so a map never names data centers
+ * it doesn't draw.
+ */
+export function layerClusterKey(layer: { jobLayer?: boolean; shelterLayer?: boolean }): LegendItem {
+  return layer.jobLayer ? JOB_CLUSTER_KEY : layer.shelterLayer ? SHELTER_CLUSTER_KEY : CLUSTER_KEY
 }
 
 /**

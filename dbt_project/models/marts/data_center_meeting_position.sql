@@ -152,9 +152,12 @@ op_speakers as (
         count(distinct speaker_display) filter (where side = 'asked_question')::integer as speakers_question,
         count(distinct speaker_display) filter (where side = 'concerns_only')::integer  as speakers_neutral
     from (
-        select c.meeting_id, c.speaker_display, c.side
+        -- #4040: the side on data centers where the comment was read against the data-centers questions
+        select c.meeting_id, c.speaker_display, {{ openpublica_side_on_centers('c.side', 'ds') }} as side
         from {{ ref('openpublica_meeting_comment') }} as c
         left join {{ ref('openpublica_meeting_vote') }} as v on v.openpublica_meeting_vote_id = c.openpublica_meeting_vote_id
+        left join {{ ref('int_openpublica_comment__data_center_side') }} as ds
+            on ds.openpublica_meeting_comment_id = c.openpublica_meeting_comment_id
         where c.speaker_display is not null
           and not coalesce(c.is_official, false)
           and (c.comment_text ~* '{{ dc_regex }}' or v.outcome_text ~* '{{ dc_regex }}')

@@ -1,4 +1,4 @@
-// API client for the weekly editions (#3514): "This week in <place>", built by dbt (#3511) and served by
+// API client for the weekly editions (#3514): Our Town Weekly (#4213), built by dbt (#3511) and served by
 // api/routes/editions.py. Every line is copied from a record and links to it; nothing is filled in here.
 import api from '../lib/api'
 import { withSpan } from '../instrumentation'

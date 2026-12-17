@@ -36,10 +36,13 @@ models:
         constraints:
           - type: not_null
       - name: district
+        description: 'District or seat label (e.g. ''District 5''), as the source gives it; null when the seat has none or the source does not say.'
         data_type: text
       - name: jurisdiction
+        description: 'Name of the government or place the official serves, as the source gives it (e.g. ''Tuscaloosa Government''). Display only, not a key.'
         data_type: text
       - name: state_code
+        description: 'Two-letter state code of the jurisdiction.'
         data_type: text
       - name: start_date
         description: 'Term start, when the source states the day.'
@@ -51,6 +54,7 @@ models:
         description: 'Term end, when the source states the day; null while serving.'
         data_type: date
       - name: end_year
+        description: 'Term end year (from end_date, or stated alone); null while serving or when the source gives no end.'
         data_type: integer
       - name: end_reason
         description: "term_ended, resigned, died, removed or unknown; null while serving. 'died' only from an official source."

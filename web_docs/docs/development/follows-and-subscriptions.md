@@ -17,7 +17,7 @@ A follow is one row in `public.social_follows`, the table that already holds use
 
 | `target_type` | `target_uid` holds | Example page |
 |---|---|---|
-| `place` | `jurisdictions.jurisdiction_id` | `/jurisdiction/:jurisdictionId/meetings` |
+| `place` | `jurisdictions.jurisdiction_id` | `/jurisdiction/:jurisdictionId` |
 | `leader` | `person_government.person_id`, the official's own id (the one `/person/:id` and the leader search results use) | `/person/:id` |
 | `topic` | the curated topic slug (`curated_topics.csv` `query_id`), for example `data-centers` | `/stories/:storyId` |
 
@@ -59,7 +59,7 @@ it to. None of these routes is on the response cache allowlist in `api/main.py`.
 
 `web_app/src/components/FollowTargetButton.tsx`, with the data hook in `web_app/src/lib/follows.ts`.
 
-- **Where it appears:** the place page (`/jurisdiction/:jurisdictionId/meetings`, under the place's name), the person
+- **Where it appears:** every page of a place (`/jurisdiction/:jurisdictionId`, under its name; [Your town pages](./your-town-pages.md)), the person
   page (`/person/:id`, under the name), every People Finder card (`/people`), and the Overview of every story page
   (`/stories/:storyId`, a topic follow with no count, #3578). Settings → Following lists followed places, topics and
   leaders, each with Unfollow, each place with its weekly email switch (#3577) and each topic with its alerts switch,
@@ -68,8 +68,8 @@ it to. None of these routes is on the response cache allowlist in `api/main.py`.
   in a place you follow" before the click. Once the reader follows, the switch "Alerts for [topic] by email: on/off"
   (`TopicAlertSwitch.tsx`) shows under it, and "Follow a place to get alerts for this topic" when the reader follows no
   place.
-- **Weekly email (#3577):** on the place page, the button reads "Follow · you'll get This week in [place] by email on
-  Mondays" before the click. Once the reader follows, the switch "This week in [place] by email on Mondays: on/off"
+- **Weekly email (#3577):** on the place page, the button reads "Follow · you'll get Our Town Weekly for [place] by email on
+  Mondays" before the click. Once the reader follows, the switch "Our Town Weekly for [place] by email on Mondays: on/off"
   (`WeeklyEmailSwitch.tsx`) shows under it. The switch shows only the server's setting, and nothing while it loads.
 - **Counts:** the count beside the button is the server's number. While it loads, or when it can't be loaded, nothing is
   shown. People Finder cards show no count. The old random follower count (`Math.random() * 500`) is gone (CLAUDE.md "No
@@ -85,13 +85,11 @@ it to. None of these routes is on the response cache allowlist in `api/main.py`.
 
 ## Counting
 
-- **GA:** one key event, `subscribe`, with `content_type` = `place`, `leader` or `topic`, plus `item_id` and
-  `state_code`. It fires only after the API answers `created: true`: never on the click, and never for a follow that was
-  already there ([Analytics events](./analytics-events.md)). A new place follow that turned the weekly email on also
-  sends `subscribe` with `content_type=weekly_email` and no id. The switch sends `subscribe` or `unsubscribe` with
-  `content_type=weekly_email` when the server says it changed. A new topic follow that turned its alerts on also sends
-  `subscribe` with `content_type=topic_alert`, and the topic switch sends `subscribe` or `unsubscribe` with
-  `topic_alert` (#3578). GA undercounts, because it doesn't load for Do Not Track or
+- **GA (#4121):** three key events, sent only after the API says something changed, never on the click
+  ([Analytics events](./analytics-events.md)). `follow` is a new follow, with `content_type` = `place`, `leader` or `topic`,
+  plus `item_id` and `state_code`. `subscribe_town_newsletter` is a place's weekly email turned on, by a new follow or the
+  switch. `set_alert` with `content_type=topic` is a topic's alerts turned on, the same way. Turning either off sends
+  `unsubscribe` with `content_type` = `weekly_email` or `topic_alert`. GA undercounts, because it doesn't load for Do Not Track or
   Global Privacy Control readers.
 - **Our own database:** the view `public.follow_daily_count` has one row per (`target_type`, `follow_date`), with
   columns `target_type`, `follow_date` (UTC) and `follows`. It holds no user ids, target ids or emails. It counts follows

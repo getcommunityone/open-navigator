@@ -114,7 +114,9 @@ schema:
     name: first_mentioned_date
     logicalType: date
     physicalType: date
+    description: Date of the earliest meeting or decision that names the business (min mention_date in business_mention).
   - id: last_mentioned_date
     name: last_mentioned_date
     logicalType: date
     physicalType: date
+    description: Date of the most recent meeting or decision that names the business (max mention_date in business_mention).

@@ -2286,12 +2286,22 @@ async def list_cohorts() -> CohortsResponse:
         ) from exc
 
 
+class SpendSplit(BaseModel):
+    """A total by how it was paid (#4088). Free-tier calls cost 0, so they aren't listed."""
+
+    credit_usd: float = 0
+    paid_usd: float = 0
+    unrecorded_usd: float = 0
+
+
 class SpendTotal(BaseModel):
     """Spend over a window. ``cost_usd`` sums priced calls only; null when none were priced."""
 
     cost_usd: Optional[float] = None
     call_count: int = 0
     unpriced_call_count: int = 0
+    failed_call_count: int = 0
+    split: SpendSplit = Field(default_factory=SpendSplit)
 
 
 class SpendTotals(BaseModel):
@@ -2305,9 +2315,12 @@ class SpendRow(BaseModel):
     stage: str
     model: str
     api_mode: str
+    #: free_tier, credit, paid, or null when nobody has recorded how it was paid (#4088).
+    paid_with: Optional[str] = None
     call_count: int
     cost_usd: Optional[float] = None
     unpriced_call_count: int
+    failed_call_count: int = 0
 
 
 class SpendResponse(BaseModel):
@@ -2325,14 +2338,18 @@ def _empty_spend() -> SpendResponse:
 
 
 def _spend_total(row: Optional[tuple]) -> SpendTotal:
-    # row = (cost_usd, priced_calls, call_count, unpriced_calls); cost stays null when nothing was priced.
-    if not row or row[2] is None:
+    # row = (cost, calls, unpriced, failed, credit, paid, unrecorded); a cost stays null when nothing was priced.
+    if not row or row[1] is None:
         return SpendTotal()
-    cost, priced, calls, unpriced = row
+    cost, calls, unpriced, failed, credit, paid, unrecorded = row
     return SpendTotal(
-        cost_usd=float(cost) if cost is not None and (priced or 0) > 0 else None,
+        cost_usd=float(cost) if cost is not None else None,
         call_count=int(calls or 0),
         unpriced_call_count=int(unpriced or 0),
+        failed_call_count=int(failed or 0),
+        split=SpendSplit(
+            credit_usd=float(credit or 0), paid_usd=float(paid or 0), unrecorded_usd=float(unrecorded or 0)
+        ),
     )
 
 
@@ -2353,27 +2370,32 @@ def load_spend(conn: Any, days: int) -> SpendResponse:
         totals: Dict[str, SpendTotal] = {}
         for key, span in (("today", 1), ("last_7d", 7), ("last_30d", 30)):
             cur.execute(
-                "SELECT sum(cost_usd), sum(priced_call_count), sum(call_count), sum(unpriced_call_count) "
+                "SELECT sum(billed_usd), sum(call_count), sum(unpriced_call_count), sum(failed_call_count), "
+                "sum(billed_usd) FILTER (WHERE paid_with = 'credit'), "
+                "sum(billed_usd) FILTER (WHERE paid_with = 'paid'), "
+                "sum(billed_usd) FILTER (WHERE paid_with = '(none)') "
                 "FROM gold.llm_cost_daily "
                 "WHERE usage_date > (now() AT TIME ZONE 'UTC')::date - %s",
                 (span,),
             )
             totals[key] = _spend_total(cur.fetchone())
         cur.execute(
-            "SELECT usage_date, stage, model, api_mode, sum(call_count), "
-            "CASE WHEN sum(priced_call_count) > 0 THEN sum(cost_usd) END, sum(unpriced_call_count) "
+            "SELECT usage_date, stage, model, api_mode, nullif(paid_with, '(none)'), sum(call_count), "
+            "sum(billed_usd), sum(unpriced_call_count), sum(failed_call_count) "
             "FROM gold.llm_cost_daily "
             "WHERE usage_date > (now() AT TIME ZONE 'UTC')::date - %s "
-            "GROUP BY usage_date, stage, model, api_mode "
-            "ORDER BY usage_date DESC, stage, model, api_mode",
+            "GROUP BY usage_date, stage, model, api_mode, paid_with "
+            "ORDER BY usage_date DESC, stage, model, api_mode, paid_with",
             (days,),
         )
         rows = [
             SpendRow(
                 usage_date=str(r[0]), stage=r[1], model=r[2], api_mode=r[3],
-                call_count=int(r[4] or 0),
-                cost_usd=float(r[5]) if r[5] is not None else None,
-                unpriced_call_count=int(r[6] or 0),
+                paid_with=r[4],
+                call_count=int(r[5] or 0),
+                cost_usd=float(r[6]) if r[6] is not None else None,
+                unpriced_call_count=int(r[7] or 0),
+                failed_call_count=int(r[8] or 0),
             )
             for r in cur.fetchall()
         ]
@@ -2393,8 +2415,8 @@ async def spend_route(
 ) -> SpendResponse:
     """Model spend from ``gold.llm_cost_daily`` (admin, #2073).
 
-    Totals sum priced cost only and report the unpriced call count beside it; ``cost_usd`` is null
-    when unknown, never 0. ``as_of`` is the newest ``called_at`` in ``bronze.bronze_llm_call``.
+    ``cost_usd`` is what was billed: 0 on a free-tier key, null when unknown, never a guess. Totals report the
+    calls with no price and the calls that failed beside it, and split the cost by how it was paid (#4088). ``as_of`` is the newest ``called_at`` in ``bronze.bronze_llm_call``.
     """
     from api.batch_jobs.batch_job_db import get_db_connection
 

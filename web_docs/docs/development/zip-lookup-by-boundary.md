@@ -43,8 +43,17 @@ sliver of a neighbouring town doesn't clutter it, unless that would leave fewer 
   - A ZIP that isn't 5 digits (or ZIP+4) is a 400. The ZIP isn't logged or put on a trace span.
   - Tests: `tests/test_api_zip_lookup_route_2927.py`.
 
-Contract addition (cloud worker 2, 2026-12-16): the response gains `available` (boolean, default `true`), the same
-pattern as the meeting-bill routes, so the client can tell "mart not built" from "ZIP not covered".
+- **District counts (2026-12-16, round 6):** when the ZIP has no `special_district:*` overlap rows, the response's
+  `special_districts` lists, for each county the ZIP's `county` rows name, `{county_jurisdiction_id, county_name,
+  state_code, count}`: how many districts `public.special_districts` lists in that county. A county with none is left
+  out. It is the source for the link "Special districts in &lt;County&gt; (N)", which must never call them the
+  reader's own districts: a district's county is its mailing address, not its service area. A ZIP with district
+  boundary rows, with no county row, or on a database without `special_districts` gets an empty list, and a failing
+  count never fails the lookup. The ZIP is not sent to the count query.
+
+Contract additions (cloud worker 2, 2026-12-16): the response gains `available` (boolean, default `true`), the same
+pattern as the meeting-bill routes, so the client can tell "mart not built" from "ZIP not covered"; and
+`special_districts` (a list, default empty; round 6).
 
 ## The UI (2026-12-16)
 
@@ -61,13 +70,32 @@ after the geocoder lookup, which still supplies the state, county and coordinate
 - `available: false`, a failed call, or no resolved place: the geocoder choices behave exactly as before. No share is
   invented.
 - The ZIP is used for the request only; it isn't stored or logged with an identity.
-- Tests: `web_app/src/components/ZipSplitQuestions.test.tsx`.
+- The found-place card's School District tile shows `school_board` only, the resolved or answered `school_district`
+  layer. With no school district it is left out; it never names a district after the city (#4105, `SchoolDistrictTile`).
+- Tests: `web_app/src/components/ZipSplitQuestions.test.tsx`, `web_app/src/components/AddressLookup.test.tsx`.
+
+## Special districts in a county (2026-12-16, round 7)
+
+When the lookup sends `special_districts` (no district boundaries for the ZIP), the found-place card lists one link
+per county: "Special districts in &lt;County&gt; (N)", N being the real count from the response. The label never says
+"your" districts. Each link opens `/jurisdictions?levels=special_district&state=<XX>&district_county=<county id>`.
+
+- `GET /api/search?types=jurisdictions&district_county=<county jurisdiction_id>` lists only the special districts
+  whose `county_jurisdiction_id` is that county (the county of the district's mailing address, the same rule as the
+  count). Like a function filter, it returns districts only. `filters.district_county` echoes the id and
+  `filters.district_county_name` names the county from the matched districts (`null` when none matched).
+- The Places page reads `district_county` from the URL and keeps it across paging, function picks and level toggles
+  that keep Special Districts. Its headline reads "Special districts in &lt;County&gt;, &lt;State&gt;" with no
+  statewide total (the function counts are statewide), says the list is by mailing address, and an "All of
+  &lt;State&gt;" button broadens to the whole state. With no matching district the county isn't guessed: the headline
+  says "the chosen county".
+- Tests: `tests/test_api_district_county_filter_2927.py`, `web_app/src/utils/zipLookupDistricts.test.ts`,
+  `web_app/src/pages/JurisdictionsSearchDistrictCounty.test.tsx`.
 
 ## Not built yet
 
 - `zip_jurisdiction_overlap` (one row per `zcta` × `jurisdiction_id`; `layer`, `population_share numeric(5,4)`,
   `population integer`; PK (`zcta`, `jurisdiction_id`)) from Census 2020 block populations and the place, county and
   school district boundaries. Special districts count once their boundaries load (#2928).
-- The plain link "Special districts in &lt;County&gt; (N)" when no district
-  boundaries exist.
+- District names from `special_districts` in the overlap once #2928 loads district boundaries.
 - Privacy: the ZIP is used, never stored or logged with an identity.

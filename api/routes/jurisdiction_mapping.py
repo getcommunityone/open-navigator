@@ -1,17 +1,20 @@
 """
-Jurisdiction mapping quality drill-down (live Postgres).
+Jurisdiction mapping quality: the saved snapshot and its full drill-down lists (live Postgres). Admins only (#4146).
 
-Serves full unmapped lists for the Data explorer mapping dashboard — not capped like
-``web_app/public/data/jurisdiction_mapping_quality.json``.
+The router carries ``require_admin``, so every route here answers 401 to an anonymous request and 403 to a signed-in
+non-admin. None of them may join the shared response cache (``api/main.py``): it would serve an admin's answer to anyone.
+The drill-down lists are not capped like the snapshot's.
 """
 from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import FileResponse
 from loguru import logger
 from pydantic import BaseModel, Field
 
+from api.auth import require_admin
 from api.routes.stats_neon import get_db_pool
 from ingestion.jurisdictions.mapping.queries import (
     MISSING_YOUTUBE_ROW_SELECT,
@@ -20,8 +23,11 @@ from ingestion.jurisdictions.mapping.queries import (
     build_missing_youtube_where_asyncpg,
     build_unmapped_where_asyncpg,
 )
+from ingestion.jurisdictions.mapping.snapshot import QUALITY_SNAPSHOT_PATH
 
-router = APIRouter(prefix="/jurisdiction-mapping", tags=["jurisdiction-mapping"])
+router = APIRouter(
+    prefix="/jurisdiction-mapping", tags=["jurisdiction-mapping"], dependencies=[Depends(require_admin)]
+)
 
 _MAX_LIMIT = 50_000
 
@@ -77,6 +83,19 @@ def _row_to_model(row: Any) -> UnmappedJurisdictionRow:
         has_override_source=bool(d.get("has_override_source")),
         acs_population_tier=d.get("acs_population_tier"),
         acs_income_level=d.get("acs_income_level"),
+    )
+
+
+@router.get("/quality-snapshot", response_class=FileResponse)
+def get_quality_snapshot() -> FileResponse:
+    """The last saved website quality snapshot (JSON), or 404 when this server holds none.
+
+    ``python -m ingestion.jurisdictions.mapping.export_quality_json`` writes it.
+    """
+    if not QUALITY_SNAPSHOT_PATH.is_file():
+        raise HTTPException(status_code=404, detail="No quality snapshot is saved on this server")
+    return FileResponse(
+        QUALITY_SNAPSHOT_PATH, media_type="application/json", headers={"Cache-Control": "private, no-store"}
     )
 
 

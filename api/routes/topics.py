@@ -46,6 +46,12 @@ from api.privacy_redaction import (
 from api.routes.decision_people import DecisionPeople
 from api.routes.jurisdiction_match import fetch_matched_places, jurisdiction_match_ctes
 from api.routes.search_postgres import get_db_pool
+from api.speaker_hide import (
+    blank_hidden_speaker,
+    hidden_passage_speaker_ids,
+    passage_speaker_keys,
+    without_hidden_speakers,
+)
 from api.student_events import not_student_event
 from api.topic_readings import NeutralMode, TopicSide
 from api.topic_registry import TOPIC_GROUPS, resolve_slug, topic_status
@@ -449,7 +455,8 @@ _SAID_CTE_TMPL = f"""
     ),
 @@LEAN@@    spk AS (
         SELECT DISTINCT ON (s.topic_transcript_link_id)
-               s.topic_transcript_link_id, s.speaker_kind, s.speaker_display_name, s.speaker_role
+               s.topic_transcript_link_id, s.speaker_kind, s.speaker_display_name, s.speaker_role,
+               s.meeting_passage_speaker_id, s.meeting_speaker_intro_id
         FROM meeting_passage_speaker s
         WHERE s.topic_transcript_link_id IN (SELECT topic_transcript_link_id FROM scoped)
           AND s.speaker_display_name IS NOT NULL {TIER_FILTER}
@@ -475,6 +482,7 @@ _SAID_CTE_TMPL = f"""
     said AS (
         SELECT sc.*, lean.public_stance, lean.public_position, lean.vote,
                spk.speaker_kind, spk.speaker_display_name, spk.speaker_role,
+               spk.meeting_passage_speaker_id, spk.meeting_speaker_intro_id,
                coalesce(com.commenter_count, 0) AS commenter_count, com.commenters,
                (spk.speaker_display_name IS NOT NULL OR coalesce(com.commenter_count, 0) > 0) AS has_person,
                CASE
@@ -830,7 +838,14 @@ async def list_topic_meetings(
                             logger.warning("topic meetings: serving copy lacks speaker_key ({}); counting by name", e)
                             counts_row, said_rows = await read_said(True)
                     urls = await said_meeting_urls(conn, [r["video_id"] for r in said_rows])
-                    items = [said_meeting({**dict(r), "meeting_url": urls.get(r["video_id"])}) for r in said_rows]
+                    said_dicts = [dict(r) for r in said_rows]
+                    hidden = await hidden_passage_speaker_ids(
+                        conn, [key for row in said_dicts for key in passage_speaker_keys(row)]
+                    )
+                    items = [
+                        said_meeting({**blank_hidden_speaker(row, hidden), "meeting_url": urls.get(row["video_id"])})
+                        for row in said_dicts
+                    ]
                     with_recordings(items, await openpublica_recordings(conn, [i.video_id for i in items]))
                     counts = said_counts(counts_row) if offset == 0 else None
                     span.set_attribute("topics.meetings_with_person", sum(1 for i in items if i.speaker_display_name or i.commenters))
@@ -1125,7 +1140,8 @@ _TOPIC_NEWEST_PER_STATE_FALLBACK_SQL = """
 
 
 _PASSAGE_SPEAKER_SQL = f"""
-    SELECT s.topic_transcript_link_id, s.speaker_kind, s.speaker_display_name, s.speaker_role
+    SELECT s.topic_transcript_link_id, s.speaker_kind, s.speaker_display_name, s.speaker_role,
+           s.meeting_passage_speaker_id, s.meeting_speaker_intro_id
     FROM meeting_passage_speaker s
     WHERE s.topic_transcript_link_id = ANY($1::text[]) AND s.speaker_display_name IS NOT NULL
       {TIER_FILTER}
@@ -1157,7 +1173,8 @@ async def _passage_speakers(conn: Any, link_ids: List[str]) -> dict[str, dict[st
     except asyncpg.exceptions.PostgresError as e:
         logger.warning("topic states: meeting_passage_speaker unavailable ({}); speakers null", e)
         return {}
-    return {str(r["topic_transcript_link_id"]): dict(r) for r in rows}
+    kept = await without_hidden_speakers(conn, rows)
+    return {str(r["topic_transcript_link_id"]): r for r in kept}
 
 
 # Up to `quotes_per_state` distinct real public meetings per state (#1357): one passage per video, stance meetings first,
@@ -2622,13 +2639,15 @@ def youtube_id_from_url(url: Optional[str], video_id: Optional[str] = None) -> O
 
 # Who said each listed passage (#2450): the same self-introduction attribution the story maps' hover cards use (#1231).
 _DC_PASSAGE_SPEAKER_SQL = f"""
-    SELECT s.data_center_meeting_mention_id AS passage_id, s.speaker_kind, s.speaker_display_name, s.speaker_role
+    SELECT s.data_center_meeting_mention_id AS passage_id, s.speaker_kind, s.speaker_display_name, s.speaker_role,
+           s.meeting_passage_speaker_id, s.meeting_speaker_intro_id
     FROM meeting_passage_speaker s
     WHERE s.data_center_meeting_mention_id = ANY($1::text[]) AND s.speaker_display_name IS NOT NULL
       {TIER_FILTER}
 """
 _TOPIC_PASSAGE_SPEAKER_SQL = f"""
-    SELECT s.topic_transcript_link_id AS passage_id, s.speaker_kind, s.speaker_display_name, s.speaker_role
+    SELECT s.topic_transcript_link_id AS passage_id, s.speaker_kind, s.speaker_display_name, s.speaker_role,
+           s.meeting_passage_speaker_id, s.meeting_speaker_intro_id
     FROM meeting_passage_speaker s
     WHERE s.topic_transcript_link_id = ANY($1::text[]) AND s.speaker_display_name IS NOT NULL
       {TIER_FILTER}
@@ -2648,7 +2667,8 @@ async def place_meeting_speakers(conn: Any, rows: List[Any], is_dc: bool) -> dic
     except asyncpg.exceptions.PostgresError as e:
         logger.warning("topic meetings by place: meeting_passage_speaker unavailable ({}); speakers null", e)
         return {}
-    return {str(r["passage_id"]): dict(r) for r in found}
+    kept = await without_hidden_speakers(conn, found)
+    return {str(r["passage_id"]): r for r in kept}
 
 
 def shape_place_meeting(

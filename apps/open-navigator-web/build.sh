@@ -68,7 +68,8 @@ fi
 #    node_modules / .git / caches are excluded; >10 MB files are stripped after.
 # --------------------------------------------------------------------------
 log "Staging source trees into $HERE"
-RSYNC_EXCL=(--exclude '__pycache__' --exclude '*.pyc' --exclude '.git')
+# The website quality file is for admins only (#4146); an old copy can still be in web_app/public/data or api/static/data.
+RSYNC_EXCL=(--exclude '__pycache__' --exclude '*.pyc' --exclude '.git' --exclude 'jurisdiction_mapping_quality.json')
 
 stage() {  # stage <relpath>
   local rel="$1"
