@@ -250,32 +250,44 @@ models:
         constraints: [{type: not_null}, {type: primary_key}]
         tests: [unique, not_null]
       - name: meeting_comment_id
+        description: "The comment in meeting_comment (FK); same value as data_center_comment_id."
         data_type: text
         constraints: [{type: not_null}]
         tests:
           - relationships: {to: ref('meeting_comment'), field: meeting_comment_id}
       - name: video_id
+        description: "The meeting recording's video ID (as in segmented_meeting and meeting_comment)."
         data_type: text
         constraints: [{type: not_null}]
       - name: meeting_date
+        description: "Date of the meeting the comment was made at, from segmented_meeting."
         data_type: date
       - name: jurisdiction_id
+        description: "The government whose meeting it was (FK to jurisdictions)."
         data_type: text
       - name: jurisdiction_name
+        description: "Name of that government (city, county, etc.), copied from meeting_comment."
         data_type: text
       - name: state_code
+        description: "2-letter state code of the meeting's jurisdiction."
         data_type: text
       - name: state
+        description: "Full state name of the meeting's jurisdiction."
         data_type: text
       - name: start_seconds
+        description: "Seconds into the recording where the comment starts."
         data_type: numeric(12, 3)
       - name: end_seconds
+        description: "Seconds into the recording where the comment ends."
         data_type: numeric(12, 3)
       - name: word_count
+        description: "Words in the comment's caption text (meeting_comment keeps only comments of 30 words or more)."
         data_type: int
       - name: speaker_display_name
+        description: "The speaker as \"First L.\" from their self-introduction (never a full name); null when unknown or for a possible minor."
         data_type: text
       - name: match_basis
+        description: "Why the comment counts as about a data center: 'own_words' (its own words name the Data centers topic) or 'same_block' (it raises a data-center concern inside a comment period where enough other public comments name data centers; see the model header)."
         data_type: text
         constraints: [{type: not_null}]
         tests:
@@ -284,19 +296,25 @@ models:
         data_type: text[]
         description: "Data-center concerns raised (comment_concern_terms, topic data-centers)."
       - name: concern_count
+        description: "Number of data-center concerns the comment raises (cardinality of concern_keys)."
         data_type: int
       - name: reference_concern_count
         data_type: int
         description: "Concerns on the reference list (in_reference_list), used for the multi-concern share."
       - name: company_keys
+        description: "Companies the comment names (comment_entity_terms keys), copied from meeting_comment."
         data_type: text[]
       - name: person_keys
+        description: "Public figures the comment names (comment_entity_terms keys), copied from meeting_comment."
         data_type: text[]
       - name: mentions_ai
+        description: "True when the comment says AI, artificial intelligence, ChatGPT, machine learning or similar (meeting_comment)."
         data_type: boolean
       - name: role_keys
+        description: "Roles the speaker gave in their introduction (comment_role_terms keys, e.g. resident, property_owner, farmer, business), copied from meeting_comment."
         data_type: text[]
       - name: possible_minor
+        description: "True when the introduction gives a child's age, grade or school year. Then no name, question or cue text is served for the comment."
         data_type: boolean
       - name: meeting_speaker_id
         data_type: text
@@ -339,17 +357,20 @@ models:
         constraints: [{type: not_null}, {type: primary_key}]
         tests: [unique, not_null]
       - name: data_center_comment_id
+        description: "The data-center public comment the place was named in (FK to data_center_comment)."
         data_type: text
         constraints: [{type: not_null}]
         tests:
           - relationships: {to: ref('data_center_comment'), field: data_center_comment_id}
       - name: place_kind
+        description: "What kind of public place: road, school, county, neighborhood, district or site (shape rules in seed comment_place_patterns), jurisdiction (one of our jurisdictions in the meeting's state) or project (a curated data_center_project name)."
         data_type: text
         constraints: [{type: not_null}]
         tests:
           - accepted_values:
               values: ['road', 'school', 'county', 'neighborhood', 'district', 'site', 'jurisdiction', 'project']
       - name: place_name
+        description: "The place name as said in the comment, with a leading filler word (The, On, I ...) trimmed. Never a home address: addresses were removed before the text was stored, and the speaker's own name is blanked first."
         data_type: text
         constraints: [{type: not_null}]
         tests:

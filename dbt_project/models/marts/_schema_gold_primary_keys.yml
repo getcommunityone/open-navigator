@@ -20,6 +20,22 @@ models:
     tests:
     - unique
     - not_null
+  - name: event_id
+    description: "Event id of the meeting this video belongs to, from int_event_video_keys; falls back to the id already on the bronze transcript row."
+  - name: raw_text
+    description: "Full transcript as plain text (cleaned and trimmed). Only transcripts of 100+ characters are kept."
+  - name: segments
+    description: "Transcript as timed segments (JSONB with timestamps)."
+  - name: language
+    description: "Transcript language code, lowercased."
+  - name: is_auto_generated
+    description: "True when the transcript was generated automatically (for example YouTube auto-captions) rather than made by a person."
+  - name: transcript_source
+    description: "Where the transcript came from, e.g. youtube_api, whisper_ai, gemini_ai."
+  - name: created_at
+    description: "When the bronze transcript row was created."
+  - name: source_updated_at
+    description: "When the bronze transcript row last changed (last_updated, else created_at). Watermark for incremental runs."
 - name: events_channels_search
   description: 'Enriched YouTube channels for search/filters. Grain: one row per channel_id. PK channel_id.
 
@@ -33,6 +49,72 @@ models:
     tests:
     - unique
     - not_null
+  - name: id
+    description: "Same value as channel_id (kept for loader compatibility)."
+  - name: channel_url
+    description: "Channel URL from bronze_event_youtube; else the canonical https://www.youtube.com/channel/{channel_id}."
+  - name: channel_title
+    description: "Channel title from bronze_events_channels. NULL when not scraped."
+  - name: channel_type
+    description: "Channel type from bronze_event_youtube (municipal, county, state, school or unknown)."
+  - name: channel_description
+    description: "Channel description from the YouTube About tab (bronze_events_channels). NULL when not scraped."
+  - name: channel_external_links
+    description: "JSON list of external links from the channel's About tab (bronze_events_channels)."
+  - name: subscriber_count
+    description: "Number of channel subscribers when scraped."
+  - name: video_count
+    description: "Number of videos on the channel when scraped."
+  - name: view_count
+    description: "Lifetime channel views from the About tab scrape."
+  - name: in_localview
+    description: "True when the channel appears in LocalView meeting videos."
+  - name: in_jurisdictions_details
+    description: "True when the channel was linked to at least one jurisdiction (by LocalView geography, an official homepage link, event names or the channel title)."
+  - name: on_public_website
+    description: "True when a jurisdiction's official homepage links to the channel."
+  - name: in_wikidata
+    description: "Wikidata validation flag. Always false today (int_events_channels_registry sets it to FALSE)."
+  - name: discovery_method
+    description: "How the channel was linked to its jurisdiction: derived_from_localview, derived_from_homepage_youtube_link, derived_from_localview_event_name, derived_from_title_match or derived_from_fuzzy_homepage_youtube_link."
+  - name: discovery_date
+    description: "Always NULL: no discovery date is recorded."
+  - name: confidence_score
+    description: "Confidence (0-1) in the jurisdiction link: 0.85 for LocalView geography, the match score for the other methods (fuzzy homepage matches lose 0.25), 0.5 otherwise."
+  - name: quality_score
+    description: "Quality score (0-1) from validation sources: 1.0 Wikidata, 0.9 LocalView plus jurisdiction data, 0.85 LocalView only, 0.7 jurisdiction data only, 0.5 otherwise. Rows below 0.7 are kept only when another validation flag is true."
+  - name: jurisdictions
+    description: "JSON array of linked jurisdictions, each with jurisdiction_id, jurisdiction_name, state_code, state, jurisdiction_type and geoid."
+  - name: jurisdiction_ids
+    description: "Array of the linked jurisdiction ids, sorted."
+  - name: jurisdiction_id
+    description: "First linked jurisdiction id (scalar). NULL when the channel is not linked to a jurisdiction."
+  - name: jurisdiction_association_count
+    description: "Number of entries in jurisdictions (0 when none)."
+  - name: event_jurisdiction_count
+    description: "Number of distinct jurisdiction names among the channel's LocalView events."
+  - name: is_verified
+    description: "True when the channel classifier marks the channel as a government; NULL otherwise. No separate verification signal exists yet."
+  - name: is_government
+    description: "Whether the channel is likely a government's: the classifier's verdict when present, else inferred (true for Wikidata or non-junk LocalView channels, NULL when only jurisdiction data, false otherwise)."
+  - name: flagged_as_junk
+    description: "True when the title heuristic flags the channel (news network, topic, music or comedy channel) or the classifier says junk or not government. Junk rows are kept only when in LocalView."
+  - name: flag_reason
+    description: "Why the channel was flagged (title heuristic reason, else the classifier's reason). NULL when not flagged."
+  - name: event_count
+    description: "Number of distinct LocalView events (videos) for the channel."
+  - name: first_video_date
+    description: "Date of the channel's earliest LocalView event."
+  - name: latest_video_date
+    description: "Date of the channel's most recent LocalView event."
+  - name: days_since_last_video
+    description: "Days from the build date to latest_video_date. NULL when there are no videos."
+  - name: activity_status
+    description: "Activity from days since the last video: active (30 days or less), recent (90), stale (365), inactive (older) or no_videos."
+  - name: loaded_at
+    description: "Most recent LocalView load time for the channel's events. NULL for channels found only on homepages."
+  - name: last_updated
+    description: "Timestamp when dbt built this row (current_timestamp at model run)."
 - name: serving_mdm_organization
   description: 'Serving-tier organizations (the civic subset of mdm_organization served to the API).
     Grain: one row per master_org_id. PK master_org_id, attached by gold_pk_post_hook (#941).
@@ -187,80 +269,115 @@ models:
     - type: not_null
     - type: primary_key
   - name: name
+    description: "Jurisdiction name from int_jurisdictions."
     data_type: varchar
   - name: state_code
+    description: "2-letter US state code."
     data_type: varchar
   - name: jurisdiction_type
+    description: "Jurisdiction type: county, municipality, township, school_district or state (other types are left out)."
     data_type: text
   - name: geoid
+    description: "Census GEOID of the jurisdiction, from int_jurisdictions."
     data_type: varchar
   - name: is_government
     data_type: boolean
     description: True for a real government (Census funcstat A/B/C; E for school districts; every state). False for census-designated places and other non-governments. The quality page counts only these (#2759).
   - name: primary_website_url
+    description: "The chosen official website URL: the best-ranked candidate from int_jurisdiction_websites by source priority (override first; then NACo before GSA for counties, GSA before NACo for other types). NULL when there is no candidate."
     data_type: text
   - name: primary_website_source
+    description: "Source of the chosen website: override, naco, gsa, league, state_directory, wikidata, uscm, wikipedia, nces_directory, owner_lookup or census_cog. NULL when there is no website."
     data_type: text
   - name: primary_website_record_key
+    description: "website_record_key of the chosen candidate row in int_jurisdiction_websites (links to jurisdiction_mapping_analysis_sources)."
     data_type: text
   - name: primary_domain_name
+    description: "Lowercase hostname of the chosen website (for GSA rows, the .gov domain)."
     data_type: text
   - name: website_mapping_method
+    description: "How the primary website was picked. Always 'source_priority_ranked_union'."
     data_type: text
   - name: has_naco_source
+    description: "True when the jurisdiction has a website candidate from the NACo county directory."
     data_type: boolean
   - name: has_uscm_source
+    description: "True when the jurisdiction has a website candidate from the US Conference of Mayors directory."
     data_type: boolean
   - name: has_nces_directory_source
+    description: "True when the jurisdiction has a website candidate from the NCES school district directory."
     data_type: boolean
   - name: has_gsa_source
+    description: "True when the jurisdiction has a website candidate from the GSA .gov domain registry."
     data_type: boolean
   - name: has_league_source
+    description: "True when the jurisdiction has a website candidate from a state municipal league directory."
     data_type: boolean
   - name: has_state_directory_source
     data_type: boolean
     description: True when a state-directory website row exists for the jurisdiction (#2585).
   - name: has_wikidata_source
+    description: "True when the jurisdiction has a website candidate from Wikidata."
     data_type: boolean
   - name: has_override_source
+    description: "True when the jurisdiction has a hand-curated override website."
     data_type: boolean
   - name: n_website_candidate_rows
+    description: "Number of website candidate rows with a non-blank URL for this jurisdiction, across all sources."
     data_type: bigint
   - name: has_primary_website
+    description: "True when a primary website was chosen."
     data_type: boolean
   - name: primary_url_syntax_ok
+    description: "Static check that the primary URL starts with http(s):// and has a dotted hostname of 3+ characters. NULL when there is no website. Not an HTTP reachability test."
     data_type: boolean
   - name: primary_url_likely_wrong_host
+    description: "True when the primary URL's host is social media or Wikipedia/Wikidata, or is a county portal given by the USCM/league source for a city. NULL when there is no website."
     data_type: boolean
   - name: primary_url_passes_basic_checks
+    description: "True when the primary URL passes the syntax check and is not a likely wrong host; false otherwise. NULL when there is no website."
     data_type: boolean
   - name: lsad
+    description: "Census Legal/Statistical Area Description code from int_jurisdictions (e.g. 25 = incorporated city, 37 = census-designated place)."
     data_type: varchar(5)
   - name: municipality_place_kind
+    description: "For municipalities only: incorporated_city (LSAD 25), census_designated_place (LSAD 37), incorporated_other, or unknown (blank LSAD). NULL for other jurisdiction types."
     data_type: varchar
   - name: acs_vintage_year
+    description: "Year of the latest American Community Survey row matched in jurisdiction_acs (by GEOID). NULL when none matched."
     data_type: integer
   - name: acs_total_population
+    description: "Total population (ACS B01003) from that latest jurisdiction_acs row. NULL when none matched."
     data_type: bigint
   - name: acs_population_tier
+    description: "ACS population size class from jurisdiction_acs.jurisdiction. Matched for counties, municipalities (places) and unified school districts only."
     data_type: varchar(120)
   - name: acs_income_level
+    description: "ACS median household income bucket (B19013) from jurisdiction_acs.income_level. Matched for counties, municipalities and unified school districts only."
     data_type: varchar(80)
   - name: has_youtube_channel
+    description: "True when a YouTube channel for this jurisdiction exists in intermediate.int_events_channels (verified county/municipality rows)."
     data_type: boolean
   - name: youtube_channel_url
+    description: "URL of the chosen YouTube channel (primary first, then most recently verified). NULL when none."
     data_type: text
   - name: youtube_channel_id
+    description: "YouTube channel id of the chosen channel. NULL when none."
     data_type: text
   - name: youtube_discovery_method
+    description: "How the chosen channel was found, copied from intermediate.int_events_channels.discovery_method."
     data_type: text
   - name: n_youtube_channel_rows
+    description: "Number of YouTube channel rows with a URL for this jurisdiction in intermediate.int_events_channels."
     data_type: bigint
   - name: leadership_directory_url
+    description: "Always NULL: placeholder for a leadership directory URL not yet mapped."
     data_type: text
   - name: leadership_mapping_method
+    description: "Always NULL: placeholder for how the leadership directory would be mapped."
     data_type: text
   - name: analysis_generated_at
+    description: "Timestamp when dbt built this row (current_timestamp at model run)."
     data_type: timestamptz
   config:
     contract:
@@ -278,15 +395,35 @@ models:
     - website_record_key
   columns:
   - name: jurisdiction_id
+    description: "Jurisdiction id (int_jurisdictions). Part of the primary key."
     constraints:
     - type: not_null
     tests:
     - not_null
   - name: website_record_key
+    description: "Stable unique key of the website candidate row in int_jurisdiction_websites (e.g. a GSA domain, or source|state|name). Part of the primary key."
     constraints:
     - type: not_null
     tests:
     - not_null
+  - name: jurisdiction_name
+    description: "Jurisdiction name from int_jurisdictions."
+  - name: state_code
+    description: "2-letter US state code from int_jurisdictions."
+  - name: jurisdiction_type
+    description: "Jurisdiction type: county, municipality, township, school_district or state."
+  - name: website_source
+    description: "Source of this website candidate: gsa, uscm, league, nces_directory, naco, wikidata, override, state_directory, wikipedia, owner_lookup or census_cog."
+  - name: website_url
+    description: "Candidate website URL, normalized to https (scheme added when missing)."
+  - name: domain_name
+    description: "Lowercase hostname of the URL when derivable; for GSA rows, the .gov domain."
+  - name: organization_name
+    description: "Organization or jurisdiction name as the source lists it (GSA organization, USCM municipality, NCES district, NACo county)."
+  - name: ingestion_date
+    description: "When the source record was loaded into bronze."
+  - name: transformed_at
+    description: "When int_jurisdiction_websites built this row."
   tests:
   - dbt_utils.unique_combination_of_columns:
       combination_of_columns:
@@ -306,6 +443,68 @@ models:
     tests:
     - unique
     - not_null
+  - name: total_jurisdictions
+    description: "Number of jurisdictions in the group (real governments only)."
+  - name: with_primary_website
+    description: "Jurisdictions in the group that have a primary website (has_primary_website)."
+  - name: pct_with_primary_website
+    description: "Percent of the group's jurisdictions with a primary website, 0-100, rounded to 2 decimals."
+  - name: with_primary_url_syntax_ok
+    description: "Jurisdictions whose primary URL passes the static URL shape check (primary_url_syntax_ok). Not an HTTP reachability test."
+  - name: pct_with_primary_url_syntax_ok
+    description: "Percent of all jurisdictions in the group whose primary URL passes the shape check, 0-100, rounded to 2 decimals."
+  - name: with_primary_url_passes_basic_checks
+    description: "Jurisdictions whose primary URL passes the shape check and is not on a known wrong host (primary_url_passes_basic_checks)."
+  - name: pct_with_primary_url_passes_basic_checks
+    description: "Percent of all jurisdictions in the group whose primary URL passes the basic checks, 0-100, rounded to 2 decimals."
+  - name: pct_syntax_ok_among_with_primary
+    description: "Among jurisdictions that have a primary website, the percent whose URL passes the shape check, 0-100, rounded to 2 decimals. NULL when none has a website."
+  - name: pct_basic_checks_ok_among_with_primary
+    description: "Among jurisdictions that have a primary website, the percent whose URL passes the basic checks, 0-100, rounded to 2 decimals. NULL when none has a website."
+  - name: with_primary_url_likely_wrong_host
+    description: "Jurisdictions whose primary URL looks like the wrong host (social media, Wikipedia/Wikidata, or a county portal given for a city)."
+  - name: jurisdictions_touching_naco
+    description: "Jurisdictions with at least one website candidate from the NACo county directory."
+  - name: jurisdictions_touching_uscm
+    description: "Jurisdictions with at least one website candidate from the US Conference of Mayors directory."
+  - name: jurisdictions_touching_nces
+    description: "Jurisdictions with at least one website candidate from the NCES school district directory."
+  - name: jurisdictions_touching_gsa
+    description: "Jurisdictions with at least one website candidate from the GSA .gov domain registry."
+  - name: jurisdictions_touching_league
+    description: "Jurisdictions with at least one website candidate from a state municipal league directory."
+  - name: jurisdictions_touching_wikidata
+    description: "Jurisdictions with at least one website candidate from Wikidata."
+  - name: jurisdictions_touching_override
+    description: "Jurisdictions with at least one hand-curated override website."
+  - name: primary_from_naco
+    description: "Jurisdictions whose chosen primary website came from the NACo county directory (primary_website_source = 'naco')."
+  - name: primary_from_uscm
+    description: "Jurisdictions whose chosen primary website came from the US Conference of Mayors directory (primary_website_source = 'uscm')."
+  - name: primary_from_nces_directory
+    description: "Jurisdictions whose chosen primary website came from the NCES school district directory (primary_website_source = 'nces_directory')."
+  - name: primary_from_gsa
+    description: "Jurisdictions whose chosen primary website came from the GSA .gov registry (primary_website_source = 'gsa')."
+  - name: primary_from_league
+    description: "Jurisdictions whose chosen primary website came from a state municipal league directory (primary_website_source = 'league')."
+  - name: primary_from_state_directory
+    description: "Jurisdictions whose chosen primary website came from a state directory (primary_website_source = 'state_directory')."
+  - name: primary_from_wikidata
+    description: "Jurisdictions whose chosen primary website came from Wikidata (primary_website_source = 'wikidata')."
+  - name: primary_from_wikipedia
+    description: "Jurisdictions whose chosen primary website came from Wikipedia (primary_website_source = 'wikipedia')."
+  - name: primary_from_census_cog
+    description: "Jurisdictions whose chosen primary website came from the Census Government Units list (primary_website_source = 'census_cog')."
+  - name: primary_from_owner_lookup
+    description: "Jurisdictions whose chosen primary website came from an owner lookup (primary_website_source = 'owner_lookup')."
+  - name: primary_from_override
+    description: "Jurisdictions whose chosen primary website came from a hand-curated override (primary_website_source = 'override')."
+  - name: with_youtube_channel
+    description: "Jurisdictions with a verified YouTube channel (has_youtube_channel)."
+  - name: pct_with_youtube_channel
+    description: "Percent of the group's jurisdictions with a verified YouTube channel, 0-100, rounded to 2 decimals."
+  - name: summary_generated_at
+    description: "Timestamp when dbt built this row (current_timestamp at model run)."
 - name: dq_jurisdiction_mapping_summary_by_acs_income_level
   description: 'Mapping coverage rollup by (jurisdiction_type, acs_income_level). Composite PK.
 
@@ -317,15 +516,79 @@ models:
     - acs_income_level
   columns:
   - name: jurisdiction_type
+    description: "Jurisdiction type from jurisdiction_mapping_analysis: county, municipality, township, school_district or state. With acs_income_level it forms the primary key."
     constraints:
     - type: not_null
     tests:
     - not_null
   - name: acs_income_level
+    description: "ACS median household income bucket (B19013) from jurisdiction_acs.income_level, as joined in jurisdiction_mapping_analysis. Rows with no ACS income are left out. Part of the primary key."
     constraints:
     - type: not_null
     tests:
     - not_null
+  - name: total_jurisdictions
+    description: "Number of jurisdictions in the group (real governments only)."
+  - name: with_primary_website
+    description: "Jurisdictions in the group that have a primary website (has_primary_website)."
+  - name: pct_with_primary_website
+    description: "Percent of the group's jurisdictions with a primary website, 0-100, rounded to 2 decimals."
+  - name: with_primary_url_syntax_ok
+    description: "Jurisdictions whose primary URL passes the static URL shape check (primary_url_syntax_ok). Not an HTTP reachability test."
+  - name: pct_with_primary_url_syntax_ok
+    description: "Percent of all jurisdictions in the group whose primary URL passes the shape check, 0-100, rounded to 2 decimals."
+  - name: with_primary_url_passes_basic_checks
+    description: "Jurisdictions whose primary URL passes the shape check and is not on a known wrong host (primary_url_passes_basic_checks)."
+  - name: pct_with_primary_url_passes_basic_checks
+    description: "Percent of all jurisdictions in the group whose primary URL passes the basic checks, 0-100, rounded to 2 decimals."
+  - name: pct_syntax_ok_among_with_primary
+    description: "Among jurisdictions that have a primary website, the percent whose URL passes the shape check, 0-100, rounded to 2 decimals. NULL when none has a website."
+  - name: pct_basic_checks_ok_among_with_primary
+    description: "Among jurisdictions that have a primary website, the percent whose URL passes the basic checks, 0-100, rounded to 2 decimals. NULL when none has a website."
+  - name: with_primary_url_likely_wrong_host
+    description: "Jurisdictions whose primary URL looks like the wrong host (social media, Wikipedia/Wikidata, or a county portal given for a city)."
+  - name: jurisdictions_touching_naco
+    description: "Jurisdictions with at least one website candidate from the NACo county directory."
+  - name: jurisdictions_touching_uscm
+    description: "Jurisdictions with at least one website candidate from the US Conference of Mayors directory."
+  - name: jurisdictions_touching_nces
+    description: "Jurisdictions with at least one website candidate from the NCES school district directory."
+  - name: jurisdictions_touching_gsa
+    description: "Jurisdictions with at least one website candidate from the GSA .gov domain registry."
+  - name: jurisdictions_touching_league
+    description: "Jurisdictions with at least one website candidate from a state municipal league directory."
+  - name: jurisdictions_touching_wikidata
+    description: "Jurisdictions with at least one website candidate from Wikidata."
+  - name: jurisdictions_touching_override
+    description: "Jurisdictions with at least one hand-curated override website."
+  - name: primary_from_naco
+    description: "Jurisdictions whose chosen primary website came from the NACo county directory (primary_website_source = 'naco')."
+  - name: primary_from_uscm
+    description: "Jurisdictions whose chosen primary website came from the US Conference of Mayors directory (primary_website_source = 'uscm')."
+  - name: primary_from_nces_directory
+    description: "Jurisdictions whose chosen primary website came from the NCES school district directory (primary_website_source = 'nces_directory')."
+  - name: primary_from_gsa
+    description: "Jurisdictions whose chosen primary website came from the GSA .gov registry (primary_website_source = 'gsa')."
+  - name: primary_from_league
+    description: "Jurisdictions whose chosen primary website came from a state municipal league directory (primary_website_source = 'league')."
+  - name: primary_from_state_directory
+    description: "Jurisdictions whose chosen primary website came from a state directory (primary_website_source = 'state_directory')."
+  - name: primary_from_wikidata
+    description: "Jurisdictions whose chosen primary website came from Wikidata (primary_website_source = 'wikidata')."
+  - name: primary_from_wikipedia
+    description: "Jurisdictions whose chosen primary website came from Wikipedia (primary_website_source = 'wikipedia')."
+  - name: primary_from_census_cog
+    description: "Jurisdictions whose chosen primary website came from the Census Government Units list (primary_website_source = 'census_cog')."
+  - name: primary_from_owner_lookup
+    description: "Jurisdictions whose chosen primary website came from an owner lookup (primary_website_source = 'owner_lookup')."
+  - name: primary_from_override
+    description: "Jurisdictions whose chosen primary website came from a hand-curated override (primary_website_source = 'override')."
+  - name: with_youtube_channel
+    description: "Jurisdictions with a verified YouTube channel (has_youtube_channel)."
+  - name: pct_with_youtube_channel
+    description: "Percent of the group's jurisdictions with a verified YouTube channel, 0-100, rounded to 2 decimals."
+  - name: summary_generated_at
+    description: "Timestamp when dbt built this row (current_timestamp at model run)."
   tests:
   - dbt_utils.unique_combination_of_columns:
       combination_of_columns:
@@ -342,15 +605,79 @@ models:
     - acs_population_tier
   columns:
   - name: jurisdiction_type
+    description: "Jurisdiction type from jurisdiction_mapping_analysis: county, municipality, township, school_district or state. With acs_population_tier it forms the primary key."
     constraints:
     - type: not_null
     tests:
     - not_null
   - name: acs_population_tier
+    description: "ACS population size class (B01003) from jurisdiction_acs.jurisdiction, as joined in jurisdiction_mapping_analysis. Rows with no ACS match are left out. Part of the primary key."
     constraints:
     - type: not_null
     tests:
     - not_null
+  - name: total_jurisdictions
+    description: "Number of jurisdictions in the group (real governments only)."
+  - name: with_primary_website
+    description: "Jurisdictions in the group that have a primary website (has_primary_website)."
+  - name: pct_with_primary_website
+    description: "Percent of the group's jurisdictions with a primary website, 0-100, rounded to 2 decimals."
+  - name: with_primary_url_syntax_ok
+    description: "Jurisdictions whose primary URL passes the static URL shape check (primary_url_syntax_ok). Not an HTTP reachability test."
+  - name: pct_with_primary_url_syntax_ok
+    description: "Percent of all jurisdictions in the group whose primary URL passes the shape check, 0-100, rounded to 2 decimals."
+  - name: with_primary_url_passes_basic_checks
+    description: "Jurisdictions whose primary URL passes the shape check and is not on a known wrong host (primary_url_passes_basic_checks)."
+  - name: pct_with_primary_url_passes_basic_checks
+    description: "Percent of all jurisdictions in the group whose primary URL passes the basic checks, 0-100, rounded to 2 decimals."
+  - name: pct_syntax_ok_among_with_primary
+    description: "Among jurisdictions that have a primary website, the percent whose URL passes the shape check, 0-100, rounded to 2 decimals. NULL when none has a website."
+  - name: pct_basic_checks_ok_among_with_primary
+    description: "Among jurisdictions that have a primary website, the percent whose URL passes the basic checks, 0-100, rounded to 2 decimals. NULL when none has a website."
+  - name: with_primary_url_likely_wrong_host
+    description: "Jurisdictions whose primary URL looks like the wrong host (social media, Wikipedia/Wikidata, or a county portal given for a city)."
+  - name: jurisdictions_touching_naco
+    description: "Jurisdictions with at least one website candidate from the NACo county directory."
+  - name: jurisdictions_touching_uscm
+    description: "Jurisdictions with at least one website candidate from the US Conference of Mayors directory."
+  - name: jurisdictions_touching_nces
+    description: "Jurisdictions with at least one website candidate from the NCES school district directory."
+  - name: jurisdictions_touching_gsa
+    description: "Jurisdictions with at least one website candidate from the GSA .gov domain registry."
+  - name: jurisdictions_touching_league
+    description: "Jurisdictions with at least one website candidate from a state municipal league directory."
+  - name: jurisdictions_touching_wikidata
+    description: "Jurisdictions with at least one website candidate from Wikidata."
+  - name: jurisdictions_touching_override
+    description: "Jurisdictions with at least one hand-curated override website."
+  - name: primary_from_naco
+    description: "Jurisdictions whose chosen primary website came from the NACo county directory (primary_website_source = 'naco')."
+  - name: primary_from_uscm
+    description: "Jurisdictions whose chosen primary website came from the US Conference of Mayors directory (primary_website_source = 'uscm')."
+  - name: primary_from_nces_directory
+    description: "Jurisdictions whose chosen primary website came from the NCES school district directory (primary_website_source = 'nces_directory')."
+  - name: primary_from_gsa
+    description: "Jurisdictions whose chosen primary website came from the GSA .gov registry (primary_website_source = 'gsa')."
+  - name: primary_from_league
+    description: "Jurisdictions whose chosen primary website came from a state municipal league directory (primary_website_source = 'league')."
+  - name: primary_from_state_directory
+    description: "Jurisdictions whose chosen primary website came from a state directory (primary_website_source = 'state_directory')."
+  - name: primary_from_wikidata
+    description: "Jurisdictions whose chosen primary website came from Wikidata (primary_website_source = 'wikidata')."
+  - name: primary_from_wikipedia
+    description: "Jurisdictions whose chosen primary website came from Wikipedia (primary_website_source = 'wikipedia')."
+  - name: primary_from_census_cog
+    description: "Jurisdictions whose chosen primary website came from the Census Government Units list (primary_website_source = 'census_cog')."
+  - name: primary_from_owner_lookup
+    description: "Jurisdictions whose chosen primary website came from an owner lookup (primary_website_source = 'owner_lookup')."
+  - name: primary_from_override
+    description: "Jurisdictions whose chosen primary website came from a hand-curated override (primary_website_source = 'override')."
+  - name: with_youtube_channel
+    description: "Jurisdictions with a verified YouTube channel (has_youtube_channel)."
+  - name: pct_with_youtube_channel
+    description: "Percent of the group's jurisdictions with a verified YouTube channel, 0-100, rounded to 2 decimals."
+  - name: summary_generated_at
+    description: "Timestamp when dbt built this row (current_timestamp at model run)."
   tests:
   - dbt_utils.unique_combination_of_columns:
       combination_of_columns:
@@ -363,10 +690,72 @@ models:
     '
   columns:
   - name: municipality_place_kind
-    description: Municipality place kind. Primary key.
+    description: "Municipality place kind from the Census LSAD code: incorporated_city (LSAD 25), census_designated_place (LSAD 37), incorporated_other, or unknown (blank LSAD). Primary key."
     constraints:
     - type: not_null
     - type: primary_key
     tests:
     - unique
     - not_null
+  - name: total_jurisdictions
+    description: "Number of jurisdictions in the group (real governments only)."
+  - name: with_primary_website
+    description: "Jurisdictions in the group that have a primary website (has_primary_website)."
+  - name: pct_with_primary_website
+    description: "Percent of the group's jurisdictions with a primary website, 0-100, rounded to 2 decimals."
+  - name: with_primary_url_syntax_ok
+    description: "Jurisdictions whose primary URL passes the static URL shape check (primary_url_syntax_ok). Not an HTTP reachability test."
+  - name: pct_with_primary_url_syntax_ok
+    description: "Percent of all jurisdictions in the group whose primary URL passes the shape check, 0-100, rounded to 2 decimals."
+  - name: with_primary_url_passes_basic_checks
+    description: "Jurisdictions whose primary URL passes the shape check and is not on a known wrong host (primary_url_passes_basic_checks)."
+  - name: pct_with_primary_url_passes_basic_checks
+    description: "Percent of all jurisdictions in the group whose primary URL passes the basic checks, 0-100, rounded to 2 decimals."
+  - name: pct_syntax_ok_among_with_primary
+    description: "Among jurisdictions that have a primary website, the percent whose URL passes the shape check, 0-100, rounded to 2 decimals. NULL when none has a website."
+  - name: pct_basic_checks_ok_among_with_primary
+    description: "Among jurisdictions that have a primary website, the percent whose URL passes the basic checks, 0-100, rounded to 2 decimals. NULL when none has a website."
+  - name: with_primary_url_likely_wrong_host
+    description: "Jurisdictions whose primary URL looks like the wrong host (social media, Wikipedia/Wikidata, or a county portal given for a city)."
+  - name: jurisdictions_touching_naco
+    description: "Jurisdictions with at least one website candidate from the NACo county directory."
+  - name: jurisdictions_touching_uscm
+    description: "Jurisdictions with at least one website candidate from the US Conference of Mayors directory."
+  - name: jurisdictions_touching_nces
+    description: "Jurisdictions with at least one website candidate from the NCES school district directory."
+  - name: jurisdictions_touching_gsa
+    description: "Jurisdictions with at least one website candidate from the GSA .gov domain registry."
+  - name: jurisdictions_touching_league
+    description: "Jurisdictions with at least one website candidate from a state municipal league directory."
+  - name: jurisdictions_touching_wikidata
+    description: "Jurisdictions with at least one website candidate from Wikidata."
+  - name: jurisdictions_touching_override
+    description: "Jurisdictions with at least one hand-curated override website."
+  - name: primary_from_naco
+    description: "Jurisdictions whose chosen primary website came from the NACo county directory (primary_website_source = 'naco')."
+  - name: primary_from_uscm
+    description: "Jurisdictions whose chosen primary website came from the US Conference of Mayors directory (primary_website_source = 'uscm')."
+  - name: primary_from_nces_directory
+    description: "Jurisdictions whose chosen primary website came from the NCES school district directory (primary_website_source = 'nces_directory')."
+  - name: primary_from_gsa
+    description: "Jurisdictions whose chosen primary website came from the GSA .gov registry (primary_website_source = 'gsa')."
+  - name: primary_from_league
+    description: "Jurisdictions whose chosen primary website came from a state municipal league directory (primary_website_source = 'league')."
+  - name: primary_from_state_directory
+    description: "Jurisdictions whose chosen primary website came from a state directory (primary_website_source = 'state_directory')."
+  - name: primary_from_wikidata
+    description: "Jurisdictions whose chosen primary website came from Wikidata (primary_website_source = 'wikidata')."
+  - name: primary_from_wikipedia
+    description: "Jurisdictions whose chosen primary website came from Wikipedia (primary_website_source = 'wikipedia')."
+  - name: primary_from_census_cog
+    description: "Jurisdictions whose chosen primary website came from the Census Government Units list (primary_website_source = 'census_cog')."
+  - name: primary_from_owner_lookup
+    description: "Jurisdictions whose chosen primary website came from an owner lookup (primary_website_source = 'owner_lookup')."
+  - name: primary_from_override
+    description: "Jurisdictions whose chosen primary website came from a hand-curated override (primary_website_source = 'override')."
+  - name: with_youtube_channel
+    description: "Jurisdictions with a verified YouTube channel (has_youtube_channel)."
+  - name: pct_with_youtube_channel
+    description: "Percent of the group's jurisdictions with a verified YouTube channel, 0-100, rounded to 2 decimals."
+  - name: summary_generated_at
+    description: "Timestamp when dbt built this row (current_timestamp at model run)."

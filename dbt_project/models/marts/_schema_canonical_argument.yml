@@ -33,8 +33,10 @@ models:
         description: "pro | con (relative to approving/enacting the question)."
         data_type: text
       - name: label
+        description: "Short name of the key point (up to 120 characters): written by the LLM labeler from the cluster's example snippets, or, without the LLM, the first ten words of the snippet nearest the cluster centre."
         data_type: text
       - name: summary
+        description: "One- or two-sentence summary of the key point (up to 400 characters): from the LLM labeler, or, without the LLM, the nearest snippet's own text."
         data_type: text
       - name: source_role
         description: "staff | applicant | resident | official | legislative_staff."
@@ -52,6 +54,8 @@ models:
         description: "Display label for frame_id (denormalized from the policy_frame seed)."
         data_type: text
       - name: member_count
+        description: "Number of argument snippets (from the member decisions' competing_views) clustered into this key point; 0 when missing in bronze."
         data_type: integer
       - name: model_name
+        description: "The LLM model that labelled the key point, or 'heuristic' when it was labelled without an LLM (llm.policy_questions.cluster_arguments)."
         data_type: text

@@ -27,6 +27,7 @@ models:
           - type: primary_key
         data_tests: [unique, not_null]
       - name: name
+        description: "The group's name as DeFlock lists it on its groups page."
         data_type: text
         constraints:
           - type: not_null
@@ -88,12 +89,15 @@ models:
               config:
                 severity: warn
       - name: source_url
+        description: "The DeFlock page the row was read from (https://deflock.org/groups); credited on every row."
         data_type: text
         constraints:
           - type: not_null
       - name: source_name
+        description: "Always 'DeFlock', the list this row comes from."
         data_type: text
         constraints:
           - type: not_null
       - name: fetched_at
+        description: "When the DeFlock page copy used for this row was saved (newest saved copy only)."
         data_type: timestamp with time zone

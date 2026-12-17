@@ -69,11 +69,13 @@ models:
         description: "The listing's description (HTML removed); for HRSA, health center type, organization and setting."
         data_type: text
       - name: address
+        description: "Street address as the source gave it; null when location_withheld (domestic violence) and for WomenShelters.org rows, which list no street."
         data_type: text
       - name: where_inside
         description: "Where inside the building, as the source wrote it in the address: suite, floor, unit, room or a named building (\"Suite 201\", \"2nd Floor\", \"North Pavilion\"). Null when the address names none, and when the location is withheld (#2581)."
         data_type: text
       - name: city
+        description: "City as the source wrote it; kept even when the location is withheld."
         data_type: text
       - name: state_code
         description: "2-letter state code."
@@ -82,11 +84,13 @@ models:
         description: "State full name."
         data_type: text
       - name: zip
+        description: "ZIP code as the source wrote it (5-digit or ZIP+4); kept even when the location is withheld."
         data_type: text
       - name: phone
         description: "The organization's public phone number."
         data_type: text
       - name: website_url
+        description: "The organization's website as the source lists it; null when none."
         data_type: text
       - name: latitude
         description: "WGS 84 latitude: the source's, else a US Census geocode of its street address (#2678); null when neither exists or location_withheld."
@@ -140,16 +144,22 @@ models:
         data_type: text[]
         constraints: [{type: not_null}]
       - name: county_geoid
+        description: "5-digit Census GEOID of the county the point falls in (Census 1:500k boundaries); null when the row has no point."
         data_type: text
       - name: county_name
+        description: "That county's Census name with its legal type (e.g. 'Example County'); null when the row has no point."
         data_type: text
       - name: county_jurisdiction_id
+        description: "jurisdictions.jurisdiction_id of that county; null when the row has no point or the county isn't in jurisdictions."
         data_type: text
       - name: place_geoid
+        description: "7-digit Census place GEOID: the place the point falls in, else (no coordinates) the only city of that name in the state; null otherwise."
         data_type: text
       - name: place_name
+        description: "Census name of that place; null when no place was found."
         data_type: text
       - name: place_jurisdiction_id
+        description: "jurisdictions.jurisdiction_id of that city; null when the site isn't in a city we list."
         data_type: text
       - name: jurisdiction_id
         description: "The city when the site is inside one, else the county. Without coordinates, the city of that name in the state when only one has it; else null."

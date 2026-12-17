@@ -56,10 +56,12 @@ models:
         description: "Date of the election. Derived for General elections only (first Tuesday after the first Monday in November); NULL otherwise."
         data_type: date
       - name: measure_title
+        description: "The measure's title as the NCSL export gives it (its Measure Title / Title column). Part of the grain."
         data_type: text
         constraints:
           - type: not_null
       - name: measure_summary
+        description: "The NCSL summary of what the measure does. When the export repeats the measure once per topic, the longest summary is kept; NULL when the export has none."
         data_type: text
       - name: measure_type
         description: "IRTypeDefinition, e.g. Legislative Referendum, Initiated State Statute."
@@ -112,6 +114,7 @@ models:
         columns: [ballot_measure_result_id, topic_id]
     columns:
       - name: ballot_measure_result_id
+        description: "FK -> ballot_measure_result.ballot_measure_result_id: the statewide measure. Part of the primary key."
         data_type: text
         constraints:
           - type: not_null
@@ -125,6 +128,7 @@ models:
                 to: ref('ballot_measure_result')
                 field: ballot_measure_result_id
       - name: topic_id
+        description: "FK -> civicsearch_topic.topic_id: the curated topic whose keyword phrase matched the measure's title, summary or NCSL topics (or a ballot_measure_topic_term seed row). Part of the primary key."
         data_type: integer
         constraints:
           - type: not_null

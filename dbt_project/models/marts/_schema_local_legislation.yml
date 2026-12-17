@@ -111,6 +111,7 @@ models:
           - type: not_null
         data_tests: [unique, not_null]
       - name: item_type
+        description: "ordinance or resolution, taken from event_bill when it has the item, else from Open Publica."
         data_type: text
         constraints:
           - type: not_null
@@ -119,6 +120,7 @@ models:
               arguments:
                 values: ['ordinance', 'resolution']
       - name: item_subtype
+        description: "ordinance, ordinance_amendment, rezoning or resolution (from event_bill's leg_type when present)."
         data_type: text
         constraints:
           - type: not_null
@@ -130,10 +132,13 @@ models:
         data_type: text
         description: "The government (FK to jurisdictions); null when no source's government matched."
       - name: jurisdiction_name
+        description: "The government's name as the source gives it (for event_bill, the meeting body type's place name when known)."
         data_type: text
       - name: state_code
+        description: "2-letter state code of the government."
         data_type: text
       - name: state
+        description: "Full state name."
         data_type: text
       - name: identifier
         data_type: text
@@ -141,6 +146,7 @@ models:
         constraints:
           - type: not_null
       - name: normalized_number
+        description: "The item's number with spaces removed and dashes unified, upper-cased (e.g. 25-01, 4343-7B)."
         data_type: text
         constraints:
           - type: not_null
@@ -158,6 +164,7 @@ models:
         data_type: text
         description: "The source's own words for the action that decided the status."
       - name: introduced_date
+        description: "Date of the earliest meeting where the item came up (not necessarily its formal introduction)."
         data_type: date
       - name: final_action_date
         data_type: date
@@ -169,12 +176,14 @@ models:
         data_type: text
         description: "Open Publica meeting page of the earliest dated meeting that has one."
       - name: first_seen_source
+        description: "Source of the earliest dated mention: openpublica or event_bill."
         data_type: text
         data_tests:
           - accepted_values:
               arguments:
                 values: ['openpublica', 'event_bill']
       - name: action_count
+        description: "Number of mentions (rows in local_legislation_action) for this item."
         data_type: integer
     data_tests:
       - dbt_utils.expression_is_true:
@@ -216,6 +225,7 @@ models:
           - type: not_null
         data_tests: [unique, not_null]
       - name: local_legislation_id
+        description: "The item this action belongs to (FK to local_legislation)."
         data_type: text
         constraints:
           - type: not_null
@@ -225,6 +235,7 @@ models:
                 to: ref('local_legislation')
                 field: local_legislation_id
       - name: source
+        description: "openpublica (an Open Publica vote item) or event_bill (our own meeting analysis)."
         data_type: text
         constraints:
           - type: not_null
@@ -244,8 +255,10 @@ models:
         data_type: integer
         description: "Our analysed meeting (FK to event_meeting); null for Open Publica rows."
       - name: meeting_date
+        description: "Date of the meeting where the item came up; null when the source gives no parsable date."
         data_type: date
       - name: action
+        description: "What happened, mapped from the source's words: introduced, first_reading, second_reading, adopted, failed, postponed, referred, or other."
         data_type: text
         constraints:
           - type: not_null
@@ -256,8 +269,10 @@ models:
               arguments:
                 values: ['introduced', 'first_reading', 'second_reading', 'adopted', 'failed', 'postponed', 'referred', 'other']
       - name: yes_count
+        description: "Yes votes from the Open Publica tally when the total is between 2 and 25; null otherwise and for event_bill rows."
         data_type: integer
       - name: no_count
+        description: "No votes from the Open Publica tally when the total is between 2 and 25; null otherwise and for event_bill rows."
         data_type: integer
       - name: action_text
         data_type: text
