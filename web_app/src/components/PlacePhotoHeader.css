@@ -1,5 +1,5 @@
 /*
- * The town masthead on the town's photo (#4326). Layers, back to front: gradient, photo, spotlight scrim, text.
+ * The town masthead on the town's photo (#4326). Layers, back to front: gradient, photo, scrim, text.
  * The gradient is all a reader sees when the place has no photo or the photo fails to load.
  */
 .place-banner {
@@ -33,7 +33,7 @@
   inset: 0;
   pointer-events: none;
   background: radial-gradient(
-    circle 420px at var(--mx, 68%) var(--my, 38%),
+    circle 420px at 68% 38%,
     rgba(6, 15, 24, 0.04) 0%,
     rgba(6, 15, 24, 0.38) 52%,
     rgba(6, 15, 24, 0.72) 100%
@@ -43,8 +43,8 @@
 }
 
 /*
- * The text brings its own shade, because the spotlight clears the scrim wherever the pointer goes, the text included. It
- * is as tall as the text, so every line keeps 4.5:1 over a white photo, and the photo above it stays clear.
+ * The text brings its own shade, because the scrim is light at its middle and eases off on hover. It is as tall as the
+ * text, so every line keeps 4.5:1 over a white photo, and the photo above it stays clear.
  */
 .place-banner__overlay {
   position: relative;
