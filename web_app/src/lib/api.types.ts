@@ -13808,6 +13808,15 @@ export interface components {
              */
             verified: number;
         };
+        /** MatchedPlaceOut */
+        MatchedPlaceOut: {
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /** Link Url */
+            link_url: string;
+            /** Name */
+            name: string;
+        };
         /**
          * MeetingBill
          * @description One state bill a meeting named, with the words that name it.
@@ -17888,6 +17897,11 @@ export interface components {
         };
         /** SavePageView */
         SavePageView: {
+            /**
+             * Matched Places
+             * @description After a save only: the places in the task's state that the page's links name. Null otherwise, or when the match couldn't run.
+             */
+            matched_places?: components["schemas"]["MatchedPlaceOut"][] | null;
             progress: components["schemas"]["SavePageProgress"];
             task?: components["schemas"]["SavePageTask"] | null;
         };

@@ -177,3 +177,80 @@ def test_no_database_is_503(monkeypatch):
         assert _call("GET", "/api/admin/website-lookup/save-page/next").status_code == 503
     finally:
         app.dependency_overrides.pop(require_admin, None)
+
+
+class _Cursor:
+    def __init__(self, rows, fail=False):
+        self.rows, self.fail, self.params = rows, fail, None
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+    def execute(self, sql, params):
+        if self.fail:
+            raise RuntimeError("no jurisdictions table")
+        self.params = params
+
+    def fetchall(self):
+        return self.rows
+
+
+def _with_places(monkeypatch, rows, fail=False):
+    _setup(monkeypatch)
+    q = sp._queue()
+    cur = _Cursor(rows, fail)
+    conn = types.SimpleNamespace(cursor=lambda: cur, rollback=lambda: None)
+    base = q.TaskStore
+
+    class Store(base):
+        def __init__(self, c):
+            super().__init__(c)
+            self.conn = conn
+
+    q.TaskStore = Store
+    monkeypatch.setattr(sp, "_queue", lambda: q)
+    return cur
+
+
+PAGE = (
+    "<a href='https://testville.example/'>City of Testville</a>"
+    "<a href='https://www.facebook.com/testville'>Testville</a>"
+    "<a href='https://twin.example/'>Twin</a>"
+    "<a href='https://boroughs.org/about'>About us</a>"
+)
+# Test-only places: two places named Twin (a city and a town) make "Twin" pick the city, as the dbt match does.
+PLACES = [
+    ("testville_zz", "Testville", "city"),
+    ("twin_city_zz", "Twin", "city"),
+    ("twin_town_zz", "Twin", "town"),
+    ("other_zz", "Otherplace", "county"),
+]
+
+
+def test_submit_lists_the_places_the_links_name(monkeypatch):
+    cur = _with_places(monkeypatch, PLACES)
+    try:
+        r = _call("POST", "/api/admin/website-lookup/save-page/tasks/1/submit", json={"html": PAGE})
+        assert r.status_code == 200
+        assert r.json()["matched_places"] == [
+            {"jurisdiction_id": "testville_zz", "name": "Testville", "link_url": "https://testville.example/"},
+            {"jurisdiction_id": "twin_city_zz", "name": "Twin", "link_url": "https://twin.example/"},
+        ]
+        assert cur.params == ("PA",)
+        # A later look at the task carries no places: they belong to the answer to the save.
+        assert _call("GET", "/api/admin/website-lookup/save-page/tasks/1").json()["matched_places"] is None
+    finally:
+        app.dependency_overrides.pop(require_admin, None)
+
+
+def test_a_failed_place_match_keeps_the_save(monkeypatch):
+    _with_places(monkeypatch, [], fail=True)
+    try:
+        r = _call("POST", "/api/admin/website-lookup/save-page/tasks/1/submit", json={"html": PAGE})
+        assert r.status_code == 200
+        assert r.json()["task"]["status"] == "done" and r.json()["matched_places"] is None
+    finally:
+        app.dependency_overrides.pop(require_admin, None)

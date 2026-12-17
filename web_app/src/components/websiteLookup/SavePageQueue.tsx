@@ -16,7 +16,7 @@ import {
   type SavePageView,
 } from '../../api/websiteLookup'
 import PanelSkeleton from '../loading/PanelSkeleton'
-import { apiErrorText, progressLabel, safePageUrl, yieldLabel } from '../../utils/savePageQueue'
+import { apiErrorText, matchedLabel, progressLabel, safePageUrl, yieldLabel } from '../../utils/savePageQueue'
 
 const KEY = ['admin', 'website-lookup', 'save-page'] as const
 
@@ -75,6 +75,9 @@ export default function SavePageQueue({ onBack }: { onBack: () => void }) {
   const busy = submit.isPending || skip.isPending || reopen.isPending
   const link = safePageUrl(task?.url)
   const yielded = task ? yieldLabel(task) : null
+  // #2767: only the answer to a save carries the places; a later look at the task shows the link count alone.
+  const matches = task ? view.data?.matched_places : null
+  const matched = task ? matchedLabel(matches, task.state_code) : null
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-3 overflow-y-auto rounded-lg border border-slate-300/80 bg-white p-3 shadow-sm sm:p-4">
@@ -128,6 +131,29 @@ export default function SavePageQueue({ onBack }: { onBack: () => void }) {
                 </>
               )}
             </p>
+          )}
+          {matched && (
+            <div className="text-xs text-emerald-800" data-testid="save-page-matches">
+              <p>{matched}</p>
+              {matches && matches.length > 0 && (
+                <ul className="mt-1 list-disc pl-5">
+                  {matches.map((m) => {
+                    const href = safePageUrl(m.link_url)
+                    return (
+                      <li key={m.jurisdiction_id}>
+                        {href ? (
+                          <a href={href} target="_blank" rel="noopener noreferrer" className="underline">
+                            {m.name}
+                          </a>
+                        ) : (
+                          m.name
+                        )}
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+            </div>
           )}
           {task.status !== 'done' && (
             <form
