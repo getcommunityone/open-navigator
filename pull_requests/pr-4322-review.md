@@ -41,6 +41,13 @@ None.
   every home in it. The model's description says so; the page doesn't.
 - In a very large rural area the search stops at 10 miles, so it can miss the edges. The page says how far it looked.
 
+## Update after #4340 (2026-12-17)
+
+Main changed `/near-home` to take the device's location or a ZIP, never a street address (owner, #4340). This branch was
+merged with it: "Follow my neighborhood" now follows a location answer (a ZIP answer has no block group), and every
+"address" in its words, API docstrings and docs now says "location". Checked again after the merge: 1,455 web tests and
+357 Python tests pass, and `gold.census_block_group` built locally with its test (242,298 block groups).
+
 ## Checks
 
 - Postgres tests of migration 134 and the three routes; API, loader and web tests; type check.
