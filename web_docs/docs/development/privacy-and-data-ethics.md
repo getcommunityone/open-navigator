@@ -224,6 +224,10 @@ in served data stay "First L." unless the person claims their comment and choose
   the lookup and not stored ([Contact form privacy](./contact-form-privacy.md) is the model).
 - **A typed address finds the place and is dropped (#4258).** The browser keeps only the state, county, city and kind of
   place (`savedPlace`). The geocoder's query is masked in the access log and in traces.
+- **A home address finds what is near it and is dropped (#4216).** `POST /api/near-home` takes the address in the request
+  body, sends it to the U.S. Census Geocoder, answers once and keeps nothing: not the address, its point or its block
+  group. Distances are rounded to a tenth of a mile, and a decision is listed without the address it is about. If a
+  reader later follows their neighborhood, only its Census block group is saved.
 - **Keep it short.** Data is kept only as long as the feature needs it, then deleted.
 - **Never sell or share** users' data.
 - **Delete on request.** A user can delete their account and what they saved. State privacy laws (California's

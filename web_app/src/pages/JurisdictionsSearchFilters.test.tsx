@@ -29,7 +29,7 @@ function render(url: string, key?: unknown[], total = 0) {
 }
 
 const key = (over: { min?: number; website?: boolean; state?: string }) => [
-  'jurisdictions-search', '', [], over.state ?? '', '', '', '', '', '', over.min ?? 0, over.website ?? false, 1,
+  'jurisdictions-search', '', [], over.state ?? '', '', '', '', '', over.min ?? 0, over.website ?? false, 1,
 ]
 
 describe('Places filters', () => {

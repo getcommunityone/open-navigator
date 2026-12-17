@@ -52,7 +52,10 @@ Output: path `/jurisdictions` plus only the params that are non-empty. The input
 (`JurisdictionsSearch.tsx`, `searchParams.get('levels')`), and it drops any value that isn't one of its own level ids,
 so a mismatched name or value silently loses the filter. Does not
 invent a city or level. Scope on Places must match these params (site-wide
-scope-label rule).
+scope-label rule). Places does not read `?county=` (#4151): the search API ignores
+that name, so a county chip would claim a filter the list does not apply. A county
+government is still a level (`levels=county`). A special-district list narrowed to
+one county still uses `district_county`.
 
 ### Banner
 

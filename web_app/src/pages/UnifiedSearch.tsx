@@ -11,6 +11,7 @@ import { Link, useNavigate, useSearchParams, useLocation } from 'react-router-do
 import { useQuery, keepPreviousData } from '@tanstack/react-query'
 import api from '../lib/api'
 import { fetchTabCounts, PREVIEW_TYPES } from '../lib/searchTabCounts'
+import { buildResultTabs, formatTabCount, hasUncountedType, resultListState, totalLabel } from '../lib/searchTabState'
 import { fetchTopics, type TopicSummary } from '../api/topics'
 import { fetchMeetingBodies } from '../api/meetings'
 import { BodyFilterView } from '../components/BodyFilter'
@@ -133,6 +134,8 @@ interface SearchResponse {
   }
   /** Real per-sub-type organization counts (requested with facets=org_type, #1221). */
   org_type_totals?: Record<string, number>
+  /** Types asked for whose list timed out (#4162): their rows are missing, not zero. */
+  timed_out_types?: string[]
   results: {
     leaders?: SearchResult[]
     persons?: SearchResult[]
@@ -812,21 +815,15 @@ function UnifiedSearchInner() {
     placeholderData: keepPreviousData,
   })
 
-  const tabCounts: Record<string, number> = {}
-  const availableTabs = tabCountsData
-    ? RESULT_TABS.filter((t) => {
-        // The Legislation tab is always available — it is a browse interface,
-        // not a keyword-search result type, so it has no entry in type_totals.
-        if (t.key === 'legislation') return true
-        if (!selectedTypes.includes(t.key)) return false
-        const total = (tabCountsData.type_totals as Record<string, number | undefined> | undefined)?.[t.key] ?? 0
-        if (total > 0) {
-          tabCounts[t.key] = total
-          return true
-        }
-        return false
-      })
-    : [RESULT_TABS.find((t) => t.key === 'legislation')!]
+  // #4162: a type asked for whose count didn't come back (it took too long) keeps its tab, shown "—"; a real 0
+  // still hides it. The Legislation tab is always available (a browse interface with no entry in type_totals).
+  const countTotals = tabCountsData?.type_totals as Record<string, number | undefined> | undefined
+  const { tabs: availableTabs, counts: tabCounts } = buildResultTabs(
+    RESULT_TABS,
+    selectedTypes,
+    countTotals,
+    !!tabCountsData,
+  )
   const availableTabKeys: string[] = availableTabs.map((t) => t.key)
   // The Organizations tab names its sub-type scope when ?org_type= narrows it
   // ("Nonprofits", "Places of worship") — scope-label rule (#1221).
@@ -849,12 +846,13 @@ function UnifiedSearchInner() {
   // tab actually shown line up — otherwise "license plates" lands on Meetings (1)
   // while the headline reads 82 (mostly Bills). Ties keep RESULT_TABS order.
   const largestTabKey = availableTabs.reduce<string>(
-    (best, t) => (tabCounts[t.key] > (tabCounts[best] ?? -1) ? t.key : best),
+    (best, t) => ((tabCounts[t.key] ?? -1) > (tabCounts[best] ?? -1) ? t.key : best),
     availableTabKeys[0] ?? '',
   )
   const effectiveTab = availableTabKeys.includes(activeTab) ? activeTab : largestTabKey
   // Local laws are browsed, not searched by word, so they can still be open when no word matched.
-  const nothingFound = !isLegTab && !isCountsLoading && tabCountsData?.total_results === 0
+  // A type whose count didn't come back keeps its tab (#4162), so a zero total with such a type is not "nothing found".
+  const nothingFound = !isLegTab && !isCountsLoading && tabCountsData?.total_results === 0 && !hasUncountedType(selectedTypes, countTotals)
   const placesHandoff = placesHandoffMode({
     effectiveTab,
     requestedTab: activeTab,
@@ -868,7 +866,7 @@ function UnifiedSearchInner() {
 
   // Active-tab results — fetches ONLY the active tab's type, so `page`/`limit`
   // paginate within that single type instead of across a mixed result set.
-  const { data: wordResults, isLoading: isSearching, error } = useQuery<SearchResponse>({
+  const { data: wordResults, isLoading: isSearching, error, refetch: refetchResults, isFetching: isRefetchingResults } = useQuery<SearchResponse>({
     queryKey: ['unified-search', activeQuery, effectiveTab, selectedState, selectedCity, currentPage, sortBy, nteeCategory, orgTypesKey, selectedTopicId, selectedCauseId, selectedQuestionId, selectedDocType, selectedEin, includeFullText, selectedBody],
     queryFn: async () => {
       if (!effectiveTab) return null
@@ -2502,8 +2500,7 @@ function UnifiedSearchInner() {
               </div>
             )}
 
-            {/* No matches at all (counts came back empty). Per-tab empties can't
-                happen — a tab only exists when its count is > 0. */}
+            {/* No matches at all (counts came back empty). */}
             {nothingFound && (
               <NothingFound
                 q={activeQuery}
@@ -2531,7 +2528,7 @@ function UnifiedSearchInner() {
                   <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
                   <div>
                   <h2 className="text-xl font-semibold text-gray-900">
-                    {(tabCountsData?.total_results ?? searchResults.total_results).toLocaleString()} results
+                    {totalLabel(tabCountsData.total_results ?? searchResults.total_results, hasUncountedType(selectedTypes, countTotals))}
                     {searchResults.query || activeQuery ? ` for "${searchResults.query || activeQuery}"` : ''}
                   </h2>
                   <SpellingCorrection
@@ -2739,13 +2736,13 @@ function UnifiedSearchInner() {
                                 {getTypeIcon(key)}
                               </span>
                               {tabLabel(key, label)}
-                              {tabCounts[key] != null && (
+                              {key in tabCounts && (
                                 <span
                                   className={`ml-auto rounded-full px-2.5 py-1 text-sm font-bold ${
                                     isActive ? 'bg-primary-100 text-primary-700' : 'bg-gray-100 text-gray-600'
                                   }`}
                                 >
-                                  {tabCounts[key].toLocaleString()}
+                                  {formatTabCount(tabCounts[key])}
                                 </span>
                               )}
                             </button>
@@ -2781,13 +2778,13 @@ function UnifiedSearchInner() {
                               {getTypeIcon(key)}
                             </span>
                             {tabLabel(key, label)}
-                            {tabCounts[key] != null && (
+                            {key in tabCounts && (
                               <span
                                 className={`rounded-full px-2.5 py-1 text-sm font-bold ${
                                   isActive ? 'bg-primary-100 text-primary-700' : 'bg-gray-100 text-gray-600'
                                 }`}
                               >
-                                {tabCounts[key].toLocaleString()}
+                                {formatTabCount(tabCounts[key])}
                               </span>
                             )}
                           </button>
@@ -3324,8 +3321,26 @@ function UnifiedSearchInner() {
                   </div>
                 )}
 
+                {/* #4162: the list timed out. Say so and offer to try again; never "no results". */}
+                {resultListState(searchResults, effectiveTab) === 'timed_out' && (
+                  <div className="text-center py-12 bg-white rounded-lg border border-gray-200" role="status">
+                    <h3 className="text-lg font-semibold text-gray-900 mb-2">This search took too long</h3>
+                    <p className="text-gray-600 mb-4">
+                      The results didn't come back in time. They may be there; try again.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => { void refetchResults() }}
+                      disabled={isRefetchingResults}
+                      className="rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700 disabled:opacity-60"
+                    >
+                      {isRefetchingResults ? 'Trying again…' : 'Try again'}
+                    </button>
+                  </div>
+                )}
+
                 {/* No Results */}
-                {searchResults.total_results === 0 && (
+                {!isLegTab && resultListState(searchResults, effectiveTab) === 'empty' && (
                   <div className="text-center py-12 bg-white rounded-lg border border-gray-200">
                     <MagnifyingGlassIcon className="h-16 w-16 text-gray-300 mx-auto mb-4" />
                     <h3 className="text-lg font-semibold text-gray-900 mb-2">No results found</h3>

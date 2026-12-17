@@ -3203,6 +3203,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/event-topic/{event_topic_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Event Topic Link
+         * @description The decision or meeting page for one meeting topic; 404 when the id is unknown.
+         */
+        get: operations["get_event_topic_link_api_event_topic__event_topic_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/feed/config": {
         parameters: {
             query?: never;
@@ -4592,6 +4612,26 @@ export interface paths {
         get: operations["get_money_flow_api_money_flow_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/near-home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Near Home
+         * @description Records within a mile of an address, or with a ZIP code in their address. Nothing the reader sends is kept.
+         */
+        post: operations["near_home_api_near_home_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11527,6 +11567,16 @@ export interface components {
              */
             zoom: number;
         };
+        /**
+         * EventTopicLink
+         * @description The in-site page a meeting topic opens.
+         */
+        EventTopicLink: {
+            /** Event Topic Id */
+            event_topic_id: string;
+            /** Url */
+            url: string;
+        };
         /** Example */
         Example: {
             /** Date */
@@ -14750,6 +14800,94 @@ export interface components {
             child_percentile?: number | null;
             /** Total N */
             total_n?: number | null;
+        };
+        /** NearHome */
+        NearHome: {
+            /**
+             * Block Group Geoid
+             * @description The Census block group (12 digits): a few blocks, never the home.
+             */
+            block_group_geoid?: string | null;
+            /**
+             * Counts
+             * @default {}
+             */
+            counts: {
+                [key: string]: number;
+            };
+            county?: components["schemas"]["api__routes__governing_body__Body"] | null;
+            /** @description The city, town or county that governs the address. */
+            governing?: components["schemas"]["api__routes__governing_body__Body"] | null;
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["NearItem"][];
+            /** Left Out */
+            left_out?: string | null;
+            /**
+             * Matched
+             * @description False when Census can't place the address, or the ZIP isn't on record.
+             */
+            matched: boolean;
+            /**
+             * Matched Address
+             * @description The address as Census read it, for the reader to check.
+             */
+            matched_address?: string | null;
+            /** Radius Miles */
+            radius_miles?: number | null;
+            /**
+             * Scope
+             * @default mile
+             * @enum {string}
+             */
+            scope: "mile" | "zip";
+            /**
+             * Unavailable
+             * @description Kinds that couldn't be read just now. Not the same as none.
+             * @default []
+             */
+            unavailable: ("decision" | "data_center" | "health" | "food" | "shelter" | "jobs")[];
+        };
+        /** NearHomeRequest */
+        NearHomeRequest: {
+            /**
+             * Address
+             * @description A one-line US street address, or a 5-digit ZIP code.
+             */
+            address: string;
+        };
+        /** NearItem */
+        NearItem: {
+            /**
+             * Day
+             * @description A decision's meeting date, YYYY-MM-DD.
+             */
+            day?: string | null;
+            /**
+             * Detail
+             * @description The listing's own street address, or a decision's government and outcome.
+             */
+            detail?: string | null;
+            /**
+             * Distance Miles
+             * @description Straight line, rounded to a tenth. Null in a ZIP answer.
+             */
+            distance_miles?: number | null;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "decision" | "data_center" | "health" | "food" | "shelter" | "jobs";
+            /** Name */
+            name: string;
+            /** Phone */
+            phone?: string | null;
+            /** Source Url */
+            source_url?: string | null;
         };
         /**
          * NearbySiteOut
@@ -27934,6 +28072,37 @@ export interface operations {
             };
         };
     };
+    get_event_topic_link_api_event_topic__event_topic_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_topic_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventTopicLink"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_feed_config_api_feed_config_get: {
         parameters: {
             query?: never;
@@ -30247,6 +30416,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MoneyFlowResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    near_home_api_near_home_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NearHomeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NearHome"];
                 };
             };
             /** @description Validation Error */
