@@ -18,7 +18,7 @@ import os
 import sys
 import requests
 from functools import lru_cache
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 from api.errors import ErrorDetail, parse_error
 from api.telemetry import tracer
@@ -980,6 +980,7 @@ async def count_events(
     topic_tsquery: Optional[str] = None,
     county_fips: Optional[str] = None,
     body_type: Optional[str] = None,
+    dates: Optional[search_postgres.DateRange] = None,
 ) -> int:
     """Count meetings matching the events search filters.
 
@@ -1008,7 +1009,7 @@ async def count_events(
     has_query = bool(query and query.strip())
     q = query.strip() if has_query else ""
 
-    cache_key = f"count_events_{norm_state}_{city}_{county_fips}_{query}_{topic_tsquery}_{body_type}"
+    cache_key = f"count_events_{norm_state}_{city}_{county_fips}_{query}_{topic_tsquery}_{body_type}_{dates}"
     now = datetime.now()
     if cache_key in _count_cache:
         cached_time = _count_cache_ttl.get(cache_key)
@@ -1103,6 +1104,9 @@ async def count_events(
                 )
             if body_idx:
                 em_where.append(search_postgres.meeting_body_exists("em.video_id", body_idx))
+            em_where.extend(
+                search_postgres.date_range_where(search_postgres.MEETING_DAY.format(m="em"), dates, params, iso_text=True)
+            )
             em_where_sql = " AND ".join(em_where) if em_where else "TRUE"
 
             # ---- Unanalyzed leg (every meeting-video not already analyzed) ----
@@ -1132,6 +1136,8 @@ async def count_events(
                 ed_where.append(f"to_tsvector('english', ed.content) @@ to_tsquery('english', ${topic_idx})")
             if body_idx:
                 ed_where.append(search_postgres.meeting_body_exists("ed.video_id", body_idx))
+            ed_day = search_postgres.text_day("ed.event_date", bool(has_query or topic_idx))
+            ed_where.extend(search_postgres.date_range_where(ed_day, dates, params))
             # Same dedup as search_events_pg: exclude videos already analyzed.
             ed_where.append(
                 "NOT EXISTS (SELECT 1 FROM event_meeting em2 WHERE em2.video_id = ed.video_id)"
@@ -1153,6 +1159,7 @@ async def count_events(
                 use_county=use_county,
                 county_names_lower_idx=county_names_lower_idx,
                 body_idx=body_idx,
+                date_where=search_postgres.date_range_where("dm.meeting_date", dates, params) if _match else [],
             )
             dm_count_sql = (
                 f"+ (SELECT count(DISTINCT dm.video_id) FROM data_center_meeting_mention dm WHERE {dm_where_sql})"
@@ -1203,6 +1210,7 @@ async def count_decisions(
     question_id: Optional[str] = None,
     topic_tsquery: Optional[str] = None,
     county_fips: Optional[str] = None,
+    dates: Optional[search_postgres.DateRange] = None,
 ) -> int:
     """Count governance decisions matching the decisions search filters.
 
@@ -1221,7 +1229,7 @@ async def count_decisions(
     has_query = bool(query and query.strip())
     q = query.strip() if has_query else ""
 
-    cache_key = f"count_decisions_{norm_state}_{city}_{county_fips}_{query}_{question_id}_{topic_tsquery}"
+    cache_key = f"count_decisions_{norm_state}_{city}_{county_fips}_{query}_{question_id}_{topic_tsquery}_{dates}"
     now = datetime.now()
     if cache_key in _count_cache:
         cached_time = _count_cache_ttl.get(cache_key)
@@ -1290,6 +1298,8 @@ async def count_decisions(
                 params.append(topic_tsquery)
                 idx += 1
 
+            where_clauses.extend(search_postgres.decision_date_exists(dates, params, "d.c1_event_id"))
+
             where_sql = " AND ".join(where_clauses) if where_clauses else "TRUE"
             sql = f"SELECT count(*) FROM event_decision d WHERE {where_sql}"
 
@@ -1312,6 +1322,7 @@ async def count_bills(
     query: Optional[str] = None,
     state: Optional[str] = None,
     city: Optional[str] = None,
+    dates: Optional[search_postgres.DateRange] = None,
 ) -> int:
     """Count meeting-referenced legislation matching the bills search filters.
 
@@ -1329,7 +1340,7 @@ async def count_bills(
     has_query = bool(query and query.strip())
     q = query.strip() if has_query else ""
 
-    cache_key = f"count_bills_{norm_state}_{city}_{query}"
+    cache_key = f"count_bills_{norm_state}_{city}_{query}_{dates}"
     now = datetime.now()
     if cache_key in _count_cache:
         cached_time = _count_cache_ttl.get(cache_key)
@@ -1367,6 +1378,8 @@ async def count_bills(
                 params.append(f"%{q}%")
                 idx += 2
 
+            where_clauses.extend(search_postgres.decision_date_exists(dates, params, "event_bill.c1_event_id"))
+
             where_sql = " AND ".join(where_clauses) if where_clauses else "TRUE"
             sql = f"SELECT count(*) FROM event_bill WHERE {where_sql}"
 
@@ -1389,6 +1402,9 @@ async def count_bills(
                     if norm_state:
                         leg_params.append(norm_state.upper())
                         leg_state = " AND state_code = $2"
+                    leg_state += "".join(
+                        f" AND {c}" for c in search_postgres.date_range_where("latest_action_date", dates, leg_params)
+                    )
                     leg_sql = (
                         "SELECT count(*) FROM bills "
                         "WHERE to_tsvector('english', coalesce(title, '')) "
@@ -1415,6 +1431,7 @@ async def count_documents(
     state: Optional[str] = None,
     city: Optional[str] = None,
     county_fips: Optional[str] = None,
+    dates: Optional[search_postgres.DateRange] = None,
 ) -> int:
     """Count meeting transcripts matching the documents search filters.
 
@@ -1432,7 +1449,7 @@ async def count_documents(
     has_query = bool(query and query.strip())
     q = query.strip() if has_query else ""
 
-    cache_key = f"count_documents_{norm_state}_{city}_{county_fips}_{query}"
+    cache_key = f"count_documents_{norm_state}_{city}_{county_fips}_{query}_{dates}"
     now = datetime.now()
     if cache_key in _count_cache:
         cached_time = _count_cache_ttl.get(cache_key)
@@ -1480,6 +1497,8 @@ async def count_documents(
                 params.append(q)
                 idx += 1
 
+            where_clauses.extend(search_postgres.date_range_where(search_postgres.text_day("event_date", has_query), dates, params))
+
             where_sql = " AND ".join(where_clauses) if where_clauses else "TRUE"
             # #3271: an Open Publica copy whose meeting's main copy has a transcript isn't counted (nor listed).
             keyed_where = f"{where_sql} AND {search_postgres.not_copy_of_sql('event_documents.video_id', 'event_documents')}"
@@ -1510,6 +1529,7 @@ async def count_meeting_documents(
     state: Optional[str] = None,
     city: Optional[str] = None,
     document_type: Optional[str] = None,
+    dates: Optional[search_postgres.DateRange] = None,
 ) -> int:
     """Count official meeting documents matching the search filters.
 
@@ -1524,7 +1544,7 @@ async def count_meeting_documents(
     has_query = bool(query and query.strip())
     q = query.strip() if has_query else ""
 
-    cache_key = f"count_meeting_documents_{norm_state}_{city}_{document_type}_{query}"
+    cache_key = f"count_meeting_documents_{norm_state}_{city}_{document_type}_{query}_{dates}"
     now = datetime.now()
     if cache_key in _count_cache:
         cached_time = _count_cache_ttl.get(cache_key)
@@ -1566,6 +1586,8 @@ async def count_meeting_documents(
                 )
                 params.append(q)
                 idx += 1
+
+            where_clauses.extend(search_postgres.date_range_where(search_postgres.text_day("doc_date", has_query), dates, params))
 
             where_sql = " AND ".join(where_clauses) if where_clauses else "TRUE"
             sql = f"SELECT count(*) FROM event_meeting_document WHERE {where_sql}"
@@ -1949,16 +1971,21 @@ async def count_jurisdictions(**filters: Any) -> int:
         return count
 
 
-async def count_news(query: Optional[str] = None, state: Optional[str] = None, city: Optional[str] = None) -> int:
+async def count_news(
+    query: Optional[str] = None,
+    state: Optional[str] = None,
+    city: Optional[str] = None,
+    dates: Optional[search_postgres.DateRange] = None,
+) -> int:
     """Count news stories in scope after the serving-time name gate (the same rows search_news_pg lists). Cached 1h."""
-    cache_key = f"count_news_{query}_{state}_{city}"
+    cache_key = f"count_news_{query}_{state}_{city}_{dates}"
     now = datetime.now()
     cached_time = _count_cache_ttl.get(cache_key)
     if cache_key in _count_cache and cached_time and (now - cached_time).total_seconds() < 3600:
         return _count_cache[cache_key]
     with tracer.start_as_current_span("search.count_news") as span:
         try:
-            count = len(await search_postgres.news_matches(query, state, city))
+            count = len(await search_postgres.news_matches(query, state, city, dates))
             span.set_attribute("search.count", count)
             _count_cache[cache_key] = count
             _count_cache_ttl[cache_key] = now
@@ -2047,6 +2074,10 @@ def _as_typed_total(type_totals: dict[str, int], results: list[Any]) -> int:
     )
 
 
+# The result types that carry a date, so a date range can filter them (#4268).
+DATED_TYPES = frozenset({'meetings', 'decisions', 'documents', 'meeting_documents', 'bills', 'news'})
+
+
 @router.get("/search")
 @router.get("/search/", include_in_schema=False)
 @search_cache.cached_search  # #4139: repeat searches are answered from a bounded in-process cache
@@ -2078,6 +2109,8 @@ async def unified_search(
     page: int = Query(1, ge=1, description="Page number (alternative to offset)"),
     enrich: bool = Query(False, description="Enable API enrichment (slower - fetches logos, causes from Every.org)"),
     counts_only: bool = Query(False, description="Counts only (#1225): skip every row search (and its snippets) and return type_totals holding only the types a count query actually counted. A type with no count query here (e.g. jurisdictions, or leaders/persons/grants with no query or place) is omitted, never estimated from a capped row fetch; results stay empty. For the home 'Search in' picker badges."),
+    date_from: Optional[date] = Query(None, description="First day, YYYY-MM-DD, included (#4268). Keeps meetings, decisions, documents, meeting_documents, bills and news dated on or after it. While a range is set, types with no date are left out, and a record with no date never matches."),
+    date_to: Optional[date] = Query(None, description="Last day, YYYY-MM-DD, included (#4268). 422 when it is before date_from."),
     sort: str = Query('relevance', description="Sort order: relevance, name-asc, name-desc, revenue-asc, revenue-desc, assets-asc, assets-desc")
 ):
     """
@@ -2106,6 +2139,10 @@ async def unified_search(
     # 🔍 DEBUG LOGGING - Log all incoming request parameters
     logger.info(f"🔍 SEARCH REQUEST: q={q!r}, types={types!r}, state={state!r}, city={city!r}, county_fips={county_fips!r}, jurisdiction_id={jurisdiction_id!r}, jurisdiction_levels={jurisdiction_levels!r}, ntee_code={ntee_code!r}, ein={ein!r}, session={session!r}, topic_id={topic_id!r}, question_id={question_id!r}, limit={limit}, offset={offset}, page={page}, enrich={enrich}, sort={sort!r}")
     
+    dates = (date_from, date_to) if date_from or date_to else None
+    if date_from and date_to and date_to < date_from:
+        raise HTTPException(status_code=422, detail="The end date is before the start date.")
+
     try:
         # Calculate offset from page if offset not explicitly provided
         if offset == 0 and page > 1:
@@ -2143,6 +2180,10 @@ async def unified_search(
         if not PERSONS_SEARCH_ENABLED:
             requested_types = [t for t in requested_types if t != 'persons']
 
+        # #4268: a type with no date can't answer "since June", so it is left out rather than shown whole.
+        if dates:
+            requested_types = [t for t in requested_types if t in DATED_TYPES]
+
         # Organization sub-types (#1221): whitelisted vocabulary, 400 on unknown
         # (same convention as an unknown cause_id).
         try:
@@ -2179,10 +2220,10 @@ async def unified_search(
         if _facet_parts:
             # Each facet is an OR-cluster; AND the facets so both narrow the result.
             topic_tsquery = " & ".join(f"({p})" for p in _facet_parts)
-            _topic_types = {'decisions', 'meetings', 'topics'}
+            _topic_types = {'decisions', 'meetings'} if dates else {'decisions', 'meetings', 'topics'}
             requested_types = [t for t in requested_types if t in _topic_types] or list(_topic_types)
         if question_id:
-            _question_types = {'decisions', 'questions'}
+            _question_types = {'decisions'} if dates else {'decisions', 'questions'}
             requested_types = [t for t in requested_types if t in _question_types] or list(_question_types)
 
         # --- Natural-language place detection -------------------------------
@@ -2252,13 +2293,13 @@ async def unified_search(
             search_tasks.append(('leaders', search_postgres.search_officials_pg(q, state, city=city, limit=search_limit, county_fips=county_fips)))
 
         if 'meetings' in requested_types:
-            search_tasks.append(('meetings', search_postgres.search_events_pg(q, state, city=city, limit=search_limit, offset=search_offset, topic_tsquery=topic_tsquery, county_fips=county_fips, sort=sort, body_type=body_type)))
+            search_tasks.append(('meetings', search_postgres.search_events_pg(q, state, city=city, limit=search_limit, offset=search_offset, topic_tsquery=topic_tsquery, county_fips=county_fips, sort=sort, body_type=body_type, dates=dates)))
 
         if 'organizations' in requested_types:
             search_tasks.append(('organizations', search_postgres.search_organizations_pg(q, state, city, ntee_code, ein, jurisdiction_id=jurisdiction_id, limit=search_limit, offset=search_offset, sort=sort, county_fips=county_fips, org_types=org_types)))
 
         if 'bills' in requested_types:
-            search_tasks.append(('bills', search_postgres.search_bills_pg(q, state, session, city=city, limit=search_limit, offset=search_offset)))
+            search_tasks.append(('bills', search_postgres.search_bills_pg(q, state, session, city=city, limit=search_limit, offset=search_offset, dates=dates)))
 
         if 'grants' in requested_types:
             # Nonprofit grants (public.grant) — ILIKE over grantor/grantee/purpose,
@@ -2276,13 +2317,13 @@ async def unified_search(
 
         if 'news' in requested_types:
             # News stories (public.news_story, name-gated; #1941). Title FTS with a <mark> headline; state/city scoped.
-            search_tasks.append(('news', search_postgres.search_news_pg(q, state, city=city, limit=search_limit, offset=search_offset)))
+            search_tasks.append(('news', search_postgres.search_news_pg(q, state, city=city, limit=search_limit, offset=search_offset, dates=dates)))
 
         if 'topics' in requested_types:
             search_tasks.append(('topics', search_postgres.search_topics_pg(q, state, ntee_code, city=city, limit=search_limit, offset=search_offset, topic_tsquery=topic_tsquery)))
 
         if 'decisions' in requested_types:
-            search_tasks.append(('decisions', search_postgres.search_decisions_pg(q, state, city=city, sort=sort, limit=search_limit, offset=search_offset, question_id=question_id, topic_tsquery=topic_tsquery, county_fips=county_fips)))
+            search_tasks.append(('decisions', search_postgres.search_decisions_pg(q, state, city=city, sort=sort, limit=search_limit, offset=search_offset, question_id=question_id, topic_tsquery=topic_tsquery, county_fips=county_fips, dates=dates)))
 
         if 'questions' in requested_types:
             # Cross-jurisdiction policy-question registry (public.policy_question):
@@ -2292,12 +2333,12 @@ async def unified_search(
 
         if 'documents' in requested_types:
             # Full-text search over meeting transcripts (public.event_documents)
-            search_tasks.append(('documents', search_postgres.search_documents_pg(q, state, city=city, limit=search_limit, offset=search_offset, county_fips=county_fips, sort=sort)))
+            search_tasks.append(('documents', search_postgres.search_documents_pg(q, state, city=city, limit=search_limit, offset=search_offset, county_fips=county_fips, sort=sort, dates=dates)))
 
         if 'meeting_documents' in requested_types:
             # Full-text search over official meeting documents — agenda / minutes /
             # attachments (public.event_meeting_document), filterable by document_type.
-            search_tasks.append(('meeting_documents', search_postgres.search_meeting_documents_pg(q, state, city=city, document_type=document_type, limit=search_limit, offset=search_offset, sort=sort)))
+            search_tasks.append(('meeting_documents', search_postgres.search_meeting_documents_pg(q, state, city=city, document_type=document_type, limit=search_limit, offset=search_offset, sort=sort, dates=dates)))
 
         if 'causes' in requested_types:
             # NTEE causes now come from public.tag (vocabulary='ntee'); the old
@@ -2365,21 +2406,22 @@ async def unified_search(
         if 'meetings' in requested_types:
             count_tasks.append(('meetings', count_events(
                 query=q, state=state, city=city, topic_tsquery=topic_tsquery, county_fips=county_fips,
-                body_type=body_type,
+                body_type=body_type, dates=dates,
             )))
 
         if 'decisions' in requested_types:
             count_tasks.append(('decisions', count_decisions(
-                query=q, state=state, city=city, question_id=question_id, topic_tsquery=topic_tsquery, county_fips=county_fips
+                query=q, state=state, city=city, question_id=question_id, topic_tsquery=topic_tsquery, county_fips=county_fips,
+                dates=dates,
             )))
 
         if 'bills' in requested_types:
-            count_tasks.append(('bills', count_bills(query=q, state=state, city=city)))
+            count_tasks.append(('bills', count_bills(query=q, state=state, city=city, dates=dates)))
         if 'documents' in requested_types:
-            count_tasks.append(('documents', count_documents(query=q, state=state, city=city, county_fips=county_fips)))
+            count_tasks.append(('documents', count_documents(query=q, state=state, city=city, county_fips=county_fips, dates=dates)))
 
         if 'meeting_documents' in requested_types:
-            count_tasks.append(('meeting_documents', count_meeting_documents(query=q, state=state, city=city, document_type=document_type)))
+            count_tasks.append(('meeting_documents', count_meeting_documents(query=q, state=state, city=city, document_type=document_type, dates=dates)))
 
         if 'topics' in requested_types:
             count_tasks.append(('topics', count_topics(
@@ -2396,7 +2438,7 @@ async def unified_search(
             count_tasks.append(('grant_opportunities', count_grant_opportunities(query=q)))
 
         if 'news' in requested_types:
-            count_tasks.append(('news', count_news(query=q, state=state, city=city)))
+            count_tasks.append(('news', count_news(query=q, state=state, city=city, dates=dates)))
 
         # Grants: public.grant is ~6.7M rows with NO full-text index, so an
         # UNSCOPED count is a ~10s seq-scan. Only run when location-scoped.
@@ -2673,6 +2715,9 @@ async def unified_search(
                 "question_id": question_id,
                 "types": requested_types,
                 "sort": sort,
+                # #4268: the range in force; null when that end is open.
+                "date_from": date_from.isoformat() if date_from else None,
+                "date_to": date_to.isoformat() if date_to else None,
                 # True when state/city were parsed out of a "<city> <state>"
                 # query (e.g. "atlanta georgia") rather than passed explicitly,
                 # so the frontend can show the scope label + sync the URL.

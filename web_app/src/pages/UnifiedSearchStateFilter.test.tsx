@@ -58,6 +58,12 @@ describe('Filters in use (#4267)', () => {
     expect(chips('?q=zoning')).toEqual([])
   })
 
+  it('names a date range by its days, and says what it leaves out (#4268)', () => {
+    expect(chips('?q=zoning&date_from=2026-06-01&date_to=2026-11-30')).toEqual(['Jun 1, 2026 to Nov 30, 2026'])
+    expect(page('?q=zoning&date_from=2026-06-01')).toContain('other kinds of result are left out')
+    expect(page('?q=zoning')).not.toContain('dates-note')
+  })
+
   it('reads the state from an older place link', () => {
     const details = encodeURIComponent(JSON.stringify([{ type: 'City', name: 'Tuscaloosa' }, { type: 'State', name: 'Alabama' }]))
     expect(chips(`?jurisdiction_details=${details}`).slice(0, 2)).toEqual(['Alabama', 'Tuscaloosa'])

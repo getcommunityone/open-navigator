@@ -2,7 +2,7 @@
 PostgreSQL-based search functions
 Uses indexed search tables for fast queries (10-100x faster than parquet)
 """
-from typing import Any, Dict, Optional, List, Tuple
+from typing import Any, Dict, Optional, List, Sequence, Tuple
 from urllib.parse import quote
 from loguru import logger
 import asyncio
@@ -10,7 +10,7 @@ import asyncpg
 import json
 import os
 import re
-from datetime import datetime
+from datetime import date, datetime
 from dataclasses import dataclass
 from api.utils.formatters import format_organization_id, format_role_type, format_title
 from api.database import create_serving_pool
@@ -1666,6 +1666,53 @@ def date_sort_direction(sort: Optional[str]) -> Optional[str]:
     return None
 
 
+# A search's date range (#4268): first day, last day, both included, either left open.
+DateRange = Tuple[Optional[date], Optional[date]]
+
+# event_meeting keeps its date as text, and some rows say 'unknown': only a real ISO date counts.
+MEETING_DAY = "(CASE WHEN {m}.meeting_date ~ '^[0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}}' THEN left({m}.meeting_date, 10) END)"
+# A decision's day, as its result shows it: the event's date, else the meeting's.
+DECISION_DAY = (
+    "(CASE WHEN COALESCE(NULLIF({m}.event_date, ''), NULLIF({m}.meeting_date, '')) "
+    "~ '^[0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}}' "
+    "THEN left(COALESCE(NULLIF({m}.event_date, ''), NULLIF({m}.meeting_date, '')), 10) END)"
+)
+
+
+def date_range_where(
+    col: str, dates: Optional[DateRange], params: List[Any], *, iso_text: bool = False
+) -> List[str]:
+    """The WHERE clauses that keep ``col`` inside ``dates`` (#4268). Adds its values to ``params``; none without a range.
+
+    A row with no date never matches. ``iso_text`` is for a column that holds 'YYYY-MM-DD' as text, which sorts as dates do.
+    """
+    out: List[str] = []
+    for op, day in zip((">=", "<="), dates or ()):
+        if day is not None:
+            params.append(day.isoformat() if iso_text else day)
+            out.append(f"{col} {op} ${len(params)}::{'text' if iso_text else 'date'}")
+    return out
+
+
+def text_day(col: str, has_match: bool) -> str:
+    """The date column of a table of long texts, as a date range compares it (#4268).
+
+    With words to match, ``+ 0`` keeps Postgres off the date index. It would otherwise take the state's rows in the range
+    and parse each whole transcript for the words (58 s for "zoning" in Texas, against 0.5 s through the text index).
+    """
+    return f"({col} + 0)" if has_match else col
+
+
+def decision_date_exists(dates: Optional[DateRange], params: List[Any], event_col: str) -> List[str]:
+    """Keeps a decision, or a bill named at a meeting, by the date of its meeting (``event_col`` is its c1_event_id)."""
+    inner = date_range_where(DECISION_DAY.format(m="dm_day"), dates, params, iso_text=True)
+    if not inner:
+        return []
+    return [
+        f"EXISTS (SELECT 1 FROM event_meeting dm_day WHERE dm_day.c1_event_id = {event_col} AND {' AND '.join(inner)})"
+    ]
+
+
 def meeting_body_exists(video_col: str, body_idx: int) -> str:
     """EXISTS predicate: the meeting keyed by ``video_col`` was held by the body type in ``$body_idx`` (#2822).
 
@@ -1768,6 +1815,7 @@ def meeting_passage_where(
     use_county: bool,
     county_names_lower_idx: Optional[int],
     body_idx: Optional[int] = None,
+    date_where: Sequence[str] = (),
 ) -> Optional[str]:
     """WHERE for the meeting-passage leg of meeting search (#1007), or None when it doesn't apply.
 
@@ -1790,6 +1838,7 @@ def meeting_passage_where(
         where.append(f"lower(dm.jurisdiction_name) = lower(${city_idx})")
     if body_idx:
         where.append(meeting_body_exists("dm.video_id", body_idx))
+    where.extend(date_where)
     where.append("NOT EXISTS (SELECT 1 FROM event_meeting em3 WHERE em3.video_id = dm.video_id)")
     where.append("NOT EXISTS (SELECT 1 FROM event_documents ed3 WHERE ed3.video_id = dm.video_id)")
     return " AND ".join(where)
@@ -1805,6 +1854,7 @@ async def search_events_pg(
     county_fips: Optional[str] = None,
     sort: Optional[str] = None,
     body_type: Optional[str] = None,
+    dates: Optional[DateRange] = None,
 ) -> List[SearchResult]:
     """
     Search meetings using PostgreSQL.
@@ -1949,6 +1999,7 @@ async def search_events_pg(
             )
         if body_idx:
             em_where.append(meeting_body_exists("em.video_id", body_idx))
+        em_where.extend(date_range_where(MEETING_DAY.format(m="em"), dates, params, iso_text=True))
         em_where_sql = " AND ".join(em_where) if em_where else "TRUE"
 
         # ---- Unanalyzed leg (every meeting-video not already analyzed) --------
@@ -1983,6 +2034,7 @@ async def search_events_pg(
             ed_where.append(f"to_tsvector('english', ed.content) @@ to_tsquery('english', ${topic_idx})")
         if body_idx:
             ed_where.append(meeting_body_exists("ed.video_id", body_idx))
+        ed_where.extend(date_range_where(text_day("ed.event_date", bool(has_query or topic_idx)), dates, params))
         # Dedup: never show a transcript whose video is already an analyzed meeting.
         ed_where.append(
             "NOT EXISTS (SELECT 1 FROM event_meeting em2 WHERE em2.video_id = ed.video_id)"
@@ -1996,6 +2048,9 @@ async def search_events_pg(
         # cast to text — no regex guard needed. The id tiebreaker keeps OFFSET
         # paging stable when rows share a date (or are undated).
         em_iso = "(CASE WHEN em.meeting_date ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN em.meeting_date END)"
+
+        # Bound here, before LIMIT, and only when the passage leg runs: Postgres can't type a value no clause uses.
+        dm_dates = date_range_where("dm.meeting_date", dates, params) if (has_query or topic_idx) else []
 
         # LIMIT/OFFSET apply to the MERGED set so single-type browse paging is
         # correct. Registered AFTER all WHERE params so the $n indices above hold.
@@ -2040,6 +2095,7 @@ async def search_events_pg(
             use_county=use_county,
             county_names_lower_idx=county_names_lower_idx,
             body_idx=body_idx,
+            date_where=dm_dates,
         )
         # Passage leg snippet: the meeting's matching passages, tags stripped, headlined on the match query.
         _dm_snippet = (
@@ -2419,6 +2475,7 @@ async def search_documents_pg(
     offset: int = 0,
     county_fips: Optional[str] = None,
     sort: Optional[str] = None,
+    dates: Optional[DateRange] = None,
 ) -> List[SearchResult]:
     """
     Full-text search over event documents (meeting transcripts) using PostgreSQL.
@@ -2474,6 +2531,9 @@ async def search_documents_pg(
             )
             params.append(city.strip())
             param_idx += 1
+
+        where_clauses.extend(date_range_where(text_day("event_date", bool(query and query.strip())), dates, params))
+        param_idx = len(params) + 1
 
         # Full-text body search over the transcript body. The serving copy drops
         # the materialized content_tsv column, so the MATCH is on the EXPRESSION
@@ -2703,6 +2763,7 @@ async def search_meeting_documents_pg(
     limit: int = 10,
     offset: int = 0,
     sort: Optional[str] = None,
+    dates: Optional[DateRange] = None,
 ) -> List[SearchResult]:
     """Full-text search over official meeting documents (agenda / minutes /
     attachments) backed by public.event_meeting_document.
@@ -2756,6 +2817,9 @@ async def search_meeting_documents_pg(
             )
             params.append(city.strip())
             param_idx += 1
+
+        where_clauses.extend(date_range_where(text_day("doc_date", bool(query and query.strip())), dates, params))
+        param_idx = len(params) + 1
 
         if query and query.strip():
             where_clauses.append(
@@ -2879,7 +2943,8 @@ async def search_bills_pg(
     session: Optional[str] = None,
     city: Optional[str] = None,
     limit: int = 10,
-    offset: int = 0
+    offset: int = 0,
+    dates: Optional[DateRange] = None,
 ) -> List[SearchResult]:
     """
     Search legislation referenced in meetings, backed by the public.event_bill mart
@@ -2925,6 +2990,9 @@ async def search_bills_pg(
             )
             params.append(city.strip())
             param_idx += 1
+
+        where_clauses.extend(decision_date_exists(dates, params, "event_bill.c1_event_id"))
+        param_idx = len(params) + 1
 
         # Text search across title + official number (the only text event_bill carries)
         if query and query.strip():
@@ -3044,6 +3112,9 @@ async def search_bills_pg(
                     if state:
                         leg_params.append(state.upper())
                         leg_state = " AND state_code = $2"
+                    leg_state += "".join(
+                        f" AND {c}" for c in date_range_where("latest_action_date", dates, leg_params)
+                    )
                     leg_params.append(limit)
                     leg_sql = f"""
                         SELECT identifier, title, session_name, state_code, year
@@ -3287,6 +3358,7 @@ async def search_decisions_pg(
     question_id: Optional[str] = None,
     topic_tsquery: Optional[str] = None,
     county_fips: Optional[str] = None,
+    dates: Optional[DateRange] = None,
 ) -> List[SearchResult]:
     """
     Search governance decisions, backed by the public.event_decision mart
@@ -3343,6 +3415,9 @@ async def search_decisions_pg(
             )
             params.append(city.strip())
             param_idx += 1
+
+        where_conditions.extend(decision_date_exists(dates, params, "d.c1_event_id"))
+        param_idx = len(params) + 1
 
         has_query = bool(query and query.strip())
         rank_idx = None
@@ -4168,6 +4243,7 @@ async def news_matches(
     query: Optional[str] = None,
     state: Optional[str] = None,
     city: Optional[str] = None,
+    dates: Optional[DateRange] = None,
 ) -> List[dict]:
     """News stories in scope that pass the serving-time name gate, best match first.
 
@@ -4196,6 +4272,8 @@ async def news_matches(
         where.append(f"s.state_code = {_p(state.upper())}")
     if city and city.strip():
         where.append(f"(j.name IS NOT NULL AND {place_name_sql('j.name', _p(normalize_place_name(city.strip())) + '::text')})")
+    # The day as the result shows it (UTC).
+    where.extend(date_range_where("(s.story_at AT TIME ZONE 'UTC')::date", dates, params))
     if has_query:
         qi = _p(query.strip())
         where.append(f"to_tsvector('english', s.title) @@ plainto_tsquery('english', {qi}::text)")
@@ -4238,6 +4316,7 @@ async def search_news_pg(
     city: Optional[str] = None,
     limit: int = 10,
     offset: int = 0,
+    dates: Optional[DateRange] = None,
 ) -> List[SearchResult]:
     """News stories as search results (``result_type='news'``). See ``news_matches`` for scope and gates.
 
@@ -4245,7 +4324,7 @@ async def search_news_pg(
     text query it is the plain headline. ``url`` is the publisher's link (external).
     """
     try:
-        rows = await news_matches(query, state, city)
+        rows = await news_matches(query, state, city, dates)
     except Exception as e:
         logger.error(f"PostgreSQL news search error: {e}")
         return []

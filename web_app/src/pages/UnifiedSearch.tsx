@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useMemo } from 'react'
+import DateFilter from '../components/search/DateFilter'
 import FilterChips from '../components/search/FilterChips'
 import NothingFound from '../components/search/NothingFound'
 import SearchBrowse from '../components/search/SearchBrowse'
@@ -19,6 +20,7 @@ import StateSelect from '../components/StateSelect'
 import { withStateFilter } from '../lib/searchStateFilter'
 import { STATE_CODES } from '../lib/usStates'
 import { grouped } from '../utils/resultGroups'
+import { DATED_TYPES, datesFromUrl, rangeLabel } from '../utils/searchDates'
 import { pageFromUrl, patchSearch, typesFromUrl, typesParam, type FilterChip, type SearchPatch } from '../utils/searchUrl'
 import { sanitizeBody, meetingsScopeLabel } from '../lib/bodyFilter'
 import { fetchPolicyQuestions, type PolicyQuestionSummary } from '../api/policyQuestions'
@@ -574,8 +576,11 @@ function UnifiedSearchInner() {
   useEffect(() => setQuery(activeQuery), [activeQuery])
   useDocumentTitle(activeQuery.trim() ? `Search: ${activeQuery.trim()}` : 'Search')
   const selectedEin = searchParams.get('ein') || ''
-  const selectedTypes = typesFromUrl(searchParams, ALL_RESULT_TYPE_KEYS)
-  const typesNarrowed = selectedTypes.length !== RESULT_TYPES.length
+  // What the reader ticked. While a date range is set (#4268) only the kinds that have a date are searched.
+  const pickedTypes = typesFromUrl(searchParams, ALL_RESULT_TYPE_KEYS)
+  const typesNarrowed = pickedTypes.length !== RESULT_TYPES.length
+  const dates = datesFromUrl(searchParams)
+  const selectedTypes = dates ? pickedTypes.filter((t) => DATED_TYPES.includes(t)) : pickedTypes
   // Meeting-document type filter ('' = all; 'agenda' | 'minutes' | 'attachment').
   // Gated on the 'meeting_documents' result type.
   const selectedDocType = searchParams.get('document_type') || ''
@@ -731,8 +736,9 @@ function UnifiedSearchInner() {
   // quick-nav tiles, etc.) always arrive with an explicit `?types=` param, so
   // we gate that mode on the URL param instead of the always-populated state.
   const searchEnabled =
-    selectedTypes.length > 0 &&
+    pickedTypes.length > 0 &&
     (activeQuery.length >= 2 ||
+      dates !== null ||
       selectedState !== '' ||
       !!searchParams.get('types') ||
       selectedEin !== '' ||
@@ -757,6 +763,8 @@ function UnifiedSearchInner() {
     if (selectedDocType) params.document_type = selectedDocType
     if (includeFullText) params.full_text = 'true'
     if (selectedBody) params.body_type = selectedBody
+    if (dates?.from) params.date_from = dates.from
+    if (dates?.to) params.date_to = dates.to
     return params
   }
 
@@ -766,7 +774,7 @@ function UnifiedSearchInner() {
   // cached counts; only a changed query/filter set refetches. limit=1 keeps the
   // per-type fetch minimal — we only consume `type_totals`, not the rows.
   const { data: tabCountsData, isLoading: isCountsLoading } = useQuery<SearchResponse>({
-    queryKey: ['search-tab-counts', activeQuery, [...selectedTypes].sort().join(','), selectedState, selectedCity, sortBy, nteeCategory, orgTypesKey, selectedTopicId, selectedCauseId, selectedQuestionId, selectedDocType, selectedEin, includeFullText, selectedBody],
+    queryKey: ['search-tab-counts', activeQuery, [...selectedTypes].sort().join(','), selectedState, selectedCity, sortBy, nteeCategory, orgTypesKey, selectedTopicId, selectedCauseId, selectedQuestionId, selectedDocType, selectedEin, includeFullText, selectedBody, dates?.from, dates?.to],
     queryFn: async () => {
       if (!searchEnabled) return null
       // #4139: counts only (no row searches or snippets); fetchTabCounts asks for the few types the API can't count
@@ -793,7 +801,7 @@ function UnifiedSearchInner() {
   // when it's still available, else the first available tab.
   // Legislation browse queries (#2894) — run when the user has the Legislation
   // tab selected.  Facets are fetched once per state/city; results are paged.
-  const isLegTab = activeTab === 'legislation'
+  const isLegTab = activeTab === 'legislation' && !dates
   const { data: legFacets } = useQuery<LegislationFacets>({
     queryKey: ['legislation-facets', selectedState, selectedCity],
     queryFn: () => fetchLegislationFacets({ state: selectedState || undefined, city: selectedCity || undefined }),
@@ -818,8 +826,9 @@ function UnifiedSearchInner() {
   // #4162: a type asked for whose count didn't come back (it took too long) keeps its tab, shown "—"; a real 0
   // still hides it. The Legislation tab is always available (a browse interface with no entry in type_totals).
   const countTotals = tabCountsData?.type_totals as Record<string, number | undefined> | undefined
+  // Local laws has its own list, with no date filter, so it steps aside while dates are set (#4268).
   const { tabs: availableTabs, counts: tabCounts } = buildResultTabs(
-    RESULT_TABS,
+    dates ? RESULT_TABS.filter((t) => t.key !== 'legislation') : RESULT_TABS,
     selectedTypes,
     countTotals,
     !!tabCountsData,
@@ -867,7 +876,7 @@ function UnifiedSearchInner() {
   // Active-tab results — fetches ONLY the active tab's type, so `page`/`limit`
   // paginate within that single type instead of across a mixed result set.
   const { data: wordResults, isLoading: isSearching, error, refetch: refetchResults, isFetching: isRefetchingResults } = useQuery<SearchResponse>({
-    queryKey: ['unified-search', activeQuery, effectiveTab, selectedState, selectedCity, currentPage, sortBy, nteeCategory, orgTypesKey, selectedTopicId, selectedCauseId, selectedQuestionId, selectedDocType, selectedEin, includeFullText, selectedBody],
+    queryKey: ['unified-search', activeQuery, effectiveTab, selectedState, selectedCity, currentPage, sortBy, nteeCategory, orgTypesKey, selectedTopicId, selectedCauseId, selectedQuestionId, selectedDocType, selectedEin, includeFullText, selectedBody, dates?.from, dates?.to],
     queryFn: async () => {
       if (!effectiveTab) return null
       const params: Record<string, unknown> = { ...buildSearchParams(), types: effectiveTab, limit: 20, page: currentPage }
@@ -1008,9 +1017,10 @@ function UnifiedSearchInner() {
   const chip = (key: string, on: boolean, label: string, patch: SearchPatch): FilterChip[] =>
     on ? [{ key, label, remove: () => change(patch) }] : []
   const otherChips: FilterChip[] = [
+    ...chip('dates', dates !== null, dates ? rangeLabel(dates) : '', { date_from: null, date_to: null }),
     ...chip('body', !!selectedBody, `Held by: ${selectedBodyLabel || selectedBody}`, { body: null }),
     ...chip('details', jurisdictionDetails.length > 0, `${jurisdictionDetails.length} levels of government`, { jurisdiction_details: null }),
-    ...chip('types', typesNarrowed, `Showing: ${typesLabel(selectedTypes)}`, { types: null, tab: null }),
+    ...chip('types', typesNarrowed, `Showing: ${typesLabel(pickedTypes)}`, { types: null, tab: null }),
     ...chip('ein', !!selectedEin, `Organization EIN ${formatEin(selectedEin)}`, { ein: null }),
     ...chip('org_type', !!orgTypesKey, `Organization type: ${orgTypesLabel(orgTypes)}`, { org_type: null }),
     ...chip('ntee', !!nteeCategory, `Organization cause: ${NTEE_LABELS[nteeCategory] ?? nteeCategory}`, { ntee: null }),
@@ -2184,6 +2194,11 @@ function UnifiedSearchInner() {
           </div>
 
           <FilterChips chips={chips} onClearAll={clearAllFilters} />
+          {dates && (
+            <p className="mt-2 text-sm text-gray-700" data-testid="dates-note">
+              Only meetings, decisions, documents, bills and news have dates, so other kinds of result are left out.
+            </p>
+          )}
 
           {/* Advanced Filters Flyout */}
           {showFilters && (
@@ -2241,7 +2256,7 @@ function UnifiedSearchInner() {
                         key={type}
                         className="flex items-center gap-2 cursor-pointer group py-1"
                       >
-                        <TickBox checked={selectedTypes.includes(type)} onToggle={() => toggleType(type)} />
+                        <TickBox checked={pickedTypes.includes(type)} onToggle={() => toggleType(type)} />
                         <span className="text-gray-500 group-hover:text-gray-700">
                           {getTypeIcon(type)}
                         </span>
@@ -2273,6 +2288,11 @@ function UnifiedSearchInner() {
                   bodies={placeBodies}
                   value={selectedBody}
                   onChange={changeBody}
+                />
+
+                <DateFilter
+                  range={dates}
+                  onChange={(next) => change({ date_from: next?.from ?? null, date_to: next?.to ?? null, tab: null })}
                 />
 
                 {/* Sort By */}

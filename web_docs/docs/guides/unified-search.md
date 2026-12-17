@@ -68,6 +68,12 @@ GET /api/search?q=dental&types=meetings,organizations&state=AL
 **Parameters:**
 - `q` (optional): Search query; omit to browse by filters
 - `types` (optional): Comma-separated types: `leaders`, `meetings`, `documents` (meeting videos), `meeting_documents`, `decisions`, `bills`, `topics`, `questions`, `causes`, `organizations`, `jurisdictions` (places), `grants`, `grant_opportunities`, `news`
+- `date_from` / `date_to` (optional, `YYYY-MM-DD`, both included, #4268): keep records dated in the range, in the rows and in
+  `type_totals`. The types with a date are `meetings`, `decisions`, `documents`, `meeting_documents`, `bills` and `news`; the
+  others are dropped while a range is set, and a record with no date never matches. A decision, or a bill named at a
+  meeting, takes its meeting's date; a state bill takes its latest action's. An end before its start is a 422. With words
+  to match, the range is kept off the date index on purpose (`text_day` in `search_postgres.py`): using it made "zoning" in
+  Texas take 58 seconds in place of about 2.
 - `state` (optional): 2-letter state code; `city` / `county_fips` / `jurisdiction_id` narrow further
 - `ntee_code` (optional): Filter organizations by NTEE code prefix
 - `org_type` (optional): Comma-separated organization sub-types, OR'd together; applies to `organizations` (see below). An unknown value returns 400.
@@ -310,7 +316,6 @@ Potential improvements:
 - Full-text search with Elasticsearch
 - Fuzzy matching for typos
 - Geographic proximity scoring
-- Date range filters for meetings
 - Revenue/budget filters for orgs
 - Search history/recent searches
 - Save searches
