@@ -2,6 +2,7 @@
 import { Link, useNavigate } from 'react-router-dom'
 import { LensCarousel } from '../StoryLenses'
 import MeetingThumbnail from '../MeetingThumbnail'
+import PanelSkeleton from '../loading/PanelSkeleton'
 import { inferThumbnailKind } from '../../lib/youtubeThumbnail'
 import { type MeetingCard } from '../../api/meetings'
 import { NOT_ANALYZED, meetingHref, meetingToCard } from '../../utils/whatsNewCard'
@@ -242,9 +243,7 @@ function LensSection({ id, data, placeLabel, national, withSelector }: {
             unscoped={national}
           />
         ) : lensState === 'loading' ? (
-          <div className="animate-pulse" role="status" aria-busy="true" style={{ background: '#f5f5f4', border: '1px solid #e7e5e4', borderRadius: 14, height: 120 }}>
-            <span className="sr-only">Loading {meta.name}…</span>
-          </div>
+          <PanelSkeleton what={`the ${meta.name} cards`} minHeight={120} />
         ) : lensState === 'error' ? (
           <div role="alert" style={{ background: '#fff', border: '1px solid #e7e5e4', borderRadius: 14, padding: '28px 16px', textAlign: 'center', color: '#78716c', fontSize: 14 }}>
             {meta.name} could not be loaded right now.{' '}

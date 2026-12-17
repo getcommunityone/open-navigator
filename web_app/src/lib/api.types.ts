@@ -11889,6 +11889,8 @@ export interface components {
             name: string;
             /** Url */
             url?: string | null;
+            /** Value Label */
+            value_label?: string | null;
         };
         /** FollowCount */
         FollowCount: {

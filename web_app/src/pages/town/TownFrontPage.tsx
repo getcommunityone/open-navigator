@@ -49,7 +49,7 @@ export function TopStories({ edition, place }: { edition: EditionDetail; place: 
   const leadVideo = videoIdOf(lead)
   return (
     <section aria-labelledby="top-stories" data-testid="top-stories">
-      <h2 id="top-stories" className="text-sm font-bold uppercase tracking-wide text-gray-900">
+      <h2 id="top-stories" className="text-lg font-bold text-gray-900">
         Top stories
       </h2>
       <p className="mb-3 text-sm text-gray-600">
@@ -85,7 +85,7 @@ export function ComingUp({ lines, today, place, rollup }: { lines: EditionLine[]
   if (lines.length === 0) return null
   return (
     <section aria-labelledby="coming-up" data-testid="coming-up">
-      <h2 id="coming-up" className="text-sm font-bold uppercase tracking-wide text-gray-900">
+      <h2 id="coming-up" className="text-lg font-bold text-gray-900">
         Coming up in {place.name}
       </h2>
       <ul className="mt-2 divide-y divide-gray-200">

@@ -76,7 +76,7 @@ export function TownMasthead({ place, photo, front, weekly = true, today = new D
       <div className="grid grid-cols-1 items-end gap-1 py-4 text-center sm:grid-cols-[1fr_auto_1fr]" data-testid="town-masthead">
         <p className="order-2 text-sm text-gray-700 sm:order-1 sm:text-left">{mastheadDate(today)}</p>
         <div className="order-1 sm:order-2">
-          <p className="text-sm font-semibold uppercase tracking-[0.35em] text-gray-700">Our Town</p>
+          <p className="text-sm font-semibold tracking-[0.2em] text-gray-700">Our Town</p>
           <Name className="text-4xl font-bold leading-tight text-gray-900 sm:text-5xl" style={{ fontFamily: 'var(--font-display)' }}>
             {place.name}
           </Name>

@@ -1,7 +1,7 @@
 // Your town pages (#4204). Names, figures and contacts here are test fixtures, not records.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import type { EditionDetail, EditionLine } from '../../api/editions'
 import type { PlaceIdentity } from '../../api/places'
@@ -13,7 +13,7 @@ import { townCrumbs, townPath, townTabs } from '../../utils/townPaths'
 import { DocumentYears } from '../MeetingDocuments'
 import { ComingUp, TopStories } from './TownFrontPage'
 import { isFrontPage, TownMasthead } from './TownLayout'
-import { ContactOfficials, contactLevel, LocalLaws } from './TownSections'
+import { ContactOfficials, contactLevel, LocalLaws, TownMeetings } from './TownSections'
 import { yourTownTarget } from './YourTown'
 
 vi.mock('../../contexts/AuthContext', () => ({
@@ -214,6 +214,20 @@ describe('sections', () => {
     expect(html).toContain('2 meetings')
     expect(html).toContain('<details')
     expect(html).not.toMatch(/<details[^>]* open/)
+  })
+
+  it('draws nothing on Meetings for a link that asked for help: it moves to Community', () => {
+    const at = (url: string) =>
+      draw(
+        <Routes>
+          <Route path="/jurisdiction/:jurisdictionId" element={<Outlet context={town} />}>
+            <Route path="meetings" element={<TownMeetings />} />
+          </Route>
+        </Routes>,
+        url,
+      )
+    expect(at('/jurisdiction/testville_0100001/meetings?help=food_pantry')).toBe('')
+    expect(at('/jurisdiction/testville_0100001/meetings')).toContain('Meetings in Testville')
   })
 
   it('shows no local laws section without any', () => {
