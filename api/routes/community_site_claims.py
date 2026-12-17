@@ -10,8 +10,14 @@ of the government's **current** officials. A match makes the claim 'verified' (`
 Neither the email nor any hash is returned, stored on the claim or logged.
 
 Only a government's page can be claimed: a community's page has no owner (design, "Who can claim or edit it"), so it
-answers 409. A page that was taken down answers 410, as its detail route does. Claiming adds nothing to the page yet:
-the government's own links and description ("From [government]") are the next slice.
+answers 409. A page that was taken down answers 410, as its detail route does.
+
+    PUT  /api/community-sites/{jurisdiction_id}/statement (signed in, verified claim) -> "From [government]"
+
+A verified claimant writes the government's own short description and links. The page shows them apart from the
+record, labelled "From [government]"; nothing in the record can be typed over. An empty description with no links
+removes the statement. The page reads it as ``from_government`` on ``GET /api/community-sites/{id}``, only while
+the claim it was written under is still verified. Anyone else gets 403 (a pending or rejected claim, or no claim).
 """
 
 from __future__ import annotations
@@ -23,17 +29,22 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException
 from loguru import logger
 from opentelemetry import trace
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from api.auth import require_auth
 from api.database import get_db
-from api.models import CommunitySiteClaim, User
+from api.models import CommunitySiteClaim, CommunitySiteStatement, User
 from api.routes.community_sites import (
     _TAKEDOWN_HIDDEN_SQL,
+    STATEMENT_DESCRIPTION_MAX,
+    STATEMENT_LINKS_MAX,
+    GovernmentStatement,
+    StatementLink,
     _ensure_takedown_table,
     hidden_page_error,
+    statement_from_row,
 )
 from api.routes.person_claims import email_sha256
 from api.routes.search_postgres import get_db_pool
@@ -167,3 +178,89 @@ async def get_my_community_site_claim(jurisdiction_id: str, user: CurrentUser, d
         raise HTTPException(status_code=404, detail="Unknown jurisdiction")
     claim = _find(db, place["jurisdiction_id"], user.user_id)
     return _out(claim) if claim else None
+
+
+class StatementIn(BaseModel):
+    """The government's own words for its page. Plain text; links are https only."""
+
+    description: str | None = Field(None, max_length=STATEMENT_DESCRIPTION_MAX)
+    links: list[StatementLink] = Field(default_factory=list, max_length=STATEMENT_LINKS_MAX)
+
+    @field_validator("description")
+    @classmethod
+    def _description(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        v = v.strip()
+        return v or None
+
+
+def _verified_claim(db: Session, jid: str, user_id: int) -> CommunitySiteClaim:
+    claim = _find(db, jid, user_id)
+    if claim is None or claim.status != "verified":
+        raise HTTPException(
+            status_code=403,
+            detail="Only a verified claim can add the government's own links and description.",
+        )
+    return claim
+
+
+def _statement_out(row: CommunitySiteStatement | None, name: str) -> GovernmentStatement | None:
+    if row is None:
+        return None
+    return statement_from_row(
+        {"description": row.description, "links": row.links or [], "updated_at": row.updated_at}, name
+    )
+
+
+async def _government_name(jurisdiction_id: str) -> str:
+    pool = await get_db_pool()
+    async with pool.acquire() as conn:
+        name = await conn.fetchval(_NAME_SQL, jurisdiction_id)
+    return name or jurisdiction_id
+
+
+_NAME_SQL = """
+    SELECT coalesce(j.display_name, j.name) FROM public.jurisdictions j WHERE j.jurisdiction_id = $1 LIMIT 1
+"""
+
+
+@router.put("/{jurisdiction_id}/statement", response_model=GovernmentStatement | None)
+async def put_community_site_statement(
+    jurisdiction_id: str, body: StatementIn, user: CurrentUser, db: DbSession
+) -> GovernmentStatement | None:
+    """Set the government's own description and links ("From [government]"); a verified claim only."""
+    with tracer.start_as_current_span("community_site_statement") as span:
+        span.set_attribute("jurisdiction_id", jurisdiction_id)
+        jid, _ = await _place_and_officials(jurisdiction_id)
+        claim = _verified_claim(db, jid, user.user_id)
+        row = db.query(CommunitySiteStatement).filter(CommunitySiteStatement.jurisdiction_id == jid).first()
+        links = [link.model_dump() for link in body.links]
+        if not body.description and not links:
+            if row is not None:
+                db.delete(row)
+                db.commit()
+            span.set_attribute("statement.removed", True)
+            logger.info("Community page statement for {} removed by user {}", jid, user.user_id)
+            return None
+        if row is None:
+            row = CommunitySiteStatement(jurisdiction_id=jid, community_site_claim_id=claim.community_site_claim_id)
+            db.add(row)
+        row.community_site_claim_id = claim.community_site_claim_id
+        row.description = body.description
+        row.links = links
+        try:
+            db.commit()
+        except IntegrityError:
+            # Another verified claimant saved this place's first statement at the same moment: write over theirs.
+            db.rollback()
+            row = db.query(CommunitySiteStatement).filter(CommunitySiteStatement.jurisdiction_id == jid).one()
+            row.community_site_claim_id = claim.community_site_claim_id
+            row.description = body.description
+            row.links = links
+            db.commit()
+        db.refresh(row)
+        span.set_attribute("statement.links", len(links))
+        logger.info("Community page statement for {} saved by user {} ({} links)", jid, user.user_id, len(links))
+        return _statement_out(row, await _government_name(jid))
+

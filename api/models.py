@@ -417,6 +417,39 @@ class CommunitySiteClaim(Base):
         return f"<CommunitySiteClaim {self.community_site_claim_id} {self.jurisdiction_id} {self.status}>"
 
 
+class CommunitySiteStatement(Base):
+    """A government's own links and short description on its hosted community page (#3912).
+
+    Grain: one row per ``jurisdiction_id`` (the government). Written only by a user whose ``community_site_claim`` for
+    that place is 'verified'; shown on the page as "From [government]", apart from the record, never over it. The GET
+    route shows it only while the claim it was written under is still verified, so rejecting a claim hides it.
+    ``jurisdiction_id`` is text with no FK, as on the claim and takedown tables (``public.jurisdictions`` is a view).
+    ``links`` is a JSON list of ``{"label", "url"}`` (at most 5, https only). No email or name is stored.
+    """
+
+    __tablename__ = "community_site_statement"
+
+    community_site_statement_id = Column(Integer, primary_key=True)
+    jurisdiction_id = Column(Text, nullable=False, unique=True)
+    community_site_claim_id = Column(
+        Integer,
+        ForeignKey(
+            "community_site_claim.community_site_claim_id",
+            ondelete="CASCADE",
+            name="fk_community_site_statement_claim",
+        ),
+        nullable=False,
+        index=True,
+    )
+    description = Column(Text, nullable=True)
+    links = Column(JSON, nullable=False, default=list)
+    created_at = Column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    updated_at = Column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False)
+
+    def __repr__(self):
+        return f"<CommunitySiteStatement {self.community_site_statement_id} {self.jurisdiction_id}>"
+
+
 class PersonProfileEdit(Base):
     """A proposed profile edit or feedback note from a claimant (#1062).
 

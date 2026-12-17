@@ -1950,6 +1950,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/community-sites/{jurisdiction_id}/statement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Community Site Statement
+         * @description Set the government's own description and links ("From [government]"); a verified claim only.
+         */
+        put: operations["put_community_site_statement_api_community_sites__jurisdiction_id__statement_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/community-sites/{jurisdiction_id}/takedown": {
         parameters: {
             query?: never;
@@ -8888,6 +8908,7 @@ export interface components {
             bodies: components["schemas"]["api__routes__governing_bodies__Body"][];
             /** Eligible */
             eligible: boolean;
+            from_government?: components["schemas"]["GovernmentStatement"] | null;
             governing?: components["schemas"]["GoverningLink"] | null;
             /** Ineligible Reason */
             ineligible_reason?: ("not_a_census_place" | "statistical_subdivision" | "consolidated_city" | "inactive_census_place" | "has_website") | null;
@@ -12184,6 +12205,24 @@ export interface components {
              * @default U.S. Census Bureau Geocoder (current boundaries)
              */
             source: string;
+        };
+        /**
+         * GovernmentStatement
+         * @description 'From [government]' (#3912): the government's own short description and links, written under a verified
+         *     claim and shown apart from the record, never over it.
+         */
+        GovernmentStatement: {
+            /** Description */
+            description?: string | null;
+            /** Government Name */
+            government_name: string;
+            /**
+             * Links
+             * @default []
+             */
+            links: components["schemas"]["StatementLink"][];
+            /** Updated At */
+            updated_at?: string | null;
         };
         /** GrandkidOutlookResponse */
         GrandkidOutlookResponse: {
@@ -18836,6 +18875,26 @@ export interface components {
              * @description 2-letter state code (the primary key of state_unemployment_help).
              */
             state_code: string;
+        };
+        /**
+         * StatementIn
+         * @description The government's own words for its page. Plain text; links are https only.
+         */
+        StatementIn: {
+            /** Description */
+            description?: string | null;
+            /** Links */
+            links?: components["schemas"]["StatementLink"][];
+        };
+        /**
+         * StatementLink
+         * @description One of the government's own links: plain label, https address.
+         */
+        StatementLink: {
+            /** Label */
+            label: string;
+            /** Url */
+            url: string;
         };
         /** StatementResults */
         StatementResults: {
@@ -25595,6 +25654,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SiteClaimOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_community_site_statement_api_community_sites__jurisdiction_id__statement_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jurisdiction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatementIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GovernmentStatement"] | null;
                 };
             };
             /** @description Validation Error */

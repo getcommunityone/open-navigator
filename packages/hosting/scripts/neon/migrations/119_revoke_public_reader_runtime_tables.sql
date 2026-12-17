@@ -47,7 +47,9 @@ DECLARE
         'city_question_ask',
         'city_question_reply',
         -- #3912: a government's claim on its hosted community page (tied to a user).
-        'community_site_claim'
+        'community_site_claim',
+        -- #3912: a government's own links and description, written under a verified claim.
+        'community_site_statement'
     ];
     t text;
 BEGIN
