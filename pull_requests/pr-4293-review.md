@@ -5,7 +5,7 @@ title: "feat(web_app): report a mistake on a summary, transcript, decision, page
 author: jcbowyer
 reviewed_at: 2026-12-17
 reviewer: github-actions
-head_sha: acdd14f51c0237f5e86df3f26cce5fcb3b701b04
+head_sha: 79afbfec6c835af5dc0d9f2a727cf93d9f277b6b
 verdict: approve
 ---
 
@@ -27,6 +27,7 @@ Automated review (#648) for PR #4293 on `feat/4284-report-a-mistake`. Heuristic 
 - `packages/hosting/scripts/neon/migrations/119_revoke_public_reader_runtime_tables.sql`
 - `packages/hosting/scripts/neon/migrations/131_error_report.sql`
 - `packages/hosting/src/hosting/neon/sync_public_to_neon.py`
+- `pull_requests/pr-4293-review.md`
 - `tests/test_api_reports_4284.py`
 - `web_app/src/api/reports.ts`
 - `web_app/src/components/MeetingPlayer.tsx`
@@ -50,7 +51,7 @@ Automated review (#648) for PR #4293 on `feat/4284-report-a-mistake`. Heuristic 
 
 ## CI Status
 
-See the PR checks on `acdd14f51c02`.
+See the PR checks on `79afbfec6c83`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
