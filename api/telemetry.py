@@ -142,23 +142,26 @@ _URL_ATTRIBUTES = ("http.url", "http.target", "url.full", "url.query")
 
 
 def redact_request_span(span, scope) -> None:
-    """``server_request_hook`` for ``FastAPIInstrumentor``: blank credentials in the request span's URL (#3576).
+    """``server_request_hook`` for ``FastAPIInstrumentor``: blank credentials and a reader's location in the span's URL.
 
     The ASGI instrumentation records the full URL, query included, and only redacts a few cloud signature
-    parameters. An unsubscribe link carries ``?token=``, which must never reach a span (AGENTS.md "Our users' data").
+    parameters. An unsubscribe link carries ``?token=`` (#3576) and the geocoder a typed address (#4258); neither may
+    reach a span (AGENTS.md "Our users' data").
     """
     if span is None or not span.is_recording():
         return
     query = scope.get("query_string") if isinstance(scope, dict) else None
     if not query:
         return
-    from core_lib.redact import redact_secrets
+    from core_lib.redact import MASK, redact_locations, redact_secrets
 
     attributes = getattr(span, "attributes", None) or {}
+    geocoding = "/geocode/" in str(scope.get("path") or "")
     for key in _URL_ATTRIBUTES:
         value = attributes.get(key)
         if isinstance(value, str):
-            cleaned = redact_secrets(value, known_values=[])
+            # ``url.query`` has no path to tell a typed address from a search, so the whole geocoder query goes.
+            cleaned = MASK if geocoding and key == "url.query" else redact_locations(redact_secrets(value, known_values=[]))
             if cleaned != value:
                 span.set_attribute(key, cleaned)
 

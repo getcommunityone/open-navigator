@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react'
 import { useAuth } from './AuthContext'
 import { stateNameToCode } from '../utils/stateMapping'
+import { savedPlace } from './savedPlace'
 
 export type LocationGranularity = 'state' | 'county'
 
@@ -36,7 +37,8 @@ export const LocationProvider: React.FC<{ children: ReactNode }> = ({ children }
     const savedLocation = localStorage.getItem('user_location')
     if (savedLocation) {
       try {
-        const parsed = JSON.parse(savedLocation) as LocationData
+        // Drops an address or coordinates an earlier visit saved (#4258); the save below removes them from the browser.
+        const parsed = savedPlace(JSON.parse(savedLocation) as LocationData)
         
         // Migrate full state names to state codes
         if (parsed.state) {
@@ -71,7 +73,8 @@ export const LocationProvider: React.FC<{ children: ReactNode }> = ({ children }
     }
   }, [authLoading, isAuthenticated, user])
 
-  const setLocation = (newLocation: LocationData) => {
+  const setLocation = (picked: LocationData) => {
+    const newLocation = savedPlace(picked)
     setLocationState(newLocation)
     
     // Always save to localStorage (even for authenticated users as a backup)
