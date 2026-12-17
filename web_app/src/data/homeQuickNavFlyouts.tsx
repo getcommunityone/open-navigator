@@ -195,7 +195,7 @@ export const HOME_QUICK_NAV_FLYOUTS: Record<HomeQuickNavGroupId, HomeFlyoutItem[
       label: 'Personal Path',
       description: 'I need help — find services and information for me',
       tag: 'For me',
-      to: '/services',
+      to: '/explore#explore-find-help',
     },
     {
       id: 'macro',
@@ -228,7 +228,7 @@ export const HOME_QUICK_NAV_FLYOUTS: Record<HomeQuickNavGroupId, HomeFlyoutItem[
       label: 'Define Success',
       description: 'Set measurable goals and track your progress',
       tag: 'Outcomes',
-      to: '/analytics',
+      to: '/data-explorer',
     },
   ],
   find: [
@@ -264,7 +264,7 @@ export const HOME_QUICK_NAV_FLYOUTS: Record<HomeQuickNavGroupId, HomeFlyoutItem[
       label: 'Community Services',
       description: 'Government services, hotlines, local resources',
       tag: 'Services',
-      to: '/services',
+      to: '/explore#explore-find-help',
     },
   ],
   track: [
@@ -275,7 +275,7 @@ export const HOME_QUICK_NAV_FLYOUTS: Record<HomeQuickNavGroupId, HomeFlyoutItem[
       description: 'How officials voted on issues that matter to you',
       tag: 'Real-time',
       hot: true,
-      to: '/documents',
+      to: '/search?types=decisions',
     },
     {
       id: 'budget',
@@ -283,7 +283,7 @@ export const HOME_QUICK_NAV_FLYOUTS: Record<HomeQuickNavGroupId, HomeFlyoutItem[
       label: 'Budget Watch',
       description: 'Flag when line items shift year over year',
       tag: 'Analysis',
-      to: '/analytics',
+      to: '/money-and-talk',
     },
     {
       id: 'meetings',

@@ -18,6 +18,7 @@ import { CheckIcon } from '@heroicons/react/24/solid'
 import { UserPlusIcon, UserMinusIcon } from '@heroicons/react/24/outline'
 import { useAuth } from '../contexts/AuthContext'
 import { useFollow, type FollowTargetType } from '../lib/follows'
+import { newsletterFor } from '../utils/newsletter'
 import WeeklyEmailSwitch from './WeeklyEmailSwitch'
 import TopicAlertSwitch from './TopicAlertSwitch'
 
@@ -52,7 +53,7 @@ export interface FollowTargetButtonProps {
 /** What a place's follow button says before the click (#3577): following it brings the weekly email. */
 // eslint-disable-next-line react-refresh/only-export-components
 export function weeklyEmailPromise(name?: string | null): string {
-  return `you'll get This week in ${name || 'this place'} by email on Mondays`
+  return `you'll get ${newsletterFor(name)} by email on Mondays`
 }
 
 /** What a topic's follow button says before the click (#3578): following it brings alerts, from the places you follow. */

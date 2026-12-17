@@ -59,6 +59,7 @@ from pydantic import BaseModel
 
 from api.routes.data_centers import jump_url
 from api.routes.search_postgres import get_db_pool, normalize_state_input
+from api.place_scope import clean_place_id, place_meeting_ids_sql
 from api.headline import HEADLINE_COLS, HeadlineFields, headline_fields, headline_join
 from api.privacy_redaction import DECISION_JSON_FIELDS, TEXT_FIELDS, redact_response
 
@@ -185,6 +186,7 @@ def _build_filters(
     city: Optional[str],
     q: Optional[str],
     body_type: Optional[str] = None,
+    jurisdiction_id: Optional[str] = None,
 ) -> tuple[str, List[Any]]:
     """
     Build the WHERE predicate + ordered params over ``meeting_browse mb``.
@@ -228,6 +230,13 @@ def _build_filters(
         params.append(question_id.strip())
         idx += 1
 
+    if jurisdiction_id:
+        # #4204: one government, by id; its state and city are already decided by it.
+        clauses.append(f"mb.event_meeting_id IN ({place_meeting_ids_sql(f'${idx}')})")
+        params.append(jurisdiction_id)
+        idx += 1
+        state_code = city = None
+
     if state_code:
         clauses.append(f"mb.state_code = ${idx}")
         params.append(state_code)
@@ -265,6 +274,7 @@ def _scope_filters(
     city: Optional[str],
     q: Optional[str],
     start_idx: int = 1,
+    jurisdiction_id: Optional[str] = None,
 ) -> tuple[List[str], List[Any]]:
     """
     The scope predicates (state / city / q) over a relation that carries
@@ -275,6 +285,16 @@ def _scope_filters(
     clauses: List[str] = []
     params: List[Any] = []
     idx = start_idx
+    if jurisdiction_id:
+        # #4204: meeting_browse has no place id of its own; the other relations do.
+        clauses.append(
+            f"mb.event_meeting_id IN ({place_meeting_ids_sql(f'${idx}')})"
+            if alias == "mb"
+            else f"{alias}.jurisdiction_id = ${idx}"
+        )
+        params.append(jurisdiction_id)
+        idx += 1
+        state_code = city = None
     if state_code:
         clauses.append(f"{alias}.state_code = ${idx}")
         params.append(state_code)
@@ -298,6 +318,7 @@ def _recent_union_sql(
     state_code: Optional[str], city: Optional[str], q: Optional[str],
     include_openpublica: bool = False,
     body_type: Optional[str] = None,
+    jurisdiction_id: Optional[str] = None,
 ) -> tuple[str, str, List[Any]]:
     """
     (count_sql, list_sql, params) for sort=recent with no content filter: analyzed
@@ -306,8 +327,8 @@ def _recent_union_sql(
     the next two positional params. Both legs drop dates later than today (#472);
     the unanalyzed leg drops any video meeting_browse already serves.
     """
-    mb_clauses, params = _scope_filters("mb", state_code, city, q)
-    r_clauses, _ = _scope_filters("r", state_code, city, q)
+    mb_clauses, params = _scope_filters("mb", state_code, city, q, jurisdiction_id=jurisdiction_id)
+    r_clauses, _ = _scope_filters("r", state_code, city, q, jurisdiction_id=jurisdiction_id)
     body_idx = len(params) + 1
     body_clause = f"bt.body_type = ${body_idx}"
     if body_type:
@@ -371,7 +392,7 @@ def _recent_union_sql(
     if include_openpublica:
         # Open Publica meetings for our places (#2191): never one we analysed or
         # already list as transcribed (same recording), never a future date.
-        o_clauses, _ = _scope_filters("o", state_code, city, q)
+        o_clauses, _ = _scope_filters("o", state_code, city, q, jurisdiction_id=jurisdiction_id)
         if body_type:
             o_clauses.append(body_clause)
         o_where = " AND ".join(
@@ -624,6 +645,9 @@ async def list_meetings(
     city: Optional[str] = Query(
         None, description="City name (ILIKE on city / jurisdiction_name).",
     ),
+    jurisdiction_id: Optional[str] = Query(
+        None, description="One government, by its exact id (#4204); state and city are then ignored.",
+    ),
     q: Optional[str] = Query(
         None, description="Free-text filter (ILIKE) over meeting title / jurisdiction.",
     ),
@@ -661,8 +685,13 @@ async def list_meetings(
         )
     state_code = normalize_state_input(state)
     q = q.strip() if q and q.strip() else None
+    try:
+        place_id = clean_place_id(jurisdiction_id)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from None
 
     with tracer.start_as_current_span("meetings-list") as span:
+        span.set_attribute("meetings.jurisdiction_id", place_id or "")
         span.set_attribute("meetings.sort", sort_key)
         span.set_attribute("meetings.state_code", state_code or "")
         span.set_attribute("meetings.city", city or "")
@@ -675,7 +704,7 @@ async def list_meetings(
         span.set_attribute("meetings.offset", offset)
 
         where_sql, params = _build_filters(
-            topic_id, theme, question_id, state_code, city, q, body_type
+            topic_id, theme, question_id, state_code, city, q, body_type, place_id
         )
         # Recent, unfiltered-by-content pages also carry not-yet-analyzed meetings.
         include_unanalyzed = (
@@ -693,7 +722,7 @@ async def list_meetings(
                     rows = None
                     if include_unanalyzed:
                         u_count, u_list, u_params = _recent_union_sql(
-                            state_code, city, q, include_openpublica, body_type
+                            state_code, city, q, include_openpublica, body_type, place_id
                         )
                         try:
                             total = int(await conn.fetchval(u_count, *u_params) or 0)

@@ -49,6 +49,8 @@ export interface MeetingListParams {
   /** 2-letter state code or full state name. */
   state?: string
   city?: string
+  /** One government, by its exact id (#4204); the state and city are then ignored. */
+  jurisdictionId?: string
   /** Free-text filter over meeting title / jurisdiction. */
   q?: string
   sort?: MeetingSort
@@ -73,6 +75,7 @@ export async function fetchMeetings(params: MeetingListParams = {}): Promise<Mee
       question_id: params.questionId,
       state: params.state,
       city: params.city,
+      jurisdiction_id: params.jurisdictionId,
       q: params.q,
       sort: params.sort,
       include_openpublica: params.includeOpenpublica || undefined,

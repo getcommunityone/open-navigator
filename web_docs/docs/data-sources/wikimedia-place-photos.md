@@ -88,5 +88,4 @@ Wikidata item has no FIPS gets no photo rather than a guessed match.
 
 - Run the loader, and fill the cache nationwide first, one SPARQL request per state.
 - Build `place_photo` on the warehouse and publish it (the mart's PR waits on the owner's dbt rebuild).
-- Put `PlacePhotoHeader` on the place page (the jurisdiction view) once the mart has rows, keeping the home page's
-  numbers card rules (AGENTS.md).
+- Done (#4204): `PlacePhotoHeader` is at the top of every [Your town page](../development/your-town-pages.md), with its credit.

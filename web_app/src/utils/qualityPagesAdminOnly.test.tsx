@@ -42,7 +42,7 @@ describe('the pages', () => {
       expect(block).toContain(page)
       expect(appSource.split(page)).toHaveLength(2)
     }
-    expect(appSource.match(/<KeepQueryRedirect to=/g)).toHaveLength(3)
+    expect(appSource.match(/<KeepQueryRedirect to=\{ADMIN_/g)).toHaveLength(3)
   })
   it('nothing public links to them', () => {
     const html = renderToStaticMarkup(

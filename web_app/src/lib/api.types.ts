@@ -5031,6 +5031,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/places/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lookup Place
+         * @description One place's identity, by id or by state and city.
+         *
+         *     Example:
+         *         GET /api/places/lookup?jurisdiction_id=tuscaloosa_0177256
+         *         GET /api/places/lookup?state=AL&city=Tuscaloosa
+         */
+        get: operations["lookup_place_api_places_lookup_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/policy-question/": {
         parameters: {
             query?: never;
@@ -11865,6 +11889,8 @@ export interface components {
             name: string;
             /** Url */
             url?: string | null;
+            /** Value Label */
+            value_label?: string | null;
         };
         /** FollowCount */
         FollowCount: {
@@ -15746,6 +15772,43 @@ export interface components {
             name: string;
             /** Postal Code */
             postal_code?: string | null;
+            /** State */
+            state?: string | null;
+            /** State Code */
+            state_code?: string | null;
+        };
+        /** PlaceIdentity */
+        PlaceIdentity: {
+            /**
+             * County Geoid
+             * @description That county's 5-digit geoid; its own page is /jurisdiction/{county_geoid}.
+             */
+            county_geoid?: string | null;
+            /**
+             * County Name
+             * @description The county a city or town is in; null when it lies in more than one or isn't known.
+             */
+            county_name?: string | null;
+            /** Geoid */
+            geoid?: string | null;
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /**
+             * Jurisdiction Type
+             * @description city, town, county, school_district or state.
+             */
+            jurisdiction_type: string;
+            /**
+             * Name
+             * @description The government's name, e.g. 'Tuscaloosa' or 'Tuscaloosa County'.
+             */
+            name: string;
+            /**
+             * Shares City Name
+             * @description A town with a city of the same name in its state: records kept by name alone (officials, tax rates) are the city's, so the town's page leaves them out.
+             * @default false
+             */
+            shares_city_name: boolean;
             /** State */
             state?: string | null;
             /** State Code */
@@ -29003,6 +29066,8 @@ export interface operations {
                 limit_per_lens?: number;
                 /** @description Free-text filter (ILIKE) over each card's display text (title / summary / jurisdiction / outcome / theme / city). Filters real rows only — lenses with no match come back empty. */
                 q?: string | null;
+                /** @description One government, by its exact id (#4204); state and city are then ignored. */
+                jurisdiction_id?: string | null;
             };
             header?: never;
             path?: never;
@@ -29804,6 +29869,8 @@ export interface operations {
                 state?: string | null;
                 /** @description City name (ILIKE on city / jurisdiction_name). */
                 city?: string | null;
+                /** @description One government, by its exact id (#4204); state and city are then ignored. */
+                jurisdiction_id?: string | null;
                 /** @description Free-text filter (ILIKE) over meeting title / jurisdiction. */
                 q?: string | null;
                 /** @description Governing body type that held the meeting (public.meeting_body_type), e.g. planning_zoning. */
@@ -29990,6 +30057,8 @@ export interface operations {
                 q?: string | null;
                 /** @description Date window: month|quarter|year|fiveyear|all|auto */
                 window?: string | null;
+                /** @description One government, by its exact id (#4204); state, city and county then come from it. Grants carry a state, not a town, so that lens is empty; the nonprofit lens shows only a city's own figure. */
+                jurisdiction_id?: string | null;
             };
             header?: never;
             path?: never;
@@ -30780,6 +30849,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PersonDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    lookup_place_api_places_lookup_get: {
+        parameters: {
+            query?: {
+                /** @description A jurisdiction_id, or a census geoid. */
+                jurisdiction_id?: string | null;
+                /** @description 2-letter state code, with city. */
+                state?: string | null;
+                /** @description Place name within the state (the header's saved place). */
+                city?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceIdentity"];
                 };
             };
             /** @description Validation Error */
