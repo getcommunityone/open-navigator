@@ -132,7 +132,7 @@ describe('what renders', () => {
 
   it('the officials come first, then the place follow, with the general subject when there is no topic', () => {
     const plan = recordActionPlan({ kind: 'body', jurisdictionId: 'tuscaloosa_0177256', placeName: 'Tuscaloosa', stateCode: 'AL' })
-    const html = render(<RecordActionsView plan={plan} />)
+    const html = render(<RecordActionsView recordType="decision" plan={plan} />)
     expect(html.indexOf('record-actions-officials')).toBeGreaterThan(-1)
     expect(html.indexOf('record-actions-place')).toBeGreaterThan(html.indexOf('record-actions-officials'))
     expect(html).toContain('Contact your officials in Tuscaloosa')
@@ -141,7 +141,7 @@ describe('what renders', () => {
   })
 
   it('a topic page renders only the topic follow', () => {
-    const html = render(<RecordActionsView plan={recordActionPlan({ kind: 'topic', topic: { slug: 'data-centers', name: 'Data centers' } })} />)
+    const html = render(<RecordActionsView recordType="decision" plan={recordActionPlan({ kind: 'topic', topic: { slug: 'data-centers', name: 'Data centers' } })} />)
     expect(html).toContain('record-actions-topic')
     expect(html).not.toContain('record-actions-officials')
     expect(html).not.toContain('record-actions-place')
@@ -206,7 +206,7 @@ describe('one main action per record (#4252)', () => {
   it('never shows more than three actions, and fills only the main one', () => {
     const p = meeting('2027-01-05')
     expect(Object.values(p).filter(Boolean)).toHaveLength(3)
-    const html = render(<RecordActionsView plan={p} />)
+    const html = render(<RecordActionsView recordType="decision" plan={p} />)
     expect(html).toContain('data-main-action="calendar"')
     expect(html.match(/ma-btn-lead/g)).toHaveLength(1)
     // The follow button is outlined, not filled.
@@ -224,8 +224,8 @@ describe('one main action per record (#4252)', () => {
   })
 
   it('the phone bar names the main action, and shows nothing without one', () => {
-    expect(render(<RecordActionBar plan={recordActionPlan({ kind: 'decision', ...city })} onGo={() => {}} />)).toContain('Contact Tuscaloosa’s officials')
-    expect(render(<RecordActionBar plan={recordActionPlan({ kind: 'bill' })} onGo={() => {}} />)).toBe('')
-    expect(render(<RecordActionBar plan={recordActionPlan({ kind: 'bill', stateCode: 'AL' })} onGo={() => {}} />)).toContain('find-your-legislator')
+    expect(render(<RecordActionBar recordType="decision" plan={recordActionPlan({ kind: 'decision', ...city })} onGo={() => {}} />)).toContain('Contact Tuscaloosa’s officials')
+    expect(render(<RecordActionBar recordType="decision" plan={recordActionPlan({ kind: 'bill' })} onGo={() => {}} />)).toBe('')
+    expect(render(<RecordActionBar recordType="decision" plan={recordActionPlan({ kind: 'bill', stateCode: 'AL' })} onGo={() => {}} />)).toContain('find-your-legislator')
   })
 })

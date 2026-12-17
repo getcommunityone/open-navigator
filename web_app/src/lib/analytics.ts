@@ -112,6 +112,20 @@ export type AnalyticsEvent =
   | 'unsubscribe'
   /** #4251: the reader asked for a town's weekly email by address. `subscribe_town_newsletter` follows once they confirm. */
   | 'newsletter_signup_started'
+  | ActionReachEvent
+
+/**
+ * #4253: the kind of action, under its own name, sent beside `take_action`. Never a key event: `take_action` is the
+ * conversion, so one call to an official is one conversion. Reports that count conversions leave these four out.
+ */
+export type ActionDetailEvent = 'call_official' | 'email_official' | 'ask_city' | 'add_to_calendar'
+
+/**
+ * #4253: an action was on the reader's screen, and it was pressed. Together they give each page's rate. `record_type` is the
+ * kind of page and `action_type` the kind of action; `method` says where: `block` on the page, or `bar` on a phone.
+ * Neither is a key event.
+ */
+export type ActionReachEvent = 'action_shown' | 'action_clicked'
 
 /**
  * #2595: the sign-in the API's OAuth callback just finished, from its redirect (`auth=sign_up|login`, `auth_method=<provider>`).
@@ -148,9 +162,13 @@ export interface AnalyticsParams {
   content_type?: string
   item_id?: string
   for_someone_else?: boolean
+  /** #4253: the kind of page (`meeting`, `decision`, `place` …), never which one. */
+  record_type?: string
+  /** #4253: the kind of action (`officials`, `calendar`, `donate`, `newsletter` …). */
+  action_type?: string
 }
 
-const KEYS: readonly (keyof AnalyticsParams)[] = ['topic', 'state_code', 'level', 'action', 'method', 'content_type', 'item_id', 'for_someone_else']
+const KEYS: readonly (keyof AnalyticsParams)[] = ['topic', 'state_code', 'level', 'action', 'method', 'content_type', 'item_id', 'for_someone_else', 'record_type', 'action_type']
 const MAX = 64
 // A coded value: letters, digits, dashes, underscores, dots and colons. No spaces, so no sentences; no @ or +, so no emails.
 const CODE = /^[A-Za-z0-9_.:-]+$/
@@ -209,6 +227,14 @@ export function gaEvent(name: AnalyticsEvent, params?: AnalyticsParams): [string
   return [name.startsWith('share_') ? 'share_action' : 'take_action', cleanParams({ ...params, content_type: name })]
 }
 
+/** The second event an action sends under its own name, or null (#4253). */
+export function actionDetail(name: AnalyticsEvent): ActionDetailEvent | null {
+  if (name === 'call_representative') return 'call_official'
+  if (name === 'email_representative') return 'email_official'
+  if (name === 'ask_city') return 'ask_city'
+  return /^add_(?!to_home_screen$|ai_assistant$)/.test(name) ? 'add_to_calendar' : null
+}
+
 /** The rule `index.html` applies before it loads GA. */
 export function shouldLoadAnalytics(env: { hostname: string; doNotTrack: string | null | undefined; gpc: boolean | undefined }): boolean {
   const h = env.hostname
@@ -226,6 +252,8 @@ export function track(name: AnalyticsEvent, params?: AnalyticsParams): void {
   try {
     const [event, sent] = gaEvent(name, params)
     w.gtag('event', event, { ...sent })
+    const detail = actionDetail(name)
+    if (detail) w.gtag('event', detail, { ...sent })
   } catch {
     // Analytics never breaks the page.
   }
