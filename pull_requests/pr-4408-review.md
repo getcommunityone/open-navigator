@@ -4,59 +4,35 @@ branch: feat/4400-town-coming-up
 title: "feat(town): show a town's next meetings on its Meetings tab, with add to calendar"
 author: jcbowyer
 reviewed_at: 2026-12-17
-reviewer: github-actions
-head_sha: ee1dc9bd73c28449bdecd2a0a2899a777b63cc67
-verdict: approve
+reviewer: claude (agent review against .claude/review-rubric.md)
+head_sha: f95189a98a349748538db51142d052792fd27e4c
+verdict: approve-with-nits
 ---
 
-# PR Review: feat(town): show a town's next meetings on its Meetings tab, with add to calendar
+# PR Review: a town's next meetings on its Meetings tab
 
 ## Summary
 
-Automated review (#648) for PR #4408 on `feat/4400-town-coming-up`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Closes #4400. New `GET /api/places/{jurisdiction_id}/upcoming-meetings` lists a town's posted meetings and hearings
+from `public.topic_upcoming` once each (one per `item_key`, then one per body and day), soonest first. The town
+Meetings tab opens with "Coming up in <town>", each line with the existing Add to calendar / Send to someone buttons.
 
-## Scope of Change
+## Checked
 
-- `api/main.py`
-- `api/routes/town_upcoming_meetings.py`
-- `tests/test_api_town_upcoming_meetings_4400.py`
-- `tests/test_response_cache_allowlist_3540.py`
-- `web_app/src/api/townUpcomingMeetings.ts`
-- `web_app/src/components/place/TownComingUp.test.tsx`
-- `web_app/src/components/place/TownComingUp.tsx`
-- `web_app/src/lib/api.types.ts`
-- `web_app/src/pages/town/TownSections.tsx`
-- `web_docs/docs/development/meeting-actions-and-conversions.md`
-- `web_docs/docs/development/site-map.md`
+- **No fabricated data:** only rows a source posted; a town with none gets "No upcoming meetings on our records for
+  <town>." (Banks, AL in the browser). Canceled meetings stay, marked, with no calendar button.
+- **Public schema only:** reads `public.topic_upcoming` and `public.jurisdictions` through `place_by_id`.
+- **Errors:** a database failure answers 500 with a fixed message and logs only the error type (test checks no detail
+  leaks). Bad id 422, unknown place 404, limit bounded 1–50.
+- **Cache:** listed in `SHORT_GET` because it moves with today's date; the allowlist test passes.
+- **Conversions:** reuses `MeetingActions`, so `add_to_calendar` and the share events fire as on topic cards.
+- **UX:** one section, one list, plain words; 44 px targets; no sideways scroll at 320/390/1280; axe clean on the
+  section. Docs updated (meeting actions page, site map).
+- **Neutrality/privacy:** public meetings of governments only; no person data.
 
-## CI Status
+## Nits
 
-See the PR checks on `ee1dc9bd73c2`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
-
-## Findings
-
-### 🔴 Blocking (Critical)
-
-None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+- No index on `topic_upcoming.jurisdiction_id`: about 0.5 s on 70,000 rows locally. Worth an index in the model if
+  the table grows.
+- `asUpcomingItem` sets `match_basis: 'official_notice'` for every row; the field only feeds analytics labels here.
+- The front page's "Coming up" still reads the weekly edition, so it can show fewer meetings than the tab.
