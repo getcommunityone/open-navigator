@@ -14,6 +14,72 @@ models:
       local_legislation_final_reading says second reading is final.
     config:
       tags: ['marts', 'local-legislation']
+    columns:
+      - name: local_legislation_id
+        description: >
+          md5(government | item_type | normalized_number), where the government is jurisdiction_id or, without one,
+          'name:' plus state_code and the lower-case jurisdiction_name. The item this mention rolls up to in
+          local_legislation.
+      - name: source
+        description: "'openpublica' (an Open Publica vote item) or 'event_bill' (our meeting analysis)."
+      - name: source_row_id
+        description: "openpublica_meeting_vote_id or event_bill_id, by source."
+      - name: meeting_id
+        description: "Open Publica meeting (from openpublica_meeting_vote); null for event_bill rows."
+      - name: event_meeting_id
+        description: "Our analysed meeting (from event_meeting); null for Open Publica rows."
+      - name: meeting_date
+        description: >
+          ISO date of the meeting: meeting_openpublica.meeting_date, or event_meeting's meeting date (else event date)
+          for event_bill rows; null when unknown.
+      - name: jurisdiction_id
+        description: >
+          The government (FK to jurisdictions): from meeting_openpublica or meeting_body_type, else filled from another
+          row with the same state, name, type and number when exactly one jurisdiction_id is known (#2890); else null.
+      - name: jurisdiction_name
+        description: "Name of the government, as the source gives it."
+      - name: state_code
+        description: "2-letter state code."
+      - name: state
+        description: "Full state name."
+      - name: jurisdiction_key
+        description: "One key per government: jurisdiction_id when known, else 'name:' plus state_code, '|' and the lower-case name."
+      - name: item_type
+        description: "'ordinance' or 'resolution'."
+      - name: item_subtype
+        description: >
+          'resolution', 'rezoning', 'ordinance_amendment' or 'ordinance'. Open Publica rows read it from the text near
+          the number; event_bill rows from leg_type.
+      - name: normalized_number
+        description: >
+          The item number: trimmed, upper-cased, 'No.' and '#' dropped, dash variants made '-'. A suffix such as -7B
+          is kept; '2025-0038' and '2025-38' stay different.
+      - name: identifier
+        description: "Display name: the item type in title case plus the number, e.g. 'Ordinance 4343'."
+      - name: title
+        description: >
+          Label text with markdown and line breaks removed: event_bill's title, or Open Publica's item label when it
+          names this number, else the first 160 characters of the text around the number. Open Publica text is
+          AI-written and may be wrong.
+      - name: action
+        description: >
+          What happened to the number at that meeting: introduced, first_reading, second_reading, adopted, failed,
+          postponed, referred or other. A second-reading approval becomes adopted where local_legislation_final_reading
+          says second reading is final.
+      - name: yes_count
+        description: "Yes votes from a tally in the text (or the vote item's count when it names one number only); null when none."
+      - name: no_count
+        description: "No votes, on the same terms as yes_count; null when none."
+      - name: action_text
+        description: "The source's words for this action (Open Publica: up to 400 characters around the number; event_bill: its status)."
+      - name: status_raw
+        description: "The source's own status words (Open Publica: up to 200 characters around the number; event_bill: its status)."
+      - name: enacted_signal
+        description: "TRUE only when the source text says signed, effective or in effect."
+      - name: source_url
+        description: "Open Publica meeting page (meeting_openpublica.openpublica_url); null for event_bill rows."
+      - name: video_id
+        description: "The meeting's video for event_bill rows (from event_meeting); for Open Publica rows 'openpublica:' plus meeting_id."
 
   - name: local_legislation
     description: >
