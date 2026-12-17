@@ -99,8 +99,8 @@ with the same `content_type`. The `content_type` breakdown starts only when the 
 
 | Page | Offers | Events (sent by the reused control) |
 | --- | --- | --- |
-| Decision, meeting | Contact your officials, for a city or town | `call_representative`, `email_representative`, `share_representative` |
-| Governing body | Contact your officials, then follow the place | the above, and `subscribe` (follow) after the server confirms |
+| Decision, meeting | Contact your officials, then follow the place, for a city or town | `call_representative`, `email_representative`, `share_representative`, and `subscribe` (follow) after the server confirms |
+| Governing body | Contact your officials, then follow the place | the same |
 | Meeting by recording | The same, only when Open Publica's record names the place | the same |
 | Question, topic browse | Follow the topic, for a curated topic | `subscribe`, `set_alert` |
 | Organization | "Give to [name]" through Every.org, for a nonprofit with a 9-digit EIN, once giving is on | `donate_start` on the click |
