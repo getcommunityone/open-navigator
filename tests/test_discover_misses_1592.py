@@ -146,8 +146,10 @@ def test_jurisdictions_sql_uses_the_report_denominator_3947():
             "bronze_jurisdictions_townships_scraped": full,
             # No channel columns: the report leaves this table out, so the drilldown must too.
             "bronze_jurisdictions_school_districts_scraped": {"usps", "geoid"},
-        }
+        },
+        "SELECT 'held_here'::text AS jurisdiction_id",
     )
+    assert "held_here" in sql and "OR h.jurisdiction_id IS NOT NULL" in sql
     assert "FROM public.jurisdictions j" in sql
     assert "intermediate.int_events_channels" in sql
     assert "bronze.bronze_jurisdictions_townships_scraped" in sql
@@ -159,7 +161,8 @@ def test_jurisdictions_sql_uses_the_report_denominator_3947():
 
 def test_jurisdictions_sql_reads_missing_columns_as_unknown_3947():
     sql = dm.build_jurisdictions_sql(
-        {"bronze_jurisdictions_counties_scraped": {"youtube_channel_id", "youtube_channel_url"}}
+        {"bronze_jurisdictions_counties_scraped": {"youtube_channel_id", "youtube_channel_url"}},
+        "SELECT NULL::text AS jurisdiction_id WHERE false",
     )
     assert "NULL::timestamptz AS channel_checked_at" in sql
     assert "NULL::jsonb AS payload" in sql

@@ -12,13 +12,35 @@ description: Where the Discover, Videos, Transcripts, Speaker-labelled transcrip
 
 | Row | Counts | Last activity |
 |---|---|---|
-| **1 · Discover** | Governments with a YouTube channel out of all governments of each type: **Counties**, **Cities**, **Towns and townships**, and **School districts** ([#3072](https://github.com/getcommunityone/open-navigator/issues/3072)). Each denominator counts rows in `public.jurisdictions` where `is_government` is true, or the place has a `website_url` or a known channel — leaving out Census-designated places and statistical townships with no government. The rest show as "no channel yet" in grey: that's not a failure. A line shows the Open Publica places, whose meetings need no channel. They aren't added to the headline. | A channel found, or a Discover run trying a place |
+| **1 · Discover** | Governments we hold a meeting video for, or whose channel we know, out of all governments of each type: **Counties**, **Cities**, **Towns and townships**, and **School districts** ([#3072](https://github.com/getcommunityone/open-navigator/issues/3072), [#4228](https://github.com/getcommunityone/open-navigator/issues/4228)). The line under the bar splits the total into three: with a video or channel, searched with nothing found, and not searched yet. Each denominator counts rows in `public.jurisdictions` where `is_government` is true, or the place has a `website_url`, a known channel or a video, leaving out Census-designated places and statistical townships with no government. The rest show as "no video yet" in grey: that's not a failure. A line shows the Open Publica places, whose meetings need no channel. They aren't added to the headline. | A channel found, or a Discover run trying a place |
 | **2 · Videos** | Every meeting video held in the Filter, each once, with a line per platform: YouTube, Granicus, CivicClerk / CivicPlus, Cablecast, Swagit, Facebook, Vimeo, a city's own site, and Open Publica meetings whose source isn't given ([#3475](https://github.com/getcommunityone/open-navigator/issues/3475)). See [Videos by platform](#videos-by-platform). | A catalog or caption stamp |
 | **3 · Transcripts** | Every transcript held for meetings in the Filter, with a line per source: YouTube captions we fetched, LocalView, Open Publica. An Open Publica meeting that also has a YouTube transcript counts once. The total adds attempted YouTube videos that still have no transcript. | The newest transcript of any source |
 | **4 · Speaker-labelled transcripts (Gemini)** | Transcripts that the Gemini audio pass split into speaker turns (who spoke, and in what role), each meeting once, out of the Transcripts row's total ([#3493](https://github.com/getcommunityone/open-navigator/issues/3493)). See [Speaker-labelled transcripts](#speaker-labelled-transcripts). The row has no Run button: the audio pass is a paid run that starts only on the owner's yes. | The newest turn loaded |
 | **5 · Analysis light** | Meetings with a Jev reading (screen, topic lean or proposition) or a lite Part 1 stamp, each meeting once. A line shows each kind. | The newest reading of either kind |
 | **6 · Reports light** | Lite Part 2 stamps out of lite Part 1 stamps | A Part 2 stamp |
 | **7, 8 · Full** | Deep Part 1 and Part 2 stamps | A full stamp |
+
+## Discover: why it sat at 3%, and the three counts
+
+Until #4228 the row counted only places with a channel saved on their scraped row or in `int_events_channels`. A
+Discover run loads a place's videos without writing that channel, and `int_events_channels` changes only when dbt
+builds it, so the row stayed at 1,593 of 52,565 for a week while videos for about 1,050 more places were loaded.
+
+- **With a video or channel:** a known channel, or a meeting video in the tables the loaders write
+  (`api/batch_jobs/held_places.py`): YouTube, Open Publica, hand-saved recordings, and platform meetings that have a
+  video link. It moves as soon as a video is loaded. LocalView isn't in the list: its rows carry no place.
+- **Searched, nothing found:** a finished search is stamped (`channel_checked_at`) and we hold neither.
+- **Not searched yet:** no stamp. A place whose search was skipped because the daily YouTube searches ran out stays
+  here, and so does one that only had its likely handles guessed in May 2026. A run starts with these places.
+
+The list behind "no video yet" uses the same tests, so its total and its "Never searched" count match the row.
+
+When a running Discover has used up the day's YouTube searches, the row says so (`launch_steps[].note`). The run keeps
+reading government websites, and searches start again by themselves after midnight Pacific time.
+
+Local warehouse, 2026-12-16: 5,026 of 52,831 places with a video or channel, 2,309 searched with nothing found, 45,496
+not searched yet. Many videos come from few places, which is how we hold hundreds of thousands of videos for 1 place in
+10. The Census counts about 91,000 local governments; about 39,300 are special districts, which this row leaves out.
 
 ## Speaker-labelled transcripts
 

@@ -28,7 +28,7 @@ export function outsideRunningSteps(
 
 /**
  * Whether the page has its own job to stop, which blocks the other Run buttons (#761). The API also reports busy for a
- * job started outside the page: that one blocks only its own step, and Stop all can't reach it (#3902).
+ * job started outside the page: that one blocks only its own step, and only its own Stop button ends it, not Stop all (#3902, #4228).
  */
 export function pageJobsBusy(
   trackedSteps: number,

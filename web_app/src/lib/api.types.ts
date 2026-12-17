@@ -1342,7 +1342,8 @@ export interface paths {
         /**
          * Stop Pipeline
          * @description Stop running pipeline launch(es). Signals the detached process group so the
-         *     whole subtree exits. ``step`` targets one step; omit it to stop everything.
+         *     whole subtree exits. ``step`` targets one step; omit it to stop everything the page started. A step started
+         *     outside the page stops only when it is named (#4228).
          */
         post: operations["stop_pipeline_api_batch_jobs_launch_stop_post"];
         delete?: never;
@@ -13279,6 +13280,11 @@ export interface components {
              */
             last_line: string;
             /**
+             * Note
+             * @default
+             */
+            note: string;
+            /**
              * State
              * @default running
              * @enum {string}
@@ -18771,8 +18777,18 @@ export interface components {
              * @default
              */
             last_at: string;
+            /**
+             * Not Searched
+             * @default 0
+             */
+            not_searched: number;
             /** Scope */
             scope: string;
+            /**
+             * Searched None
+             * @default 0
+             */
+            searched_none: number;
             /** Stage */
             stage: string;
             /**
