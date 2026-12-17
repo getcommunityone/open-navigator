@@ -228,6 +228,7 @@ in served data stay "First L." unless the person claims their comment and choose
   company, not by us.
 - **What a reader types finds the place and is dropped (#4258).** The browser keeps only the state, county, city and kind of
   place (`savedPlace`). The geocoder's query is masked in the access log and in traces.
+- **Parcel owner names are not served (#4351).** `bronze.bronze_addresses` keeps the county's owner field locally. No API route reads it, and the copy to the hosted database leaves that table out even when it is named.
 - **No page asks a reader for a street address (owner, 2026-12-17, #4340).** This replaces #4312, which let `/who-governs`
   and `/near-home` ask. Both take a ZIP code or the device's location, and `POST /api/governing-body` and
   `POST /api/near-home` refuse a body that holds an address. When the city limits split a ZIP, the reader picks the side.
