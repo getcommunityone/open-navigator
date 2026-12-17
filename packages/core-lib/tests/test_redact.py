@@ -102,6 +102,10 @@ def test_the_access_log_masks_a_readers_zip_and_point():
     assert redact_locations("/api/homeless-resources?lat=33.2098&lon=-87.5692&tag=health_care") == (
         f"/api/homeless-resources?lat={MASK}&lon={MASK}&tag=health_care"
     )
+    # #4258: the geocoder takes a typed address as q=; a search elsewhere keeps its q.
+    assert redact_locations("GET /api/geocode/search?q=100%20Example%20St&limit=5") == f"GET /api/geocode/search?q={MASK}&limit=5"
+    assert redact_locations("/api/geocode/search?limit=5&q=100+Example+St") == f"/api/geocode/search?limit=5&q={MASK}"
+    assert redact_locations("/api/search?q=zoning&state=AL") == "/api/search?q=zoning&state=AL"
     # A parameter that only ends in "zip" (gzip=) or other params stay as they are.
     assert redact_locations("/x?gzip=1&state=AL") == "/x?gzip=1&state=AL"
 

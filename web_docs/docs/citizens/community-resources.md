@@ -18,7 +18,7 @@ Access essential services, get help for your family, and connect with support pr
 - Baby formula and diapers
 
 **How to Find:**
-1. Browse [Nonprofits & Churches](pathname:///) on Open Navigator
+1. Browse [Nonprofits & Churches](pathname:///) on CommunityOne Navigator
 2. Filter by "food bank" or "food pantry"
 3. Enter your location
 4. Check hours and requirements
@@ -118,7 +118,7 @@ Food banks serve working families, seniors, students, and anyone facing food ins
 - Call 2-1-1 (available 24/7)
 - Contact local homeless coalition
 - Call police non-emergency for referral
-- Browse shelters on Open Navigator
+- Browse shelters on CommunityOne Navigator
 
 **What to Expect:**
 - Intake process
@@ -205,7 +205,7 @@ Section 8 waiting lists can be years long. Apply as soon as possible and explore
 
 **Find a Center:**
 - Search findahealthcenter.hrsa.gov
-- Browse healthcare nonprofits on Open Navigator
+- Browse healthcare nonprofits on CommunityOne Navigator
 - Call 2-1-1
 - Ask at hospital social services
 
@@ -425,7 +425,7 @@ Section 8 waiting lists can be years long. Apply as soon as possible and explore
 **Find Your Local Agency:**
 - Call Eldercare Locator: 1-800-677-1116
 - Visit eldercare.acl.gov
-- Browse senior services on Open Navigator
+- Browse senior services on CommunityOne Navigator
 
 ### Medicare & Benefits
 
@@ -492,7 +492,7 @@ Section 8 waiting lists can be years long. Apply as soon as possible and explore
 - Emergency assistance
 - General questions about community resources
 
-### Use Open Navigator
+### Use CommunityOne Navigator
 
 **Find Services:**
 1. Browse [Nonprofits & Churches](pathname:///)

@@ -1,7 +1,7 @@
 ---
 title: Open Publica meetings
 sidebar_label: Open Publica meetings
-description: How Open Navigator loads, matches, serves and credits Open Publica's meeting transcripts and summaries.
+description: How CommunityOne Navigator loads, matches, serves and credits Open Publica's meeting transcripts and summaries.
 ---
 
 # Open Publica meetings

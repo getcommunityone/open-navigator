@@ -4,7 +4,7 @@ displayed_sidebar: policyMakersSidebar
 
 # Nonprofit Data Sources & Reference Sites
 
-This document lists all nonprofit data sources and reference websites used by Open Navigator.
+This document lists all nonprofit data sources and reference websites used by CommunityOne Navigator.
 
 ---
 
@@ -58,7 +58,7 @@ These sites provide additional nonprofit evaluation and ratings. They are not cu
 - Focus on larger organizations (>$1M annual revenue)
 - Most popular among individual donors
 
-**Use Case for Open Navigator:**
+**Use Case for CommunityOne Navigator:**
 - Add "Charity Navigator Rating" badge to nonprofit profiles
 - Filter high-performing nonprofits by star rating
 - Show financial health scores alongside Form 990 data
@@ -85,7 +85,7 @@ These sites provide additional nonprofit evaluation and ratings. They are not cu
 - Most comprehensive volume
 - Many nonprofits display "GuideStar Seals" on their websites
 
-**Use Case for Open Navigator:**
+**Use Case for CommunityOne Navigator:**
 - Verify nonprofit legitimacy with transparency seals
 - Show governance and demographic data
 - Link to detailed GuideStar profiles for more info
@@ -112,7 +112,7 @@ These sites provide additional nonprofit evaluation and ratings. They are not cu
 - Focus on global health and poverty interventions
 - Extremely rigorous evaluation standards
 
-**Use Case for Open Navigator:**
+**Use Case for CommunityOne Navigator:**
 - Highlight GiveWell-recommended charities
 - Show cost-effectiveness metrics for top performers
 - Filter by "evidence-based impact" certification
@@ -219,7 +219,7 @@ Traditional fundraising platforms charge 3-5% fees on donations. Zeffy's donor-c
 - **Corporate giving:** Alerts for corporate philanthropy programs
 - **Local grants:** Community foundation and regional funder opportunities
 
-**Use Cases for Open Navigator:**
+**Use Cases for CommunityOne Navigator:**
 - **Nonprofit fundraising:** Zero-cost donation processing for organizations
 - **Grant prospecting:** AI helps match oral health nonprofits to relevant grants
 - **Event fundraising:** Free ticketing for fundraising galas, community events

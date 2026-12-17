@@ -10,7 +10,7 @@ tags: [data-source, hud, geography, jurisdictions]
 
 The HUD–USPS ZIP Code Crosswalk Files map each USPS ZIP code to the county
 (and other Census geographies) it falls in, along with the share of
-residential, business, and other addresses in each. Open Navigator uses the
+residential, business, and other addresses in each. CommunityOne Navigator uses the
 ZIP→county crosswalk to resolve addresses to the counties and jurisdictions
 they belong to.
 

@@ -257,7 +257,7 @@ ACS data is available at multiple geographic levels:
 - **Place-level**: City-specific programs
 - **Tract-level**: Neighborhood targeting (large datasets!)
 
-## Integration with Open Navigator
+## Integration with CommunityOne Navigator
 
 ### Enriching Jurisdiction Data
 

@@ -4,20 +4,20 @@ sidebar_label: Pitch (full text)
 format: md
 ---
 
-# CommunityOne · Open Navigator: the pitch, full text and notes
+# CommunityOne Navigator: the pitch, full text and notes
 
 Open-source project of CommunityOne, a 501(c)(3) nonprofit. Every figure is cited on its slide; examples marked illustrative are not records. [Open the slideshow](https://www.communityone.com/docs/deck/). Built from `web_docs/deck/slides/` by `web_docs/scripts/build-deck.mjs`; edit the slides, then rebuild.
 
 ## Slide 1: Local decisions shape daily life.
 
-CommunityOne · Open Navigator  
+CommunityOne Navigator  
 Local decisions shape daily life.  
 Most people never see them.  
-Open Navigator reads public meeting records, budgets and nonprofit filings, and shows what local governments decided, with the passage from the record that says so.  
+CommunityOne Navigator reads public meeting records, budgets and nonprofit filings, and shows what local governments decided, with the passage from the record that says so.  
 Open source · MIT License  
 John Bowyer · Founder, CommunityOne, a 501(c)(3) nonprofit · communityone.com  
 
-**Speaker notes:** Local governments decide property taxes, school start times, policing budgets and zoning. Those decisions are public, but they are buried in agendas, minutes and meeting videos that few people have time to read. Open Navigator is the open-source engine behind CommunityOne. It reads those public records and shows what was decided, and every result carries the passage from the record that backs it up. CommunityOne is a nonprofit I founded; the code is MIT-licensed, so anyone can check it or build on it.
+**Speaker notes:** Local governments decide property taxes, school start times, policing budgets and zoning. Those decisions are public, but they are buried in agendas, minutes and meeting videos that few people have time to read. CommunityOne Navigator is the open-source engine behind CommunityOne. It reads those public records and shows what was decided, and every result carries the passage from the record that backs it up. CommunityOne is a nonprofit I founded; the code is MIT-licensed, so anyone can check it or build on it.
 
 ## Slide 2: Four kinds of people, one record
 
@@ -25,7 +25,7 @@ Who it’s for
 Four kinds of people, one record  
 Who  
 Their question  
-What Open Navigator gives them  
+What CommunityOne Navigator gives them  
 Residents  
 What did my city or school board decide, and what is coming up?  
 Search by place and topic; each decision with the quote from the record  
@@ -201,7 +201,7 @@ The app, docs and API are live at communityone.com. Nationwide directories of ju
 Not there yet  
 Meeting analysis is deep in a few states and thin elsewhere. Jurisdiction counts in the stats aren’t right yet and are left out. Older scripts are being moved into tested packages.  
 A small nonprofit project with one maintainer. Help with data, review and pilot communities moves it fastest.  
-Figures: counts in the Open Navigator warehouse (event_documents, legislative_item, contact_official, event_policy_decision), read December 12, 2026 · 11  
+Figures: counts in the CommunityOne Navigator warehouse (event_documents, legislative_item, contact_official, event_policy_decision), read December 12, 2026 · 11  
 
 **Speaker notes:** An honest status. It's live: the app, the docs and the API at communityone.com, with nationwide directories and the search, lenses, maps and policy questions you've seen. It is not finished. Meeting analysis is deep in a few states and thin elsewhere, so coverage is uneven. The figures at the top are counts in our warehouse, read on December 12, 2026: meetings with a transcript, state bills, local ordinances and resolutions, officials and decisions extracted by AI. The next slide breaks them down by kind. The jurisdiction count is still wrong, so I leave it out until it's fixed. And older scripts are being moved into tested packages. It's a small nonprofit project with one maintainer, which is why help matters.
 
@@ -248,7 +248,7 @@ Organization events
 157  
 Public venue events  
 2  
-Figures: Open Navigator warehouse, read December 12, 2026. Legislation: legislative_item. Organizations: mdm_organization, seen in a source in 2024 or later. Events: event_documents, meeting_reading, meeting_reading_vote, organization_event, venue_event · 12  
+Figures: CommunityOne Navigator warehouse, read December 12, 2026. Legislation: legislative_item. Organizations: mdm_organization, seen in a source in 2024 or later. Events: event_documents, meeting_reading, meeting_reading_vote, organization_event, venue_event · 12  
 
 **Speaker notes:** Here is what those totals are made of. Legislation: state bills and resolutions from every legislature, statewide ballot measures, and the local ordinances and resolutions we have read so far. Organizations: our master list, counted by type, keeping only those a source listed in 2024 or later: mostly nonprofits, then churches and governments. Events: meetings with a transcript, the few hundred we have read in full by AI and the votes recorded in them, plus organization events and public venue events, which we have only just started collecting.
 

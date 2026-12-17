@@ -71,7 +71,7 @@ ROLES: dict[str, dict[str, Any]] = {
         "label": "A resident contacting an official about a local issue",
         "channels": ("call", "text", "email"),
         "needs": ("place", "topic"),
-        "source": {"title": "Open Navigator standard scripts", "publisher": "CommunityOne", "url": None},
+        "source": {"title": "CommunityOne Navigator standard scripts", "publisher": "CommunityOne", "url": None},
         "templates": {
             "call": (
                 "Hello, may I leave a message for {to}? My name is " + NAME + " and I live at " + WHERE_YOU_LIVE
@@ -103,7 +103,7 @@ ROLES: dict[str, dict[str, Any]] = {
             {"step": "Be patient", "how": "Help rarely happens overnight. Keep offering to listen and help."},
             # #2565: getting there, from each treatment place's trip plan (directions per mode, parking from the record).
             {"step": "Plan how to get there", "how": "Each treatment place listed has directions links that show the travel time on your phone, and its parking or a number to call about it when we have one.",
-             "source": "Open Navigator"},
+             "source": "CommunityOne Navigator"},
             # Crisis Text Line's guidance, in our words (#2530).
             {"step": "Let them choose", "how": "Ask how you can help, and let them decide what support looks like.",
              "source": "Crisis Text Line"},

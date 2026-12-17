@@ -7,11 +7,11 @@ displayed_sidebar: developersSidebar
 
 ## Three Separate Services
 
-Open Navigator consists of **three distinct services** that work together:
+CommunityOne Navigator consists of **three distinct services** that work together:
 
 ```
 ┌─────────────────────────────────────────────────────────┐
-│ Open Navigator Platform │
+│ CommunityOne Navigator Platform │
 ├─────────────────────────────────────────────────────────┤
 │ │
 │ Documentation Site (Docusaurus) │

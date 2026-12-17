@@ -33,7 +33,7 @@ later sections are the place for technical depth.&gt;
 
 ## Overview
 
-&lt;What the source actually contains and how Open Navigator uses it. Two to four
+&lt;What the source actually contains and how CommunityOne Navigator uses it. Two to four
 short paragraphs is plenty — keep deep field-level detail for the next section.&gt;
 
 ## Data available

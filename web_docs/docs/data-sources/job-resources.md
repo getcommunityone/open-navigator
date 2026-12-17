@@ -1,7 +1,7 @@
 ---
 title: American Job Centers
 sidebar_label: Job centers
-description: How Open Navigator loads American Job Centers from the U.S. Department of Labor, geocodes them, and shows them on the Jobs and workforce map, with the credits each point needs.
+description: How CommunityOne Navigator loads American Job Centers from the U.S. Department of Labor, geocodes them, and shows them on the Jobs and workforce map, with the credits each point needs.
 ---
 
 # American Job Centers

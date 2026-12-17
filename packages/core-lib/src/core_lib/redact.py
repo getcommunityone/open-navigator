@@ -28,6 +28,8 @@ _PARAM = re.compile(
 _LOCATION_PARAM = re.compile(
     r"(?i)((?:^|[?&])(?:zip|zip_code|zipcode|postal_code|lat|lon|lng|latitude|longitude|address)=)[^&\s\"'<>)]+"
 )
+# The geocoder takes a typed address as ``q=`` (#4258). Only under /geocode/: elsewhere ``q`` is an ordinary search.
+_GEOCODE_QUERY = re.compile(r"(?i)(/geocode/[a-z]+\?(?:[^\s\"'<>]*?&)?q=)[^&\s\"'<>)]+")
 # "Authorization: Bearer abc", "x-api-key: abc", "Bearer abc".
 _HEADER = re.compile(r"(?i)\b((?:authorization|x-api-key|xi-api-key|api-key)\s*[:=]\s*(?:bearer\s+|token\s+)?)[^\s\"',;]+")
 _BEARER = re.compile(r"(?i)\b(bearer\s+)[A-Za-z0-9._~+/=-]{12,}")
@@ -44,8 +46,14 @@ _MIN_ENV_SECRET_LEN = 12
 
 
 def redact_locations(text: str) -> str:
-    """``text`` with reader-location query parameters (``zip=``, ``lat=``, ``lon=``, ``address=`` …) replaced by ``***``."""
-    return _LOCATION_PARAM.sub(lambda m: m.group(1) + MASK, text) if text else text
+    """``text`` with reader-location query parameters (``zip=``, ``lat=``, ``lon=``, ``address=`` …) replaced by ``***``.
+
+    The geocoder's ``q=`` is a typed address, so it is masked too; ``q=`` on any other path is kept.
+    """
+    if not text:
+        return text
+    out = _LOCATION_PARAM.sub(lambda m: m.group(1) + MASK, text)
+    return _GEOCODE_QUERY.sub(lambda m: m.group(1) + MASK, out)
 
 
 def env_secret_values(env: Mapping[str, str] | None = None) -> list[str]:
