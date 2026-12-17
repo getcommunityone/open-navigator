@@ -94,6 +94,7 @@ describe('addresses and tabs', () => {
     expect(yourTownTarget(new URLSearchParams(), saved)).toEqual({ state: 'AL', city: 'Testville' })
     expect(yourTownTarget(new URLSearchParams(), { state: 'AL', county: 'Test County' })).toEqual({ state: 'AL', city: 'Test County' })
     expect(yourTownTarget(new URLSearchParams('state=GA'), saved)).toBeNull()
+    expect(yourTownTarget(new URLSearchParams('state=AL'), saved)).toEqual({ state: 'AL', city: 'Testville' })
     expect(yourTownTarget(new URLSearchParams(), { state: 'AL' })).toBeNull()
     expect(yourTownTarget(new URLSearchParams(), null)).toBeNull()
   })

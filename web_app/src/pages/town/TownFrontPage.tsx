@@ -42,11 +42,16 @@ function byline(line: EditionLine, rollup: boolean): string {
   return [rollup ? line.from_name : null, line.body_name, line.outcome, votes, dayLabel(line.occurred_on)].filter(Boolean).join(' · ')
 }
 
-export function TopStories({ edition, place }: { edition: EditionDetail; place: Pick<PlaceIdentity, 'name'> }) {
+export function TopStories({ edition, place, video = true }: {
+  edition: EditionDetail
+  place: Pick<PlaceIdentity, 'name'>
+  /** Draw the lead story's video picture; home leaves it out to stay short (#4138). */
+  video?: boolean
+}) {
   const [lead, ...rest] = topStories(edition)
   if (!lead) return null
   const rollup = edition.edition_kind === 'county_rollup'
-  const leadVideo = videoIdOf(lead)
+  const leadVideo = video ? videoIdOf(lead) : null
   return (
     <section aria-labelledby="top-stories" data-testid="top-stories">
       <h2 id="top-stories" className="text-lg font-bold text-gray-900">

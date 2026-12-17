@@ -34,10 +34,17 @@ export function tabKeyTarget(key: string, current: number, n: number): number | 
   return null
 }
 
+/** Pages whose subject is topics; elsewhere the row of topic chips is not drawn (#4138). */
+export function showsTopicRow(pathname: string): boolean {
+  const path = pathname.replace(/\/+$/, '') || '/'
+  return path === '/' || ['/stories', '/challenge', '/browse-topics'].some((p) => path === p || path.startsWith(`${p}/`))
+}
+
 /**
  * #2687 (owner, 8 Dec 2026): a header topic pill switches the home story in place (#1536, `preventScrollReset`), so a
- * reader scrolled down would see nothing change. The click takes them back to the top, where the headline and map are.
+ * reader somewhere else on the page would see nothing change. The click takes them to the headline and map, which are
+ * under the town box since #4138.
  */
-export function scrollToTopForTopic(win: { scrollTo: (options: ScrollToOptions) => void }, reducedMotion: boolean): void {
-  win.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' })
+export function scrollToStoryForTopic(doc: Pick<Document, 'getElementById'>, reducedMotion: boolean): void {
+  doc.getElementById('data-stories')?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' })
 }

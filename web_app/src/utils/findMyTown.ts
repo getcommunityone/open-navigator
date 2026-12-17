@@ -1,0 +1,92 @@
+// The home page's one box for an address, a city or a ZIP (#4138). Pure steps, so the rules are tested without a browser.
+import type { LocationData } from '../contexts/LocationContext'
+import { stateNameToCode, STATE_CODE_TO_NAME } from './stateMapping'
+import { resolveQueryToChoices, resolveZipToChoices } from './resolvePlace'
+import { fetchZipLookup, locationFromAnswer, planZipLookup, type ZipLookup } from './zipLookup'
+
+export interface TownChoice {
+  label: string
+  loc: LocationData
+}
+
+export type TownAnswer =
+  | { kind: 'found'; loc: LocationData }
+  | { kind: 'choose'; choices: TownChoice[] }
+  /** The ZIP is split between cities or at the city limits, and only the reader knows which side is home. */
+  | { kind: 'ask'; zip: string; lookup: ZipLookup; base: LocationData }
+  | { kind: 'none' }
+
+/** The five digits of a ZIP, or null. A ZIP+4 is cut to its first five: the last four narrow it to a street. */
+export function typedZip(text: string): string | null {
+  return /^\s*(\d{5})(?:-?\d{4})?\s*$/.exec(text)?.[1] ?? null
+}
+
+/** States that share their name with a bigger city of the same name: the reader picks which one they meant. */
+const ALSO_CITIES = ['new york', 'washington']
+
+/** A state typed alone ("Alabama" or "AL"), or null. */
+export function typedState(text: string): string | null {
+  const t = text.trim()
+  if (!t || ALSO_CITIES.includes(t.toLowerCase())) return null
+  const code = t.length === 2 ? t.toUpperCase() : stateNameToCode(t)
+  return STATE_CODE_TO_NAME[code] ? code : null
+}
+
+/** "Tuscaloosa, AL", or "Tuscaloosa County, AL" for a place outside any city. */
+export function townLabelOf(loc: LocationData): string {
+  return [loc.city || loc.county || STATE_CODE_TO_NAME[loc.state], loc.city || loc.county ? loc.state : ''].filter(Boolean).join(', ')
+}
+
+/** One choice per place, named the way the page names it. */
+export function distinctTowns(choices: TownChoice[]): TownChoice[] {
+  const seen = new Map<string, TownChoice>()
+  for (const { loc } of choices) {
+    const key = `${loc.city}|${loc.county}|${loc.state}`
+    if (!seen.has(key)) seen.set(key, { label: loc.city && loc.county ? `${loc.city}, ${loc.state} (${loc.county})` : townLabelOf(loc), loc })
+  }
+  return [...seen.values()]
+}
+
+/**
+ * The one city whose name the reader typed ("Tuscaloosa, AL"), so its county isn't offered beside it. Null when the name
+ * alone fits cities in several states, or when they typed a county.
+ */
+export function namedCity(text: string, towns: TownChoice[]): TownChoice | null {
+  const name = text.split(',')[0]!.trim().toLowerCase()
+  const cities = towns.filter((t) => t.loc.city.toLowerCase() === name)
+  return cities.length === 1 && towns.every((t) => t.loc.state === cities[0]!.loc.state) ? cities[0]! : null
+}
+
+/**
+ * The place behind what the reader typed. It runs when they press the button, never while they type: the geocoder sees one
+ * finished question, and nothing here is kept.
+ */
+export async function findTown(text: string): Promise<TownAnswer> {
+  const state = typedState(text)
+  if (state) return { kind: 'found', loc: { state, county: '', city: '', granularity: 'state' } }
+  const zip = typedZip(text)
+  if (!zip) {
+    const towns = distinctTowns(await resolveQueryToChoices(text))
+    if (towns.length === 0) return { kind: 'none' }
+    const town = towns.length === 1 ? towns[0]! : namedCity(text, towns)
+    return town ? { kind: 'found', loc: town.loc } : { kind: 'choose', choices: towns }
+  }
+  const [choices, lookup] = await Promise.all([resolveZipToChoices(zip), fetchZipLookup(zip).catch(() => null)])
+  if (choices.length === 0) return { kind: 'none' }
+  const base = choices[0]!.loc
+  const plan = lookup ? planZipLookup(lookup) : 'fallback'
+  if (lookup && plan === 'ask') return { kind: 'ask', zip, lookup, base }
+  if (lookup && plan === 'resolve') return { kind: 'found', loc: answeredTown(base, lookup, {})! }
+  return choices.length === 1 ? { kind: 'found', loc: base } : { kind: 'choose', choices }
+}
+
+/** The place once every question of a split ZIP is answered; null while one is still open. */
+export function answeredTown(base: LocationData, lookup: ZipLookup, answers: Record<string, string>): LocationData | null {
+  if (!lookup.questions.every((q) => answers[q.layer])) return null
+  const nameOf = (layer: string): string | null => {
+    const picked = lookup.questions.find((q) => q.layer === layer)?.choices.find((c) => c.jurisdiction_id === answers[layer])
+    return picked?.name ?? lookup.resolved.find((r) => r.layer === layer)?.name ?? null
+  }
+  return locationFromAnswer(base, nameOf('place'), nameOf('school_district'))
+}
+

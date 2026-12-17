@@ -1,4 +1,5 @@
-import { Link } from 'react-router-dom'
+import { useEffect } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 import routesData from '../data/seo/routes.json'
 import { docsUrl } from '../utils/docsLinks'
 import { CONTACT_EMAIL, contactMailto } from '../utils/contact'
@@ -27,6 +28,11 @@ function socialLabel(url: string): string {
 }
 
 export default function About() {
+  // The footer's Impact link lands on its section; a client-side navigation doesn't scroll to an anchor by itself.
+  const { hash } = useLocation()
+  useEffect(() => {
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' })
+  }, [hash])
   return (
     <div className="mx-auto max-w-3xl px-4 py-10 text-slate-800">
       <h1 className="text-3xl font-bold text-slate-900">About CommunityOne</h1>
@@ -47,6 +53,31 @@ export default function About() {
           CommunityOne Navigator, our open-source app, follows the cities, counties and school districts across the
           U.S.: what their meetings discussed, what they decided, and the nonprofits working in each community. The
           code is public under the MIT license.
+        </p>
+      </section>
+
+      {/* Moved from the home page (#4138). */}
+      <section id="impact" className="mt-8 scroll-mt-32" aria-labelledby="impact-h">
+        <h2 id="impact-h" className="text-xl font-semibold text-slate-900">
+          Our impact
+        </h2>
+        <p className="mt-2 leading-relaxed">
+          Every person deserves to find the help they need and have a voice in the decisions that shape their lives. But
+          public resources are scattered, gaps go unseen, and communities are left navigating alone.
+        </p>
+        <p className="mt-3 leading-relaxed">
+          CommunityOne connects residents, leaders and funders to what is really happening on the ground, so no community
+          has to fight just to be seen.
+        </p>
+        <p className="mt-3">
+          <a
+            href="/pdf/c1_strategic_plan.pdf"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-[44px] items-center font-semibold text-teal-800 underline underline-offset-4"
+          >
+            Read our strategic plan (PDF)
+          </a>
         </p>
       </section>
 

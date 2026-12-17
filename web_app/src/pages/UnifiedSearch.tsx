@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
+import SearchBrowse from '../components/search/SearchBrowse'
 import { PlacesHandoff } from '../components/search/PlacesHandoff'
 import { SpellingCorrection } from '../components/search/SpellingCorrection'
 import { placesHandoffMode } from '../lib/placesBrowseUrl'
@@ -2317,7 +2318,7 @@ function UnifiedSearchInner() {
             )}
           </form>
 
-          {/* Keep Advanced Filters beside the search box. The header sliders open the same drawer. */}
+          {/* Keep Advanced Filters beside the search box. #4138: the header has no filters button of its own. */}
           <button
             onClick={() => setShowFilters(!showFilters)}
             aria-haspopup="dialog"
@@ -3797,6 +3798,7 @@ function UnifiedSearchInner() {
         )}
 
         {/* Initial State - Search Examples */}
+        {!activeQuery && <SearchBrowse stateCode={selectedState || undefined} city={selectedCity || undefined} />}
         {!activeQuery && (
           <div className="bg-white rounded-lg shadow-sm p-8">
             {(selectedState || selectedTypes.length < 5) && (

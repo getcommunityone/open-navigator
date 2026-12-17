@@ -38,27 +38,14 @@ describe('SiteHeader navItems task labels (#2651)', () => {
     expect(navMatch).not.toBeNull()
   })
 
-  it('labels the places item "Your town" (task-named, not "Places" or "My Places")', () => {
-    expect(navMatch![0]).toContain("label: 'Your town'")
-    expect(navMatch![0]).not.toMatch(/label: ['"]My Places['"]/i)
-    expect(navMatch![0]).not.toMatch(/label: ['"]Places['"]/i)
-  })
-
-  it('labels the stories item "Data stories" (sentence case, not Title Case)', () => {
-    expect(navMatch![0]).toContain("label: 'Data stories'")
-    expect(navMatch![0]).not.toContain("label: 'Data Stories'")
-  })
-
-  it('labels the how item "How it works" (sentence case, not Title Case)', () => {
-    expect(navMatch![0]).toContain("label: 'How it works'")
-    expect(navMatch![0]).not.toContain("label: 'How It Works'")
+  it('has Your Town, Data Stories and Search, in that order, and nothing else (#4138)', () => {
+    expect([...navMatch![0].matchAll(/label: '([^']+)'/g)].map((m) => m[1])).toEqual(['Your Town', 'Data Stories', 'Search'])
   })
 
   it('opens a page of its own from each link, never a home section (#4138)', () => {
-    expect(navMatch![0]).toContain('href: `/stories${carried}`')
     expect(navMatch![0]).toContain('href: `/your-town${carried}`')
-    expect(navMatch![0]).toContain("href: '/how-it-works'")
-    expect(navMatch![0]).not.toContain('goSection')
+    expect(navMatch![0]).toContain('href: `/stories${carried}`')
+    expect(navMatch![0]).toContain("href: searchHref('')")
     expect(navMatch![0]).not.toMatch(/[`']\/[^`']*#/)
   })
 })

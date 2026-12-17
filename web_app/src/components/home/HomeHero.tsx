@@ -1,0 +1,86 @@
+import { lazy, Suspense } from 'react'
+import { Link } from 'react-router-dom'
+import FindMyTown from './FindMyTown'
+import PanelSkeleton from '../loading/PanelSkeleton'
+
+const HomeYourTown = lazy(() => import('./HomeYourTown'))
+
+export interface HomeTown {
+  stateCode: string
+  /** A city, or a county for a reader outside any city. */
+  name: string
+}
+
+/**
+ * The reader's town on home (#4138): the address's place, else the saved one; null for National, for a whole state and for a
+ * first visit. A state the map is drilled into is not the reader's town, so it never changes this block.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function homeTown(
+  params: URLSearchParams,
+  saved: { state?: string; city?: string; county?: string } | null,
+): HomeTown | null {
+  if (params.get('scope') === 'national') return null
+  const urlState = (params.get('state') ?? '').trim().toUpperCase()
+  if (urlState.length === 2) {
+    const city = (params.get('city') ?? '').trim()
+    return city ? { stateCode: urlState, name: city } : null
+  }
+  const stateCode = (saved?.state ?? '').trim().toUpperCase()
+  const name = (saved?.city ?? '').trim() || (saved?.county ?? '').trim()
+  return stateCode.length === 2 && name ? { stateCode, name } : null
+}
+
+const DOORS = [
+  { key: 'town', title: 'Your Town', line: 'Local news, meetings, decisions and community information.', path: '/your-town' },
+  { key: 'stories', title: 'Data Stories', line: 'Understand the issues shaping communities.', path: '/stories' },
+  { key: 'search', title: 'Search Public Records', line: 'Find meetings, officials, organizations and decisions.', path: '/search' },
+] as const
+
+/** The top of home (#4138): what the site is for, one box to find your town, and the three main sections. */
+export default function HomeHero({ town, query }: { town: HomeTown | null; query: string }) {
+  // A county reader's town is the county, which the page's own query leaves out.
+  const townQuery = town ? `?${new URLSearchParams({ state: town.stateCode, city: town.name })}` : query
+  return (
+    <section className="border-b border-gray-200 bg-white" aria-labelledby="home-hero-h" data-testid="home-hero">
+      <div className="mx-auto max-w-5xl px-4 pb-6 pt-5 sm:px-6 sm:pb-8 sm:pt-12">
+        {town ? (
+          <Suspense
+            fallback={
+              <>
+                <h1 id="home-hero-h" className="font-display text-3xl font-bold text-gray-900 sm:text-4xl">
+                  What’s happening in {town.name}
+                </h1>
+                <PanelSkeleton what={`the latest from ${town.name}`} minHeight={260} />
+              </>
+            }
+          >
+            <HomeYourTown key={`${town.stateCode}|${town.name}`} town={town} />
+          </Suspense>
+        ) : (
+          <div className="max-w-3xl">
+            <h1 id="home-hero-h" className="font-display text-balance text-3xl font-bold leading-tight text-gray-900 sm:text-5xl">
+              Know what’s happening where you live.
+            </h1>
+            <p className="mb-5 mt-2 text-pretty text-lg leading-snug text-gray-800 sm:mb-6 sm:mt-3 sm:text-xl">
+              Discover local decisions, upcoming meetings, community issues and ways to make your voice heard.
+            </p>
+            <FindMyTown />
+          </div>
+        )}
+        <ul className="mt-6 grid gap-x-8 border-t border-gray-300 sm:grid-cols-3" aria-label="Main sections" data-testid="home-doors">
+          {DOORS.map((d) => (
+            <li key={d.key} className="border-b border-gray-200 sm:border-b-0">
+              <Link to={`${d.path}${d.key === 'town' ? townQuery : query}`} className="group block py-3 text-gray-900 sm:py-4 no-underline">
+                <span className="text-xl font-bold text-teal-800 group-hover:underline">
+                  {d.title} <span aria-hidden="true">→</span>
+                </span>
+                <span className="mt-1 block text-base text-gray-700">{d.line}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  )
+}
