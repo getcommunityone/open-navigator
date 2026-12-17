@@ -395,7 +395,8 @@ show the state without sending the number back.
   - Off by default. Turning it on shows what the reader will get (one confirmed item a text, with its link, at most
     one a day, 9:00 to 20:00 where the place is) and how to stop (reply STOP or turn it off; either deletes the number
     at once; HELP for help), then asks for a US mobile number. The consent wording (version `TEXT_CONSENT_VERSION`,
-    `2026-12`, sent as `consent_version`) sits right above the "Agree and text me a code" button.
+    `2026-12-17`, sent as `consent_version`) sits right above the "Agree and text me a code" button, with links to the
+    Terms of Service and Privacy Policy (#4290).
   - Then the 6-digit code, naming only the number's last two digits, with "Send a new code" and "Remove this number".
     No alert goes out until it is confirmed. Once confirmed, the switch is on and says which number ending texts go
     to; turning it off calls `DELETE /api/me/phone`.
@@ -403,6 +404,10 @@ show the state without sending the number back.
     on another account, a failed send). The typed number is cleared once sent; nothing logs or tracks it or the code.
   - Hidden while `GET /api/me/phone` loads or fails, and while `can_text` is false for a reader with no number.
   - Tests: `web_app/src/components/settings/TextAlertsPanel.test.tsx`.
+- **Public page** `/text-alerts` (`web_app/src/pages/TextAlerts.tsx`, #4290): what the texts are, the four sign-up steps,
+  the consent wording and how to stop, readable without an account because the phone carriers review it. Each step is the
+  Settings view (`TextAlertsView`) drawn inert, so it can't send anything. The wording submitted to the carriers is in
+  [Text alerts carrier registration](text-alerts-carrier-registration.md).
 
 Decision (cloud worker 4, 2026-12-16): the Settings switch stays hidden until the API can really text
 (`TEXT_TRANSPORT=twilio`, the owner's Twilio step), so no reader is asked to wait for a code the console transport only

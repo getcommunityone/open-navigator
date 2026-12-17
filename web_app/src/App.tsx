@@ -43,6 +43,7 @@ import Hackathons from './pages/Hackathons'
 import OpenSource from './pages/OpenSource'
 import About from './pages/About'
 import Corrections from './pages/Corrections'
+import TextAlerts from './pages/TextAlerts'
 import AdvocacyTopics from './pages/AdvocacyTopics'
 import UnifiedSearch from './pages/UnifiedSearch'
 import MeetingChat from './pages/MeetingChat'
@@ -426,6 +427,8 @@ function App() {
         <Route path="opensource" element={<OpenSource />} />
         <Route path="about" element={<About />} />
         <Route path="corrections" element={<Corrections />} />
+        {/* What text alerts are and how to sign up, readable without an account: the carriers review it (#4290). */}
+        <Route path="text-alerts" element={<TextAlerts />} />
         <Route path="how-it-works" element={<LazyRouteBoundary name="How it works"><HowItWorks /></LazyRouteBoundary>} />
         <Route path="how-it-works/:guide" element={<LazyRouteBoundary name="How it works"><HowItWorksGuide /></LazyRouteBoundary>} />
         <Route path="advocacy-topics" element={<AdvocacyTopics />} />

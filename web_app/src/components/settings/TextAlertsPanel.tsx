@@ -7,11 +7,14 @@
  * at all while the API can't really text (`can_text` false) unless the reader already has a number, so no one waits
  * for a code that can't arrive. The number is typed once and cleared after it is sent; the page knows only its last
  * two digits. Nothing here logs or tracks the number or the code.
+ * The public page `/text-alerts` (`pages/TextAlerts.tsx`, #4290) draws the same view, so a phone carrier's reviewer sees
+ * the real steps without signing in.
  * Design: web_docs/docs/development/weekly-email-and-alerts-design.md ("Texts").
  */
 import { useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import EmailSwitch from '../EmailSwitch'
+import { docsUrl } from '../../utils/docsLinks'
 import {
   confirmPhone,
   deletePhone,
@@ -33,8 +36,27 @@ export const HOW_TO_STOP =
   'Reply STOP to any text, or turn this off here. Either way your number is deleted at once. Reply HELP for help.'
 // eslint-disable-next-line react-refresh/only-export-components
 export const CONSENT_TEXT =
-  'By choosing "Agree and text me a code", you agree to get automated alert texts from CommunityOne Navigator at this number, ' +
-  'up to one a day. Agreeing is not a condition of using the site. Message and data rates may apply. US numbers only.'
+  'By choosing "Agree and text me a code", you agree to get automated texts from CommunityOne Navigator at this number: ' +
+  'a code to confirm it, then alerts about public meetings and hearings on the topics and places you follow, up to one ' +
+  'alert a day. Agreeing is not a condition of using the site. Message and data rates may apply. Reply STOP to stop, ' +
+  'HELP for help. US numbers only.'
+
+/** The exact wording a reader agrees to, with the links the carriers ask for. Change it: change `TEXT_CONSENT_VERSION`. */
+export function TextConsent() {
+  return (
+    <>
+      {CONSENT_TEXT} See our{' '}
+      <a href={docsUrl('/legal/terms-of-service')} target="_blank" rel="noreferrer" className="underline">
+        Terms of Service
+      </a>{' '}
+      and{' '}
+      <a href={docsUrl('/legal/privacy-policy')} target="_blank" rel="noreferrer" className="underline">
+        Privacy Policy
+      </a>
+      .
+    </>
+  )
+}
 
 export type TextStep = 'idle' | 'number' | 'code'
 export type TextMode = 'hidden' | 'off' | 'enter-number' | 'enter-code' | 'on'
@@ -57,6 +79,8 @@ export interface TextAlertsViewProps {
   canText?: boolean
   busy: boolean
   error: string | null
+  /** Starts every element id, so a page can draw the view more than once. */
+  idPrefix?: string
   onTurnOn: () => void
   onTurnOff: () => void
   onSendNumber: (phone: string) => void
@@ -71,6 +95,7 @@ export function TextAlertsView({
   canText = true,
   busy,
   error,
+  idPrefix = 'text-alerts',
   onTurnOn,
   onTurnOff,
   onSendNumber,
@@ -102,8 +127,8 @@ export function TextAlertsView({
   }
 
   return (
-    <section className="mb-6 rounded-lg border border-gray-200 p-4" aria-labelledby="text-alerts-heading" data-testid="text-alerts">
-      <h3 id="text-alerts-heading" className="text-sm font-semibold text-gray-900 mb-3">
+    <section className="mb-6 rounded-lg border border-gray-200 p-4" aria-labelledby={`${idPrefix}-heading`} data-testid="text-alerts">
+      <h3 id={`${idPrefix}-heading`} className="text-sm font-semibold text-gray-900 mb-3">
         Texts
       </h3>
       {mode === 'off' || mode === 'on' ? (
@@ -118,7 +143,7 @@ export function TextAlertsView({
       ) : null}
       {mode === 'on' && (
         <p className="mt-2 text-sm text-gray-700" data-testid="text-alerts-on">
-          Texts go to the number{ending}. {WHAT_YOU_GET}
+          Texts go to {ending ? `the number${ending}` : 'your number'}. {WHAT_YOU_GET}
         </p>
       )}
       {mode !== 'on' && <p className="mt-2 text-sm text-gray-700">{WHAT_YOU_GET}</p>}
@@ -126,21 +151,21 @@ export function TextAlertsView({
 
       {mode === 'enter-number' && (
         <form className="mt-3 flex flex-col gap-2" onSubmit={sendNumber} data-testid="text-alerts-number">
-          <label htmlFor="text-alerts-phone" className="text-sm font-medium text-gray-700">
+          <label htmlFor={`${idPrefix}-phone`} className="text-sm font-medium text-gray-700">
             Mobile number
           </label>
           <input
-            id="text-alerts-phone"
+            id={`${idPrefix}-phone`}
             type="tel"
             inputMode="tel"
             autoComplete="tel-national"
             value={number}
             onChange={(e) => setNumber(e.target.value)}
-            className="block w-full max-w-xs rounded-md border-gray-300 text-gray-900 shadow-sm"
+            className="block w-full max-w-xs rounded-md border border-gray-400 px-3 py-2 text-gray-900 shadow-sm"
             placeholder="(205) 555-0100"
           />
           <p className="text-xs text-gray-600" data-testid="text-alerts-consent">
-            {CONSENT_TEXT}
+            <TextConsent />
           </p>
           <div className="flex gap-2">
             <button type="submit" aria-disabled={busy} className="rounded-md bg-[#354F52] px-3 py-1.5 text-sm text-white aria-disabled:opacity-50">
@@ -155,18 +180,18 @@ export function TextAlertsView({
 
       {mode === 'enter-code' && (
         <form className="mt-3 flex flex-col gap-2" onSubmit={sendCode} data-testid="text-alerts-code">
-          <label htmlFor="text-alerts-code-input" className="text-sm font-medium text-gray-700">
-            Enter the 6-digit code we texted to the number{ending}
+          <label htmlFor={`${idPrefix}-code-input`} className="text-sm font-medium text-gray-700">
+            Enter the 6-digit code we texted to {ending ? `the number${ending}` : 'your number'}
           </label>
           <input
-            id="text-alerts-code-input"
+            id={`${idPrefix}-code-input`}
             type="text"
             inputMode="numeric"
             autoComplete="one-time-code"
             maxLength={6}
             value={code}
             onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
-            className="block w-32 rounded-md border-gray-300 text-gray-900 shadow-sm"
+            className="block w-32 rounded-md border border-gray-400 px-3 py-2 text-gray-900 shadow-sm"
           />
           <p className="text-xs text-gray-600">No alert is texted until the number is confirmed.</p>
           <div className="flex flex-wrap gap-2">

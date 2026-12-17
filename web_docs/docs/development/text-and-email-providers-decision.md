@@ -95,10 +95,11 @@ email alerts they build on are in [Weekly email and alerts](weekly-email-and-ale
 | January 4 to 15 | Apply for both nonprofit discounts | Owner |
 | January 18 to 29 | Register CommunityOne and its texts with the phone carriers, through Twilio | Owner, with the wording drafted by an agent |
 | February 1 to 12 | Verify the sending address, test in Gmail and Outlook, and switch email to Resend | Owner adds DNS and keys; agent does the rest |
-| March 1 to 12 | Build text alerts and test them on the owner's phone | Agent builds; owner sends the test |
+| March 1 to 12 | Test text alerts on the owner's phone. They were built early, on December 15 and 16, 2026 (#3783) | Owner sends the test |
 | After the test | Turn texts on for readers | Owner decides |
 
-The carriers have to approve us before texts can go out, so registration comes well before the build ends.
+The carriers have to approve us before texts can go out. The wording to submit, and the pages that must be live first, are
+in [Text alerts carrier registration](text-alerts-carrier-registration.md).
 
 ## What the owner does
 
