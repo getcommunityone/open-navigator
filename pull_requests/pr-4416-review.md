@@ -4,52 +4,38 @@ branch: feat/4412-archive-by-month
 title: "feat(newsletter): the Our Town Weekly archive groups past editions by month (#4412)"
 author: jcbowyer
 reviewed_at: 2026-12-17
-reviewer: github-actions
-head_sha: 7532f82550c65bdcd4b1ce7630ebf37428bb7c0d
-verdict: approve
+reviewer: coordinator
+head_sha: 3e481655b0e511921ecfa8e3b27153e85f88275a
+verdict: approve-with-nits
 ---
 
 # PR Review: feat(newsletter): the Our Town Weekly archive groups past editions by month (#4412)
 
 ## Summary
+Front end and docs: the newsletter archive groups weeks by month inside each year.
 
-Automated review (#648) for PR #4416 on `feat/4412-archive-by-month`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+## Scans
+- Secrets: none.
+- Fabricated data: none. Months come from each edition's own `week_start`.
+- Personal data: none.
+- Destructive data changes: none.
+
+## Findings
+- 🟢 Nit: a week that starts on, say, March 30 sits under March even though most of its days are in April; the month is the one the week starts in, as the issue's contract says.
+
+## Test Coverage
+- `groupArchive` across two years and two months; the rendered archive shows the month headings in order with each week's link under its month.
 
 ## Scope of Change
 
-- `web_app/src/pages/ThisWeek.test.tsx`
-- `web_app/src/pages/ThisWeek.tsx`
-- `web_docs/docs/development/site-map.md`
-- `web_docs/docs/development/weekly-edition-design.md`
+- 5 files changed, 107 insertions(+), 28 deletions(-)
+- Areas touched: web_app, web_docs
+- Range reviewed: `origin/main...3e481655b`
 
 ## CI Status
 
-See the PR checks on `7532f82550c6`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
-
-## Findings
-
-### 🔴 Blocking (Critical)
-
-None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
+The required checks must be green on the final commit before merge.
 
 ## Verdict
 
-**approve**
+approve-with-nits. Merge when the required checks are green.
