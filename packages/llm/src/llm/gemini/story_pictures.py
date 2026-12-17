@@ -37,6 +37,10 @@ STAGE = "story-pictures"
 USD_PER_PICTURE = 0.09
 #: Widths written for each picture: the card, and the small tile.
 WIDTHS = {"": 1344, "-400": 400}
+#: A picture whose average brightness (0 to 255) is below this is lifted to it, and one above it is left as it is (#4384).
+TARGET_BRIGHTNESS = 100
+#: The strongest lift: past this a night scene turns grey.
+STRONGEST_LIFT = 0.6
 
 PROMPT_VERSION = "2"
 STYLE = (
@@ -165,6 +169,29 @@ def generate(name: str, key: KeyRef, *, post: Any = httpx.post) -> bytes:
     return base64.b64decode(data)
 
 
+def _lift(rgb: Any) -> Any:
+    """Raise the midtones of a dark picture. Black and white stay where they are, so lamps don't burn out."""
+    from PIL import ImageStat
+
+    def at(gamma: float) -> Any:
+        return rgb.point([round(255 * (v / 255) ** gamma) for v in range(256)] * 3)
+
+    def brightness(im: Any) -> float:
+        return ImageStat.Stat(im.convert("L")).mean[0]
+
+    if brightness(rgb) >= TARGET_BRIGHTNESS:
+        return rgb
+    low, high = STRONGEST_LIFT, 1.0
+    if brightness(at(low)) <= TARGET_BRIGHTNESS:
+        return at(low)
+    for _ in range(8):
+        mid = (low + high) / 2
+        low, high = (
+            (mid, high) if brightness(at(mid)) > TARGET_BRIGHTNESS else (low, mid)
+        )
+    return at(low)
+
+
 def write_webp(original: bytes, name: str, out: Path) -> None:
     from PIL import Image
 
@@ -175,6 +202,7 @@ def write_webp(original: bytes, name: str, out: Path) -> None:
         if height < rgb.height:
             top = (rgb.height - height) // 2
             rgb = rgb.crop((0, top, rgb.width, top + height))
+        rgb = _lift(rgb)
         for suffix, width in WIDTHS.items():
             size = (min(width, rgb.width), round(min(width, rgb.width) * 9 / 16))
             rgb.resize(size, Image.Resampling.LANCZOS).save(
