@@ -4,7 +4,7 @@ branch: feat/4138-three-doors
 title: "feat(web_app): open Your Town, Data Stories and Search from the header, and make home find your town"
 author: jcbowyer
 reviewed_at: 2026-12-17
-reviewer: github-actions
+reviewer: coordinator (Claude Opus 5.5)
 head_sha: bab01d4118a93bd492a52e043d2e23dcd8c39688
 verdict: approve-with-nits
 ---
@@ -13,80 +13,39 @@ verdict: approve-with-nits
 
 ## Summary
 
-Automated review (#648) for PR #4260 on `feat/4138-three-doors`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+The header's three links now open pages instead of scrolling home, phones get a bar with the same links plus Home, and home
+starts with what the site is for and a box to find your town, or with the saved town's news. HomeV9 loses about 1,400 lines;
+the lists it held moved to `/search`, `/about#impact` and `/how-it-works`, and the old anchors redirect. It works at every
+width checked. Nothing blocking. The reviewer also wrote the change, so this is not an independent review.
 
-## Scope of Change
+## What was checked
 
-- `web_app/e2e/home-link.check.mjs`
-- `web_app/e2e/phone-place-header.check.mjs`
-- `web_app/src/components/PageClose.tsx`
-- `web_app/src/components/PhoneNav.css`
-- `web_app/src/components/PhoneNav.tsx`
-- `web_app/src/components/SiteFooter.tsx`
-- `web_app/src/components/SiteHeader.profileMenu.test.ts`
-- `web_app/src/components/SiteHeader.revealSelected.test.ts`
-- `web_app/src/components/SiteHeader.test.tsx`
-- `web_app/src/components/SiteHeader.tsx`
-- `web_app/src/components/footerLinks.ts`
-- `web_app/src/components/home/FindMyTown.tsx`
-- `web_app/src/components/home/HomeCandidateTopicCard.tsx`
-- `web_app/src/components/home/HomeDataStories.tsx`
-- `web_app/src/components/home/HomeDoor.tsx`
-- `web_app/src/components/home/HomeHero.tsx`
-- `web_app/src/components/home/HomeTopicStoryCard.tsx`
-- `web_app/src/components/home/HomeYourTown.tsx`
-- `web_app/src/components/loading/loadingKit.guard.test.ts`
-- `web_app/src/components/place/MeetingHighlights.tsx`
-- `web_app/src/components/search/SearchBrowse.tsx`
-- `web_app/src/contexts/LocationContext.tsx`
-- `web_app/src/pages/About.tsx`
-- `web_app/src/pages/CensusDrilldownMapPage.tsx`
-- `web_app/src/pages/HomeV9.sectionOrder.test.ts`
-- `web_app/src/pages/HomeV9.tsx`
-- `web_app/src/pages/UnifiedSearch.tsx`
-- `web_app/src/pages/town/TownFrontPage.tsx`
-- `web_app/src/pages/town/YourTown.tsx`
-- `web_app/src/pages/town/town.test.tsx`
-- `web_app/src/utils/findMyTown.test.ts`
-- `web_app/src/utils/findMyTown.ts`
-- `web_app/src/utils/homeSections.ts`
-- `web_app/src/utils/homeTopic.test.ts`
-- `web_app/src/utils/homeTopic.ts`
-- `web_app/src/utils/navActive.test.ts`
-- `web_app/src/utils/navActive.ts`
-- `web_docs/docs/development/site-look-and-navigation.md`
-- `web_docs/docs/development/site-map.md`
-- `web_docs/docs/development/top-navigation-decision.md`
-- …and 1 more
-
-## CI Status
-
-See the PR checks on `bab01d4118a9`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+- **Scans:** no secrets, no made-up figures, no destructive change. Every figure on home comes from the same endpoints as before.
+- **Privacy:** the typed text goes to the geocoder once, on submit only. Analytics records city, county or state, not the
+  text. Only the town is saved (`savedPlace`, #4258).
+- **Scope label matches filter:** `homeTown` takes the address's place, then the saved one. National, a whole state or a
+  drilled map never name a town. Covered by tests.
+- **Home numbers card:** kept, with all its rows (AGENTS.md, #2630).
+- **Old links:** `/#search`, `/#how-it-works`, `/#impact` and `/#data-stories` opened in a browser and landed correctly.
+- **Phone bar:** hidden where a story has its own bar. The map sheet and the page's Close sit above it.
+- **Tests:** 3,404 web tests and the type check passed before the last wording and search-box edits; the 37 tests for the
+  touched files and the type check passed after them. Three browser checks pass on the production build.
 
 ## Findings
 
-### 🔴 Blocking (Critical)
+### 🔴 Blocking
 
 None.
 
-### 🟡 Should fix (Important)
+### 🟡 Should fix
 
-None from automated heuristics.
+- **A ZIP can't name its city yet.** 35405 is partly in Tuscaloosa, but home can only offer its county. The page says so
+  and asks for the city. The fix is the ZIP-to-town table, #2927, which is next.
 
-### 🔵 Nit (Minor)
+### 🔵 Nits
 
-None from automated heuristics.
-
-## Verdict
-
-**approve-with-nits**
+- Three browser-check expectations were changed because the design changed, not to hide a failure: the topic row on a
+  phone's home, the header's search icon, and a story's state, which is now in the path.
+- `TownFrontPage` is now in the home bundle, because home shows its Top stories. The build warns about it. The returning
+  reader's stories appeared in about 4 seconds on a busy machine, against 18 when it loaded separately on the dev server.
+- The lint errors in `UnifiedSearch.tsx` and `CensusDrilldownMapPage.tsx` were there before this change.
