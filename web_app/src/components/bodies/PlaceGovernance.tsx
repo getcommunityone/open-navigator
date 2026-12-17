@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom'
 import { governedBy, type JurisdictionBodies } from '../../lib/governingBodies'
 import { townPath } from '../../utils/townPaths'
 import HowCalculated from '../stance/HowCalculated'
+import MemberCards from './MemberCards'
 import { OfficialsHeard, WhoGoverns } from './WhoGoverns'
 
 /**
@@ -65,6 +66,7 @@ export default function PlaceGovernance({ jurisdictionId, followGoverning = true
   }
   return (
     <>
+      <MemberCards data={data} />
       <WhoGoverns data={data} />
       <OfficialsHeard data={data} />
     </>
