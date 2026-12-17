@@ -97,6 +97,39 @@ async def _table_exists(conn: Any, name: str) -> bool:
     return bool(await conn.fetchval("SELECT to_regclass($1) IS NOT NULL", name))
 
 
+_EIN = re.compile(r"^\d{9}$")
+
+
+async def pages_for_eins(eins: List[str]) -> Dict[str, str]:
+    """The nonprofits among ``eins`` that have a page here, as EIN -> master_org_id (#4409).
+
+    A nonprofit's ``master_org_id`` is its 9-digit EIN, and the organization page reads ``mdm_organization`` by it, so a
+    match here is exactly a page that opens. A missing table, a failure or no match leaves the EIN out: the search then
+    shows no link, never one to a missing page.
+    """
+    wanted = sorted({e.replace("-", "").strip() for e in eins if e and _EIN.match(e.replace("-", "").strip())})
+    if not wanted:
+        return {}
+    try:
+        pool = await get_db_pool()
+        async with pool.acquire() as conn:
+            if not await _table_exists(conn, "mdm_organization"):
+                return {}
+            rows = await conn.fetch(
+                "SELECT master_org_id FROM mdm_organization WHERE master_org_id = ANY($1::text[])", wanted
+            )
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("nonprofit page lookup failed ({})", type(exc).__name__)
+        return {}
+    return {r["master_org_id"]: r["master_org_id"] for r in rows}
+
+
+async def with_org_pages(results: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Each search result with ``master_org_id``: its page here, or null when we have none."""
+    pages = await pages_for_eins([str(r.get("ein") or "") for r in results])
+    return [{**r, "master_org_id": pages.get(str(r.get("ein") or "").replace("-", "").strip())} for r in results]
+
+
 @router.get("/{master_org_id}", response_model=OrganizationProfile)
 async def organization_profile(
     master_org_id: str = Path(..., min_length=1, max_length=64),

@@ -47,6 +47,9 @@ once, with `GET /api/places/lookup`, and each page reads that place from it.
 - "Our Town" is the one label shown in capitals, at the owner's request. Its text stays "Our Town" for screen readers.
 - A city in more than one county: no county in the breadcrumb.
 - A town with no weekly edition: no Our Town Weekly tab or link.
+- A nickname shows as "Around [nickname]" under the name, linked to its Wikidata item, only when a person approved it
+  ([Place nicknames](../data-sources/wikidata-place-nicknames.md), #4212). Our Town Weekly's pages sit under the same
+  masthead.
 
 ## What feeds each page
 

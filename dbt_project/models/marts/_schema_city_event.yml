@@ -1,0 +1,161 @@
+version: 2
+
+# #4397: city event calendar sites and the events on them. Built into gold; local_event serves the events.
+
+models:
+  - name: city_event_calendar
+    description: >
+      City event calendar sites we read, one row per calendar (PK city_calendar_id), from city_event_calendar_seed.
+      last_read_at is when the page was last read; events_listed is how many dated events the latest read lists.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+    columns:
+      - name: city_calendar_id
+        data_type: text
+        description: "Primary key."
+        constraints:
+          - type: not_null
+          - type: primary_key
+        data_tests: [unique, not_null]
+      - name: jurisdiction_id
+        data_type: text
+        description: "FK -> jurisdictions.jurisdiction_id."
+        constraints:
+          - type: not_null
+          - type: foreign_key
+            to: ref('jurisdictions')
+            to_columns: [jurisdiction_id]
+      - name: state_code
+        data_type: text
+        description: "2-letter state code."
+        constraints:
+          - type: not_null
+      - name: state
+        data_type: text
+        description: "Full state name."
+        constraints:
+          - type: not_null
+      - name: operator
+        data_type: text
+        description: "Who runs the calendar (the city)."
+      - name: website_url
+        data_type: text
+        description: "The site's home page."
+      - name: calendar_url
+        data_type: text
+        description: "The events page we read."
+        constraints:
+          - type: not_null
+      - name: read_method
+        data_type: text
+        description: "How the page is read (cards)."
+        constraints:
+          - type: not_null
+      - name: last_read_at
+        data_type: timestamp
+        description: "Latest fetch; null when never read."
+      - name: events_listed
+        data_type: integer
+        description: "Events on the calendar in its latest read."
+        constraints:
+          - type: not_null
+
+  - name: city_event
+    description: >
+      One row per event on a city's own events page (PK city_event_id = md5(city_calendar_id | event_date |
+      normalised title)), read by `python -m scrapers.venues.city_calendar`. event_end_date keeps a printed range.
+      venue_id is set when the card links to a public venue's own website, so local_event can show the show once.
+      Links are stored, never fetched.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+    columns:
+      - name: city_event_id
+        data_type: text
+        description: "Primary key."
+        constraints:
+          - type: not_null
+          - type: primary_key
+        data_tests: [unique, not_null]
+      - name: city_calendar_id
+        data_type: text
+        description: "FK -> city_event_calendar.city_calendar_id."
+        constraints:
+          - type: not_null
+          - type: foreign_key
+            to: ref('city_event_calendar')
+            to_columns: [city_calendar_id]
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('city_event_calendar')
+                field: city_calendar_id
+      - name: jurisdiction_id
+        data_type: text
+        description: "FK -> jurisdictions.jurisdiction_id."
+        constraints:
+          - type: not_null
+          - type: foreign_key
+            to: ref('jurisdictions')
+            to_columns: [jurisdiction_id]
+      - name: state_code
+        data_type: text
+        description: "2-letter state code."
+        constraints:
+          - type: not_null
+      - name: state
+        data_type: text
+        description: "Full state name."
+        constraints:
+          - type: not_null
+      - name: host_name
+        data_type: text
+        description: "Who puts it on: the calendar's operator (the city)."
+      - name: title
+        data_type: text
+        description: "Title as the card prints it."
+        constraints:
+          - type: not_null
+      - name: event_date
+        data_type: date
+        description: "First day the card prints."
+        constraints:
+          - type: not_null
+      - name: event_end_date
+        data_type: date
+        description: "Last day of a printed range; null for a single day."
+      - name: start_time
+        data_type: time
+        description: "Clock time printed after the first date; null when none."
+      - name: ticket_url
+        data_type: text
+        description: "The card's link when its button is a ticket button. Stored, never fetched."
+      - name: linked_url
+        data_type: text
+        description: "Where the card links."
+      - name: source_url
+        data_type: text
+        description: "The event's own page when the card links within the city site, else the calendar page."
+      - name: venue_id
+        data_type: text
+        description: "FK -> public_venue.venue_id when the card links to that venue's website; else null."
+        constraints:
+          - type: foreign_key
+            to: ref('public_venue')
+            to_columns: [venue_id]
+      - name: first_seen_at
+        data_type: timestamp
+        description: "First fetch that listed it."
+      - name: last_seen_at
+        data_type: timestamp
+        description: "Latest fetch that listed it."
+      - name: on_calendar
+        data_type: boolean
+        description: "Seen in the calendar's latest fetch."
+        constraints:
+          - type: not_null

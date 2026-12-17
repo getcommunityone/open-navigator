@@ -1,0 +1,48 @@
+version: 2
+
+models:
+  - name: place_nickname
+    description: >
+      The approved nickname of a place (#4212), one row per jurisdiction, shown as "Around [nickname]" under the place's
+      name on its front page and Our Town Weekly. Only a nickname Wikidata holds now (P1449) and a person approved in the
+      place_nickname_approval seed. Source: bronze_wikidata_place_nickname (ingestion.wikidata.place_nicknames).
+    config:
+      materialized: table
+      on_schema_change: fail
+      tags: ['marts', 'place_nickname']
+      contract:
+        enforced: true
+    columns:
+      - name: jurisdiction_id
+        description: "Primary key, and FK -> jurisdictions.jurisdiction_id: the place."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: primary_key
+          - type: foreign_key
+            to: ref('jurisdictions')
+            to_columns: [jurisdiction_id]
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: nickname
+        description: "The nickname, as Wikidata gives it in English."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: source_url
+        description: "The Wikidata item the nickname comes from."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+      - name: approved_at
+        description: "When a person approved showing it."
+        data_type: timestamptz
+        constraints:
+          - type: not_null

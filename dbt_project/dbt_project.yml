@@ -456,6 +456,14 @@ seeds:
         read_date: date
         valid_until: date
         audio_input_usd_per_1m: numeric(12,6)
+    place_nickname_approval:
+      # #4212: a person's yes to one Wikidata nickname for one place; nothing shows without a row here.
+      +column_types:
+        wikidata_id: text
+        nickname: text
+        approved_at: timestamptz
+        approved_by: text
+        note: text
     llm_payment_source:
       # #4088: how each provider was paid, by date, confirmed by the owner.
       +column_types:

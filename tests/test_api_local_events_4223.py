@@ -73,7 +73,7 @@ def test_a_place_lists_only_its_own_upcoming_events(get) -> None:
     conn = _Conn(CITY, [ROW])
     body = get(conn, "/api/places/testville_0100001/events").json()
     sql, params = conn.fetched[0]
-    assert "e.event_date >= current_date" in sql and "e.jurisdiction_id = $1" in sql
+    assert "coalesce(e.event_end_date, e.event_date) >= current_date" in sql and "e.jurisdiction_id = $1" in sql
     assert params == ("testville_0100001", 100)
     assert body["total"] == 7 and body["jurisdiction_id"] == "testville_0100001"
     assert body["events"][0]["title"] == "A show" and "total" not in body["events"][0]

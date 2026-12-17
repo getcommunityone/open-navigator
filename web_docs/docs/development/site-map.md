@@ -10,9 +10,9 @@ The proposed future site, checked against the code on December 17, 2026. Issue:
 
 | Mark | Meaning | Items |
 |---|---|---|
-| ✅ | On the site: built, in the current code | 235 |
-| 🟡 | Partly there: some of it is built | 39 |
-| ⬜ | New: not built | 33 |
+| ✅ | On the site: built, in the current code | 251 |
+| 🟡 | Partly there: some of it is built | 32 |
+| ⬜ | New: not built | 24 |
 
 *(added)* marks 109 items that were missing from the original proposal. "On the site" was read from the code; each page was
 not clicked through. communityone.com runs an older build than the code: see [Which site has what](#which-site-has-what).
@@ -52,12 +52,12 @@ Last, after the reader gets something useful: ⬜ ask for a yearly gift.
 | **1. Clean up** | Quality reports admin only, made-up events removed, every state in search, working Places filters | Done in the code December 16, 2026; not on communityone.com yet |
 | **Next. An action on every path** | Subscribe, donate, contact a leader or follow on every record page, and each one counted | Done in the code December 17, 2026: each record page ends in one main action where the record has what it needs (#4252), and the sign-up needs no account (#4251); not on communityone.com yet |
 | **2. Three doors** | Data stories opens /stories; Your town gets its own page; home introduces all three | Done in the code December 17, 2026 (#4138); not on communityone.com yet |
-| **3. Your town front page** | Photo banner, masthead, place paper, meetings, government and Find local help on one page | Nearly every part exists, on separate pages |
+| **3. Your town front page** | Photo banner, masthead, place paper, meetings, government and Find local help on one page | Done in the code December 17, 2026: photo, masthead, tabs and front page (#4204, #4326); not on communityone.com yet |
 | **4. Money and meetings move in** | Where your taxes go and Government spending get addresses under Your town | Both work today |
-| **5. Newsletters and alerts** | Weekly newsletter with signup and an archive page, alert settings, and Profile menu links. No newsletter customization yet | Planned in #4130; email and editions are built |
+| **5. Newsletters and alerts** | Weekly newsletter with signup and an archive page, alert settings, and Profile menu links. No newsletter customization yet | Done in the code December 17, 2026: signup, archive and menu links (#4130, #4251); customization is later, by design |
 | **6. Publish five more stories** | Traffic safety, homelessness, entertainment, jobs, health care | Built; needs a data check and release |
-| **7. How it works** | Guides, editorial standards and FAQ | Corrections and About exist |
-| **8. News, events, notices** | Collect the records, then add sections, filters and result types | News is started, events has one venue, notices has nothing |
+| **7. How it works** | Guides, editorial standards and FAQ | Done in the code December 17, 2026: nine guides, editorial standards and FAQ (#4239) |
+| **8. News, events, notices** | Collect the records, then add sections, filters and result types | News and Events have town tabs (#4219, #4223); few calendars are read; notices has nothing |
 | **9. Admin** | Newsletter, editorial and geographic management | New, mostly in agile-navigator |
 | **10. Old pages** | Redirect or retire | See the list of old pages |
 
@@ -155,24 +155,24 @@ Explore the issues shaping communities.
 
 Local news, government and community.
 
-- 🟡 **Place page** `/jurisdiction/…/meetings`: exists as a meetings page; it becomes the front page
-  - ⬜ State / County / City breadcrumbs
-  - 🟡 Wikimedia city banner: header and photo credit built, not placed on any page (#2327)
+- 🟡 **Place page** `/jurisdiction/…`: the town's front page, with its tabs (#4204)
+  - ✅ State / County / City breadcrumbs
+  - ✅ Wikimedia city banner: the town's photo behind the masthead, with its credit (#4326)
   - ⬜ Open-license photo search, for places with no photo: before any image is created
-  - 🟡 Our Town masthead: the place paper has "Our Town Weekly · [place]"
-  - ⬜ Nickname, such as Around T-Town
-  - ⬜ Date and weather
+  - ✅ Our Town masthead: "Our Town", the place name and the date
+  - 🟡 Nickname, such as Around T-Town: built from Wikidata; shows once a person approves one, and none is approved yet (#4212)
+  - 🟡 Date and weather: the date is in the masthead; no weather yet
   - ✅ Follow this community
   - ✅ Save this place *(added)*
 - 🟡 **Front page**
-  - 🟡 Top stories: the place paper leads with the week's top decision
+  - ✅ Top stories: the week's top decisions, with pills for earlier weeks (#4396)
   - ✅ Latest local news: the newest three headlines, beside the top stories, when we hold some (#4219)
   - ✅ Latest meetings
   - ⬜ Around T-Town
   - 🟡 Upcoming events: a tab and a front page block, shown when a town has some (#4223); few calendars are read so far (#4329)
-  - ✅ Upcoming public meetings: "Coming up" in the place paper
+  - ✅ Upcoming public meetings: "Coming up" first on the Meetings tab, with Add to calendar (#4400); the front page shows the weekly edition's few
   - ✅ Where your taxes go: on the home page today
-  - 🟡 Related data stories: on home, not on the place page
+  - ✅ Related data stories: on the town's front page, each opened on the town's state and city
   - ✅ Our Town Weekly signup: an email address and one press, no account (#4251). It shows once email is set up on the server; until then it comes with following the place
 - ✅ **Local news** `/jurisdiction/…/news`: headlines and links, not our own reporting; the tab shows only where we hold a story (#4219)
 - 🟡 **Government**
@@ -180,7 +180,7 @@ Local news, government and community.
   - ✅ Boards and councils `/bodies/…` *(added)*
   - ✅ Officials heard most recently *(added)*
   - ✅ Decisions and votes *(added)*
-  - 🟡 Local laws `/ordinances/…` *(added)*: detail page built; no list in Your town
+  - ✅ Local laws `/ordinances/…` *(added)*: the Government tab lists the newest, each with its own page
   - ✅ Money and talk *(added)*: what the town spends on each subject beside how often its meetings decide on it, where both are on record (#4226)
   - ✅ Does the city or county govern where I live? By ZIP or location, never a street address (#4340). `/who-governs` *(added)*: linked from each town's front page and its Government section (#4255)
 - 🟡 **Schools**: school districts have place pages and weekly editions, but no section
@@ -192,6 +192,7 @@ Local news, government and community.
 - 🟡 **Events** `/events`: upcoming events from the calendars we read (#4223), then topics with real public meetings
 - ⬜ **Public notices**
 - ✅ **Meetings**
+  - ✅ Coming up *(added)*: the town's next posted meetings and hearings, soonest first, each with Add to calendar; canceled ones marked; a town with none says so (#4400)
   - ✅ Latest meetings
   - ✅ Disputed decisions
   - ✅ Meetings worth a closer look: keeps "Manual human review recommended"
@@ -280,7 +281,7 @@ Search and browse the records.
   - ✅ Places `/jurisdictions`
   - ✅ Decisions map `/decisions-map` *(added)*
   - ✅ Public comment by decision `/decision-stance` *(added)*
-  - ✅ Nonprofits `/nonprofits` *(added)*: a search by city or state (`?state=GA&city=Athens`), first 25 results, no keyword or category (#4353)
+  - ✅ Nonprofits `/nonprofits` *(added)*: a search by city or state (`?state=GA&city=Athens`), first 25 results, no keyword or category (#4353). A result we hold links to its page here, where its record and any give button are; others keep only their website (#4409)
   - ✅ People `/people` *(added)*: officials only, each with the government they serve (#4353)
 - ✅ **Result types**
   - ✅ Meetings
@@ -329,7 +330,7 @@ Search and browse the records.
 | **State** | All 50 states and DC | ✅ |
 | **City and board or council** | Boards listed once a place is chosen | ✅ |
 | **Sort** | Relevance; newest; oldest; theme; outcome; name; revenue; assets | ✅ |
-| **Date range** | From and to. Today results can only be sorted by date | ⬜ |
+| **Date range** | From and to (#4268) | ✅ |
 | **Full text** | Include bills, transcripts and summaries | ✅ |
 
 **Meetings, documents and decisions**
@@ -457,7 +458,7 @@ Account, newsletters and alerts.
   - ✅ Followed topics
   - ✅ Followed places, leaders, charities and tags *(added)*
   - ✅ Claim your own profile *(added)*: from a person's page
-- 🟡 **Newsletters and alerts**: settings exist; menu links are planned (#4130)
+- 🟡 **Newsletters and alerts**: settings, and links in the account menu (#4130)
   - ✅ Weekly newsletter, on or off: one edition a week, the same for every reader of a place
   - ⬜ Newsletter customization *(added)*: later, not in the first release
   - ✅ Newsletter archive: `/this-week/…/archive`
@@ -522,16 +523,16 @@ Explain, earn trust and invite people in.
 - ✅ **About CommunityOne Navigator** `/how-it-works`: linked from the footer and the foot of home
 - ✅ **About CommunityOne** `/about`
   - ✅ Sponsors *(added)*
-- ⬜ **How to use Data stories**
-- ⬜ **How to use Your town**
-- ⬜ **How to search public records**
-- 🟡 **Where our information comes from**: in the documentation site
-- 🟡 **How we count and classify decisions**: behind the ⓘ beside each claim
-- 🟡 **How we use AI**: in the documentation site
-- ⬜ **Editorial standards**
-- 🟡 **Data coverage and limitations**: in the documentation site
+- ✅ **How to use Data stories** `/how-it-works/data-stories` (#4239)
+- ✅ **How to use Your town** `/how-it-works/your-town`
+- ✅ **How to search public records** `/how-it-works/search`
+- ✅ **Where our information comes from** `/how-it-works/sources`
+- ✅ **How we count and classify decisions** `/how-it-works/counting`, and behind the ⓘ beside each claim
+- ✅ **How we use AI** `/how-it-works/ai`
+- ✅ **Editorial standards** `/how-it-works/editorial-standards`
+- ✅ **Data coverage and limitations** `/how-it-works/coverage`
 - ✅ **Corrections and feedback** `/corrections`: not on staging yet. "Report a mistake" is on summaries, transcripts, decisions, chat answers and every footer (#4284)
-- ⬜ **Frequently asked questions**
+- ✅ **Frequently asked questions** `/how-it-works/questions`
 - ✅ **Contact us** `/chat`
 - ✅ **Take action** `/explore` *(added)*
 - ✅ **Our impact** *(added)*

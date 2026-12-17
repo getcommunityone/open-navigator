@@ -133,6 +133,7 @@ SHORT_GET = (
     "/api/topics/{topic}/period-compare",
     "/api/topics/{topic}/timeline",
     "/api/topics/{topic}/upcoming",
+    "/api/places/{jurisdiction_id}/upcoming-meetings",  # #4400: from today on, so it changes every day
     "/api/trending",
     "/api/trending/stats",
     "/api/trending/topics",
