@@ -4,8 +4,8 @@ branch: feat/4199-meeting-priority
 title: "docs(web_docs): plan which meetings get a full read first"
 author: jcbowyer
 reviewed_at: 2026-12-17
-reviewer: github-actions
-head_sha: 2e9ddb7a79d7087da83fa5c9092dc17d29a97533
+reviewer: claude-code
+head_sha: 6598b16e368b7419bbd03b67415ffea3f52f5a56
 verdict: approve
 ---
 
@@ -13,8 +13,10 @@ verdict: approve
 
 ## Summary
 
-Automated review (#648) for PR #4201 on `feat/4199-meeting-priority`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+The plan for choosing which 2026 meetings get a full read first: a free text score, then Jev for decisions, then the
+full read. Read against the measurements in #4199: the recall table, the 0.82, 0.73 and 0.84 figures and the meeting
+counts match the issue. A later commit stops banning school boards (7 of 493 sampled score above the cut) and skips the
+audio read where Open Publica already numbers the voices. Documentation only.
 
 ## Scope of Change
 
@@ -22,16 +24,17 @@ Automated review (#648) for PR #4201 on `feat/4199-meeting-priority`. Heuristic 
 
 ## CI Status
 
-See the PR checks on `2e9ddb7a79d7`.
+See the PR checks on `6598b16e368b`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
 - Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
+- Fabricated data / personal / destructive: none
 
 ## Strengths
 
-- Automated scans found no secret/credential patterns in added lines.
+- It leads with the arithmetic and says what each step costs and who must approve it.
+- It states the limits of the test (the answer key was picked, not random) and sets a stop rule after 100 reads.
 
 ## Findings
 
@@ -41,11 +44,11 @@ None.
 
 ### 🟡 Should fix (Important)
 
-None from automated heuristics.
+None.
 
 ### 🔵 Nit (Minor)
 
-None from automated heuristics.
+None.
 
 ## Verdict
 
