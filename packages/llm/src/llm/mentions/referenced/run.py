@@ -227,8 +227,8 @@ def fit(groups: list[list[dict[str, Any]]], max_usd: float, rates: dict[str, flo
 
 
 def split_id(request_id: str) -> tuple[str, int]:
-    meeting, _, part = request_id.rpartition("_")
-    return meeting, int(part)
+    meeting, _, part = request_id.partition("_")
+    return meeting, int(part or 0)
 
 
 def _client() -> Any:
@@ -364,7 +364,7 @@ def import_answers(args: argparse.Namespace) -> dict[str, Any]:
                     continue
                 status = "ok" if x["ans"] is not None else (x.get("err") or "failed")
                 row = {"meeting_id": meeting, "part": part, "status": status, "answer": x["ans"]}
-                save_answer(cur, row, x.get("version") or ask.PROMPT_VERSION, MODEL, x.get("batch"))
+                save_answer(cur, row, x.get("version") or "unknown", MODEL, x.get("batch"))
                 counts[status] += 1
         conn.commit()
         logger.success("Imported: {}", dict(counts))

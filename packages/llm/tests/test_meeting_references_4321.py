@@ -300,6 +300,7 @@ def test_a_meeting_is_bought_whole_or_not_at_all():
 
 def test_a_request_id_gives_back_its_meeting_and_part():
     assert run.split_id("0b1-2c_13") == ("0b1-2c", 13)
+    assert run.split_id("0b12c") == ("0b12c", 0)  # the first test asked about a meeting in one piece
 
 
 def test_a_swept_reference_says_where_it_came_from():
@@ -357,3 +358,27 @@ def test_a_places_own_department_is_not_swept():
     line = lines.Line(4, 60, 1, "Call Elmton Water and Power.")
     assert sweep.sweep([line], known, "AL", "City of Elmton") == []
     assert len(sweep.sweep([line], known, "AL", "Testville")) == 1
+
+
+@pytest.mark.parametrize(
+    ("heard", "name"),
+    [
+        ("Pastor Scott", "Pastor Scott"),
+        ("Reverend Ada Quill", "Ada Quill"),
+        ("Bishop Tom Quill", "Tom Quill"),
+        ("Councilmember Quill", "Councilmember Quill"),
+        ("Heavenly Father", "Heavenly Father"),
+        ("Lord Jesus", "Lord Jesus"),
+        ("Senate Bill 707", "Senate Bill 707"),
+        ("Shirley Drive", "Shirley Drive"),
+        ("District One", "District One"),
+        ("City Hall", "City Hall"),
+    ],
+)
+def test_people_prayers_bills_and_streets_are_not_organizations(heard, name):
+    assert one(f"We thank {heard} today.", k="org", heard=heard, name=name, type="community")[0] == []
+
+
+@pytest.mark.parametrize("name", ["Bishop Fox", "Ottawa Main Street", "Sister Cities International", "Church of Jesus Christ"])
+def test_organizations_that_look_like_them_are_kept(name):
+    assert [x.name for x in one(f"We thank {name} today.", k="org", heard=name, name=name, type="community")[0]] == [name]

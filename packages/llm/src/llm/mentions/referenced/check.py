@@ -63,6 +63,15 @@ _NOT_A_GROUP = re.compile(
     r"(?i)\b(?:program|project|event|festival|award|rules?|act|ordinance|plan|code|grant|initiative|agreement|survey|contract|conference|manual|report|parade|"
     r"tournament)s?$|^(?:walk|run|ride|taste) (?:for|of)\b"
 )
+_NOT_A_NAME = re.compile(  # a bill, a street, a seat, the town hall, or a prayer
+    r"(?i)\b(?:house|senate|assembly) bill\b|^(?:hb|sb|ab|rsa|rcw|section|prop|proposition|measure) ?\d|"
+    r"(?<!main )\b(?:avenue|road|street|drive|boulevard|lane)$|^(?:district|ward|precinct) (?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)$|"
+    r"\b(?:city|town|village|county) hall$|"
+    r"^(?:(?:our|the|dear|his|son|heavenly|father|god|jesus|christ|lord|almighty|holy|spirit)\b\W*)+$"
+)
+_PERSON_TITLE = re.compile(
+    r"(?i)^(?:pastor|reverend|rev\.|rabbi|imam|deacon|chaplain|mr|mrs|ms\.|miss|supervisor|council(?:man|woman|member)|commissioner|mayor pro te?i?m)\b"
+)
 _KNOWN_LETTERS = frozenset(
     "AARP ACLU AFSCME AAA ABC AMA ATT BBK CBS CNN CVS DHL ESPN GE GM HUD IBEW IBM KPMG LGBTQ NAACP NAMI NASA NBA NBC NCAA NFL NPR NRA "
     "PBS PGE SEIU UCLA UFCW UNESCO UPS USA USC USDA USPS UPMC YMCA YWCA".split()
@@ -212,6 +221,13 @@ def check(
             reason = "surname only"
         elif kind != "organization" and _words(name)[-1] in own_last and (kind == "political_leader"):
             reason = "this place's own official"
+        elif kind == "organization" and _NOT_A_NAME.search(name):
+            reason = "a bill, street, seat or prayer"
+        elif kind == "organization" and (
+            (_PERSON_TITLE.search(heard) and not (_ORG_WORD.search(name) or BRAND_RE.search(name)))
+            or re.fullmatch(rf"(?i)(?:bishop|sister|elder|father|minister) {re.escape(name)}", heard)
+        ):
+            reason = "a person"
         elif kind == "organization" and (
             _NOT_A_GROUP.search(name) or re.search(r"(?i)\b(?:program|event|festival|award)\b", heard)
         ):
