@@ -52,6 +52,7 @@ them from Neon sync in the meantime.
 | `meeting_document` | not a dbt model: a Python loader (`packages/llm/src/llm/gemini/meeting_document_enrichment.py`) writes it |
 | `civic_jurisdiction` | no dbt model in `dbt_project/models` (loaded via hosting/neon migrate) |
 | `grants_workforce_keyword` | a dbt seed (one row per keyword, primary key `keyword`), not a model; the `/api/funding/grants` workforce match reads it (#2835) |
+| `event_document_lexicon` | no enforced contract on the model yet; one row per word in our transcripts (primary key `word`), read by search to correct a misspelled query (#4179) |
 
 ### Foreign keys left out
 
