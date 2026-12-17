@@ -4,44 +4,24 @@ branch: feat/538-powerdms-reader
 title: "feat(scrapers): read public meeting agendas and minutes from PowerDMS (#538)"
 author: jcbowyer
 reviewed_at: 2026-12-17
-reviewer: github-actions
-head_sha: 737a9bff31d28bbc16755460dccfb2da20358fdd
-verdict: approve
+reviewer: python-packages-specialist subagent (read-only) and coordinator
+head_sha: 3b17dfbb5
+verdict: approve-with-nits
 ---
 
 # PR Review: feat(scrapers): read public meeting agendas and minutes from PowerDMS (#538)
 
 ## Summary
 
-Automated review (#648) for PR #4376 on `feat/538-powerdms-reader`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
-
-## Scope of Change
-
-- `AGENTS.md`
-- `dbt_project/contracts/event_meeting_document.odcs.yaml`
-- `dbt_project/models/marts/_schema_event_meeting_document.yml`
-- `dbt_project/models/staging/_schema_stg_platform_meetings.yml`
-- `packages/scrapers/src/scrapers/discovery/survey_meeting_sources.py`
-- `packages/scrapers/src/scrapers/platforms/discover.py`
-- `packages/scrapers/src/scrapers/platforms/doctext.py`
-- `packages/scrapers/src/scrapers/platforms/powerdms.py`
-- `packages/scrapers/src/scrapers/platforms/run.py`
-- `packages/scrapers/tests/test_platforms_powerdms_538.py`
-- `web_docs/docs/development/meeting-platform-readers.md`
+Reads dated agendas and minutes from a government's public PowerDMS library, which the owner approved on 2026-12-17 (#4374 tracks written approval). Only papers with one date that say agenda or minutes get through. 151 platform tests pass offline.
 
 ## CI Status
 
-See the PR checks on `737a9bff31d2`.
+Required checks are read on the final commit before merging.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+Clean. No served path changes what it shows about a person, and no data is deleted.
 
 ## Findings
 
@@ -49,14 +29,17 @@ See the PR checks on `737a9bff31d2`.
 
 None.
 
-### 🟡 Should fix (Important)
+### 🟡 Should fix (Important), all fixed in this PR
 
-None from automated heuristics.
+1. A meeting's id depended on the order of PowerDMS's list. Papers are now taken oldest first; the 500 rows already saved are unchanged.
+2. A paper filed in two folders made two rows. It is now read once.
+3. The check of whose library it is matched parts of words and ignored the state. It now needs whole words, the right state and the right kind of government.
 
-### 🔵 Nit (Minor)
+### 🔵 Nit (Minor), left as they are
 
-None from automated heuristics.
+- Naming a registered library with --powerdms-site as well as --known-sources reads its list twice.
+- No library is found by the survey until #4371 is merged and the survey has run again.
 
 ## Verdict
 
-**approve**
+**approve-with-nits**
