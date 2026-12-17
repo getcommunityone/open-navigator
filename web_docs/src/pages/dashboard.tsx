@@ -6,7 +6,7 @@ import BrowserOnly from '@docusaurus/BrowserOnly';
 
 export default function DashboardRedirect(): JSX.Element {
  return (
- <Layout title="Dashboard" description="Access the Open Navigator Dashboard">
+ <Layout title="Dashboard" description="Access the CommunityOne Navigator Dashboard">
  <BrowserOnly fallback={<div>Loading...</div>}>
  {() => {
  // This code only runs in the browser

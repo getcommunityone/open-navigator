@@ -15,41 +15,29 @@ inconsistent (25 Nov 2026). Measured in a browser, they were three different sit
 | Search | Inter | Inter | dark slate square (Tailwind `primary`) |
 | Data Stories | Geist | Geist / Geist Mono | teal `#0f766e` square |
 
-## Decision: every main tab is a home section
+## Decision: every main link opens its own page
 
-The header's main tabs are **Data Stories**, **Places**, **Search** and **How It Works**
-([#1191](https://github.com/getcommunityone/open-navigator/issues/1191) added Places and moved **Impact** to the footer's
-Site links, which still scroll to `#impact`). Data Stories, Search and How It Works scroll to a section of the home page;
-Places opens `/jurisdictions`. A detail page opens only from an action inside its section. The full header, phone layout,
-place control and page titles are described in [Site navigation](../guides/site-navigation.md).
+Since 16 December 2026 ([#4138](https://github.com/getcommunityone/open-navigator/issues/4138)) the header's links are
+**Your Town** (`/your-town`), **Data Stories** (`/stories`) and **Search** (`/search`), and each opens a page. This replaces
+the rule of "every main tab is a home section" (#1191): home had grown to one page of nine sections, and a reader who pressed
+Search landed part-way down it. Why: [Top navigation decision](./top-navigation-decision.md). The header, the phone's bottom
+bar and the place control: [Site navigation](../guides/site-navigation.md).
 
-| Tab | Home section | Detail pages it opens |
-| --- | --- | --- |
-| Data Stories | `#data-stories` (the story card, its real counts) | `/stories/data-centers`, the challenge, `/stories` (All data stories) |
-| Places | none: opens `/jurisdictions` (with the carried `?state=&city=`) | `/jurisdiction/:id/meetings` |
-| Search | `#search` (the hero search) | `/search` from a search, a trending question or a browse pill |
-| How It Works | `#how-it-works` | the steps' own links |
+Home answers three things, in this order: what the site is for, your town, and the story map.
 
-- **The place travels with the tab.** On a scoped page (`?state=&city=`), a tab goes to `/?state=…&city=…#section`. The
-  whole home page takes that place (its scope label, the hero search, the tiles and the Data stories section) ahead of
-  the saved location, without overwriting it. Picking a new place on the home page clears the carried one.
-- **On the home page**, the tab for the section crossing the middle of the screen is highlighted (scroll-spy). Between
-  sections none is.
-- **On a detail page**, the tab it belongs to stays highlighted: `/search` → Search; `/stories*` and `/challenge*` →
-  Data Stories; `/jurisdictions*` and `/jurisdiction/*` → Places (`utils/navActive.ts`). Clicking Data Stories or Search goes
-  back to its home section.
+- **The place travels with the link.** On a scoped page (`?state=&city=`), a link carries that place. Home takes it ahead of
+  the saved location, without overwriting it.
+- **The lit link comes from the page's address only** (`utils/navActive.ts`): `/search` → Search; `/stories*` and
+  `/challenge*` → Data Stories; `/your-town`, `/jurisdiction/*` and `/this-week/*` → Your Town. Nothing lights up while the
+  reader scrolls home.
 - **A topic button in the header row** (Data centers, Jobs and workforce, …) switches the home story in place and
-  scrolls back to the top, where its headline and map are (#2687). The scroll is instant when the reader prefers reduced
-  motion. The button doesn't carry the current section hash.
-- **Arriving with a hash** (`/#data-stories`): the scroll settles again while the sections above load their data, and
-  stops as soon as the reader scrolls, clicks, presses a key or navigates.
+  scrolls to its headline and map (#2687). The scroll is instant when the reader prefers reduced motion.
+- **Arriving with a hash** (`/#data-stories`): the scroll settles again while the sections load their data, and
+  stops as soon as the reader scrolls, clicks, presses a key or navigates. A hash for a section that moved opens its new page.
 - **The home Data stories section follows the home page's place** (`?state=&city=`). Its label, its counts and its links
   all carry that place (CLAUDE.md, scope label rule).
 - **Its counts are real.** They come from the same endpoints and `storyStats` as the hub, and the section says so while
   they load or when they can't.
-
-Why: one place to start from, and the home page is that place. The tabs read as a table of contents for it, so the
-reader always knows where a detail page came from.
 
 ## Decision: one type system, one teal, one primary button
 
@@ -165,6 +153,19 @@ headline, scope line, numbers card and map all say Alabama. Drilling into a stat
 the page's own state keeps it. "← United States map" and the browser's Back end the drill, and the place the page had before
 (the address's `?state=&city=`, else the saved place, else National) is back, because `map_state` is read as an override and
 `?state=` is never rewritten. `map_state` stays the one place in the address (`homeDrilledPlace` in `utils/headerPlace.ts`).
+
+### The county in the address (#4254)
+
+Opening a county on a state's map, on the home cards or on a topic story, puts its 5-digit census code in the address:
+`?map_state=AL&county=01125`. Loading that address opens the same county: it is outlined, named in the bar above the map
+("Tuscaloosa County · Show all of Alabama") and its figures show. On the home page the link lands on the map, not on the top of
+the page. The first county is a history push, so Back closes it; moving to another county replaces it, so Back never steps through
+each one. Another state, or the country, drops the county. A code that isn't a county of the state shown is dropped from the
+address and the state shows. The rules are in `utils/mapDrill.ts` (`mapCounty`, `withMapCounty`), `useMapCounty` and
+`MapCountyOpen`. The Data Explorer already used the same `county` name.
+
+The home page's Show me my money pop-up links to the town's own page, `/jurisdiction/:id/money`. Only the town is in that
+address, never an address, home value or income the reader entered.
 Story pages keep their own scope: their maps may show another state without changing the story's place.
 
 ## Decision (9 Dec 2026, #2975): the county quote card stays put, steps through quotes and turns the sound on
@@ -418,3 +419,12 @@ one spoke against the question, and the whole national map drew empty.
   clears the parameter. The parameter stays in the URL otherwise, so it applies again on a topic or place where it
   matches (the scope rule: a filter is never dropped silently).
 - Where at least one person spoke on that side, the filter works as before.
+
+## Decision (16 Dec 2026, #4238): the docs header matches the site's
+
+- The name is **CommunityOne**, with **Navigator** on the second line. The site's header moves to the same name in
+  [#4244](https://github.com/getcommunityone/open-navigator/issues/4244). "Open the site" links back.
+- It runs the full width of the page, so the logo sits over the left menu and the search box over the right edge.
+- Its left links are for readers: **Docs, Citizens, Policy, Data**. The Developers and Operations pages are for our own
+  team. They are linked from the footer, at the same addresses, until they move to the private agile-navigator repository
+  (its issue #41).

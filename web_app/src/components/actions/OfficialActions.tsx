@@ -23,9 +23,37 @@ interface Props {
   city: string
   /** The topic in words ("data centers"). */
   subject: string
+  /**
+   * Contacting an official is the page's main action (#4252): one official shows, with Call (or Email, without a phone) as
+   * the filled button, and the others open on request.
+   */
+  lead?: boolean
 }
 
 const SHOWN = 3
+
+/** The first few officials, each with its actions. */
+export function OfficialList({ officials, topic, stateCode, city, subject, lead = false }: Props & { officials: OfficialContact[] }) {
+  const [all, setAll] = useState(!lead)
+  const shown = officials.slice(0, all ? SHOWN : 1)
+  const more = Math.min(officials.length, SHOWN) - shown.length
+  return (
+    <>
+      <ul className="np-list" data-testid="official-actions">
+        {shown.map((o, i) => (
+          <li key={o.official_id} className="np-item">
+            <OfficialRow official={o} topic={topic} stateCode={stateCode} city={city} subject={subject} lead={lead && i === 0} />
+          </li>
+        ))}
+      </ul>
+      {more > 0 && (
+        <button type="button" className="min-h-[44px] text-sm font-semibold text-teal-800 underline" onClick={() => setAll(true)}>
+          Show {more} more {more === 1 ? 'official' : 'officials'}
+        </button>
+      )}
+    </>
+  )
+}
 
 /**
  * Contact your official (#2360, part of #2305): the place's current local officials with an official phone or email,
@@ -33,7 +61,7 @@ const SHOWN = 3
  * `call_representative`, `email_representative`, `share_representative` with `method`, and `send_text` with a text.
  * Only official contacts are shown, and nothing is sent from the site.
  */
-export default function OfficialActions({ topic, stateCode, city, subject }: Props) {
+export default function OfficialActions({ topic, stateCode, city, subject, lead = false }: Props) {
   const q = useQuery({
     queryKey: ['officials', 'contacts', stateCode, city],
     queryFn: () => fetchOfficialContacts(stateCode, city),
@@ -51,15 +79,7 @@ export default function OfficialActions({ topic, stateCode, city, subject }: Pro
       </>
     )
   }
-  return (
-    <ul className="np-list" data-testid="official-actions">
-      {officials.slice(0, SHOWN).map((o) => (
-        <li key={o.official_id} className="np-item">
-          <OfficialRow official={o} topic={topic} stateCode={stateCode} city={city} subject={subject} />
-        </li>
-      ))}
-    </ul>
-  )
+  return <OfficialList officials={officials} topic={topic} stateCode={stateCode} city={city} subject={subject} lead={lead} />
 }
 
 /**
@@ -87,7 +107,7 @@ export function OfficeContactLine({ contact, city }: { contact: OfficeContact | 
   )
 }
 
-function OfficialRow({ official: o, topic, stateCode, city, subject }: { official: OfficialContact } & Omit<Props, never>) {
+function OfficialRow({ official: o, topic, stateCode, city, subject, lead = false }: { official: OfficialContact } & Omit<Props, never>) {
   const [open, setOpen] = useState<'call' | 'email' | 'send' | null>(null)
   const [script, setScript] = useState(false)
   const [copied, setCopied] = useState<string | null>(null)
@@ -127,12 +147,12 @@ function OfficialRow({ official: o, topic, stateCode, city, subject }: { officia
       <div className="ma">
         <div className="ma-row">
           {tel && (
-            <button type="button" className="ma-btn" aria-expanded={open === 'call'} onClick={() => toggle('call')}>
+            <button type="button" className={lead ? 'ma-btn ma-btn-lead' : 'ma-btn'} aria-expanded={open === 'call'} onClick={() => toggle('call')}>
               📞 Call
             </button>
           )}
           {mailto && (
-            <button type="button" className="ma-btn" aria-expanded={open === 'email'} onClick={() => toggle('email')}>
+            <button type="button" className={lead && !tel ? 'ma-btn ma-btn-lead' : 'ma-btn'} aria-expanded={open === 'email'} onClick={() => toggle('email')}>
               ✉️ Email
             </button>
           )}

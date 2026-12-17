@@ -58,7 +58,7 @@ describe('Get help here (#2314)', () => {
 
   it('names the place and the active tag in the title', () => {
     const html = view({ available: true, total: 1, items: [row({ service_tags: ['food_pantry'] })], note: null }, 'food_pantry')
-    expect(html).toContain('Get help here · Food · Tuscaloosa')
+    expect(html).toContain('Find local help · Food · Tuscaloosa')
     expect(html).toContain('Matched: Food')
   })
 

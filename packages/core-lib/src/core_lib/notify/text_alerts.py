@@ -78,7 +78,7 @@ UNKNOWN_ZONES: tuple[str, ...] = ("America/New_York", "America/Los_Angeles")
 ALASKA_ZONES: tuple[str, ...] = ("America/Anchorage", "America/Adak")
 #: The one-segment target; a longer text is allowed up to ``core_lib.sms.MAX_SEGMENTS`` only when the link needs it.
 SEGMENT_CHARS = 160
-PREFIX = "Open Navigator"
+PREFIX = "CommunityOne Navigator"
 STOP_LINE = "Reply STOP to end"
 #: Seconds between two sends, under Twilio's per-number rate.
 SEND_GAP_SECONDS = 1.0
@@ -287,7 +287,7 @@ def _shorten(text: str, room: int) -> str:
 def compose_text(topic: str, item: topic_alerts.AlertItem, more: int) -> str | None:
     """The text for one item, aiming at one segment; None when even the shortest form is over ``MAX_SEGMENTS``.
 
-    ``Open Navigator, Data centers: Regular meeting, Testville, AL, Dec 16 6:00 PM. https://... +2 more. Reply STOP to
+    ``CommunityOne Navigator, Data centers: Regular meeting, Testville, AL, Dec 16 6:00 PM. https://... +2 more. Reply STOP to
     end``. Every word is copied from the item's row or the topic's name; the link is never changed."""
     topic_words = plain(topic) or "your topic"
     where = plain(item.where)

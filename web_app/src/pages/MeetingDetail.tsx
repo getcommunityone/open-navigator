@@ -11,6 +11,7 @@ import { parseTimestamp } from '../lib/timestamp'
 import { MeetingVideoProvider, EvidenceLink } from '../components/MeetingVideoContext'
 import { DocumentViewerProvider, useDocumentViewer } from '../components/DocumentViewerContext'
 import OpenPublicaPanel from '../components/OpenPublicaPanel'
+import RecordActions from '../components/actions/RecordActions'
 import MeetingSummarySection, {
   OpenPublicaSummarySection,
   type MeetingOpenPublicaCopy,
@@ -222,14 +223,14 @@ function MeetingDetailBody() {
           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-gray-600">
             {place && (
               <span className="inline-flex items-center gap-1.5">
-                <MapPinIcon className="h-4 w-4 text-gray-400" />
+                <MapPinIcon className="h-4 w-4 text-gray-500" />
                 {place}
                 {data.state_code ? `, ${expandStateName(data.state_code)}` : ''}
               </span>
             )}
             {data.meeting_date && (
               <span className="inline-flex items-center gap-1.5">
-                <CalendarIcon className="h-4 w-4 text-gray-400" />
+                <CalendarIcon className="h-4 w-4 text-gray-500" />
                 {data.meeting_date}
               </span>
             )}
@@ -294,7 +295,7 @@ function MeetingDetailBody() {
             <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
               <BanknotesIcon className="h-5 w-5 text-[#1d6b5f]" />
               Money discussed
-              <span className="text-sm font-normal text-gray-400">({data.financial_items.length})</span>
+              <span className="text-sm font-normal text-gray-500">({data.financial_items.length})</span>
             </h2>
             <div className="divide-y divide-gray-100">
               {data.financial_items.map((fi) => {
@@ -309,7 +310,7 @@ function MeetingDetailBody() {
                     <div className="shrink-0 text-right">
                       <div className="text-[15px] font-bold text-[#16201d]">{money(fi.amount)}</div>
                       {fi.amount_type && (
-                        <div className="text-[11px] text-gray-400">{fi.amount_type}</div>
+                        <div className="text-[11px] text-gray-500">{fi.amount_type}</div>
                       )}
                     </div>
                     <div className="min-w-0">
@@ -340,7 +341,7 @@ function MeetingDetailBody() {
             <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
               <ScaleIcon className="h-5 w-5 text-[#1d6b5f]" />
               Decisions at this meeting
-              <span className="text-sm font-normal text-gray-400">({data.decisions.length})</span>
+              <span className="text-sm font-normal text-gray-500">({data.decisions.length})</span>
             </h2>
             <div className="space-y-2">
               {data.decisions.map((d) => (
@@ -354,7 +355,7 @@ function MeetingDetailBody() {
                       {d.headline || 'Decision'}
                     </div>
                     {d.primary_theme && (
-                      <div className="text-xs text-gray-400">{d.primary_theme}</div>
+                      <div className="text-xs text-gray-500">{d.primary_theme}</div>
                     )}
                   </div>
                   {d.outcome && (
@@ -380,10 +381,19 @@ function MeetingDetailBody() {
         <BillsMentioned endpoint={`/meeting/${data.event_meeting_id}/bills`} showEmpty />
 
         {data.decisions.length === 0 && data.financial_items.length === 0 && !data.video_id && (
-          <div className="rounded-lg border border-dashed border-gray-200 bg-white p-8 text-center text-sm text-gray-400">
+          <div className="rounded-lg border border-dashed border-gray-200 bg-white p-8 text-center text-sm text-gray-500">
             No decisions or financial items were recorded for this meeting.
           </div>
         )}
+
+        {/* #4210, #4252: a meeting still ahead leads with the calendar; a past one with an official of the place. */}
+        <RecordActions
+          kind="meeting"
+          placeName={data.jurisdiction_name}
+          jurisdictionType={data.jurisdiction_type}
+          stateCode={data.state_code}
+          meeting={{ date: data.meeting_date, title: null, bodyName: data.body_name, url: typeof window === 'undefined' ? null : `${window.location.origin}/meetings/${data.event_meeting_id}` }}
+        />
 
         {/* The same "how this summary was made" drill-down as the decision page (#798, #1099). */}
         <AnalysisProvenance provenance={data.provenance} />

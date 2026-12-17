@@ -87,6 +87,7 @@ NEVER_GET = (
     "/api/me/email-prefs",  # #3578: one signed-in reader's email settings
     "/api/me/phone",  # #3783: one signed-in reader's number for texts
     "/api/me/places",  # #2895: one signed-in reader's favorite places
+    "/api/newsletter/status",  # #4251: depends on this server's email settings
 )
 
 # GET routes that are public but change before the next publish (final_verdict "cache_short" or "unverified").

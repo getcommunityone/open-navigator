@@ -58,7 +58,7 @@ Then say "next website batch" in a Claude Code session. The loop:
    shows a batch's results again.
 
 The server is stdio only and runs on the owner's machine. It writes the local warehouse (`OPEN_NAVIGATOR_DATABASE_URL`
-from `.env`) and isn't part of the public, read-only Open Navigator MCP server. No tool fetches Google, because its
+from `.env`) and isn't part of the public, read-only CommunityOne Navigator MCP server. No tool fetches Google, because its
 terms forbid automated searching: only you open the link. An owner's verdict on the page is never overwritten.
 Code: `ingestion.website_lookup.assistant` (logic, tested) and `navigator_mcp.lookup_admin` (the MCP wrapper).
 

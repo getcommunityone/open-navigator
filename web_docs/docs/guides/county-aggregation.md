@@ -4,7 +4,7 @@ sidebar_position: 5
 
 # County-Level Data Aggregation
 
-This guide explains how to aggregate Open Navigator statistics by county.
+This guide explains how to aggregate CommunityOne Navigator statistics by county.
 
 ## Overview
 

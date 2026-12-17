@@ -104,7 +104,7 @@ in `web_app/src/utils/officialScripts.ts`, and the events are in `web_app/src/ut
 
 ## Help listings: Call and Send to someone (#2367)
 
-Each listing under "Get help here" on a place page (`homeless_resource`, #2314) has the same two controls as an official:
+Each listing under "Find local help" on a place page (`homeless_resource`, #2314) has the same two controls as an official:
 `HelpActions.tsx`, with words from `utils/helpScripts.ts`.
 
 | Control | What it does | Event |
@@ -136,6 +136,12 @@ The Access to health care story's "What you can do" screen ends with **Book a he
 - **No guessing.** An invalid ZIP asks for 5 digits. A ZIP the gazetteer doesn't list shows the route's note. Until
   `public.zip_centroid` is published the route answers `available: false` and the section says searching by ZIP isn't
   available yet, with 211 as the way to find care. The site never says a visit is booked.
+
+## The $1 a year ask, after the action (#4224)
+
+Once a meeting action or a call or email to an official succeeds, one small card asks "Did this help?" and offers **Give $1 a
+year**, **Use PayPal** and **Not now**. It never shows before the action, and at most once per visit. The wording, the two
+payment pages and what isn't counted yet are in [Donations](./donations.md).
 
 ## Add to your phone (#2367)
 

@@ -6,14 +6,14 @@ sidebar_label: Data Deletion Request
 # Data Deletion Request
 
 :::info[Your Right to Delete Your Data]
-You have the right to request deletion of your personal data from Open Navigator at any time. This page explains how to submit a deletion request.
+You have the right to request deletion of your personal data from CommunityOne Navigator at any time. This page explains how to submit a deletion request.
 :::
 
 ## Quick Deletion Options
 
 ### Option 1: Delete Your Account (Self-Service)
 
-If you have an Open Navigator account, you can delete it yourself:
+If you have a CommunityOne Navigator account, you can delete it yourself:
 
 1. **Log in** to your account at [www.communityone.com](https://www.communityone.com)
 2. Navigate to **Settings** → **Account**
@@ -99,7 +99,7 @@ Facebook will forward your deletion request to us automatically via our [Data De
 
 If you logged in with Google:
 
-1. Delete your Open Navigator account (see Option 1 above), **OR**
+1. Delete your CommunityOne Navigator account (see Option 1 above), **OR**
 2. Revoke access at [Google Account Permissions](https://myaccount.google.com/permissions)
 3. Email us to request data deletion: johnbowyer@communityone.com
 
@@ -107,7 +107,7 @@ If you logged in with Google:
 
 If you logged in with GitHub:
 
-1. Delete your Open Navigator account (see Option 1 above), **OR**
+1. Delete your CommunityOne Navigator account (see Option 1 above), **OR**
 2. Revoke access at [GitHub Settings → Applications](https://github.com/settings/applications)
 3. Email us to request data deletion: johnbowyer@communityone.com
 
@@ -115,7 +115,7 @@ If you logged in with GitHub:
 
 If you logged in with HuggingFace:
 
-1. Delete your Open Navigator account (see Option 1 above), **OR**
+1. Delete your CommunityOne Navigator account (see Option 1 above), **OR**
 2. Revoke access at [HuggingFace Settings → Connected Apps](https://huggingface.co/settings/connected-applications)
 3. Email us to request data deletion: johnbowyer@communityone.com
 

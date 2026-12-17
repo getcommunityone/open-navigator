@@ -194,7 +194,7 @@ class SocialFollow(Base):
 # ============================================================================
 # FEED PERSONALIZATION MODELS
 # ============================================================================
-# Operational user-preference tables for the feed-setup screen. Like User /
+# Operational user-preference tables, first made for the old feed-setup screen. Like User /
 # SocialFollow these are ORM-managed public-schema tables (NOT dbt marts),
 # auto-created by Base.metadata.create_all in api/database.py at startup. All
 # three cascade-delete with their owning user.
@@ -496,8 +496,9 @@ class SpeakerClaim(Base):
     Grain: one row per request. ``public_comment_id`` is ``public.public_comment.public_comment_id`` carried as text,
     not a FK, because dbt drops and rebuilds that relation (the same reason as ``person_claim.person_id``).
     ``requested_action`` is claim (add a full name or organization), correct (fix the attribution), hide (show "A
-    resident"), remove (drop the quote; the recording link stays) or feedback. Every row starts ``pending`` for manual
-    review during the pilot; serving marts honour an approved hide or remove (a later slice). Nothing is enriched:
+    resident"), remove (drop the quote; the recording link stays) or feedback. Every row starts ``pending``. A
+    ``passage_speaker`` hide or remove (the id is a ``meeting_passage_speaker_id`` or ``meeting_speaker_intro_id``)
+    clears that name at once, pending or approved (#1281). Comment hides still wait for approval. Nothing is enriched:
     ``display_name``, ``gist`` and ``note`` hold only what the person typed, and the row is theirs to delete. App-owned
     like ``user``: created by ``Base.metadata.create_all``.
     """
@@ -512,15 +513,17 @@ class SpeakerClaim(Base):
             "status IN ('pending', 'approved', 'rejected')", name="ck_speaker_claim_status"
         ),
         CheckConstraint(
-            "comment_source IN ('public_comment', 'meeting_comment')", name="ck_speaker_claim_comment_source"
+            "comment_source IN ('public_comment', 'meeting_comment', 'passage_speaker')",
+            name="ck_speaker_claim_comment_source",
         ),
         Index("ix_speaker_claim_comment_user", "public_comment_id", "user_id"),
     )
 
     speaker_claim_id = Column(Integer, primary_key=True)
     public_comment_id = Column(Text, nullable=False, index=True)
-    # Which served relation the id is from: public.public_comment, or public.meeting_comment (the id the data center
-    # quotes carry as data_center_comment_id).
+    # Which served relation the id is from: public.public_comment, public.meeting_comment (the id the data center
+    # quotes carry as data_center_comment_id), or passage_speaker (meeting_passage_speaker_id or
+    # meeting_speaker_intro_id, #1281).
     comment_source = Column(String(16), nullable=False)
     user_id = Column(
         Integer, ForeignKey("user.user_id", ondelete="CASCADE"), nullable=False, index=True
@@ -885,3 +888,35 @@ class CityQuestionReply(Base):
     reviewed_by = Column(Text, nullable=True)
     review_reason = Column(Text, nullable=True)
     reviewed_at = Column(DateTime(timezone=True), nullable=True)
+
+
+class NewsletterSignup(Base):
+    """A pending email-only sign-up for one place's Our Town Weekly (#4251, migration 130).
+
+    Grain: one row per (email, place) that has been asked to confirm and hasn't. Confirming (POST /api/newsletter/confirm)
+    makes or finds the account, turns that place's weekly email on in ``social_follows`` and deletes this row; unconfirmed
+    rows are deleted after 7 days. ``email`` is lower-case. Only the SHA-256 of the confirm token is stored. There is no
+    foreign key on ``jurisdiction_id``: like ``social_follows.target_uid`` and ``city_question_*`` it is a text key into
+    the dbt-built ``jurisdictions`` mart, which has no enforced key. Never log ``email`` or the token.
+    """
+
+    __tablename__ = "newsletter_signup"
+    __table_args__ = (
+        UniqueConstraint("email", "jurisdiction_id", name="uq_newsletter_signup_email_place"),
+        UniqueConstraint("token_hash", name="uq_newsletter_signup_token_hash"),
+        CheckConstraint("send_count >= 0", name="ck_newsletter_signup_send_count"),
+        Index("ix_newsletter_signup_confirm_sent_at", "confirm_sent_at"),
+    )
+
+    newsletter_signup_id = Column(BigInteger().with_variant(Integer, "sqlite"), primary_key=True, autoincrement=True)
+    email = Column(Text, nullable=False)
+    jurisdiction_id = Column(Text, nullable=False)
+    token_hash = Column(Text, nullable=False)
+    consent_version = Column(Text, nullable=False)
+    consented_at = Column(DateTime(timezone=True), nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=_utcnow, server_default=func.now())
+    confirm_sent_at = Column(DateTime(timezone=True), nullable=False)
+    send_count = Column(SmallInteger, nullable=False, default=1, server_default=text("1"))
+
+    def __repr__(self):
+        return f"<NewsletterSignup {self.newsletter_signup_id} sent:{self.send_count}>"

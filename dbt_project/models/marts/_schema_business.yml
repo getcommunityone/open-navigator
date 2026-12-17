@@ -82,8 +82,8 @@ models:
   - name: business_mention
     description: >
       Where a meeting or decision names a business (#1089). One row per business per record that names it, with a
-      verbatim quote (about 300 characters around the name). source_kind_code is meeting or decision for now; bills
-      and ballot measures follow in #1090.
+      verbatim quote (about 300 characters around the name). source_kind_code is meeting, decision, bill or
+      ballot_measure (#1090; the last two fill once the extraction run loads their bronze tables).
     config:
       materialized: table
       on_schema_change: fail
@@ -112,20 +112,20 @@ models:
               to: ref('business')
               field: business_id
       - name: source_kind_code
-        description: 'meeting (source_record_id is the video_id) or decision (source_record_id is event_decision_id).'
+        description: 'meeting (source_record_id is the video_id), decision (event_decision_id), bill (bills.bill_uid) or ballot_measure (the Ballotpedia measure_id).'
         data_type: text
         constraints:
           - type: not_null
         tests:
           - accepted_values:
-              values: ['meeting', 'decision']
+              values: ['meeting', 'decision', 'bill', 'ballot_measure']
       - name: source_record_id
         description: 'ID of the record that names the business: the recording''s video_id when source_kind_code = meeting, the event_decision_id when it is decision.'
         data_type: text
         constraints:
           - type: not_null
       - name: source_url
-        description: 'The recording, or the decision page.'
+        description: 'The recording, the decision page, the bill page (/bill/<bill_uid>) or the ballot measure page.'
         data_type: text
       - name: mention_date
         description: 'The meeting date or decision date.'

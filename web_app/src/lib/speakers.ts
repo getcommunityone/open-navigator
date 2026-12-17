@@ -14,7 +14,7 @@ export const AVATAR_COLORS = [
   { bg: '#e7f2ef', fg: '#1d6b5f' },
   { bg: '#fdeee7', fg: '#c0432a' },
   { bg: '#eaf1f8', fg: '#2f6fb0' },
-  { bg: '#efebfb', fg: '#6b5bd2' },
+  { bg: '#efebfb', fg: '#5a4bc0' },
   { bg: '#fbf3e2', fg: '#7a5410' },
   { bg: '#fdeef5', fg: '#b03a78' },
 ]

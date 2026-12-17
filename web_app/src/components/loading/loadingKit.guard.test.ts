@@ -21,7 +21,6 @@ const STILL_TO_MOVE = [
   'components/MoneyGameModal.tsx',
   'components/OpenPublicaTranscript.tsx',
   'components/SocialStats.tsx',
-  'components/StoryLenses.tsx', // its Live update dot stays; its grey boxes move
   'components/TopicMeetingList.tsx',
   'components/batch/DataSourcesPanel.tsx',
   'components/bills/MeetingBillLinks.tsx',
@@ -34,10 +33,7 @@ const STILL_TO_MOVE = [
   'pages/DecisionDetail.tsx',
   'pages/EventBillDetail.tsx',
   'pages/FacebookMeetingsAdminPage.tsx',
-  'pages/FeedSetup.tsx',
   'pages/GrantDetail.tsx',
-  'pages/Home.tsx',
-  'pages/HomeV9.tsx',
   'pages/JurisdictionsSearch.tsx',
   'pages/LighthouseReportPage.tsx',
   'pages/MeetingByVideo.tsx',
@@ -48,7 +44,6 @@ const STILL_TO_MOVE = [
   'pages/MeetingKindsAdminPage.tsx',
   'pages/MoneyTalk.tsx',
   'pages/Nonprofits.tsx',
-  'pages/NonprofitsHF.tsx',
   'pages/OpenPublicaMeeting.tsx',
   'pages/OrganizationPage.tsx',
   'pages/PeopleFinder.tsx',
@@ -68,7 +63,7 @@ const ONE_OFF = /\bLoading(?:…|\\u2026|\.\.\.)|\banimate-(?:spin|pulse)\b/
 const withoutComments = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*/g, '')
 
 const found = readdirSync(SRC, { recursive: true, encoding: 'utf8' })
-  .filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f) && !f.startsWith('pages/design-lab/') && f !== KIT_SPINNER)
+  .filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f) && f !== KIT_SPINNER)
   .filter((f) => ONE_OFF.test(withoutComments(readFileSync(new URL(f, SRC), 'utf8'))))
   .sort()
 

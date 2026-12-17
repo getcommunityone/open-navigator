@@ -1,0 +1,63 @@
+// The addresses and sections of the Your town pages (#4204), in the owner's site map order (section 4).
+import { PLAIN_NAMES } from './plainNames'
+
+/** A town's page: its front page, or one of its sections. */
+export function townPath(jurisdictionId: string, section?: TownSection): string {
+  const base = `/jurisdiction/${encodeURIComponent(jurisdictionId)}`
+  return section ? `${base}/${section}` : base
+}
+
+export type TownSection = 'meetings' | 'government' | 'money' | 'community'
+
+export interface TownTab {
+  key: 'front' | TownSection | 'weekly'
+  label: string
+  to: string
+  /** Match the address exactly (the front page is the start of every other address). */
+  end?: boolean
+}
+
+/**
+ * The tabs a town shows. The site map also names Local News, Schools, Public Safety, Events and Public Notices: each is
+ * added here once we hold records for it, so no tab opens an empty page.
+ */
+export function townTabs(jurisdictionId: string, hasWeekly = true): TownTab[] {
+  const tabs: TownTab[] = [
+    { key: 'front', label: 'Front Page', to: townPath(jurisdictionId), end: true },
+    { key: 'government', label: 'Government', to: townPath(jurisdictionId, 'government') },
+    { key: 'community', label: 'Community', to: townPath(jurisdictionId, 'community') },
+    { key: 'meetings', label: 'Meetings', to: townPath(jurisdictionId, 'meetings') },
+    { key: 'money', label: PLAIN_NAMES.taxes, to: townPath(jurisdictionId, 'money') },
+    { key: 'weekly', label: 'Our Town Weekly', to: `/this-week/${encodeURIComponent(jurisdictionId)}` },
+  ]
+  return hasWeekly ? tabs : tabs.filter((t) => t.key !== 'weekly')
+}
+
+export interface Crumb {
+  label: string
+  /** Null for the place the page is about. */
+  to: string | null
+}
+
+/** State / County / City, as far as the record goes: a county page stops at the county, and an unknown county is left out. */
+export function townCrumbs(place: {
+  name: string
+  jurisdiction_type: string
+  state_code?: string | null
+  state?: string | null
+  county_name?: string | null
+  county_geoid?: string | null
+}): Crumb[] {
+  const crumbs: Crumb[] = []
+  if (place.state && place.state_code && place.jurisdiction_type !== 'state')
+    crumbs.push({ label: place.state, to: `/jurisdictions?state=${encodeURIComponent(place.state_code)}` })
+  if (place.county_name && place.jurisdiction_type !== 'county')
+    crumbs.push({ label: place.county_name, to: place.county_geoid ? townPath(place.county_geoid) : null })
+  crumbs.push({ label: place.name, to: null })
+  return crumbs
+}
+
+/** "Wednesday, December 16". */
+export function mastheadDate(d: Date): string {
+  return d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
+}

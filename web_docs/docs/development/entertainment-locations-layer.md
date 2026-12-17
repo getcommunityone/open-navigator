@@ -76,7 +76,28 @@ dbt build --select stg_osm__entertainment_location entertainment_location       
 - **Keys:** PK `entertainment_location_id` (`osm:<type>/<id>`). FK `jurisdiction_id` → `jurisdictions`: the city or town
   whose Census boundary contains the point, else the county. FK `county_jurisdiction_id` → `jurisdictions`. 48 places
   match no jurisdiction and keep a null.
-- **Columns:** `name`, `location_kind`, `latitude`, `longitude`, `state_code`, `state`, `source_url`, `loaded_at`.
+- **Columns:** `name`, `location_kind`, `latitude`, `longitude`, `state_code`, `state`, `source_url`, `loaded_at`,
+  `venue_id`, `venue_meeting_count`.
+
+### Venue match (#4135)
+
+`venue_id` (FK → `public_venue`) links a place to a venue named in our meetings, so its card can say how many meetings
+name it. `public_venue` has no coordinates, so the match uses the name and the place only:
+
+1. Both names are normalized: lowercase, letters and digits only ("Riverside Park" and "Riverside-Park" are the same).
+   A venue's `name_variants` count as its names too.
+2. The venue's `jurisdiction_id` must be the place's own jurisdiction (its city or town) or its county.
+3. A pair is kept only when it is one to one: a venue with two candidate places, or a place with two candidate venues,
+   stays null. An unclear match is no match.
+
+`venue_meeting_count` is the matched venue's `meeting_count` (distinct meetings that name it), copied onto the place so the
+API reads one served table (`public_venue` isn't published to `public`). It is null when the place has no match, or when
+the matched venue is named in no meeting (a curated seed venue): never 0.
+dbt tests: `venue_id` is unique (no venue matches two places) and points to a real `public_venue` row.
+
+How many places matched: 80 of 146,738 after the first build (local warehouse, December 16, 2026), and 76 of them have a
+meeting count. The number is small because `public_venue` holds only 431 venues, all in Alabama, and 360
+of them are named in a meeting.
 
 ## API
 
@@ -93,7 +114,9 @@ tests in `tests/test_api_entertainment_locations_3978.py`).
   layer shows the credit and the ⓘ text wherever its dots show.
 - Until `public.entertainment_location` is published the route answers 200 with `available: false` and no places. A
   database failure is a 503.
-- No meeting count is served yet: it needs the `public_venue` match. It is left out, not sent as 0.
+- A single place's `meeting_count` is its matched venue's meeting count (#4135), or null when it has no clear match:
+  never 0 for "no match". Before the mart is rebuilt with `venue_meeting_count`, the route still serves the places, with
+  every count null (tests in `tests/test_api_entertainment_venue_match_4135.py`).
 
 `GET /api/entertainment/location-states` gives the counts per state: `states[]` of `state_code`, `total`, `music_venues`,
 `arenas_or_stadiums` and `parks`, with the same `available`, credit and coverage fields.
@@ -129,8 +152,9 @@ meetings placed on the map still opens on the street map.
 
 - **Music venues, arenas and stadiums are round dark marks; parks are square amber marks** (`venueColor.ts`), never
   green or red, which mean a side. Each kind merges on its own, so a number never mixes the two.
-- On the street map, a pin's card gives the name, kind, town and OpenStreetMap link (`lib/venuePopup.ts`). No meeting
-  count yet: it is left out, not shown as 0.
+- On the street map, a pin's card gives the name, kind, town and OpenStreetMap link (`lib/venuePopup.ts`). A place
+  matched to a venue named in meetings adds "Named in 12 meetings", linked to a search for its name in its state
+  (`/search?q=<name>&state=<XX>`). An unmatched place, or a match with no meetings, shows no line: never 0.
 - Where `public.entertainment_location` isn't published, the map says "Venues and parks are not available yet" over the
   empty shapes: never a stand-in mark.
 - Tests: `venueLayer.test.tsx` (Entertainment only, Comments by default, the switch, the marks, the key, the card, the
@@ -143,8 +167,7 @@ map's controls consistent.
 
 ## Still to build
 
-1. `venue_id` on the mart, matched to `public_venue`, and then a meeting count per place ([#4135](https://github.com/getcommunityone/open-navigator/issues/4135)).
-2. The live site: the layer says "not available yet" there until the owner next publishes the warehouse.
+1. The live site: the layer says "not available yet" there until the owner next publishes the warehouse.
 
 ## Refresh
 

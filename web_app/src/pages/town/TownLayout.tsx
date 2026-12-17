@@ -1,0 +1,184 @@
+import { useEffect, useRef } from 'react'
+import { Link, NavLink, Outlet, useLocation, useOutletContext, useParams } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
+import { BellIcon, EnvelopeIcon } from '@heroicons/react/24/outline'
+import { fetchEditionList } from '../../api/editions'
+import { fetchPlace, type PlaceIdentity } from '../../api/places'
+import { fetchPlacePhoto, type PlacePhoto } from '../../api/placePhoto'
+import { GET_WEEKLY_HASH } from '../../components/place/townWeekly'
+import FollowTargetButton from '../../components/FollowTargetButton'
+import PlacePhotoHeader from '../../components/PlacePhotoHeader'
+import SaveFavoritePlaceButton from '../../components/SaveFavoritePlaceButton'
+import LoadError from '../../components/loading/LoadError'
+import PageSkeleton from '../../components/loading/PageSkeleton'
+import LazyRouteBoundary from '../../components/LazyRouteBoundary'
+import { SUBSCRIPTIONS_PATH } from '../../utils/headerPlace'
+import { mastheadDate, townCrumbs, townTabs } from '../../utils/townPaths'
+
+/**
+ * The frame every Your town page shares (#4204), laid out as the owner's site map has it (4.1): State / County / City,
+ * the town's own photo with its credit, the newspaper masthead, the tabs, then Our Town Weekly, Get alerts and Follow.
+ * The tabs are links to pages with their own addresses, never in-page state.
+ */
+
+/** The place a town page is about; each page reads it from the layout. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function useTown(): PlaceIdentity {
+  return useOutletContext<PlaceIdentity>()
+}
+
+/** "Tuscaloosa, Alabama". */
+// eslint-disable-next-line react-refresh/only-export-components
+export function townLabel(place: Pick<PlaceIdentity, 'name' | 'state'>): string {
+  return place.state ? `${place.name}, ${place.state}` : place.name
+}
+
+export function TownMasthead({ place, photo, front, weekly = true, today = new Date() }: {
+  place: PlaceIdentity
+  photo: PlacePhoto | null
+  /** On the front page the town's name is the page's heading; a section page has its own. */
+  front: boolean
+  /** Whether the town has a weekly edition; without one, nothing links to it. */
+  weekly?: boolean
+  today?: Date
+}) {
+  const Name = front ? 'h1' : 'p'
+  const crumbs = townCrumbs(place)
+  const id = place.jurisdiction_id
+  // On a phone the tabs are wider than the screen: bring the open one into view, sideways only.
+  const strip = useRef<HTMLUListElement>(null)
+  const { pathname } = useLocation()
+  useEffect(() => {
+    const ul = strip.current
+    const open = ul?.querySelector<HTMLElement>('[aria-current="page"]')
+    if (ul && open) ul.scrollLeft += open.getBoundingClientRect().left - ul.getBoundingClientRect().left - (ul.clientWidth - open.offsetWidth) / 2
+  }, [pathname, weekly])
+  return (
+    <div>
+      <nav aria-label="Breadcrumb" className="mb-3 text-sm text-gray-600" data-testid="town-crumbs">
+        <ol className="flex flex-wrap items-center gap-x-2">
+          {crumbs.map((c, i) => (
+            <li key={`${i}-${c.label}`} className="flex items-center gap-x-2">
+              {i > 0 && <span aria-hidden="true">/</span>}
+              {c.to ? (
+                <Link to={c.to} className="underline-offset-2 hover:underline">
+                  {c.label}
+                </Link>
+              ) : (
+                <span aria-current={i === crumbs.length - 1 ? 'page' : undefined}>{c.label}</span>
+              )}
+            </li>
+          ))}
+        </ol>
+      </nav>
+
+      {photo && <PlacePhotoHeader placeName={townLabel(place)} photo={photo} />}
+
+      <div className="grid grid-cols-1 items-end gap-1 py-4 text-center sm:grid-cols-[1fr_auto_1fr]" data-testid="town-masthead">
+        <p className="order-2 text-sm text-gray-700 sm:order-1 sm:text-left">{mastheadDate(today)}</p>
+        <div className="order-1 sm:order-2">
+          <p className="text-sm font-semibold tracking-[0.2em] text-gray-700">Our Town</p>
+          <Name className="text-4xl font-bold leading-tight text-gray-900 sm:text-5xl" style={{ fontFamily: 'var(--font-display)' }}>
+            {place.name}
+          </Name>
+        </div>
+      </div>
+
+      <nav aria-label={`${place.name} sections`} className="border-y-2 border-gray-900" data-testid="town-tabs">
+        <ul ref={strip} className="flex gap-x-1 overflow-x-auto sm:flex-wrap sm:justify-center">
+          {townTabs(id, weekly).map((t) => (
+            <li key={t.key} className="shrink-0">
+              <NavLink
+                to={t.to}
+                end={t.end}
+                className={({ isActive }) =>
+                  `block whitespace-nowrap px-3 py-3 text-[15px] font-semibold ${
+                    isActive ? 'text-gray-900 shadow-[inset_0_-3px_0_#0f766e]' : 'text-gray-600 hover:text-gray-900'
+                  }`
+                }
+              >
+                {t.label}
+              </NavLink>
+            </li>
+          ))}
+        </ul>
+      </nav>
+
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-gray-300 py-3" data-testid="town-actions">
+        {/* #4251: the town pages' one main action. It opens the address box at the end of the front page; the edition itself
+            is the Our Town Weekly tab. */}
+        <Link
+          to={`/jurisdiction/${encodeURIComponent(id)}${GET_WEEKLY_HASH}`}
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[#354F52] px-4 py-2 text-sm font-semibold text-white hover:bg-[#2b4043]"
+        >
+          <EnvelopeIcon className="h-4 w-4" aria-hidden="true" /> Get Our Town Weekly
+        </Link>
+        <Link to={SUBSCRIPTIONS_PATH} className="inline-flex items-center gap-1.5 text-sm font-semibold text-gray-900 hover:underline">
+          <BellIcon className="h-4 w-4" aria-hidden="true" /> Get alerts
+        </Link>
+        <div className="flex flex-wrap items-start gap-3 sm:ml-auto">
+          <SaveFavoritePlaceButton target={{ jurisdiction_id: id }} name={place.name} compact />
+          <FollowTargetButton targetType="place" targetId={id} name={place.name} compact emailSwitch={false} quiet />
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function isFrontPage(pathname: string): boolean {
+  return /^\/jurisdiction\/[^/]+\/?$/.test(pathname)
+}
+
+export default function TownLayout() {
+  const { jurisdictionId = '' } = useParams<{ jurisdictionId: string }>()
+  const { pathname } = useLocation()
+  const place = useQuery({
+    queryKey: ['place', jurisdictionId],
+    queryFn: () => fetchPlace({ jurisdictionId }),
+    enabled: Boolean(jurisdictionId),
+    staleTime: 60 * 60_000,
+    retry: 1,
+  })
+  const id = place.data?.jurisdiction_id
+  const photo = useQuery({
+    queryKey: ['place-photo', id],
+    queryFn: () => fetchPlacePhoto(id!),
+    enabled: Boolean(id),
+    staleTime: 60 * 60_000,
+    retry: 1,
+  })
+  // The front page reads the same list, so this is one request there.
+  const editions = useQuery({
+    queryKey: ['editions', 'list', id],
+    queryFn: () => fetchEditionList({ jurisdictionId: id }),
+    enabled: Boolean(id),
+  })
+  return (
+    <div className="min-h-screen page-bg">
+      <div className="mx-auto max-w-6xl px-4 pb-12 pt-4 sm:px-6">
+        {place.isPending && <PageSkeleton what="this town’s page" />}
+        {place.isError && <LoadError what="this town’s page" onRetry={() => void place.refetch()} />}
+        {place.data === null && (
+          <div className="rounded-lg border border-gray-200 bg-white p-12 text-center text-gray-700" data-testid="town-unknown">
+            <p>We don’t have a page for this place.</p>
+            <Link to="/jurisdictions" className="mt-3 inline-block font-semibold text-teal-800 underline">
+              Find a place
+            </Link>
+          </div>
+        )}
+        {place.data && (
+          <>
+            <TownMasthead place={place.data} photo={photo.data?.photo ?? null} front={isFrontPage(pathname)} weekly={!editions.isSuccess || editions.data.editions.length > 0} />
+            <div className="pt-6">
+              {/* Its own boundary, so the masthead and tabs stay while a tab's code loads. */}
+              <LazyRouteBoundary key={pathname} name="This section">
+                <Outlet context={place.data} />
+              </LazyRouteBoundary>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  )
+}

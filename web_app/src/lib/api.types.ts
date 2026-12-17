@@ -1342,7 +1342,8 @@ export interface paths {
         /**
          * Stop Pipeline
          * @description Stop running pipeline launch(es). Signals the detached process group so the
-         *     whole subtree exits. ``step`` targets one step; omit it to stop everything.
+         *     whole subtree exits. ``step`` targets one step; omit it to stop everything the page started. A step started
+         *     outside the page stops only when it is named (#4228).
          */
         post: operations["stop_pipeline_api_batch_jobs_launch_stop_post"];
         delete?: never;
@@ -4620,6 +4621,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/newsletter/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm
+         * @description Press-the-link step: make or find the account and turn that one place's weekly email on.
+         */
+        post: operations["confirm_api_newsletter_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/newsletter/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Status
+         * @description Whether this server can send real email, so the page knows to show the address box.
+         */
+        get: operations["status_api_newsletter_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/newsletter/subscribe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Subscribe
+         * @description Start a sign-up: store a pending row and mail one confirmation link. Same answer in every case.
+         */
+        post: operations["subscribe_api_newsletter_subscribe_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/nonprofits": {
         parameters: {
             query?: never;
@@ -5023,6 +5084,30 @@ export interface paths {
          *     non-official MDM persons.
          */
         get: operations["get_person_api_person__person_uid__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/places/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lookup Place
+         * @description One place's identity, by id or by state and city.
+         *
+         *     Example:
+         *         GET /api/places/lookup?jurisdiction_id=tuscaloosa_0177256
+         *         GET /api/places/lookup?state=AL&city=Tuscaloosa
+         */
+        get: operations["lookup_place_api_places_lookup_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6011,6 +6096,26 @@ export interface paths {
         };
         /** Topic Conferences */
         get: operations["topic_conferences_api_topics__topic__conferences_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/topics/{topic}/counted-meetings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Topic Counted Meetings
+         * @description One row per meeting behind a topic's meeting count; ``total`` equals caption-facts' ``meetings``.
+         */
+        get: operations["topic_counted_meetings_api_topics__topic__counted_meetings_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9183,6 +9288,26 @@ export interface components {
              */
             share?: number | null;
         };
+        /** CountedMeetingList */
+        CountedMeetingList: {
+            /**
+             * Available
+             * @description False until public.topic_meeting is published.
+             * @default false
+             */
+            available: boolean;
+            /** Items */
+            items?: components["schemas"]["ReadingMeeting"][];
+            /** State Code */
+            state_code?: string | null;
+            /** Topic Id */
+            topic_id?: number | null;
+            /**
+             * Total
+             * @description Meetings in scope: caption-facts' meetings for the nation or the state. Null when unavailable.
+             */
+            total?: number | null;
+        };
         /** CountyCount */
         CountyCount: {
             /** Cameras */
@@ -11865,6 +11990,8 @@ export interface components {
             name: string;
             /** Url */
             url?: string | null;
+            /** Value Label */
+            value_label?: string | null;
         };
         /** FollowCount */
         FollowCount: {
@@ -13278,6 +13405,11 @@ export interface components {
              * @default
              */
             last_line: string;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
             /**
              * State
              * @default running
@@ -14701,6 +14833,47 @@ export interface components {
              */
             total: number;
         };
+        /** NewsletterAccepted */
+        NewsletterAccepted: {
+            /**
+             * Status
+             * @default check_email
+             */
+            status: string;
+        };
+        /** NewsletterConfirmIn */
+        NewsletterConfirmIn: {
+            /** Token */
+            token: string;
+        };
+        /** NewsletterConfirmed */
+        NewsletterConfirmed: {
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /** Name */
+            name: string;
+            /** Status */
+            status: string;
+        };
+        /** NewsletterStatus */
+        NewsletterStatus: {
+            /** Available */
+            available: boolean;
+        };
+        /** NewsletterSubscribeIn */
+        NewsletterSubscribeIn: {
+            /** Consent Version */
+            consent_version: string;
+            /** Email */
+            email: string;
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /**
+             * Website
+             * @default
+             */
+            website: string;
+        };
         /** NextStep */
         NextStep: {
             /**
@@ -15746,6 +15919,43 @@ export interface components {
             name: string;
             /** Postal Code */
             postal_code?: string | null;
+            /** State */
+            state?: string | null;
+            /** State Code */
+            state_code?: string | null;
+        };
+        /** PlaceIdentity */
+        PlaceIdentity: {
+            /**
+             * County Geoid
+             * @description That county's 5-digit geoid; its own page is /jurisdiction/{county_geoid}.
+             */
+            county_geoid?: string | null;
+            /**
+             * County Name
+             * @description The county a city or town is in; null when it lies in more than one or isn't known.
+             */
+            county_name?: string | null;
+            /** Geoid */
+            geoid?: string | null;
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /**
+             * Jurisdiction Type
+             * @description city, town, county, school_district or state.
+             */
+            jurisdiction_type: string;
+            /**
+             * Name
+             * @description The government's name, e.g. 'Tuscaloosa' or 'Tuscaloosa County'.
+             */
+            name: string;
+            /**
+             * Shares City Name
+             * @description A town with a city of the same name in its state: records kept by name alone (officials, tax rates) are the city's, so the town's page leaves them out.
+             * @default false
+             */
+            shares_city_name: boolean;
             /** State */
             state?: string | null;
             /** State Code */
@@ -17625,6 +17835,8 @@ export interface components {
             layer: string;
             /** Name */
             name: string;
+            /** State Code */
+            state_code?: string | null;
         };
         /** Resource */
         Resource: {
@@ -18771,8 +18983,18 @@ export interface components {
              * @default
              */
             last_at: string;
+            /**
+             * Not Searched
+             * @default 0
+             */
+            not_searched: number;
             /** Scope */
             scope: string;
+            /**
+             * Searched None
+             * @default 0
+             */
+            searched_none: number;
             /** Stage */
             stage: string;
             /**
@@ -19797,6 +20019,12 @@ export interface components {
              * @description Distinct meetings in scope; null when the count could not be read.
              */
             meetings?: number | null;
+            /**
+             * Meetings Listed
+             * @description #1292: true when `meetings` is the nation's or a state's sum of topic_meeting_year, so GET /api/topics/{topic}/counted-meetings lists exactly those meetings. False under a city, for data centers without v4 readings, and when the count fell back to another source.
+             * @default false
+             */
+            meetings_listed: boolean;
             /**
              * Official Against Meetings
              * @description #1330 reading: meetings where officials mostly opposed (P >= 0.7). Null when not loaded.
@@ -22353,10 +22581,14 @@ export interface components {
         ZipChoice: {
             /** Jurisdiction Id */
             jurisdiction_id: string;
+            /** Label */
+            label: string;
             /** Name */
             name: string;
             /** Population Share */
             population_share: number;
+            /** State Code */
+            state_code?: string | null;
         };
         /** ZipLookupResponse */
         ZipLookupResponse: {
@@ -22473,6 +22705,11 @@ export interface components {
             location_kind: "music_venue" | "arena_or_stadium" | "park";
             /** Lon */
             lon: number;
+            /**
+             * Meeting Count
+             * @description Distinct meetings that name the place (#4135); null when it has no clear venue match.
+             */
+            meeting_count?: number | null;
             /** Name */
             name: string;
             /**
@@ -29003,6 +29240,8 @@ export interface operations {
                 limit_per_lens?: number;
                 /** @description Free-text filter (ILIKE) over each card's display text (title / summary / jurisdiction / outcome / theme / city). Filters real rows only — lenses with no match come back empty. */
                 q?: string | null;
+                /** @description One government, by its exact id (#4204); state and city are then ignored. */
+                jurisdiction_id?: string | null;
             };
             header?: never;
             path?: never;
@@ -29804,6 +30043,8 @@ export interface operations {
                 state?: string | null;
                 /** @description City name (ILIKE on city / jurisdiction_name). */
                 city?: string | null;
+                /** @description One government, by its exact id (#4204); state and city are then ignored. */
+                jurisdiction_id?: string | null;
                 /** @description Free-text filter (ILIKE) over meeting title / jurisdiction. */
                 q?: string | null;
                 /** @description Governing body type that held the meeting (public.meeting_body_type), e.g. planning_zoning. */
@@ -29990,6 +30231,8 @@ export interface operations {
                 q?: string | null;
                 /** @description Date window: month|quarter|year|fiveyear|all|auto */
                 window?: string | null;
+                /** @description One government, by its exact id (#4204); state, city and county then come from it. Grants carry a state, not a town, so that lens is empty; the nonprofit lens shows only a city's own figure. */
+                jurisdiction_id?: string | null;
             };
             header?: never;
             path?: never;
@@ -30041,6 +30284,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NewsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_api_newsletter_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewsletterConfirmIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsletterConfirmed"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    status_api_newsletter_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsletterStatus"];
+                };
+            };
+        };
+    };
+    subscribe_api_newsletter_subscribe_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewsletterSubscribeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsletterAccepted"];
                 };
             };
             /** @description Validation Error */
@@ -30780,6 +31109,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PersonDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    lookup_place_api_places_lookup_get: {
+        parameters: {
+            query?: {
+                /** @description A jurisdiction_id, or a census geoid. */
+                jurisdiction_id?: string | null;
+                /** @description 2-letter state code, with city. */
+                state?: string | null;
+                /** @description Place name within the state (the header's saved place). */
+                city?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceIdentity"];
                 };
             };
             /** @description Validation Error */
@@ -32449,6 +32814,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TopicConferences"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    topic_counted_meetings_api_topics__topic__counted_meetings_get: {
+        parameters: {
+            query?: {
+                /** @description Optional 2-letter state code. */
+                state?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Topic query slug (e.g. data-centers) or topic id. */
+                topic: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CountedMeetingList"];
                 };
             };
             /** @description Validation Error */

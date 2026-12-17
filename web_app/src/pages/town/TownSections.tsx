@@ -1,0 +1,236 @@
+// The section pages of Your town (#4204): Meetings, Government, Show me my money and Community. Each is its own address
+// inside TownLayout and holds one subject.
+import { Link, Navigate, useSearchParams } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
+import { fetchCountyOfficialContacts, fetchOfficialContacts, type OfficialContactsResponse } from '../../api/officialContacts'
+import type { PlaceIdentity } from '../../api/places'
+import { telHref } from '../../utils/officialScripts'
+import { fetchLegislation, type LegislationItem } from '../../api/legislation'
+import CommunityPageLink from '../../components/place/CommunityPageLink'
+import PlaceGovernance from '../../components/bodies/PlaceGovernance'
+import FollowTheMoney from '../../components/FollowTheMoney'
+import MoneyGameModal from '../../components/MoneyGameModal'
+import OpenPublicaMeetingsSection from '../../components/OpenPublicaMeetingsSection'
+import GiveLine from '../../components/actions/GiveLine'
+import { OfficeContactLine, OfficialList } from '../../components/actions/OfficialActions'
+import TownFollow from '../../components/place/TownFollow'
+import PanelSkeleton from '../../components/loading/PanelSkeleton'
+import GetHelpHere from '../../components/place/GetHelpHere'
+import MeetingHighlights from '../../components/place/MeetingHighlights'
+import { useMeetingHighlights } from '../../hooks/useMeetingHighlights'
+import { useDocumentTitle } from '../../utils/useDocumentTitle'
+import MeetingDocumentsByYear from '../MeetingDocuments'
+import { townLabel, useTown } from './TownLayout'
+import { PLAIN_NAMES } from '../../utils/plainNames'
+
+function SectionTitle({ children }: { children: React.ReactNode }) {
+  return <h1 className="text-3xl font-bold text-gray-900">{children}</h1>
+}
+
+export function TownMeetings() {
+  const [params] = useSearchParams()
+  // Links shared before #4204 opened "Get help here" on this address; it is on Community now.
+  const help = params.get('help')
+  return help ? <Navigate to={`../community?help=${encodeURIComponent(help)}`} relative="path" replace /> : <MeetingsPage />
+}
+
+function MeetingsPage() {
+  const place = useTown()
+  const data = useMeetingHighlights({ jurisdictionId: place.jurisdiction_id })
+  useDocumentTitle(`Meetings: ${townLabel(place)}`)
+  const none =
+    !data.lensesPending &&
+    !data.lensesError &&
+    !data.recentPending &&
+    !data.recentError &&
+    data.recentMeetings.length === 0 &&
+    ['contested', 'flags'].every((id) => !data.lensById[id] || data.lensById[id]!.cards.length === 0)
+  return (
+    <div data-testid="town-meetings">
+      <SectionTitle>Meetings in {place.name}</SectionTitle>
+      {none && (
+        <p className="mt-4 rounded-lg border border-gray-200 bg-white p-6 text-gray-700" data-testid="no-recorded-meetings">
+          {place.jurisdiction_type === 'county'
+            ? `No recorded meetings of ${place.name}’s own government yet.`
+            : `No recorded meetings for ${place.name} yet.`}
+        </p>
+      )}
+      {data.recentPending && (
+        <div className="mt-6">
+          <PanelSkeleton what="the latest meetings" minHeight={420} />
+        </div>
+      )}
+      <MeetingHighlights data={data} placeLabel={place.name} quietWhenEmpty />
+      <div className="mt-10">
+        <OpenPublicaMeetingsSection jurisdictionId={place.jurisdiction_id} placeName={place.name} />
+      </div>
+      <MeetingDocumentsByYear jurisdictionId={place.jurisdiction_id} />
+      <TownFollow place={place} kind="follow" />
+    </div>
+  )
+}
+
+const LAWS_SHOWN = 10
+
+function lawDate(iso: string | null): string | null {
+  if (!iso) return null
+  const d = new Date(`${iso}T00:00:00`)
+  return Number.isNaN(d.getTime()) ? null : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+}
+
+export function LocalLaws({ items, total, placeName }: { items: LegislationItem[]; total: number; placeName: string }) {
+  if (total === 0 || items.length === 0) return null
+  return (
+    <section className="mt-10" aria-labelledby="local-laws" data-testid="local-laws">
+      <h2 id="local-laws" className="text-2xl font-bold text-gray-900">
+        Local laws
+      </h2>
+      <p className="mt-1 text-sm text-gray-600">
+        {items.length < total
+          ? `The ${items.length} newest of ${total.toLocaleString()} ordinances and resolutions on file for ${placeName}.`
+          : `${total.toLocaleString()} ${total === 1 ? 'ordinance or resolution' : 'ordinances and resolutions'} on file for ${placeName}.`}
+      </p>
+      <ul className="mt-3 divide-y divide-gray-100 overflow-hidden rounded-lg border border-gray-200 bg-white">
+        {items.map((i) => {
+          const title = `${i.identifier}: ${i.title}`
+          const cls = 'font-medium text-gray-900 hover:underline'
+          return (
+            <li key={i.legislative_item_id} className="px-4 py-3">
+              {/^https?:\/\//.test(i.url) ? (
+                <a href={i.url} target="_blank" rel="noopener noreferrer" className={cls}>
+                  {title}
+                </a>
+              ) : (
+                <Link to={i.url} className={cls}>
+                  {title}
+                </Link>
+              )}
+              <p className="text-sm text-gray-600">
+                {[i.status ? i.status.charAt(0).toUpperCase() + i.status.slice(1) : null, lawDate(i.final_action_date ?? i.introduced_date)]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
+  )
+}
+
+/**
+ * Who the contact lists cover: a county by its officers, a city or town by its name. A town that shares its name with a city
+ * has none here: the names on file are the city's. Nor has any other kind of place.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function contactLevel(place: Pick<PlaceIdentity, 'jurisdiction_type' | 'shares_city_name'>): 'city' | 'county' | null {
+  if (place.jurisdiction_type === 'county') return 'county'
+  const named = place.jurisdiction_type === 'city' || place.jurisdiction_type === 'town'
+  return named && !place.shares_city_name ? 'city' : null
+}
+
+/**
+ * What the Government page ends in: call or email an official, at the official address on record. The reader's own phone or
+ * mail app opens it; the site sends nothing. Not drawn when no contact is on record.
+ */
+export function ContactOfficials({ contacts, place }: { contacts: OfficialContactsResponse; place: Pick<PlaceIdentity, 'name' | 'state_code'> }) {
+  const { officials } = contacts
+  const office = contacts.office_contact ?? null
+  if (!contacts.available || (officials.length === 0 && !telHref(office?.phone) && !office?.email)) return null
+  return (
+    <section className="mt-12 border-t-2 border-gray-900 pt-6" aria-labelledby="contact-officials" data-testid="contact-officials">
+      <h2 id="contact-officials" className="mb-3 text-2xl font-bold text-gray-900">
+        Contact your officials
+      </h2>
+      {officials.length > 0 ? (
+        // The list's own styles belong to the data story pages, so its spacing is set here.
+        <div className="[&_.np-item]:border-b [&_.np-item]:border-gray-200 [&_.np-item]:py-4 [&_.np-item]:last:border-b-0 [&_.np-name]:font-semibold [&_.np-name]:text-gray-900 [&_.up-meta]:mb-2 [&_.up-meta]:break-words [&_.up-meta]:text-sm [&_.up-meta]:text-gray-600">
+          <OfficialList officials={officials} topic="" stateCode={place.state_code ?? ''} city={place.name} subject="a local issue" />
+        </div>
+      ) : (
+        <OfficeContactLine contact={office} city={place.name} />
+      )}
+    </section>
+  )
+}
+
+export function TownGovernment() {
+  const place = useTown()
+  useDocumentTitle(`Government: ${townLabel(place)}`)
+  const laws = useQuery({
+    queryKey: ['town', 'laws', place.jurisdiction_id],
+    queryFn: () => fetchLegislation({ jurisdiction_id: place.jurisdiction_id, limit: LAWS_SHOWN }),
+    staleTime: 10 * 60_000,
+    retry: 1,
+  })
+  const level = contactLevel(place)
+  const contacts = useQuery({
+    queryKey: ['officials', 'contacts', level, place.state_code, place.name],
+    queryFn: () => (level === 'county' ? fetchCountyOfficialContacts : fetchOfficialContacts)(place.state_code!, place.name),
+    enabled: Boolean(level && place.state_code),
+    staleTime: 30 * 60_000,
+    retry: 1,
+  })
+  return (
+    <div data-testid="town-government">
+      <div className="mb-6">
+        <SectionTitle>Government in {place.name}</SectionTitle>
+        <p className="mt-2 text-gray-700">
+          Not sure who makes the decisions where you live?{' '}
+          <Link to="/who-governs" className="font-semibold text-teal-800 underline">
+            Look up your address
+          </Link>
+        </p>
+        <CommunityPageLink jurisdictionId={place.jurisdiction_id} placeName={place.name} />
+      </div>
+      <PlaceGovernance jurisdictionId={place.jurisdiction_id} />
+      {laws.data && <LocalLaws items={laws.data.items} total={laws.data.total} placeName={place.name} />}
+      {contacts.data && <ContactOfficials contacts={contacts.data} place={place} />}
+    </div>
+  )
+}
+
+export function TownMoney() {
+  const place = useTown()
+  useDocumentTitle(`${PLAIN_NAMES.taxes}: ${townLabel(place)}`)
+  const isCounty = place.jurisdiction_type === 'county'
+  // Tax rates are looked up by name. Under a name a city also has, the steps start by asking where home is.
+  const isCity = contactLevel(place) === 'city'
+  return (
+    <div data-testid="town-money">
+      <SectionTitle>{PLAIN_NAMES.taxes}</SectionTitle>
+      <p className="mb-5 mt-2 text-gray-700">See what you pay, where it goes and what it means for your grandkids.</p>
+      <MoneyGameModal
+        key={place.jurisdiction_id}
+        inline
+        open
+        onClose={() => undefined}
+        stateCode={isCounty || isCity ? (place.state_code ?? undefined) : undefined}
+        city={isCity ? place.name : undefined}
+        county={isCounty ? place.name : (place.county_name ?? undefined)}
+        requestedLabel={isCounty || isCity ? place.name : undefined}
+      />
+      <section className="mt-12" aria-labelledby="money-moves">
+        <h2 id="money-moves" className="mb-3 text-2xl font-bold text-gray-900">
+          {PLAIN_NAMES.spending}
+        </h2>
+        <FollowTheMoney embedded jurisdictionId={place.jurisdiction_id} placeName={place.name} />
+      </section>
+      <TownFollow place={place} kind="follow" />
+    </div>
+  )
+}
+
+export function TownCommunity() {
+  const place = useTown()
+  useDocumentTitle(`Community: ${townLabel(place)}`)
+  return (
+    <div data-testid="town-community">
+      <div className="mb-6">
+        <SectionTitle>Community in {place.name}</SectionTitle>
+      </div>
+      <GetHelpHere jurisdictionId={place.jurisdiction_id} placeName={place.name} />
+      <GiveLine lead="Is this page useful?" action="" topic="" stateCode={place.state_code ?? null} />
+    </div>
+  )
+}

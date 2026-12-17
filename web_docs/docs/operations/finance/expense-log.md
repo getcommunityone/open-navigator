@@ -1,7 +1,7 @@
 ---
 sidebar_position: 2
 title: Expense log
-description: What Open Navigator spent, by day and service, with the source of every figure.
+description: What CommunityOne Navigator spent, by day and service, with the source of every figure.
 ---
 
 # Expense log

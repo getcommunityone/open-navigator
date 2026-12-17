@@ -170,7 +170,7 @@ prefixes or equals one of the exact paths, and matches none of the exclude patte
 ([#3540](https://github.com/getcommunityone/open-navigator/issues/3540)).
 
 **Prefixes, from #2383:** `/api/topics`, `/api/browse`, `/api/data-centers`, `/api/trending`,
-`/api/trends`, `/api/rankings`, `/api/news`, `/api/lenses`, `/api/money-flow`, `/api/short-term-rentals`.
+`/api/trends`, `/api/rankings`, `/api/news` (exact path, so `/api/newsletter` is never cached, #4251), `/api/lenses`, `/api/money-flow`, `/api/short-term-rentals`.
 
 **Prefixes added in #3540.** A code audit on 14 Dec 2026 read each of these routes, and a second reader checked it. Each
 reads only served tables, and its answer is the same for every visitor until the next publish:

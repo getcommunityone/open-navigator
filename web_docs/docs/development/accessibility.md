@@ -12,7 +12,7 @@ what changes. This page covers the patterns the app uses and how to run the chec
 
 - **Skip link.** `SkipLink` (`web_app/src/components/SkipLink.tsx`) is the first tab stop on every page. It
   stays off screen until it has focus, then moves focus to the page's `<main id="main-content">` (or the page's
-  `<main>` when that id is absent). `Layout`, `HomeV9`, the previous home page at `/home-original`, and the
+  `<main>` when that id is absent). `Layout`, `HomeV9` and the
   not-found page each render one `<main>`. Pages inside `Layout` must not add a second one; use a `<div>`.
 - **Focus ring.** `index.css` gives every interactive element a 2px teal `:focus-visible` outline. The rule is
   wrapped in `:where()`, so its specificity is zero and a component's own focus style still wins. Don't remove an
@@ -84,3 +84,17 @@ A11Y_BASE_URL=http://localhost:5199 npx playwright test --trace off
 `VITE_API_PROXY=http://localhost:8002 npx vite --port 5199`. The default is `http://localhost:8001`.
 
 Test files end in `.e2e.ts`, so `npm test` (vitest) doesn't pick them up.
+
+## Text colours that are too pale ([#4275](https://github.com/getcommunityone/open-navigator/issues/4275))
+
+On 17 December 2026 axe found text under 4.5 to 1 on the meeting, decision, state bill, question, topic, cause and money pages.
+Every one is fixed. On the site's light pages use:
+
+| Instead of | Use |
+|---|---|
+| `text-gray-400` | `text-gray-500` on white, `text-gray-600` on a grey chip |
+| `#9bb8b8`, `#6b8a8a`, `#5d7d7d` | `#4f6f6f` |
+| White on `green-500`, `amber-500`, `purple-500` or `gray-400` | White on the `700` (grey: `600`) |
+
+`src/paleText.guard.test.ts` fails when one of the pale text colours comes back. The state map's dark tooltip is the one
+exception, because the pale grey is the readable one there.

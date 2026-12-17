@@ -2,7 +2,7 @@
 sidebar_position: 3
 ---
 
-# Open Navigator dbt Project
+# CommunityOne Navigator dbt Project
 
 Transforms bronze AI extractions into production-ready search tables.
 

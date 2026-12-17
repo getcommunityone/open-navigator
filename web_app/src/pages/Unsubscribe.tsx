@@ -25,7 +25,7 @@ export interface UnsubscribeInfo {
   scope: UnsubscribeScope
   target_id: string | null
   label: string | null
-  /** In words: "This week in Tuscaloosa", "alerts for Data centers", "all email from Open Navigator". */
+  /** In words: "Our Town Weekly for Tuscaloosa", "alerts for Data centers", "all email from CommunityOne Navigator". */
   what: string
   stopped: boolean
 }

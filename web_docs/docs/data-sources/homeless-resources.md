@@ -1,7 +1,7 @@
 ---
 title: Homeless shelters, food pantries and health centers
 sidebar_label: Homeless resources
-description: How Open Navigator loads homeless shelters, food pantries, women's shelters, transitional housing and health centers, how each tag is set, and what is left out.
+description: How CommunityOne Navigator loads homeless shelters, food pantries, women's shelters, transitional housing and health centers, how each tag is set, and what is left out.
 ---
 
 # Homeless shelters, food pantries and health centers
@@ -209,7 +209,7 @@ Each item gives its `source`, `source_url` and the `attribution` to show with it
 
 Example: `/api/homeless-resources?lat=33.21&lon=-87.57&radius_miles=10&tag=food_pantry`.
 
-On the site, each place page has a "Get help here" section (#2314). It is one list and one clustered map layer
+On the site, each place's Community tab (`/jurisdiction/:id/community`) has a "Get help here" section (#2314). It is one list and one clustered map layer
 for one kind of help at a time: Shelter, Food, Health care, Women or Pets allowed. The kind is in the URL
 (`?help=food_pantry`). Each row credits its source. A domestic violence shelter shows its phone and city only, with
 no pin. When nothing is listed, the section says to call 211.

@@ -7,7 +7,7 @@ displayed_sidebar: citationsSidebar
 # Data and Citations
 
 :::tip[Why This Page Matters]
-**All data used in Open Navigator is properly cited and attributed.** This page provides complete citations, licenses, BibTeX references, and links to original sources for academic research, government data, data sharing standards, and more.
+**All data used in CommunityOne Navigator is properly cited and attributed.** This page provides complete citations, licenses, BibTeX references, and links to original sources for academic research, government data, data sharing standards, and more.
 
 **Use this page to:**
 - Yes Cite data sources in your research or publications
@@ -16,7 +16,7 @@ displayed_sidebar: citationsSidebar
 - Yes Access API documentation and technical specs
 :::
 
-This page documents all data sources, standards, and research contributions used in **Open Navigator**. All datasets and specifications are properly attributed with citations, licenses, and usage notes.
+This page documents all data sources, standards, and research contributions used in **CommunityOne Navigator**. All datasets and specifications are properly attributed with citations, licenses, and usage notes.
 
 ## Quick Navigation
 
@@ -187,7 +187,7 @@ boards), with each meeting's place (`st_fips`), date, government type and YouTub
 
 **Organization:** [Opportunity Insights](https://opportunityinsights.org/) — a non-partisan, not-for-profit research group based at Harvard University that studies **economic mobility**, **neighborhoods**, **education**, and related topics using large-scale data, and publishes tools such as the **Opportunity Atlas** and **Social Capital Atlas** for public use.
 
-**What we cite:** Open Navigator links readers to Opportunity Insights as a **reference** for rigorous, neighborhood- and institution-level evidence on upward mobility and place-based policy. **We do not redistribute Opportunity Insights datasets in this repository**; if you use their data or figures, cite the specific paper, dataset, or tool page from [opportunityinsights.org](https://opportunityinsights.org/) and follow their terms.
+**What we cite:** CommunityOne Navigator links readers to Opportunity Insights as a **reference** for rigorous, neighborhood- and institution-level evidence on upward mobility and place-based policy. **We do not redistribute Opportunity Insights datasets in this repository**; if you use their data or figures, cite the specific paper, dataset, or tool page from [opportunityinsights.org](https://opportunityinsights.org/) and follow their terms.
 
 **Primary site:** [https://opportunityinsights.org/](https://opportunityinsights.org/)
 
@@ -259,7 +259,7 @@ boards), with each meeting's place (`st_fips`), date, government type and YouTub
 ### Council Data Project (CDP)
 
 **Organization:** Open-source civic tech collaboration
-**What we use:** 20+ cities with complete data pipelines - meeting transcripts, videos, voting records, and legislation tracking. **Open Navigator's data model is compatible with CDP backend schema for interoperability.**
+**What we use:** 20+ cities with complete data pipelines - meeting transcripts, videos, voting records, and legislation tracking. **CommunityOne Navigator's data model is compatible with CDP backend schema for interoperability.**
 
 - **Website:** https://councildataproject.org/
 - **Documentation:** https://councildataproject.org/cdp-backend/
@@ -291,7 +291,7 @@ boards), with each meeting's place (`st_fips`), date, government type and YouTub
 ```
 
 **Research Context:**
-CDP provides a standardized data model for civic meeting data that Open Navigator extends to support:
+CDP provides a standardized data model for civic meeting data that CommunityOne Navigator extends to support:
 - Multi-source ingestion (YouTube, LocalView, Legistar, Granicus)
 - AI-powered transcription (Gemini, Whisper)
 - Nationwide coverage of cities, counties, townships and school districts
@@ -555,7 +555,7 @@ This is separate from the word-finding API and has different pricing.
 - [Kialo](#kialo)
 - [Ground News](#ground-news)
 
-These platforms present **multiple positions on the same issue side by side** — pro/con arguments, left/center/right framing, candidate stances, and structured debate trees. We cite them as **reference and design inspiration** for Open Navigator's "competing views" / "argued by" analysis. **We do not redistribute their data, ratings, or argument content**; if you use anything from these sites, cite the specific page and follow each site's terms. For local meeting / legislative intelligence products we treat as peers, see [Proprietary competitors](#proprietary-competitors).
+These platforms present **multiple positions on the same issue side by side** — pro/con arguments, left/center/right framing, candidate stances, and structured debate trees. We cite them as **reference and design inspiration** for CommunityOne Navigator's "competing views" / "argued by" analysis. **We do not redistribute their data, ratings, or argument content**; if you use anything from these sites, cite the specific page and follow each site's terms. For local meeting / legislative intelligence products we treat as peers, see [Proprietary competitors](#proprietary-competitors).
 
 ### AllSides
 
@@ -1084,7 +1084,7 @@ were checked on 8 Dec 2026 ([#2613](https://github.com/getcommunityone/open-navi
 - [Civic Sunlight](#civic-sunlight)
 - [Alabama Record (OpenCity)](#alabama-record-opencity)
 
-These services transcribe, summarize and index local government meetings, the same records Open Navigator builds on. Council Data Project, the open-source member of this group, is listed under [Academic Research](#council-data-project-cdp). Each entry says whether we may use the data, based on the service's published terms, robots.txt and API docs as read on **December 6, 2026**. Where the terms forbid automated collection, we cite and link and never fetch (see `AGENTS.md`, "Privacy and data ethics").
+These services transcribe, summarize and index local government meetings, the same records CommunityOne Navigator builds on. Council Data Project, the open-source member of this group, is listed under [Academic Research](#council-data-project-cdp). Each entry says whether we may use the data, based on the service's published terms, robots.txt and API docs as read on **December 6, 2026**. Where the terms forbid automated collection, we cite and link and never fetch (see `AGENTS.md`, "Privacy and data ethics").
 
 ### OpenPublica
 
@@ -1162,7 +1162,7 @@ These services transcribe, summarize and index local government meetings, the sa
  author = {{OpenCityUSA LLC}},
  title = {Alabama Record},
  url = {https://alabamarecord.org/},
- note = {Alabama city meeting transcripts and civic tracking; terms forbid scraping and bulk download; reference-only, never fetched by Open Navigator.}
+ note = {Alabama city meeting transcripts and civic tracking; terms forbid scraping and bulk download; reference-only, never fetched by CommunityOne Navigator.}
 }
 ```
 
@@ -1183,7 +1183,7 @@ These services transcribe, summarize and index local government meetings, the sa
 - [Patch](#patch)
 - [Cityside](#cityside)
 
-These networks report on the same city councils, school boards and statehouses that Open Navigator follows. We credit them here and link to their work. We don't copy, scrape or republish it: each entry says what its terms allow, as read on **December 15, 2026**. "Not checked" means the site refuses automated visits or the page didn't load, so we haven't read its terms and treat the content as link-only.
+These networks report on the same city councils, school boards and statehouses that CommunityOne Navigator follows. We credit them here and link to their work. We don't copy, scrape or republish it: each entry says what its terms allow, as read on **December 15, 2026**. "Not checked" means the site refuses automated visits or the page didn't load, so we haven't read its terms and treat the content as link-only.
 
 Coverage figures are the network's own unless another source is named.
 
@@ -1425,7 +1425,7 @@ One public back issue from each, so you can see what a subscriber gets. "Email c
 - [Citizen Portal](#citizen-portal)
 - [MyTownView](#mytownview)
 
-These are **commercial peers** in local government data, meeting intelligence, legislative AI, and resident-facing civic tools. We name them here with respect for the work they do and as **friendly reference** for the product category Open Navigator also serves. We **do not scrape, mirror, or redistribute** their content or data. When a site's terms forbid competitors' use, we also **never fetch** that host (see American Sentiment and ProphecyGov). Our own meeting stance and summaries come only from sources we are allowed to use (our transcripts and analyses).
+These are **commercial peers** in local government data, meeting intelligence, legislative AI, and resident-facing civic tools. We name them here with respect for the work they do and as **friendly reference** for the product category CommunityOne Navigator also serves. We **do not scrape, mirror, or redistribute** their content or data. When a site's terms forbid competitors' use, we also **never fetch** that host (see American Sentiment and ProphecyGov). Our own meeting stance and summaries come only from sources we are allowed to use (our transcripts and analyses).
 
 ### American Sentiment
 
@@ -1442,7 +1442,7 @@ These are **commercial peers** in local government data, meeting intelligence, l
  author = {{American Sentiment}},
  title = {American Sentiment},
  url = {https://americansentiment.com/},
- note = {Local meeting sentiment peer; friendly reference-only. Terms forbid competitors' use; never fetched by Open Navigator.}
+ note = {Local meeting sentiment peer; friendly reference-only. Terms forbid competitors' use; never fetched by CommunityOne Navigator.}
 }
 ```
 
@@ -1461,7 +1461,7 @@ These are **commercial peers** in local government data, meeting intelligence, l
  author = {{ProphecyGov}},
  title = {ProphecyGov},
  url = {https://prophecygov.com/},
- note = {Local government-meeting intelligence peer; friendly reference-only. Terms forbid competitors' use; never fetched by Open Navigator.}
+ note = {Local government-meeting intelligence peer; friendly reference-only. Terms forbid competitors' use; never fetched by CommunityOne Navigator.}
 }
 ```
 
@@ -1548,7 +1548,7 @@ These are **commercial peers** in local government data, meeting intelligence, l
 
 - **Website:** https://citizenportal.ai/
 - **How we reference them:** As a commercial peer in civic AI tools for residents and local government.
-- **License / use:** Proprietary product. **Reference-only**: link and credit; we do not scrape or redistribute their data or UI. The site answers automated requests with a bot check, so Open Navigator does not fetch it.
+- **License / use:** Proprietary product. **Reference-only**: link and credit; we do not scrape or redistribute their data or UI. The site answers automated requests with a bot check, so CommunityOne Navigator does not fetch it.
 
 **BibTeX:**
 ```bibtex
@@ -1556,7 +1556,7 @@ These are **commercial peers** in local government data, meeting intelligence, l
  author = {{Citizen Portal}},
  title = {Citizen Portal},
  url = {https://citizenportal.ai/},
- note = {Civic AI peer; friendly reference-only. Not fetched by Open Navigator.}
+ note = {Civic AI peer; friendly reference-only. Not fetched by CommunityOne Navigator.}
 }
 ```
 
@@ -1567,7 +1567,7 @@ These are **commercial peers** in local government data, meeting intelligence, l
 
 - **Website:** https://mytownview.com/
 - **How we reference them:** As a commercial peer in resident-facing local government information.
-- **License / use:** Proprietary product. **Reference-only**: link and credit; we do not scrape or redistribute their data or UI. The site answers automated requests with a bot check (403), so Open Navigator does not fetch it.
+- **License / use:** Proprietary product. **Reference-only**: link and credit; we do not scrape or redistribute their data or UI. The site answers automated requests with a bot check (403), so CommunityOne Navigator does not fetch it.
 
 **BibTeX:**
 ```bibtex
@@ -1575,7 +1575,7 @@ These are **commercial peers** in local government data, meeting intelligence, l
  author = {{MyTownView}},
  title = {MyTownView},
  url = {https://mytownview.com/},
- note = {Local civic information peer; friendly reference-only. Not fetched by Open Navigator.}
+ note = {Local civic information peer; friendly reference-only. Not fetched by CommunityOne Navigator.}
 }
 ```
 
@@ -2209,7 +2209,7 @@ Municipalities and school boards often publish **official agendas, packets, and 
 - [Awesome Healthcare MCP Servers](#awesome-healthcare-mcp-servers)
 - [Launch coverage](#launch-coverage-claude-for-healthcare)
 
-We reviewed these tools on **December 7, 2026** for the "book a health appointment" action (#2305, #2306). They are Claude connectors and Model Context Protocol (MCP) servers. Each covers one slice of access to care: finding a provider, seeing your own records, or checking a price. **None of them books an appointment or confirms insurance coverage end to end.** None of them is a data source Open Navigator loads. They are cited as context, and so a reader or their AI assistant can find them.
+We reviewed these tools on **December 7, 2026** for the "book a health appointment" action (#2305, #2306). They are Claude connectors and Model Context Protocol (MCP) servers. Each covers one slice of access to care: finding a provider, seeing your own records, or checking a price. **None of them books an appointment or confirms insurance coverage end to end.** None of them is a data source CommunityOne Navigator loads. They are cited as context, and so a reader or their AI assistant can find them.
 
 Known gaps across the group, as of that review:
 - Provider directories inherit the same stale network data as insurer directories.
@@ -2231,7 +2231,7 @@ Known gaps across the group, as of that review:
 
 - **Connector:** https://claude.com/marketplace/connectors/healthex
 - **Tutorial:** https://claude.com/resources/tutorials/using-the-healthex-connector-in-claude
-- **Status:** Reviewed, not used. Personal records stay between the reader, HealthEx and their assistant; Open Navigator never sees them.
+- **Status:** Reviewed, not used. Personal records stay between the reader, HealthEx and their assistant; CommunityOne Navigator never sees them.
 
 ### Flexpa
 
@@ -2306,7 +2306,7 @@ Known gaps across the group, as of that review:
 - **License:** Public Domain (U.S. Government)
 - **2025 total:** 91,438 local governments ([Government Organization Summary, 2022-2025](https://www.census.gov/library/publications/2026/econ/govtorg2225.html))
 - **2022 breakdown:** 90,837 local governments: 3,031 counties, 19,491 municipalities, 16,214 townships, 12,546 independent school districts and 39,555 special districts ([Census of Governments 2022 webinar slides](https://www.fdlp.gov/sites/default/files/training/20231212-wn-census-govts-slides.pdf))
-- **Note:** About 40% of local governments are special districts (water, fire, transit and similar). Open Navigator does not include special districts.
+- **Note:** About 40% of local governments are special districts (water, fire, transit and similar). CommunityOne Navigator does not include special districts.
 
 ### Annual Survey of State and Local Government Finances (Census Bureau, via Tax Policy Center)
 
@@ -2622,7 +2622,7 @@ python scripts/bulk_legislative_download.py --postgres --month 2026-04
 **What it offers:** Comprehensive state legislative tracking with bill text, votes, people, and datasets for all 50 states.
 
 :::note[Not loaded yet]
-Open Navigator does not load LegiScan data today, and no LegiScan API key is configured. Our state bills come from [Open States / Plural Policy](#open-states--plural-policy). The uses below are possible future uses, not current ones.
+CommunityOne Navigator does not load LegiScan data today, and no LegiScan API key is configured. Our state bills come from [Open States / Plural Policy](#open-states--plural-policy). The uses below are possible future uses, not current ones.
 :::
 
 - **Website:** https://legiscan.com/
@@ -3870,7 +3870,7 @@ https://www.arcgis.com/home/item.html?id=333a74c8e9c64cb6870689d31e8836af
 
 ### Investigative OSINT & anti-corruption toolkit
 
-Investigative journalism networks (for example **ICIJ** on the Panama Papers and **OCCRP** on cross-border corruption) rely on an ecosystem of open-source tools—not a single “anti-corruption app”—to connect **meeting notes, campaign finance, property records, and charities**. Open Navigator’s cross-dataset work (entity resolution, graph views, meeting NLP) aligns with this stack.
+Investigative journalism networks (for example **ICIJ** on the Panama Papers and **OCCRP** on cross-border corruption) rely on an ecosystem of open-source tools—not a single “anti-corruption app”—to connect **meeting notes, campaign finance, property records, and charities**. CommunityOne Navigator’s cross-dataset work (entity resolution, graph views, meeting NLP) aligns with this stack.
 
 **Core challenge:** **Entity resolution**—ensuring “John Smith” the developer, “J. Smith” the donor, and “Johnny Smith” on a charity board are the same person (or confidently not).
 
@@ -3897,7 +3897,7 @@ Investigative journalism networks (for example **ICIJ** on the Panama Papers and
 
 **Query pattern (after linking):** Push linked entities into **Neo4j** using **followthemoney**-style types, then run **Cypher** for short paths between **policy events** (votes, zoning, contracts) and **private enrichment** (donations, property transfers, charity flows).
 
-**Open Navigator overlap:** Meeting transcripts and policy JSON (`decisions[]`, `people[]`, `places[]`), FEC / nonprofit bronze, assessor and parcel discovery (OpenAddresses), and jurisdiction graphs are inputs to the same pipeline—CommunityOne is the **local-government meeting layer**; Splink/Aleph/Neo4j are the **cross-agency glue**.
+**CommunityOne Navigator overlap:** Meeting transcripts and policy JSON (`decisions[]`, `people[]`, `places[]`), FEC / nonprofit bronze, assessor and parcel discovery (OpenAddresses), and jurisdiction graphs are inputs to the same pipeline—CommunityOne is the **local-government meeting layer**; Splink/Aleph/Neo4j are the **cross-agency glue**.
 
 **Hackathon pitches:** See [Hackathon video submission ideas — OSINT pipeline](../guides/hackathon-video-submission-ideas.md#cross-dataset-corruption-investigation-osint-pipeline) and [fraud tracks](../guides/hackathon-video-submission-ideas.md#fraud-and-conflict-of-interest-hackathon-ideas-master-list).
 
@@ -4582,7 +4582,7 @@ Their research proves: **Open data alone isn't enough. You need the ecosystem we
 | **Tableau Public** | Free publishing platform for civic data visualizations |
 | **Data + Equality** | Research on closing data gaps in underrepresented communities |
 
-**Why This Matters for Open Navigator:**
+**Why This Matters for CommunityOne Navigator:**
 
 Tableau's Data Equity Hub provides principles for **presenting civic data without reproducing bias** — directly applicable to our `/analytics/dashboard_metrics` and `/analytics/metric_views` templates:
 
@@ -4607,7 +4607,7 @@ Tableau's Data Equity Hub provides principles for **presenting civic data withou
 ### PolicyMap
 
 **Organization:** PolicyMap, Inc.
-**What we cite:** [PolicyMap](https://www.policymap.com/) offers **mapping, analytics, and curated U.S. socio-economic data** for understanding communities and markets—widely used in housing, health, government, and nonprofit contexts. We reference it as an example of **neighborhood-level decision support** that complements open government and Census-based workflows in Open Navigator. **We do not redistribute PolicyMap data in this repository**; their data catalog, licensing, and attribution rules apply when you use their products directly (see their site, including **Citing Us** and **Terms** in the footer).
+**What we cite:** [PolicyMap](https://www.policymap.com/) offers **mapping, analytics, and curated U.S. socio-economic data** for understanding communities and markets—widely used in housing, health, government, and nonprofit contexts. We reference it as an example of **neighborhood-level decision support** that complements open government and Census-based workflows in CommunityOne Navigator. **We do not redistribute PolicyMap data in this repository**; their data catalog, licensing, and attribution rules apply when you use their products directly (see their site, including **Citing Us** and **Terms** in the footer).
 
 **Primary site:** [https://www.policymap.com/](https://www.policymap.com/)
 
@@ -4754,10 +4754,10 @@ We are grateful to the following organizations and individuals:
 
 ## How to Cite This Project
 
-If you use **Open Navigator** in your research, please cite:
+If you use **CommunityOne Navigator** in your research, please cite:
 
 ```
-Open Navigator
+CommunityOne Navigator
 GitHub: https://github.com/getcommunityone/open-navigator-for-engagement
 License: MIT
 ```
@@ -4765,7 +4765,7 @@ License: MIT
 **BibTeX:**
 ```bibtex
 @software{open-navigator-2026,
- title = {Open Navigator},
+ title = {CommunityOne Navigator},
  author = {Community One},
  year = {2026},
  url = {https://github.com/getcommunityone/open-navigator-for-engagement},

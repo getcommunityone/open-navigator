@@ -20,6 +20,8 @@ interface FlowNode {
   name: string
   /** Per-node drill-down target (grantor or grantee). null = not clickable. */
   url?: string | null
+  /** The node's own total, when several links feed it. */
+  value_label?: string | null
 }
 interface FlowLink {
   source: number
@@ -55,9 +57,23 @@ export interface FollowTheMoneyProps {
   query?: string
   /** WHEN selector value (month|quarter|year|fiveyear|all|auto) — scopes the spending lens by date. */
   window?: string
+  /** One government, by its exact id (#4204). Only the lenses that have its own figures are offered, never a wider place's. */
+  jurisdictionId?: string
+  /** That government's name, for the empty line. */
+  placeName?: string
 }
 
 type LensKey = 'spending' | 'grants' | 'economy' | 'government'
+/**
+ * The lenses a page about one government offers (#4204): those with figures of its own. Public spending is left out there.
+ * It adds up every decision with a dollar amount, including ones that were denied and private projects, so as a total for
+ * one town it would claim spending that never happened (#4217).
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function placeTabs(lenses: Record<LensKey, Pick<FlowLens, 'placeholder'>>): { key: LensKey; label: string }[] {
+  return TABS.filter((t) => t.key !== 'spending' && !lenses[t.key].placeholder)
+}
+
 const TABS: { key: LensKey; label: string }[] = [
   { key: 'government', label: 'Government budget' },
   { key: 'spending', label: 'Public spending' },
@@ -127,11 +143,13 @@ export default function FollowTheMoney({
   national = false,
   query,
   window,
+  jurisdictionId,
+  placeName,
 }: FollowTheMoneyProps) {
   const navigate = useNavigate()
   // Lead with the Government-budget lens (the resident's own tax dollars) when a
   // location is known; the decision-based lenses are the deeper dive.
-  const [tab, setTab] = useState<LensKey>(stateCode && !national ? 'government' : 'spending')
+  const [pickedTab, setTab] = useState<LensKey>((stateCode || jurisdictionId) && !national ? 'government' : 'spending')
   const [tip, setTip] = useState<TipState | null>(null)
 
   const scopedState = national ? undefined : stateCode || undefined
@@ -142,16 +160,23 @@ export default function FollowTheMoney({
   const win = window && window !== 'auto' && window !== 'all' ? window : undefined
 
   const { data, isLoading, isError } = useQuery({
-    queryKey: ['money-flow', national, scopedState, scopedCity, scopedCounty, q, win],
+    queryKey: jurisdictionId
+      ? ['money-flow', 'place', jurisdictionId, q, win]
+      : ['money-flow', national, scopedState, scopedCity, scopedCounty, q, win],
     queryFn: () =>
       api
         .get('/money-flow', {
-          params: { state: scopedState, city: scopedCity, county: scopedCounty, q, window: win },
+          params: jurisdictionId
+            ? { jurisdiction_id: jurisdictionId, q, window: win }
+            : { state: scopedState, city: scopedCity, county: scopedCounty, q, window: win },
         })
         .then((r) => r.data as MoneyFlowResp),
     staleTime: 5 * 60 * 1000,
   })
 
+  // A page about one government offers only the lenses it has figures for.
+  const tabs = jurisdictionId && data ? placeTabs(data.lenses) : TABS
+  const tab = tabs.some((t) => t.key === pickedTab) ? pickedTab : (tabs[0]?.key ?? pickedTab)
   const lens = data?.lenses[tab]
   const accent = lens?.accent || '#0d9488'
 
@@ -214,14 +239,22 @@ export default function FollowTheMoney({
     </div>
   )
 
+  if (jurisdictionId && data && tabs.length === 0) {
+    return (
+      <p className="rounded-lg border border-gray-200 bg-white p-6 text-gray-600" data-testid="money-empty">
+        No budget figures on file for {placeName ?? 'this place'} yet.
+      </p>
+    )
+  }
+
   const body = (
     <>
-      {header}
+      {!jurisdictionId && header}
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
         <div className="h-1 w-full transition-colors" style={{ background: accent }} />
         {/* tabs */}
-        <div className="flex gap-1 border-b border-gray-200 px-4 pt-3">
-          {TABS.map((t) => {
+        <div className="flex gap-1 overflow-x-auto border-b border-gray-200 px-4 pt-3">
+          {tabs.map((t) => {
             const on = t.key === tab
             return (
               <button
@@ -229,7 +262,7 @@ export default function FollowTheMoney({
                 type="button"
                 onClick={() => setTab(t.key)}
                 className={`-mb-px border-b-2 px-3 pb-3 pt-2 text-sm font-semibold transition-colors ${
-                  on ? 'text-[#0f2b2b]' : 'border-transparent text-gray-400 hover:text-gray-700'
+                  on ? 'text-[#0f2b2b]' : 'border-transparent text-gray-500 hover:text-gray-700'
                 }`}
                 style={on ? { borderColor: accent } : undefined}
               >
@@ -252,7 +285,7 @@ export default function FollowTheMoney({
                 >
                   <b className="text-[15px] font-bold text-[#0f2b2b] group-hover:underline">{lens.head_amount}</b>
                   <span>{lens.head_label}</span>
-                  <span aria-hidden className="text-gray-400 transition-transform group-hover:translate-x-0.5">
+                  <span aria-hidden className="text-gray-500 transition-transform group-hover:translate-x-0.5">
                     &rarr;
                   </span>
                 </button>
@@ -262,10 +295,10 @@ export default function FollowTheMoney({
                 </>
               )
             ) : (
-              <span className="text-gray-400">—</span>
+              <span className="text-gray-500">—</span>
             )}
           </div>
-          <div className="font-mono text-[11.5px] text-gray-400">{lens?.count_label}</div>
+          <div className="font-mono text-[11.5px] text-gray-500">{lens?.count_label}</div>
         </div>
 
         {/* plain-language explainer for the active lens */}
@@ -278,12 +311,12 @@ export default function FollowTheMoney({
           {isLoading ? (
             <div className="h-[260px] animate-pulse rounded-xl bg-gray-50" />
           ) : isError ? (
-            <div className="flex h-[200px] items-center justify-center rounded-xl border border-dashed border-gray-200 px-6 text-center text-sm text-gray-400">
+            <div className="flex h-[200px] items-center justify-center rounded-xl border border-dashed border-gray-200 px-6 text-center text-sm text-gray-500">
               Couldn&rsquo;t load the money flow right now.{' '}
               <b className="ml-1 text-gray-600">Please try again.</b>
             </div>
           ) : !laid ? (
-            <div className="flex h-[200px] items-center justify-center rounded-xl border border-dashed border-gray-200 px-6 text-center text-sm text-gray-400">
+            <div className="flex h-[200px] items-center justify-center rounded-xl border border-dashed border-gray-200 px-6 text-center text-sm text-gray-500">
               No {TABS.find((t) => t.key === tab)?.label.toLowerCase()} flows available for this area yet.
             </div>
           ) : (
@@ -359,8 +392,9 @@ export default function FollowTheMoney({
                             setTip({
                               x: e.clientX,
                               y: e.clientY,
-                              meta: feed.meta,
-                              valueLabel: feed.value_label,
+                              // A node several links feed shows its own total, not one government's share (#4204).
+                              meta: n.value_label ? { title: n.name } : feed.meta,
+                              valueLabel: nodeValueLabel(lens, n),
                               accent,
                             })
                         : undefined
@@ -404,7 +438,7 @@ export default function FollowTheMoney({
                           fill={accent}
                           style={{ fontFamily: "'DM Mono', ui-monospace, monospace" }}
                         >
-                          {feed?.value_label || lensValueLabel(lens, n)}
+                          {nodeValueLabel(lens, n)}
                         </tspan>
                       </text>
                     )}
@@ -416,11 +450,19 @@ export default function FollowTheMoney({
         </div>
       </div>
 
+      {jurisdictionId ? (
+        <p className="mt-3 text-[12.5px] leading-relaxed text-gray-500">
+          {tab === 'economy'
+            ? 'Nonprofit revenue as reported to the IRS on Form 990, by kind of organization.'
+            : 'Budgets are from the U.S. Census survey of state and local government finances.'}
+        </p>
+      ) : (
       <p className="mt-3 text-[12.5px] leading-relaxed text-gray-500">
         Live from the warehouse — spending is real money-flagged decisions, grants are 990 Schedule I
         flows, and the nonprofit-economy tab is a real decomposition of sector revenue (a snapshot drawn
         as a flow), not invented funder&rarr;grantee edges.
       </p>
+      )}
 
       {tip && (
         <div
@@ -461,8 +503,8 @@ function lensTargetLink(lens: FlowLens | undefined, node: LaidNode): FlowLink | 
   return lens.links.find((l) => l.target === idx)
 }
 
-// Right-side node value label: reuse the feeding link's pre-formatted
-// value_label (never re-format numbers on the client).
-function lensValueLabel(lens: FlowLens | undefined, node: LaidNode): string {
-  return lensTargetLink(lens, node)?.value_label || ''
+// Right-side node value label: the node's own total when the server sends one (several links feed it), else its one
+// feeding link's pre-formatted value_label (never re-format numbers on the client).
+function nodeValueLabel(lens: FlowLens | undefined, node: LaidNode): string {
+  return node.value_label || lensTargetLink(lens, node)?.value_label || ''
 }

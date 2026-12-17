@@ -16,6 +16,7 @@ import pytest
 from fastapi import FastAPI
 
 from api.routes import data_centers, topics
+from api.speaker_hide import HIDDEN_PASSAGE_SQL
 
 NEWEST = [
     {"topic_transcript_link_id": "t1", "video_id": "v1", "event_title": "Council", "event_date": dt.date(2026, 3, 1),
@@ -28,13 +29,17 @@ NEWEST = [
 
 
 class _Conn:
-    def __init__(self, speakers: list[dict[str, Any]] | None, error: bool = False):
+    def __init__(self, speakers: list[dict[str, Any]] | None, error: bool = False, hidden: list[str] | None = None):
         self.speakers = speakers
         self.error = error
+        self.hidden = set(hidden or [])
         self.calls: list[str] = []
 
     async def fetch(self, sql: str, *params: Any):
         self.calls.append(sql)
+        if "speaker_claim" in sql:
+            asked = set(params[0] or [])
+            return [{"public_comment_id": i} for i in self.hidden if i in asked]
         if "meeting_passage_speaker" in sql:
             if self.error:
                 raise asyncpg.exceptions.UndefinedTableError('relation "meeting_passage_speaker" does not exist')
@@ -93,6 +98,19 @@ def test_newest_carries_the_speaker_when_the_recording_names_them(get):
     assert by["v2"]["speaker_display_name"] is None and by["v2"]["speaker_role"] is None
 
 
+def test_a_hide_or_remove_clears_the_name_on_topic_states(get):
+    speaker = {"topic_transcript_link_id": "t1", "speaker_kind": "resident",
+               "speaker_display_name": "Jane D.", "speaker_role": "Resident",
+               "meeting_passage_speaker_id": "ps-1", "meeting_speaker_intro_id": "intro-1"}
+    hidden = get(_Conn([speaker], hidden=["ps-1"]))
+    by = {n["video_id"]: n for n in hidden.json()["newest"]}
+    assert by["v1"]["speaker_display_name"] is None and by["v1"]["speaker_role"] is None
+    by_intro = {n["video_id"]: n for n in get(_Conn([speaker], hidden=["intro-1"])).json()["newest"]}
+    assert by_intro["v1"]["speaker_display_name"] is None and by_intro["v1"]["speaker_role"] is None
+    kept = {n["video_id"]: n for n in get(_Conn([speaker], hidden=["someone-else"])).json()["newest"]}
+    assert kept["v1"]["speaker_display_name"] == "Jane D." and kept["v1"]["speaker_role"] == "Resident"
+
+
 def test_missing_speaker_table_leaves_speakers_null(get):
     r = get(_Conn(None, error=True))
     assert r.status_code == 200
@@ -120,13 +138,36 @@ def test_no_name_means_no_role():
 def test_speaker_sql_reads_display_form_only():
     sql = topics._PASSAGE_SPEAKER_SQL
     assert "speaker_display_name IS NOT NULL" in sql and "name_tokens" not in sql
+    assert "meeting_passage_speaker_id" in sql and "meeting_speaker_intro_id" in sql
+    assert "comment_source = 'passage_speaker'" in HIDDEN_PASSAGE_SQL
+    assert "requested_action IN ('hide', 'remove')" in HIDDEN_PASSAGE_SQL
+    assert "status IN ('pending', 'approved')" in HIDDEN_PASSAGE_SQL
+
+
+def test_a_hide_clears_the_speaker_on_place_meetings():
+    class _C:
+        async def fetch(self, sql: str, *params: Any):
+            if "speaker_claim" in sql:
+                return [{"public_comment_id": "ps-p"}]
+            return [{
+                "passage_id": "p1", "speaker_kind": "resident", "speaker_display_name": "Jane Doe",
+                "speaker_role": "Resident", "meeting_passage_speaker_id": "ps-p",
+                "meeting_speaker_intro_id": "intro-p",
+            }]
+
+    found = asyncio.run(topics.place_meeting_speakers(_C(), [{"passage_id": "p1"}], False))
+    assert found == {}
 
 
 class _MentionConn:
-    def __init__(self, intro_rows):
+    def __init__(self, intro_rows, hidden: list[str] | None = None):
         self.intro_rows = intro_rows
+        self.hidden = set(hidden or [])
 
     async def fetch(self, sql: str, *params: Any):
+        if "speaker_claim" in sql:
+            asked = set(params[0] or [])
+            return [{"public_comment_id": i} for i in self.hidden if i in asked]
         if "meeting_passage_speaker" in sql:
             return [r for r in self.intro_rows if r["data_center_meeting_mention_id"] in params[0]]
         return []
@@ -151,6 +192,20 @@ def test_mentions_fall_back_to_self_introductions():
     assert by["m1"]["speaker_display_name"] == "Sam L." and by["m1"]["speaker_role"] == "Resident"
     assert by["m2"]["speaker_display_name"] == "Walt Maddox" and by["m2"]["speaker_role"] == "Mayor"
     assert "speaker_display_name" not in by["m3"]
+
+
+def test_a_hide_request_clears_the_name_on_meeting_mentions():
+    rows = _mention_rows()
+    conn = _MentionConn([
+        {"data_center_meeting_mention_id": "m1", "speaker_kind": "resident", "speaker_display_name": "Sam Lee",
+         "speaker_role": "Resident", "meeting_passage_speaker_id": "ps-m1", "meeting_speaker_intro_id": "intro-m"},
+        {"data_center_meeting_mention_id": "m2", "speaker_kind": "official", "speaker_display_name": "Walt Maddox",
+         "speaker_role": "Mayor", "meeting_passage_speaker_id": "ps-m2", "meeting_speaker_intro_id": "intro-w"},
+    ], hidden=["ps-m1"])
+    asyncio.run(data_centers._mention_extras(conn, rows))
+    by = {r["data_center_meeting_mention_id"]: r for r in rows}
+    assert "speaker_display_name" not in by["m1"]
+    assert by["m2"]["speaker_display_name"] == "Walt Maddox" and by["m2"]["speaker_role"] == "Mayor"
 
 
 def test_mentions_survive_a_missing_speaker_table():

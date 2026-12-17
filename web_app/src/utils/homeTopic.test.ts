@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { askedStory, scrollToTopForTopic, showsOtherStory, tabKeyTarget, withStory } from './homeTopic'
+import { askedStory, scrollToStoryForTopic, showsOtherStory, showsTopicRow, tabKeyTarget, withStory } from './homeTopic'
 
 describe('home topic param (#1350)', () => {
   it('reads topic, then the legacy story, else empty', () => {
@@ -31,12 +31,19 @@ describe('showsOtherStory (#2439)', () => {
   })
 })
 
-describe('topic pill scrolls to the top (#2687)', () => {
-  it('scrolls the window to the top, smooth unless the reader wants less motion', () => {
-    const calls: ScrollToOptions[] = []
-    const win = { scrollTo: (o: ScrollToOptions) => { calls.push(o) } }
-    scrollToTopForTopic(win, false)
-    scrollToTopForTopic(win, true)
-    expect(calls).toEqual([{ top: 0, behavior: 'smooth' }, { top: 0, behavior: 'auto' }])
+describe('topic pill scrolls to the map (#2687, #4138)', () => {
+  it('brings the story map into view, smooth unless the reader wants less motion', () => {
+    const calls: unknown[] = []
+    const doc = { getElementById: (id: string) => ({ scrollIntoView: (o: unknown) => calls.push([id, o]) }) as unknown as HTMLElement }
+    scrollToStoryForTopic(doc, false)
+    scrollToStoryForTopic(doc, true)
+    expect(calls).toEqual([
+      ['data-stories', { behavior: 'smooth', block: 'start' }],
+      ['data-stories', { behavior: 'auto', block: 'start' }],
+    ])
+  })
+  it('draws the topic row on topic pages only', () => {
+    for (const p of ['/', '/stories', '/stories/guns/alabama', '/challenge/guns', '/browse-topics']) expect(showsTopicRow(p)).toBe(true)
+    for (const p of ['/search', '/your-town', '/jurisdiction/0177256', '/about', '/stories-old']) expect(showsTopicRow(p)).toBe(false)
   })
 })

@@ -122,7 +122,7 @@ def test_care_service_api_error_still_gives_the_notice():
 
     def boom(path, params=None):
         if path == "/api/help/care-links":
-            raise APIError("Open Navigator API error 500 on /api/help/care-links")
+            raise APIError("CommunityOne Navigator API error 500 on /api/help/care-links")
         return type(api).get_json(api, path, params)
 
     api.get_json = boom

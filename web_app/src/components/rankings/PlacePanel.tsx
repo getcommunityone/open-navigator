@@ -1,3 +1,4 @@
+import RecordActions from '../actions/RecordActions'
 import { Link } from 'react-router-dom'
 import type { RankingPlace } from '../../api/rankings'
 import { BAND_SHORT, dateLabel, evidenceHref, sided } from '../../utils/rankings'
@@ -27,6 +28,8 @@ export default function PlacePanel({ place, topicId, topicName, onClose }: { pla
       <Link to={evidenceHref(topicId, place)} className="font-medium text-primary-700 hover:underline">
         See the meetings on {topicName} in {place.jurisdiction_name}
       </Link>
+      {/* #4252: the place's weekly email. The page has its own bar, so this block has none. */}
+      <RecordActions kind="place" jurisdictionId={String(place.jurisdiction_id)} placeName={place.jurisdiction_name} stateCode={place.state_code} bar={false} heading={`Keep up with ${place.jurisdiction_name}`} />
     </section>
   )
 }

@@ -7,7 +7,7 @@ format: md
 
 # For students
 
-**Learn AI and data engineering from a real system, not a toy one.** Open Navigator reads public records from local
+**Learn AI and data engineering from a real system, not a toy one.** CommunityOne Navigator reads public records from local
 governments, so every example here runs against real, messy data, and its code shows the trade-offs people make in
 practice. Each topic gives you the idea in plain words, the code to read, why it's built that way, and something to
 try. Pick any topic; they don't depend on each other.

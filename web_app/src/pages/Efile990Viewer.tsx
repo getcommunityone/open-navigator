@@ -112,9 +112,9 @@ function JsonNode({ name, value }: { name: string; value: unknown }) {
         onClick={() => setOpen((o) => !o)}
         className="flex items-center gap-1 text-sm font-medium text-gray-700 hover:text-gray-900"
       >
-        <span className="inline-block w-3 text-gray-400">{open ? '▾' : '▸'}</span>
+        <span className="inline-block w-3 text-gray-500">{open ? '▾' : '▸'}</span>
         {name}
-        <span className="text-xs text-gray-400">
+        <span className="text-xs text-gray-500">
           {Array.isArray(value) ? `[${entries.length}]` : `{${entries.length}}`}
         </span>
       </button>
@@ -219,7 +219,7 @@ export default function Efile990Viewer() {
           <section className="rounded-lg border border-gray-200 bg-white p-6">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <div className="flex items-center gap-2 text-gray-400 text-xs mb-1">
+                <div className="flex items-center gap-2 text-gray-500 text-xs mb-1">
                   <BuildingOffice2Icon className="h-4 w-4" />
                   Form {header?.return_type} · Tax year {header?.tax_year}
                 </div>
@@ -378,7 +378,7 @@ export default function Efile990Viewer() {
                 <JsonNode key={name} name={name} value={value} />
               ))}
             </div>
-            <p className="mt-2 text-xs text-gray-400">
+            <p className="mt-2 text-xs text-gray-500">
               Source: <code>{`${apiBaseUrl}/efile990/${data.object_id}/raw`}</code>
               {data.return_version ? ` · version ${data.return_version}` : ''}
             </p>

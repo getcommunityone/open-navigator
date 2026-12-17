@@ -6,6 +6,7 @@ from datetime import date
 
 import pytest
 from ingestion.openpublica.client import (
+    OpenPublicaBlocked,
     OpenPublicaClient,
     _retry_after_seconds,
     meeting_page_url,
@@ -328,3 +329,78 @@ def test_nan_in_a_response_is_stored_as_null():
     stored = json.loads(rec["raw"])
     assert stored["segments"][0]["avg_logprob"] is None and stored["segments"][0]["temperature"] == 1.0
     assert json.loads(rec["metadata"]) == {"x": None}
+
+
+def _nightly(monkeypatch, *, meetings=None, done=2, todo=2):
+    """Run ``nightly`` with the network and database steps replaced; returns (exit code, what was called)."""
+    import ingestion.openpublica.load as load_mod
+
+    calls = {}
+    counts = iter([(100, 50), (103, 52)])
+    monkeypatch.setattr(load_mod, "held_counts", lambda e: next(counts))
+    monkeypatch.setattr(load_mod, "load_governments", lambda c, e: 3)
+    monkeypatch.setattr(load_mod, "governments_to_fetch", lambda e, days, only, limit: calls.update(days=days) or ["a"])
+
+    def _meetings(client, engine, gids, since=None, failed=None):
+        calls["since"] = since
+        if meetings:
+            meetings(failed)
+        return 1
+
+    monkeypatch.setattr(load_mod, "load_meetings", _meetings)
+    monkeypatch.setattr(load_mod, "transcripts_to_fetch", lambda e, limit: [("m", "u")] * todo)
+    monkeypatch.setattr(load_mod, "load_transcripts", lambda c, e, t, gb: calls.update(free=gb) or done)
+    client, _ = _client([], [])
+    return load_mod.nightly(client, object(), 45, 15.0, today=date(2026, 12, 16)), calls
+
+
+def test_nightly_looks_back_over_every_government(monkeypatch):
+    code, calls = _nightly(monkeypatch)
+    assert code == 0
+    assert calls == {"days": 0, "since": "2026-11-01", "free": 15.0}
+
+
+def test_nightly_fails_when_it_stops_early(monkeypatch):
+    assert _nightly(monkeypatch, done=1, todo=2)[0] == 1
+
+
+def test_nightly_fails_when_blocked(monkeypatch):
+    def _blocked(failed):
+        raise OpenPublicaBlocked("HTTP 403")
+
+    assert _nightly(monkeypatch, meetings=_blocked)[0] == 1
+
+
+def test_nightly_allows_a_few_failed_governments_only(monkeypatch):
+    import ingestion.openpublica.load as load_mod
+
+    assert _nightly(monkeypatch, meetings=lambda f: f.append("a"))[0] == 0
+    many = ["x"] * (load_mod.NIGHTLY_MAX_FAILED + 1)
+    assert _nightly(monkeypatch, meetings=lambda f: f.extend(many))[0] == 1
+
+
+def test_load_meetings_goes_on_after_a_failed_government_only_when_asked():
+    import httpx
+    import ingestion.openpublica.load as load_mod
+
+    class _C:
+        requests = 0
+
+        def iter_meetings(self, gid, since):
+            if gid == "bad":
+                raise httpx.ReadTimeout("slow")
+            return iter([])
+
+    failed: list[str] = []
+    load_mod.load_meetings(_C(), None, ["bad", "good"], failed=failed)
+    assert failed == ["bad"]
+    with pytest.raises(httpx.ReadTimeout):
+        load_mod.load_meetings(_C(), None, ["bad"])
+
+
+@pytest.mark.parametrize("argv", [["--nightly", "--transcripts"], ["--nightly", "--dry-run"], ["--nightly", "--since-days", "0"], []])
+def test_nightly_runs_on_its_own(argv):
+    import ingestion.openpublica.load as load_mod
+
+    with pytest.raises(SystemExit):
+        load_mod.main(argv)

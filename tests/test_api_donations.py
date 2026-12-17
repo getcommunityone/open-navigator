@@ -154,7 +154,12 @@ def test_ga_event_ties_the_donation_to_the_action() -> None:
         "events": [{"name": "donation_completed", "params": {
             "value": 25.0, "currency": "USD", "method": "communityone",
             "content_type": "add_public_hearing", "topic": "data-centers", "state_code": "GA",
+        }}, {"name": "donation_to_communityone", "params": {
+            "method": "communityone", "content_type": "add_public_hearing", "topic": "data-centers", "state_code": "GA",
         }}],
     }
+    to_other = donations.ga_event(row.model_copy(update={"recipient_kind": "nonprofit"}))
+    assert [e["name"] for e in to_other["events"]] == ["donation_completed", "donation_to_nonprofit"]
+    assert "value" not in to_other["events"][1]["params"]
     no_client = donations.donation_row(_payload(partnerMetadata={}), None)
     assert donations.ga_event(no_client) is None

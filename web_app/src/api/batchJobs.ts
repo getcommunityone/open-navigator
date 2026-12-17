@@ -114,6 +114,9 @@ export type StageReportRow = {
   done: number
   total: number
   failed: number
+  /** Discover only (#4228): failed = searched_none + not_searched. */
+  searched_none?: number
+  not_searched?: number
   last_at: string
   /** Optional split (#3005): discover by entity (counties, municipalities, openpublica places); transcripts by
    * source (youtube, localview, openpublica); analyses_light by reading (jev, lite). */
@@ -187,6 +190,8 @@ export type LaunchStepStatus = {
   ended_reason?: string
   last_line?: string
   last_at?: string
+  /** What to know about a running step, in plain words (#4228). */
+  note?: string
 }
 
 export type LaunchStatus = {

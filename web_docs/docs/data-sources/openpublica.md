@@ -1,7 +1,7 @@
 ---
 title: Open Publica meetings
 sidebar_label: Open Publica meetings
-description: How Open Navigator loads, matches, serves and credits Open Publica's meeting transcripts and summaries.
+description: How CommunityOne Navigator loads, matches, serves and credits Open Publica's meeting transcripts and summaries.
 ---
 
 # Open Publica meetings
@@ -85,6 +85,32 @@ meetings, run `python -m ingestion.openpublica.load --meetings --refresh-older-t
 
 **Neon.** `meeting_openpublica` is served from the local warehouse only. In Neon materialize mode it publishes empty,
 because about 200 MB of summaries won't fit the 0.5 GB budget. Changing that is the owner's decision.
+
+## The nightly pull (#4206)
+
+Open Publica adds roughly 130 meetings a day, and since October 2026 most of its transcripts carry speaker numbers. A
+user timer on the owner's machine pulls what is new at 3:00 a.m. Central:
+`python -m ingestion.openpublica.load --nightly [--since-days 45]`. It loads the government list, then every
+government's meetings dated in the last 45 days, then the transcripts we don't hold. Open Publica has no "changed
+since" filter and posts a meeting days after it happened, so each night looks back over the whole window.
+
+- **How long it takes:** the meeting lists take about 17 minutes for 747 governments. Each transcript takes about a
+  second and a half, so a normal night is under half an hour. The catch-up on 2026-12-16 fetched 1,835 transcripts in
+  43 minutes on a busy machine.
+- **When it stops:** on a 403, or when C: has under 15 GB free. Up to 25 governments may fail in a night before the
+  run counts as failed.
+- **The last log line** gives the new meetings, new transcripts, failed governments, requests and minutes.
+
+| To | Run |
+|---|---|
+| Install | `cp packages/ingestion/systemd/openpublica-nightly.* ~/.config/systemd/user/ && systemctl --user daemon-reload && systemctl --user enable --now openpublica-nightly.timer` |
+| See when it runs next | `systemctl --user list-timers openpublica-nightly.timer` |
+| See how last night went | `journalctl --user -u openpublica-nightly.service -n 20` |
+| See whether it failed | `systemctl --user --failed` |
+| Stop it | `systemctl --user disable --now openpublica-nightly.timer` |
+
+The timer runs only while WSL is up. If the machine was off at 3:00, the pull runs when it is back. The pull fills
+bronze only; the served tables pick the meetings up at their next dbt build.
 
 ## On the site (#2191)
 

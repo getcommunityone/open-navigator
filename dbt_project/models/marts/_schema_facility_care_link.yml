@@ -1,0 +1,88 @@
+version: 2
+
+# #2897: where to check a wait or book a visit, from a hand-checked seed. Built into gold and published to public.
+
+models:
+  - name: facility_care_link
+    description: >
+      One row per facility and link_kind: the ways a hospital ER, urgent care or clinic publishes to check a wait or
+      book a visit (its posted wait page, online check-in, public "find care / schedule" page, patient portal's public
+      page, official phone), each with the day a person last checked it by hand. From facility_care_link_seed, keeping
+      only links checked in the last 180 days, https:// pages (or a phone), and third-party links whose terms allow
+      linking. Links only, never a live wait number (phase 2 is a separate issue). Read by GET /api/help/care-links.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+      tags: ['marts', 'help', 'serving']
+    constraints:
+      - type: primary_key
+        columns: [facility_care_link_id]
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    columns:
+      - name: facility_care_link_id
+        description: "Primary key: md5(ccn, or facility_name|jurisdiction_id, then |link_kind)."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests: [unique, not_null]
+      - name: ccn
+        description: "CMS certification number of a hospital; null for a clinic. Will reference the hospital mart (#2623)."
+        data_type: text
+      - name: facility_name
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: jurisdiction_id
+        description: "FK -> jurisdictions: the city or county the facility is in."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: state_code
+        description: "Two-letter state code of the jurisdiction."
+        data_type: text
+      - name: state
+        description: "State name."
+        data_type: text
+      - name: link_kind
+        description: "er_wait, urgent_wait, online_check_in, find_care_schedule, patient_portal_public or phone."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['er_wait', 'urgent_wait', 'online_check_in', 'find_care_schedule', 'patient_portal_public', 'phone']
+      - name: url_or_phone
+        description: "An https:// page, or the official phone number when link_kind = phone."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests: [not_null]
+      - name: publisher
+        description: "facility, health_system or third_party (third_party only where its terms allow linking)."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['facility', 'health_system', 'third_party']
+      - name: checked_on
+        description: "The day a person last opened the link on the publisher's own site; never more than 180 days old at build."
+        data_type: date
+        constraints:
+          - type: not_null
+      - name: notes
+        description: "What the person checked, in plain words."
+        data_type: text

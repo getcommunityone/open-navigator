@@ -108,7 +108,7 @@ function ClusterLayers({
           clusterIcon(cluster.getChildCount(), color),
       })
       const markers = lvl.pins.map((p) => {
-        const m = L.marker([p.latitude, p.longitude], { icon: pinIcon(color) })
+        const m = L.marker([p.latitude, p.longitude], { icon: pinIcon(color), alt: p.name, title: p.name })
         m.bindPopup(placePopupHtml(p, lvl.level), PLACE_POPUP_OPTIONS)
         return m
       })
@@ -307,7 +307,7 @@ export default function PlaceClusterMap({
                 className={`flex items-center gap-2 px-3 py-1.5 rounded-full border-2 text-sm font-medium transition-colors ${
                   on
                     ? 'bg-white text-gray-800 shadow-sm'
-                    : 'bg-gray-50 text-gray-400 border-gray-200'
+                    : 'bg-gray-50 text-gray-500 border-gray-200'
                 }`}
                 style={on ? { borderColor: color } : undefined}
                 aria-pressed={on}
@@ -317,7 +317,7 @@ export default function PlaceClusterMap({
                   style={{ backgroundColor: on ? color : '#cbd5e1' }}
                 />
                 {lvl.label}
-                <span className="text-xs text-gray-400">{lvl.count.toLocaleString()}</span>
+                <span className="text-xs text-gray-500">{lvl.count.toLocaleString()}</span>
               </button>
             )
           })}

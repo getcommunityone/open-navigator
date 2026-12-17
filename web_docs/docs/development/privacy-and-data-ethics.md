@@ -222,6 +222,8 @@ in served data stay "First L." unless the person claims their comment and choose
 
 - **Minimize.** We collect only what a feature needs and say why. An address typed to look up local taxes is used for
   the lookup and not stored ([Contact form privacy](./contact-form-privacy.md) is the model).
+- **A typed address finds the place and is dropped (#4258).** The browser keeps only the state, county, city and kind of
+  place (`savedPlace`). The geocoder's query is masked in the access log and in traces.
 - **Keep it short.** Data is kept only as long as the feature needs it, then deleted.
 - **Never sell or share** users' data.
 - **Delete on request.** A user can delete their account and what they saved. State privacy laws (California's

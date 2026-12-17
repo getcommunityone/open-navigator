@@ -2,6 +2,7 @@
 // `POST /api/obituaries/submit`, which redacts the text and saves it as `pending_review`: nothing is published until a
 // moderator approves it. The email is for verification and removal only, kept private and cleared after 90 days.
 import { useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { withSpan } from '../instrumentation'
 import {
   EMPTY_FORM,
@@ -193,7 +194,34 @@ export function ObituaryFormView({ form, errors, status, onChange, onSubmit }: O
   )
 }
 
+/**
+ * #4255: no page shows a published notice yet (#3244), so a family is told that instead of being asked to write one nobody
+ * could read. Set it to true in the change that adds the page. The form, its API and the review queue are unchanged.
+ */
+export const NOTICES_CAN_BE_READ: boolean = false
+
+export function NoticesNotOpen() {
+  return (
+    <div className="mx-auto max-w-2xl px-4 py-8" data-testid="obituaries-not-open">
+      <h1 className="mb-2 text-2xl font-bold text-gray-900">Death notices aren&apos;t open yet</h1>
+      <p className="text-gray-700">
+        We don&apos;t have a page that shows them yet, so we aren&apos;t taking notices. When it is ready, families and funeral homes can
+        send one here, free.
+      </p>
+      <p className="mt-4">
+        <Link to="/your-town" className="font-semibold text-teal-800 underline">
+          Go to your town
+        </Link>
+      </p>
+    </div>
+  )
+}
+
 export default function ObituarySubmitPage() {
+  return NOTICES_CAN_BE_READ ? <ObituarySubmitForm /> : <NoticesNotOpen />
+}
+
+function ObituarySubmitForm() {
   const [form, setForm] = useState<ObituaryForm>(EMPTY_FORM)
   const [errors, setErrors] = useState<Errors>({})
   const [status, setStatus] = useState<Status>({ kind: 'idle' })

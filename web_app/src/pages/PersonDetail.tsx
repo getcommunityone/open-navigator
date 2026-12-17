@@ -3,6 +3,7 @@ import { useParams, useNavigate, useLocation, Link } from 'react-router-dom'
 import api from '../lib/api'
 import ClaimProfile from '../components/ClaimProfile'
 import FollowTargetButton from '../components/FollowTargetButton'
+import { track } from '../lib/analytics'
 import { isOfficialId } from '../api/personClaims'
 import { formatCityState, titleCaseCity } from '../utils/formatters'
 import {
@@ -45,6 +46,11 @@ interface Person {
   organizations: PersonOrganization[]
   colleagues: PersonColleague[]
 }
+
+const contactButton = (main: boolean) =>
+  `inline-flex min-h-[44px] max-w-full items-center gap-2 rounded-lg border border-[#354F52] px-4 py-2 font-semibold ${
+    main ? 'bg-[#354F52] text-white hover:bg-[#2b4043]' : 'bg-white text-[#354F52] hover:bg-gray-50'
+  }`
 
 const usd = new Intl.NumberFormat('en-US', {
   style: 'currency',
@@ -148,6 +154,10 @@ export default function PersonDetail() {
   }
 
   const location = formatCityState(person.city, person.state_code)
+  // Only an official counts as contacting a leader; this page also shows nonprofit officers.
+  const contacted = (event: 'call_representative' | 'email_representative') => {
+    if (isOfficialId(person.person_uid)) track(event, { state_code: person.state_code ?? undefined })
+  }
 
   return (
     <div className="min-h-screen page-bg py-8">
@@ -199,6 +209,7 @@ export default function PersonDetail() {
                   targetId={person.person_uid}
                   name={person.name}
                   stateCode={person.state_code}
+                  quiet={Boolean(person.phone || person.email)}
                 />
               </div>
 
@@ -221,26 +232,21 @@ export default function PersonDetail() {
                 </a>
               )}
 
+              {/* #4252: calling or emailing an official is the page's main action, so the first one we hold is filled. */}
               {(person.email || person.phone) && (
-                <div className="flex flex-wrap items-center gap-4 text-sm">
+                <div className="flex flex-wrap items-center gap-3 text-sm" data-testid="person-contact">
+                  {person.phone && (
+                    <a href={`tel:${person.phone}`} onClick={() => contacted('call_representative')} className={contactButton(true)}>
+                      <PhoneIcon className="h-4 w-4" />
+                      Call {person.phone}
+                    </a>
+                  )}
                   {person.email && (
-                <a
-                  href={`mailto:${person.email}`}
-                  className="inline-flex items-center gap-2 text-blue-600 hover:text-blue-700 hover:underline"
-                >
-                  <EnvelopeIcon className="h-4 w-4" />
-                  {person.email}
-                </a>
-              )}
-              {person.phone && (
-                <a
-                  href={`tel:${person.phone}`}
-                  className="inline-flex items-center gap-2 text-blue-600 hover:text-blue-700 hover:underline"
-                >
-                  <PhoneIcon className="h-4 w-4" />
-                  {person.phone}
-                </a>
-              )}
+                    <a href={`mailto:${person.email}`} onClick={() => contacted('email_representative')} className={contactButton(!person.phone)}>
+                      <EnvelopeIcon className="h-4 w-4" />
+                      <span className="min-w-0 break-all">Email {person.email}</span>
+                    </a>
+                  )}
                 </div>
               )}
             </div>

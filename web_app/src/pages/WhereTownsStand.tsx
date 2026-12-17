@@ -9,12 +9,16 @@ import {
   type RankingsResponse,
   type RankingTopicSummary,
 } from '../api/rankings'
+import { fetchTopics } from '../api/topics'
+import RecordActions from '../components/actions/RecordActions'
+import { curatedTopicOf } from '../components/actions/recordActionPlan'
 import StanceGauge from '../components/rankings/StanceGauge'
 import PlacePanel from '../components/rankings/PlacePanel'
 import { STATE_CODES } from '../lib/usStates'
 import { STATE_CODE_TO_NAME } from '../utils/stateMapping'
 import { BANDS, BAND_LABEL, BAND_SHORT, sided, summarize } from '../utils/rankings'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
+import { PLAIN_NAMES } from '../utils/plainNames'
 
 const chip = (on: boolean) =>
   `rounded-full border px-3 py-1.5 text-sm ${on ? 'border-teal-800 bg-teal-800 text-white' : 'border-gray-300 bg-white text-gray-800 hover:bg-gray-50'}`
@@ -80,7 +84,7 @@ function TopicBlock({ data, band, state, detail, headingLevel }: { data: Ranking
 }
 
 export default function WhereTownsStand() {
-  useDocumentTitle('Where towns stand')
+  useDocumentTitle(PLAIN_NAMES.compare)
   const [sp, setSp] = useSearchParams()
   const topic = (sp.get('topic') || '').trim() || undefined
   const band = parseBand(sp.get('band'))
@@ -93,6 +97,9 @@ export default function WhereTownsStand() {
   const results = useQueries({
     queries: shown.map((slug) => ({ queryKey: ['rankings', slug, band ?? '', state ?? ''], queryFn: () => fetchRankings(slug, band, state), staleTime: 5 * 60_000, retry: 1 })),
   })
+
+  // #4252: one topic open: follow it, when it is a curated topic the follow API serves.
+  const catalogQ = useQuery({ queryKey: ['topics', null, null], queryFn: () => fetchTopics(), enabled: Boolean(topic), staleTime: 30 * 60_000 })
 
   const set = (k: string, v: string | undefined) => {
     const n = new URLSearchParams(sp)
@@ -108,8 +115,8 @@ export default function WhereTownsStand() {
 
   return (
     <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6">
-      <p className="m-0 text-sm font-medium text-gray-600">Where towns stand · {scopeLabel}</p>
-      <h1 className="mb-2 mt-1 text-2xl font-bold">Where towns stand on contested local questions</h1>
+      <p className="m-0 text-sm font-medium text-gray-600">{PLAIN_NAMES.compare} · {scopeLabel}</p>
+      <h1 className="mb-2 mt-1 text-2xl font-bold">Compare communities on disputed local questions</h1>
       <p className="mb-4 max-w-2xl text-sm text-gray-700">
         Each dot is a place. It shows how the public speakers at that place's meetings leaned on a question, from "All against" on the left to "All for" on the right.
       </p>
@@ -151,6 +158,8 @@ export default function WhereTownsStand() {
           <TopicBlock key={d.topic.slug} data={d} band={band} state={state} detail={Boolean(topic)} headingLevel={topic ? 'h2' : 'h3'} />
         ))}
       </div>
+
+      {topic && ready[0] && <RecordActions kind="topic" topic={curatedTopicOf(catalogQ.data, ready[0].topic.topic_id)} />}
 
       <section className="mt-10 max-w-2xl border-t border-gray-200 pt-6" aria-labelledby="wts-how">
         <h2 id="wts-how" className="text-lg font-semibold">How these rankings work</h2>

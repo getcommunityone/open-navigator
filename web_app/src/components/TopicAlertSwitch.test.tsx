@@ -145,7 +145,7 @@ describe('the email settings panel', () => {
     expect(radioChecked(html, 'weekly')).toBe(true)
     expect(radioChecked(html, 'daily')).toBe(false)
     expect(html).toContain('In a separate email on days with something new')
-    expect(html).toContain('Email from Open Navigator: <strong>on</strong>')
+    expect(html).toContain('Email from CommunityOne Navigator: <strong>on</strong>')
   })
 
   it('all email off: the choice is disabled and the reader is told their settings are kept', () => {

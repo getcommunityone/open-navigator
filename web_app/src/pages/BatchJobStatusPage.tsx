@@ -47,6 +47,7 @@ import {
   plainLogLine,
   vanishedLaunchSteps,
 } from '../lib/launchVanished'
+import { discoverSplit } from '../lib/discoverSplit'
 import { LAUNCH_GATE_TEXT, launchGate } from '../lib/launchStatusGate'
 import { savedSummaryNote } from '../lib/savedSummaryNote'
 import { LinkifiedText } from '../utils/linkifiedText'
@@ -1254,9 +1255,12 @@ export default function BatchJobStatusPage() {
   )
 
   const stopLaunch = useCallback(
-    async (step?: string) => {
+    async (step?: string, outside = false) => {
       const label = step ? `the '${step}' run` : 'all running jobs'
-      if (!window.confirm(`Stop ${label}? In-flight work checkpoints and the process exits.`)) {
+      const what = outside
+        ? `${label}? It was started outside this page. What it has saved is kept, and the next run carries on from there.`
+        : `${label}? In-flight work checkpoints and the process exits.`
+      if (!window.confirm(`Stop ${what}`)) {
         return
       }
       setStopping(true)
@@ -1832,12 +1836,12 @@ export default function BatchJobStatusPage() {
                 n: 0,
                 stage: 'discover',
                 unit: 'jurisdictions',
-                sub: 'active governments, or places with a website or known channel — non-government places left out',
+                sub: 'counties, cities, towns and school districts; special districts are left out. Counts a place once we hold a meeting video or know its channel',
                 pill: true,
                 drill: openDiscoverMisses,
-                failTitle: 'Governments with no YouTube channel found yet — tap to see which',
+                failTitle: 'Governments with no meeting video or channel yet — tap to see which',
                 inRunAll: true,
-                notFailed: 'no channel yet',
+                notFailed: 'no video yet',
               },
               {
                 n: 1,
@@ -1971,6 +1975,7 @@ export default function BatchJobStatusPage() {
                 ...stalledSteps,
               ]).map((s) => s.step),
             )
+            const discoverNote = ls?.launch_steps?.find((s) => s.step === 'discover')?.note
             const runningStages = new Set<PipelineStage>()
             outsideSteps.forEach((s) =>
               (stepStages[s] ?? []).forEach((g) => runningStages.add(g)),
@@ -2004,10 +2009,10 @@ export default function BatchJobStatusPage() {
             /** Which launch step a stage's ■ Stop should target. */
             const stopStepForStage = (stage: PipelineStage): string | null => {
               const step = stageStep[stage]
-              if (runningSteps.has(step) || stalledSteps.has(step)) return step
+              if (runningSteps.has(step) || stalledSteps.has(step) || outsideSteps.has(step)) return step
               if (
                 stage === 'transcripts' &&
-                (runningSteps.has('backfill') || stalledSteps.has('backfill'))
+                (runningSteps.has('backfill') || stalledSteps.has('backfill') || outsideSteps.has('backfill'))
               ) {
                 return 'backfill'
               }
@@ -2403,7 +2408,7 @@ export default function BatchJobStatusPage() {
                         ) : null}
                         {outsideSteps.has(stageStep[st.stage] ?? '') ? (
                           <div className="mt-0.5 text-[11px] text-slate-500">
-                            Running, started outside this page. Stop it where it was started.
+                            Running, started outside this page.
                           </div>
                         ) : null}
                       </button>
@@ -2449,6 +2454,16 @@ export default function BatchJobStatusPage() {
                         <div className="mt-1.5">
                           <ProgressBar pct={pct} />
                         </div>
+                        {st.stage === 'discover' && r ? (
+                          <div className="mt-1 text-xs tabular-nums text-slate-700" data-testid="discover-split">
+                            {discoverSplit(r)}
+                          </div>
+                        ) : null}
+                        {st.stage === 'discover' && discoverNote ? (
+                          <div className="mt-0.5 text-[11px] text-amber-700" data-testid="discover-note">
+                            {discoverNote}
+                          </div>
+                        ) : null}
                         {(r?.breakdown?.length ?? 0) > 0 ? (
                           <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-slate-500">
                             {r!.breakdown!.map((b) =>
@@ -2465,7 +2480,7 @@ export default function BatchJobStatusPage() {
                               ) : (
                               <span
                                 key={b.entity}
-                                title={`${entityLabel[b.entity] ?? b.entity}: ${formatCompactNumber(b.done)} of ${formatCompactNumber(b.total)} with a channel`}
+                                title={`${entityLabel[b.entity] ?? b.entity}: ${formatCompactNumber(b.done)} of ${formatCompactNumber(b.total)} with a video or channel`}
                               >
                                 <span className="font-medium text-slate-600">
                                   {entityLabel[b.entity] ?? b.entity}
@@ -2534,7 +2549,7 @@ export default function BatchJobStatusPage() {
                           <button
                             type="button"
                             disabled={stopping}
-                            onClick={() => void stopLaunch(stopStep)}
+                            onClick={() => void stopLaunch(stopStep, outsideSteps.has(stopStep))}
                             title={`Stop ${stopStep} (auto-resume off for this step)`}
                             className="whitespace-nowrap rounded-md border border-red-300 bg-red-50 px-2 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-40"
                           >
@@ -2810,7 +2825,7 @@ export default function BatchJobStatusPage() {
                                         <div
                                           key={b.entity}
                                           className="text-[10px] text-slate-400"
-                                          title={`${entityLabel[b.entity] ?? b.entity}: ${formatCompactNumber(b.done)} of ${formatCompactNumber(b.total)} with a channel`}
+                                          title={`${entityLabel[b.entity] ?? b.entity}: ${formatCompactNumber(b.done)} of ${formatCompactNumber(b.total)} with a video or channel`}
                                         >
                                           <span className="text-slate-500">
                                             {entityShort[b.entity] ?? b.entity}

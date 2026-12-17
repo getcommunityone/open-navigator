@@ -1,4 +1,5 @@
-import { Link } from 'react-router-dom'
+import { NewsletterSignupByName } from '../NewsletterSignup'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { fetchRecordedCoverage } from '../../api/sitesTimeline'
 import { useTopicOrganizations } from '../../hooks/useTopicOrganizations'
@@ -43,6 +44,8 @@ export default function NextStepsPanel({ topic, stateCode, city, scopeLabel, sub
   const upcomingQ = useTopicUpcoming(topic, stateCode, city)
   const nonprofitsQ = useTopicOrganizations(topic, stateCode, city)
   const cityScope = stateCode ? city : null
+  const [params] = useSearchParams()
+  const town = cityScope || params.get('city')?.trim() || null
   const coverageQ = useQuery({
     queryKey: ['coverage', 'recorded-meetings', stateCode ?? '', cityScope ?? ''],
     queryFn: () => fetchRecordedCoverage(stateCode ?? undefined, cityScope),
@@ -134,6 +137,9 @@ export default function NextStepsPanel({ topic, stateCode, city, scopeLabel, sub
           {topic === RENTALS_SLUG && <AskCity topic={topic} stateCode={stateCode} city={cityScope} />}
         </>
       )}
+
+      {/* #4251: the reader's own town, also when the story itself shows the whole state; the line names the town. */}
+      {stateCode && town && <NewsletterSignupByName stateCode={stateCode} city={town} />}
 
       <p className="la-sub">Nonprofits</p>
       {plan.nonprofits === 'loading' && <p className="sc-note" role="status">Loading nonprofits…</p>}

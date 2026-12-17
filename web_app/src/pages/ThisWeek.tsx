@@ -1,15 +1,16 @@
+import NewsletterSignup from '../components/NewsletterSignup'
 import { Fragment } from 'react'
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { fetchEdition, fetchEditionList } from '../api/editions'
 import type { EditionDetail, EditionLine, EditionSectionKey, EditionSummary } from '../api/editions'
 import { highlightSnippet } from '../lib/highlight'
-import { SUBSCRIPTIONS_PATH } from '../utils/headerPlace'
+import { NEWSLETTER_NAME, newsletterTitle } from '../utils/newsletter'
 import { OPEN_FIND_TOWN_EVENT } from '../utils/nextSteps'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
 
 /**
- * "This week in <place>" (#3514; design: web_docs/docs/development/weekly-edition-design.md).
+ * Our Town Weekly, "Our Town Weekly · <place>" (#4213; #3514, design: web_docs/docs/development/weekly-edition-design.md).
  *
  *   /this-week/:jurisdictionId              the latest edition
  *   /this-week/:jurisdictionId/:weekStart   one week, with previous and next links and the archive
@@ -255,6 +256,16 @@ function Message({ children, testId }: { children: React.ReactNode; testId?: str
   )
 }
 
+/** Get this town's weekly email, on the edition itself and on its archive (#4251). */
+function GetByEmail({ jurisdictionId, place }: { jurisdictionId: string; place: string }) {
+  return (
+    <section className="mb-6 rounded-lg border border-gray-200 bg-white p-5" aria-labelledby="get-by-email" data-testid="get-by-email">
+      <h2 id="get-by-email" className="mb-3 text-lg font-bold text-gray-900">Get {NEWSLETTER_NAME} · {place} every Monday</h2>
+      <NewsletterSignup jurisdictionId={jurisdictionId} placeName={place} showEditionLink={false} />
+    </section>
+  )
+}
+
 export function EditionView({ edition, archive }: { edition: EditionDetail; archive: EditionSummary[] }) {
   const id = edition.jurisdiction_id
   const rollup = edition.edition_kind === 'county_rollup'
@@ -272,12 +283,9 @@ export function EditionView({ edition, archive }: { edition: EditionDetail; arch
   return (
     <Shell>
       <header className="mb-6">
-        <p className="text-sm font-medium text-gray-500">
-          {rollup ? 'County edition: the county and every place in it' : 'Weekly edition'}
-        </p>
-        <h1 className="text-3xl font-bold text-gray-900">
-          This week in {place} · {label}
-        </h1>
+        <h1 className="text-3xl font-bold text-gray-900">{newsletterTitle(place)}</h1>
+        <p className="mt-1 text-lg text-gray-700" data-testid="edition-week">{label}</p>
+        {rollup && <p className="text-sm font-medium text-gray-500">County edition: the county and every place in it</p>}
         {edition.is_quiet ? (
           <p className="mt-2 text-gray-700" data-testid="quiet">
             No meetings were recorded in {shortPlace} this week.
@@ -333,6 +341,8 @@ export function EditionView({ edition, archive }: { edition: EditionDetail; arch
         </>
       )}
 
+      {/* #4251: the reader has just read one, so this is where to ask. */}
+      <GetByEmail jurisdictionId={id} place={shortPlace} />
       <Archive jurisdictionId={id} editions={archive} current={edition.week_start} />
     </Shell>
   )
@@ -364,7 +374,7 @@ function PastNewsletters({ jurisdictionId }: { jurisdictionId: string }) {
   if (list.data.editions.length === 0) {
     return (
       <Message testId="empty">
-        <p>No weekly newsletter for {place ?? 'this place'} yet.</p>
+        <p>No {NEWSLETTER_NAME} for {place ?? 'this place'} yet.</p>
         <PickPlaceButton label="Pick another place" />
       </Message>
     )
@@ -378,11 +388,9 @@ function PastNewsletters({ jurisdictionId }: { jurisdictionId: string }) {
           <Link to={`/this-week/${encodeURIComponent(jurisdictionId)}`} className="text-[#1d6b5f] hover:underline">
             Read the latest
           </Link>
-          <Link to={SUBSCRIPTIONS_PATH} className="text-[#1d6b5f] hover:underline">
-            Get it by email
-          </Link>
         </nav>
       </header>
+      <GetByEmail jurisdictionId={jurisdictionId} place={(place ?? 'this place').split(',')[0] ?? 'this place'} />
       <Archive jurisdictionId={jurisdictionId} editions={list.data.editions} title="All newsletters" />
     </Shell>
   )
@@ -399,11 +407,11 @@ function ResolveSavedPlace() {
     queryFn: () => fetchEditionList({ state, city }),
     enabled: ok,
   })
-  useDocumentTitle(ok ? `This week in ${city}, ${state}` : 'This week')
+  useDocumentTitle(newsletterTitle(ok ? `${city}, ${state}` : null))
   if (!ok) {
     return (
       <Message testId="empty">
-        <p>Pick a place to see its {archive ? 'past newsletters' : 'weekly edition'}.</p>
+        <p>Pick a place to {archive ? 'see its past newsletters' : `read ${NEWSLETTER_NAME}`}.</p>
         <PickPlaceButton label="Pick a place" />
       </Message>
     )
@@ -413,15 +421,14 @@ function ResolveSavedPlace() {
   if (data?.jurisdiction_id) return <Navigate to={`/this-week/${encodeURIComponent(data.jurisdiction_id)}${archive ? '/archive' : ''}`} replace />
   return (
     <Message testId="empty">
-      No weekly edition for {city}, {state} yet: {data?.reason ?? 'no editions yet for this place'}.
+      No {NEWSLETTER_NAME} for {city}, {state} yet: {data?.reason ?? 'no editions yet for this place'}.
     </Message>
   )
 }
 
 /** The title names the place and the week shown (web_app/CLAUDE.md: the label matches the scope). */
 export function editionTitle(place: string | null | undefined, weekStart: string | null | undefined): string {
-  if (!place) return 'This week'
-  return weekStart ? `This week in ${place} · ${weekLabel(weekStart)}` : `This week in ${place}`
+  return place && weekStart ? `${newsletterTitle(place)} · ${weekLabel(weekStart)}` : newsletterTitle(place)
 }
 
 function PlaceEditions({ jurisdictionId, weekStart }: { jurisdictionId: string; weekStart?: string }) {
@@ -445,7 +452,7 @@ function PlaceEditions({ jurisdictionId, weekStart }: { jurisdictionId: string; 
   if (list.data && list.data.editions.length === 0) {
     return (
       <Message testId="empty">
-        No weekly edition for {listName ?? jurisdictionId} yet: {list.data.reason ?? 'no editions yet for this place'}.
+        No {NEWSLETTER_NAME} for {listName ?? jurisdictionId} yet: {list.data.reason ?? 'no editions yet for this place'}.
       </Message>
     )
   }

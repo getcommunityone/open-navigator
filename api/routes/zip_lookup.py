@@ -40,6 +40,7 @@ ZIP_OVERLAP_SQL = """
            o.jurisdiction_id,
            COALESCE(NULLIF(j.display_name, ''), NULLIF(j.name, '')) AS name,
            j.jurisdiction_type,
+           j.state_code,
            o.population_share
     FROM zip_jurisdiction_overlap o
     LEFT JOIN jurisdictions j ON j.jurisdiction_id = o.jurisdiction_id
@@ -64,11 +65,14 @@ class ResolvedPlace(BaseModel):
     layer: str
     jurisdiction_id: str
     name: str
+    state_code: str | None = None
 
 
 class ZipChoice(BaseModel):
     jurisdiction_id: str
     name: str
+    state_code: str | None = None
+    label: str  # the name as a button shows it: "Ypsilanti charter township", "Monroe (town)"
     population_share: float
 
 
@@ -133,11 +137,27 @@ async def _fetch_district_counts(county_ids: list[str]) -> list[SpecialDistrictC
     ]
 
 
+# Where the Census calls the governing county subdivisions townships. In the other states it gives us, they are towns.
+_TOWNSHIP_STATES = frozenset({"MI", "MN", "NJ", "PA"})
+_SAYS_ITS_KIND = ("town", "township", "plantation")
+
+
 def _with_label(r: Any) -> dict[str, Any]:
-    """The row as a dict; the unincorporated part of a ZIP (layer place, a county's id) is named as such."""
+    """The row as a dict, with the name a reader would use and, for a town, a label that tells it from a city.
+
+    - The unincorporated part of a ZIP (layer place, a county's id) is named as such.
+    - "Nashville (Metro Nashville and Davidson County)" is "Nashville".
+    - A town or township often shares its name with the city or village inside it, so its label says what it is.
+    """
     d = dict(r)
-    if d.get("layer") == "place" and d.get("jurisdiction_type") == "county":
+    if d.get("layer") != "place":
+        return d
+    if d.get("jurisdiction_type") == "county":
         d["name"] = f"{d['name']} (unincorporated)"
+        return d
+    d["name"] = str(d["name"]).split(" (", 1)[0]
+    if d.get("jurisdiction_type") == "town" and not d["name"].lower().endswith(_SAYS_ITS_KIND):
+        d["label"] = f"{d['name']} township" if d.get("state_code") in _TOWNSHIP_STATES else f"{d['name']} (town)"
     return d
 
 

@@ -7,8 +7,9 @@ description: How a ZIP resolves to its city or unincorporated county, county, sc
 
 Issue: [#2927](https://github.com/getcommunityone/open-navigator/issues/2927) (epic #2870).
 
-Today `AddressLookup` takes the city from geocoder results (`resolveZipToChoices` in `web_app/src/utils/resolvePlace.ts`).
-It can't tell a ZIP wholly inside one city from one that is partly unincorporated, and it can't place special districts.
+Before this, `AddressLookup` took the city from geocoder results (`resolveZipToChoices` in
+`web_app/src/utils/resolvePlace.ts`), which can't tell a ZIP wholly inside one city from one that is partly
+unincorporated. Since 17 December 2026 the table behind the lookup is built: 33,631 ZIPs with residents.
 
 ## The rule (owner, 2026-12-09)
 
@@ -92,10 +93,45 @@ per county: "Special districts in &lt;County&gt; (N)", N being the real count fr
 - Tests: `tests/test_api_district_county_filter_2927.py`, `web_app/src/utils/zipLookupDistricts.test.ts`,
   `web_app/src/pages/JurisdictionsSearchDistrictCounty.test.tsx`.
 
+## The table (2026-12-17)
+
+`public.zip_jurisdiction_overlap` (dbt mart; 203,374 rows, 50 MB): one row per `zcta` × `layer` × `jurisdiction_id`, with
+`population`, `zip_population`, `population_share numeric(5,4)`, `place_basis` and `source_year`.
+
+- **Key:** (`zcta`, `layer`, `jurisdiction_id`). The layer is part of it because a county can be both a ZIP's `county` and the
+  `place` of its homes outside any city. The issue's first contract left it out.
+- **Source:** every Census 2020 block, with its ZIP area, city, town, school district and population, loaded by
+  `python -m ingestion.census.zcta_blocks` into `bronze.bronze_census_block_2020` (8,189,015 rows, 2.3 GB). The loaded blocks
+  add up to 331,449,281 people in the 50 states and DC, the Census total, plus 3,285,874 in Puerto Rico. Public domain.
+- **`place` is the most local general government:** the city when it is one, else the town or township in the 12 states where
+  they govern (CT, ME, MA, MI, MN, NH, NJ, NY, PA, RI, VT, WI), else the city a county is merged with (Nashville,
+  Louisville), else the county. An unincorporated Census place ("CDP") is never an answer, because it has no government.
+- **Connecticut:** the blocks carry its old counties. A block takes the planning region of its town, matched by the town's own
+  code.
+- **School district:** the unified district, else the elementary one. A separate high school district is left out.
+- **How often it asks:** 42% of ZIPs have one town with no question, 82% one county and 64% one school district.
+- 8,569 people live in blocks with no ZIP area, and a ZIP used only for PO boxes or one building has no ZIP area
+  at all. For those the site falls back to the geocoder.
+
+## A place by its name (2026-12-17)
+
+`GET /api/places/lookup?state=&city=` and a favorite place use one rule (`NAMED_PLACE_ORDER`, `api/place_scope.py`):
+
+- A city or town that governs comes first. In New England a village (a Census place with no government) often shares its
+  town's name. Of 1,246 such pairs, the towns hold 1,213 of our meetings and the villages 7, yet the name opened the village.
+- A city merged with its county is found by its everyday name. "Nashville" used to find nothing, because the record is called
+  "Nashville-Davidson metropolitan government (balance)".
+- 3,710 town names repeat within their state, so the site saves the place's `jurisdiction_id` beside its name and opens that.
+
+## Home's box (2026-12-17)
+
+`findTown` (`web_app/src/utils/findMyTown.ts`) asks this table first, so a ZIP we know is never sent to the geocoder. It asks
+only about the town; the school district question stays in the place picker.
+
+A choice has a `label` when its name alone is unclear: "Ypsilanti charter township" beside "Ypsilanti", or "Monroe (town)".
+
+The ZIP is masked in the access log and in request traces (`/api/lookup/zip/***`, `core_lib.redact`).
+
 ## Not built yet
 
-- `zip_jurisdiction_overlap` (one row per `zcta` × `jurisdiction_id`; `layer`, `population_share numeric(5,4)`,
-  `population integer`; PK (`zcta`, `jurisdiction_id`)) from Census 2020 block populations and the place, county and
-  school district boundaries. Special districts count once their boundaries load (#2928).
-- District names from `special_districts` in the overlap once #2928 loads district boundaries.
-- Privacy: the ZIP is used, never stored or logged with an identity.
+- Special districts in the table, and their names, once #2928 loads district boundaries.

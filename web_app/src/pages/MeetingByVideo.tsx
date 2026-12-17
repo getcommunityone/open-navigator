@@ -2,6 +2,7 @@ import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } 
 import { ArrowLeftIcon, BuildingLibraryIcon } from '@heroicons/react/24/outline'
 import MeetingPlayer from '../components/MeetingPlayer'
 import OpenPublicaPanel from '../components/OpenPublicaPanel'
+import RecordActions from '../components/actions/RecordActions'
 import { useQuery } from '@tanstack/react-query'
 import { fetchOpenPublicaByVideo } from '../api/openpublica'
 import { parseTimestamp } from '../lib/timestamp'
@@ -123,6 +124,16 @@ export default function MeetingByVideo() {
             <h2 className="text-lg font-bold text-gray-900">Summary</h2>
             <HeadlineSummary hasAnalysis={false} headline={page} clamp={false} />
           </div>
+        )}
+        {/* #4210: only when Open Publica's record of this recording names the place (it carries the id and type). */}
+        {op && (
+          <RecordActions
+            kind="meeting"
+            jurisdictionId={op.jurisdiction_id}
+            placeName={op.jurisdiction_name}
+            jurisdictionType={op.jurisdiction_type}
+            stateCode={op.state_code}
+          />
         )}
         {!isLoading && !op && !light && (
           <div id="summary" className="rounded-lg border border-dashed border-gray-200 bg-white p-8 text-center text-sm text-gray-500" data-testid="no-summary">

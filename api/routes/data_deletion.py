@@ -14,10 +14,11 @@ from urllib.parse import urlencode
 from fastapi import APIRouter, Depends, HTTPException, Request
 from loguru import logger
 from pydantic import BaseModel
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from api.database import get_db
-from api.models import User, UserLocation
+from api.models import NewsletterSignup, User, UserLocation
 
 router = APIRouter()
 
@@ -147,6 +148,20 @@ async def facebook_data_deletion_callback(
             uid = getattr(user, "user_id", None)
             if uid is not None:
                 db.query(UserLocation).filter(UserLocation.user_id == uid).delete(synchronize_session=False)
+            # #4251: a pending email-only newsletter sign-up for the same address goes too.
+            email = getattr(user, "email", None)
+            if email:
+                try:
+                    # A savepoint, so a database that hasn't run migration 130 yet doesn't fail the whole deletion.
+                    with db.begin_nested():
+                        db.query(NewsletterSignup).filter(
+                            NewsletterSignup.email == str(email).lower()
+                        ).delete(synchronize_session=False)
+                except SQLAlchemyError as exc:
+                    logger.warning(
+                        "data deletion: newsletter sign-ups not cleared ({})",
+                        type(exc).__name__,
+                    )
             db.delete(user)
             db.commit()
             deletion_status = "deleted"

@@ -25,7 +25,7 @@ import StateSelect from './StateSelect'
 const PAGE_SIZE = 24
 
 const SORTS: { id: DecisionSort; label: string }[] = [
-  { id: 'contested', label: 'Most contested' },
+  { id: 'contested', label: 'Most disputed' },
   { id: 'recent', label: 'Most recent' },
   { id: 'interesting', label: 'Most interesting' },
 ]
@@ -213,7 +213,7 @@ export default function DecisionCardList({
               type="button"
               onClick={() => setRawQuery('')}
               aria-label="Clear search"
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-600"
             >
               <XMarkIcon className="h-5 w-5" />
             </button>
@@ -267,7 +267,7 @@ export default function DecisionCardList({
                 type="button"
                 onClick={() => setAdvancedOpen(false)}
                 aria-label="Close filters"
-                className="rounded-full p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+                className="rounded-full p-1 text-gray-600 hover:bg-gray-100 hover:text-gray-600"
               >
                 <XMarkIcon className="h-5 w-5" />
               </button>

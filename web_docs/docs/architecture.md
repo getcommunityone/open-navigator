@@ -7,11 +7,11 @@ displayed_sidebar: developersSidebar
 
 ## Three Separate Services
 
-Open Navigator consists of **three distinct services** that work together:
+CommunityOne Navigator consists of **three distinct services** that work together:
 
 ```
 ┌─────────────────────────────────────────────────────────┐
-│ Open Navigator Platform │
+│ CommunityOne Navigator Platform │
 ├─────────────────────────────────────────────────────────┤
 │ │
 │ Documentation Site (Docusaurus) │
@@ -65,7 +65,7 @@ Open Navigator consists of **three distinct services** that work together:
 ### Documentation → Dashboard
 - Navbar has " Dashboard" link pointing to `http://localhost:5173`
 - Homepage has "Launch Dashboard" button
-- `/dashboard` page auto-redirects to React app
+- `/dashboard` now redirects to `/data-explorer` in the React app (#4211)
 
 ### Dashboard → API
 - All data requests go to `http://localhost:8001/api/*`

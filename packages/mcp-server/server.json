@@ -1,7 +1,7 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-09-29/server.schema.json",
   "name": "com.communityone/open-navigator",
-  "title": "Open Navigator",
+  "title": "CommunityOne Navigator",
   "description": "US local-government meetings, governing bodies, decisions, transcripts, agendas and minutes. Open Publica-compatible tools.",
   "version": "0.1.0",
   "websiteUrl": "https://www.communityone.com",

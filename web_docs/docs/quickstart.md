@@ -11,7 +11,7 @@ This project runs three separate services. Launch all three at once with `./star
 
 | Service | Port (Local) | Live URL | Description |
 |---------|--------------|----------|-------------|
-| ** Open Navigator** (`web_app`) | 5173 | [www.communityone.com](https://www.communityone.com) | **Main application** — search, filters, heatmap, data exploration |
+| ** CommunityOne Navigator** (`web_app`) | 5173 | [www.communityone.com](https://www.communityone.com) | **Main application** — search, filters, heatmap, data exploration |
 | ** Documentation** (`web_docs`) | 3000 | [www.communityone.com/docs](https://www.communityone.com/docs) | Docusaurus site with complete guides and tutorials |
 | ** API Backend** (`api`) | 8001 | [www.communityone.com/api/docs](https://www.communityone.com/api/docs) | FastAPI server with AI agents |
 
@@ -202,9 +202,9 @@ is far faster than rebuilding every dbt model from scratch.
 make restore VERSION=snapshot-20260609 # dev only
 ```
 
-**No local symlink?** Browse shared snapshots at
-[open-navigator-backups on Google Drive](https://drive.google.com/drive/folders/1yQSHMI-lk36Zm3_RZJfO7qCgRXqxC9ur?usp=sharingWeWe),
-download the `.dump` files, then restore manually (below).
+**No backup folder?** It is private to the owner. Ask for a
+[snapshot file](#share-a-snapshot-with-a-collaborator). If you were given a full `open_navigator.dump`, restore it by
+hand:
 
 ```bash
 # Create the DB if needed, then restore (rebuilds the `public` serving schema the API reads):
@@ -226,7 +226,7 @@ After the restore, refresh http://localhost:5173 — search, maps, and the heatm
 - ** API Docs:** http://localhost:8001/docs
 
 ** Live application:**
-- ** Open Navigator:** https://www.communityone.com
+- ** CommunityOne Navigator:** https://www.communityone.com
 - ** Documentation:** https://www.communityone.com/docs
 - ** API Docs:** https://www.communityone.com/api/docs
 
@@ -330,7 +330,7 @@ chmod +x install.sh
 
 ## Releases & Data Versioning
 
-Open Navigator follows [Semantic Versioning](https://semver.org/) (`MAJOR.MINOR.PATCH`).
+CommunityOne Navigator follows [Semantic Versioning](https://semver.org/) (`MAJOR.MINOR.PATCH`).
 **Every release is tied to a Postgres backup** so that a given version of the code can
 always be paired with the warehouse state it was built and tested against.
 
@@ -430,9 +430,9 @@ make backup-public VERSION=snapshot-20260609 # local public, personal tables exc
 `make backup` writes into a folder synced by **Google Drive for Desktop**, reached in WSL
 through a symlink named `open-navigator-backups` in the repo root.
 
-**Shared team folder:**
-[open-navigator-backups on Google Drive](https://drive.google.com/drive/folders/1m1kCoY5oM9xlnKKi9u2wfgaXVaKZSWwp?usp=sharing)
-(Anyone with the link can view snapshots under `releases/` and `snapshots/`).
+**Keep this folder private.** `make backup` writes the whole local warehouse into it, accounts and other app tables
+included. Never turn on link sharing for the folder or anything above it: every file inside would open too. What each
+command copies is in [Backups](deployment/backups.md).
 
 Set up the local symlink once per machine:
 
@@ -479,19 +479,18 @@ ls open-navigator-backups/snapshots/snapshot-20260609/
 
 ### Share a snapshot with a collaborator
 
-1. Run `make backup VERSION=<label>`.
-2. After Google Drive syncs, confirm the dumps appear under
- [`snapshots/<label>/`](https://drive.google.com/drive/folders/1m1kCoY5oM9xlnKKi9u2wfgaXVaKZSWwp?usp=sharing)
- in the shared [open-navigator-backups](https://drive.google.com/drive/folders/1m1kCoY5oM9xlnKKi9u2wfgaXVaKZSWwp?usp=sharing)
- folder (or `releases/<label>/` for semver tags).
-3. Collaborators with folder access run `make restore VERSION=<label>` when their
- [local symlink](#google-drive-folder-one-time-setup) points at the same Drive tree;
- otherwise they download the `.dump` files from the shared folder and restore manually
- (see [Restore the Database](#restore-the-database)).
+Share one file with one person, never the folder, and never a `make backup` file: that one holds the app's own tables.
+
+1. Run `make backup-neon VERSION=<label>`. The file leaves out the accounts and other app tables, and restores on its
+   own.
+2. In Google Drive, share that one `neon_serving_<label>_….dump` file with the person's email address, as a viewer. Don't
+   use "Anyone with the link".
+3. They save the file in `open-navigator-backups/snapshots/<label>/` in their own checkout and run
+   `make restore-neon VERSION=<label>`, which restores it into a separate local database, `open_navigator_serving`.
+4. Remove their access when they have it.
 
 For a tagged release, also push the matching git tag and record the snapshot path + SHA in
-the [Release History](development/release-history.md) (shared folder:
-[open-navigator-backups](https://drive.google.com/drive/folders/1m1kCoY5oM9xlnKKi9u2wfgaXVaKZSWwp?usp=sharing)):
+the [Release History](development/release-history.md):
 
 ```bash
 git tag -a v1.5.0 -m "feat: add grants.gov opportunities to search" && git push origin v1.5.0

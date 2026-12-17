@@ -73,7 +73,7 @@
           allow_ad_personalization_signals: false,
           debug_mode: debug || undefined
         };
-        if (/^\/unsubscribe\/?$/.test(location.pathname)) config.send_page_view = false;
+        if (/^\/(unsubscribe|newsletter\/confirm)\/?$/.test(location.pathname)) config.send_page_view = false;
         window.gtag('config', id, config);
       })();
     </script>
@@ -218,9 +218,9 @@
           "position": 5,
           "item": {
             "@type": "WebPage",
-            "name": "Policy questions",
+            "name": "Issues being decided",
             "url": "https://www.communityone.com/policy-questions",
-            "description": "The policy questions that keep coming up in local government meetings, with the decisions that answered them."
+            "description": "The questions local governments keep deciding in their meetings, with the decisions that answered them."
           }
         },
         {
@@ -238,7 +238,7 @@
           "position": 7,
           "item": {
             "@type": "WebPage",
-            "name": "Data Explorer",
+            "name": "Explore community data",
             "url": "https://www.communityone.com/data-explorer/map/us/2024/median_household_income",
             "description": "Map census measures such as median household income for every state, county and place in the U.S."
           }

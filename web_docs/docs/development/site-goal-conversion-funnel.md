@@ -59,6 +59,29 @@ Built in GA4 under **Explore → Funnel exploration**, as an open funnel counted
 Break step 4 down by event name and `content_type` to see which actions people take, and by `method` to see how on-behalf actions
 are sent.
 
+## One main action per record page (#4210, #4252)
+
+Each record page ends in one "What you can do" block, from the record's own fields. **One action leads**: it comes first and is
+the only filled button. At most two others sit beside it, outlined. On a phone the main action is also in a bar at the bottom
+of the screen until the reader reaches the block, so it never takes scrolling to find.
+
+| Page | Main action | Beside it | When the record lacks what it needs |
+| --- | --- | --- | --- |
+| Meeting still ahead | Add to calendar | Contact an official, get the weekly email | No date or no link: contact an official |
+| Past meeting, decision, ordinance, local bill | Contact an official of the city or town | Get the weekly email | No contact on record: the weekly email leads. A county or school board: only the weekly email, when its id is known |
+| Governing body | Contact an official | Get the weekly email | As above |
+| State bill | Find your state legislators (Plural's finder, by address) | | No state on the bill: nothing |
+| Question, topic, Compare communities with one topic open | Follow the topic | | Not a curated topic: nothing |
+| A place picked on Compare communities | Get the weekly email | | |
+| Cause | Find nonprofits with that cause in their record | | |
+| Nonprofit, and the nonprofit a grant went to | Give, through Every.org | | No valid tax number, a company, or giving switched off: nothing |
+| Person | Call, or email when there is no phone | The other one, then follow | No contact: follow |
+
+A past meeting never offers a calendar entry, and the officials shown are never a county's or a school board's, because we hold
+contacts by city and town only. An official's first contact shows at once; two more open on request.
+
+**The map's meeting pop-up** keeps its three buttons (#3399). Each opens a page whose bar carries the main action.
+
 ## Where we start
 
 On 7 December 2026 only `add_to_home_screen` fires. The other 22 events have names but no buttons yet, so step 4 reads

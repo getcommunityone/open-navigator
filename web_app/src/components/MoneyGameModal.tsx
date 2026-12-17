@@ -16,7 +16,10 @@
 //     figures (matched===false); we surface that with an explicit note.
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Dialog, Transition } from '@headlessui/react'
+import { Link } from 'react-router-dom'
 import { useQueries, useQuery } from '@tanstack/react-query'
+import { fetchPlace } from '../api/places'
+import { townPath } from '../utils/townPaths'
 import { stateIncomeTaxLine } from '../lib/stateIncomeTaxLine'
 import { XMarkIcon } from '@heroicons/react/24/outline'
 import {
@@ -39,6 +42,7 @@ import {
 } from '../api/grandkidOutlook'
 import { useLocation as useLocationContext, type LocationData } from '../contexts/LocationContext'
 import { resolveCoordsToLocation, resolveQueryToChoices, resolveZipToChoices } from '../utils/resolvePlace'
+import { PLAIN_NAMES } from '../utils/plainNames'
 
 // Match the design prototype's typography (loaded globally by HomeV9): Playfair
 // Display for headlines, Source Sans for body, IBM Plex Mono for mono labels.
@@ -97,6 +101,25 @@ function yearOf(v: string | number | null | undefined): string | null {
   return m ? m[1] : null
 }
 
+/** #4254: the same steps on the town's own page, which has an address to share. Only the town is in it, never what was typed. */
+function TownMoneyLink({ stateCode, city, onOpen }: { stateCode: string; city: string; onOpen: () => void }) {
+  const place = useQuery({
+    queryKey: ['place', 'by-name', stateCode, city],
+    queryFn: () => fetchPlace({ state: stateCode, city }),
+    staleTime: 60 * 60_000,
+    retry: 0,
+  }).data
+  if (!place || !['city', 'town'].includes(place.jurisdiction_type)) return null
+  return (
+    <>
+      {' '}
+      <Link to={townPath(place.jurisdiction_id, 'money')} onClick={onOpen} className="font-semibold text-[#0f766e] underline underline-offset-2" data-town-money-link="">
+        Open {place.name}&apos;s money page to share it
+      </Link>
+    </>
+  )
+}
+
 export interface MoneyGameModalProps {
   open: boolean
   onClose: () => void
@@ -111,6 +134,9 @@ export interface MoneyGameModalProps {
    *  estimator; pass 'grandkids' to open straight on the Opportunity Atlas
    *  income-mobility trends. */
   initialStage?: 'estimate' | 'game' | 'grandkids'
+  /** Draw the same steps in the page instead of over it, starting at the given place (the town's Money page, #4204).
+   *  "(change)" still opens "where's home?". */
+  inline?: boolean
 }
 
 // ---------------------------------------------------------------------------
@@ -342,7 +368,7 @@ function WhoCollectsBar({
 
   return (
     <div className="mt-5 rounded-2xl border border-[#d4e8e8] bg-white p-4 md:p-5">
-      <p className="text-[11px] font-semibold text-[#5d7d7d]" style={MONO}>
+      <p className="text-[11px] font-semibold text-[#4f6f6f]" style={MONO}>
         Who collects it
       </p>
       <div className="mt-2.5 flex h-3.5 w-full overflow-hidden rounded-full bg-[#eef4f4]">
@@ -362,7 +388,7 @@ function WhoCollectsBar({
           </span>
         ))}
       </div>
-      <p className="mt-2 text-[10.5px] leading-relaxed text-[#5d7d7d]" style={FONT}>
+      <p className="mt-2 text-[10.5px] leading-relaxed text-[#4f6f6f]" style={FONT}>
         Taxes collected per resident, by level of government — Census Annual Survey of State &amp; Local
         Government Finances. This is each government&apos;s collections per head, not your personal bill.
       </p>
@@ -492,7 +518,7 @@ function YourBill({
           {own ? (
             <EstRow label="Home value" value={hv} min={50_000} max={homeMax} step={5_000} onChange={setHomeValue} display={fmtDollars(hv)} log sweepDelayMs={0} />
           ) : (
-            <p className="mb-3 rounded-lg bg-[#f7fafb] px-3 py-2 text-[12px] leading-relaxed text-[#6b8a8a]" style={FONT}>
+            <p className="mb-3 rounded-lg bg-[#f7fafb] px-3 py-2 text-[12px] leading-relaxed text-[#4f6f6f]" style={FONT}>
               Renters pay property tax through rent — your landlord remits it. We don&apos;t fabricate
               that split, so your visible bill below is local sales tax + fees.
             </p>
@@ -519,7 +545,7 @@ function YourBill({
         <div className="flex-1 rounded-2xl border border-[#d4e8e8] bg-[#fafaf9] p-3 sm:p-5">
           <div className="flex items-center gap-4">
             <div className="flex-1">
-              <p className="text-[11px] font-semibold text-[#5d7d7d]" style={MONO}>
+              <p className="text-[11px] font-semibold text-[#4f6f6f]" style={MONO}>
                 You pay approximately · {billYear}
               </p>
               <p className="text-[36px] font-semibold leading-none text-[#0f2b2b]" style={SERIF}>
@@ -540,7 +566,7 @@ function YourBill({
                 </p>
               )}
               {(acsYear || salesYear) && (
-                <p className="mt-1 text-[10.5px] text-[#5d7d7d]" style={MONO}>
+                <p className="mt-1 text-[10.5px] text-[#4f6f6f]" style={MONO}>
                   {acsYear ? `Property ${acsYear} ACS` : ''}
                   {acsYear && salesYear ? ' · ' : ''}
                   {salesYear ? `Sales ${salesYear}` : ''}
@@ -581,7 +607,7 @@ function YourBill({
                 : ' Add your spending, fees, and income above to build your full bill — we don\u2019t fill those in for you.'}
             </p>
           )}
-          <p className="mt-3 text-[11px] leading-relaxed text-[#5d7d7d]" style={FONT}>
+          <p className="mt-3 text-[11px] leading-relaxed text-[#4f6f6f]" style={FONT}>
             {propRate != null && (
               <>Property: {jurisdictionName}&apos;s {(propRate * 100).toFixed(2)}% effective ACS rate
                 {acsYear ? ` (${acsYear} Census ACS)` : ' (Census)'}. </>
@@ -636,7 +662,7 @@ function GuessDonut({
         className="mgm-ring flex h-24 w-24 shrink-0 items-center justify-center rounded-full border-[3px] border-dashed border-[#cfe0e0]"
         aria-hidden
       >
-        <span className="text-[30px] font-semibold text-[#cfe0e0]" style={SERIF}>
+        <span className="text-[30px] font-semibold text-[#5f7a7a]" style={SERIF}>
           ?
         </span>
       </div>
@@ -676,7 +702,7 @@ function GuessDonut({
     >
       <div className="absolute inset-[30%] flex items-center justify-center rounded-full bg-white text-center">
         <span
-          className="text-[9px] font-semibold leading-tight text-[#5d7d7d]"
+          className="text-[9px] font-semibold leading-tight text-[#4f6f6f]"
           style={MONO}
         >
           Your
@@ -715,7 +741,7 @@ function RevealDonut({
     >
       <div className="absolute inset-[28%] flex items-center justify-center rounded-full bg-white text-center">
         <span
-          className={`text-[8.5px] font-semibold leading-tight ${accent ? 'text-[#1a6b6b]' : 'text-[#5d7d7d]'}`}
+          className={`text-[8.5px] font-semibold leading-tight ${accent ? 'text-[#1a6b6b]' : 'text-[#4f6f6f]'}`}
           style={MONO}
         >
           {label}
@@ -787,7 +813,7 @@ function LevelSelector({
               active
                 ? 'bg-[#1a6b6b] text-white'
                 : disabled
-                  ? 'cursor-not-allowed text-[#cfe0e0]'
+                  ? 'cursor-not-allowed text-[#5f7a7a]'
                   : 'text-[#56635e] hover:text-[#0f2b2b]'
             }`}
             style={FONT}
@@ -879,7 +905,7 @@ function LevelBreakdown({
   const noData = is404 || !data || data.categories.filter((c) => c.amount > 0).length === 0
   if (isError && !is404) {
     return (
-      <div className="rounded-2xl border border-dashed border-[#d4e8e8] bg-white p-8 text-center text-sm text-[#6b8a8a]" style={FONT}>
+      <div className="rounded-2xl border border-dashed border-[#d4e8e8] bg-white p-8 text-center text-sm text-[#4f6f6f]" style={FONT}>
         We couldn&apos;t load {levelNoun(level)} spending right now. Please try again in a moment.
       </div>
     )
@@ -890,7 +916,7 @@ function LevelBreakdown({
         <p className="text-sm font-semibold text-[#0f2b2b]">
           No {levelNoun(level)} spending data for this location.
         </p>
-        <p className="mt-1.5 text-[12.5px] leading-relaxed text-[#5d7d7d]">
+        <p className="mt-1.5 text-[12.5px] leading-relaxed text-[#4f6f6f]">
           We only show figures that trace to a real government-finance record — so there&apos;s nothing to
           display for this level here. Try another level above.
         </p>
@@ -907,14 +933,14 @@ function LevelBreakdown({
         <h3 className="text-[15px] font-semibold text-[#0f2b2b]" style={SERIF}>
           {data.jurisdiction_name} — where it goes
         </h3>
-        <span className="text-[11px] text-[#5d7d7d]" style={MONO}>
+        <span className="text-[11px] text-[#4f6f6f]" style={MONO}>
           FY {data.fiscal_year}
         </span>
       </div>
 
       {/* Statewide-fallback honesty note (matched===false). */}
       {!data.matched && (
-        <p className="mt-2 rounded-lg bg-[#f7fafb] px-3 py-2 text-[12px] leading-relaxed text-[#6b8a8a]" style={FONT}>
+        <p className="mt-2 rounded-lg bg-[#f7fafb] px-3 py-2 text-[12px] leading-relaxed text-[#4f6f6f]" style={FONT}>
           No exact {levelNoun(level)} match for this location — showing the statewide {levelNoun(level)} figures.
         </p>
       )}
@@ -924,7 +950,7 @@ function LevelBreakdown({
         <div className="min-w-[220px] flex-1 space-y-2">
           {data.direct_expenditure != null && data.direct_expenditure > 0 && (
             <div className="mb-1 flex items-baseline justify-between border-b border-[#eef4f4] pb-2">
-              <span className="text-[12px] font-semibold text-[#5d7d7d]" style={MONO}>
+              <span className="text-[12px] font-semibold text-[#4f6f6f]" style={MONO}>
                 Total direct expenditure
               </span>
               <span className="text-[15px] font-semibold tabular-nums text-[#0f2b2b]" style={FONT}>
@@ -952,7 +978,7 @@ function LevelBreakdown({
         </div>
       </div>
 
-      <p className="mt-4 border-t border-[#eef4f4] pt-2 text-[11px] leading-relaxed text-[#5d7d7d]" style={FONT}>
+      <p className="mt-4 border-t border-[#eef4f4] pt-2 text-[11px] leading-relaxed text-[#4f6f6f]" style={FONT}>
         {data.source}
         {data.note ? ` · ${data.note}` : ''}
       </p>
@@ -1026,7 +1052,7 @@ function GuessingGame({
           The guessing game
         </h3>
         {hintDismissed && (
-          <span className="text-[11px] text-[#5d7d7d]" style={FONT}>
+          <span className="text-[11px] text-[#4f6f6f]" style={FONT}>
             Slide your gut feeling, then reveal.
           </span>
         )}
@@ -1076,7 +1102,7 @@ function GuessingGame({
                         {touched[i] ? (
                           <span className="font-semibold text-[#1a6b6b]">{pct(normGuess(i))}</span>
                         ) : (
-                          <span className="font-semibold text-[#cfe0e0]">?</span>
+                          <span className="font-semibold text-[#5f7a7a]">?</span>
                         )}
                       </span>
                     </div>
@@ -1119,7 +1145,7 @@ function GuessingGame({
                             {c.breakdown.map((part) => (
                               <li key={part.label} className="flex items-center justify-between text-[11px]" style={FONT}>
                                 <span className="text-[#56635e]">{part.label}</span>
-                                <span className="text-[#5d7d7d]">included</span>
+                                <span className="text-[#4f6f6f]">included</span>
                               </li>
                             ))}
                           </ul>
@@ -1140,7 +1166,7 @@ function GuessingGame({
             }}
             aria-disabled={!allGuessed}
             className={`mgm-pulse mt-4 w-full rounded-xl px-5 py-3 text-[15px] font-semibold transition-colors ${
-              allGuessed ? 'bg-[#1a6b6b] text-white hover:bg-[#155757]' : 'cursor-default bg-[#eef4f4] text-[#5d7d7d]'
+              allGuessed ? 'bg-[#1a6b6b] text-white hover:bg-[#155757]' : 'cursor-default bg-[#eef4f4] text-[#4f6f6f]'
             }`}
             style={FONT}
           >
@@ -1184,7 +1210,7 @@ function GuessingGame({
                             {fmtDollarsCompact(c.amount)}/yr
                           </span>
                         )}
-                        <span className="ml-1.5 text-[11px]" style={{ color: Math.abs(d) >= 8 ? '#9a6b12' : '#5d7d7d' }}>
+                        <span className="ml-1.5 text-[11px]" style={{ color: Math.abs(d) >= 8 ? '#9a6b12' : '#4f6f6f' }}>
                           {Math.abs(d) <= 3 ? '✓ close' : d > 0 ? `${Math.abs(d)} high` : `${Math.abs(d)} low`}
                         </span>
                       </span>
@@ -1200,14 +1226,14 @@ function GuessingGame({
                   </div>
                 )
               })}
-              <p className="text-[9.5px] text-[#5d7d7d]" style={MONO}>
+              <p className="text-[9.5px] text-[#4f6f6f]" style={MONO}>
                 Bar = real budget · | = your guess
               </p>
             </div>
           </div>
 
           {top && (
-            <p className="mt-3.5 text-center text-[13px] leading-relaxed text-[#6b8a8a]" style={FONT}>
+            <p className="mt-3.5 text-center text-[13px] leading-relaxed text-[#4f6f6f]" style={FONT}>
               <span className="font-semibold text-[#1a6b6b]">{pct(top.actual)}</span> of every local dollar
               goes to {top.category} alone — every year.
             </p>
@@ -1215,7 +1241,7 @@ function GuessingGame({
 
           {/* These are REAL combined Census figures — city + county + school
               district stacked. That's why Education is a big slice now. */}
-          <p className="mt-2 rounded-lg bg-[#f7fafb] px-3 py-2 text-center text-[11.5px] leading-relaxed text-[#6b8a8a]" style={FONT}>
+          <p className="mt-2 rounded-lg bg-[#f7fafb] px-3 py-2 text-center text-[11.5px] leading-relaxed text-[#4f6f6f]" style={FONT}>
             This stacks {placeName}&apos;s city, county
             {schoolGov ? <> and school district ({schoolGov.jurisdiction_name} Schools)</> : null} budgets —
             the full local government you fund (U.S. Census). &ldquo;Administration&rdquo; also folds in
@@ -1283,7 +1309,7 @@ function DotColumn({
   return (
     <div>
       <div
-        className="mb-2 whitespace-pre-line text-[10px] font-semibold leading-tight text-[#5d7d7d]"
+        className="mb-2 whitespace-pre-line text-[10px] font-semibold leading-tight text-[#4f6f6f]"
         style={MONO}
       >
         {title}
@@ -1358,29 +1384,29 @@ function SlopeChart({
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Child income rank (percentile, 0–100): your area vs the U.S.">
       {/* Y-axis unit so the bare 25/50/75 ticks read as a rank, not dollars. */}
-      <text x="52" y={topY - 6} fontSize="7" fill="#9bb8b8" textAnchor="end" fontFamily="'IBM Plex Mono', monospace">Pctile</text>
+      <text x="52" y={topY - 6} fontSize="7" fill="#4f6f6f" textAnchor="end" fontFamily="'IBM Plex Mono', monospace">Pctile</text>
       {[25, 50, 75].map((g) => (
         <g key={g}>
           <line x1="58" x2="250" y1={y(g)} y2={y(g)} stroke="#f1f5f5" strokeWidth="1" />
-          <text x="52" y={y(g) + 3} fontSize="8.5" fill="#9bb8b8" textAnchor="end" fontFamily="'IBM Plex Mono', monospace">{g}</text>
+          <text x="52" y={y(g) + 3} fontSize="8.5" fill="#4f6f6f" textAnchor="end" fontFamily="'IBM Plex Mono', monospace">{g}</text>
         </g>
       ))}
       {localPct != null ? (
         <>
           <line x1={xUS} y1={y(natPct)} x2={xLoc} y2={y(localPct)} stroke="#1a6b6b" strokeWidth="2.5" strokeLinecap="round" />
-          <circle cx={xUS} cy={y(natPct)} r="4.5" fill="#9bb8b8" />
+          <circle cx={xUS} cy={y(natPct)} r="4.5" fill="#4f6f6f" />
           <circle cx={xLoc} cy={y(localPct)} r="5" fill="#1a6b6b" />
           <text x={xLoc + 9} y={y(localPct) + 1} fontSize="11" fontWeight="800" fill="#1a6b6b" fontFamily="'Source Sans 3', sans-serif">
             {ordinal(localPct)} · {short}
           </text>
-          <text x={xUS - 9} y={y(natPct) - 6} fontSize="10" fontWeight="700" fill="#9bb8b8" textAnchor="end" fontFamily="'Source Sans 3', sans-serif">
+          <text x={xUS - 9} y={y(natPct) - 6} fontSize="10" fontWeight="700" fill="#4f6f6f" textAnchor="end" fontFamily="'Source Sans 3', sans-serif">
             {ordinal(natPct)} · U.S.
           </text>
         </>
       ) : (
         <>
-          <line x1="58" x2="250" y1={y(natPct)} y2={y(natPct)} stroke="#9bb8b8" strokeWidth="2.5" strokeDasharray="4 3" />
-          <text x="250" y={y(natPct) - 6} fontSize="10.5" fontWeight="700" fill="#9bb8b8" textAnchor="end" fontFamily="'Source Sans 3', sans-serif">
+          <line x1="58" x2="250" y1={y(natPct)} y2={y(natPct)} stroke="#4f6f6f" strokeWidth="2.5" strokeDasharray="4 3" />
+          <text x="250" y={y(natPct) - 6} fontSize="10.5" fontWeight="700" fill="#4f6f6f" textAnchor="end" fontFamily="'Source Sans 3', sans-serif">
             U.S. avg {ordinal(natPct)}
           </text>
         </>
@@ -1489,13 +1515,13 @@ function GrandkidsForecast({
           {blank ? (
             <div className="flex h-[134px] items-center justify-center">
               <div className="mgm-ring flex h-24 w-24 items-center justify-center rounded-full border-[3px] border-dashed border-[#cfe0e0]" aria-hidden>
-                <span className="text-[30px] font-semibold text-[#cfe0e0]" style={SERIF}>?</span>
+                <span className="text-[30px] font-semibold text-[#5f7a7a]" style={SERIF}>?</span>
               </div>
             </div>
           ) : (
             <>
               <SlopeChart localPct={hasLocal ? (localPct as number) : null} natPct={natPct as number} localLabel={localLabel} />
-              <p className="mt-1 text-[9.5px] text-[#5d7d7d]" style={MONO}>
+              <p className="mt-1 text-[9.5px] text-[#4f6f6f]" style={MONO}>
                 0 = bottom · 100 = top of the U.S. income ladder
               </p>
             </>
@@ -1506,14 +1532,14 @@ function GrandkidsForecast({
       {/* Notes — honest about missing local cells + provenance. */}
       <div className="px-5 pb-4">
         {isError && (
-          <p className="text-[12px] text-[#5d7d7d]" style={FONT}>
+          <p className="text-[12px] text-[#4f6f6f]" style={FONT}>
             We couldn&apos;t load mobility data right now. Try again, or change a filter.
           </p>
         )}
         {!blank && (data?.note || data?.source) && (
-          <details className="mt-1 text-[11.5px] text-[#5d7d7d]" style={FONT}>
+          <details className="mt-1 text-[11.5px] text-[#4f6f6f]" style={FONT}>
             <summary className="cursor-pointer font-semibold hover:text-[#1a6b6b]">About this data</summary>
-            {data?.note && <p className="mt-1.5 leading-relaxed text-[#6b8a8a]">{data.note}</p>}
+            {data?.note && <p className="mt-1.5 leading-relaxed text-[#4f6f6f]">{data.note}</p>}
             {data?.source && (
               <p className="mt-1.5">
                 Source:{' '}
@@ -1572,11 +1598,14 @@ function WhereIsHome({
   onResolved,
   knownPlace,
   knownLabel,
+  autoFocus = true,
 }: {
   onResolved: (loc: LocationData) => void
   /** A real saved place (from the site-wide location), used for the no-address fallback. */
   knownPlace?: LocationData | null
   knownLabel?: string
+  /** Off when the steps are part of a page: focusing the box would scroll the reader past the top (#4204). */
+  autoFocus?: boolean
 }) {
   const [mode, setMode] = useState<GateMode>('zip')
   const [zip, setZip] = useState('')
@@ -1684,7 +1713,7 @@ function WhereIsHome({
       <h3 className="text-[22px] font-semibold text-[#0f2b2b]" style={SERIF}>
         First — where&apos;s home?
       </h3>
-      <p className="mx-auto mt-1.5 max-w-sm text-[13.5px] leading-relaxed text-[#6b8a8a]" style={FONT}>
+      <p className="mx-auto mt-1.5 max-w-sm text-[13.5px] leading-relaxed text-[#4f6f6f]" style={FONT}>
         {mode === 'zip'
           ? 'Local taxes depend on where you live, so all we need is your ZIP: no street address, no apartment number. Nothing stored.'
           : mode === 'place'
@@ -1704,7 +1733,7 @@ function WhereIsHome({
             onKeyDown={(e) => e.key === 'Enter' && handleShow()}
             placeholder="e.g. 35401"
             inputMode="numeric"
-            autoFocus
+            autoFocus={autoFocus}
             className="w-40 rounded-full border-[1.5px] px-4 py-3 text-center text-[16px] tracking-[0.12em] outline-none transition-colors"
             style={{ ...MONO, borderColor: zipValid ? '#1a6b6b' : '#d4e8e8' }}
           />
@@ -1718,7 +1747,7 @@ function WhereIsHome({
             }}
             onKeyDown={(e) => e.key === 'Enter' && handleShow()}
             placeholder={mode === 'place' ? 'e.g. Tuscaloosa, AL' : 'Try 123 Main St, Tuscaloosa'}
-            autoFocus
+            autoFocus={autoFocus}
             className="w-72 max-w-full rounded-full border-[1.5px] px-4 py-3 text-center text-[15px] outline-none transition-colors"
             style={{ ...FONT, borderColor: textValid ? '#1a6b6b' : '#d4e8e8' }}
           />
@@ -1734,7 +1763,7 @@ function WhereIsHome({
             cursor: inputValid && !needsChoice && !busy ? 'pointer' : 'default',
           }}
         >
-          {busy ? 'Finding…' : needsChoice ? 'Pick your area' : 'Show me my money'}
+          {busy ? 'Finding…' : needsChoice ? 'Pick your area' : PLAIN_NAMES.taxes}
         </button>
       </div>
 
@@ -1853,6 +1882,7 @@ export default function MoneyGameModal({
   county,
   requestedLabel,
   initialStage = 'estimate',
+  inline = false,
 }: MoneyGameModalProps) {
   const { setLocation } = useLocationContext()
 
@@ -1865,7 +1895,10 @@ export default function MoneyGameModal({
   // already know enough to scope it (state + optional city). So when a place is
   // known via props we seed it and skip the gate, opening straight on the
   // forecast for that place instead of a redundant "where's home?" prompt.
-  const [place, setPlace] = useState<LocationData | null>(null)
+  // In a page (#4204) the place is known from the first draw, so the prompt never flashes.
+  const [place, setPlace] = useState<LocationData | null>(() =>
+    inline && stateCode ? { state: stateCode, city: city ?? '', county: county ?? '' } : null,
+  )
   const prevOpen = useRef(false)
   // Reset scope only when the modal *opens*, not when location props change mid-flow.
   // onResolvePlace → setLocation updates parent props (city/county); re-running this
@@ -1874,12 +1907,12 @@ export default function MoneyGameModal({
     const justOpened = open && !prevOpen.current
     prevOpen.current = open
     if (!justOpened) return
-    if (initialStage === 'grandkids' && stateCode) {
+    if ((inline || initialStage === 'grandkids') && stateCode) {
       setPlace({ state: stateCode, city: city ?? '', county: county ?? '' })
     } else {
       setPlace(null) // bill / game: always start at the gate
     }
-  }, [open, initialStage, stateCode, city, county])
+  }, [open, inline, initialStage, stateCode, city, county])
 
   const scopeState = place?.state
   const scopeCity = place?.city || undefined
@@ -1902,7 +1935,7 @@ export default function MoneyGameModal({
 
   // Combined city + county + school-district budget — the full local government
   // a resident funds, so the guessing game's "Education" reflects real K-12.
-  const { data, isLoading, isError } = useQuery<CombinedFinance>({
+  const { data, isLoading, isError, error } = useQuery<CombinedFinance>({
     queryKey: ['combined-finance', scopeState, scopeCity, scopeCounty],
     queryFn: () => fetchCombinedFinance({ state: scopeState as string, city: scopeCity, county: scopeCounty }),
     enabled: open && hasPlace,
@@ -1968,13 +2001,250 @@ export default function MoneyGameModal({
       <button
         type="button"
         onClick={() => setStage('game')}
-        className="mt-3 text-[13px] text-[#6b8a8a] underline transition-colors hover:text-[#0f2b2b]"
+        className="mt-3 text-[13px] text-[#4f6f6f] underline transition-colors hover:text-[#0f2b2b]"
         style={FONT}
       >
         ← Back to the game
       </button>
     </div>
   )
+
+  const headingClass = 'pr-10 text-[20px] font-semibold leading-tight text-[#0f2b2b] sm:text-[24px]'
+  const heading = inline ? (
+    <h2 className={headingClass} style={SERIF}>
+      {title}
+    </h2>
+  ) : (
+    <Dialog.Title className={headingClass} style={SERIF}>
+      {title}
+    </Dialog.Title>
+  )
+
+  const steps = (
+    <>
+      {/* Header — title, subtitle, stacked-governments, step tabs.
+          Stays put; only the tab body below scrolls. */}
+      <div className="shrink-0 px-4 pt-3 sm:px-7 sm:pt-5">
+
+      {heading}
+
+      {/* Subtitle — prototype-style, all real data. */}
+      <p className="mt-0.5 text-[12px] leading-snug text-[#4f6f6f] sm:text-[13px]" style={FONT}>
+        {hasPlace ? (
+          <>
+            {placeName || data?.jurisdiction_name}
+            {data?.state_code ? `, ${data.state_code}` : ''}{' '}
+            <button
+              type="button"
+              onClick={changePlace}
+              className="font-semibold text-[#0f766e] underline-offset-2 hover:underline"
+              style={FONT}
+            >
+              (change)
+            </button>{' '}
+            · starts at the median household — adjust the sliders to make it yours.
+            {!inline && scopeState && scopeCity && <TownMoneyLink stateCode={scopeState} city={scopeCity} onOpen={onClose} />}
+          </>
+        ) : (
+          <>First, tell us where home is — every town reaches into your pocket a little differently.</>
+        )}
+      </p>
+
+      {/* Stacked-governments callout — the FULL local government a
+          resident funds (city + county + their school district), so
+          K-12 spending is included rather than hidden. */}
+      {data && data.governments.length > 0 && (
+        <p className="mt-1.5 rounded-lg bg-[#f0faf8] px-2.5 py-1 text-[11.5px] leading-snug text-[#2a5a52] sm:mt-2 sm:px-3 sm:py-1.5 sm:text-[12.5px]" style={FONT}>
+          <span className="font-bold">
+            {data.governments.map((g) => labelGovernment(g)).join(' + ')}
+          </span>
+          <span className="text-[#3f6f67]"> — stacked, because you fund all of them.</span>
+        </p>
+      )}
+
+      {/* Step indicator (1 · Your bill → 2 · The guessing game → 3 · The grandkids).
+          Tab 1 is always available (it hosts the "where's home?" gate); the
+          others unlock once a place is chosen and its data has loaded. */}
+      <div className="mt-2 flex flex-nowrap gap-1 overflow-x-auto sm:mt-3 sm:flex-wrap sm:gap-2">
+        {STEP_TABS.map(({ key, label, short }) => {
+            const unlocked = key === 'estimate' ? true : key === 'game' ? !!data : revealed
+            const active = stage === key
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => unlocked && setStage(key)}
+                className={`shrink-0 rounded-full border px-2 py-1 text-[10px] font-semibold transition-colors sm:px-3 sm:py-1.5 sm:text-[11px] ${
+                  active
+                    ? 'border-[#1a6b6b] bg-[#f0faf8] text-[#1a6b6b]'
+                    : unlocked
+                      ? 'border-[#e2eaea] bg-white text-[#4f6f6f] hover:text-[#0f2b2b]'
+                      : 'cursor-default border-[#eef4f4] bg-white text-[#5f7a7a]'
+                }`}
+                style={MONO}
+              >
+                <span className="sm:hidden">{short}</span>
+                <span className="hidden sm:inline">{label}</span>
+              </button>
+            )
+          })}
+        </div>
+      </div>
+
+      {/* Scrollable body — only this region scrolls vertically, so the
+          title and step tabs above stay fixed in view. */}
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-5 sm:px-7 sm:pb-7">
+      <div className="mt-2 sm:mt-3">
+        {!hasPlace ? (
+          /* ── Tab 1 gate: resolve a real place before any bill ── */
+          <WhereIsHome
+            onResolved={onResolvePlace}
+            autoFocus={!inline}
+            knownPlace={stateCode ? { state: stateCode, city: city ?? '', county: county ?? '' } : null}
+            knownLabel={requestedLabel || city || county || stateCode}
+          />
+        ) : stage === 'grandkids' ? (
+          /* Income-mobility forecast — independent of the finance fetch,
+             so it loads even when this place has no tax-bill data. */
+          <>
+            {grandkidsStage}
+            <p className="mt-5 text-center text-[11px] text-[#4f6f6f]" style={MONO}>
+              Sources: U.S. Census · ACS property-tax rate · Tax Foundation sales tax · Opportunity Atlas
+            </p>
+          </>
+        ) : isLoading ? (
+          <ModalSkeleton />
+        ) : isError || !data ? (
+          <div className="rounded-2xl border border-dashed border-[#d4e8e8] bg-white p-10 text-center">
+            <p className="text-sm text-[#4f6f6f]" style={FONT}>
+              {/* A 404 is "none on file", so trying again wouldn't help (#4204). */}
+              {(error as { response?: { status?: number } } | null)?.response?.status === 404
+                ? 'We have no tax and budget figures for this place yet.'
+                : "We couldn't load finance data right now. Please try again in a moment."}
+            </p>
+          </div>
+        ) : (
+          <>
+            {/* ── Stage 1: Your bill ── */}
+            {stage === 'estimate' && (
+              <YourBill
+                // Remount per place so the seeded ACS medians (home
+                // value, household income) never carry over to another place.
+                key={`${scopeState ?? ''}|${scopeCity ?? ''}|${scopeCounty ?? ''}`}
+                open={open}
+                stateCode={scopeState as string}
+                city={scopeCity}
+                county={scopeCounty}
+                jurisdictionName={data.jurisdiction_name}
+                onContinue={() => setStage('game')}
+              />
+            )}
+
+            {/* ── Stage 2: The guessing game ── */}
+            {stage === 'game' && (
+              <div>
+                {/* Level selector: Combined (the merged donut + game)
+                    vs. a single government's REAL breakdown. */}
+                <div className="mb-3">
+                  <div className="mb-1.5 text-[11px] font-semibold text-[#4f6f6f]" style={MONO}>
+                    Where your tax money goes
+                  </div>
+                  <LevelSelector
+                    value={spendingLevel}
+                    onChange={setSpendingLevel}
+                    disabledLevels={disabledLevels}
+                  />
+                </div>
+
+                {spendingLevel === 'combined' ? (
+                  game.length > 0 ? (
+                    <GuessingGame
+                      placeName={placeName || data.jurisdiction_name}
+                      governments={data.governments}
+                      game={game}
+                      revealed={revealed}
+                      onReveal={() => setRevealed(true)}
+                      guesses={guesses}
+                      setGuesses={setGuesses}
+                      touched={touched}
+                      setTouched={setTouched}
+                    />
+                  ) : (
+                    <div className="rounded-2xl border border-dashed border-[#d4e8e8] bg-white p-6 text-center text-sm text-[#4f6f6f]" style={FONT}>
+                      Spending-category breakdown isn&apos;t available for{' '}
+                      {data.jurisdiction_name} yet.
+                    </div>
+                  )
+                ) : (
+                  <LevelBreakdown
+                    open={open}
+                    level={spendingLevel}
+                    stateCode={scopeState as string}
+                    city={scopeCity}
+                    county={scopeCounty}
+                    onNoData={markLevelNoData}
+                  />
+                )}
+
+                {/* Score + grandkids CTA, lands where the reveal
+                    happened — only on the Combined (guessing-game) view. */}
+                {spendingLevel === 'combined' && revealed && scoreInfo != null && (
+                  <div className="mgm-fade mt-4 flex flex-wrap items-center gap-4 rounded-2xl border border-[#ccfbf1] bg-gradient-to-r from-[#f0faf8] to-[#f7fee7] px-5 py-4">
+                    <span className="text-[34px] font-semibold leading-none" style={{ ...SERIF, color: scoreColor(scoreInfo.score) }}>
+                      {pct(scoreInfo.score)}
+                    </span>
+                    <span className="min-w-[120px]">
+                      <span className="block text-[14.5px] font-semibold text-[#0f2b2b]" style={FONT}>
+                        {gradeFor(scoreInfo.score)}
+                      </span>
+                      <span className="text-[9.5px] text-[#4f6f6f]" style={MONO}>
+                        Off by {Math.round(scoreInfo.totalError)} pts
+                      </span>
+                    </span>
+                    <p className="min-w-[220px] flex-1 text-[13px] leading-relaxed text-[#44403c]" style={FONT}>
+                      These dollars shape the schools, streets, and parks your grandkids grow
+                      up with. Want to see how kids who grow up here actually fare?
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setStage('grandkids')}
+                      className="mgm-pulse rounded-full bg-[#1a6b6b] px-4 py-2.5 text-[14px] font-semibold text-white transition-colors hover:bg-[#155757]"
+                      style={FONT}
+                    >
+                      The grandkids forecast →
+                    </button>
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setStage('estimate')}
+                  className="mt-3 text-[13px] text-[#4f6f6f] underline transition-colors hover:text-[#0f2b2b]"
+                  style={FONT}
+                >
+                  ← Back to your bill
+                </button>
+              </div>
+            )}
+
+            {/* Provenance — always shown. */}
+            <p className="mt-5 text-center text-[11px] text-[#4f6f6f]" style={MONO}>
+              Sources: U.S. Census · ACS property-tax rate · Tax Foundation sales tax · Opportunity Atlas
+            </p>
+          </>
+        )}
+      </div>
+      </div>
+    </>
+  )
+
+  if (inline) {
+    return (
+      <section className="relative flex w-full flex-col overflow-hidden rounded-3xl border border-[#e2eaea] bg-[#f7fafb] text-left" data-testid="money-steps">
+        {steps}
+      </section>
+    )
+  }
 
   return (
     <Transition appear show={open} as={Fragment}>
@@ -2012,219 +2282,7 @@ export default function MoneyGameModal({
                 >
                   <XMarkIcon className="h-5 w-5" />
                 </button>
-                {/* Header — title, subtitle, stacked-governments, step tabs.
-                    Stays put; only the tab body below scrolls. */}
-                <div className="shrink-0 px-4 pt-3 sm:px-7 sm:pt-5">
-
-                <Dialog.Title
-                  className="pr-10 text-[20px] font-semibold leading-tight text-[#0f2b2b] sm:text-[24px]"
-                  style={SERIF}
-                >
-                  {title}
-                </Dialog.Title>
-
-                {/* Subtitle — prototype-style, all real data. */}
-                <p className="mt-0.5 text-[12px] leading-snug text-[#6b8a8a] sm:text-[13px]" style={FONT}>
-                  {hasPlace ? (
-                    <>
-                      {placeName || data?.jurisdiction_name}
-                      {data?.state_code ? `, ${data.state_code}` : ''}{' '}
-                      <button
-                        type="button"
-                        onClick={changePlace}
-                        className="font-semibold text-[#0f766e] underline-offset-2 hover:underline"
-                        style={FONT}
-                      >
-                        (change)
-                      </button>{' '}
-                      · starts at the median household — adjust the sliders to make it yours.
-                    </>
-                  ) : (
-                    <>First, tell us where home is — every town reaches into your pocket a little differently.</>
-                  )}
-                </p>
-
-                {/* Stacked-governments callout — the FULL local government a
-                    resident funds (city + county + their school district), so
-                    K-12 spending is included rather than hidden. */}
-                {data && data.governments.length > 0 && (
-                  <p className="mt-1.5 rounded-lg bg-[#f0faf8] px-2.5 py-1 text-[11.5px] leading-snug text-[#2a5a52] sm:mt-2 sm:px-3 sm:py-1.5 sm:text-[12.5px]" style={FONT}>
-                    <span className="font-bold">
-                      {data.governments.map((g) => labelGovernment(g)).join(' + ')}
-                    </span>
-                    <span className="text-[#3f6f67]"> — stacked, because you fund all of them.</span>
-                  </p>
-                )}
-
-                {/* Step indicator (1 · Your bill → 2 · The guessing game → 3 · The grandkids).
-                    Tab 1 is always available (it hosts the "where's home?" gate); the
-                    others unlock once a place is chosen and its data has loaded. */}
-                <div className="mt-2 flex flex-nowrap gap-1 overflow-x-auto sm:mt-3 sm:flex-wrap sm:gap-2">
-                  {STEP_TABS.map(({ key, label, short }) => {
-                      const unlocked = key === 'estimate' ? true : key === 'game' ? !!data : revealed
-                      const active = stage === key
-                      return (
-                        <button
-                          key={key}
-                          type="button"
-                          onClick={() => unlocked && setStage(key)}
-                          className={`shrink-0 rounded-full border px-2 py-1 text-[10px] font-semibold transition-colors sm:px-3 sm:py-1.5 sm:text-[11px] ${
-                            active
-                              ? 'border-[#1a6b6b] bg-[#f0faf8] text-[#1a6b6b]'
-                              : unlocked
-                                ? 'border-[#e2eaea] bg-white text-[#6b8a8a] hover:text-[#0f2b2b]'
-                                : 'cursor-default border-[#eef4f4] bg-white text-[#cfe0e0]'
-                          }`}
-                          style={MONO}
-                        >
-                          <span className="sm:hidden">{short}</span>
-                          <span className="hidden sm:inline">{label}</span>
-                        </button>
-                      )
-                    })}
-                  </div>
-                </div>
-
-                {/* Scrollable body — only this region scrolls vertically, so the
-                    title and step tabs above stay fixed in view. */}
-                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-5 sm:px-7 sm:pb-7">
-                <div className="mt-2 sm:mt-3">
-                  {!hasPlace ? (
-                    /* ── Tab 1 gate: resolve a real place before any bill ── */
-                    <WhereIsHome
-                      onResolved={onResolvePlace}
-                      knownPlace={stateCode ? { state: stateCode, city: city ?? '', county: county ?? '' } : null}
-                      knownLabel={requestedLabel || city || county || stateCode}
-                    />
-                  ) : stage === 'grandkids' ? (
-                    /* Income-mobility forecast — independent of the finance fetch,
-                       so it loads even when this place has no tax-bill data. */
-                    <>
-                      {grandkidsStage}
-                      <p className="mt-5 text-center text-[11px] text-[#5d7d7d]" style={MONO}>
-                        Sources: U.S. Census · ACS property-tax rate · Tax Foundation sales tax · Opportunity Atlas
-                      </p>
-                    </>
-                  ) : isLoading ? (
-                    <ModalSkeleton />
-                  ) : isError || !data ? (
-                    <div className="rounded-2xl border border-dashed border-[#d4e8e8] bg-white p-10 text-center">
-                      <p className="text-sm text-[#6b8a8a]" style={FONT}>
-                        We couldn&apos;t load finance data right now. Please try again in a moment.
-                      </p>
-                    </div>
-                  ) : (
-                    <>
-                      {/* ── Stage 1: Your bill ── */}
-                      {stage === 'estimate' && (
-                        <YourBill
-                          // Remount per place so the seeded ACS medians (home
-                          // value, household income) never carry over to another place.
-                          key={`${scopeState ?? ''}|${scopeCity ?? ''}|${scopeCounty ?? ''}`}
-                          open={open}
-                          stateCode={scopeState as string}
-                          city={scopeCity}
-                          county={scopeCounty}
-                          jurisdictionName={data.jurisdiction_name}
-                          onContinue={() => setStage('game')}
-                        />
-                      )}
-
-                      {/* ── Stage 2: The guessing game ── */}
-                      {stage === 'game' && (
-                        <div>
-                          {/* Level selector: Combined (the merged donut + game)
-                              vs. a single government's REAL breakdown. */}
-                          <div className="mb-3">
-                            <div className="mb-1.5 text-[11px] font-semibold text-[#5d7d7d]" style={MONO}>
-                              Where your tax money goes
-                            </div>
-                            <LevelSelector
-                              value={spendingLevel}
-                              onChange={setSpendingLevel}
-                              disabledLevels={disabledLevels}
-                            />
-                          </div>
-
-                          {spendingLevel === 'combined' ? (
-                            game.length > 0 ? (
-                              <GuessingGame
-                                placeName={placeName || data.jurisdiction_name}
-                                governments={data.governments}
-                                game={game}
-                                revealed={revealed}
-                                onReveal={() => setRevealed(true)}
-                                guesses={guesses}
-                                setGuesses={setGuesses}
-                                touched={touched}
-                                setTouched={setTouched}
-                              />
-                            ) : (
-                              <div className="rounded-2xl border border-dashed border-[#d4e8e8] bg-white p-6 text-center text-sm text-[#6b8a8a]" style={FONT}>
-                                Spending-category breakdown isn&apos;t available for{' '}
-                                {data.jurisdiction_name} yet.
-                              </div>
-                            )
-                          ) : (
-                            <LevelBreakdown
-                              open={open}
-                              level={spendingLevel}
-                              stateCode={scopeState as string}
-                              city={scopeCity}
-                              county={scopeCounty}
-                              onNoData={markLevelNoData}
-                            />
-                          )}
-
-                          {/* Score + grandkids CTA, lands where the reveal
-                              happened — only on the Combined (guessing-game) view. */}
-                          {spendingLevel === 'combined' && revealed && scoreInfo != null && (
-                            <div className="mgm-fade mt-4 flex flex-wrap items-center gap-4 rounded-2xl border border-[#ccfbf1] bg-gradient-to-r from-[#f0faf8] to-[#f7fee7] px-5 py-4">
-                              <span className="text-[34px] font-semibold leading-none" style={{ ...SERIF, color: scoreColor(scoreInfo.score) }}>
-                                {pct(scoreInfo.score)}
-                              </span>
-                              <span className="min-w-[120px]">
-                                <span className="block text-[14.5px] font-semibold text-[#0f2b2b]" style={FONT}>
-                                  {gradeFor(scoreInfo.score)}
-                                </span>
-                                <span className="text-[9.5px] text-[#5d7d7d]" style={MONO}>
-                                  Off by {Math.round(scoreInfo.totalError)} pts
-                                </span>
-                              </span>
-                              <p className="min-w-[220px] flex-1 text-[13px] leading-relaxed text-[#44403c]" style={FONT}>
-                                These dollars shape the schools, streets, and parks your grandkids grow
-                                up with. Want to see how kids who grow up here actually fare?
-                              </p>
-                              <button
-                                type="button"
-                                onClick={() => setStage('grandkids')}
-                                className="mgm-pulse rounded-full bg-[#1a6b6b] px-4 py-2.5 text-[14px] font-semibold text-white transition-colors hover:bg-[#155757]"
-                                style={FONT}
-                              >
-                                The grandkids forecast →
-                              </button>
-                            </div>
-                          )}
-
-                          <button
-                            type="button"
-                            onClick={() => setStage('estimate')}
-                            className="mt-3 text-[13px] text-[#6b8a8a] underline transition-colors hover:text-[#0f2b2b]"
-                            style={FONT}
-                          >
-                            ← Back to your bill
-                          </button>
-                        </div>
-                      )}
-
-                      {/* Provenance — always shown. */}
-                      <p className="mt-5 text-center text-[11px] text-[#5d7d7d]" style={MONO}>
-                        Sources: U.S. Census · ACS property-tax rate · Tax Foundation sales tax · Opportunity Atlas
-                      </p>
-                    </>
-                  )}
-                </div>
-                </div>
+                {steps}
               </Dialog.Panel>
             </Transition.Child>
           </div>

@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import api from '../lib/api'
 import FollowTheMoney from './FollowTheMoney'
 import { HOME_CARD_QUERY, cardState, fetchWidening, widenedNote } from '../utils/homeWindow'
+import { PLAIN_NAMES } from '../utils/plainNames'
 
 // Money Moves — compact home-page teaser. Shows a single honest one-line
 // summary (real headline figure from GET /api/money-flow) and drills down into
@@ -120,7 +121,7 @@ export default function MoneyMovesTeaser({
       >
         <span style={{ fontSize: 20, lineHeight: 1 }}>💵</span>
         <div style={{ flex: 1, minWidth: 0, fontSize: 14, color: '#57534e', lineHeight: 1.4 }}>
-          <span style={{ fontWeight: 700, color: '#047857' }}>Money Moves</span>
+          <span style={{ fontWeight: 700, color: '#047857' }}>{PLAIN_NAMES.spending}</span>
           {isLoading ? (
             <span style={{ color: '#78716c' }}> · loading…</span>
           ) : hasData ? (
@@ -170,7 +171,7 @@ export default function MoneyMovesTeaser({
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Money Moves — follow the money"
+          aria-label={`${PLAIN_NAMES.spending}: follow the money`}
           onClick={() => setOpen(false)}
           style={{
             position: 'fixed',
@@ -221,7 +222,7 @@ export default function MoneyMovesTeaser({
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap', marginBottom: 14, paddingRight: 36 }}>
               <span style={{ fontSize: 20 }}>💵</span>
               <h2 className="font-display" style={{ fontSize: 22, fontWeight: 700, margin: 0, color: '#047857' }}>
-                Money Moves
+                {PLAIN_NAMES.spending}
               </h2>
               <span style={{ fontSize: 14, color: '#78716c' }}>
                 Follow the dollars — every flow traced to the record · 📍 {placeLabel}

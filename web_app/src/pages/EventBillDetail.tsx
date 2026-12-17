@@ -1,3 +1,4 @@
+import RecordActions from '../components/actions/RecordActions'
 import { useParams, Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import api from '../lib/api'
@@ -155,7 +156,7 @@ export default function EventBillDetail() {
             </h2>
             <div className="text-sm text-gray-700">
               {bill.meeting_name && <span className="font-medium">{bill.meeting_name}</span>}
-              {bill.meeting_name && bill.meeting_date && <span className="text-gray-400"> • </span>}
+              {bill.meeting_name && bill.meeting_date && <span className="text-gray-500"> • </span>}
               {bill.meeting_date && (
                 <span>{new Date(bill.meeting_date).toLocaleDateString()}</span>
               )}
@@ -177,6 +178,9 @@ export default function EventBillDetail() {
               .join('. ') || undefined}
           />
         )}
+
+        {/* #4252: a local meeting took this up, so a local official is the one to contact. */}
+        <div className="mb-6"><RecordActions kind="ordinance" placeName={bill.jurisdiction_name} stateCode={bill.state_code} /></div>
 
         {/* Provenance */}
         <div className="bg-white rounded-lg shadow-sm p-6 text-xs text-gray-500 space-y-1">

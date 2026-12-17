@@ -1,3 +1,4 @@
+import { PLAIN_NAMES } from '../utils/plainNames'
 /**
  * Where a page's Close (x) goes (#1405). In-app history first: if the entry before this one is ours, Close goes back to it
  * (`navigate(-1)`). Otherwise it goes home, keeping the scope (`?state=&city=` / `?scope=`) and `?topic=`. The scope is never
@@ -45,7 +46,7 @@ const LABELS: Record<string, string> = {
   search: 'search results',
   'browse-topics': 'browse topics',
   'browse-causes': 'browse causes',
-  'data-explorer': 'Data Explorer',
+  'data-explorer': PLAIN_NAMES.explore,
   jurisdictions: 'jurisdictions',
   jurisdiction: 'the jurisdiction',
   decisions: 'the decision',

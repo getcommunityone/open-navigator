@@ -51,7 +51,7 @@ def test_family_member_guide_quotes_samhsa_and_lists_helplines():
     out = a.get_script("family_member")
     assert out["channel"] == "conversation" and len(out["guidance"]["steps"]) == 9  # SAMHSA's 5 + Crisis Text Line's 3 (#2530) + getting there (#2565)
     assert len([st for st in out["guidance"]["steps"] if not st.get("source")]) == 5
-    assert [st["step"] for st in out["guidance"]["steps"] if st.get("source") == "Open Navigator"] == ["Plan how to get there"]
+    assert [st["step"] for st in out["guidance"]["steps"] if st.get("source") == "CommunityOne Navigator"] == ["Plan how to get there"]
     assert out["guidance"]["what_to_say"][0] == "I've been worried about you. Can we talk? If not, who are you comfortable talking to?"
     assert len(out["guidance"]["what_to_say"]) == 4
     phones = {h["name"]: h["phone"] for h in out["helplines"]}
@@ -173,7 +173,7 @@ def test_scripts_never_carry_guidance_sources_or_links(role):
     """#2573: the words meant to be sent or said hold no tips, training, organization names or links."""
     spec = s.ROLES[role]
     orgs = {spec["source"]["publisher"]} | {x["name"].split(":")[0].split(" (")[0] for x in spec.get("learn_more", [])}
-    orgs |= {"Crisis Text Line", "SAMHSA", "Braver Angels", "Prison Fellowship", "NRCCFI", "Homeless Training", "Open Navigator"}
+    orgs |= {"Crisis Text Line", "SAMHSA", "Braver Angels", "Prison Fellowship", "NRCCFI", "Homeless Training", "CommunityOne Navigator"}
     for text in _scripts_of(role):
         low = text.lower()
         assert "http" not in low and "www." not in low, text

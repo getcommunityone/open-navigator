@@ -56,7 +56,7 @@ logger.add(
 
 # Uvicorn's access log quotes each path with its query string: blank credentials such as the unsubscribe ?token=
 # before the line is written (#3576).
-from core_lib.redact import install_access_log_redaction
+from core_lib.redact import install_access_log_redaction, redact_locations
 
 install_access_log_redaction()
 
@@ -160,7 +160,6 @@ response_cache_config = ResponseCacheConfig.from_env(
         "/api/trending",
         "/api/trends",
         "/api/rankings",
-        "/api/news",
         "/api/lenses",
         "/api/money-flow",
         "/api/short-term-rentals",
@@ -183,6 +182,7 @@ response_cache_config = ResponseCacheConfig.from_env(
         "/api/event-bill/",
         "/api/job-resources/",
         "/api/jurisdiction/",
+        "/api/places/",
         "/api/meeting/by-video/",
         "/api/meetings/bodies",
         "/api/alpr-cameras/states",
@@ -193,6 +193,9 @@ response_cache_config = ResponseCacheConfig.from_env(
     # #3540, audit plan 3b: exact paths, where a prefix would also catch a route that must never be cached
     # (/api/stats/search and /api/search take free text; /api/homeless-resources takes the visitor's lat/lon).
     exact=(
+        # Exact, not a prefix (#4251): "/api/news" as a prefix also caught /api/newsletter, whose status depends on
+        # this server's email settings.
+        "/api/news",
         "/api/policy-question/",
         "/api/stats",
         "/api/homeless-resources/shelter-points",
@@ -273,6 +276,7 @@ app.add_middleware(GZipMiddleware, minimum_size=1000)
 async def log_requests(request: Request, call_next):
     """Log all API requests with timing and response info"""
     start_time = time.time()
+    path = redact_locations(request.url.path)  # the ZIP lookup's ZIP is never logged (#2927)
     
     # The caller's real IP (behind nginx, from X-Forwarded-For sent by a trusted proxy), as the rate limiter sees it.
     client_host = resolve_client_ip(request.scope, rate_limit_config.trusted_proxies)
@@ -282,7 +286,7 @@ async def log_requests(request: Request, call_next):
         client_host = "-"
     
     # Log incoming request
-    logger.info(f"➡️  {request.method} {request.url.path} - Client: {client_host}")
+    logger.info(f"➡️  {request.method} {path} - Client: {client_host}")
     
     # Process request
     try:
@@ -297,20 +301,20 @@ async def log_requests(request: Request, call_next):
         # Log response with appropriate emoji based on status
         if response.status_code < 400:
             logger.info(
-                f"✅ {request.method} {request.url.path} - "
+                f"✅ {request.method} {path} - "
                 f"Status: {response.status_code} - "
                 f"Duration: {duration_ms:.2f}ms - "
                 f"Size: {response_size} bytes"
             )
         elif response.status_code < 500:
             logger.warning(
-                f"⚠️  {request.method} {request.url.path} - "
+                f"⚠️  {request.method} {path} - "
                 f"Status: {response.status_code} - "
                 f"Duration: {duration_ms:.2f}ms"
             )
         else:
             logger.error(
-                f"❌ {request.method} {request.url.path} - "
+                f"❌ {request.method} {path} - "
                 f"Status: {response.status_code} - "
                 f"Duration: {duration_ms:.2f}ms"
             )
@@ -332,13 +336,13 @@ async def log_requests(request: Request, call_next):
             and await request.is_disconnected()
         ):
             logger.info(
-                f"🚫 {request.method} {request.url.path} - "
+                f"🚫 {request.method} {path} - "
                 f"Client disconnected - Duration: {duration_ms:.2f}ms"
             )
             return Response(status_code=499)
 
         logger.error(
-            f"💥 {request.method} {request.url.path} - "
+            f"💥 {request.method} {path} - "
             f"Error: {str(e)} - "
             f"Duration: {duration_ms:.2f}ms"
         )
@@ -533,6 +537,7 @@ from api.routes import conversion_events as conversion_events_routes  # #2297 st
 from api.routes import city_questions as city_questions_routes  # #4059
 from api.routes import topic_caption_facts as topic_caption_facts_routes
 from api.routes import topic_reading_meetings as topic_reading_meetings_routes
+from api.routes import topic_counted_meetings as topic_counted_meetings_routes
 from api.routes import organizations as organizations_routes
 from api.routes import money_and_talk as money_and_talk_routes
 from api.routes import grandkid_outlook as grandkid_outlook_routes
@@ -559,6 +564,10 @@ app.include_router(unsubscribe_routes.router, prefix="/api")
 # #3578: the signed-in reader's email settings (alert frequency, stop all); never cached (no-store, not on the allowlist).
 app.include_router(email_prefs_routes.router, prefix="/api")
 app.include_router(phone_routes.router, prefix="/api")
+# #4251: Our Town Weekly with only an email address (double opt-in); public, never cached (no-store).
+from api.routes import newsletter as newsletter_routes
+
+app.include_router(newsletter_routes.router, prefix="/api")
 from api.routes import twilio_incoming as twilio_incoming_routes
 
 app.include_router(twilio_incoming_routes.router, prefix="/api")
@@ -644,6 +653,7 @@ app.include_router(city_questions_routes.router)
 # Prefix ("/api/topics") baked into the router (#1125): the facts behind a topic caption.
 app.include_router(topic_caption_facts_routes.router)
 app.include_router(topic_reading_meetings_routes.router)
+app.include_router(topic_counted_meetings_routes.router)
 # Prefix ("/api/organizations") baked into the router (#1015): the organization page.
 app.include_router(organizations_routes.router)
 # Prefix ("/api/money-and-talk") baked into the router — include with NO extra prefix.
@@ -678,6 +688,7 @@ app.include_router(data_center_drill_routes.router, prefix="/api")
 # Data center sites over time and recording coverage (#1348).
 from api.routes import data_center_sites_timeline as data_center_sites_timeline_routes
 from api.routes import recorded_coverage as recorded_coverage_routes
+from api.routes import places as places_routes  # Your town pages (#4204)
 from api.routes import editions as editions_routes  # weekly editions (#3514)
 
 app.include_router(data_center_sites_timeline_routes.router, prefix="/api")
@@ -751,6 +762,7 @@ app.include_router(recorded_coverage_routes.router, prefix="/api")
 from api.routes import version as version_routes
 
 app.include_router(version_routes.router, prefix="/api")
+app.include_router(places_routes.router, prefix="/api")  # #4204
 app.include_router(editions_routes.router, prefix="/api")
 # Data-center job-application links (#248): public list + admin screen.
 from api.routes import application_links as application_links_routes

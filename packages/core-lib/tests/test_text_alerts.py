@@ -36,7 +36,7 @@ def _item(**over) -> AlertItem:
 def test_a_text_is_one_segment_with_the_link_and_how_to_stop() -> None:
     body = compose_text("Data centers", _item(), 2)
     assert body == (
-        "Open Navigator, Data centers: Regular meeting, Testville, AL, Dec 16 6:00 PM. "
+        "CommunityOne Navigator, Data centers: Regular meeting, Testville, AL, Dec 16 6:00 PM. "
         "https://agenda.example.test/1 +2 more. Reply STOP to end"
     )
     assert segment_count(body) == 1

@@ -264,7 +264,7 @@ export default function PolicyQuestionsPage() {
 
   const listTitle = selectedQuestion
     ? `${outcomeParam ? `${OUTCOME_LABEL[outcomeParam]} decisions` : 'Decisions'} on this question · ${scopeLabel}`
-    : `Most contested decisions${placeLabel ? ` in ${placeLabel}` : ''}`
+    : `Most disputed decisions${placeLabel ? ` in ${placeLabel}` : ''}`
 
   // Empty scoped list → one click to the same question (and outcome) nationwide.
   const broadenLink = (noun: string, n: number): ReactNode =>
@@ -336,7 +336,7 @@ export default function PolicyQuestionsPage() {
                 All questions
               </button>
               {isLoading ? (
-                <span className="px-2 py-1.5 text-sm text-gray-400">Loading questions…</span>
+                <span className="px-2 py-1.5 text-sm text-gray-500">Loading questions…</span>
               ) : (
                 topPills.map((q) => {
                   const on = selectedQuestion?.question_id === q.question_id
@@ -462,7 +462,7 @@ export default function PolicyQuestionsPage() {
                     <button
                       type="button"
                       onClick={() => setFlyoutOpen(false)}
-                      className="rounded-full p-1 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600"
+                      className="rounded-full p-1 text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-600"
                     >
                       <XMarkIcon className="h-6 w-6" />
                     </button>
@@ -470,7 +470,7 @@ export default function PolicyQuestionsPage() {
 
                   <div className="border-b border-gray-200 px-6 py-4">
                     <div className="relative">
-                      <MagnifyingGlassIcon className="absolute left-3 top-2.5 h-5 w-5 text-gray-400" />
+                      <MagnifyingGlassIcon className="absolute left-3 top-2.5 h-5 w-5 text-gray-500" />
                       <input
                         type="text"
                         value={query}
@@ -516,7 +516,7 @@ export default function PolicyQuestionsPage() {
                         )
                       })}
                       {filtered.length === 0 && (
-                        <span className="px-1 py-1.5 text-sm text-gray-400">
+                        <span className="px-1 py-1.5 text-sm text-gray-500">
                           No questions match &ldquo;{query.trim()}&rdquo;.
                         </span>
                       )}
@@ -633,7 +633,7 @@ function QuestionDetailPanel({
                       title={detail.topic_name ? `Browse the ${detail.topic_name} topic` : 'Browse topics'}
                     >
                       {theme}
-                      {detail.topic_name && <span className="text-gray-400"> › {detail.topic_name}</span>}
+                      {detail.topic_name && <span className="text-gray-500"> › {detail.topic_name}</span>}
                     </Link>
                   </>
                 )}
@@ -820,7 +820,7 @@ function QuestionDashboardModal({
                     type="button"
                     onClick={onClose}
                     aria-label="Close dashboard"
-                    className="rounded-full p-1 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600"
+                    className="rounded-full p-1 text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-600"
                   >
                     <XMarkIcon className="h-6 w-6" />
                   </button>
@@ -916,7 +916,7 @@ function QuestionDashboardModal({
                                 <p key={a.argument_id} className="mb-1.5 text-sm leading-snug text-gray-600">— {a.label || a.summary}</p>
                               ))
                             ) : (
-                              <p className="text-sm text-gray-400">No arguments captured yet.</p>
+                              <p className="text-sm text-gray-500">No arguments captured yet.</p>
                             )}
                           </div>
                           <div>
@@ -926,7 +926,7 @@ function QuestionDashboardModal({
                                 <p key={a.argument_id} className="mb-1.5 text-sm leading-snug text-gray-600">— {a.label || a.summary}</p>
                               ))
                             ) : (
-                              <p className="text-sm text-gray-400">No arguments captured yet.</p>
+                              <p className="text-sm text-gray-500">No arguments captured yet.</p>
                             )}
                           </div>
                         </div>
@@ -939,7 +939,7 @@ function QuestionDashboardModal({
                             {outcome ? `${OUTCOME_LABEL[outcome]} decisions` : 'Decisions'}, newest first
                           </span>
                           {rows.length > 0 && (
-                            <span className="text-[11px] text-gray-400">
+                            <span className="text-[11px] text-gray-500">
                               {rows.length.toLocaleString()} of {(rollup?.instances_total ?? rows.length).toLocaleString()}
                             </span>
                           )}
@@ -947,7 +947,7 @@ function QuestionDashboardModal({
                         {instancesLoading ? (
                           <div className="my-3 h-5 w-5 animate-spin rounded-full border-b-2 border-indigo-600" />
                         ) : rows.length === 0 ? (
-                          <p className="text-sm text-gray-400">No decisions in this scope.</p>
+                          <p className="text-sm text-gray-500">No decisions in this scope.</p>
                         ) : (
                           <ul className="divide-y divide-gray-100">
                             {rows.map((ex) => (
@@ -1001,9 +1001,9 @@ function InstanceRow({ ex }: { ex: QuestionInstance }) {
       </div>
       {ex.place_label && (
         <div className="mt-1 flex items-start gap-1 text-xs text-gray-700" data-testid="dashboard-instance-place">
-          <MapPinIcon className="mt-px h-3.5 w-3.5 shrink-0 text-gray-400" aria-hidden />
+          <MapPinIcon className="mt-px h-3.5 w-3.5 shrink-0 text-gray-500" aria-hidden />
           <span>
-            <span className="text-gray-400">Where: </span>
+            <span className="text-gray-500">Where: </span>
             {ex.place_label}
           </span>
         </div>
@@ -1012,9 +1012,9 @@ function InstanceRow({ ex }: { ex: QuestionInstance }) {
         const recordingLink = companyMentionLink(m)
         return (
         <div key={m.operator_name} className="mt-1 flex items-start gap-1 text-xs text-gray-700" data-testid="dashboard-instance-company">
-          <BuildingOffice2Icon className="mt-px h-3.5 w-3.5 shrink-0 text-gray-400" aria-hidden />
+          <BuildingOffice2Icon className="mt-px h-3.5 w-3.5 shrink-0 text-gray-500" aria-hidden />
           <span>
-            <span className="text-gray-400">{companyMentionLabel(m)}: </span>
+            <span className="text-gray-500">{companyMentionLabel(m)}: </span>
             <span className="font-medium">{m.operator_name}</span>
             {m.evidence && <span className="text-gray-500"> — “{highlightSnippet(m.evidence)}”</span>}
             {recordingLink && (
@@ -1039,7 +1039,7 @@ function InstanceRow({ ex }: { ex: QuestionInstance }) {
         <div key={s.data_center_site_id} className="mt-1 text-xs text-gray-500">
           Nearby tracked site: {s.site_name}
           {s.owner && <> ({s.owner})</>}
-          <span className="text-gray-400"> — near this government, not necessarily what was decided</span>
+          <span className="text-gray-500"> — near this government, not necessarily what was decided</span>
         </div>
       ))}
     </li>
@@ -1106,13 +1106,13 @@ function QuestionMeetingList({
           </span>
         </h3>
       </div>
-      <p className="mb-3 text-xs text-gray-400">
+      <p className="mb-3 text-xs text-gray-500">
         Real meetings whose transcript mentions this topic (keyword match), quoted where it comes up — not
         yet captured as a formal decision.
       </p>
 
       {totalLoading || (total > 0 && isLoading) ? (
-        <div className="rounded-lg border border-gray-200 bg-white p-6 text-sm text-gray-400">
+        <div className="rounded-lg border border-gray-200 bg-white p-6 text-sm text-gray-500">
           Loading meetings…
         </div>
       ) : meetings.length === 0 ? (
@@ -1140,7 +1140,7 @@ function QuestionMeetingList({
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-medium text-indigo-700">{place || 'Unknown place'}</span>
-                    {date && <span className="text-xs text-gray-400">{date}</span>}
+                    {date && <span className="text-xs text-gray-500">{date}</span>}
                   </div>
                   <p className="mt-1.5 line-clamp-2 text-sm font-medium text-gray-800">
                     {m.event_title || 'Untitled meeting'}
@@ -1202,7 +1202,7 @@ function Trend({ points }: { points: QuestionTrendPoint[] }) {
           <path d={path} fill="none" stroke={SPEND_COLOR} strokeWidth="2" strokeLinejoin="round" />
         </svg>
       ) : (
-        <div className="py-1 text-[11px] text-gray-400">
+        <div className="py-1 text-[11px] text-gray-500">
           No dollar impact recorded for this question (e.g. bills, or non-financial votes).
         </div>
       )}
@@ -1216,7 +1216,7 @@ function Trend({ points }: { points: QuestionTrendPoint[] }) {
           />
         ))}
       </div>
-      <div className="mt-0.5 flex justify-between text-[9px] text-gray-400">
+      <div className="mt-0.5 flex justify-between text-[9px] text-gray-500">
         <span>{quarterLabel(points[0].quarter_start)}</span>
         <span>amber bars: how often it came up</span>
         <span>{quarterLabel(points[points.length - 1].quarter_start)}</span>

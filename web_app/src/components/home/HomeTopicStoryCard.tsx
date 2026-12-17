@@ -138,14 +138,14 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
         textKey={def.slug}
         head={<>
         <StepUpScopeLine resolved={placeScope.resolved} />
-        <h1
+        <h2
           id="home-story-dc"
           className="font-display home-story-headline"
           aria-busy={facts.isPending || undefined}
           style={heroTitleStyle(facts.isPending)}
         >
           <HomeStoryTitle caption={shown} topic={topicNoun} scope={scope} onPlaceApply={onPlaceApply} topicControl={topicControl} />
-        </h1>
+        </h2>
         </>}
         rest={<>
         {/* A broader scope's title (#1222): the line under it names the place in scope (as its control); else the lede. */}
@@ -185,7 +185,7 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
             topicId={def.topicId}
             mapState={mapState ?? null}
             onMapState={(code) => (code ? mapDrill.open(code) : mapToCountry())}
-            bar={mapState ? <MapDrillBar stateCode={mapState} onCountry={mapToCountry} storyHref={mapOnly ? storyHref(def.slug, mapState, 'screen=overview') : null} /> : null}
+            bar={mapState ? <MapDrillBar county stateCode={mapState} onCountry={mapToCountry} storyHref={mapOnly ? storyHref(def.slug, mapState, 'screen=overview') : null} /> : null}
             {...buildTopicMapProps({
               slug: def.slug,
               subject: topicNoun.toLowerCase(),

@@ -21,6 +21,28 @@ sources:
         columns:
           - name: gpu_run_id
             description: "Primary key (uuid)."
+      - name: bronze_organizations_from_bills
+        description: |
+          Organizations a bill names (#1090), one row per (bill_uid, org_name_normalized), with the
+          verbatim span of the bill's title, subject or latest action that names it. Written by
+          `python -m ingestion.organizations.from_bills --apply` (paid LLM run, owner's yes), which
+          creates the table; until then stg_organizations__from_bills builds empty.
+        columns:
+          - name: bill_uid
+            description: "bills.bill_uid (part of the primary key)."
+          - name: org_name_normalized
+            description: "normalize_org_name of org_name (part of the primary key)."
+      - name: bronze_organizations_from_ballot_measures
+        description: |
+          Organizations a ballot measure names (#1090), one row per (measure_id, org_name_normalized),
+          with the verbatim span of the measure's title or summary that names it. Written by
+          `python -m ingestion.organizations.from_ballot_measures --apply`; until then
+          stg_organizations__from_ballot_measures builds empty.
+        columns:
+          - name: measure_id
+            description: "stg_ballotpedia__measure.measure_id (part of the primary key)."
+          - name: org_name_normalized
+            description: "normalize_org_name of org_name (part of the primary key)."
       - name: bronze_acs_property_tax
         description: |
           ACS 5-year median real estate taxes paid (B25103_001E), median home
@@ -325,6 +347,10 @@ sources:
           - name: end_date
           - name: synced_at
 
+      - name: bronze_census_block_2020
+        description: >
+          Census 2020 blocks with their ZIP area (ZCTA), place, county subdivision, school districts and population
+          (ingestion.census.zcta_blocks, #2927). PK block_geoid.
       - name: bronze_census_government_unit
         description: >
           Census 2022 Government Units list (ingestion.census.government_units, #2871): every US government, one row
@@ -4357,6 +4383,17 @@ models:
       - name: fetched_at
         description: "When the data was fetched."
 
+  - name: stg_census__block_2020
+    description: >
+      Census 2020 blocks (#2927), one row per block, with codes joined into the geoids `jurisdictions` uses. School
+      district is the unified district, else the elementary one.
+    columns:
+      - name: block_geoid
+        description: "15-digit Census 2020 block code."
+      - name: zcta
+        description: "2020 ZIP Code Tabulation Area; null for a block outside every ZIP area (water, empty land)."
+      - name: population
+        description: "2020 Census population (P1_001N)."
   - name: stg_census__government_unit
     description: >
       Census 2022 Government Units list (#2871, #2872): every US government, one row per government (census_gov_id),

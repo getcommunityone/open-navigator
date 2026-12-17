@@ -2636,8 +2636,9 @@ async def search_documents_pg(
                 # source video. Most orphan transcripts carry only a YouTube
                 # video_id (video_url is null), so synthesize the watch URL from
                 # it — otherwise the card has nothing to link to.
-                if row['event_id'] is not None:
-                    url = f"/documents?meeting_id={row['event_id']}"
+                if row['event_id'] is not None and row['video_id']:
+                    # #4211: the old /documents page is gone; this page holds the video, summary and transcript.
+                    url = f"/meetings/video/{quote(str(row['video_id']), safe=':')}"
                 elif row['video_url']:
                     url = row['video_url']
                 else:
