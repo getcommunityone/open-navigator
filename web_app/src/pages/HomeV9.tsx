@@ -35,6 +35,7 @@ import MeetingHighlights from '../components/place/MeetingHighlights'
 import { useMeetingHighlights } from '../hooks/useMeetingHighlights'
 import { useTopicStories } from '../hooks/useTopicStories'
 import HomeDataStories from '../components/home/HomeDataStories'
+import HomeDoor from '../components/home/HomeDoor'
 import { STATE_CODES } from '../lib/usStates'
 import { stateName } from '../utils/routeMeta'
 import {
@@ -610,7 +611,7 @@ export default function HomeV9() {
   }, [query])
   const [showStrategicPlan, setShowStrategicPlan] = useState(false)
 
-  // When arriving from another page via `/#how-it-works` (shared header nav),
+  // When arriving from another page via a hash such as `/#search` (shared header),
   // scroll to the requested in-page section once it has rendered.
   // The sections above load their data after this runs and grow, which would leave the section mid-screen (#975), so
   // the scroll settles again a few times while the page fills in, and stops as soon as the reader scrolls, clicks,
@@ -865,6 +866,14 @@ export default function HomeV9() {
     navigate(s.url, { state: { fromHome: true } })
   }
 
+  // The place home shows goes through each door with the reader.
+  const doorParams = new URLSearchParams()
+  if (!national && stateCode) {
+    doorParams.set('state', stateCode)
+    if (city) doorParams.set('city', city)
+  }
+  const doorQuery = doorParams.toString() ? `?${doorParams}` : ''
+
   return (
     <div className="v9 font-body" style={{ background: '#fafaf9', minHeight: '100vh', color: INK }}>
       <style>{FONTS}</style>
@@ -878,6 +887,10 @@ export default function HomeV9() {
       <HomeDataStories stateCode={stateCode} city={city ?? null} onPlaceApply={applyTitlePlace} />
 
       <div className="v9-main" style={{ maxWidth: 1180, margin: '0 auto', padding: '0 24px' }}>
+        {/* Three doors (#4138): Data stories, Your town and How it works each end in one button to their own page. */}
+        <div style={{ textAlign: 'center', margin: '6px 0 22px' }}>
+          <HomeDoor to={`/stories${doorQuery}`} label="All data stories" />
+        </div>
         {/* ── Money hook (compact teal banner; REAL modal) — now the secondary
             CTA, right under the data stories (#151, #4137). ── */}
         <MoneyHookBanner />
@@ -895,9 +908,12 @@ export default function HomeV9() {
             The shared time-window selector moves into that fallback header so
             Money Moves below always keeps its control. ── */}
         <section id="places" style={{ scrollMarginTop: 'calc(var(--site-header-h, 104px) + 8px)' }}>
-        <h2 className="font-display" style={{ fontSize: 26, fontWeight: 700, margin: '30px 0 0', color: '#1c1917' }} data-testid="places-heading">
-          {national || !stateCode ? 'National' : city ? `${city}, ${stateCode}` : (stateName(stateCode) ?? stateCode)}
-        </h2>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, margin: '30px 0 0' }}>
+          <h2 className="font-display" style={{ fontSize: 26, fontWeight: 700, margin: 0, color: '#1c1917' }} data-testid="places-heading">
+            {national || !stateCode ? 'National' : city ? `${city}, ${stateCode}` : (stateName(stateCode) ?? stateCode)}
+          </h2>
+          <HomeDoor to={`/your-town${doorQuery}`} label={!national && stateCode && city ? `Open ${city}'s page` : 'Open your town'} />
+        </div>
         <MeetingHighlights data={highlights} placeLabel={placeLabel} national={national} />
         </section>
 
@@ -1012,6 +1028,9 @@ export default function HomeV9() {
           <div style={{ textAlign: 'center', marginTop: 18, fontSize: 15, color: '#57534e' }}>
             <span style={{ fontWeight: 700, color: INK }}>Ready to act?</span>{' '}
             Show up at meetings · Write letters · Change the process
+          </div>
+          <div style={{ textAlign: 'center', marginTop: 18 }}>
+            <HomeDoor to="/how-it-works" label="See how it works" />
           </div>
         </div>
       </section>

@@ -1,26 +1,26 @@
-// Which header link is lit (#1191, #1513). Pure, so the rule is tested without rendering the header.
-// On home the links name page sections, so the one in view is lit (scroll-spy); elsewhere the route decides.
+// Which header link is lit (#1191, #1513, #4138). Pure, so the rule is tested without rendering the header.
+// Each link opens its own page, so the route decides; on home only the search section lights its link (scroll-spy).
 
 export type NavKey = 'home' | 'stories' | 'places' | 'search' | 'how'
 
 /** Home section ids the header's scroll-spy watches, and the link each lights. */
 export const HOME_SECTION_NAV: Record<string, NavKey> = {
-  'data-stories': 'stories',
-  places: 'places',
   search: 'search',
-  'how-it-works': 'how',
 }
 
-/**
- * The lit header link for `pathname`. `homeSection` is the home section in view (empty off home or between sections).
- * Clean home (no section in view) → Home (#1513). `/stories*` and `/challenge*` → Data Stories; `/search` → Search.
- */
+/** The pages behind each header link: the path itself, and everything under it. */
+const SECTIONS: [NavKey, string[]][] = [
+  ['stories', ['/stories', '/challenge']],
+  ['places', ['/your-town', '/jurisdiction', '/this-week']],
+  ['how', ['/how-it-works']],
+]
+
+/** The lit header link for `pathname`. `homeSection` is the home section in view (empty off home or between sections). */
 export function activeNavKey(pathname: string, homeSection = ''): NavKey | null {
   const path = pathname.replace(/\/+$/, '') || '/'
   if (path === '/') return HOME_SECTION_NAV[homeSection] ?? 'home'
-  if (path === '/stories' || path.startsWith('/stories/') || path === '/challenge' || path.startsWith('/challenge/')) return 'stories'
   if (path === '/search') return 'search'
-  return null
+  return SECTIONS.find(([, bases]) => bases.some((base) => path === base || path.startsWith(`${base}/`)))?.[0] ?? null
 }
 
 /** Whether `pathname` is inside the Data explorer section (lights the profile menu item, #672). */

@@ -293,17 +293,14 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
     return () => observer.disconnect()
   }, [])
 
-  // Scroll-spy: highlight the nav link for whichever section sits in the middle
-  // of the viewport. Only the home page hosts these sections, so clear the
-  // active section on every other route.
+  // Scroll-spy: light the search link while home's search section sits in the middle of the viewport. The other links
+  // open their own pages (#4138), so no home section lights them.
   useEffect(() => {
     if (location.pathname !== '/') {
       setActiveSection('')
       return
     }
-    const ids = ['data-stories', 'search', 'places', 'how-it-works', 'impact']
-    // The section crossing the middle of the screen is active; between sections (the meetings and maps in the
-    // middle of the page) none is, so no tab stays lit over unrelated content.
+    const ids = ['search']
     const inView = new Set<string>()
     const observer = new IntersectionObserver(
       (entries) => {
@@ -340,8 +337,8 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
     return q.toString() ? `?${q}` : ''
   }
 
-  // Data Stories, Search and How It Works are sections of the home page (#975): on home we smooth-scroll to it;
-  // elsewhere we route home with a hash so HomeV9's hash-scroll effect lands on the right section.
+  // Search is a section of the home page (#975): on home we smooth-scroll to it; elsewhere we route home with a hash so
+  // HomeV9's hash-scroll effect lands on it.
   const goSection = (id: string) => {
     setActiveSection(id) // keep the clicked link highlighted immediately
     const query = carriedQuery()
@@ -386,9 +383,10 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
   }
   const filtersLink = searchFiltersTarget(location.pathname, location.search, location.state, carried)
   const navItems: { key: NavKey; label: string; href: string; onClick: () => void }[] = [
-    { key: 'stories', label: 'Data stories', href: `/stories${carried}`, onClick: () => goSection('data-stories') },
-    { key: 'places', label: 'Your town', href: `/${carried}#places`, onClick: () => goSection('places') },
-    { key: 'how', label: 'How it works', href: `/${carried}#how-it-works`, onClick: () => goSection('how-it-works') },
+    // Three doors (#4138): each link opens its own page, from home too.
+    { key: 'stories', label: 'Data stories', href: `/stories${carried}`, onClick: () => navigate(`/stories${carried}`) },
+    { key: 'places', label: 'Your town', href: `/your-town${carried}`, onClick: () => navigate(`/your-town${carried}`) },
+    { key: 'how', label: 'How it works', href: '/how-it-works', onClick: () => navigate('/how-it-works') },
   ]
   /** A plain left click runs `run` in place; a modified or middle click opens the link's href as the browser would. */
   const onNavClick = (run: () => void) => (event: MouseEvent<HTMLAnchorElement>) => {

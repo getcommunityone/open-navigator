@@ -53,6 +53,14 @@ describe('SiteHeader navItems task labels (#2651)', () => {
     expect(navMatch![0]).toContain("label: 'How it works'")
     expect(navMatch![0]).not.toContain("label: 'How It Works'")
   })
+
+  it('opens a page of its own from each link, never a home section (#4138)', () => {
+    expect(navMatch![0]).toContain('href: `/stories${carried}`')
+    expect(navMatch![0]).toContain('href: `/your-town${carried}`')
+    expect(navMatch![0]).toContain("href: '/how-it-works'")
+    expect(navMatch![0]).not.toContain('goSection')
+    expect(navMatch![0]).not.toMatch(/[`']\/[^`']*#/)
+  })
 })
 
 describe('SiteHeader newsletter and alert links (#4130)', () => {

@@ -2,13 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { activeNavKey, isDataExplorerPath, searchFiltersTarget } from './navActive'
 
 describe('activeNavKey', () => {
-  it('lights the home section in view, and nothing between sections', () => {
-    expect(activeNavKey('/', 'data-stories')).toBe('stories')
+  it('lights only search on home: the other links open their own pages (#4138)', () => {
     expect(activeNavKey('/', 'search')).toBe('search')
-    expect(activeNavKey('/', 'places')).toBe('places')
-    expect(activeNavKey('/', 'how-it-works')).toBe('how')
-    expect(activeNavKey('/', 'impact')).toBe('home')
-    expect(activeNavKey('/', '')).toBe('home')
+    for (const id of ['data-stories', 'places', 'how-it-works', 'impact', '']) expect(activeNavKey('/', id)).toBe('home')
   })
   it('lights Data Stories on the hub and every story', () => {
     expect(activeNavKey('/stories')).toBe('stories')
@@ -17,9 +13,16 @@ describe('activeNavKey', () => {
     expect(activeNavKey('/challenge/data-centers')).toBe('stories')
     expect(activeNavKey('/stories-old')).toBeNull()
   })
-  it('lights nothing on Places pages (Places left the primary nav, #1378)', () => {
+  it("lights Your town on a town's pages, its newsletter and the picker (#4138)", () => {
+    expect(activeNavKey('/your-town')).toBe('places')
+    expect(activeNavKey('/jurisdiction/0177256')).toBe('places')
+    expect(activeNavKey('/jurisdiction/0177256/meetings')).toBe('places')
+    expect(activeNavKey('/this-week/0177256/2026-12-07')).toBe('places')
     expect(activeNavKey('/jurisdictions')).toBeNull()
-    expect(activeNavKey('/jurisdiction/0177256/meetings')).toBeNull()
+  })
+  it('lights How it works on the list and every guide (#4138)', () => {
+    expect(activeNavKey('/how-it-works')).toBe('how')
+    expect(activeNavKey('/how-it-works/search')).toBe('how')
   })
   it('lights Search on /search only, and ignores the home section off home', () => {
     expect(activeNavKey('/search')).toBe('search')

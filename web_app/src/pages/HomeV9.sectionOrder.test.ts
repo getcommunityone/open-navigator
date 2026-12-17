@@ -12,4 +12,9 @@ describe('home page section order (#4137)', () => {
     expect([...at].sort((a, b) => a - b)).toEqual(at)
     expect(src.indexOf('<section', at[at.length - 1]! + 1)).toBe(-1)
   })
+
+  it('gives each of the three sections one door to its own page (#4138)', () => {
+    const doors = [...src.matchAll(/<HomeDoor to=(?:"([^"]+)"|\{`([^`]+)`\})/g)].map((m) => m[1] ?? m[2])
+    expect(doors).toEqual(['/stories${doorQuery}', '/your-town${doorQuery}', '/how-it-works'])
+  })
 })
