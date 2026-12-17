@@ -106,6 +106,13 @@ rules in `web_app/src/utils/findMyTown.ts`).
 A reader with a saved town sees "What's happening in [town]" in its place: the top stories and what is coming up, from the
 same records as the town's front page (`HomeYourTown.tsx`). National, a whole state, or a drilled map never count as a town.
 
+## Our Town Weekly on home
+
+When home knows the reader's town and that town has a weekly edition, the town block ends with the weekly email's sign-up
+([#4278](https://github.com/getcommunityone/open-navigator/issues/4278)): one email field and one button, or the one-press
+follow for a signed-in reader. A town with no edition, a whole state, National and a first visit don't show it. Code:
+`HomeWeekly` in `web_app/src/components/home/HomeYourTown.tsx`, using the same `NewsletterSignup` as the town page.
+
 ## Phone header place selector
 
 Below 640px the place selector sits in the header row beside the C1 mark; from 640 to 1023px it takes its own row under the brand, links and account controls, on every page
