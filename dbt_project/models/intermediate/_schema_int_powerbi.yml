@@ -32,12 +32,16 @@ models:
         tests:
           - not_null
       - name: measure_id
+        description: "Measure id from the Power BI export (first present of several id columns, such as measure id, id or ocd id), trimmed."
         data_type: text
       - name: measure_title
+        description: "Measure title from the export (first present of several title columns), trimmed."
         data_type: text
       - name: measure_summary
+        description: "Measure summary or description from the export, trimmed. NULL when missing."
         data_type: text
       - name: measure_type
+        description: "Measure type or classification from the export (first present of several type columns), trimmed."
         data_type: text
       - name: state_code
         description: "Resolved 2-letter state code (from int_jurisdictions when matched, else the CSV code)."
@@ -52,27 +56,37 @@ models:
         description: "OCD division id (Open States ocd-division/ id when present, else synthesized from state_code)."
         data_type: text
       - name: jurisdiction_name
+        description: "Name of the place that votes on the measure, from the export (jurisdiction, locality, city or county column), trimmed."
         data_type: text
       - name: election_date
+        description: "Election date (ISO date). NULL when the raw value is not shaped like a date."
         data_type: date
       - name: election_year
         description: "Calendar year label as VARCHAR(4)."
         data_type: varchar(4)
       - name: outcome
+        description: "Outcome of the measure as the export states it (text), trimmed."
         data_type: text
       - name: yes_count
+        description: "Yes votes (count), parsed from the export with commas removed. NULL when not a number."
         data_type: bigint
       - name: no_count
+        description: "No votes (count), parsed from the export with commas removed. NULL when not a number."
         data_type: bigint
       - name: yes_percent
+        description: "Share of yes votes as the export reports it. Copied from stg_powerbi__ballot_measure; scale (0–1 or 0–100) not documented upstream."
         data_type: double precision
       - name: source_url
+        description: "URL given in the export for the measure."
         data_type: text
       - name: source_csv_path
+        description: "Path of the CSV export the row came from."
         data_type: text
       - name: scraped_at
+        description: "When the export was scraped (scraped_at from the bronze landing table)."
         data_type: timestamp with time zone
       - name: dbt_loaded_at
+        description: "When dbt built this row (current_timestamp at build time)."
         # Same Postgres `current_timestamp` → `timestamptz` mismatch as the
         # staging contract; align so the table CREATE doesn't abort.
         data_type: timestamp with time zone

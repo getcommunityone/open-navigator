@@ -25,8 +25,10 @@ models:
           - unique
           - not_null
       - name: scrape_batch_id
+        description: "UUID (as text) of the scrape run that landed this row in bronze."
         data_type: text
       - name: record_type
+        description: "Kind of record: election, candidacy or ballot_measure."
         data_type: text
         constraints:
           - type: not_null
@@ -35,6 +37,7 @@ models:
           - accepted_values:
               values: ['election', 'candidacy', 'ballot_measure']
       - name: ocd_id
+        description: "Stable id given by the source for this record. Used as the c1 election id for election rows (and for child rows with no parent election) when it fits 50 characters."
         data_type: text
       - name: election_id
         description: "Resolved c1 election id (value-fits path of fit_c1_id; bronze-id surrogate fallback)."
@@ -47,19 +50,25 @@ models:
         description: "c1 election dedupe_key (verbatim from _dedupe_key); NULL when all key parts empty."
         data_type: text
       - name: parent_election_id
+        description: "Parent election id from raw_row->>'election_id', set on candidacy and ballot_measure rows. When present it becomes the election_id."
         data_type: text
       - name: election_name
+        description: "Name of the election, trimmed. NULL when empty."
         data_type: text
       - name: election_date
+        description: "Date of the election (ISO date)."
         data_type: date
       - name: election_type
+        description: "Type of election as the source labels it, trimmed. Part of the dedupe_key."
         data_type: text
       - name: election_status
+        description: "Status of the election as the source labels it, trimmed."
         data_type: text
       - name: election_jurisdiction
         description: "jurisdiction_id or ocd_jurisdiction_id; the dedupe-key jurisdiction component."
         data_type: text
       - name: ocd_jurisdiction_id
+        description: "OCD division id for the place; first choice for division_id."
         data_type: text
       - name: division_id
         description: "truncate(ocd_jurisdiction_id or jurisdiction_id, 300) — the civic_division id."
@@ -68,42 +77,61 @@ models:
         description: "truncate(jurisdiction_id, 300)."
         data_type: varchar(300)
       - name: state_code
+        description: "2-letter state code, upper-cased."
         data_type: varchar(2)
       - name: jurisdiction_id
+        description: "Jurisdiction id from the source, trimmed and not shortened. First choice for election_jurisdiction."
         data_type: text
       - name: candidate_name
+        description: "Name of the candidate on candidacy rows (a public candidate). NULL on other rows."
         data_type: text
       - name: candidate_party
+        description: "Party of the candidate on candidacy rows, as the source gives it."
         data_type: text
       - name: candidate_post
+        description: "Office or post the candidate is running for; used to group candidacies into contests."
         data_type: text
       - name: candidate_status
+        description: "Status of the candidacy as the source gives it."
         data_type: text
       - name: candidate_vote_count
+        description: "Votes the candidate received (count). NULL when not reported."
         data_type: bigint
       - name: candidate_vote_percent
+        description: "Share of the vote the candidate received, as the source reports it (percent). NULL when not reported."
         data_type: double precision
       - name: measure_title
+        description: "Title of the ballot measure on ballot_measure rows."
         data_type: text
       - name: measure_summary
+        description: "Summary of the ballot measure on ballot_measure rows."
         data_type: text
       - name: measure_classification
+        description: "Classification of the ballot measure as the source gives it."
         data_type: text
       - name: measure_yes_count
+        description: "Yes votes on the ballot measure (count). NULL when not reported."
         data_type: bigint
       - name: measure_no_count
+        description: "No votes on the ballot measure (count). NULL when not reported."
         data_type: bigint
       - name: measure_outcome
+        description: "Outcome of the ballot measure as the source states it (text)."
         data_type: text
       - name: source_url
+        description: "URL of the page the record came from."
         data_type: text
       - name: source_name
+        description: "Name of the source that supplied the record."
         data_type: text
       - name: raw_row
+        description: "Original JSON payload from bronze; carries links, sources and the parent election id."
         data_type: jsonb
       - name: source_ingested_at
+        description: "When the raw row was loaded into the bronze table (loaded_at)."
         data_type: timestamp with time zone
       - name: dbt_loaded_at
+        description: "When dbt built this row (current_timestamp at build time)."
         data_type: timestamp with time zone
         constraints:
           - type: not_null
