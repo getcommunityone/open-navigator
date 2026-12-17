@@ -1772,7 +1772,7 @@ export default function CensusDrilldownMapPage() {
               // to at most 45% of the window. No backdrop-blur: it would make
               // the sheet the containing block of the docked info popover.
               sheetMode
-                ? `fixed inset-x-0 bottom-0 z-40 rounded-t-2xl border-t border-slate-200 bg-white px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1 shadow-2xl ${
+                ? `fixed inset-x-0 bottom-[var(--phone-nav-height,0px)] z-40 rounded-t-2xl border-t border-slate-200 bg-white px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1 shadow-2xl ${
                     sheetOpen ? 'max-h-[45vh] overflow-y-auto' : ''
                   }`
                 : ''

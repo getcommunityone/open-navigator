@@ -108,3 +108,22 @@ describe('SiteHeader brand logo (#3287)', () => {
     expect(html).not.toContain('Toggle menu')
   })
 })
+
+describe('the phone bar (#4138)', () => {
+  it('has Home, Your Town, Data Stories and Search, carries the place, and marks the open one', async () => {
+    const mod = await import('./SiteHeader')
+    SiteHeaderLazy = mod.default
+    const html = render('/search?state=AL&city=Tuscaloosa')
+    const bar = /<nav class="phone-nav"[\s\S]*?<\/nav>/.exec(html)![0]
+    const links = [...bar.matchAll(/<a ([^>]*)>[\s\S]*?<\/svg>([^<]+)<\/a>/g)].map((m) => [m[2], /href="([^"]+)"/.exec(m[1])![1]])
+    const q = '?state=AL&amp;city=Tuscaloosa'
+    expect(links).toEqual([
+      ['Home', `/${q}`],
+      ['Your Town', `/your-town${q}`],
+      ['Data Stories', `/stories${q}`],
+      ['Search', `/search${q}`],
+    ])
+    expect(bar.match(/aria-current="page"/g)).toHaveLength(1)
+    expect(html).not.toContain('Open search filters')
+  })
+})

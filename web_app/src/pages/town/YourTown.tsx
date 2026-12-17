@@ -16,8 +16,10 @@ export function yourTownTarget(
 ): { state: string; city: string } | null {
   const state = (params.get('state') ?? '').trim().toUpperCase()
   const city = (params.get('city') ?? '').trim()
-  if (state.length === 2) return city ? { state, city } : null
+  if (state.length === 2 && city) return { state, city }
   const savedState = (saved?.state ?? '').trim().toUpperCase()
+  // A state alone (a story's state view) still opens the reader's town when it is in that state; another state asks.
+  if (state.length === 2 && state !== savedState) return null
   const name = (saved?.city ?? '').trim() || (saved?.county ?? '').trim()
   return savedState.length === 2 && name ? { state: savedState, city: name } : null
 }
