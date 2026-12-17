@@ -628,6 +628,10 @@ A shelter that keeps its address private never shows one. Crashes and cameras ge
 ## What's happening near my home
 
 - ⬜ Enter an address or ZIP and see what is within a mile: Locations, projects, decisions and upcoming meetings. An address is used, not saved, under today's privacy rule
+- ⬜ Follow my neighborhood: A Census block group, an area of about 600 to 3,000 people
+- ⬜ Your council district and its member
+- ⬜ Fire and police stations on the map
+- ⬜ Schools on the map
 - ⬜ Then follow the town, or turn on alerts
 
 ## Every drill-down, and the action it should end in
