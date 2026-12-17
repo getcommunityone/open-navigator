@@ -27,6 +27,12 @@ describe('Places filters in the URL', () => {
     expect(writePlacesFilters({ ...read('levels=special_district&function=24&district_county=c1'), levels: ['city'] }).toString()).toBe('levels=city')
   })
 
+  it('ignores ?county=, which the search API does not apply (#4151)', () => {
+    expect(read('county=Tuscaloosa&state=AL')).toEqual({ ...NO_PLACES_FILTERS, state: 'AL' })
+    expect(writePlacesFilters(read('county=Tuscaloosa&state=AL')).toString()).toBe('state=AL')
+    expect(hasPlacesFilter(read('county=Tuscaloosa'))).toBe(false)
+  })
+
   it('size and website each count as a filter on their own', () => {
     expect(hasPlacesFilter(read('min_population=10000'))).toBe(true)
     expect(hasPlacesFilter(read('has_website=true'))).toBe(true)
