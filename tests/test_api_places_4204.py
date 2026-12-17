@@ -40,13 +40,13 @@ class _Pool:
     def __init__(self, conn: _Conn) -> None:
         self.conn = conn
 
-    def acquire(self) -> "_Pool":
+    def acquire(self) -> _Pool:
         return self
 
     async def __aenter__(self) -> _Conn:
         return self.conn
 
-    async def __aexit__(self, *_: Any) -> None:
+    async def __aexit__(self, *_: object) -> None:
         return None
 
 
