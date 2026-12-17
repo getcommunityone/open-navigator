@@ -40,12 +40,16 @@ models:
         description: "Source-provided stable id; used as the c1 id when it fits VARCHAR(50)."
         data_type: text
       - name: election_name
+        description: "Name of the election as the source gives it (election rows, and the parent election on other rows when filled)."
         data_type: text
       - name: election_date
+        description: "Date of the election."
         data_type: date
       - name: election_type
+        description: "Kind of election as the source words it (for example general or primary); values not standardised here."
         data_type: text
       - name: election_status
+        description: "Status of the election as the source gives it; values not standardised here."
         data_type: text
       - name: ocd_jurisdiction_id
         description: "OCD division id; primary source of the election division id."
@@ -54,35 +58,49 @@ models:
         description: "2-letter state code, uppercased."
         data_type: varchar(2)
       - name: jurisdiction_id
+        description: "Jurisdiction id the scraper attached, if any."
         data_type: text
       - name: candidate_name
+        description: "Candidate's name (candidacy rows only; null on other record types)."
         data_type: text
       - name: candidate_party
+        description: "Candidate's party as the source gives it (candidacy rows)."
         data_type: text
       - name: candidate_post
         description: "Office/post the candidacy contests; drives contest grouping."
         data_type: text
       - name: candidate_status
+        description: "Candidate's status as the source gives it (candidacy rows); values not standardised here."
         data_type: text
       - name: candidate_vote_count
+        description: "Votes the candidate received, when the source reports results (candidacy rows)."
         data_type: bigint
       - name: candidate_vote_percent
+        description: "Candidate's share of the vote as the source reports it (candidacy rows); scale as given by the source."
         data_type: double precision
       - name: measure_title
+        description: "Title of the ballot measure (ballot_measure rows only)."
         data_type: text
       - name: measure_summary
+        description: "Summary of the ballot measure (ballot_measure rows)."
         data_type: text
       - name: measure_classification
+        description: "Kind of measure as the source classifies it (ballot_measure rows)."
         data_type: text
       - name: measure_yes_count
+        description: "Yes votes on the measure, when reported (ballot_measure rows)."
         data_type: bigint
       - name: measure_no_count
+        description: "No votes on the measure, when reported (ballot_measure rows)."
         data_type: bigint
       - name: measure_outcome
+        description: "Result of the measure as the source words it (ballot_measure rows)."
         data_type: text
       - name: source_url
+        description: "Page or API endpoint the record was collected from."
         data_type: text
       - name: source_name
+        description: "Name of the source that supplied the record."
         data_type: text
       - name: parent_election_id
         description: "Parent civic election id pulled from raw_row->>'election_id' (candidacy / ballot_measure rows)."
@@ -94,6 +112,7 @@ models:
         description: "loaded_at from the bronze landing table."
         data_type: timestamp with time zone
       - name: dbt_loaded_at
+        description: "When dbt built this row (current_timestamp at run time)."
         data_type: timestamp with time zone
         constraints:
           - type: not_null

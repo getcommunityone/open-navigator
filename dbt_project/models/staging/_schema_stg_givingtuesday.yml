@@ -18,6 +18,22 @@ models:
         description: "Form 990 Part 1 Line 12 - Total Revenue Current Year (USD)"
       - name: total_expenses
         description: "Form 990 Part 1 Line 18 - Total Expenses Current Year (USD)"
+      - name: name
+        description: "Organization name as filed; null when blank."
+      - name: state_code
+        description: "Two-letter state code of the filer, upper case."
+      - name: total_assets
+        description: "Total assets at end of year, USD (datamart field TOASEOOYY)."
+      - name: total_liabilities
+        description: "Total liabilities at end of year, USD (datamart field TOLIEOOYY)."
+      - name: net_assets
+        description: "Net assets or fund balances at end of year, USD (datamart field NAFBEOY)."
+      - name: total_contributions
+        description: "Total contributions, USD (datamart field TOTACASHCONT)."
+      - name: program_service_revenue
+        description: "Total program service revenue, USD (datamart field TOTPROSERREV)."
+      - name: source_url
+        description: "Where the GivingTuesday datamart file was downloaded from."
 
   - name: stg_givingtuesday__990_missions
     description: >
@@ -33,6 +49,12 @@ models:
         description: "Form 990 Part 1 Line 1 - Mission & Most Significant Activities"
         tests:
           - not_null
+      - name: tax_year
+        description: "Filing tax year (integer)."
+      - name: name
+        description: "Organization name as filed; null when blank."
+      - name: source_url
+        description: "Where the GivingTuesday datamart file was downloaded from."
 
   - name: stg_grants_gt990pf__grants
     description: >
@@ -65,6 +87,26 @@ models:
           FOUNDATION TRUST -> GATES FOUNDATION. Left out of `grant` (owner decision 2026-12-09, #1074).
       - name: cash_grant_amount
         description: "Amount paid in USD (numeric)."
+      - name: grantor_name
+        description: "Name of the private foundation (both filer name lines joined)."
+      - name: grantee_ein
+        description: "Always null: Form 990-PF does not ask for the recipient's EIN."
+      - name: grantee_city
+        description: "Recipient city as filed."
+      - name: grantee_zip
+        description: "Recipient 5-digit ZIP code; null when the filed value has no 5 digits."
+      - name: irc_section
+        description: "The recipient's foundation status as written on Part XV (for example PC for a public charity); null when blank."
+      - name: noncash_assistance_amount
+        description: "Always null: Part XV reports cash amounts only."
+      - name: valuation_method
+        description: "Always null on 990-PF (kept for the same shape as Schedule I)."
+      - name: noncash_description
+        description: "Always null on 990-PF (kept for the same shape as Schedule I)."
+      - name: purpose
+        description: "Purpose of the grant as filed."
+      - name: source_url
+        description: "Link to the filing or datamart file the line came from."
 
   - name: stg_grants_gt990__schedule_i
     description: >
@@ -89,3 +131,25 @@ models:
         description: "Amount of cash grant (USD)."
       - name: is_same_charity_transfer
         description: "True when grantor and grantee have the same core name (see stg_grants_gt990pf__grants); left out of `grant`."
+      - name: grantor_name
+        description: "Name of the filing (grantor) organization."
+      - name: grantee_ein
+        description: "Recipient organization's EIN as filed; null when blank."
+      - name: grantee_city
+        description: "Recipient city as filed."
+      - name: grantee_state_code
+        description: "Recipient 2-letter state code, upper case."
+      - name: grantee_zip
+        description: "Recipient ZIP code as filed."
+      - name: irc_section
+        description: "IRC section of the recipient as filed (for example 501(c)(3))."
+      - name: noncash_assistance_amount
+        description: "Amount of non-cash assistance, USD."
+      - name: valuation_method
+        description: "How the non-cash assistance was valued (for example FMV or book), as filed."
+      - name: noncash_description
+        description: "Description of the non-cash assistance, as filed."
+      - name: purpose
+        description: "Purpose of the grant or assistance, as filed."
+      - name: source_url
+        description: "Link to the filing or datamart file the line came from."
