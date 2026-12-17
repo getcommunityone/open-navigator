@@ -1,6 +1,6 @@
 ---
 title: People in meetings, claims and privacy
-description: What Open Navigator stores about people named in public meetings, how they can claim, correct or remove how we show them, and why private residents are never enriched or emailed uninvited.
+description: What CommunityOne Navigator stores about people named in public meetings, how they can claim, correct or remove how we show them, and why private residents are never enriched or emailed uninvited.
 ---
 
 # People in meetings, claims and privacy
@@ -75,7 +75,8 @@ never echoes what the person typed, and the logs record only the ids and the act
 
 **Storage.** `speaker_claim`, app-owned like `person_claim` (created by `Base.metadata.create_all`, runtime-owned in
 the Neon sync, outside the data-version hash, revoked from `public_reader` in migration 119): one row per request, PK
-`speaker_claim_id`, FK `user_id` → `user` (deleting the account deletes the requests). `public_comment_id` is text, not
+`speaker_claim_id`, FK `user_id` → `user` (deleting the account deletes a `claim`, but keeps a `hide` or `remove` with the
+account cleared: [Account deletion](./account-deletion.md)). `public_comment_id` is text, not
 a foreign key, because dbt drops and rebuilds the comment marts (the same reason as `person_claim.person_id`).
 `status` is `pending`, `approved` or `rejected`.
 
@@ -143,8 +144,9 @@ with `is_admin` whose email is in `ADMIN_EMAILS`; 401 signed out, 403 otherwise)
 
 - `GET /api/people/comments/claims?status=pending&limit=50` lists requests in one status (`pending`, `approved`,
   `rejected`), oldest first, with what the person typed (`gist`, `display_name`, `note`), `confirms_meeting`,
-  `comment_source`, `created_at` and `reviewed_at`. The moderator needs what was typed to check it against the
-  recording. The person's account (user id, email) is never returned.
+  `comment_source`, `created_at` and `reviewed_at`. `comment_source` is `public_comment`, `meeting_comment`, or
+  `passage_speaker`. A self-introduction request is listed and reviewed with the others (#4299). The moderator needs
+  what was typed to check it against the recording. The person's account (user id, email) is never returned.
 - `POST /api/people/comments/claims/{speaker_claim_id}/review` with `{"decision": "approve" | "reject"}` sets `status`
   and stamps `reviewed_at`, and answers the updated request. A moderator may change an earlier decision; the same
   decision again changes nothing. An approved hide or remove shows on the next page load (serving above). Unknown id:

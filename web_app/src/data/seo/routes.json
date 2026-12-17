@@ -303,6 +303,10 @@
       "title": "Settings"
     },
     {
+      "prefix": "/alerts",
+      "title": "Your alerts"
+    },
+    {
       "prefix": "/feed-setup",
       "title": "Feed setup"
     },

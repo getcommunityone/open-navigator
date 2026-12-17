@@ -49,137 +49,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/addresses": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Addresses
-         * @description Paged list of parcels within a jurisdiction filter.
-         *
-         *     At least one of ``state``, ``county_fips``, ``jurisdiction_id``, or
-         *     ``owner_q`` must be provided — an unfiltered scan of the bronze table
-         *     is rejected (it would table-scan millions of rows).
-         *
-         *     Example::
-         *
-         *         GET /api/addresses?state=AL&county_fips=01125&limit=200
-         *         GET /api/addresses?state=AL&owner_q=university
-         */
-        get: operations["list_addresses_api_addresses_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/addresses/by-parcel/lookup": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Address By Parcel
-         * @description Resolve a parcel number to its address record.
-         *
-         *     Uses the ``(state_code, parcel_number_formatted)`` index (see migration 074),
-         *     so this is the fast path when the polygon click only has a parcel number,
-         *     not the bronze internal id. State code is required because parcel numbers
-         *     are not nationally unique.
-         */
-        get: operations["get_address_by_parcel_api_addresses_by_parcel_lookup_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/addresses/by-source/lookup": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Address By Source
-         * @description Resolve a ``(source_dataset, source_record_id)`` pair. This is the
-         *     canonical natural-key lookup (UNIQUE constraint on the table) and is
-         *     the right path when the polygon click can carry the source attributes
-         *     directly.
-         */
-        get: operations["get_address_by_source_api_addresses_by_source_lookup_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/addresses/search": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Search Addresses
-         * @description Free-text address search — for the property-pin click flow.
-         *
-         *     The bronze table has no geometry, so we can't resolve a lat/lng pin to
-         *     a parcel row directly. Instead we ILIKE-match the situs/street string
-         *     from the geocoder. Provide ``state`` whenever possible to constrain the
-         *     scan and avoid cross-state false positives.
-         *
-         *     Returns the same envelope as the listing endpoint so callers can reuse
-         *     the rendering. Empty list (200) means "no parcel match" — distinct from
-         *     a 503 (table missing) or 4xx (bad query).
-         */
-        get: operations["search_addresses_api_addresses_search_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/addresses/{address_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Address By Id
-         * @description Look up a single property/parcel by its internal ``bronze_addresses.id``.
-         *
-         *     This is the primary "property-click → details" endpoint. The frontend
-         *     typically gets the id by clicking a parcel polygon whose attributes
-         *     include the bronze id (or by resolving via ``/addresses/by-parcel`` when
-         *     only a parcel number is available).
-         */
-        get: operations["get_address_by_id_api_addresses__address_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/admin/application-links": {
         parameters: {
             query?: never;
@@ -3223,6 +3092,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Events
+         * @description Upcoming events everywhere we hold them, in a state, or in one city or town.
+         *
+         *     Example:
+         *         GET /api/events?state=AL&city=Tuscaloosa
+         */
+        get: operations["list_events_api_events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/feed/config": {
         parameters: {
             query?: never;
@@ -3422,13 +3314,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        get?: never;
+        put?: never;
         /**
          * Governing Body
-         * @description Whether the city, the town or the county governs this address, by Census boundaries.
+         * @description Whether the city, the town or the county governs here, by Census boundaries. Nothing the reader sends is kept.
          */
-        get: operations["governing_body_api_governing_body_get"];
-        put?: never;
-        post?: never;
+        post: operations["governing_body_api_governing_body_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3442,13 +3334,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        get?: never;
+        put?: never;
         /**
          * Governing Body Officials
-         * @description The seated officials of the body that governs this address, with their district and official contacts.
+         * @description The seated officials of the body that governs here, with their district and official contacts.
          */
-        get: operations["governing_body_officials_api_governing_body_officials_get"];
-        put?: never;
-        post?: never;
+        post: operations["governing_body_officials_api_governing_body_officials_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4206,6 +4098,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete My Account
+         * @description Delete the signed-in reader's account and everything tied to it. This can't be undone.
+         */
+        delete: operations["delete_my_account_api_me_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Alerts
+         * @description The reader's alerts still to come, soonest first.
+         */
+        get: operations["get_alerts_api_me_alerts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/alerts/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read Alerts
+         * @description Mark the reader's alerts read.
+         */
+        post: operations["read_alerts_api_me_alerts_read_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/email-prefs": {
         parameters: {
             query?: never;
@@ -4629,7 +4581,7 @@ export interface paths {
         put?: never;
         /**
          * Near Home
-         * @description Records within a mile of an address, or with a ZIP code in their address. Nothing the reader sends is kept.
+         * @description Records within a mile of a point, or with a ZIP code in their address. Nothing the reader sends is kept.
          */
         post: operations["near_home_api_near_home_post"];
         delete?: never;
@@ -5148,6 +5100,29 @@ export interface paths {
          *         GET /api/places/lookup?state=AL&city=Tuscaloosa
          */
         get: operations["lookup_place_api_places_lookup_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/places/{jurisdiction_id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Place Events
+         * @description One place's upcoming events, soonest first.
+         *
+         *     Example:
+         *         GET /api/places/tuscaloosa_0177256/events
+         */
+        get: operations["place_events_api_places__jurisdiction_id__events_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7223,82 +7198,6 @@ export interface components {
             zip?: string | null;
         };
         /**
-         * AddressDetail
-         * @description One parcel/property record from ``bronze.bronze_addresses``.
-         */
-        AddressDetail: {
-            /** Appraised Value */
-            appraised_value?: number | null;
-            /** City */
-            city?: string | null;
-            /** County Fips */
-            county_fips?: string | null;
-            /** County Name */
-            county_name?: string | null;
-            /** Data Source */
-            data_source: string;
-            /** Esri Endpoint */
-            esri_endpoint?: string | null;
-            /** Id */
-            id: number;
-            /** Jurisdiction Id */
-            jurisdiction_id?: string | null;
-            /** Loaded At */
-            loaded_at?: string | null;
-            /** Owner Name */
-            owner_name?: string | null;
-            /** Parcel Number */
-            parcel_number?: string | null;
-            /** Parcel Number Formatted */
-            parcel_number_formatted?: string | null;
-            /** Postal Code */
-            postal_code?: string | null;
-            /** Raw Attributes */
-            raw_attributes?: {
-                [key: string]: unknown;
-            } | null;
-            /** Situs Full */
-            situs_full?: string | null;
-            /** Situs Location */
-            situs_location?: string | null;
-            /** Source Dataset */
-            source_dataset: string;
-            /** Source Record Id */
-            source_record_id: string;
-            /** State Abbr */
-            state_abbr?: string | null;
-            /** State Code */
-            state_code: string;
-            /** Street Line1 */
-            street_line1?: string | null;
-            /** Street Line2 */
-            street_line2?: string | null;
-            /** Street Number */
-            street_number?: string | null;
-            /** Tax Class */
-            tax_class?: string | null;
-        };
-        /** AddressListResponse */
-        AddressListResponse: {
-            /** Addresses */
-            addresses: components["schemas"]["AddressDetail"][];
-            /** County Fips */
-            county_fips?: string | null;
-            /** Jurisdiction Id */
-            jurisdiction_id?: string | null;
-            /** Limit */
-            limit: number;
-            /** Offset */
-            offset: number;
-            /** State */
-            state?: string | null;
-            /**
-             * Total
-             * @description Matching rows before LIMIT.
-             */
-            total: number;
-        };
-        /**
          * AdminApplicationLink
          * @description A link with everything the admin screen needs.
          */
@@ -7354,6 +7253,85 @@ export interface components {
              * @description Links in the list (after the stale filter).
              */
             total: number;
+        };
+        /** Alert */
+        Alert: {
+            /** Alert Match Id */
+            alert_match_id: number;
+            /**
+             * Body
+             * @description The board, when the source names one.
+             */
+            body?: string | null;
+            /**
+             * Date
+             * @description YYYY-MM-DD.
+             */
+            date: string;
+            /** Is New */
+            is_new: boolean;
+            /** Jurisdiction Name */
+            jurisdiction_name?: string | null;
+            /**
+             * Kind
+             * @description meeting or hearing, as the source has it.
+             */
+            kind: string;
+            /**
+             * Source Label
+             * @description What the link is: 'Agenda', 'Official notice'.
+             */
+            source_label: string;
+            /** State Code */
+            state_code: string;
+            /**
+             * Tentative
+             * @default false
+             */
+            tentative: boolean;
+            /**
+             * Time
+             * @description The time as the source wrote it.
+             */
+            time?: string | null;
+            /** Title */
+            title: string;
+            /** Topic Name */
+            topic_name: string;
+            /** Topic Slug */
+            topic_slug: string;
+            /**
+             * Url
+             * @description The agenda or the official notice.
+             */
+            url: string;
+            /**
+             * Where
+             * @description The government's place: 'Tuscaloosa, AL'.
+             */
+            where: string;
+        };
+        /** Alerts */
+        Alerts: {
+            /**
+             * Follows Place
+             * @description Follows at least one place. An alert needs both.
+             */
+            follows_place: boolean;
+            /**
+             * Follows Topic
+             * @description Follows at least one topic with its alerts on.
+             */
+            follows_topic: boolean;
+            /** Items */
+            items: components["schemas"]["Alert"][];
+            /**
+             * Total
+             * @description How many are coming up; items holds the soonest.
+             */
+            total: number;
+            /** Unread */
+            unread: number;
         };
         /**
          * ApplicationLink
@@ -11394,6 +11372,11 @@ export interface components {
              */
             start_seconds?: number | null;
             /**
+             * Subject
+             * @description Decision lines: the broad subject our reading gave it, e.g. 'Zoning and Land Use'; picks its drawing.
+             */
+            subject?: string | null;
+            /**
              * Summary
              * @description Copied from the source record; may hold <mark> around matched words.
              */
@@ -11534,7 +11517,7 @@ export interface components {
              * @default weekly
              * @enum {string}
              */
-            alert_frequency: "weekly" | "daily";
+            alert_frequency: "weekly" | "daily" | "site";
             /**
              * All Off
              * @default false
@@ -11548,7 +11531,7 @@ export interface components {
              * @default weekly
              * @enum {string}
              */
-            alert_frequency: "weekly" | "daily";
+            alert_frequency: "weekly" | "daily" | "site";
             /**
              * All Off
              * @default false
@@ -11563,7 +11546,7 @@ export interface components {
         /** EmailPrefsUpdate */
         EmailPrefsUpdate: {
             /** Alert Frequency */
-            alert_frequency?: ("weekly" | "daily") | null;
+            alert_frequency?: ("weekly" | "daily" | "site") | null;
             /** All Off */
             all_off?: boolean | null;
         };
@@ -12407,15 +12390,10 @@ export interface components {
         GoverningBody: {
             /** Basis */
             basis?: ("incorporated_place" | "town_or_township" | "county") | null;
-            /** @description The county the address is in (it governs county matters either way). */
+            /** @description The county the point is in (it governs county matters either way). */
             county?: components["schemas"]["api__routes__governing_body__Body"] | null;
-            /** @description The body that governs local matters at this address. */
+            /** @description The body that governs local matters at this point. */
             governing?: components["schemas"]["api__routes__governing_body__Body"] | null;
-            /**
-             * Matched Address
-             * @description The address as Census matched it.
-             */
-            matched_address?: string | null;
             /**
              * Source
              * @default U.S. Census Bureau Geocoder (current boundaries)
@@ -12447,7 +12425,7 @@ export interface components {
         };
         /**
          * GoverningOfficials
-         * @description The officials of the body that governs an address, and how to contact them (#245, CORE-4.2).
+         * @description The officials of the body that governs a point, and how to contact them (#245, CORE-4.2).
          */
         GoverningOfficials: {
             /**
@@ -12458,8 +12436,6 @@ export interface components {
             /** Basis */
             basis?: ("incorporated_place" | "town_or_township" | "county") | null;
             governing?: components["schemas"]["api__routes__governing_body__Body"] | null;
-            /** Matched Address */
-            matched_address?: string | null;
             /** Note */
             note?: string | null;
             /**
@@ -13857,6 +13833,82 @@ export interface components {
             /** N */
             n?: number | null;
         };
+        /** LocalEvent */
+        LocalEvent: {
+            /**
+             * Date Inferred
+             * @description The source printed no year; we worked it out from the weekday and the day we read it.
+             * @default false
+             */
+            date_inferred: boolean;
+            /**
+             * Event Date
+             * Format: date
+             */
+            event_date: string;
+            /**
+             * Fetched At
+             * Format: date-time
+             * @description When that source was last read.
+             */
+            fetched_at: string;
+            /**
+             * Host Kind
+             * @enum {string}
+             */
+            host_kind: "venue" | "nonprofit";
+            /**
+             * Host Name
+             * @description The venue or nonprofit putting it on.
+             */
+            host_name: string;
+            /** Jurisdiction Id */
+            jurisdiction_id?: string | null;
+            /** Local Event Id */
+            local_event_id: string;
+            /** Location */
+            location?: string | null;
+            /**
+             * Place Name
+             * @description The city or town it is in, when known.
+             */
+            place_name?: string | null;
+            /**
+             * Source Url
+             * @description The host's own page or feed the event was read from.
+             */
+            source_url: string;
+            /**
+             * Start Time
+             * @description HH:MM, local time, as the source prints it.
+             */
+            start_time?: string | null;
+            /** State Code */
+            state_code: string;
+            /** Ticket Url */
+            ticket_url?: string | null;
+            /** Title */
+            title: string;
+        };
+        /** LocalEvents */
+        LocalEvents: {
+            /**
+             * Events
+             * @default []
+             */
+            events: components["schemas"]["LocalEvent"][];
+            /**
+             * Jurisdiction Id
+             * @description The place the list was narrowed to, when one was asked for.
+             */
+            jurisdiction_id?: string | null;
+            /**
+             * Total
+             * @description Upcoming events in this scope, before the limit.
+             * @default 0
+             */
+            total: number;
+        };
         /** LocalFinanceResponse */
         LocalFinanceResponse: {
             /**
@@ -14109,6 +14161,16 @@ export interface components {
             /** Total Batches */
             total_batches: number;
         };
+        /**
+         * LookupRequest
+         * @description A point from the reader's device. Anything else, such as an address, is refused.
+         */
+        LookupRequest: {
+            /** Latitude */
+            latitude: number;
+            /** Longitude */
+            longitude: number;
+        };
         /** LookupSummary */
         LookupSummary: {
             /**
@@ -14140,6 +14202,11 @@ export interface components {
              * @default 0
              */
             verified: number;
+        };
+        /** MarkedRead */
+        MarkedRead: {
+            /** Marked */
+            marked: number;
         };
         /** MatchedPlaceOut */
         MatchedPlaceOut: {
@@ -14864,7 +14931,7 @@ export interface components {
                 [key: string]: number;
             };
             county?: components["schemas"]["api__routes__governing_body__Body"] | null;
-            /** @description The city, town or county that governs the address. */
+            /** @description The city, town or county that governs there. */
             governing?: components["schemas"]["api__routes__governing_body__Body"] | null;
             /**
              * Items
@@ -14875,14 +14942,9 @@ export interface components {
             left_out?: string | null;
             /**
              * Matched
-             * @description False when Census can't place the address, or the ZIP isn't on record.
+             * @description False when the point is in no Census area, or the ZIP isn't on record.
              */
             matched: boolean;
-            /**
-             * Matched Address
-             * @description The address as Census read it, for the reader to check.
-             */
-            matched_address?: string | null;
             /** Radius Miles */
             radius_miles?: number | null;
             /**
@@ -14898,13 +14960,20 @@ export interface components {
              */
             unavailable: ("decision" | "data_center" | "health" | "food" | "shelter" | "jobs")[];
         };
-        /** NearHomeRequest */
+        /**
+         * NearHomeRequest
+         * @description A ZIP code, or a point from the reader's device. One or the other, and nothing else.
+         */
         NearHomeRequest: {
+            /** Latitude */
+            latitude?: number | null;
+            /** Longitude */
+            longitude?: number | null;
             /**
-             * Address
-             * @description A one-line US street address, or a 5-digit ZIP code.
+             * Zip
+             * @description A 5-digit ZIP code.
              */
-            address: string;
+            zip?: string | null;
         };
         /** NearItem */
         NearItem: {
@@ -15265,6 +15334,18 @@ export interface components {
             /** State Code */
             state_code: string;
         };
+        /** OfficialsRequest */
+        OfficialsRequest: {
+            /** Latitude */
+            latitude: number;
+            /**
+             * Limit
+             * @default 10
+             */
+            limit: number;
+            /** Longitude */
+            longitude: number;
+        };
         /** OpenPublicaMeetingCard */
         OpenPublicaMeetingCard: {
             /** Body Name */
@@ -15575,6 +15656,11 @@ export interface components {
              * @default []
              */
             aliases: string[];
+            /**
+             * Can Give
+             * @default false
+             */
+            can_give: boolean;
             /** City */
             city?: string | null;
             /**
@@ -18995,7 +19081,7 @@ export interface components {
              * Comment Source
              * @enum {string}
              */
-            comment_source: "public_comment" | "meeting_comment";
+            comment_source: "public_comment" | "meeting_comment" | "passage_speaker";
             /** Confirms Meeting */
             confirms_meeting: boolean;
             /**
@@ -23106,183 +23192,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
-                };
-            };
-        };
-    };
-    list_addresses_api_addresses_get: {
-        parameters: {
-            query?: {
-                state?: string | null;
-                /** @description 3-digit county FIPS or 5-digit GEOID. */
-                county_fips?: string | null;
-                jurisdiction_id?: string | null;
-                /** @description Free-text owner_name search (uses the GIN tsvector index). */
-                owner_q?: string | null;
-                limit?: number;
-                offset?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AddressListResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_address_by_parcel_api_addresses_by_parcel_lookup_get: {
-        parameters: {
-            query: {
-                /** @description USPS state code (e.g. AL) */
-                state: string;
-                /** @description parcel_number_formatted as it appears in bronze */
-                parcel: string;
-                include_raw?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AddressDetail"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_address_by_source_api_addresses_by_source_lookup_get: {
-        parameters: {
-            query: {
-                /** @description The harvest source dataset key. */
-                source_dataset: string;
-                /** @description The id within the source dataset. */
-                source_record_id: string;
-                include_raw?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AddressDetail"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    search_addresses_api_addresses_search_get: {
-        parameters: {
-            query: {
-                /** @description Free-text query (matched against situs_full / street_line1 / city). */
-                q: string;
-                /** @description USPS state code. */
-                state?: string | null;
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AddressListResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_address_by_id_api_addresses__address_id__get: {
-        parameters: {
-            query?: {
-                /** @description Include the raw Esri attribute JSON blob in the response. */
-                include_raw?: boolean;
-            };
-            header?: never;
-            path: {
-                address_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AddressDetail"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -28180,6 +28089,43 @@ export interface operations {
             };
         };
     };
+    list_events_api_events_get: {
+        parameters: {
+            query?: {
+                /** @description 2-letter state code. */
+                state?: string | null;
+                /** @description Place name within the state. */
+                city?: string | null;
+                /** @description Only events put on by this kind of host. */
+                kind?: ("venue" | "nonprofit") | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalEvents"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_feed_config_api_feed_config_get: {
         parameters: {
             query?: never;
@@ -28528,17 +28474,18 @@ export interface operations {
             };
         };
     };
-    governing_body_api_governing_body_get: {
+    governing_body_api_governing_body_post: {
         parameters: {
-            query: {
-                /** @description A one-line US street address. */
-                address: string;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LookupRequest"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -28560,18 +28507,18 @@ export interface operations {
             };
         };
     };
-    governing_body_officials_api_governing_body_officials_get: {
+    governing_body_officials_api_governing_body_officials_post: {
         parameters: {
-            query: {
-                /** @description A one-line US street address. */
-                address: string;
-                limit?: number;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OfficialsRequest"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -28857,6 +28804,8 @@ export interface operations {
                 radius_miles?: number;
                 /** @description Service tag(s) every result must have, e.g. food_pantry. */
                 tag?: string[] | null;
+                /** @description Only listings at a place of worship of any faith, A to Z (#4319). `available` is false on a served copy built before the flag. */
+                place_of_worship?: boolean;
                 limit?: number;
             };
             header?: never;
@@ -29796,6 +29745,64 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_my_account_api_me_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_alerts_api_me_alerts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Alerts"];
+                };
+            };
+        };
+    };
+    read_alerts_api_me_alerts_read_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarkedRead"];
                 };
             };
         };
@@ -31424,6 +31431,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlaceIdentity"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    place_events_api_places__jurisdiction_id__events_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description A jurisdiction_id, or a census geoid. */
+                jurisdiction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalEvents"];
                 };
             };
             /** @description Validation Error */

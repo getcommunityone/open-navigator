@@ -1,8 +1,8 @@
-# Open Navigator MCP Server
+# CommunityOne Navigator MCP Server
 
-**Model Context Protocol (MCP) server for Open Navigator**
+**Model Context Protocol (MCP) server for CommunityOne Navigator**
 
-This directory contains the MCP server implementation that exposes Open Navigator's data sources to AI assistants like Claude.
+This directory contains the MCP server implementation that exposes CommunityOne Navigator's data sources to AI assistants like Claude.
 
 ## What's Here
 
@@ -201,7 +201,7 @@ Opens web UI to test tools interactively.
 - **MCP Protocol:** https://modelcontextprotocol.io/
 - **Anthropic MCP SDK:** https://github.com/anthropics/anthropic-sdk-python
 - **MCP Servers Repository:** https://github.com/modelcontextprotocol/servers
-- **Open Navigator Docs:** https://www.communityone.com/docs
+- **CommunityOne Navigator Docs:** https://www.communityone.com/docs
 
 ## License
 

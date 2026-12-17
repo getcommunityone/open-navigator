@@ -55,6 +55,7 @@ describe('SiteHeader newsletter and alert links (#4130)', () => {
     const body = src.match(/const stayInformedSection =[\s\S]*?\n {2}\)/)![0]
     expect(body).toContain('Past newsletters')
     expect(body).toContain('Newsletter and alerts')
+    expect(body).toContain('navigate(ALERTS_PATH)')
     expect((src.match(/\{stayInformedSection\(/g) ?? []).length).toBe(2)
   })
 })

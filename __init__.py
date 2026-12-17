@@ -1,7 +1,7 @@
-"""CommunityOne Open Navigator - Multi-Agent Policy Analysis System"""
+"""CommunityOne Navigator - Multi-Agent Policy Analysis System"""
 
 __version__ = "1.0.0"
-__author__ = "Community One"
+__author__ = "CommunityOne Navigator"
 __license__ = "MIT"
 
 from agents import (

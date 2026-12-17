@@ -15,6 +15,12 @@ CommunityOne, with the reason. It goes through our own Zeffy form. Every.org ref
 and Zeffy suggested a 17 cent tip for itself, which the reader can change. Zeffy says it charges nonprofits no fee. Gifts to
 another nonprofit stay on Every.org.
 
+**Only in states where we may ask (owner, 17 December 2026, #4339).** Our own ask shows only on pages about Alabama, Missouri,
+South Dakota or Texas. A reader whose saved town is in any other state never sees it, and a page with no state never shows it.
+The Donate card on the About page shows only to a reader whose saved town is in one of the four. The list is `ASK_STATES` in
+`web_app/src/utils/givingStates.ts`. Why these four, and how to add one:
+[Where we may ask for gifts](./nonprofit-law-and-neutrality.md#where-we-may-ask-for-gifts).
+
 ## What the reader sees
 
 After a key event fires (a meeting added to a calendar, a meeting sent to someone, an official called or emailed), a small
@@ -49,6 +55,11 @@ without it). `everyorg_slug` is on the items too but is always null: no source w
 to come: `ein` on upcoming items with `host_master_org_id`, and the action cards passing it into `GiveLine`. No donation total is shown anywhere until real donations exist, and never a made-up "raised so far" figure.
 
 Code: `web_app/src/components/actions/GiveLine.tsx`, `web_app/src/utils/donateLink.ts`, `api/routes/donations.py`.
+
+**Never to a religious or political organization (owner, 17 December 2026, #4319).** The organization page offers a give link
+only when `GET /api/organizations/{id}` says `can_give`: a 501(c)(3) that the IRS doesn't class as a church or
+religion-related, whose name says neither religious nor political. Anything unknown is no. Code: `can_give` in
+`api/routes/organizations.py`. Why: [Nonprofit law and neutrality](./nonprofit-law-and-neutrality.md).
 
 ## The link
 

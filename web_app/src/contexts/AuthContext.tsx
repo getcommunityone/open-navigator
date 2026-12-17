@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { tracedFetch } from '../lib/api';
 import { clearCachedAuthUser, readCachedAuthUser, writeCachedAuthUser } from '../lib/authUserCache';
-import { authEventFromSearch, track } from '../lib/analytics';
+import { startHeldAnalytics, trackAuthReturn } from '../lib/analytics';
 
 interface User {
   id: number;
@@ -71,8 +71,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     
     if (urlToken && !urlError) {
       // #2595: one GA4 event per completed sign-in (sign_up for a new account, login otherwise), sent before the URL is cleaned.
-      const authEvent = authEventFromSearch(window.location.search);
-      if (authEvent) track(authEvent.name, { method: authEvent.method });
+      trackAuthReturn(window.location.search);
       localStorage.setItem('auth_token', urlToken);
       clearCachedAuthUser(); // a new sign-in: never reuse the last user's entry
       setToken(urlToken);
@@ -80,6 +79,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       
       // Clean URL (remove token from address bar)
       window.history.replaceState({}, document.title, urlWithoutAuthParams());
+      startHeldAnalytics(); // #4306: only now may GA read the address
       return; // Exit early, fetchUser will handle loading state
     }
     

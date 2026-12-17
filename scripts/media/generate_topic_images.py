@@ -164,7 +164,7 @@ class TopicImageGenerator:
         draw.text((x, y), topic, font=font_large, fill=colors['text'])
         
         # Add subtitle
-        subtitle = "Open Navigator"
+        subtitle = "CommunityOne Navigator"
         sub_bbox = draw.textbbox((0, 0), subtitle, font=font_small)
         sub_width = sub_bbox[2] - sub_bbox[0]
         sub_x = (size[0] - sub_width) // 2

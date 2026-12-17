@@ -178,9 +178,12 @@ def resolve_slug(slug_or_id: str) -> tuple[str, TopicStatus]:
     """Resolve a CivicSearch theme slug or id to ``(theme slug, status)``.
 
     Unknown values (curated slugs, curated ids) come back unchanged as active. A merged theme keeps its own slug
-    here; the target is ``status.merged_into``.
+    here; the target is ``status.merged_into``. A slug that a curated topic shares with the theme it replaced is the
+    curated topic's: as the theme's, it would be merged into itself and its page would redirect to itself (#4361).
     """
     ref = str(slug_or_id).strip()
+    if ref in CURATED_SLUGS:
+        return ref, _ACTIVE
     tid: int | None = None
     if ref.lstrip("-").isdigit():
         tid = int(ref)

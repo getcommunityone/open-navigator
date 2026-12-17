@@ -65,6 +65,12 @@ models:
     read_date: "2026-12-10"
     interactive: {input_usd_per_1m: 0.25, audio_input_usd_per_1m: 0.50, cached_input_usd_per_1m: null, output_usd_per_1m: 1.50}
     batch: {input_usd_per_1m: 0.125, audio_input_usd_per_1m: 0.25, cached_input_usd_per_1m: null, output_usd_per_1m: 0.75}
+  # gemini-3.1-flash-image (#4369): pictures are $60 per 1M output tokens (1,120 tokens, $0.067, at 1K). The reply's few text
+  # and thinking tokens are $3 per 1M but are counted here at the picture rate, so the cost is an upper bound.
+  gemini-3.1-flash-image:
+    source: https://aistudio.google.com/docs/pricing
+    read_date: "2026-12-17"
+    interactive: {input_usd_per_1m: 0.50, cached_input_usd_per_1m: null, output_usd_per_1m: 60.00}
   gemini-3.5-flash-lite:
     source: https://ai.google.dev/gemini-api/docs/pricing
     read_date: "2026-11-14"

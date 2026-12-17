@@ -1,7 +1,7 @@
 ---
 sidebar_position: 36
 title: Data center companies and projects
-description: How Open Navigator models data center companies (in the organization master) and projects, with a source for every figure (#531).
+description: How CommunityOne Navigator models data center companies (in the organization master) and projects, with a source for every figure (#531).
 ---
 
 # Data center companies and projects

@@ -38,6 +38,15 @@ These organizations already give us software or a nonprofit discount:
 - [TechSoup: Intuit QuickBooks](https://www.techsoup.org/intuit) — bookkeeping discount
 - [GitHub for Nonprofits](https://github.com/solutions/industry/nonprofits) — code hosting, and free automated checks because our code is public
 
+We have asked these organizations for support and are waiting for an answer:
+
+- [Databricks for Good](https://www.databricks.com/dataaisummit/session/data-ai-good-how-nonprofits-are-transforming-mission-impact-databricks) — computing credits (asked May 2026)
+- [John Snow Labs](https://www.johnsnowlabs.com/spark-nlp-for-research-and-education/) — a free research license for its language software (asked November 2026)
+
+Declined for now:
+
+- [Google Ad Grants](https://www.google.com/grants/) — free search ads, to help people find their town's meetings (declined June 2026; we plan to apply again)
+
 <a href="web_docs/docs/pitch/full-text-and-notes.md"><img src="web_docs/static/img/deck-cover.png" alt="Local decisions shape daily life. Most people never see them." width="480"></a>
 
 | For | Go to |
@@ -225,6 +234,14 @@ summary is never used as evidence. More: [how CommunityOne Navigator uses AI](we
 on a branch `<type>/<issue>-<slug>`, through a pull request that closes it. See [AGENTS.md](AGENTS.md) and
 [CONTRIBUTING.md](CONTRIBUTING.md).
 </details>
+
+## Credit us
+
+If you use our code, data or findings, please credit **[CommunityOne Navigator](https://www.communityone.com)** and link
+to the site. Writing a paper? Use "Cite this repository" on GitHub, or the [BibTeX entry](CITATIONS.md#-how-to-cite-this-project).
+
+This is a request. What the [MIT License](LICENSE) requires is that copies of the code keep our copyright line and the
+license text. Data from other sources keeps its own terms: see [CITATIONS.md](CITATIONS.md).
 
 ---
 

@@ -146,6 +146,26 @@ export function authEventFromSearch(search: string): { name: 'sign_up' | 'login'
   return { name, method }
 }
 
+/** Sends the one GA event for the sign-in this address is the return from, and says which; null when it isn't one (#4306). */
+export function trackAuthReturn(search: string): 'sign_up' | 'login' | null {
+  const event = authEventFromSearch(search)
+  if (!event) return null
+  track(event.name, { method: event.method })
+  return event.name
+}
+
+/**
+ * `index.html` holds GA back on an address with a sign-in token, since GA sends the address it finds (#4306). Called once
+ * the token is out of the address bar; the events queued until then go out with the clean address.
+ */
+export function startHeldAnalytics(): void {
+  const w = typeof window === 'undefined' ? undefined : (window as unknown as { __gaStart?: () => void })
+  const start = w?.__gaStart
+  if (!w || !start) return
+  delete w.__gaStart
+  start()
+}
+
 /**
  * The GA client id from the `_ga` cookie ("GA1.1.123.456" -> "123.456"), so a donation reported later by the server lands
  * on the session whose action prompted it (#2348). Null without GA or the cookie.

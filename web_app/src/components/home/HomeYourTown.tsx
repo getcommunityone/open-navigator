@@ -88,7 +88,7 @@ export default function HomeYourTown({ town }: { town: HomeTown }) {
       )}
       {place.data && (stories.length > 0 || upcoming.length > 0) && (
         <div className={stories.length > 0 && upcoming.length > 0 ? 'grid gap-8 lg:grid-cols-[2fr_1fr]' : ''}>
-          {edition && stories.length > 0 && <TopStories edition={edition} place={place.data} video={false} />}
+          {edition && stories.length > 0 && <TopStories edition={edition} place={place.data} compact={upcoming.length === 0} />}
           <ComingUp lines={upcoming.slice(0, 4)} today={today} place={place.data} rollup={rollup} />
         </div>
       )}

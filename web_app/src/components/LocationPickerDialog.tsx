@@ -135,8 +135,8 @@ export default function LocationPickerDialog({ open, onClose, current, onPicked,
         </div>
         <p className="text-gray-600 mb-6">
           {current
-            ? `Currently set to ${current}. Enter a new address to change your location.`
-            : 'Enter your address to see the meetings, votes, spending, and debates near you.'}
+            ? `Currently set to ${current}. Enter another ZIP code, city or county to change it.`
+            : 'Enter your ZIP code to see the meetings, votes, spending, and debates near you.'}
         </p>
         {current && thisWeekHref && (
           <p className="mb-4">

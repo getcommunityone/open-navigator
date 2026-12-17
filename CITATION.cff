@@ -1,0 +1,11 @@
+cff-version: 1.2.0
+message: "If you use CommunityOne Navigator, please credit it and link to https://www.communityone.com."
+title: "CommunityOne Navigator"
+type: software
+authors:
+  - name: "CommunityOne Navigator"
+    website: "https://www.communityone.com"
+abstract: "Reads the public records of U.S. local governments and shows what was decided, with the passage from the record that says so."
+url: "https://www.communityone.com"
+repository-code: "https://github.com/getcommunityone/open-navigator"
+license: MIT

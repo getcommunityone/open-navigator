@@ -220,14 +220,26 @@ in served data stay "First L." unless the person claims their comment and choose
 
 ## Our users' data
 
-- **Minimize.** We collect only what a feature needs and say why. An address typed to look up local taxes is used for
-  the lookup and not stored ([Contact form privacy](./contact-form-privacy.md) is the model).
-- **A typed address finds the place and is dropped (#4258).** The browser keeps only the state, county, city and kind of
+- **Minimize.** We collect only what a feature needs and say why. Local taxes are looked up from a ZIP, city or
+  county ([Contact form privacy](./contact-form-privacy.md) is the model).
+- **Finding a town never asks for a street address (owner, 2026-12-17, #4306).** We don't ask for, or store, the address
+  of a reader who isn't donating. The home box, the town picker, Settings and the tax steps take a ZIP, a city or a
+  county, and an address typed there anyway is not sent to the geocoder. A donor's address is asked for by the payment
+  company, not by us.
+- **What a reader types finds the place and is dropped (#4258).** The browser keeps only the state, county, city and kind of
   place (`savedPlace`). The geocoder's query is masked in the access log and in traces.
-- **A home address finds what is near it and is dropped (#4216).** `POST /api/near-home` takes the address in the request
-  body, sends it to the U.S. Census Geocoder, answers once and keeps nothing: not the address, its point or its block
-  group. Distances are rounded to a tenth of a mile, and a decision is listed without the address it is about. If a
-  reader later follows their neighborhood, only its Census block group is saved.
+- **Parcel owner names are not served (#4351).** `bronze.bronze_addresses` keeps the county's owner field locally. No API route reads it, and the copy to the hosted database leaves that table out even when it is named.
+- **No page asks a reader for a street address (owner, 2026-12-17, #4340).** This replaces #4312, which let `/who-governs`
+  and `/near-home` ask. Both take a ZIP code or the device's location, and `POST /api/governing-body` and
+  `POST /api/near-home` refuse a body that holds an address. When the city limits split a ZIP, the reader picks the side.
+  The census map's search finds places, not addresses. A form may still ask for a public place's address, such as where a
+  service in an obituary is held.
+- **A location is used for one answer and dropped (#4312, #4216).** The browser asks for it only when the reader presses the
+  button, rounds it to about 11 meters and sends it in a request body. We pass it to the U.S. Census Geocoder, answer once
+  and keep nothing: not the point or its block group. Distances are rounded to a tenth of a mile, and a decision is listed
+  without the address it is about. If a reader later follows their neighborhood, only its Census block group is saved. An
+  error's text can hold the point (the Census link is in it), so only the error's type is logged or traced;
+  `tests/test_api_governing_body_244.py` and `tests/test_api_near_home_4216.py` fail if a point reaches a log or a span.
 - **Keep it short.** Data is kept only as long as the feature needs it, then deleted.
 - **Never sell or share** users' data.
 - **Delete on request.** A user can delete their account and what they saved. State privacy laws (California's

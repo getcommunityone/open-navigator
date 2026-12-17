@@ -11,7 +11,7 @@ political-financial picture.
 
 ```
 ┌────────────────────────────────────────────────────────┐
-│            OPEN NAVIGATOR DATA ECOSYSTEM                 │
+│          COMMUNITYONE NAVIGATOR DATA ECOSYSTEM           │
 ├────────────────────────────────────────────────────────┤
 │                                                          │
 │  EXISTING DATA           NEW INTEGRATIONS                │

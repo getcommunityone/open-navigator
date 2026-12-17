@@ -20,4 +20,10 @@ describe('home page section order (#4138)', () => {
     for (const kept of ['', '#data-stories', '#places']) expect(movedHomeSection(kept)).toBeNull()
     expect(src).toContain('id="places"')
   })
+
+  it('stops the story section at the header, not under it (#4307)', () => {
+    const story = readFileSync(new URL('../components/home/HomeDataStories.tsx', import.meta.url), 'utf8')
+    const section = story.match(/<section id="data-stories"[^>]*>/)?.[0] ?? ''
+    expect(section).toContain("scrollMarginTop: 'var(--site-header-h, 104px)'")
+  })
 })

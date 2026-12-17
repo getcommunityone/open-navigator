@@ -42,7 +42,7 @@ from typing import Any, Optional, Sequence
 
 from loguru import logger
 
-from scrapers.platforms import granicus, legistar, public_portals, public_video
+from scrapers.platforms import granicus, legistar, powerdms, public_portals, public_video
 from scrapers.platforms.discover import (
     PortalTarget,
     load_candidates,
@@ -78,6 +78,16 @@ async def read_target(
         )
     if t.platform in public_video.READABLE:
         return await public_video.read_portal(
+            http,
+            url=t.url or t.portal,
+            since=args.since,
+            jurisdiction_id=t.jurisdiction_id,
+            state_code=t.state_code,
+            found_via=t.found_via,
+            data_center=t.data_center,
+        )
+    if t.platform in powerdms.READABLE:
+        return await powerdms.read_portal(
             http,
             url=t.url or t.portal,
             since=args.since,
@@ -261,7 +271,7 @@ def resolve_civicclerk_tenant(value: str) -> str:
     return slug
 
 
-READABLE_PLATFORMS = frozenset({"granicus", "legistar"}) | public_video.READABLE | public_portals.READABLE
+READABLE_PLATFORMS = frozenset({"granicus", "legistar"}) | public_video.READABLE | public_portals.READABLE | powerdms.READABLE
 
 
 def _history_sources(store: Any, jurisdiction_id: str) -> tuple[list[dict[str, Any]], Optional[str]]:
@@ -343,7 +353,8 @@ async def run(args: argparse.Namespace, store: Any) -> dict[str, Any]:
     targets: list[PortalTarget] = []
     history_rows: dict[tuple[str, str], dict[str, Any]] = {}
     unread_rows: list[dict[str, Any]] = []
-    manual = bool(args.legistar_client or args.granicus_host or getattr(args, "civicclerk_tenant", None))
+    manual = bool(args.legistar_client or args.granicus_host or getattr(args, "civicclerk_tenant", None)
+                  or getattr(args, "powerdms_site", None))
     if args.jurisdiction_id and not manual and not args.data_center:
         if store is None:
             raise SystemExit("--jurisdiction-id alone needs the warehouse (it reads the meeting source history)")
@@ -386,6 +397,13 @@ async def run(args: argparse.Namespace, store: Any) -> dict[str, Any]:
                 url=f"https://{portal_host}/",
             )
         )
+
+    for site in getattr(args, "powerdms_site", None) or []:
+        key = powerdms.site_key(site)
+        if key is None:
+            raise SystemExit(f"invalid --powerdms-site: {site!r}")
+        targets.append(PortalTarget(powerdms.PLATFORM, powerdms.portal_name(key), args.jurisdiction_id, args.state_code,
+                                    found_via="manual", url=f"https://{powerdms.HOST}/{key}/tree"))
 
     results: list[PortalResult] = []
     outcomes: list[tuple[dict[str, Any], str, Optional[str]]] = []
@@ -442,6 +460,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--legistar-client", action="append", help="read this Legistar client (repeatable)")
     p.add_argument("--granicus-host", action="append", help="read this Granicus host (repeatable)")
     p.add_argument("--civicclerk-tenant", action="append", help="read this CivicClerk tenant or portal host (repeatable)")
+    p.add_argument("--powerdms-site", action="append", help="read this PowerDMS public library, by key or URL (repeatable)")
     p.add_argument("--granicus-view-id", type=int, action="append")
     p.add_argument("--jurisdiction-id", help="jurisdiction for --legistar-client / --granicus-host / --civicclerk-tenant; "
                    "alone, read that government's current sources from the dated history (#1824)")

@@ -3,13 +3,13 @@
 apiVersion: v1.0.0
 kind: DataProduct
 id: open-navigator-public-api
-name: Open Navigator public API
+name: CommunityOne Navigator public API
 version: 1.0.0
 status: active
 domain: civic
 description:
-  purpose: The tables the Open Navigator public API serves from the `public` schema, each described by an ODCS data contract.
-  usage: Read through the Open Navigator public API. Each output port is one table; its contractId names the ODCS contract in dbt_project/contracts/ that gives its columns, keys and quality rules.
+  purpose: The tables the CommunityOne Navigator public API serves from the `public` schema, each described by an ODCS data contract.
+  usage: Read through the CommunityOne Navigator public API. Each output port is one table; its contractId names the ODCS contract in dbt_project/contracts/ that gives its columns, keys and quality rules.
   limitations: 'Lists the served tables that have an enforced dbt contract; the others are listed in web_docs/docs/development/data-contracts.md. Structure only: no row counts, freshness or service levels.'
 tags:
 - open-navigator
@@ -660,6 +660,11 @@ outputPorts:
   contractId: open-navigator-public-organization_event
   type: table
   description: Upcoming events nonprofits publish on their own websites (schema.org Event or iCal), one row per event (#1347).
+- name: local_event
+  version: 1.0.0
+  contractId: open-navigator-public-local_event
+  type: table
+  description: 'Things to go to in a place (#4223, contract from #4329): shows at public venues and events nonprofits publish on their own sites, one row per host, date and title.'
 - name: organization_meeting_mention
   version: 1.0.0
   contractId: open-navigator-public-organization_meeting_mention

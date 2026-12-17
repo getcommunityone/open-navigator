@@ -7,7 +7,7 @@ export function townPath(jurisdictionId: string, section?: TownSection): string 
   return section ? `${base}/${section}` : base
 }
 
-export type TownSection = 'meetings' | 'government' | 'money' | 'community'
+export type TownSection = 'meetings' | 'government' | 'money' | 'community' | 'events'
 
 export interface TownTab {
   key: 'front' | TownSection | 'weekly'
@@ -18,19 +18,20 @@ export interface TownTab {
 }
 
 /**
- * The tabs a town shows. The site map also names Local News, Schools, Public Safety, Events and Public Notices: each is
- * added here once we hold records for it, so no tab opens an empty page.
+ * The tabs a town shows. Events shows only when the town has upcoming ones (#4223). The site map also names Local
+ * News, Schools, Public Safety and Public Notices: each is added here once we hold records for it, so no tab opens an empty page.
  */
-export function townTabs(jurisdictionId: string, hasWeekly = true): TownTab[] {
+export function townTabs(jurisdictionId: string, { weekly = true, events = false }: { weekly?: boolean; events?: boolean } = {}): TownTab[] {
   const tabs: TownTab[] = [
     { key: 'front', label: 'Front Page', to: townPath(jurisdictionId), end: true },
     { key: 'government', label: 'Government', to: townPath(jurisdictionId, 'government') },
     { key: 'community', label: 'Community', to: townPath(jurisdictionId, 'community') },
+    { key: 'events', label: 'Events', to: townPath(jurisdictionId, 'events') },
     { key: 'meetings', label: 'Meetings', to: townPath(jurisdictionId, 'meetings') },
     { key: 'money', label: PLAIN_NAMES.taxes, to: townPath(jurisdictionId, 'money') },
     { key: 'weekly', label: 'Our Town Weekly', to: `/this-week/${encodeURIComponent(jurisdictionId)}` },
   ]
-  return hasWeekly ? tabs : tabs.filter((t) => t.key !== 'weekly')
+  return tabs.filter((t) => (t.key !== 'weekly' || weekly) && (t.key !== 'events' || events))
 }
 
 export interface Crumb {
@@ -60,4 +61,15 @@ export function townCrumbs(place: {
 /** "Wednesday, December 16". */
 export function mastheadDate(d: Date): string {
   return d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
+}
+
+/** "Thursday, December 17 • Tuscaloosa County, AL", as far as the record goes: a county or state page names no county. */
+export function townDateline(
+  place: { jurisdiction_type: string; state_code?: string | null; state?: string | null; county_name?: string | null },
+  d: Date,
+): string {
+  const county = place.jurisdiction_type === 'county' || place.jurisdiction_type === 'state' ? null : place.county_name
+  const state = place.jurisdiction_type === 'state' ? null : county ? place.state_code : place.state
+  const where = [county, state].filter(Boolean).join(', ')
+  return where ? `${mastheadDate(d)} • ${where}` : mastheadDate(d)
 }

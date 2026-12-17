@@ -422,7 +422,7 @@ Available downloaders:
     )
 
     logger.info("=" * 80)
-    logger.info("  OPEN NAVIGATOR — BRONZE DOWNLOAD")
+    logger.info("  COMMUNITYONE NAVIGATOR — BRONZE DOWNLOAD")
     logger.info(f"  {started_at.strftime('%Y-%m-%d %H:%M:%S')}  (run: {run_id})  machine: {MACHINE_ID}")
     logger.info("=" * 80)
 

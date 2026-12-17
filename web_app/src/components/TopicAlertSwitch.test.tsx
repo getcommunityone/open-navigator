@@ -74,12 +74,12 @@ describe('the topic follow button says it before the click', () => {
   it('Follow, then the alerts line, tied to the button', () => {
     const html = render(<FollowTargetButton targetType="topic" targetId="data-centers" name="Data centers" />)
     expect(html).toContain('>Follow<')
-    expect(html).toContain('· you&#x27;ll get an email when Data centers is on an agenda in a place you follow')
+    expect(html).toContain('· you&#x27;ll get an alert when Data centers is on an agenda in a place you follow')
     expect(html).toContain('aria-describedby="follow-email-topic-data-centers"')
   })
 
   it('names the topic, or says "this topic" without a name', () => {
-    expect(topicAlertPromise(null)).toBe("you'll get an email when this topic is on an agenda in a place you follow")
+    expect(topicAlertPromise(null)).toBe("you'll get an alert when this topic is on an agenda in a place you follow")
   })
 
   it('once followed: the switch with the server setting, and no promise', () => {
@@ -91,7 +91,7 @@ describe('the topic follow button says it before the click', () => {
     })
     expect(html).toContain('>Following<')
     expect(html).not.toContain('you&#x27;ll get')
-    expect(html).toContain('Alerts for Data centers by email: <strong>on</strong>')
+    expect(html).toContain('Alerts for Data centers: <strong>on</strong>')
     expect(html).not.toContain(FOLLOW_A_PLACE)
   })
 })
@@ -117,7 +117,7 @@ describe('the topic alerts switch', () => {
   })
 
   it('labels the switch with the topic', () => {
-    expect(topicAlertLabel('Data centers')).toBe('Alerts for Data centers by email')
+    expect(topicAlertLabel('Data centers')).toBe('Alerts for Data centers')
   })
 })
 

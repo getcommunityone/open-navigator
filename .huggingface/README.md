@@ -1,5 +1,5 @@
 ---
-title: CommunityOne - Open Navigator
+title: CommunityOne Navigator
 emoji: 🏛️
 colorFrom: blue
 colorTo: green
@@ -15,7 +15,7 @@ tags:
   - open-data
 ---
 
-# 🏛️ CommunityOne - Open Navigator
+# 🏛️ CommunityOne Navigator
 
 **Track local governments across the U.S. Monitor 1.8M nonprofits. Amplify your voice.**
 

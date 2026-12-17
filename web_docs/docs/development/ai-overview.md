@@ -1,12 +1,12 @@
 ---
 sidebar_position: 1
-title: How Open Navigator uses AI
-description: Where Open Navigator uses language models, what "noise" in a model's context means, and how model runs are traced (the usage log and MLflow traces).
+title: How CommunityOne Navigator uses AI
+description: Where CommunityOne Navigator uses language models, what "noise" in a model's context means, and how model runs are traced (the usage log and MLflow traces).
 ---
 
-# How Open Navigator uses AI
+# How CommunityOne Navigator uses AI
 
-Open Navigator uses language models to read public meeting records and pull out what was decided. Everything a model
+CommunityOne Navigator uses language models to read public meeting records and pull out what was decided. Everything a model
 produces that reaches the site has to trace back to the real record, with a verbatim quote as evidence
 (`CLAUDE.md`, "No Fabricated Data"). This page says where models are used, explains one idea that comes up often,
 **noise**, and describes how model runs are recorded and traced.

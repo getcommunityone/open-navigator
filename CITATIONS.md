@@ -411,7 +411,7 @@ Some states require special setup or API credentials to access their legislative
 }
 ```
 
-**Relevance to Open Navigator:**
+**Relevance to CommunityOne Navigator:**
 - Their bill categorization methodology informs our state-level topic extraction
 - Proven approach to making complex legislation accessible
 - Open source codebase provides technical patterns for legislative data processing
@@ -1850,7 +1850,7 @@ A philanthropic initiative providing cloud data platform credits and technical s
 - ✅ **Social impact organizations** - Civic engagement, public good projects
 - ✅ **Government agencies** - Case-by-case evaluation for civic data initiatives
 
-**CommunityOne/Open Navigator Alignment:**
+**CommunityOne Navigator Alignment:**
 This project appears well-suited for the program as a civic engagement and social good initiative. Eligibility would depend on establishing formal nonprofit status or academic partnership.
 
 **Program Benefits:**
@@ -1863,7 +1863,7 @@ This project appears well-suited for the program as a civic engagement and socia
 - **MLflow** for AI/ML experiment tracking
 - **Databricks SQL** for analytics and dashboards
 
-**What This Enables for Open Navigator:**
+**What This Enables for CommunityOne Navigator:**
 - **Data Publishing**: Share 1.8M nonprofit profiles, 4.5M+ legislative documents via Databricks Marketplace
 - **Unity Catalog**: Organize data assets with enterprise-grade governance
 - **Delta Sharing**: Distribute datasets to enterprise/research consumers without data copying
@@ -1981,7 +1981,7 @@ Meta Llama 3 Community License permits:
 - ❌ Cannot use for organizations with >700M monthly active users without separate license
 
 **Our Compliance:**
-- Open Navigator is a civic engagement tool with <1M users (compliant)
+- CommunityOne Navigator is a civic engagement tool with <1M users (compliant)
 - We distribute analysis results (JSON/Parquet) under MIT license (permitted)
 - We attribute Meta AI and link to license (required)
 - We do not use outputs to train competing LLMs (compliant)
@@ -2324,24 +2324,28 @@ Special thanks to:
 
 ## 📖 **How to Cite This Project**
 
-If you use Open Navigator in your research, please cite:
+If you use CommunityOne Navigator in an article, a paper, a website or your own software, please credit it and link to
+the site:
 
-```
-Open Navigator
-GitHub: https://github.com/getcommunityone/open-navigator-for-engagement
-License: MIT
-```
+> [CommunityOne Navigator](https://www.communityone.com)
 
-**BibTeX:**
+For a paper, use this BibTeX entry, or "Cite this repository" on the
+[GitHub page](https://github.com/getcommunityone/open-navigator):
+
 ```bibtex
-@software{open-navigator-2026,
-    title = {Open Navigator},
-    author = {Community One},
+@software{communityone_navigator_2026,
+    title = {{CommunityOne Navigator}},
+    author = {{CommunityOne Navigator}},
     year = {2026},
-    url = {https://github.com/getcommunityone/open-navigator-for-engagement},
+    url = {https://www.communityone.com},
+    note = {Code: https://github.com/getcommunityone/open-navigator},
     license = {MIT}
 }
 ```
+
+This is a request, not a condition of the license. The MIT License asks one thing: copies of the code, or of a
+substantial part of it, keep our copyright line and the license text. Data from other sources keeps its own terms and
+credits, listed on this page.
 
 ---
 

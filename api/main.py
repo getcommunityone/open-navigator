@@ -462,7 +462,7 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
 @app.exception_handler(500)
 async def internal_server_error_handler(request: Request, exc: Exception):
     """Handle internal server errors with a generic message (hide details from users)."""
-    logger.error(f"Internal server error on {request.url.path}: {exc}")
+    logger.error(f"Internal server error on {redact_locations(request.url.path)}: {exc}")  # no ZIP (#4312)
     return error_response(
         request,
         status_code=500,
@@ -478,7 +478,9 @@ from api.routes import social as social_routes
 from api.routes import follows as follows_routes
 from api.routes import unsubscribe as unsubscribe_routes
 from api.routes import email_prefs as email_prefs_routes
+from api.routes import site_alerts as site_alerts_routes
 from api.routes import phone as phone_routes
+from api.routes import account as account_routes
 from api.routes import favorite_places as favorite_places_routes
 from api.routes import search as search_routes
 from api.routes import people as people_routes
@@ -509,7 +511,6 @@ from api.routes import batch_jobs as batch_jobs_routes
 from api.routes import batch_job_sources as batch_job_sources_routes
 from api.routes import deployments as deployments_routes
 from api.routes import locations as locations_routes
-from api.routes import addresses as addresses_routes
 from api.routes import geocode as geocode_routes
 from api.routes import cpi as cpi_routes
 from api.routes import grants as grants_routes
@@ -569,7 +570,9 @@ app.include_router(follows_routes.router, prefix="/api")
 app.include_router(unsubscribe_routes.router, prefix="/api")
 # #3578: the signed-in reader's email settings (alert frequency, stop all); never cached (no-store, not on the allowlist).
 app.include_router(email_prefs_routes.router, prefix="/api")
+app.include_router(site_alerts_routes.router, prefix="/api")
 app.include_router(phone_routes.router, prefix="/api")
+app.include_router(account_routes.router, prefix="/api")  # #4294: a reader deletes their own account
 # #4251: Our Town Weekly with only an email address (double opt-in); public, never cached (no-store).
 from api.routes import newsletter as newsletter_routes
 
@@ -609,7 +612,6 @@ app.include_router(batch_job_sources_routes.router, prefix="/api")  # before bat
 app.include_router(batch_jobs_routes.router, prefix="/api")
 app.include_router(deployments_routes.router, prefix="/api")
 app.include_router(locations_routes.router, prefix="/api")
-app.include_router(addresses_routes.router, prefix="/api")
 app.include_router(geocode_routes.router, prefix="/api")
 app.include_router(cpi_routes.router, prefix="/api", tags=["cpi"])
 app.include_router(grants_routes.router, prefix="/api")
@@ -697,6 +699,7 @@ app.include_router(data_center_drill_routes.router, prefix="/api")
 from api.routes import data_center_sites_timeline as data_center_sites_timeline_routes
 from api.routes import recorded_coverage as recorded_coverage_routes
 from api.routes import places as places_routes  # Your town pages (#4204)
+from api.routes import local_events as local_events_routes  # the Events tab and /events (#4223)
 from api.routes import editions as editions_routes  # weekly editions (#3514)
 
 app.include_router(data_center_sites_timeline_routes.router, prefix="/api")
@@ -775,6 +778,7 @@ from api.routes import version as version_routes
 
 app.include_router(version_routes.router, prefix="/api")
 app.include_router(places_routes.router, prefix="/api")  # #4204
+app.include_router(local_events_routes.router, prefix="/api")  # #4223
 app.include_router(editions_routes.router, prefix="/api")
 # Data-center job-application links (#248): public list + admin screen.
 from api.routes import application_links as application_links_routes

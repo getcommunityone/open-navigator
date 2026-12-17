@@ -306,7 +306,7 @@ def build_ics(event: MeetingCalendarEvent, *, now: datetime | None = None) -> st
     lines = [
         "BEGIN:VCALENDAR",
         "VERSION:2.0",
-        "PRODID:-//Open Navigator//Meeting calendar//EN",
+        "PRODID:-//CommunityOne Navigator//Meeting calendar//EN",
         "CALSCALE:GREGORIAN",
         "METHOD:PUBLISH",
     ]

@@ -152,7 +152,7 @@ Use other projects for **patterns and optional components**, not as plug-in repl
 ### Crawler (URL discovery)
 
 - **[A11yWatch Lite](https://github.com/a11ywatch/a11ywatch)** ships a Rust **crawler** (see their `docker-compose` and linked **crawler** repo) that is useful **inspiration** or a **standalone sidecar** if you need fast multi-page discovery.
-- **Open Navigator** today uses **canonical homepages** from `intermediate.int_jurisdiction_websites` via `export_urls`. Dropping in their crawler still means **your own manifest format**, auth, and rate limits—plan integration work, not a one-line swap.
+- **CommunityOne Navigator** today uses **canonical homepages** from `intermediate.int_jurisdiction_websites` via `export_urls`. Dropping in their crawler still means **your own manifest format**, auth, and rate limits—plan integration work, not a one-line swap.
 
 ### Pagemind / Chrome (flaky pages, CDP)
 
@@ -253,7 +253,7 @@ DDL: `packages/hosting/scripts/neon/migrations/033_create_bronze_jurisdiction_pd
 | `LIGHTHOUSE_NAV_RETRIES` | (uses `AXE_NAV_RETRIES`) | Retries per URL if Lighthouse run throws (same backoff as axe unless overridden) |
 | `LIGHTHOUSE_RETRY_BACKOFF_MS` | (uses `AXE_RETRY_BACKOFF_MS`) | Linear backoff between Lighthouse attempts |
 | `LIGHTHOUSE_MAX_WAIT_FOR_LOAD_MS` | (uses `AXE_NAV_TIMEOUT_MS` or `60000`) | Lighthouse **`maxWaitForLoad`** (page load cap) |
-| `ACCESSIBILITY_USER_AGENT` | Open Navigator bot | Request header |
+| `ACCESSIBILITY_USER_AGENT` | `OpenNavigator-AccessibilityBot/1.0` | Request header |
 | `VERAPDF_USE_DOCKER` | `true` | Run `docker run verapdf/cli …` |
 | `VERAPDF_DOCKER_IMAGE` | `verapdf/cli:v1.30.1` | CLI image |
 | `VERAPDF_FLAVOURS` | `ua1` | Comma-separated: `ua1`, `ua2`, `1b`, `2b`, … |

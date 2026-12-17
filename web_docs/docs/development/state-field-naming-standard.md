@@ -6,7 +6,7 @@ sidebar_position: 5
 
 ## Overview
 
-This document defines the **mandatory naming convention** for state-related fields across all Open Navigator databases, parquet files, and code.
+This document defines the **mandatory naming convention** for state-related fields across all CommunityOne Navigator databases, parquet files, and code.
 
 ## Standard
 
@@ -242,7 +242,7 @@ STATE_NAME_TO_CODE = {v: k for k, v in STATE_CODE_TO_NAME.items()}
 
 | Standard | 2-Letter Code | Full Name | Notes |
 |----------|---------------|-----------|-------|
-| **Open Navigator** | `state_code` | `state` | Yes Recommended |
+| **CommunityOne Navigator** | `state_code` | `state` | Yes Recommended |
 | LocalView (Harvard) | (none) | `state_name` | Good, but incomplete |
 | Legacy databases | `state` or `state_abbr` | `state_name` | No Ambiguous |
 | Census Bureau | `STUSAB` | `NAME` | Federal standard |
