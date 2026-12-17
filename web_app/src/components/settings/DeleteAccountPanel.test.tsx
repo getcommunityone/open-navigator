@@ -1,12 +1,12 @@
 // #4294: the delete account panel asks first, says what goes and what stays, and never claims success on an error.
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { DeleteAccountView, WHAT_GOES, WHAT_STAYS } from './DeleteAccountPanel'
+import { DeleteAccountView, deleteProblem, WHAT_GOES, WHAT_STAYS, type DeleteProblem } from './DeleteAccountPanel'
 
 const noop = () => {}
-const render = (p: { asking?: boolean; busy?: boolean; error?: boolean } = {}) =>
+const render = (p: { asking?: boolean; busy?: boolean; problem?: DeleteProblem } = {}) =>
   renderToStaticMarkup(
-    <DeleteAccountView asking={p.asking ?? false} busy={p.busy ?? false} error={p.error ?? false} onAsk={noop} onKeep={noop} onDelete={noop} />,
+    <DeleteAccountView asking={p.asking ?? false} busy={p.busy ?? false} problem={p.problem ?? null} onAsk={noop} onKeep={noop} onDelete={noop} />,
   )
 
 describe('DeleteAccountView', () => {
@@ -31,9 +31,19 @@ describe('DeleteAccountView', () => {
   })
 
   it('on an error says nothing was changed and how to reach us', () => {
-    const html = render({ asking: true, error: true })
+    const html = render({ asking: true, problem: 'unchanged' })
     expect(html).toContain('role="alert"')
     expect(html).toContain('nothing was changed')
     expect(html).toContain('mailto:')
+  })
+
+  it('never says nothing was changed unless the API said so', () => {
+    expect(deleteProblem({ response: { status: 503 } })).toBe('unchanged')
+    for (const error of [{ response: { status: 401 } }, { response: { status: 504 } }, new Error('timeout'), null]) {
+      expect(deleteProblem(error)).toBe('unknown')
+    }
+    const html = render({ asking: true, problem: 'unknown' })
+    expect(html).toContain('tell whether your account was deleted')
+    expect(html).not.toContain('nothing was changed')
   })
 })

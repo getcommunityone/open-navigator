@@ -19,16 +19,17 @@ Issue: [#4294](https://github.com/getcommunityone/open-navigator/issues/4294). T
 | Follows, saved places, email settings, alerts, phone number, email and text records, page claims | Deleted with the account (foreign keys) |
 | Other readers' follows of this account | Deleted |
 | Pending newsletter sign-ups for the same address | Deleted |
-| Contact form messages from the same address | The address is cleared; the row stays, as its [retention rule](contact-form-privacy.md) does |
+| Contact form messages from the same address | The address is cleared; the name, subject and row stay, as its [retention rule](contact-form-privacy.md) does |
 | Data center job links an admin added | Stay, without the account |
 | Requests to hide a name or remove a quote (`speaker_claim`) | Stay in force, with the account and everything typed cleared |
-| Obituaries and obituary removal requests | Not touched: they aren't tied to an account |
+| Obituaries and obituary removal requests | Not touched, including the sender's address: they aren't tied to an account |
 
 ## A hidden name stays hidden
 
 A resident can ask us to hide their name or remove their quote (#1064). That request was a row tied to their account, so
 deleting the account used to delete the request, and the name would have come back. Now the row stays, holding only the
-quote's id, the action and its status.
+quote's id, the action and its status. A moderator can still decide a waiting request, but can't undo an approved one once
+the account is gone (409): the person can't ask again.
 
 This needs migration `132_speaker_claim_outlives_account.sql`, which lets `speaker_claim.user_id` be empty for a hide or
 remove. On a database without it, deleting an account that has such a request answers 503 and changes nothing. Other

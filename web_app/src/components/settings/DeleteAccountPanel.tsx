@@ -11,20 +11,30 @@ import { CONTACT_EMAIL, contactMailto } from '../../utils/contact'
 // eslint-disable-next-line react-refresh/only-export-components
 export const WHAT_GOES =
   'This deletes your account and everything saved with it: your email address, the places and topics you follow, your ' +
-  'alerts, and your phone number if you gave us one.'
+  'alerts, any official or community page you claimed and what you wrote there, and your phone number if you gave us one.'
 // eslint-disable-next-line react-refresh/only-export-components
 export const WHAT_STAYS = 'If you asked us to hide your name or remove a quote, it stays that way.'
+
+/** 'unchanged': the API said it deleted nothing. 'unknown': no clear answer (signed out, connection lost). */
+export type DeleteProblem = 'unchanged' | 'unknown'
+
+/** Only the API's own 503 means nothing was deleted; a lost reply may have come after the account was gone. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function deleteProblem(error: unknown): DeleteProblem {
+  const status = (error as { response?: { status?: number } } | null)?.response?.status
+  return status === 503 ? 'unchanged' : 'unknown'
+}
 
 export interface DeleteAccountViewProps {
   asking: boolean
   busy: boolean
-  error: boolean
+  problem: DeleteProblem | null
   onAsk: () => void
   onKeep: () => void
   onDelete: () => void
 }
 
-export function DeleteAccountView({ asking, busy, error, onAsk, onKeep, onDelete }: DeleteAccountViewProps) {
+export function DeleteAccountView({ asking, busy, problem, onAsk, onKeep, onDelete }: DeleteAccountViewProps) {
   const question = useRef<HTMLParagraphElement>(null)
   // The button that had focus is gone once the question shows, so move focus to the question.
   useEffect(() => {
@@ -79,9 +89,11 @@ export function DeleteAccountView({ asking, busy, error, onAsk, onKeep, onDelete
           </div>
         </div>
       )}
-      {error && (
+      {problem && (
         <p role="alert" className="mt-3 text-sm text-red-700">
-          We couldn&apos;t delete your account, and nothing was changed. Please try again, or email{' '}
+          {problem === 'unchanged'
+            ? "We couldn't delete your account, and nothing was changed. Please try again, or email"
+            : "We can't tell whether your account was deleted. Reload this page to see if you're still signed in, or email"}{' '}
           <a href={contactMailto('Delete my account')} className="underline">
             {CONTACT_EMAIL}
           </a>{' '}
@@ -100,7 +112,7 @@ export default function DeleteAccountPanel({ onDeleted }: { onDeleted: () => voi
     <DeleteAccountView
       asking={asking}
       busy={remove.isPending}
-      error={remove.isError}
+      problem={remove.isError ? deleteProblem(remove.error) : null}
       onAsk={() => {
         remove.reset()
         setAsking(true)

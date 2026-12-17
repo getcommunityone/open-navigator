@@ -181,11 +181,11 @@ export default function Settings() {
     }
   }
 
-  // #4294: the account is gone, so sign out and drop what this page loaded for it.
+  // #4294: the account is gone, so sign out and drop everything loaded for it.
   const handleAccountDeleted = () => {
     setAccountDeleted(true)
     logout()
-    for (const key of ['me', 'follows']) queryClient.removeQueries({ queryKey: [key] })
+    queryClient.clear()
   }
 
   const topTabCls = (active: boolean) =>

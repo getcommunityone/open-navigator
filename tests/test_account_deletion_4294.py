@@ -14,9 +14,11 @@ import pytest
 from fastapi import FastAPI
 from loguru import logger
 from sqlalchemy import create_engine, event, text
+from sqlalchemy.exc import ProgrammingError
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from api.account_deletion import _missing_table
 from api.auth import create_access_token
 from api.database import get_db
 from api.models import (
@@ -202,6 +204,16 @@ def test_without_migration_132_nothing_is_deleted_and_no_name_comes_back() -> No
     assert _delete(db, 2).status_code == 204
     db.close()
     engine.dispose()
+
+
+def test_only_a_missing_table_is_skipped_never_a_missing_column() -> None:
+    def failed(message: str, pgcode: str | None) -> ProgrammingError:
+        orig = Exception(message)
+        orig.pgcode = pgcode
+        return ProgrammingError("", {}, orig)
+
+    assert _missing_table(failed('relation "speaker_claim" does not exist', "42P01"))
+    assert not _missing_table(failed('column "gist" of relation "speaker_claim" does not exist', "42703"))
 
 
 def test_a_database_without_the_optional_tables_still_deletes() -> None:

@@ -29,7 +29,9 @@ If you have a CommunityOne Navigator account, you can delete it yourself:
 - Yes Your email address on any message you sent through our contact form
 
 **What stays:** if you asked us to hide your name or remove a quote, it stays hidden or removed. We keep only which quote
-it was, with nothing that says who asked.
+it was, with nothing that says who asked. If we hadn't reviewed your request yet, we still review it.
+
+An obituary you sent us, or a request to remove one, isn't part of your account. Email us about those.
 
 **Processing time:** Immediate (within seconds)
 
@@ -73,7 +75,7 @@ When you request account deletion, we permanently delete:
 | **Places, topics and people you follow** | Permanently deleted |
 | **Email and text settings, and your mobile number** | Permanently deleted |
 | **Requests about a quote or page** | Deleted, except that a request to hide your name or remove a quote stays in force without your details |
-| **Contact form messages** | Your email address is removed. The message may also be a public GitHub issue; email us to have that removed |
+| **Contact form messages** | Your email address is removed. Your name, the subject and the message stay, because the message is also a public GitHub issue; email us to have them removed |
 | **Profile information** | Permanently deleted |
 
 ## What Data is NOT Deleted
