@@ -20,16 +20,16 @@ models:
           - type: primary_key
         data_tests: [unique, not_null]
       - name: host_kind
-        description: "Who puts it on: venue | nonprofit."
+        description: "Who puts it on: venue | nonprofit | city."
         data_type: text
         constraints:
           - type: not_null
         data_tests:
           - accepted_values:
               arguments:
-                values: ['venue', 'nonprofit']
+                values: ['venue', 'nonprofit', 'city']
       - name: host_name
-        description: "The venue's or nonprofit's name."
+        description: "The venue's name, the nonprofit's name or, for a city calendar, the city."
         data_type: text
         constraints:
           - type: not_null
@@ -65,6 +65,9 @@ models:
         data_type: date
         constraints:
           - type: not_null
+      - name: event_end_date
+        description: "The last day of a multi-day event the source prints as a range (a city's 'Nov 23 through Jan 3'); null for a one-day event."
+        data_type: date
       - name: date_inferred
         description: "True when the source printed the date without a year and the loader worked the year out."
         data_type: boolean

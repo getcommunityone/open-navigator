@@ -50,6 +50,11 @@ describe('googleCalendarUrl', () => {
     expect(u.searchParams.get('details')).toContain('Tickets: https://tickets.example.org/chicago')
   })
 
+  it('keeps a run the host prints as a range as one all-day entry to its last day (#4397)', () => {
+    const url = new URL(googleCalendarUrl(ev({ title: 'Holidays on the Plaza', event_date: '2026-11-23', event_end_date: '2027-01-03', start_time: null })))
+    expect(url.searchParams.get('dates')).toBe('20261123/20270104')
+  })
+
   it('makes an all-day entry when the host gives no time', () => {
     const u = new URL(googleCalendarUrl(ev({ start_time: null, event_date: '2027-12-31' })))
     expect(u.searchParams.get('dates')).toBe('20271231/20280101')
