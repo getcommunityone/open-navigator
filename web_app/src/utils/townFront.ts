@@ -52,3 +52,20 @@ export function cardTitle(line: Pick<EditionLine, 'title' | 'occurred_on'>): str
   const at = new Date(`${end[1]!.replace('.', '')} 12:00 UTC`)
   return !Number.isNaN(at.getTime()) && at.toISOString().slice(0, 10) === line.occurred_on ? title.slice(0, end.index) : title
 }
+
+/** The newest weeks with meetings, newest first: the ones Top stories can show (#4395). */
+export function storyWeeks(editions: { week_start: string; is_quiet: boolean }[], max = 3): string[] {
+  return editions.filter((e) => !e.is_quiet).slice(0, max).map((e) => e.week_start)
+}
+
+/** "This week", "Last week", "2 weeks ago" or "3 weeks ago" for a week starting on a Monday; null when it is older. */
+export function weekAgo(weekStart: string, today: string): string | null {
+  const day = (iso: string) => Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)))
+  const t = day(today)
+  const monday = t - ((new Date(t).getUTCDay() + 6) % 7) * 86400000
+  const weeks = Math.round((monday - day(weekStart)) / (7 * 86400000))
+  if (weeks === 0) return 'This week'
+  if (weeks === 1) return 'Last week'
+  if (weeks === 2 || weeks === 3) return `${weeks} weeks ago`
+  return null
+}

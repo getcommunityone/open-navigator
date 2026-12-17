@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { fetchEdition, fetchEditionList, type EditionDetail, type EditionLine } from '../../api/editions'
@@ -18,7 +19,7 @@ import { usePlaceEvents } from '../../hooks/usePlaceEvents'
 import { usePlaceNews } from '../../hooks/usePlaceNews'
 import { useTopicStories } from '../../hooks/useTopicStories'
 import { storyHref } from '../../utils/storyPath'
-import { comingUp, frontWeeks, localIsoDate, topStories } from '../../utils/townFront'
+import { comingUp, frontWeeks, localIsoDate, storyWeeks, topStories, weekAgo } from '../../utils/townFront'
 import { townPath } from '../../utils/townPaths'
 import { useDocumentTitle } from '../../utils/useDocumentTitle'
 import { dayLabel, weekLabel } from '../ThisWeek'
@@ -33,23 +34,51 @@ import { PLAIN_NAMES } from '../../utils/plainNames'
 
 const rule = 'mt-10 border-t-2 border-gray-900 pt-5'
 
-export function TopStories({ edition, place, compact = false }: {
+export function TopStories({ edition, place, compact = false, today, weeks = [], onPick }: {
   edition: EditionDetail
   place: Pick<PlaceIdentity, 'name'>
   /** On a wide screen, the other stories stand beside the lead instead of under it: home stays short (#4138). */
   compact?: boolean
+  /** The reader's own date, to say how long ago the week was (#4395). */
+  today: string
+  /** Weeks the reader can switch to, newest first; pills show when there is more than one. */
+  weeks?: string[]
+  onPick?: (weekStart: string) => void
 }) {
   const stories = topStories(edition)
-  if (stories.length === 0) return null
+  const pills = weeks.length > 1 && onPick
+  if (stories.length === 0 && !pills) return null
   const rollup = edition.edition_kind === 'county_rollup'
+  const ago = weekAgo(edition.week_start, today)
+  const label = (w: string) => weekAgo(w, today) ?? weekLabel(w)
   return (
     <section aria-labelledby="top-stories" data-testid="top-stories">
       <h2 id="top-stories" className="text-lg font-bold text-gray-900">
         Top stories
       </h2>
-      <p className="mb-3 text-sm text-gray-600">
-        {rollup ? `From meetings across ${place.name}` : `From ${place.name} meetings`}, week of {weekLabel(edition.week_start)}
+      <p className="mb-3 text-sm text-gray-600" data-testid="top-stories-week">
+        {rollup ? `From meetings across ${place.name}` : `From ${place.name} meetings`},{' '}
+        {ago ? `${ago.toLowerCase()} (${weekLabel(edition.week_start)})` : `week of ${weekLabel(edition.week_start)}`}
       </p>
+      {pills && (
+        <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Choose the week">
+          {weeks.map((w) => (
+            <button
+              key={w}
+              type="button"
+              aria-pressed={w === edition.week_start}
+              title={weekLabel(w)}
+              onClick={() => onPick(w)}
+              className={`rounded-full border px-3 py-1 text-sm font-semibold ${
+                w === edition.week_start ? 'border-[#0f766e] bg-[#0f766e] text-white' : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
+              }`}
+            >
+              {label(w)}
+            </button>
+          ))}
+        </div>
+      )}
+      {stories.length === 0 && <p className="text-gray-700">No top stories that week.</p>}
       <ul className={`grid gap-4 sm:grid-cols-2 ${compact && stories.length > 2 ? 'lg:grid-cols-3' : ''}`}>
         {stories.map((l, i) => {
           // Three stories: a large lead. Two stand side by side, with no empty corner. One has the width to itself.
@@ -213,11 +242,16 @@ export default function TownFrontPage() {
   const today = localIsoDate(new Date())
 
   const list = useQuery({ queryKey: ['editions', 'list', id], queryFn: () => fetchEditionList({ jurisdictionId: id }) })
-  const { lead, newest } = frontWeeks(list.data?.editions ?? [])
+  const { lead: newestLead, newest } = frontWeeks(list.data?.editions ?? [])
+  const weeks = storyWeeks(list.data?.editions ?? [])
+  const [picked, setPicked] = useState<string | null>(null)
+  const lead = picked && weeks.includes(picked) ? picked : newestLead
   const leadEdition = useQuery({
     queryKey: ['editions', 'edition', id, lead],
     queryFn: () => fetchEdition(id, lead!),
     enabled: Boolean(lead),
+    // Another week of the same town keeps the cards in place while it loads; another town never shows this one's.
+    placeholderData: (previous, query) => (query?.queryKey[2] === id ? previous : undefined),
   })
   const newestEdition = useQuery({
     queryKey: ['editions', 'edition', id, newest],
@@ -251,9 +285,11 @@ export default function TownFrontPage() {
           No meetings recorded for {place.name} yet.
         </p>
       )}
-      {(stories.length > 0 || upcoming.length > 0 || hasNews) && (
-        <div className={stories.length > 0 && (upcoming.length > 0 || hasNews) ? 'grid gap-8 lg:grid-cols-[2fr_1fr]' : ''}>
-          {edition && stories.length > 0 && <TopStories edition={edition} place={place} />}
+      {(stories.length > 0 || weeks.length > 1 || upcoming.length > 0 || hasNews) && (
+        <div className={(stories.length > 0 || weeks.length > 1) && (upcoming.length > 0 || hasNews) ? 'grid gap-8 lg:grid-cols-[2fr_1fr]' : ''}>
+          {edition && (stories.length > 0 || weeks.length > 1) && (
+            <TopStories edition={edition} place={place} today={today} weeks={weeks} onPick={setPicked} />
+          )}
           <div className="space-y-8">
             <ComingUp lines={upcoming} today={today} place={place} rollup={rollup} />
             <LatestNews data={news.data} place={place} />

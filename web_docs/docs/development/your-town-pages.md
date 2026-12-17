@@ -40,10 +40,10 @@ once, with `GET /api/places/lookup`, and each page reads that place from it.
   town's name and the date with the county at the bottom left, the photo credit at the bottom right (below the date on a
   phone). `PlacePhotoHeader` draws it.
 - No photo on record, or one that fails to load: a plain dark green and navy banner with no credit. No other picture stands in.
-- A soft spotlight follows the pointer. The text has its own shade, so each line keeps at least 4.5 to 1 contrast over any
-  photo, wherever the pointer is. Measured over a pure white photo, the lowest was 5.9 to 1.
+- No spotlight follows the pointer (removed at the owner's request, #4393). The text has its own shade, so each line keeps at
+  least 4.5 to 1 contrast over any photo, with the shade on or eased off. Measured over a pure white photo, the lowest was 5.9 to 1.
 - Pointing at the banner brings the photo a little closer and eases the shade off, as on the story cards (#4384).
-- The banner comes in once, when the page opens, not on each tab. With reduced motion nothing moves and the spotlight stays put.
+- The banner comes in once, when the page opens, not on each tab. With reduced motion nothing moves.
 - "Our Town" is the one label shown in capitals, at the owner's request. Its text stays "Our Town" for screen readers.
 - A city in more than one county: no county in the breadcrumb.
 - A town with no weekly edition: no Our Town Weekly tab or link.
@@ -53,6 +53,7 @@ once, with `GET /api/places/lookup`, and each page reads that place from it.
 | Page | Section | Source | Left out when |
 |---|---|---|---|
 | Front Page | Top stories, each with a picture ([Story pictures](./story-pictures.md)) | The newest weekly edition with meetings: its decisions, then its meetings | The town has no edition with meetings |
+| | Week pills over Top stories (#4395) | The newest three editions with meetings, labelled "This week", "Last week", "2 weeks ago" or by date. An edition is published after its week ends, so on a weekday the newest is usually last week | Only one such edition |
 | | Coming up | Agenda items of the newest edition, dated today or later | None are left |
 | | Latest meetings | `GET /api/meetings?jurisdiction_id=` | None recorded |
 | | Events: the next four, linked to the Events tab | `GET /api/places/{id}/events` | None are coming up |
