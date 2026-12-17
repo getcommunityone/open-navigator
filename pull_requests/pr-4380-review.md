@@ -5,7 +5,7 @@ title: "feat(web_app): show top stories as large picture cards with the words ov
 author: jcbowyer
 reviewed_at: 2026-12-17
 reviewer: github-actions
-head_sha: 020466ebf8189249aaf13f096e49f7d0108aacf5
+head_sha: 2c8aa75faa877bb0bcd69bdf7132e0a27a95ad50
 verdict: approve-with-nits
 ---
 
@@ -18,9 +18,11 @@ Automated review (#648) for PR #4380 on `feat/4369-story-cards`. Heuristic rubri
 
 ## Scope of Change
 
+- `dbt_project/seeds/llm_model_price.csv`
 - `packages/llm/src/llm/gemini/story_pictures.py`
 - `packages/llm/src/llm/usage/prices.yaml`
 - `packages/llm/tests/test_story_pictures_4369.py`
+- `pull_requests/pr-4380-review.md`
 - `web_app/public/story-photos/airports-400.webp`
 - `web_app/public/story-photos/airports.webp`
 - `web_app/public/story-photos/animals-400.webp`
@@ -56,13 +58,11 @@ Automated review (#648) for PR #4380 on `feat/4369-story-cards`. Heuristic rubri
 - `web_app/public/story-photos/laws-400.webp`
 - `web_app/public/story-photos/laws.webp`
 - `web_app/public/story-photos/libraries-400.webp`
-- `web_app/public/story-photos/libraries.webp`
-- `web_app/public/story-photos/nature-400.webp`
-- …and 47 more
+- …and 50 more
 
 ## CI Status
 
-See the PR checks on `020466ebf818`.
+See the PR checks on `2c8aa75faa87`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
