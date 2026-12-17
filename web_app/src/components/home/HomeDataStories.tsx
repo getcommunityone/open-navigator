@@ -410,7 +410,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
                 topicId={topicId}
                 mapState={mapState ?? null}
                 onMapState={(code) => (code ? mapDrill.open(code) : mapToCountry())}
-                bar={mapState ? <MapDrillBar stateCode={mapState} onCountry={mapToCountry} storyHref={mapOnly ? storyHref('data-centers', mapState, 'screen=overview') : null} /> : null}
+                bar={mapState ? <MapDrillBar county stateCode={mapState} onCountry={mapToCountry} storyHref={mapOnly ? storyHref('data-centers', mapState, 'screen=overview') : null} /> : null}
                 {...buildTopicMapProps({
                   slug: 'data-centers',
                   subject: dcTopic,
