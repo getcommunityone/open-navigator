@@ -228,6 +228,8 @@ in served data stay "First L." unless the person claims their comment and choose
   company, not by us.
 - **What a reader types finds the place and is dropped (#4258).** The browser keeps only the state, county, city and kind of
   place (`savedPlace`). The geocoder's query is masked in the access log and in traces.
+- **Two pages do ask for an address (owner, 2026-12-17, #4312):** `/who-governs` and `/near-home`, because a ZIP or a town
+  can't say which side of the city limits a home is on, or what is within a mile of it. Both say we don't keep it.
 - **An address or a location finds who governs it and is dropped (#4312).** `POST /api/governing-body` takes it in the
   request body, sends it to the U.S. Census Geocoder, answers once and keeps nothing. `/who-governs` says so before the
   box. An error's text can hold the address (the Census link is in it), so only the error's type is logged or traced;
