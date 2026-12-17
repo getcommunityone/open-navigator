@@ -262,7 +262,7 @@ the latest N of `meeting_count`". `GET /api/bodies/{id}?limit=` now defaults to 
 
 ## Which body governs an address (#244)
 
-`GET /api/governing-body?address=<one line>` (`api/routes/governing_body.py`) answers whether the city, the town or the
+`POST /api/governing-body` with `{address}` or `{latitude, longitude}` (`api/routes/governing_body.py`) answers whether the city, the town or the
 county governs an address, so a resident doesn't lobby a body with no say over it.
 
 - **Point in polygon:** the U.S. Census Geocoder's `geographies/onelineaddress` (public, no key, current boundaries),
@@ -277,13 +277,23 @@ county governs an address, so a resident doesn't lobby a body with no say over i
   county matters either way.
 - **Our ids:** the GEOIDs match `jurisdictions.geoid` (place 7 digits, county subdivision 10, county 5). A body Census
   matched that we don't hold comes back with the Census name and `jurisdiction_id: null`, never a guessed id.
-- **Privacy:** the address is used for the lookup only. It is never stored or logged.
+- **Privacy (#4312):** the lookup is a `POST` whose body holds the address (`{address}`) or the device's point
+  (`{latitude, longitude}`), so neither is ever in a link. There is no `GET` form. The answer is `no-store`. A failed
+  Census call logs only the error's type, because a web error's text holds the whole Census link, address included.
 - **The address box** (16 Dec 2026, cloud worker 1): `/who-governs` (`web_app/src/pages/WhoGovernsPage.tsx`, words in
-  `web_app/src/utils/governingBody.ts`). A resident types an address and reads "Tuscaloosa County governs this address" (the body's name first), one line
+  `web_app/src/utils/governingBody.ts`). A resident types an address, types a ZIP code or uses the device's location
+  (#4312), and reads "Tuscaloosa County governs this address" (the body's name first), one line
   on why (inside a city's limits, in a town or township, or unincorporated county land), and, when they differ, the
   county's line for county matters. Each body we hold links to its meetings page (`/jurisdiction/<id>/meetings`); a
   body with a null `jurisdiction_id` gets no link. No match says to check the street number, city and ZIP; a 503 says
-  the lookup is unavailable. The address is sent only to the lookup: it is not put in the page's URL.
+  the lookup is unavailable. The page says before the box that we don't store the address and that it goes to the U.S.
+  Census Bureau. Nothing is sent while the reader types, and the box is emptied once there is an answer. The owner
+  asked for the earlier finder's choices back on 17 Dec 2026; its suggestions while typing stay out, because they send
+  each half-typed address to OpenStreetMap.
+- **A ZIP code or a location** (#4312): a ZIP uses `GET /api/lookup/zip/{zip}`. It asks which side of the city limits
+  the home is on when the ZIP crosses them, and otherwise says who governs "most of" that ZIP. A location is rounded to
+  about 11 meters in the browser before it is sent. A device that knows its place only to more than 250 meters gets no
+  answer, because the reader could be across the city limits.
 - **Rate limit, no cache** (16 Dec 2026, cloud worker 1): `/api/governing-body` and `/api/governing-body/officials` share
   a rule of 20 lookups a minute per client, bursts of 5 (`rate_limit_config` in `api/main.py`), because each lookup
   calls the Census Geocoder once. Answers are deliberately not cached, in the response cache or in memory: a cache
@@ -299,10 +309,10 @@ county governs an address, so a resident doesn't lobby a body with no say over i
 
 ## The officials of the body that governs an address (#245, first part)
 
-`GET /api/governing-body/officials?address=<one line>&limit=10` (`api/routes/governing_body.py`) answers who sits on
+`POST /api/governing-body/officials` with the same body plus `limit` (default 10) (`api/routes/governing_body.py`) answers who sits on
 the body that governs an address, and how to reach them, so a resident can contact the people whose vote counts.
 
-- **Which body:** the same resolution as `GET /api/governing-body` (above). A city or town gets its government's
+- **Which body:** the same resolution as `POST /api/governing-body` (described in the section before this one). A city or town gets its government's
   officials (`contact_official.office` `government` or `executive`), and unincorporated county land gets the county's
   officers (`office = 'county'`). The SQL is `api/routes/official_contacts.py`'s, so the two routes can't drift.
 - **Matching the name:** Census's name loses its kind of place ("Testville city" → "Testville", `place_key`), and
