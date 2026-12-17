@@ -5,15 +5,14 @@ import { fetchMeetings } from '../../api/meetings'
 import type { PlaceIdentity } from '../../api/places'
 import LoadError from '../../components/loading/LoadError'
 import PanelSkeleton from '../../components/loading/PanelSkeleton'
-import MeetingThumbnail from '../../components/MeetingThumbnail'
-import StoryPicture from '../../components/StoryPicture'
+import { PictureNote } from '../../components/StoryPicture'
+import StoryCard from '../../components/place/StoryCard'
 import CommunityPageLink from '../../components/place/CommunityPageLink'
 import TownFollow from '../../components/place/TownFollow'
 import { WhatsNewSection } from '../../components/place/MeetingHighlights'
 import { useTopicStories } from '../../hooks/useTopicStories'
 import { storyHref } from '../../utils/storyPath'
-import { storyPicture } from '../../utils/storyPictures'
-import { comingUp, frontWeeks, localIsoDate, storyLink, topStories, videoIdOf } from '../../utils/townFront'
+import { comingUp, frontWeeks, localIsoDate, topStories } from '../../utils/townFront'
 import { townPath } from '../../utils/townPaths'
 import { useDocumentTitle } from '../../utils/useDocumentTitle'
 import { dayLabel, weekLabel } from '../ThisWeek'
@@ -28,34 +27,15 @@ import { PLAIN_NAMES } from '../../utils/plainNames'
 
 const rule = 'mt-10 border-t-2 border-gray-900 pt-5'
 
-function StoryTitle({ line, className }: { line: EditionLine; className: string }) {
-  const link = storyLink(line)
-  return link.internal ? (
-    <Link to={link.to} className={className}>
-      {line.title}
-    </Link>
-  ) : (
-    <a href={link.to} target="_blank" rel="noopener noreferrer" className={className}>
-      {line.title}
-    </a>
-  )
-}
-
-function byline(line: EditionLine, rollup: boolean): string {
-  const votes = line.votes_yes != null && line.votes_no != null ? `${line.votes_yes}–${line.votes_no}` : null
-  return [rollup ? line.from_name : null, line.body_name, line.outcome, votes, dayLabel(line.occurred_on)].filter(Boolean).join(' · ')
-}
-
-export function TopStories({ edition, place, video = true }: {
+export function TopStories({ edition, place, compact = false }: {
   edition: EditionDetail
   place: Pick<PlaceIdentity, 'name'>
-  /** Draw the lead story's video still across the top; home puts its drawing beside it instead, to stay short (#4138). */
-  video?: boolean
+  /** On a wide screen, the other stories stand beside the lead instead of under it: home stays short (#4138). */
+  compact?: boolean
 }) {
-  const [lead, ...rest] = topStories(edition)
-  if (!lead) return null
+  const stories = topStories(edition)
+  if (stories.length === 0) return null
   const rollup = edition.edition_kind === 'county_rollup'
-  const leadVideo = video ? videoIdOf(lead) : null
   return (
     <section aria-labelledby="top-stories" data-testid="top-stories">
       <h2 id="top-stories" className="text-lg font-bold text-gray-900">
@@ -64,36 +44,18 @@ export function TopStories({ edition, place, video = true }: {
       <p className="mb-3 text-sm text-gray-600">
         {rollup ? `From meetings across ${place.name}` : `From ${place.name} meetings`}, week of {weekLabel(edition.week_start)}
       </p>
-      {leadVideo && (
-        <div className="mb-3 overflow-hidden rounded-lg">
-          <MeetingThumbnail videoId={leadVideo} alt={lead.title ?? undefined} place={lead.from_name ?? place.name} date={lead.occurred_on} />
-        </div>
-      )}
-      <div className={leadVideo ? '' : 'gap-6 sm:flex sm:items-start'}>
-        {!leadVideo && <StoryPicture name={storyPicture(lead)} className="mb-3 w-full rounded-lg sm:mb-0 sm:w-2/5 sm:max-w-[400px] sm:shrink-0" />}
-        <div className="min-w-0">
-          <h3 className="text-2xl font-bold leading-snug text-gray-900 sm:text-3xl">
-            <StoryTitle line={lead} className="hover:underline" />
-          </h3>
-          {lead.summary && <p className="mt-2 text-gray-800">{lead.summary.replace(/<\/?mark>/g, '')}</p>}
-          <p className="mt-2 text-sm text-gray-600">{byline(lead, rollup)}</p>
-        </div>
-      </div>
-      {rest.length > 0 && (
-        <ul className="mt-5 grid gap-5 border-t border-gray-300 pt-4 sm:grid-cols-2">
-          {rest.map((l) => (
-            <li key={l.weekly_edition_item_id} className="flex items-start gap-3">
-              <StoryPicture name={storyPicture(l)} className="w-28 shrink-0 rounded" />
-              <div className="min-w-0">
-                <h3 className="text-lg font-bold leading-snug text-gray-900">
-                  <StoryTitle line={l} className="hover:underline" />
-                </h3>
-                <p className="mt-1 text-sm text-gray-600">{byline(l, rollup)}</p>
-              </div>
+      <ul className={`grid gap-4 sm:grid-cols-2 ${compact && stories.length > 2 ? 'lg:grid-cols-3' : ''}`}>
+        {stories.map((l, i) => {
+          // Three stories: a large lead. Two stand side by side, with no empty corner. One has the width to itself.
+          const large = i === 0 && stories.length !== 2
+          return (
+            <li key={l.weekly_edition_item_id} className={large ? `sm:col-span-2 ${compact && stories.length > 2 ? 'lg:row-span-2' : ''}` : ''}>
+              <StoryCard line={l} rollup={rollup} index={i} sizes={large ? '(min-width: 1152px) 1104px, 100vw' : '(min-width: 640px) 550px, 100vw'} />
             </li>
-          ))}
-        </ul>
-      )}
+          )
+        })}
+      </ul>
+      <PictureNote className="mt-2" />
     </section>
   )
 }

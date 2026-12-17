@@ -7,7 +7,8 @@ const tile = (on: boolean) => renderToStaticMarkup(<PictureTile picture="housing
 describe('PictureTile', () => {
   it('is a button named by its words, with a drawing that stays silent', () => {
     expect(tile(false)).toContain('aria-pressed="false"')
-    expect(tile(false)).toContain('src="/story-pictures/housing.svg" alt=""')
+    expect(tile(false)).toContain('src="/story-photos/housing.webp"')
+    expect(tile(false)).toContain('alt=""')
     expect(tile(false)).toContain('12 meetings')
     expect(tile(true)).toContain('aria-pressed="true"')
   })

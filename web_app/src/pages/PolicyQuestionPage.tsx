@@ -10,7 +10,7 @@ import { themeLabel } from '../lib/themeLabel'
 import { fetchTopics } from '../api/topics'
 import RecordActions from '../components/actions/RecordActions'
 import { NEUTRAL_LINE } from '../utils/neutralLine'
-import StoryPicture from '../components/StoryPicture'
+import StoryPicture, { PictureNote } from '../components/StoryPicture'
 import { questionPicture } from '../utils/storyPictures'
 import { curatedTopicOf } from '../components/actions/recordActionPlan'
 
@@ -149,7 +149,7 @@ export default function PolicyQuestionPage() {
       <div className="max-w-5xl mx-auto px-4 space-y-6">
         <BackLink />
         <div className="flex flex-col gap-4 sm:flex-row-reverse sm:items-center">
-          <StoryPicture name={questionPicture(q)} className="w-full shrink-0 rounded-lg sm:w-64" />
+          <StoryPicture name={questionPicture(q)} className="w-full shrink-0 rounded-lg sm:w-64" sizes="(min-width: 640px) 256px, 100vw" />
           <div className="min-w-0 flex-1">
             <p className="text-xs text-indigo-600 font-semibold">
               This question keeps coming up
@@ -167,7 +167,10 @@ export default function PolicyQuestionPage() {
           </div>
         </div>
 
-        <p className="text-xs text-gray-600">{NEUTRAL_LINE}</p>
+        <div>
+          <p className="text-xs text-gray-600">{NEUTRAL_LINE}</p>
+          <PictureNote />
+        </div>
 
         <RollupBar q={q} />
 

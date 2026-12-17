@@ -7,7 +7,7 @@ import type { EditionDetail, EditionLine } from '../../api/editions'
 import type { PlaceIdentity } from '../../api/places'
 import { placeTabs } from '../../components/FollowTheMoney'
 import TownFollow from '../../components/place/TownFollow'
-import { comingUp, frontWeeks, storyLink, topStories } from '../../utils/townFront'
+import { cardTitle, comingUp, frontWeeks, storyLink, topStories } from '../../utils/townFront'
 import { townCrumbs, townDateline, townPath, townTabs } from '../../utils/townPaths'
 import { DocumentYears } from '../MeetingDocuments'
 import { ComingUp, TopStories } from './TownFrontPage'
@@ -149,14 +149,30 @@ describe('the front page', () => {
     expect(draw(<TopStories edition={edition({})} place={town} />)).toBe('')
   })
 
-  it('gives every story a drawing, and keeps the real video still for the lead where there is one', () => {
+  it('puts every story on a card with its picture, its own words and its link (#4369)', () => {
     const e = edition({
-      decisions: [line({ title: 'Brewery permit', source_kind: 'decision', source_url: video }), line({ title: 'Agreement 12', source_kind: 'decision', subject: 'Public Works', rank_in_section: 2 })],
-      meetings: [line({ title: 'Briefing', rank_in_section: 1 })],
+      decisions: [
+        line({ title: 'Brewery permit', source_kind: 'decision', source_id: 'd1', subject: 'ZONING_AND_LAND_USE', outcome: 'Approved', occurred_on: '2026-12-08' }),
+        line({ title: 'Agreement 12', source_kind: 'decision', subject: 'Public Works', rank_in_section: 2 }),
+      ],
+      meetings: [line({ title: 'Pre-Council Briefing - Dec 08, 2026', occurred_on: '2026-12-08', source_url: video })],
     })
-    const pictures = (html: string) => [...html.matchAll(/data-story-picture="([^"]+)"/g)].map((m) => m[1])
-    expect(pictures(draw(<TopStories edition={e} place={town} video={false} />))).toEqual(['bars-and-restaurants', 'construction', 'public-meeting'])
-    expect(pictures(draw(<TopStories edition={e} place={town} />))).toEqual(['construction', 'public-meeting'])
+    const html = draw(<TopStories edition={e} place={town} />)
+    expect([...html.matchAll(/data-story-picture="([^"]+)"/g)].map((m) => m[1])).toEqual(['bars-and-restaurants', 'construction', 'public-meeting'])
+    expect(html).toContain('href="/decisions/d1"')
+    expect(html).toContain('href="/meetings/video/abcdefghijk"')
+    expect(html).toContain('>Zoning and land use<')
+    expect(html).toContain('>Public meeting<')
+    expect(html).toContain('Approved • Dec 8, 2026')
+    expect(html).toContain('>Pre-Council Briefing</a>') // the date is on the line under it
+    expect(html).toContain('not photos of real places')
+  })
+
+  it("drops a date from a card's title only when it is the date the card shows", () => {
+    expect(cardTitle({ title: 'Board Meeting - Dec 08, 2026', occurred_on: '2026-12-08' })).toBe('Board Meeting')
+    expect(cardTitle({ title: 'Board Meeting - Dec 08, 2026', occurred_on: '2026-12-09' })).toBe('Board Meeting - Dec 08, 2026')
+    expect(cardTitle({ title: 'Contract for May 1, 2026', occurred_on: '2026-05-01' })).toBe('Contract for May 1, 2026')
+    expect(cardTitle({ title: null, occurred_on: null })).toBe('')
   })
 
   it("says a county's stories come from the places in it", () => {
