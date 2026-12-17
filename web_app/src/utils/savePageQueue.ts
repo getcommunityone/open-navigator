@@ -32,6 +32,23 @@ export function matchedLabel(places: SavePageMatchedPlace[] | null | undefined, 
   return `Its links name ${n.toLocaleString()} ${n === 1 ? 'place' : 'places'}${where}:`
 }
 
+/** The places the last save of a task named, kept by the page after the answer (#2767). */
+export interface SavedPlaces {
+  taskId: number
+  places: SavePageMatchedPlace[] | null
+}
+
+/** The places to show for the task in view: the kept answer to its save, else what the view itself carries. */
+export function placesFor(
+  task: Pick<SavePageTask, 'task_id'> | null,
+  saved: SavedPlaces | null,
+  viewPlaces: SavePageMatchedPlace[] | null | undefined,
+): SavePageMatchedPlace[] | null {
+  if (!task) return null
+  if (saved && saved.taskId === task.task_id) return saved.places
+  return viewPlaces ?? null
+}
+
 /** Error text from an API failure: the app's error body carries `message`; FastAPI's own carries `detail`. */
 export function apiErrorText(err: unknown): string {
   const e = err as { message?: string; response?: { data?: { detail?: unknown; message?: unknown } } } | undefined

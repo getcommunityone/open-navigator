@@ -12,7 +12,8 @@ Rules, as the dbt model:
 - a link is kept only when it is unambiguous: exactly one city or county candidate, or with none, exactly one
   candidate.
 
-The portal-host rule (a host linked for more than five places) needs the whole state, so it isn't applied here.
+The portal-host rule (a host linked for more than five places) needs the whole state, so it isn't applied here, and
+neither is the GNIS-id match (a saved page carries no source GNIS id).
 """
 
 from __future__ import annotations
@@ -48,8 +49,17 @@ class MatchedPlace:
     link_url: str
 
 
+_JUR_PREFIX = re.compile(
+    r"^(city|town|village|county|borough|township|municipality|parish) of "
+)
+_JUR_SUFFIX = re.compile(r" (county|parish|borough|city|town|village|municipality)$")
+
+
 def _key(name: str) -> str:
-    return normalize_name(name)[0]
+    """A jurisdiction's name key, as the dbt model's ``jur`` CTE builds it. Unlike an anchor's key, a trailing
+    "township" stays, so "Afton Township" keys as ``aftontownship`` there too."""
+    cleaned = re.sub(r"[^a-z0-9]+", " ", re.sub(r"[.']", "", name.lower()))
+    return _JUR_SUFFIX.sub("", _JUR_PREFIX.sub("", cleaned.strip())).replace(" ", "")
 
 
 def match_places(

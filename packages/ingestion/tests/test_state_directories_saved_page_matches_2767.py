@@ -56,3 +56,14 @@ def test_one_row_per_place_sorted_by_name():
         ("Baldwin", "https://baldwin.example/"),
         ("Foley", "https://foley.example/"),
     ]
+
+
+def test_a_jurisdiction_named_township_keys_as_the_dbt_model_keys_it():
+    # dbt's jur CTE keeps a trailing "township" on the jurisdiction's name; an anchor "Afton Township" drops it.
+    places = [Place("afton_twp_zz", "Afton Township", "town")]
+    assert (
+        match_places(
+            "<a href='https://a.example/'>Afton Township</a>", URL, "ZZ", places
+        )
+        == []
+    )

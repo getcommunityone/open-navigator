@@ -16,7 +16,7 @@ import {
   type SavePageView,
 } from '../../api/websiteLookup'
 import PanelSkeleton from '../loading/PanelSkeleton'
-import { apiErrorText, matchedLabel, progressLabel, safePageUrl, yieldLabel } from '../../utils/savePageQueue'
+import { apiErrorText, matchedLabel, placesFor, progressLabel, safePageUrl, yieldLabel, type SavedPlaces } from '../../utils/savePageQueue'
 
 const KEY = ['admin', 'website-lookup', 'save-page'] as const
 
@@ -33,6 +33,8 @@ export default function SavePageQueue({ onBack }: { onBack: () => void }) {
   const [cursor, setCursor] = useState<Cursor>({ mode: 'next', after: 0 })
   const [paste, setPaste] = useState('')
   const [message, setMessage] = useState<string | null>(null)
+  // #2767: the places the last save's links name. Kept here because the refetch after a save (a plain GET) has none.
+  const [saved, setSaved] = useState<SavedPlaces | null>(null)
 
   const view = useQuery({ queryKey: [...KEY, cursor], queryFn: () => load(cursor) })
   const task = view.data?.task ?? null
@@ -46,6 +48,7 @@ export default function SavePageQueue({ onBack }: { onBack: () => void }) {
     void qc.invalidateQueries({ queryKey: KEY })
   }
   const move = (c: Cursor) => {
+    setSaved(null)
     setCursor(c)
     setPaste('')
     setMessage(null)
@@ -56,6 +59,7 @@ export default function SavePageQueue({ onBack }: { onBack: () => void }) {
     onSuccess: (v) => {
       setPaste('')
       setMessage(null)
+      setSaved(v.task ? { taskId: v.task.task_id, places: v.matched_places ?? null } : null)
       show(v)
     },
     onError: (err) => setMessage(apiErrorText(err)),
@@ -67,7 +71,10 @@ export default function SavePageQueue({ onBack }: { onBack: () => void }) {
   })
   const reopen = useMutation({
     mutationFn: (id: number) => reopenSavePage(id),
-    onSuccess: (v) => show(v),
+    onSuccess: (v) => {
+      setSaved(null)
+      show(v)
+    },
     onError: (err) => setMessage(apiErrorText(err)),
   })
 
@@ -76,7 +83,7 @@ export default function SavePageQueue({ onBack }: { onBack: () => void }) {
   const link = safePageUrl(task?.url)
   const yielded = task ? yieldLabel(task) : null
   // #2767: only the answer to a save carries the places; a later look at the task shows the link count alone.
-  const matches = task ? view.data?.matched_places : null
+  const matches = placesFor(task, saved, view.data?.matched_places)
   const matched = task ? matchedLabel(matches, task.state_code) : null
 
   return (
