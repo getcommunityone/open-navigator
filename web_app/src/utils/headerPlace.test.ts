@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { headerPlace, headerPlaceLabel, headerPlaceState, isScopeAwarePath, placePickRemounts, searchAfterPick, searchForNational, searchForScope, newsletterArchiveHref, thisWeekHref } from './headerPlace'
+import { headerPlace, headerPlaceLabel, headerPlaceState, isScopeAwarePath, placePickRemounts, searchAfterPick, searchForNational, searchForScope, newsletterArchiveHref, thisWeekHref, searchStartQuery } from './headerPlace'
 
 const sp = (s: string) => new URLSearchParams(s)
 
@@ -116,5 +116,20 @@ describe('newsletterArchiveHref (#4130)', () => {
   it("opens the place's past newsletters, or asks for a place", () => {
     expect(newsletterArchiveHref({ kind: 'scoped', place: { stateCode: 'AL', city: 'Tuscaloosa' } })).toBe('/this-week?state=AL&city=Tuscaloosa&view=archive')
     expect(newsletterArchiveHref({ kind: 'scoped', place: { stateCode: 'AL', city: '' } })).toBe('/this-week?view=archive')
+  })
+})
+
+describe('where the header’s Search starts (#4267)', () => {
+  const saved = { state: 'AL', city: 'Tuscaloosa' }
+  const start = (path: string, search = '') => searchStartQuery(headerPlaceState(path, new URLSearchParams(search), saved))
+
+  it('starts in the town the header names', () => {
+    expect(start('/')).toBe('?state=AL&city=Tuscaloosa')
+    expect(start('/stories', 'state=GA')).toBe('?state=GA')
+  })
+
+  it('starts nationwide where the header says National', () => {
+    expect(start('/stories')).toBe('')
+    expect(start('/', 'scope=national')).toBe('')
   })
 })

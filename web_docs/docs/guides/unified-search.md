@@ -20,16 +20,14 @@ LinkedIn-style search across contacts, meetings, organizations, and causes.
 The search works like LinkedIn:
 1. **Type in the search box** - Get instant suggestions
 2. **See all results** - Grouped by People, Meetings, Organizations, Causes
-3. **Filter by type** - Click badges to show only specific content
-4. **Filter by location** - Narrow results to specific states
+3. **Pick a kind of result** - They are listed under plain headings, such as Meetings and decisions, or Laws
+4. **Filter** - Every filter in use is a chip you can take off, and the page's address holds them all. How it works:
+   [Search keeps its filters](./site-navigation.md#search-keeps-its-filters)
 
 ## Using the Search
 
 ### From the Header
-Every page (except home) has a search bar in the header:
-- Type your query
-- Press Enter
-- Get comprehensive results
+**Search** in the header, and in the bar at the bottom of a phone screen, opens `/search` in the place the header names.
 
 ### Direct Access
 Visit `/search` to access the full search experience.

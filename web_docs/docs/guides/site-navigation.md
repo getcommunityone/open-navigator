@@ -90,6 +90,25 @@ A pick goes through `usePlacePick()` (`web_app/src/hooks/usePlacePick.ts`):
 
 The dialog traps Tab and locks the page's scroll while open.
 
+## Search keeps its filters
+
+The search page's address holds every filter, and nothing else does
+([#4267](https://github.com/getcommunityone/open-navigator/issues/4267)). Each control changes it through `patchSearch` in
+`web_app/src/utils/searchUrl.ts`, which starts from the current address, so a filter it isn't told about stays. A copied
+address opens the same view, and Back and Forward step through tabs, pages and filters. Any change but a page change goes
+back to page 1.
+
+- **Chips.** Every filter in force is a button under the search box that takes it off, with **Clear all**. The words searched
+  for stay.
+- **Result types** sit under plain headings (`web_app/src/utils/resultGroups.ts`). `types=` lists the ones picked; with none
+  listed the search covers all of them, and `types=none` means none is ticked.
+- **Nothing found** names the place and filters, and offers a wider place, each filter to take off, the town's page, topics
+  and the meeting chat (`NothingFound.tsx`).
+- **Before a search** the page offers words to try and the lookups that aren't a word search: who governs an address,
+  community data and comparing communities (`SearchStart.tsx`).
+- **The header's Search** starts in the place the header names (`searchStartQuery` in `headerPlace.ts`): the reader's own town
+  on home, the whole country where the page shows national data.
+
 ## Home's "Find my town" box
 
 A first visit to home opens with one box for an address, a city or a ZIP (`web_app/src/components/home/FindMyTown.tsx`,
