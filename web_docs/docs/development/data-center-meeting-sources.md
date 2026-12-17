@@ -229,6 +229,7 @@ crawl of ~36,000 sites. No extra page is read, and no model is called: the kind 
 | `code` | municipal or county code | Municode, American Legal, eCode360, Code Publishing, `*.elaws.us`, "Code of Ordinances" |
 | `public_comment` | how a resident takes part in a meeting (#2278): the public-comment page, a request-to-speak or speaker-card form, an eComment portal | "Public Comment", "Request to Speak", "eComment", `/public-comment` |
 | `meeting_documents` | agendas, minutes or packets on an outside site we have no reader for (#4371) | PowerDMS, Google Drive, GMD Solutions |
+| `agenda_page` | the page on the government's own site that holds its agenda or minutes files (#4379) | `/government/agendas-minutes` |
 
 - **Not saved:** news, jobs, "contact us" forms, paying a bill, applications, calendars, agendas and minutes on the government's own site or
   a known meeting platform (already meeting sources), meeting videos, social media, and PDF or image files (an agenda PDF on an
@@ -236,7 +237,7 @@ crawl of ~36,000 sites. No extra page is read, and no model is called: the kind 
 - **At most 10 links per kind per government**, the government's own site first and shorter paths first. `code`
   links are usually off-site (Municode, American Legal), so they are not pushed behind same-site links.
 - **Table `bronze.bronze_jurisdiction_page_link`**, one row per government x kind x url: `jurisdiction_id`,
-  `jurisdiction_type`, `state_code`, `kind` (check: `officials`, `directory`, `bodies`, `legislation`, `code`, `public_comment`, `meeting_documents`), `url`,
+  `jurisdiction_type`, `state_code`, `kind` (check: `officials`, `directory`, `bodies`, `legislation`, `code`, `public_comment`, `meeting_documents`, `agenda_page`), `url`,
   `link_text`, `found_on`, `surveyed_at`. Primary key `(jurisdiction_id, kind, url)`.
 - `--apply` writes the links in the same transaction as the meeting-source rows, and a government's earlier links are
   replaced when it is surveyed again (also when the new survey finds none).
@@ -276,3 +277,21 @@ with the same date. Use `--batch` to run it in parts, not `--limit`: a site that
 **A site on this list isn't cleared to read.** Check its robots.txt and terms first (`AGENTS.md`, Scraping). PowerDMS is the
 first example: its robots.txt allows the public pages, but its API terms forbid undocumented APIs and permanent copies, so
 its reader waits for the owner (#538).
+
+## Agendas on the government's own website (#4379)
+
+This is the larger gap. In a random sample of 285 governments recorded as `none` whose site answered (2026-12-17):
+
+| | Sites read | Agendas or minutes on their own site | On an outside site we had no reader for |
+|---|---|---|---|
+| Counties | 79 | 39 | 5 |
+| Cities and towns | 101 | 48 | 6 |
+| Townships | 53 | 25 | 12 |
+| School districts | 52 | 19 | 10 |
+
+A government counts once, as outside when it uses both. The other sites showed no agenda link on the pages read. The sample
+is small, so a scaled-up figure is only a rough guide.
+
+The survey now saves the page itself as kind `agenda_page`, from pages it already reads. A page counts when it links agenda or
+minutes files, or dated agenda pages, on the government's own site. `link_text` is the newest dated file's, so a page that
+stopped years ago shows. Reading the files is separate work.
