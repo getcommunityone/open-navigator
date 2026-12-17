@@ -35,7 +35,7 @@ See the PR checks on `9e96a8fee183`.
 
 - Automated scans found no secret/credential patterns in added lines.
 - Coordinator read: the lobbying rules match 26 CFR 56.4911-2 as of 2026-12-15, and the other rows match the linked IRS and
-  California pages. The page says it is not legal advice and lists four questions for a lawyer.
+  California pages. The page says it is not legal advice and lists five questions for a lawyer.
 - The rule is stricter than the law on legislation (no position at all), and the page says so.
 
 ## Findings

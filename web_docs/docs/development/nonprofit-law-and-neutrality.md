@@ -26,6 +26,20 @@ prove we meet every law. The last section lists what a lawyer should confirm.
 | Helping others raise money | California requires charitable fundraising platforms to register, and to raise money only for charities in good standing ([California Attorney General](https://oag.ca.gov/charities/pl)). | We link to a payment service and never hold another organization's money. Whether our give links make us a platform is an open question below. |
 | Receipts | A donor needs a written acknowledgment for a gift of $250 or more ([IRS](https://www.irs.gov/charities-non-profits/charitable-organizations/charitable-contributions-written-acknowledgments)). | The organization that receives the gift, or its payment service, sends it. For gifts to CommunityOne, that is us. |
 
+## No church or political giving
+
+**Decision (owner, 17 December 2026):** the site offers no way to give to a religious or political organization unless we
+are 100% sure it is lawful. That takes a lawyer's written answer, recorded on this page, and then the owner's yes. None is
+recorded yet, so it is off.
+
+- **Religious:** the IRS classes it as a church (foundation code 10), its activity code starts with X, or its name says it
+  is a place of worship.
+- **Political:** a candidate, a party, a PAC, a ballot measure campaign, or any group that is not a 501(c)(3). A 501(c)(4)
+  can lobby without the limits a 501(c)(3) has, and gifts to one are generally not tax-deductible.
+- **Unknown:** when our record doesn't say which kind it is, there is no give link.
+
+We can still list these organizations for information.
+
 ## Why neutral words matter next to a contact button
 
 Under [26 CFR 56.4911-2(b)(2)](https://www.ecfr.gov/current/title-26/section-56.4911-2), a message to the public is grass
@@ -69,6 +83,7 @@ Agents don't answer these. Until each one is answered, the cautious choice stand
    state, or does that fall only on Every.org?
 2. In which states must CommunityOne register before its own $1 a year request is shown there?
 3. Should CommunityOne make the 501(h) election, which measures lobbying by spending?
-4. Does listing local groups on one side of an issue need more than the "not an endorsement" wording?
+4. May we ever offer a give link to a place of worship, and under what conditions?
+5. Does listing local groups on one side of an issue need more than the "not an endorsement" wording?
 
 See also [Donations](./donations.md) and [Privacy and data ethics](./privacy-and-data-ethics.md).

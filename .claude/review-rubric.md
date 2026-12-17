@@ -38,6 +38,8 @@ only, mandatory scans), with this repository's rules from `CLAUDE.md` and `AGENT
      - words that say legislation or a ballot measure should pass or fail, ask readers to support or oppose it, or fill
        in a position in a call, email or comment;
      - a place of worship ranked, rated or recommended, or a faith guessed from a name;
+     - any way to give to a religious or political organization, or to one whose kind we can't tell, without the lawyer's
+       answer and the owner's yes that `AGENTS.md` asks for;
      - a give link to an organization not matched to its own EIN on the IRS list, or a new way to give without the
        owner's yes;
      - a new or changed page about legislation, ballot measures, candidates, places of worship or giving to others
