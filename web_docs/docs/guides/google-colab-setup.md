@@ -4,7 +4,7 @@ sidebar_position: 5
 
 # Google Colab Setup Guide
 
-Run Open Navigator data processing workflows in Google Colab with GPU/TPU acceleration and Google Drive storage.
+Run CommunityOne Navigator data processing workflows in Google Colab with GPU/TPU acceleration and Google Drive storage.
 
 ## When to Use Google Colab
 
@@ -464,7 +464,7 @@ gc.collect()
 
 ```python
 # ========================================
-# Open Navigator - Google Colab Workflow
+# CommunityOne Navigator - Google Colab Workflow
 # ========================================
 
 # 1. Mount Google Drive

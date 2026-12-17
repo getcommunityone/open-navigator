@@ -1,4 +1,4 @@
-"""Resolve the target Postgres URL for Open Navigator writers (#1627).
+"""Resolve the target Postgres URL for CommunityOne Navigator writers (#1627).
 
 By default (``target="dev"``), writers resolve ONLY:
     1. ``OPEN_NAVIGATOR_DATABASE_URL`` — explicit dev/local override

@@ -176,7 +176,7 @@ YouTube Data API has daily quotas:
 - Scrape incrementally (daily/weekly) instead of all at once
 - Consider multiple API keys for high-volume scraping
 
-## Integration with Open Navigator
+## Integration with CommunityOne Navigator
 
 After scraping, the data flows through:
 

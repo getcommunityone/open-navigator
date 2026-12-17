@@ -311,7 +311,7 @@ def get_script(
             **self_support_guide(),
             "notes": [
                 "If you are in danger now, call 911.",
-                "Nothing you share here is asked for or kept by Open Navigator.",
+                "Nothing you share here is asked for or kept by CommunityOne Navigator.",
             ],
         }, include_guidance, role)
     if role in GUIDE_CREDITS:  # the three roles from outside training resources (#2540)

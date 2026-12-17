@@ -1,6 +1,6 @@
 ---
 displayed_sidebar: developersSidebar
-description: Reference patterns and a checklist for strong “Google for Good”–style hackathon demo videos (CommunityOne / Open Navigator), including flagship pitch hooks (speed-trap revenue, potholes & street repair, Gapminder-style animated charts, automated interactive annual reports, TikTok-style issue summaries, circular seasonal data storytelling inspired by Searching for Birds, integrated timeline / entity / map views (KronoGraph pattern), cross-dataset corruption investigation OSINT pipeline (Splink, Aleph, Datashare, Neo4j, NetworkX), fraud and conflict-of-interest master list, required CTA slide, 100k-meeting safety scrub, 100k-decision reasoning & bias audit, jurisdiction website accessibility), plus inspirational civic data talks and case studies.
+description: Reference patterns and a checklist for strong “Google for Good”–style hackathon demo videos (CommunityOne / CommunityOne Navigator), including flagship pitch hooks (speed-trap revenue, potholes & street repair, Gapminder-style animated charts, automated interactive annual reports, TikTok-style issue summaries, circular seasonal data storytelling inspired by Searching for Birds, integrated timeline / entity / map views (KronoGraph pattern), cross-dataset corruption investigation OSINT pipeline (Splink, Aleph, Datashare, Neo4j, NetworkX), fraud and conflict-of-interest master list, required CTA slide, 100k-meeting safety scrub, 100k-decision reasoning & bias audit, jurisdiction website accessibility), plus inspirational civic data talks and case studies.
 ---
 
 # Hackathon video submission ideas (reference library)
@@ -45,7 +45,7 @@ Additional context from the same project:
 
 **How to say it on camera:** “Nationwide, hundreds of small governments get **double-digit shares** of their budget from fines—not taxes. Your town might be **5%** or **50%**—the point is we can’t see that from a headline. We need **budgets + meeting records** in one place.”
 
-### What CommunityOne / Open Navigator adds
+### What CommunityOne / CommunityOne Navigator adds
 
 1. **Local answer:** Pull **fines & forfeitures** (and court/municipal fee lines) from the jurisdiction’s **annual financial report** or state audit extract.
 2. **Meeting context:** Use **county commission / city council** agendas and minutes (e.g. Tuscaloosa County `county_01125`) so Gemma can tie **enforcement, courts, or revenue** discussion to the budget line—not just a static percentage.
@@ -61,7 +61,7 @@ Additional context from the same project:
 
 **Why it belongs in *your* demo:** Judges remember **motion**, not another static PDF screenshot. One animated scatter turns “we parsed meetings” into “**your county moved** on this metric vs. peers.”
 
-| Gapminder element | CommunityOne / Open Navigator mapping |
+| Gapminder element | CommunityOne / CommunityOne Navigator mapping |
 | --- | --- |
 | **X axis** | e.g. **% of general fund from fines & forfeitures** (Governing bands: >10%, >20%) |
 | **Y axis** | e.g. **violations per homepage** (`bronze_jurisdiction_website_accessibility`) or **median household income** |
@@ -93,7 +93,7 @@ Pairs the same pipeline with **Infrastructure and Capital Projects** / **Transpo
 
 - **Scale with a number:** “100k meetings” is concrete; judges remember it.
 - **“For good” fit:** Hate speech, harassment, and dangerous content in **official** minutes/audio is a civic-trust problem—not just social media moderation.
-- **Pairs with Open Navigator:** You already scrape agendas/minutes/video, run Gemma policy deconstruction (Demo 3), and **ShieldGemma-style review** (`05_safety_review/`, on by default at end of §6).
+- **Pairs with CommunityOne Navigator:** You already scrape agendas/minutes/video, run Gemma policy deconstruction (Demo 3), and **ShieldGemma-style review** (`05_safety_review/`, on by default at end of §6).
 
 ### What the pipeline does today (demo scale)
 
@@ -125,7 +125,7 @@ Pairs the same pipeline with **Infrastructure and Capital Projects** / **Transpo
 
 - **Scale with a number:** “100k **decisions**” (not just meetings) is a research-grade civic dataset—each row is a vote, allocation, or directive with structured **arguments** and **narrative** fields.
 - **“For good” fit:** Transparency is not only *what* passed but *whose reasoning dominated* and whether the same commissioners, industries, or neighborhoods show up again and again in **winning** interpretations.
-- **Pairs with Open Navigator:** `prompts/policy_analysis_v1.md` already emits per-decision `arguments_for` / `arguments_against` (with `rationale`), `narrative_analysis` (dominant vs. dissenting diagnoses, `value_conflicts`, `tradeoff_analysis`), `power_map`, and stable `person_id` / `org_id` slugs—Gemma Demo 3 + Demo 4 drift at pilot scale; warehouse at national scale.
+- **Pairs with CommunityOne Navigator:** `prompts/policy_analysis_v1.md` already emits per-decision `arguments_for` / `arguments_against` (with `rationale`), `narrative_analysis` (dominant vs. dissenting diagnoses, `value_conflicts`, `tradeoff_analysis`), `power_map`, and stable `person_id` / `org_id` slugs—Gemma Demo 3 + Demo 4 drift at pilot scale; warehouse at national scale.
 
 ### Research questions (demo → national)
 
@@ -171,7 +171,7 @@ Pairs the same pipeline with **Infrastructure and Capital Projects** / **Transpo
 
 **Pitch hook:** *When did your council debate 711 Queen City Avenue—and who spoke, what changed, and where on the map does that decision actually land?*
 
-Today Open Navigator already extracts **decisions**, **people**, **places**, and **timestamped media anchors** from meetings. A hackathon “wow” is not another PDF summary—it is one **interactive** surface where **time**, **entities**, and **geography** stay linked while a resident investigates.
+Today CommunityOne Navigator already extracts **decisions**, **people**, **places**, and **timestamped media anchors** from meetings. A hackathon “wow” is not another PDF summary—it is one **interactive** surface where **time**, **entities**, and **geography** stay linked while a resident investigates.
 
 ### Why this lands
 
@@ -183,7 +183,7 @@ Today Open Navigator already extracts **decisions**, **people**, **places**, and
 
 Cambridge Intelligence’s **[KronoGraph](https://kronograph.cambridge-intelligence.com/)** is a JavaScript timeline SDK for **interactive, scalable** views of evolving relationships between events ([introduction demo](https://kronograph.cambridge-intelligence.com/), [Playground](https://kronograph.cambridge-intelligence.com/), [docs](https://kronograph.cambridge-intelligence.com/), [examples](https://kronograph.cambridge-intelligence.com/)). Relevant showcase patterns for civic data:
 
-| KronoGraph showcase | Open Navigator mapping |
+| KronoGraph showcase | CommunityOne Navigator mapping |
 | --- | --- |
 | [**Who, Where, When?**](https://kronograph.cambridge-intelligence.com/) — data fusion investigations | Join `person_id` + `places[]` + `media_anchor.timestamp_start_seconds` on one decision |
 | [**Track movements over time**](https://kronograph.cambridge-intelligence.com/) — geospatial timelines | `places[].latitude` / `longitude` (Nominatim via `enrich_analysis_places.py`) + meeting `calendar_year` |
@@ -209,7 +209,7 @@ Request a trial from the site if you embed KronoGraph in a React/JS demo page; t
 
 **Event feed (export from JSON):**
 
-| Field | Source in Open Navigator |
+| Field | Source in CommunityOne Navigator |
 | --- | --- |
 | `event_id` | `decision_id` or `item_id` |
 | `start` / `end` | `media_anchor.timestamp_start_seconds` (video) or meeting date for PDF-only |
@@ -274,7 +274,7 @@ Then screen-record: click **711 Queen City Avenue** on the map → timeline zoom
 
 This pairs well with the fines-revenue story: towns that depend on ticketing often push residents to **online portals**—if those sites fail **WCAG** checks, “digital government” excludes the people most affected.
 
-### What’s already in Open Navigator
+### What’s already in CommunityOne Navigator
 
 Bulk scans of **canonical jurisdiction homepages** from `intermediate.int_jurisdiction_websites`, with results in Postgres bronze for maps and scorecards.
 
@@ -404,7 +404,7 @@ Build a **multimodal official profile** that links **scraped headshots**, **diar
 | **Voice signature** | YouTube meeting audio → WhisperX diarization + `speaker_guess` mapped to contacts | Per-official audio clips, speaking-time share, optional embedding for “same voice?” checks across meetings |
 | **Personality / rhetoric** | Policy JSON (`decisions[]`, `narrative_analysis`) + labeled transcripts | Rolling traits: formality, conflict style, fiscal hawk/dove cues, repeat phrases—**with citations** to timestamped lines |
 
-### What’s already in Open Navigator (Tuscaloosa pilot)
+### What’s already in CommunityOne Navigator (Tuscaloosa pilot)
 
 | Piece | Path / script |
 | --- | --- |
@@ -486,7 +486,7 @@ Bremer mapped **hundreds of species’ weekly Google Trends** onto an **elegant,
 
 **Why it stands out:** Judges remember **motion and metaphor**—not another grid of line charts. The form *is* the explanation (seasonality = orbit; species = lanes; surge = wave crest).
 
-### Civic translation for Open Navigator
+### Civic translation for CommunityOne Navigator
 
 Same mechanics, **public-governance** subjects:
 
@@ -551,7 +551,7 @@ Bronze meetings + policy themes → monthly rollups → polar/wave D3 viz
 
 **Pitch hook:** *Your city publishes a 200-page PDF every year—what if residents got the same story LVMH gives shareholders: scrollable chapters, live charts, and one click to the source vote?*
 
-Corporate and state **interactive annual reports** are the UX benchmark. Open Navigator can **generate the data layer** from meetings + audits so you are not hand-keying charts each fiscal year.
+Corporate and state **interactive annual reports** are the UX benchmark. CommunityOne Navigator can **generate the data layer** from meetings + audits so you are not hand-keying charts each fiscal year.
 
 ### What “best in class” interactive reports do (patterns to steal)
 
@@ -570,7 +570,7 @@ These are **design patterns**, not endorsements—study structure and reuse the 
 
 ### Reusable interaction patterns (automate once, refresh quarterly)
 
-| Pattern | Resident question it answers | Open Navigator source |
+| Pattern | Resident question it answers | CommunityOne Navigator source |
 | --- | --- | --- |
 | **KPI hero cards** | “What changed this year?” | Sum `financial_items` by `category`; YoY compare on `fiscal_year` label |
 | **Scrolly chapter** | “What did council argue about?” | `_meeting_summary.md` sections + `decisions[].headline` |
@@ -1037,7 +1037,7 @@ Short talks, product stories, and case studies that show how **data + maps + hum
 | **Headline (large)** | One imperative—what to do **next** |
 | **Subline** | One proof line—jurisdiction + source |
 | **Primary button / URL** | Single link or QR (repo, Colab, or lookup) |
-| **Logo** | CommunityOne / Open Navigator mark (small, corner) |
+| **Logo** | CommunityOne / CommunityOne Navigator mark (small, corner) |
 
 ### Copy templates (pick one track per video)
 
@@ -1115,7 +1115,7 @@ Short talks, product stories, and case studies that show how **data + maps + hum
 | **Interactive annual report** | **Scroll** one auto-generated chapter; KPI → **source timestamp**; mention “refreshes when we re-run the pipeline.” |
 | **Timeline + entities + map** | One scrub: timeline event → **map pin** (`places[]`) → **person** filter; cite [KronoGraph](https://kronograph.cambridge-intelligence.com/) or show Mermaid + map side-by-side. |
 
-## Applying this to Open Navigator / CommunityOne
+## Applying this to CommunityOne Navigator / CommunityOne
 
 - **Gapminder beat:** At least one animated chart (Flourish/Observable) with **jurisdiction_id** on X/Y and **year** slider—tie to fines % or peer accessibility; script it like [Rosling](https://www.youtube.com/watch?v=jbkSRLYSojo).
 - **Living annual report:** Publish `_meeting_summary.md` + 2–3 KPI cards + `policy_drift.mmd` as a scroll page; position as **PAFR-style** companion to the official PDF.

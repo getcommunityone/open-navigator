@@ -179,7 +179,7 @@ def test_ten_places_at_most_news_first_then_and_n_more() -> None:
     )
     assert (
         message.reason
-        == "You follow 12 places on Open Navigator, with their weekly email on"
+        == "You follow 12 places on CommunityOne Navigator, with their weekly email on"
     )
     assert "Quiet 00: no meetings recorded this week." in message.text
     assert "Quiet 07" not in message.text  # beyond the ten

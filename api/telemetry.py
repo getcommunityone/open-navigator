@@ -1,5 +1,5 @@
 """
-OpenTelemetry bootstrap for the Open Navigator FastAPI service.
+OpenTelemetry bootstrap for the CommunityOne Navigator FastAPI service.
 
 Per the CLAUDE.md observability spec: instrument the app at startup via
 ``FastAPIInstrumentor``, wrap discrete operations (DB queries, external calls,

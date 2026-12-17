@@ -4,7 +4,7 @@ title: API Integration Status
 
 # Civic Data API Integration Status
 
-Status of major civic data APIs in the Open Navigator platform.
+Status of major civic data APIs in the CommunityOne Navigator platform.
 
 ## Yes Fully Integrated APIs
 

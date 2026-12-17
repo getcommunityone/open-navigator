@@ -5,11 +5,11 @@ displayed_sidebar: citizensSidebar
 
 # For Citizens & Residents
 
-Welcome to Open Navigator! This guide helps you navigate community resources, engage with local government, and access services that matter to you and your family.
+Welcome to CommunityOne Navigator! This guide helps you navigate community resources, engage with local government, and access services that matter to you and your family.
 
 ## Quick Start for Citizens & Residents
 
-Whether you're new to town or a longtime resident, Open Navigator helps you:
+Whether you're new to town or a longtime resident, CommunityOne Navigator helps you:
 - **Find community events** and public meetings
 - **Access local services** and support programs
 - **Register to vote** and learn about candidates
@@ -21,7 +21,7 @@ Whether you're new to town or a longtime resident, Open Navigator helps you:
 
 ### Find Local Events
 
-Open Navigator tracks thousands of public meetings, town halls, and community events in cities, counties and school districts across the U.S.
+CommunityOne Navigator tracks thousands of public meetings, town halls, and community events in cities, counties and school districts across the U.S.
 
 **What You Can Find:**
 - City council and county board meetings
@@ -106,7 +106,7 @@ Many community colleges, libraries, and nonprofits offer free workshops. Look fo
 
 ### Learn About Candidates
 
-Use Open Navigator to research candidates and issues:
+Use CommunityOne Navigator to research candidates and issues:
 
 **Find Information On:**
 - **Elected Officials**: See voting records and decision patterns for current officeholders
@@ -137,7 +137,7 @@ Bring a valid ID to your polling place. Most states require government-issued ph
 
 ### Find Your Elected Officials
 
-Open Navigator helps you identify all your elected representatives:
+CommunityOne Navigator helps you identify all your elected representatives:
 
 **Federal Level:**
 - U.S. Senators (2 per state)
@@ -232,7 +232,7 @@ Public comments at government meetings become part of the official record. Avoid
 
 ### Essential Services
 
-Open Navigator connects you with 43,726 nonprofits and community organizations from 5 states, including:
+CommunityOne Navigator connects you with 43,726 nonprofits and community organizations from 5 states, including:
 
 **Food Security:**
 - Food banks and pantries
@@ -291,7 +291,7 @@ Call 2-1-1 from any phone for 24/7 access to community resources. It's a free se
 
 ### Faith-Based Resources
 
-Open Navigator includes 300,000+ churches and religious organizations:
+CommunityOne Navigator includes 300,000+ churches and religious organizations:
 
 **Services Often Provided:**
 - Food pantries and meal programs

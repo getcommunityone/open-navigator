@@ -1,8 +1,8 @@
 """The MCP server as an ASGI app for Streamable HTTP, with per-IP rate limits and an IP blocklist.
 
-The limits come from core_lib.http.ratelimit (the same code the Open Navigator API uses), configured with MCP_*
+The limits come from core_lib.http.ratelimit (the same code the CommunityOne Navigator API uses), configured with MCP_*
 environment variables: MCP_RATE_LIMIT_DEFAULT, MCP_IP_BLOCKLIST, MCP_IP_BLOCKLIST_FILE, MCP_TRUSTED_PROXIES and
-the rest (web_docs/docs/development/rate-limits.md). In the Open Navigator repo core-lib is installed; a copy of
+the rest (web_docs/docs/development/rate-limits.md). In the CommunityOne Navigator repo core-lib is installed; a copy of
 this package installed on its own runs without them and logs a warning, so put it behind a gateway that limits.
 """
 

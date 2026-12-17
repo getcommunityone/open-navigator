@@ -1,7 +1,7 @@
 """Read page ranges of agenda and minutes PDFs, fetched through the API's document proxy.
 
 The PDFs sit on each government's own site (SuiteOne, CivicClerk, Legistar, ...). ``/api/document/proxy`` serves
-them, so the MCP server still talks only to the Open Navigator API. Pages are returned as
+them, so the MCP server still talks only to the CommunityOne Navigator API. Pages are returned as
 markdown with a ``## Page N`` heading per page, so an answer can cite the page. pypdf (BSD) reads them: PyMuPDF
 is AGPL, which a hosted service would have to honour.
 """
@@ -77,7 +77,7 @@ def fetch_document_pages(
         pdf = api.get_bytes("/api/document/proxy", {"url": document_url})
     except APIError as err:
         raise APIError(
-            f"Could not fetch the document through Open Navigator ({err}). The government's site may be down or "
+            f"Could not fetch the document through CommunityOne Navigator ({err}). The government's site may be down or "
             f"the link retired; open document_url directly: {document_url}"
         ) from err
     out = read_pdf_pages(pdf, start_page, end_page)

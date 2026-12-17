@@ -1,12 +1,12 @@
 ---
 sidebar_position: 1
 title: Finance overview
-description: What Open Navigator spends money on, where each figure comes from, and how the expense and savings logs are kept.
+description: What CommunityOne Navigator spends money on, where each figure comes from, and how the expense and savings logs are kept.
 ---
 
 # Finance overview
 
-This section keeps two records: what running Open Navigator costs, and what was decided to make it cost less.
+This section keeps two records: what running CommunityOne Navigator costs, and what was decided to make it cost less.
 
 - [Expense log](./expense-log.md): what was spent, by day and service.
 - [Savings decisions](./savings-decisions.md): each decision taken to save money, its reason, and whether its effect has

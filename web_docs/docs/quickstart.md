@@ -11,7 +11,7 @@ This project runs three separate services. Launch all three at once with `./star
 
 | Service | Port (Local) | Live URL | Description |
 |---------|--------------|----------|-------------|
-| ** Open Navigator** (`web_app`) | 5173 | [www.communityone.com](https://www.communityone.com) | **Main application** — search, filters, heatmap, data exploration |
+| ** CommunityOne Navigator** (`web_app`) | 5173 | [www.communityone.com](https://www.communityone.com) | **Main application** — search, filters, heatmap, data exploration |
 | ** Documentation** (`web_docs`) | 3000 | [www.communityone.com/docs](https://www.communityone.com/docs) | Docusaurus site with complete guides and tutorials |
 | ** API Backend** (`api`) | 8001 | [www.communityone.com/api/docs](https://www.communityone.com/api/docs) | FastAPI server with AI agents |
 
@@ -226,7 +226,7 @@ After the restore, refresh http://localhost:5173 — search, maps, and the heatm
 - ** API Docs:** http://localhost:8001/docs
 
 ** Live application:**
-- ** Open Navigator:** https://www.communityone.com
+- ** CommunityOne Navigator:** https://www.communityone.com
 - ** Documentation:** https://www.communityone.com/docs
 - ** API Docs:** https://www.communityone.com/api/docs
 
@@ -330,7 +330,7 @@ chmod +x install.sh
 
 ## Releases & Data Versioning
 
-Open Navigator follows [Semantic Versioning](https://semver.org/) (`MAJOR.MINOR.PATCH`).
+CommunityOne Navigator follows [Semantic Versioning](https://semver.org/) (`MAJOR.MINOR.PATCH`).
 **Every release is tied to a Postgres backup** so that a given version of the code can
 always be paired with the warehouse state it was built and tested against.
 

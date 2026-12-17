@@ -1,7 +1,7 @@
 ---
 sidebar_position: 16
 title: Where data is stored
-description: Where Open Navigator keeps its raw downloads, warehouse, production database and published datasets today, what never gets deleted, and which compute runs need the owner's yes.
+description: Where CommunityOne Navigator keeps its raw downloads, warehouse, production database and published datasets today, what never gets deleted, and which compute runs need the owner's yes.
 ---
 
 # Where data is stored

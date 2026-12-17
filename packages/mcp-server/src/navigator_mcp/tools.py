@@ -1,4 +1,4 @@
-"""The tools, as plain functions over the Open Navigator API.
+"""The tools, as plain functions over the CommunityOne Navigator API.
 
 Names, arguments and output keys follow the Open Publica MCP server (``com.openpublica/civic-meetings``, v3.0.0) so a
 client can switch servers without changes:
@@ -8,7 +8,7 @@ client can switch servers without changes:
   video_url, source_url, thumbnail_url, page_url, duration_minutes, summary_preview}]}``.
 
 ``account_id`` / ``government`` carry our ``jurisdiction_id``; ``openpublica_government_id`` is added beside it.
-``category`` is the body's name and ``category_tag`` our ``governing_body_id``. Fields Open Navigator does not hold
+``category`` is the body's name and ``category_tag`` our ``governing_body_id``. Fields CommunityOne Navigator does not hold
 (Open Publica's semantic ranking, coordinates for every place) are null or explained in ``notes``: nothing is invented.
 """
 
@@ -27,7 +27,7 @@ from navigator_mcp.documents import fetch_document_pages
 from navigator_mcp.places import STATES, Place, PlaceResolver, openpublica_id
 
 ATTRIBUTION = (
-    "Data from Open Navigator by CommunityOne (https://www.communityone.com). AI summaries and transcripts may "
+    "Data from CommunityOne Navigator (https://www.communityone.com). AI summaries and transcripts may "
     "contain errors; the government's official record is authoritative. Cite meetings by title and date with their "
     "page_url."
 )
@@ -532,7 +532,7 @@ def search_meetings_semantic(
     )
     out["match_type"] = "keyword"
     out.setdefault("notes", []).append(
-        "Open Navigator has no semantic index yet: this ran the relevance-ranked keyword search instead."
+        "CommunityOne Navigator has no semantic index yet: this ran the relevance-ranked keyword search instead."
     )
     return out
 

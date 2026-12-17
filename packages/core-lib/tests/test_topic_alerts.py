@@ -199,7 +199,7 @@ def test_a_long_topic_shows_five_lines_then_and_n_more() -> None:
     )
     assert (
         message.reason
-        == "You follow Data centers on Open Navigator, with alerts in your weekly email"
+        == "You follow Data centers on CommunityOne Navigator, with alerts in your weekly email"
     )
 
 
@@ -229,7 +229,7 @@ def test_topic_lines_are_escaped() -> None:
     assert "Approve &quot;A&quot; &amp; &lt;script&gt;" in message.html
     assert (
         message.reason
-        == "You follow Testville and Topic <i> on Open Navigator, with email on"
+        == "You follow Testville and Topic <i> on CommunityOne Navigator, with email on"
     )
 
 

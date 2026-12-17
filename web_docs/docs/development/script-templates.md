@@ -14,7 +14,7 @@ person to fill in their own words. Nothing is sent: the MCP tools return text an
 ## A resident contacting an official about a local issue (`resident_to_official`)
 
 Channels: `call`, `text`, `email`.
-Source: Open Navigator standard scripts.
+Source: CommunityOne Navigator standard scripts.
 
 Shown with sample values (Tuscaloosa, traffic safety, the mayor, a meeting).
 
@@ -107,7 +107,7 @@ Guidance, shown in its own panel and never inside the script; `include_guidance=
 3. **Listen.** Acknowledge their feelings and listen openly, actively and without judgement.
 4. **Offer to help.** Reassure them that mental and substance use disorders are treatable, and help them find and connect to treatment.
 5. **Be patient.** Help rarely happens overnight. Keep offering to listen and help.
-6. **Plan how to get there.** Each treatment place listed has directions links that show the travel time on your phone, and its parking or a number to call about it when we have one. *(Open Navigator)*
+6. **Plan how to get there.** Each treatment place listed has directions links that show the travel time on your phone, and its parking or a number to call about it when we have one. *(CommunityOne Navigator)*
 7. **Let them choose.** Ask how you can help, and let them decide what support looks like. *(Crisis Text Line)*
 8. **Share a way to reach help any time.** Suggest they save 741741 in their phone, so texting HOME is there when they need it. *(Crisis Text Line)*
 9. **Act if there is danger.** If someone is in danger, call 911. For a mental health or substance use crisis, they can call or text 988, or text HOME to 741741. *(Crisis Text Line)*

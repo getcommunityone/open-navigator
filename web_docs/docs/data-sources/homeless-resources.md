@@ -1,7 +1,7 @@
 ---
 title: Homeless shelters, food pantries and health centers
 sidebar_label: Homeless resources
-description: How Open Navigator loads homeless shelters, food pantries, women's shelters, transitional housing and health centers, how each tag is set, and what is left out.
+description: How CommunityOne Navigator loads homeless shelters, food pantries, women's shelters, transitional housing and health centers, how each tag is set, and what is left out.
 ---
 
 # Homeless shelters, food pantries and health centers

@@ -4,7 +4,7 @@ sidebar_position: 2
 
 # Combining Data Sources
 
-Each integration is useful on its own, but the distinctive value of Open Navigator
+Each integration is useful on its own, but the distinctive value of CommunityOne Navigator
 comes from **joining them**. Federal grant opportunities, political contributions,
 IRS Form 990 filings, and jurisdiction/meeting data link together into a single
 political-financial picture.
