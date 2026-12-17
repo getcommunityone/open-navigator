@@ -7,8 +7,7 @@ description: The plan for ranking 2026 meetings by decision and controversy with
 # Which meetings we read first
 
 Plan, 2026-12-16 ([#4199](https://github.com/getcommunityone/open-navigator/issues/4199)). The owner asked for it: use
-Jev and other cheap checks to profile the meetings, leave out school boards, and put meetings with a decision and
-controversy first.
+Jev and other cheap checks to profile the meetings, and put meetings with a decision and controversy first.
 
 ## The sum that decides everything
 
@@ -21,10 +20,10 @@ has to shrink before that step, and it has to run best first.
 | Step | Meetings | Who does it | Time | Cost |
 |---|---|---|---|---|
 | 1. 2026 meetings with text | 68,133 | already held | done | free |
-| 2. Drop school boards, keep the 8 active topics | 32,589 | code | minutes | free |
+| 2. Keep the 8 active topics (32,589 from cities, towns and counties, 2,800 from school boards) | 35,389 | code | minutes | free |
 | 3. Rank by controversy, at most 3 per place and topic | about 3,300 | code | about 2 hours | free |
 | 4. Was something decided? | top 10,000 of the ranking | Jev, from the text | to be measured | about 7 US dollars |
-| 5. Full read: who spoke, which side | about 3,300, best first | Gemini, free keys | about 8 days | free |
+| 5. Full read: who spoke, which side | about 3,300, best first | Gemini, free keys; meetings with Open Publica speaker numbers skip the audio step | up to 8 days | free |
 
 Step 5 comes after the 937 meetings already waiting in the free run, about 2 to 3 days. Those 937 are put in ranked
 order too.
@@ -64,8 +63,17 @@ controversy, which is why step 4 exists.
 
 ## School boards
 
-Out, by the owner's choice. The rule is the body's type or its title. It removes only about 1 in 20 of the 2026 meetings
-with text, so the saving comes from the ranking, not from this.
+Not banned; the ranking decides. School boards rarely talk about the 8 topics: of 493 sampled school board meetings, 7
+scored above the cut. At that rate about 40 of the 2,800 get a full read, so a ban would save almost nothing and would
+drop the few that matter. Residents who speak at a school board are still never named
+([people in meetings](./people-claim-and-privacy.md)).
+
+## Meetings that already have speaker numbers
+
+About 17,000 Open Publica transcripts number each voice (speaker 1, speaker 2). On 26 meetings read both ways, those
+numbers kept speakers apart about as well as Gemini did (0.835 against 0.815 on the same measure). What they lack is
+the name and the role, which is text work, so these meetings don't need the audio read
+([#2968](https://github.com/getcommunityone/open-navigator/issues/2968)).
 
 ## Meetings without audio, and meetings without text
 
