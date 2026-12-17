@@ -6,7 +6,7 @@ import { POINT_LAYERS, venueCounts } from './pointLayers'
 import { PARK_COLOR, VENUE_COLOR, venueGroup } from './venueColor'
 import { ENTERTAINMENT_SLUG, LAYER_WORDS, TRAFFIC_SLUG, ownLayer, parseLayer, resolveLayer } from './mapLayer'
 import { buildTopicMapProps, type TopicMapInput } from '../home/topicMapProps'
-import { venuePopupHtml } from '../../lib/venuePopup'
+import { venueMeetingLine, venueMeetingsHref, venuePopupHtml } from '../../lib/venuePopup'
 import { STANCE_GREEN } from '../../utils/houseTheme'
 import { BOX_COLORS } from '../home/storyColors'
 
@@ -78,6 +78,18 @@ describe('Venues and parks layer (#3978)', () => {
     expect(bare).not.toContain('null')
     expect(bare).not.toContain('javascript')
     expect(bare).not.toContain('<a ')
+  })
+
+  it('a matched place shows how many meetings name it, with a link; an unmatched one shows nothing, never 0 (#4135)', () => {
+    const h = venuePopupHtml({ ...point, meeting_count: 1234 })
+    expect(h).toContain('Named in 1,234 meetings')
+    expect(h).toContain('href="/search?q=Riverside+%3CAmphitheater%3E&amp;state=ZZ"')
+    expect(venueMeetingLine({ meeting_count: 1 })).toBe('Named in 1 meeting')
+    for (const meeting_count of [null, undefined, 0]) {
+      expect(venueMeetingLine({ meeting_count })).toBeNull()
+      expect(venuePopupHtml({ ...point, meeting_count })).not.toContain('meeting')
+    }
+    expect(venueMeetingsHref({ name: 'Test Park', state_code: null })).toBe('/search?q=Test+Park')
   })
 
   it('the line over the map counts each kind on its own, and leaves out a kind with none', () => {

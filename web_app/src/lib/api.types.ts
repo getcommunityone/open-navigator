@@ -22598,6 +22598,11 @@ export interface components {
             location_kind: "music_venue" | "arena_or_stadium" | "park";
             /** Lon */
             lon: number;
+            /**
+             * Meeting Count
+             * @description Distinct meetings that name the place (#4135); null when it has no clear venue match.
+             */
+            meeting_count?: number | null;
             /** Name */
             name: string;
             /**

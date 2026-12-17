@@ -115,3 +115,20 @@ schema:
     logicalType: timestamp
     physicalType: timestamptz
     description: When the extract was loaded.
+  - id: venue_id
+    name: venue_id
+    logicalType: string
+    physicalType: text
+    description: 'FK -> public_venue (#4135): the venue named in our meetings with the same normalized name in the place''s town or county, kept only when the match is one to one. Null when there is no clear match.'
+    unique: true
+    quality:
+    - type: library
+      metric: duplicateValues
+      mustBe: 0
+      dimension: uniqueness
+      severity: error
+  - id: venue_meeting_count
+    name: venue_meeting_count
+    logicalType: integer
+    physicalType: integer
+    description: 'Distinct meetings that name the matched venue (public_venue.meeting_count). A size, not a trend. Null when the place has no venue match or the venue is named in no meeting (a curated seed venue): never 0.'
