@@ -227,7 +227,7 @@ export function TownCommunity() {
         <SectionTitle>Community in {place.name}</SectionTitle>
       </div>
       <GetHelpHere jurisdictionId={place.jurisdiction_id} placeName={place.name} />
-      <GiveLine action="" topic="" stateCode={place.state_code ?? null} />
+      <GiveLine lead="Is this page useful?" action="" topic="" stateCode={place.state_code ?? null} />
     </div>
   )
 }

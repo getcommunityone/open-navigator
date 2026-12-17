@@ -23,6 +23,8 @@ card appears under the action:
 > **Did this help?** We're a small nonprofit. $1 a year helps keep local meetings free and searchable for everyone.
 > **Give $1 a year ↗** · **Use PayPal ↗** · Not now
 
+A town's Community tab ends with the same card, asking "Is this page useful?" instead.
+
 It shows at most once per visit (one browser tab, `sessionStorage` key `give_ask_seen`) and never before the action.
 "Not now" closes it. The card gives no figure for our costs or for what others gave. Code: `DollarAsk.tsx`; the form's
 address is `ZEFFY_FORM_URL` there, and the PayPal button's is `PAYPAL_DONATE_URL`.
