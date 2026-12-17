@@ -4,51 +4,34 @@ branch: feat/4278-home-weekly-signup
 title: "feat(web_app): offer Our Town Weekly on home for a known town"
 author: jcbowyer
 reviewed_at: 2026-12-17
-reviewer: github-actions
-head_sha: 5bb95b247467780d05bf2bc730e30e32bd3e3d47
-verdict: approve
+reviewer: claude (agent, same session that wrote the change)
+verdict: approve-with-nits
 ---
 
-# PR Review: feat(web_app): offer Our Town Weekly on home for a known town
+# PR Review: Our Town Weekly on home
 
 ## Summary
 
-Automated review (#648) for PR #4279 on `feat/4278-home-weekly-signup`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Home's town block now ends with the weekly email's sign-up, for a town that has an edition. It reuses `NewsletterSignup`
+as the town page does, so the double opt-in, the signed-in follow and the events are the same code.
 
-## Scope of Change
+## What was checked
 
-- `web_app/src/components/home/HomeYourTown.test.tsx`
-- `web_app/src/components/home/HomeYourTown.tsx`
-- `web_docs/docs/guides/site-navigation.md`
-
-## CI Status
-
-See the PR checks on `5bb95b247467`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+- **Who sees it.** A town with an edition does. `/`, a whole state and National don't, at 320, 390 and 1280 px. A town
+  with no edition, or no page, doesn't (tests).
+- **Simple first (AGENTS.md).** One heading, one line, one field, one button. The button is outlined, because "Open
+  [town]'s page" leads this block.
+- **No promise we can't keep.** "Every Monday" is the existing schedule, as the town page says. Where the server can't
+  send email, the form isn't shown and the follow button takes its place.
+- **Privacy.** Nothing new is stored. The browser check faked the server's answer, so no email was sent.
+- **Type check and tests pass.**
 
 ## Findings
 
-### 🔴 Blocking (Critical)
+### Blocking
 
 None.
 
-### 🟡 Should fix (Important)
+### Nits
 
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+- The home numbers card rules don't apply here: the card and its rows are unchanged.
