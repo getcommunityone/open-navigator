@@ -258,6 +258,8 @@
     'recorded_meeting_county':             "_s.state_code in {{states}}",
     'legislative_item':                    "_s.state_code in {{states}}",
     'local_legislation':                   "_s.state_code in {{states}}",
+    'local_legislation_action':
+        "_s.local_legislation_id in (select local_legislation_id from gold.local_legislation where state_code in {{states}})",
     'meeting_body_type':                   "_s.state_code in {{states}}",
     'trending_term':                       "(_s.state_code in {{states}} or _s.state_code is null)",
     'trending_term_evidence':              "_s.state_code in {{states}}",
@@ -403,6 +405,7 @@
     'recorded_meeting_county',
     'legislative_item',
     'local_legislation',
+    'local_legislation_action',
     'meeting_body_type',
     'topic_meeting_year',
     'topic_meeting',
