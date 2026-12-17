@@ -19176,7 +19176,7 @@ export interface components {
              * Comment Source
              * @enum {string}
              */
-            comment_source: "public_comment" | "meeting_comment";
+            comment_source: "public_comment" | "meeting_comment" | "passage_speaker";
             /** Confirms Meeting */
             confirms_meeting: boolean;
             /**
