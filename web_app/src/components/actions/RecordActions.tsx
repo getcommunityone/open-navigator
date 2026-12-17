@@ -7,6 +7,7 @@ import { gaClientId, track } from '../../lib/analytics'
 import { fetchOfficialContacts } from '../../api/officialContacts'
 import { everyOrgDonateUrl, newPartnerDonationId } from '../../utils/donateLink'
 import FollowTargetButton from '../FollowTargetButton'
+import NewsletterSignup from '../NewsletterSignup'
 import MeetingActions from './MeetingActions'
 import OfficialActions from './OfficialActions'
 import {
@@ -214,7 +215,9 @@ export function RecordActionsView({ plan, donationConfig }: { plan: RecordAction
       )}
       {plan.place && (
         <div data-testid="record-actions-place">
-          <FollowTargetButton targetType="place" targetId={plan.place.id} name={plan.place.name} showCount={false} quiet={main !== 'place'} />
+          {/* #4251: an address box for a signed-out reader, the one-press follow for a signed-in one. */}
+          {main !== 'place' && <p className="mb-1 text-sm font-semibold text-gray-800">Get {plan.place.name}&apos;s week by email</p>}
+          <NewsletterSignup jurisdictionId={plan.place.id} placeName={plan.place.name} quiet={main !== 'place'} />
         </div>
       )}
     </div>
