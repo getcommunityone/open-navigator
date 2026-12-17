@@ -156,7 +156,7 @@ export default function EventBillDetail() {
             </h2>
             <div className="text-sm text-gray-700">
               {bill.meeting_name && <span className="font-medium">{bill.meeting_name}</span>}
-              {bill.meeting_name && bill.meeting_date && <span className="text-gray-400"> • </span>}
+              {bill.meeting_name && bill.meeting_date && <span className="text-gray-500"> • </span>}
               {bill.meeting_date && (
                 <span>{new Date(bill.meeting_date).toLocaleDateString()}</span>
               )}

@@ -236,7 +236,7 @@ export default function SettingsFollowing() {
                         {tag.label || tag.tag_id}
                       </h3>
                       {tag.breadcrumb && (
-                        <p className="text-xs text-gray-400">{tag.breadcrumb}</p>
+                        <p className="text-xs text-gray-500">{tag.breadcrumb}</p>
                       )}
                     </div>
                     <FollowButton

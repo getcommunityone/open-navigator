@@ -12,11 +12,11 @@ import RecordActions from '../components/actions/RecordActions'
 import { curatedTopicOf } from '../components/actions/recordActionPlan'
 
 const OUTCOME_COLORS: Record<string, string> = {
-  approved: 'bg-green-500',
+  approved: 'bg-green-700',
   denied: 'bg-red-500',
-  deferred: 'bg-amber-500',
-  moratorium: 'bg-purple-500',
-  other: 'bg-gray-400',
+  deferred: 'bg-amber-700',
+  moratorium: 'bg-purple-700',
+  other: 'bg-gray-600',
 }
 
 function RollupBar({ q }: { q: PolicyQuestionDetail }) {
@@ -74,7 +74,7 @@ function ArgumentCard({ a }: { a: CanonicalArgument }) {
     <div className="rounded-md border border-gray-200 bg-white p-3">
       <div className="flex items-center justify-between gap-2">
         <span className="font-medium text-gray-900 text-sm">{a.label}</span>
-        <span className="shrink-0 text-[11px] text-gray-400">×{a.member_count}</span>
+        <span className="shrink-0 text-[11px] text-gray-500">×{a.member_count}</span>
       </div>
       {a.summary && <p className="mt-1 text-sm text-gray-600">{a.summary}</p>}
       <div className="mt-2 flex flex-wrap gap-1 text-[11px]">
@@ -183,7 +183,7 @@ export default function PolicyQuestionPage() {
                   <Link to={`/policy-question/${r.question_id}`} className="text-blue-700 hover:underline">
                     {r.canonical_text}
                   </Link>
-                  {r.scope && <span className="ml-1 text-gray-400">({r.scope})</span>}
+                  {r.scope && <span className="ml-1 text-gray-500">({r.scope})</span>}
                 </li>
               ))}
             </ul>
@@ -197,7 +197,7 @@ export default function PolicyQuestionPage() {
             </h2>
             <div className="space-y-2">
               {pros.length ? pros.map((a) => <ArgumentCard key={a.argument_id} a={a} />) : (
-                <p className="text-sm text-gray-400">None extracted.</p>
+                <p className="text-sm text-gray-500">None extracted.</p>
               )}
             </div>
           </div>
@@ -207,7 +207,7 @@ export default function PolicyQuestionPage() {
             </h2>
             <div className="space-y-2">
               {cons.length ? cons.map((a) => <ArgumentCard key={a.argument_id} a={a} />) : (
-                <p className="text-sm text-gray-400">None extracted.</p>
+                <p className="text-sm text-gray-500">None extracted.</p>
               )}
             </div>
           </div>

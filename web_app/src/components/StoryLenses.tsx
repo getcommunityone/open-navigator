@@ -19,7 +19,7 @@ const TONES: Record<Tone, { bg: string; fg: string }> = {
   amber: { bg: '#fbf3e2', fg: '#7a5410' },
   red: { bg: '#fdeeeb', fg: '#c0432a' },
   blue: { bg: '#eaf1f8', fg: '#2f6fb0' },
-  purple: { bg: '#efebfb', fg: '#6b5bd2' },
+  purple: { bg: '#efebfb', fg: '#5a4bc0' },
 }
 
 export interface Lens {
@@ -333,7 +333,7 @@ export function StoryCard({ card: c, lens, saved, onToggleSave, onOpen }: StoryC
             <span className="truncate">
               {c.speakers.slice(0, 2).map((sp) => sp.name).join(', ')}
               {c.speakers.length > 2 && (
-                <span className="text-[#9bb8b8]"> +{c.speakers.length - 2}</span>
+                <span className="text-[#4f6f6f]"> +{c.speakers.length - 2}</span>
               )}
             </span>
           </div>
@@ -355,7 +355,7 @@ export function StoryCard({ card: c, lens, saved, onToggleSave, onOpen }: StoryC
               e.stopPropagation()
               onToggleSave()
             }}
-            className={`ml-auto grid min-h-6 min-w-6 place-items-center transition-colors ${saved ? 'text-[#1d6b5f]' : 'text-[#5d7d7d] hover:text-[#1a6b6b]'}`}
+            className={`ml-auto grid min-h-6 min-w-6 place-items-center transition-colors ${saved ? 'text-[#1d6b5f]' : 'text-[#4f6f6f] hover:text-[#1a6b6b]'}`}
             aria-pressed={saved}
             aria-label={saved ? 'Saved — tap to remove' : 'Save story'}
             title={saved ? 'Saved to Following' : 'Save story'}

@@ -191,7 +191,7 @@ export default function Explore() {
                     {next ? (
                       <button
                         type="button"
-                        className="hidden md:flex shrink-0 items-center self-center rounded-full p-2 text-gray-400 transition-colors hover:bg-gray-100 hover:text-teal-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-700"
+                        className="hidden md:flex shrink-0 items-center self-center rounded-full p-2 text-gray-600 transition-colors hover:bg-gray-100 hover:text-teal-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-700"
                         aria-label={`Jump to ${next.title}`}
                         onClick={() => scrollToExploreTarget(next.targetId)}
                       >

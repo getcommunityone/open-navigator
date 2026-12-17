@@ -268,7 +268,7 @@ function ViewColumn({
   aligned?: boolean
 }) {
   const isPrev = side === 'prevailing'
-  const accent = isPrev ? '#1d6b5f' : '#e0603a'
+  const accent = isPrev ? '#1d6b5f' : '#b8431f'
   const tint = isPrev ? '#e7f2ef' : '#fdeee7'
   const kicker = deferred && (isPrev || solo)
     ? 'Why it was deferred'
@@ -304,7 +304,7 @@ function ViewColumn({
         {has && (
           <>
             <div className="text-[13px] font-semibold text-[#16201d]">
-              {l} <span className="font-normal text-[#9bb8b8]">· {hint}</span>
+              {l} <span className="font-normal text-[#4f6f6f]">· {hint}</span>
             </div>
             <p
               className={`mt-1.5 whitespace-pre-line text-[14px] leading-relaxed ${
@@ -344,7 +344,7 @@ function ViewColumn({
       )}
       {heldBy.length > 0 && (
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-          <span className="text-[11px] font-semibold text-[#9bb8b8]">Argued by</span>
+          <span className="text-[11px] font-semibold text-[#4f6f6f]">Argued by</span>
           {heldBy.map((sp, i) => (
             <span key={i} className="inline-flex items-center gap-1.5">
               <Avatar speaker={sp} size={26} />
@@ -355,7 +355,7 @@ function ViewColumn({
       )}
       {heldByOrgs.length > 0 && (
         <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5">
-          <span className="text-[11px] font-semibold text-[#9bb8b8]">Backed by</span>
+          <span className="text-[11px] font-semibold text-[#4f6f6f]">Backed by</span>
           {heldByOrgs.map((org, i) => (
             <span
               key={i}
@@ -525,7 +525,7 @@ function DecisionThread({ id }: { id: string }) {
                     )}
                     {it.counter_labels.map((c, j) => (
                       <div key={j}>
-                        <span className="font-semibold text-[#e0603a]">Against: </span>
+                        <span className="font-semibold text-[#b8431f]">Against: </span>
                         <span className="text-[#56635e]">{c}</span>
                       </div>
                     ))}
@@ -845,7 +845,7 @@ function HumanElement({ data }: { data: unknown }) {
           <div className="text-[12.5px] font-semibold text-[#16201d]">How the room felt</div>
           <div className="mt-2 grid gap-3 sm:grid-cols-2">
             {sup && <ToneSide label="Supporters" accent="#1d6b5f" side={sup} />}
-            {opp && <ToneSide label="Opponents" accent="#e0603a" side={opp} />}
+            {opp && <ToneSide label="Opponents" accent="#b8431f" side={opp} />}
           </div>
         </div>
       )}
@@ -999,15 +999,15 @@ function VoteResult({ votes }: { votes: [string, number][] }) {
       </div>
       <div className="flex items-end gap-2" style={CV_SERIF}>
         <span className="text-4xl font-semibold text-emerald-600">{yes}</span>
-        <span className="pb-1 text-sm text-gray-400">Yes</span>
+        <span className="pb-1 text-sm text-gray-500">Yes</span>
         <span className="px-1 pb-1 text-gray-300">·</span>
         <span className="text-4xl font-semibold text-rose-500">{no}</span>
-        <span className="pb-1 text-sm text-gray-400">No</span>
+        <span className="pb-1 text-sm text-gray-500">No</span>
         {others.map(([l, c]) => (
           <span key={l} className="flex items-end gap-2">
             <span className="px-1 pb-1 text-gray-300">·</span>
-            <span className="text-4xl font-semibold text-gray-400">{c}</span>
-            <span className="pb-1 text-sm text-gray-400 capitalize">{l}</span>
+            <span className="text-4xl font-semibold text-gray-500">{c}</span>
+            <span className="pb-1 text-sm text-gray-500 capitalize">{l}</span>
           </span>
         ))}
       </div>
@@ -1072,7 +1072,7 @@ function RelatedDecisions({ id }: { id: string }) {
               <div className="line-clamp-2 text-sm font-semibold text-gray-900 group-hover:text-[#1d6b5f]" style={CV_SERIF}>
                 {it.headline || 'Decision'}
               </div>
-              <div className="mt-1 text-[12px] text-gray-400">
+              <div className="mt-1 text-[12px] text-gray-500">
                 {[it.jurisdiction_name, expandStateName(it.state_code)].filter(Boolean).join(', ')}
                 {it.outcome ? ` · ${it.outcome}` : ''}
               </div>
@@ -1114,7 +1114,7 @@ function WatchAndVerify({
       <summary className="flex cursor-pointer list-none items-center gap-2 p-6 text-lg font-bold text-gray-900">
         <FilmIcon className="h-5 w-5 text-[#1d6b5f]" />
         Watch &amp; verify
-        <span className="text-sm font-normal text-gray-400">full recording + transcript</span>
+        <span className="text-sm font-normal text-gray-500">full recording + transcript</span>
       </summary>
       {open && (
         <div className="px-2 pb-2 sm:px-4 sm:pb-4">
@@ -1289,7 +1289,7 @@ function MeetingRecordCard({ record }: { record?: MeetingRecordEntry[] | null })
                 <details className="mt-3 group">
                   <summary className="cursor-pointer text-[13px] font-semibold text-[#16201d]">
                     {items.length} agenda items
-                    <span className="font-normal text-[#9bb8b8]"> · click to expand</span>
+                    <span className="font-normal text-[#4f6f6f]"> · click to expand</span>
                   </summary>
                   <ol className="mt-2 space-y-1.5">
                     {items.map((it, j) => (
@@ -1321,7 +1321,7 @@ function MeetingRecordCard({ record }: { record?: MeetingRecordEntry[] | null })
                         {m.moved_by ? <span className="text-[#5f6b66]"> — moved by {m.moved_by}{m.seconded_by ? `, 2nd ${m.seconded_by}` : ''}</span> : null}
                       </li>
                     ))}
-                    {motions.length > 8 && <li className="text-[#9bb8b8]">…and {motions.length - 8} more</li>}
+                    {motions.length > 8 && <li className="text-[#4f6f6f]">…and {motions.length - 8} more</li>}
                   </ul>
                 </div>
               )}
@@ -1481,19 +1481,19 @@ export default function DecisionDetail() {
           <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13.5px] text-[#56635e]">
             {location && (
               <span className="flex items-center gap-1.5">
-                <MapPinIcon className="h-4 w-4 text-[#9bb8b8]" />
+                <MapPinIcon className="h-4 w-4 text-[#4f6f6f]" />
                 {location}
               </span>
             )}
             {decision.meeting_name && (
               <span className="flex items-center gap-1.5">
-                <UsersIcon className="h-4 w-4 text-[#9bb8b8]" />
+                <UsersIcon className="h-4 w-4 text-[#4f6f6f]" />
                 {decision.meeting_name}
               </span>
             )}
             {decision.meeting_date && (
               <span className="flex items-center gap-1.5">
-                <CalendarIcon className="h-4 w-4 text-[#9bb8b8]" />
+                <CalendarIcon className="h-4 w-4 text-[#4f6f6f]" />
                 {new Date(decision.meeting_date).toLocaleDateString()}
               </span>
             )}
@@ -1596,7 +1596,7 @@ export default function DecisionDetail() {
         <div className="mt-2 rounded-xl border border-dashed border-gray-300 bg-white/60 p-4">
           <div className="flex items-start gap-2.5">
             <SparklesIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#1d6b5f]" />
-            <div className="text-[12px] leading-relaxed text-gray-400">
+            <div className="text-[12px] leading-relaxed text-gray-500">
               <span className="text-gray-500">AI-extracted summary</span>
               {decision.source_ai_model && <> — {decision.source_ai_model}</>}
               {decision.extracted_at && (

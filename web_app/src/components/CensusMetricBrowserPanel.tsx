@@ -104,7 +104,7 @@ export default function CensusMetricBrowserPanel({
               {isOpen ? (
                 <div className="border-t border-slate-200 p-1.5">
                   {t.groups.length === 0 ? (
-                    <p className="px-2 py-2 text-[12px] italic leading-snug text-slate-400">
+                    <p className="px-2 py-2 text-[12px] italic leading-snug text-slate-500">
                       No metrics yet
                     </p>
                   ) : (

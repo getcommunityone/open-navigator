@@ -336,7 +336,7 @@ function TopicTypeahead({
     <div className="relative" ref={containerRef}>
       {open ? (
         <div className="relative">
-          <MagnifyingGlassIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+          <MagnifyingGlassIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" />
           <input
             type="text"
             autoFocus
@@ -357,14 +357,14 @@ function TopicTypeahead({
           </span>
           {selectedId ? (
             <XMarkIcon
-              className="h-4 w-4 text-gray-400 hover:text-gray-600"
+              className="h-4 w-4 text-gray-500 hover:text-gray-600"
               onClick={(e) => {
                 e.stopPropagation()
                 choose('')
               }}
             />
           ) : (
-            <ChevronDownIcon className="h-4 w-4 text-gray-400" />
+            <ChevronDownIcon className="h-4 w-4 text-gray-500" />
           )}
         </button>
       )}
@@ -395,7 +395,7 @@ function TopicTypeahead({
               >
                 <span className="truncate">{t.name}</span>
                 {t.transcript_occurrences > 0 && (
-                  <span className="shrink-0 text-xs text-gray-400">
+                  <span className="shrink-0 text-xs text-gray-500">
                     {t.transcript_occurrences.toLocaleString()}
                   </span>
                 )}
@@ -1554,7 +1554,7 @@ function UnifiedSearchInner() {
                   className="font-semibold text-gray-900 mb-1 inline-flex items-center gap-1 cursor-pointer hover:text-blue-600"
                 >
                   {result.title}
-                  <span aria-hidden="true" className="text-xs text-gray-400">↗</span>
+                  <span aria-hidden="true" className="text-xs text-gray-500">↗</span>
                 </a>
               ) : (
                 <h3
@@ -2528,7 +2528,7 @@ function UnifiedSearchInner() {
                     <button
                       aria-label="Close search filters"
                       onClick={() => setShowFilters(false)}
-                      className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-md transition-colors"
+                      className="p-2 text-gray-600 hover:text-gray-800 hover:bg-gray-100 rounded-md transition-colors"
                     >
                       <XMarkIcon className="h-6 w-6" />
                     </button>
@@ -2994,7 +2994,7 @@ function UnifiedSearchInner() {
                               <div className="flex-1">
                                 <div className="flex items-center gap-2">
                                   <span className="font-semibold text-gray-900">{item.type}</span>
-                                  <span className="text-gray-400">•</span>
+                                  <span className="text-gray-500">•</span>
                                   <span className="text-gray-700">{item.name}</span>
                                 </div>
                                 {!isExpanded && (
@@ -3006,9 +3006,9 @@ function UnifiedSearchInner() {
                               <div className="flex items-center gap-3">
                                 <CheckIcon className="h-5 w-5 text-green-600 flex-shrink-0" />
                                 {isExpanded ? (
-                                  <ChevronUpIcon className="h-5 w-5 text-gray-400 flex-shrink-0" />
+                                  <ChevronUpIcon className="h-5 w-5 text-gray-500 flex-shrink-0" />
                                 ) : (
-                                  <ChevronDownIcon className="h-5 w-5 text-gray-400 flex-shrink-0" />
+                                  <ChevronDownIcon className="h-5 w-5 text-gray-500 flex-shrink-0" />
                                 )}
                               </div>
                             </button>
@@ -3073,19 +3073,19 @@ function UnifiedSearchInner() {
                                     </div>
                                     <div className="grid grid-cols-2 gap-2 text-sm">
                                       <div className="flex items-center gap-2 text-gray-700">
-                                        <GlobeAltIcon className="h-4 w-4 text-gray-400" />
+                                        <GlobeAltIcon className="h-4 w-4 text-gray-500" />
                                         Official Website
                                       </div>
                                       <div className="flex items-center gap-2 text-gray-700">
-                                        <CalendarIcon className="h-4 w-4 text-gray-400" />
+                                        <CalendarIcon className="h-4 w-4 text-gray-500" />
                                         Meeting Agendas
                                       </div>
                                       <div className="flex items-center gap-2 text-gray-700">
-                                        <VideoCameraIcon className="h-4 w-4 text-gray-400" />
+                                        <VideoCameraIcon className="h-4 w-4 text-gray-500" />
                                         YouTube Channels
                                       </div>
                                       <div className="flex items-center gap-2 text-gray-700">
-                                        <BuildingOfficeIcon className="h-4 w-4 text-gray-400" />
+                                        <BuildingOfficeIcon className="h-4 w-4 text-gray-500" />
                                         Social Media
                                       </div>
                                     </div>
@@ -3132,7 +3132,7 @@ function UnifiedSearchInner() {
                                   : 'text-gray-600 hover:bg-gray-50'
                               }`}
                             >
-                              <span className={isActive ? 'text-primary-600' : 'text-gray-400 group-hover:text-gray-500'}>
+                              <span className={isActive ? 'text-primary-600' : 'text-gray-500 group-hover:text-gray-500'}>
                                 {getTypeIcon(key)}
                               </span>
                               {tabLabel(key, label)}
@@ -3170,7 +3170,7 @@ function UnifiedSearchInner() {
                                 : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700'
                             }`}
                           >
-                            <span className={isActive ? 'text-primary-600' : 'text-gray-400 group-hover:text-gray-500'}>
+                            <span className={isActive ? 'text-primary-600' : 'text-gray-500 group-hover:text-gray-500'}>
                               {getTypeIcon(key)}
                             </span>
                             {tabLabel(key, label)}
@@ -3325,7 +3325,7 @@ function UnifiedSearchInner() {
                                           href={m.filing_url}
                                           target="_blank"
                                           rel="noopener noreferrer"
-                                          className="text-gray-400 hover:text-blue-600"
+                                          className="text-gray-500 hover:text-blue-600"
                                           title="View 990 filing"
                                         >
                                           <DocumentTextIcon className="h-5 w-5" />
@@ -3430,7 +3430,7 @@ function UnifiedSearchInner() {
                                       className="font-semibold text-gray-900 mb-1 inline-flex items-center gap-1 cursor-pointer text-left hover:text-blue-600"
                                     >
                                       {result.title}
-                                      <span aria-hidden="true" className="text-xs text-gray-400">⤢</span>
+                                      <span aria-hidden="true" className="text-xs text-gray-500">⤢</span>
                                     </button>
                                   ) : (
                                     <a
@@ -3440,7 +3440,7 @@ function UnifiedSearchInner() {
                                       className="font-semibold text-gray-900 mb-1 inline-flex items-center gap-1 cursor-pointer hover:text-blue-600"
                                     >
                                       {result.title}
-                                      <span aria-hidden="true" className="text-xs text-gray-400">↗</span>
+                                      <span aria-hidden="true" className="text-xs text-gray-500">↗</span>
                                     </a>
                                   )
                                 ) : (
@@ -3742,7 +3742,7 @@ function UnifiedSearchInner() {
                         className={`px-4 py-2 rounded-lg font-medium transition-colors ${
                           searchResults.pagination.has_prev
                             ? 'bg-primary-600 text-white hover:bg-primary-700'
-                            : 'bg-gray-100 text-gray-400 cursor-not-allowed'
+                            : 'bg-gray-100 text-gray-600 cursor-not-allowed'
                         }`}
                       >
                         ← Previous
@@ -3783,7 +3783,7 @@ function UnifiedSearchInner() {
                         className={`px-4 py-2 rounded-lg font-medium transition-colors ${
                           searchResults.pagination.has_next
                             ? 'bg-primary-600 text-white hover:bg-primary-700'
-                            : 'bg-gray-100 text-gray-400 cursor-not-allowed'
+                            : 'bg-gray-100 text-gray-600 cursor-not-allowed'
                         }`}
                       >
                         Next →

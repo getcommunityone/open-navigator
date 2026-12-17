@@ -137,7 +137,7 @@ export default function BrowseTopics() {
     <span
       title={topicCountHint()}
       className={`rounded-full px-1.5 py-0.5 text-xs font-semibold tabular-nums ${
-        on ? 'bg-white/20 text-white' : 'bg-gray-100 text-gray-500'
+        on ? 'bg-black/20 text-white' : 'bg-gray-100 text-gray-600'
       }`}
     >
       {topicCount(t)}
@@ -204,7 +204,7 @@ export default function BrowseTopics() {
           ) : (
             <div className="mt-3 flex flex-wrap items-center gap-2">
             {isLoading ? (
-              <span className="px-2 py-1.5 text-sm text-gray-400">Loading topics…</span>
+              <span className="px-2 py-1.5 text-sm text-gray-500">Loading topics…</span>
             ) : (
               topPills.map((topic) => {
                 const on = selectedTopic?.topic_id === topic.topic_id
@@ -355,7 +355,7 @@ export default function BrowseTopics() {
                     <button
                       type="button"
                       onClick={() => setFlyoutOpen(false)}
-                      className="rounded-full p-1 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600"
+                      className="rounded-full p-1 text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-600"
                     >
                       <XMarkIcon className="h-6 w-6" />
                     </button>
@@ -363,7 +363,7 @@ export default function BrowseTopics() {
 
                   <div className="border-b border-gray-200 px-6 py-4">
                     <div className="relative">
-                      <MagnifyingGlassIcon className="absolute left-3 top-2.5 h-5 w-5 text-gray-400" />
+                      <MagnifyingGlassIcon className="absolute left-3 top-2.5 h-5 w-5 text-gray-500" />
                       <input
                         type="text"
                         value={query}
@@ -394,7 +394,7 @@ export default function BrowseTopics() {
                           <span className="truncate">{topic.name}</span>
                           <span
                             title={topicCountHint()}
-                            className="shrink-0 tabular-nums text-xs font-medium text-gray-400"
+                            className="shrink-0 tabular-nums text-xs font-medium text-gray-500"
                           >
                             {topicCount(topic)}
                           </span>
@@ -402,7 +402,7 @@ export default function BrowseTopics() {
                       )
                     })}
                     {filtered.length === 0 && (
-                      <p className="px-3 py-3 text-sm text-gray-400">
+                      <p className="px-3 py-3 text-sm text-gray-500">
                         No topics match &ldquo;{query.trim()}&rdquo;.
                       </p>
                     )}

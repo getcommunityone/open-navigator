@@ -38,7 +38,7 @@ export default function OpenPublicaTranscript({ meetingId, videoId }: { meetingI
       <ol className="space-y-2">
         {shown.map((s, i) => (
           <li key={i} className="flex gap-3 text-sm">
-            <span className="w-16 shrink-0 text-right font-mono text-xs text-gray-400">
+            <span className="w-16 shrink-0 text-right font-mono text-xs text-gray-500">
               {videoId && s.start != null ? (
                 <a
                   href={youtubeAt(videoId, s.start)}

@@ -44,20 +44,20 @@ export function WhereTheMoneyGoesTable({
         Where {finance.jurisdiction_name}&apos;s money goes
       </h3>
       {fellBack && requestedLabel && (
-        <p className="mt-1 text-[13px] text-[#6b8a8a]">
+        <p className="mt-1 text-[13px] text-[#4f6f6f]">
           We don&apos;t have {requestedLabel}&apos;s own figures yet, so these are{' '}
           {finance.level === 'state' ? 'statewide' : <>for {finance.jurisdiction_name}</>}.
         </p>
       )}
       {rows.length === 0 ? (
-        <p className="mt-3 text-[14px] text-[#6b8a8a]">No spending breakdown is available for this government yet.</p>
+        <p className="mt-3 text-[14px] text-[#4f6f6f]">No spending breakdown is available for this government yet.</p>
       ) : (
         <table className="mt-3 w-full text-left text-[14px]">
           <caption className="sr-only">
             Spending by area, fiscal year {finance.fiscal_year}
           </caption>
           <thead>
-            <tr className="border-b border-[#e2eaea] text-[12px] text-[#6b8a8a]">
+            <tr className="border-b border-[#e2eaea] text-[12px] text-[#4f6f6f]">
               <th scope="col" className="py-1.5 font-medium">Area</th>
               <th scope="col" className="py-1.5 text-right font-medium">Amount</th>
               <th scope="col" className="py-1.5 text-right font-medium">Share</th>
@@ -68,13 +68,13 @@ export function WhereTheMoneyGoesTable({
               <tr key={c.category} className="border-b border-[#f0f4f4] last:border-0">
                 <th scope="row" className="py-1.5 font-normal text-[#0f2b2b]">{c.category}</th>
                 <td className="py-1.5 text-right tabular-nums text-[#0f2b2b]">{usd(c.amount)}</td>
-                <td className="py-1.5 text-right tabular-nums text-[#6b8a8a]">{pct(c.share_pct)}</td>
+                <td className="py-1.5 text-right tabular-nums text-[#4f6f6f]">{pct(c.share_pct)}</td>
               </tr>
             ))}
           </tbody>
         </table>
       )}
-      <p className="mt-3 text-[12px] leading-relaxed text-[#6b8a8a]">
+      <p className="mt-3 text-[12px] leading-relaxed text-[#4f6f6f]">
         Fiscal year {finance.fiscal_year}
         {finance.direct_expenditure != null && <> · {usd(finance.direct_expenditure)} spent directly</>}. Source:{' '}
         {finance.source}.
