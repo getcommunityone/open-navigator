@@ -245,9 +245,14 @@ def resolve(cl, words, town, summ, firstset, surset, says=None, drop=None, func=
     """cl: clues; summ: names in the meeting's summary [tokens]; -> {spk: dict(first,last,title,score,share,why)}"""
     ents = []
 
-    def canon(p):
+    def canon(p, title=None):
         l = p[-1]
         f = p[0] if len(p) > 1 else None
+        seat = town.find(l) if town and not f else None
+        if seat and seat["member"] and seat["best"]:
+            others = [q for q in summ if len(q) > 1 and same(q[-1], l) and not fsame(q[0], seat["best"])]
+            if others:  # a member and a resident share a surname: "Councilman Reed" is the member, "Mr. Reed" could be either
+                return (seat["best"], seat["name"], "town") if title and MEMT.search(title) else (None, l, None)
         for q in summ:
             if len(q) > 1 and same(q[-1], l) and (f is None or (_first_alike(q[0], f) and spelled_alike(q[-1], l))):
                 return (q[0], q[-1], "summary")
@@ -284,11 +289,11 @@ def resolve(cl, words, town, summ, firstset, surset, says=None, drop=None, func=
                     return e
             c = town.find(x) if town else None
             if c and c["member"]:
-                f, l, s = canon(p)
+                f, l, s = canon(p, title)
             else:
                 return None
         else:
-            f, l, s = canon(p)
+            f, l, s = canon(p, title)
         for e in ents:
             if e["l"] and same(e["l"], l) and (not f or not e["f"] or fsame(f, e["f"])):
                 if s and not f and e["f"] and not e["s"] and l.lower() != e["l"].lower():

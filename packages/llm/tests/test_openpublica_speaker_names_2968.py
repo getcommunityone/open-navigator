@@ -275,3 +275,46 @@ def test_a_child_introduced_by_a_parent_is_a_minor():
     said = [turn(1, "I live on Elm Street and this is my daughter Sarah."), turn(2, "Hi, I am Sarah Adler."), turn(1, "Thank you.")]
     does = clues.func(said)
     assert does[2]["kid"] == 1 and does[1]["kid"] == 0
+
+
+@pytest.mark.parametrize(
+    ("said", "young"),
+    [
+        ("Hello, my name is Anna Torvald. I am the co-president of Dream Club, and I'm currently a senior at Elm High School.", True),
+        ("My name is Anna Torvald. I'm uh senior at MSU studying biology.", True),
+        ("My name is Anna Torvald and I'm a 10th grade student.", True),
+        ("My name is Anna Torvald, student representative.", True),
+        ("My name is Anna Torvald, I'm 16 and I go to Elm Middle School.", True),
+        ("My name is Anna Torvald and I'm a senior planner with the city.", False),
+        ("My name is Anna Torvald, I'm a fifth grade teacher.", False),
+        ("My name is Anna Torvald and I'm a junior partner at Adler Law.", False),
+        ("My name is Anna Torvald and I'm a 12 year resident of Elm Street.", False),
+        ("My name is Anna Torvald. I'm the director of student services.", False),
+    ],
+)
+def test_students_are_found_and_staff_are_not(said, young):
+    assert bool(clues.func([turn(1, said)])[1]["kid"]) is young
+
+
+def test_your_name_is_belongs_to_someone_else():
+    assert not clues.clues([turn(1, "When you walked up, you said your name is Mark Adler.")])
+
+
+def test_a_council_member_is_not_a_resident_with_the_same_surname():
+    town = people.Town()
+    for k in range(3):
+        town.add(["Mark", "Reed"], "council member", str(k), 3, "roster")
+    town.build()
+    summary = [["Anna", "Reed"]]
+    said = [(1, ["Reed"], "councilman", "called", 1.5, 5, "Councilman Reed. >> Thank you", "")]
+    got = people.resolve(said, {1: 99}, town, summary, {}, {})[1]
+    assert (got["f"].lower(), got["l"].lower()) == ("mark", "reed")
+    said = [(1, ["Reed"], "mr", "called", 1.5, 5, "Mr. Reed. >> Thank you", "")]
+    assert people.resolve(said, {1: 99}, town, summary, {}, {})[1]["f"] is None
+
+
+def test_a_club_member_beside_a_student_is_not_named():
+    said = [turn(1, "My name is Anna Torvald. I am part of the health pathway club."), turn(2, "My name is Mark Adler. I'm 16 years old.")]
+    assert clues.func(said)[1]["kid"] == 1
+    said[0] = turn(1, "My name is Anna Torvald and I live at 12 Elm Street.")
+    assert clues.func(said)[1]["kid"] == 0

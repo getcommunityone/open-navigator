@@ -354,7 +354,7 @@ def ok(p):
 
 
 I_NAME = re.compile(
-    f"\\b(?i:my name is|my name's|(?<!her )(?<!his )(?<!their )(?<!whose )(?<!company )(?<!street )name is|my name,)\\s+(?:uh,?\\s+|um,?\\s+)?(?:(?i:{HON}|{MEM}|{STF})\\.?\\s+)?{_RK}(?P<n>{FULL}|{W})(?P<r>[^.?!]{{0,110}})"
+    f"\\b(?i:my name is|my name's|(?<!her )(?<!his )(?<!their )(?<!whose )(?<!your )(?<!company )(?<!street )name is|my name,)\\s+(?:uh,?\\s+|um,?\\s+)?(?:(?i:{HON}|{MEM}|{STF})\\.?\\s+)?{_RK}(?P<n>{FULL}|{W})(?P<r>[^.?!]{{0,110}})"
 )
 I_AM = re.compile(
     f"\\b(?i:i'm|i am|this is|it's)\\s+(?:uh,?\\s+|um,?\\s+)?(?:(?P<t>(?i:{HON}|{MEM}|{STF}))\\.?\\s+)?{_RK}(?P<n>{FULL}|{W})(?P<r>[^.?!]{{0,110}})"
@@ -383,8 +383,13 @@ ROLE = re.compile(
 RES = re.compile(
     "(?i)\\b(i live|i reside|resident|live (?:at|on|in)|my address|address is|\\d{1,5} [a-z]+(?: [a-z]+)? (?:street|st|road|rd|avenue|ave|drive|dr|lane|ln|court|ct|boulevard|way|place|circle|trail|parkway)\\b)"
 )
+_SCHOOL = "(?:high|middle|elementary|junior high|primary|charter|prep(?:aratory)?)"
 KID = re.compile(
-    "(?i)\\b(i am|i'm) (?:a )?(?:\\d|1\\d|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen)(?: years? old)?\\b|\\b(?:grader|(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth) grade|i'm a (?:student|junior|senior|sophomore|freshman)|student at)\\b"
+    "(?i)\\b(?:i am|i'm) (?:uh |um )?(?:a )?(?:\\d|1\\d|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen)(?: years? old)?\\b(?! (?:year|month)s? (?:resident|member|veteran))|"
+    "\\b(?:\\w+[- ])?grader\\b|\\b(?:(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth)|\\d{1,2}th) grade\\b(?! teach)|"
+    "\\b(?:i am|i'm|as|currently|is) (?:also )?(?:uh |um )?(?:currently )?(?:a |an )?(?:uh |um )?(?:\\w+[- ]){0,2}(?:student|junior|sophomore|freshman)\\b(?! (?:support|services|affairs|housing|loan|success|teach|advis|coordinat|liaison|at law|engineer|planner|analyst|partner|associate|varsity))|"
+    "\\bsenior (?:at|in|from) (?!living|center|citizen)|\\bstudent (?:at|from|council|body|government|representative|trustee|board member|commissioner)\\b|"
+    f"\\b(?:i (?:attend|go to)|attending|class of|graduat\\w+ from) (?:\\w+ ){{0,4}}{_SCHOOL} school\\b(?! (?:in|back in) (?:19|20))"
 )
 CHILD = re.compile(  # "this is my daughter Sarah", then a new voice: a child, so never named
     "(?i)\\b(?:my|our|her|his|their) (?:\\w+ ){0,2}(?:son|daughter|child|children|kids?|grandson|granddaughter|grandchild|niece|nephew)\\b"
@@ -574,4 +579,15 @@ def func(tr):
                 d["kid"] += 1
         if new and k and tr[k - 1][1] != t[1] and CHILD.search(tr[k - 1][-1][-160:]):
             d["kid"] += 1
+    intro = {}  # young people often speak one after another for the same club, and only one gives an age
+    for k, t in enumerate(tr):
+        x = " ".join(t[3:])[:420]
+        if t[1] not in intro:
+            grown = RES.search(x) or ROLE.search(x) or re.search(r"(?i)\byears\b(?! old)", x)
+            intro[t[1]] = (k, bool(I_NAME.search(x)) and not grown)
+    young = {s for s, d in f.items() if d["kid"]}
+    for s, (k, plain) in intro.items():
+        near = (tr[j][1] for j in (k - 1, k + 1) if 0 <= j < len(tr) and intro[tr[j][1]][0] == j)
+        if plain and any(n in young and n != s for n in near):
+            f[s]["kid"] += 1
     return f
