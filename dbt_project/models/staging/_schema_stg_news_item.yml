@@ -10,6 +10,7 @@ models:
         description: "md5(source | url). Primary key."
         tests: [unique, not_null]
       - name: url
+        description: "Link to the story or episode as the feed gave it."
         tests: [not_null]
       - name: places
         description: "jsonb array of GDELT places: name, type, adm1, adm2, feature_id."
@@ -17,3 +18,29 @@ models:
         description: "curated_topics.query_id values the story was fetched for."
       - name: story_at
         description: "published_at, else first_seen_at."
+      - name: source
+        description: "Which loader found the item, e.g. 'gdelt_gkg' (GDELT knowledge graph) or 'news_sitemap' (an outlet's news sitemap)."
+      - name: media_type
+        description: "Kind of item, e.g. 'article'; podcast items carry their own type."
+      - name: outlet_key
+        description: "Our key for the news outlet whose sitemap listed the item; null for GDELT items."
+      - name: title
+        description: "Headline, trimmed; null when blank."
+      - name: publisher
+        description: "Outlet or publisher name as the feed gave it."
+      - name: published_at
+        description: "When the story was published, as the feed gave it; null when not given."
+      - name: snippet
+        description: "Short excerpt or summary the feed gave, if any."
+      - name: language
+        description: "Language of the item as the feed gave it."
+      - name: audio_url
+        description: "Audio file link for podcast items; null for articles."
+      - name: transcript_url
+        description: "Transcript link for podcast items, when the feed gives one."
+      - name: organizations
+        description: "jsonb array of organizations the feed tagged on the story (GDELT), kept for later steps; empty array when none."
+      - name: first_seen_at
+        description: "When our loader first saw the item."
+      - name: last_seen_at
+        description: "When our loader last saw the item in a feed."
