@@ -15699,6 +15699,11 @@ export interface components {
              * @default []
              */
             aliases: string[];
+            /**
+             * Can Give
+             * @default false
+             */
+            can_give: boolean;
             /** City */
             city?: string | null;
             /**
@@ -28981,6 +28986,8 @@ export interface operations {
                 radius_miles?: number;
                 /** @description Service tag(s) every result must have, e.g. food_pantry. */
                 tag?: string[] | null;
+                /** @description Only listings at a place of worship of any faith, A to Z (#4319). `available` is false on a served copy built before the flag. */
+                place_of_worship?: boolean;
                 limit?: number;
             };
             header?: never;
