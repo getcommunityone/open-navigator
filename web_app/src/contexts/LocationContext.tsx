@@ -26,9 +26,21 @@ interface LocationContextType {
 
 const LocationContext = createContext<LocationContextType | undefined>(undefined)
 
+/** The place an earlier visit saved, read before the first paint so home opens on the reader's town (#4138). */
+function earlierPlace(): LocationData | null {
+  try {
+    const saved = localStorage.getItem('user_location')
+    if (!saved) return null
+    const place = savedPlace(JSON.parse(saved) as LocationData)
+    return { ...place, state: place.state ? stateNameToCode(place.state) : place.state }
+  } catch {
+    return null
+  }
+}
+
 export const LocationProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const { user, isAuthenticated, isLoading: authLoading } = useAuth()
-  const [location, setLocationState] = useState<LocationData | null>(null)
+  const [location, setLocationState] = useState<LocationData | null>(earlierPlace)
 
   // Prefer the most recent manual selection from localStorage. If there is no
   // manual selection, wait for AuthContext's asynchronous /auth/me request and

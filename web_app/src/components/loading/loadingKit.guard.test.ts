@@ -34,7 +34,6 @@ const STILL_TO_MOVE = [
   'pages/EventBillDetail.tsx',
   'pages/FacebookMeetingsAdminPage.tsx',
   'pages/GrantDetail.tsx',
-  'pages/HomeV9.tsx',
   'pages/JurisdictionsSearch.tsx',
   'pages/LighthouseReportPage.tsx',
   'pages/MeetingByVideo.tsx',

@@ -1,4 +1,5 @@
 // What's New, Contested and Raised Eyebrows for one place (#4204). Moved from HomeV9.tsx, which renders the same component.
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { LensCarousel } from '../StoryLenses'
 import MeetingThumbnail from '../MeetingThumbnail'
@@ -267,20 +268,23 @@ function lensCards(data: MeetingHighlightsData, id: 'contested' | 'flags'): Lens
 }
 
 /** "What's New": the most recent meetings in the place, whether or not a meeting produced a decision. */
-export function WhatsNewSection({ meetings, placeLabel, national = false, title = 'What’s New', moreHref }: {
+export function WhatsNewSection({ meetings, placeLabel, national = false, title = 'What’s New', moreHref, bare = false }: {
   meetings: MeetingCard[]
   placeLabel: string
   national?: boolean
   title?: string
   /** "All meetings": the page that lists them, when this is a teaser. */
   moreHref?: string
+  /** Only the cards: the button over them already names the list. */
+  bare?: boolean
 }) {
   const whatsNewCards = meetings.map(meetingToCard)
   if (whatsNewCards.length === 0) return null
   return (
     <div className="meeting-highlights">
       <style>{CLAMPS}</style>
-      <section style={{ marginTop: 30 }}>
+      <section style={{ marginTop: bare ? 0 : 30 }}>
+        {!bare && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
           <div style={{ width: 44, height: 44, borderRadius: 12, background: '#eff6ff', display: 'grid', placeItems: 'center', fontSize: 21 }}>
             🗓️
@@ -299,6 +303,7 @@ export function WhatsNewSection({ meetings, placeLabel, national = false, title 
             </Link>
           )}
         </div>
+        )}
         <div style={{ marginTop: 16 }}>
           <LensCarousel
             cards={whatsNewCards}
@@ -344,5 +349,63 @@ export default function MeetingHighlights({ data, placeLabel, national = false, 
         <LensSection id="flags" data={data} placeLabel={placeLabel} national={national} withSelector={false} />
       </div>
     </>
+  )
+}
+
+type HighlightTab = 'latest' | 'contested' | 'flags'
+
+/**
+ * The same three lists for home, one at a time (#4138): the latest meetings, then the disputed decisions and the meetings
+ * worth a closer look when the place has any. A list with no cards has no button, so none opens on an empty box.
+ */
+export function MeetingHighlightsTabs({ data, placeLabel, national = false }: {
+  data: MeetingHighlightsData
+  placeLabel: string
+  national?: boolean
+}) {
+  const [picked, setPicked] = useState<HighlightTab>('latest')
+  const has = (id: 'contested' | 'flags') => data.lensesPending || lensCards(data, id).length > 0
+  const tabs: { id: HighlightTab; label: string }[] = [
+    { id: 'latest', label: 'Latest meetings' },
+    ...(has('contested') ? [{ id: 'contested' as const, label: 'Disputed decisions' }] : []),
+    ...(has('flags') ? [{ id: 'flags' as const, label: 'Meetings worth a closer look' }] : []),
+  ]
+  const shown = tabs.some((t) => t.id === picked) ? picked : 'latest'
+  const latest =
+    data.recentMeetings.length > 0 ? (
+      <WhatsNewSection meetings={data.recentMeetings} placeLabel={placeLabel} national={national} bare />
+    ) : data.recentPending ? (
+      <PanelSkeleton what="the latest meetings" minHeight={420} />
+    ) : (
+      <p style={{ margin: '16px 0 0', fontSize: 16, color: '#44403c' }}>
+        {data.recentError ? 'The latest meetings could not be loaded right now.' : `No recorded meetings for ${placeLabel} yet.`}
+      </p>
+    )
+  return (
+    <div>
+      {tabs.length > 1 && (
+        <div role="group" aria-label="Which meetings to show" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 14 }}>
+          {tabs.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              aria-pressed={shown === t.id}
+              onClick={() => setPicked(t.id)}
+              style={{ minHeight: 44, padding: '0 18px', borderRadius: 999, border: `1px solid ${shown === t.id ? TEAL : '#a8a29e'}`, background: shown === t.id ? TEAL : '#fff', color: shown === t.id ? '#fff' : INK, font: 'inherit', fontSize: 15, fontWeight: 600, cursor: 'pointer' }}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      )}
+      {shown === 'latest' ? (
+        latest
+      ) : (
+        <div className="meeting-highlights">
+          <style>{CLAMPS}</style>
+          <LensSection id={shown} data={data} placeLabel={placeLabel} national={national} withSelector />
+        </div>
+      )}
+    </div>
   )
 }

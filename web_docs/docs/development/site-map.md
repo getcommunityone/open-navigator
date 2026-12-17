@@ -51,7 +51,7 @@ Last, after the reader gets something useful: ⬜ ask for a yearly gift.
 |---|---|---|
 | **1. Clean up** | Quality reports admin only, made-up events removed, every state in search, working Places filters | Done in the code December 16, 2026; not on communityone.com yet |
 | **Next. An action on every path** | Subscribe, donate, contact a leader or follow on every record page, and each one counted | The buttons and the Google tracking exist; most record pages don't use them |
-| **2. Three doors** | Data stories opens /stories; Your town gets its own page; home introduces all three | Header, home page and story pages exist |
+| **2. Three doors** | Data stories opens /stories; Your town gets its own page; home introduces all three | Done in the code December 17, 2026 (#4138); not on communityone.com yet |
 | **3. Your town front page** | Photo banner, masthead, place paper, meetings, government and Get help here on one page | Nearly every part exists, on separate pages |
 | **4. Money and meetings move in** | Show me my money and Money Moves get addresses under Your town | Both work today |
 | **5. Newsletters and alerts** | Weekly newsletter with signup and an archive page, alert settings, and Profile menu links. No newsletter customization yet | Planned in #4130; email and editions are built |
@@ -403,27 +403,29 @@ On every page, and the front door.
     - ✅ Find your town, by address, ZIP or city *(added)*
     - ✅ Saved places *(added)*
     - ✅ A question when a ZIP is split between towns *(added)*
-  - 🟡 Data stories: scrolls down the home page; should open /stories
-  - 🟡 Your town: scrolls down the home page; has no page of its own
-  - 🟡 How it works: scrolls down the home page
-  - ✅ Search and filters icons
+  - ✅ Your Town: opens /your-town
+  - ✅ Data Stories: opens /stories
+  - ✅ Search: opens /search
   - ✅ Register/Login or profile
   - ✅ Row of topics under the header *(added)*
   - ✅ Phone menu *(added)*
-- 🟡 **Home** `/`: one long page today; becomes three clear doors
+  - ✅ Phone bar *(added)*: Home, Your Town, Data Stories, Search
+- ✅ **Home** `/`: says what the site is for, finds your town, then the story map
+  - ✅ Find my town: an address, a city or a ZIP
+  - ✅ What's happening in your town *(added)*: for a reader with a saved town
+  - ✅ Three doors: Your Town, Data Stories, Search
   - ✅ Data stories
     - ✅ Topic map: nation, state, county *(added)*
     - ✅ Numbers card *(added)*: Coming up, Votes, State bills, Ballot measures, News, Data center sites
     - ✅ Meeting pop-up *(added)*: Summary, Transcript, Watch video
     - ✅ Nonprofit grants for the topic *(added)*
-  - ✅ Search your community
+  - ✅ From the meetings: latest, disputed, worth a closer look
   - ✅ Show me my money banner
-  - ✅ Your town: What's New, Contested, Raised Eyebrows
   - ✅ Money Moves *(added)*
-  - ✅ How it works
-  - ✅ Our impact *(added)*
+  - ✅ How we know *(added)*: links to How it works and the sources
 - ✅ **Footer** *(added)*
   - ✅ Explore links *(added)*
+  - ✅ How it works
   - ✅ Chat, About, Corrections, Our impact *(added)*
   - ✅ Privacy, terms and data provider terms *(added)*
   - ✅ Social links *(added)*
@@ -516,7 +518,7 @@ Census maps and comparisons.
 
 Explain, earn trust and invite people in.
 
-- 🟡 **About Open Navigator**: a section of the home page
+- ✅ **About Open Navigator** `/how-it-works`: linked from the footer and the foot of home
 - ✅ **About CommunityOne** `/about`
   - ✅ Sponsors *(added)*
 - ⬜ **How to use Data stories**

@@ -7,6 +7,14 @@ const base = arg('base', 'http://localhost:5173')
 const shots = arg('shots', null)
 let failures = 0
 const ok = (c, m) => { console.log(`  ${c ? 'ok  ' : 'FAIL'} ${m}`); if (!c) failures++ }
+/** True once `test` holds, or false after ten seconds: these parts change a moment after the page's address does. */
+const soon = async (test) => {
+  for (let i = 0; i < 40; i++) {
+    if (await test()) return true
+    await new Promise((done) => setTimeout(done, 250))
+  }
+  return false
+}
 const browser = await chromium.launch()
 const saved = { state: 'AL', city: 'Tuscaloosa' }
 
@@ -41,8 +49,8 @@ for (const [w, h] of [[360, 740], [412, 915], [1440, 900]]) {
     ok(nav && nav.x + nav.width <= w && nav.x > brand.x + brand.width, 'the text links are visible, right of the brand')
   }
   if (w >= 1024) {
-    const search = await page.locator('.site-header .sh-search-controls').boundingBox()
-    ok(fit.tr < nav.x && nav.x + nav.width < search.x && search.x - nav.x - nav.width <= 20, 'the desktop text links sit in the right-hand control group')
+    const account = await page.locator('.site-header').getByRole('button', { name: 'Register/Login', exact: true }).boundingBox()
+    ok(fit.tr < nav.x && nav.x + nav.width < account.x, 'the desktop text links sit between the place toggle and the account control')
   }
   ok(await page.getByRole('button', { name: /^(Open|Close) menu$/ }).count() === 0, 'there is no hamburger menu at any width')
   const header = page.locator('.site-header')
@@ -51,69 +59,43 @@ for (const [w, h] of [[360, 740], [412, 915], [1440, 900]]) {
   const account = header.getByRole('button', { name: 'Register/Login', exact: true })
   ok(await account.count() === 1, 'the header has one guest account control')
   ok((await account.boundingBox()).height <= 36, 'the guest control is compact')
-  ok(await header.getByRole('link', { name: /^(Home|Search)$/ }).count() === 0, 'the header omits Home and Search links')
+  const bar = page.locator('.phone-nav')
+  if (!phone) {
+    const names = await header.locator('.sh-nav a').allInnerTexts()
+    ok(names.map((n) => n.trim()).join('|') === 'Your Town|Data Stories|Search', `the header links are Your Town, Data Stories and Search (${names.join(', ')})`)
+  }
+  ok(await soon(async () => !(await bar.isVisible())), 'a story has its own bottom bar, so the phone bar is hidden there')
   await account.click()
   const google = header.getByRole('button', { name: /^google$/i })
   await google.waitFor({ timeout: 5000 })
   ok(await google.isVisible(), 'the guest dropdown shows sign-in providers')
   ok(await header.getByRole('switch', { name: /^Story sound: (On|Off)$/ }).isVisible(), 'on a story the account dropdown has the story sound switch')
   const menuLinks = header.locator('a.sh-dd-nav:visible')
-  ok((await menuLinks.count()) === (phone ? 3 : 0), phone ? 'on phones the account menu has Data Stories, How It Works and Search' : 'wider screens keep the links out of the account menu')
+  ok((await menuLinks.count()) === (phone ? 3 : 0), phone ? 'on phones the account menu has Your Town, Data Stories and Search' : 'wider screens keep the links out of the account menu')
   await account.click()
   ok(await header.getByRole('searchbox').count() === 0, 'the header has no search field')
-  const clickSearch = async () => {
-    if (phone) {
-      await account.click()
-      await header.getByRole('link', { name: 'Search', exact: true }).click()
-    } else {
-      await header.getByRole('link', { name: 'Search meetings and stories' }).click()
-    }
+  if (phone) await account.click()
+  await header.getByRole('link', { name: 'Search', exact: true }).filter({ visible: true }).click()
+  await page.waitForURL((url) => url.pathname === '/search')
+  const kept = new URL(page.url()).searchParams
+  ok(kept.get('state') === 'AL' && kept.get('city') === 'Tuscaloosa', 'Search opens its page and keeps the place')
+  ok(await soon(async () => phone === await bar.isVisible()), 'phones, and only phones, have the bottom bar')
+  if (phone) {
+    const items = (await bar.locator('a').allInnerTexts()).map((n) => n.trim()).join('|')
+    ok(items === 'Home|Your Town|Data Stories|Search', `the bar has Home, Your Town, Data Stories and Search (${items})`)
+    ok((await bar.locator('a[aria-current=page]').innerText()).trim() === 'Search', 'and marks Search as the current page')
   }
-  await clickSearch()
-  await page.waitForURL((url) => url.pathname === '/' && url.hash === '#search')
-  const searchSection = page.locator('#search')
-  await page.waitForFunction(() => {
-    const header = document.querySelector('.site-header')?.getBoundingClientRect()
-    const section = document.querySelector('#search')?.getBoundingClientRect()
-    return header && section && section.top >= header.bottom - 2 && section.top < header.bottom + 90
-  })
-  ok(new URL(page.url()).searchParams.get('city') === 'Tuscaloosa', 'the search icon opens the home search section and keeps the place')
-  await page.evaluate(() => window.scrollTo(0, 0))
-  await clickSearch()
-  await page.waitForFunction(() => document.querySelector('#search')?.getBoundingClientRect().top < 200)
-  ok(await searchSection.getByRole('heading', { name: 'Search your community' }).isVisible(), 'clicking search on home scrolls to the search section')
-  const searchBox = searchSection.locator('input').first()
+  const searchBox = page.getByRole('search').getByRole('textbox')
+  ok((await searchBox.boundingBox()).width >= 180, 'the search box is wide enough to type in')
   await searchBox.fill('data centers')
   await searchBox.press('Enter')
-  await page.waitForURL((url) => url.pathname === '/search')
+  await page.waitForURL((url) => url.searchParams.get('q') === 'data centers')
   const searchUrl = new URL(page.url())
-  ok(searchUrl.searchParams.get('q') === 'data centers' && searchUrl.searchParams.get('state') === 'AL' && searchUrl.searchParams.get('city') === 'Tuscaloosa', 'submitting search keeps the query and place')
-  const sliders = header.getByRole('link', { name: 'Open search filters' })
+  ok(searchUrl.searchParams.get('state') === 'AL' && searchUrl.searchParams.get('city') === 'Tuscaloosa', 'submitting search keeps the query and place')
   const filters = page.getByRole('dialog', { name: 'Advanced Filters' })
-  if (w < 640) {
-    // Phones keep search in the account menu (#1566); Search keeps its own Filters button.
-    ok(!(await sliders.isVisible()), 'phones hide the header filters icon')
-    await page.getByRole('button', { name: /^Filters/ }).click()
-    await filters.waitFor()
-    ok(true, 'Search opens its filters from the in-page button on phones')
-  } else {
-    await sliders.click()
-    await filters.waitFor()
-    const scopedFiltersUrl = new URL(page.url())
-    ok(
-      ['q', 'state', 'city'].every((key) => scopedFiltersUrl.searchParams.get(key) === searchUrl.searchParams.get(key)),
-      'opening filters on Search preserves the query and scope',
-    )
-    await filters.getByRole('button', { name: 'Close search filters' }).click()
-    await sliders.click()
-    await filters.waitFor()
-    await filters.getByRole('button', { name: 'Close search filters' }).click()
-    await page.goto(storyUrl, { waitUntil: 'domcontentloaded' })
-    await sliders.click()
-    await filters.waitFor()
-    const filterUrl = new URL(page.url())
-    ok(filterUrl.pathname === '/search' && filterUrl.searchParams.get('state') === 'AL' && filterUrl.searchParams.get('city') === 'Tuscaloosa', 'the header sliders open Search filters and carry the place')
-  }
+  await page.getByRole('button', { name: /^Filters/ }).click()
+  await filters.waitFor()
+  ok(true, 'Search opens its filters from the button beside its box')
   await filters.getByRole('button', { name: 'Close search filters' }).click()
   await page.goto(storyUrl, { waitUntil: 'domcontentloaded' })
   ok(await header.evaluate((element) => getComputedStyle(element).borderBottomWidth === '1px'), 'the header keeps its thin divider')
@@ -123,27 +105,18 @@ for (const [w, h] of [[360, 740], [412, 915], [1440, 900]]) {
     ok((await close.getAttribute('title')) === 'Close · back to home', 'the story close says "Close · back to home"')
     ok((await close.innerText()).includes('Close'), 'and shows a "Close" caption')
   }
+  if (phone) ok(!(await header.locator('.sh-trend').isVisible()), 'a phone\u2019s story has no topic row')
   if (shots) await page.screenshot({ path: `${shots}/home-${w}-story.png`, clip: { x: 0, y: 0, width: w, height: 160 } })
   await mark.click()
   await page.waitForURL((u) => u.pathname === '/', { timeout: 8000 }).catch(() => {})
   const u = new URL(page.url())
   ok(u.pathname === '/' && u.searchParams.get('state') === 'AL' && u.searchParams.get('city') === 'Tuscaloosa', `the mark goes to / and keeps the place (${u.pathname}${u.search})`)
-  if (w === 360) {
-    const trend = header.locator('.sh-trend')
-    const scroller = trend.locator('.sh-trend-scroll')
+  const trend = header.locator('.sh-trend')
+  if (phone) ok(!(await trend.isVisible()), 'a phone\u2019s home has no topic row')
+  if (w >= 1024) {
     const selectedTopic = trend.locator('.sh-pill[aria-current=true]')
-    const selectedFits = () => selectedTopic.evaluate((pill) => {
-      const box = pill.getBoundingClientRect()
-      const viewport = pill.closest('.sh-trend-scroll').getBoundingClientRect()
-      return box.left >= viewport.left - 1 && box.right <= viewport.right + 1
-    })
-    ok(await selectedFits(), 'the selected home topic is fully in view on load')
-    await scroller.evaluate((el) => { el.scrollLeft = 0 })
-    await trend.getByRole('button', { name: 'More topics' }).click({ timeout: 15000 })
-    ok(await scroller.evaluate((el) => el.scrollLeft > 0), 'the right arrow scrolls the topic row')
-    await trend.getByRole('button', { name: 'Previous topics' }).click()
-    ok(await trend.locator('.sh-pill').evaluateAll((items) => new Set(items.map((pill) => pill.offsetTop)).size === 1), 'the topic pills stay on one line')
     const headline = page.locator('#home-story-dc')
+    await headline.waitFor()
     const beforeTopic = await headline.innerText()
     const pill = trend.locator('.sh-pill:not([aria-current])').first()
     const nextTopic = new URL(await pill.getAttribute('href'), page.url()).searchParams.get('topic')
@@ -154,9 +127,17 @@ for (const [w, h] of [[360, 740], [412, 915], [1440, 900]]) {
       return text && text !== previous.trim()
     }, beforeTopic)
     const topicUrl = new URL(page.url())
-    ok(topicUrl.searchParams.get('state') === 'AL' && topicUrl.searchParams.get('city') === 'Tuscaloosa', 'a topic pill changes the home hero and keeps the place')
-    ok(await selectedFits(), 'the selected home topic is fully in view after switching')
-    ok(await selectedTopic.count() === 1 && await selectedTopic.evaluate((pill) => Number(getComputedStyle(pill).fontWeight) >= 700), 'the selected home topic is bold')
+    ok(topicUrl.searchParams.get('state') === 'AL' && topicUrl.searchParams.get('city') === 'Tuscaloosa', 'a topic pill changes the home story and keeps the place')
+    ok(await soon(async () => await selectedTopic.count() === 1 && await selectedTopic.evaluate((p) => Number(getComputedStyle(p).fontWeight) >= 700)), 'the selected home topic is bold')
+  }
+  if (w === 360) {
+    await page.goto(`${base}/stories?state=AL&city=Tuscaloosa`, { waitUntil: 'domcontentloaded' })
+    const row = header.locator('.sh-trend')
+    const scroller = row.locator('.sh-trend-scroll')
+    await scroller.evaluate((el) => { el.scrollLeft = 0 })
+    await row.getByRole('button', { name: 'More topics' }).click({ timeout: 15000 })
+    ok(await scroller.evaluate((el) => el.scrollLeft > 0), 'the right arrow scrolls the topic row')
+    ok(await row.locator('.sh-pill').evaluateAll((items) => new Set(items.map((pill) => pill.offsetTop)).size === 1), 'the topic pills stay on one line')
   }
   if (shots) await page.screenshot({ path: `${shots}/home-${w}-home.png`, clip: { x: 0, y: 0, width: w, height: 160 } })
   await ctx.close()
