@@ -13,7 +13,7 @@ from typing import Any
 from llm.mentions.referenced.lines import Line, generic, key
 from llm.mentions.referenced.prompt import KINDS
 
-ORG_TYPES = frozenset("company nonprofit government school church community union".split())
+ORG_TYPES = frozenset("company nonprofit government school worship community union".split())
 ROLES = frozenset("applicant contractor partner funder recipient regulator opponent supporter subject mention".split())
 TRUSTED = frozenset(("high", "medium"))
 _LEADER_WORD = re.compile(
@@ -23,7 +23,12 @@ _LEADER_WORD = re.compile(
 )
 _LEADS = re.compile(
     r"(?i)\b(?:ceo|cfo|coo|chief|president|owner|founder|co-?owner|co-?founder|developer|director|partner|principal|manager|chair\w*|"
-    r"executive|head|proprietor|superintendent|pastor|chancellor|publisher|operator)\b"
+    r"executive|head|proprietor|superintendent|chancellor|publisher|operator)\b"
+)
+
+
+_CLERGY = re.compile(  # a faith is never tied to a person (AGENTS.md)
+    r"(?i)\b(?:pastor|reverend|rev|rabbi|imam|priest|bishop|deacon|chaplain|minister|monk|nun|father|sister|elder|cantor|clergy)\b"
 )
 
 
@@ -68,6 +73,7 @@ def check(
     answer: Iterable[dict[str, Any]], lines: Iterable[Line], own_people: Iterable[str], own_place: str
 ) -> tuple[list[Reference], Counter]:
     """The references to keep, and a count of refusals by reason."""
+    lines = list(lines)
     by_number = {line.number: line for line in lines}
     own_last = {w[-1] for w in map(_words, own_people) if w}
     place = key(own_place)
@@ -75,14 +81,19 @@ def check(
     out: dict[tuple[str, str], Reference] = {}
     for row in answer:
         kind = KINDS.get(row.get("k"))
-        name, heard = str(row.get("name") or "").strip(), str(row.get("heard") or "").strip()
+        name, heard = str(row.get("name") or "").strip(), str(row.get("heard") or row.get("name") or "").strip()
         digits = re.sub(r"\D", "", str(row.get("n") or ""))
         line = by_number.get(int(digits)) if digits else None
         title, org = str(row.get("title") or "").strip() or None, str(row.get("org") or "").strip() or None
+        sure = row.get("sure") or "high"
+        if line and not heard_in(heard, line.text):  # the right words, the wrong line number
+            line = next((x for x in lines if heard_in(heard, x.text)), line)
+        if kind == "organization" and line and heard_in(heard, line.text) and not follows(heard, name):
+            name = heard  # keep what was said rather than a name the words don't support
         role = row.get("role") if row.get("role") in ROLES else "mention"
         if not kind or not name or not line:
             reason = "not readable"
-        elif row.get("sure") not in TRUSTED:
+        elif sure not in TRUSTED:
             reason = "not sure"
         elif not heard_in(heard, line.text):
             reason = "not in the line"
@@ -102,6 +113,8 @@ def check(
             reason = "surname only"
         elif kind != "organization" and _words(name)[-1] in own_last and (kind == "political_leader"):
             reason = "this place's own official"
+        elif kind != "organization" and _CLERGY.search(f"{title} {heard}"):
+            reason = "clergy"
         elif kind == "political_leader" and not (title and _LEADER_WORD.search(title)):
             reason = "no office"
         elif kind == "business_leader" and not (title and org and _LEADS.search(title)):
@@ -113,7 +126,7 @@ def check(
             continue
         ref = Reference(
             kind, key(name), heard, name, row.get("type") if kind == "organization" else None, title, org, role, line.text,
-            line.start, row["sure"],
+            line.start, sure,
         )  # fmt: skip
         out.setdefault((kind, ref.norm), ref)
     return list(out.values()), refused

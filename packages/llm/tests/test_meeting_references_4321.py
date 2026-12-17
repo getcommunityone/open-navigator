@@ -46,8 +46,10 @@ def test_keeps_an_organization_the_line_names():
     ("text", "row", "why"),
     [
         ("We hired a firm.", {"k": "org", "heard": "Adler Homes", "name": "Adler Homes", "type": "company"}, "not in the line"),
-        ("We hired Brandt.", {"k": "org", "heard": "Brandt", "name": "Quixote Paving", "type": "company"},
+        ("Senator Brandt is here.", {"k": "pol", "heard": "Senator Brandt", "name": "Lee Quixote", "title": "senator"},
          "name does not follow from the words"),
+        ("Pastor Mark Adler will open.", {"k": "biz", "heard": "Mark Adler", "name": "Mark Adler", "title": "pastor and director",
+         "org": "Elm Chapel"}, "clergy"),
         ("The city of Testville did it.", {"k": "org", "heard": "city of Testville", "name": "City of Testville", "type": "government"},
          "this place itself"),
         ("Senator Torvald is here.", {"k": "pol", "heard": "Senator Torvald", "name": "Anna Torvald", "title": "senator"},
@@ -60,6 +62,17 @@ def test_keeps_an_organization_the_line_names():
 def test_refuses_what_the_words_do_not_carry(text, row, why):
     kept, refused = one(text, **row)
     assert kept == [] and dict(refused) == {why: 1}
+
+
+def test_a_name_the_words_do_not_support_stays_as_heard():
+    kept, _ = one("Caltrans will close the ramp.", k="org", heard="Caltrans", name="State Roads Agency", type="government")
+    assert kept[0].name == "Caltrans"
+
+
+def test_short_answers_and_a_wrong_line_number():
+    said = [lines.Line(7, 90, 1, "We will hear the next item."), lines.Line(8, 95, 1, "Adler Homes asks for a permit.")]
+    kept, _ = check.check([{"k": "org", "n": 7, "name": "Adler Homes", "type": "company"}], said, [], "Testville")
+    assert (kept[0].start, kept[0].heard, kept[0].role, kept[0].sure) == (95, "Adler Homes", "mention", "high")
 
 
 def test_low_sure_and_unknown_role():

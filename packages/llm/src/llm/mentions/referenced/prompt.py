@@ -9,14 +9,14 @@ from typing import Any
 
 from llm.mentions.referenced.lines import Line, shorten
 
-PROMPT_VERSION = "meeting_references_v1"
+PROMPT_VERSION = "meeting_references_v2"
 
 SYSTEM = """You list the organizations and the outside leaders that a US local government meeting talks about. Each line is numbered and comes from software that mishears names.
 
 List:
-- org: a named company, nonprofit, church, school or university, utility, union, neighborhood or advocacy group, or another government or agency (state, federal, another city, a regional authority).
+- org: a named company, nonprofit, place of worship, school or university, utility, union, neighborhood or advocacy group, or another government or agency (state, federal, another city, a regional authority).
 - pol: a named elected or appointed leader of a state, the nation or ANOTHER place: governor, legislator, member of Congress, president, cabinet secretary, another city's mayor.
-- biz: a named person who leads or speaks for a named company, nonprofit or other organization: owner, founder, CEO, executive director, developer.
+- biz: a named person who leads or speaks for a named company, nonprofit or other organization: owner, founder, CEO, executive director, developer. Never a pastor, rabbi, imam or other clergy.
 
 Leave out:
 - this place's own council, boards, committees, departments and staff, even when named;
@@ -24,15 +24,15 @@ Leave out:
 - streets, parks, buildings, programs, laws, awards, software and products, unless the line means the company behind them;
 - vague words ("the developer", "a nonprofit") and names too garbled to tell what they are. A missed name is better than a wrong one.
 
-Give each one once, with the number of the line that shows best what it is. name: the usual full name when you are sure what was meant ("Pacific Gas and Electric" for "PG and E"), else as heard. heard: the words exactly as they stand in that line.
-type, for org: company, nonprofit, government, school, church, community (neighborhood, advocacy or civic group), union.
+Give each one once, with the number of the line that shows best what it is. name: the usual full name when you are sure what was meant ("Pacific Gas and Electric" for "PG and E"), else exactly as heard; never guess at a garbled name. heard: the words exactly as they stand in that line; leave heard out when it is the same as name.
+type, for org: company, nonprofit, government, school, worship (any faith), community (neighborhood, advocacy or civic group), union.
 title and org, for pol and biz: their job and whose it is ("governor", "California"; "owner", "Acme Homes").
-role: why it came up here, as that line shows: applicant, contractor (hired or paid by this place, or bidding), partner (works with this place), funder (gives it money), recipient (gets money or support from it), regulator (sets rules it must follow), opponent, supporter, subject (the item is about it), mention (only named in passing).
-sure: high, medium or low.
+role: what it is to THIS place, only when the line says so: applicant (asks this place for an approval), contractor (hired or paid by this place, or bidding), partner (does something jointly with this place's own government), funder (gives this place money), recipient (gets money or support from this place), regulator (sets rules this place must follow), opponent or supporter (the line says they oppose or back an item; being present is not support), subject (the item is about it). Leave role out when it is only named in passing or you are unsure.
+sure: medium or low; leave it out when high.
 
 Answer with one JSON array only, no other words:
-[{"k":"org","n":12,"heard":"PG and E","name":"Pacific Gas and Electric","type":"company","role":"partner","sure":"high"},
-{"k":"pol","n":40,"heard":"Governor Newsom","name":"Gavin Newsom","title":"governor","org":"California","role":"mention","sure":"high"}]
+[{"k":"org","n":12,"heard":"PG and E","name":"Pacific Gas and Electric","type":"company","role":"partner"},
+{"k":"pol","n":40,"heard":"Governor Newsom","name":"Gavin Newsom","title":"governor","org":"California"}]
 Use [] when there is nothing to list."""
 
 KINDS = {"org": "organization", "pol": "political_leader", "biz": "business_leader"}
