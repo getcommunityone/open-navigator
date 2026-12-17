@@ -277,6 +277,8 @@ addresses, NCCS, platform meetings, the scraped-jurisdiction tables, geocode cac
    data-source refresh in #1623), that bronze table becomes complete again and only then is its gold model rebuilt.
 4. Parcel `owner_name` stays unrestored (AGENTS.md privacy rules).
 
+**2026-12-16 (#237):** `ordinances`, `ordinance_amendments`, `stg_ordinances` and `stg_ordinance_amendments` were later removed from the project (`local_legislation` replaced them). The list below is kept as written.
+
 <details>
 <summary>The 315 protected models (do not rebuild until their bronze inputs are complete)</summary>
 
