@@ -4,59 +4,52 @@ branch: feat/4312-who-governs-finder
 title: "feat(web_app): find who governs you by address, ZIP or location, and never store the address"
 author: jcbowyer
 reviewed_at: 2026-12-17
-reviewer: github-actions
-head_sha: ff4d0be1f733903b82840d524739613a7568f242
+reviewer: api-specialist subagent (read-only) and coordinator
 verdict: approve
 ---
 
 # PR Review: feat(web_app): find who governs you by address, ZIP or location, and never store the address
 
 ## Summary
-
-Automated review (#648) for PR #4323 on `feat/4312-who-governs-finder`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+"Who governs my address?" takes a street address, a ZIP code or the device's location, and says before the box that we
+don't store the address. The lookup moved from a link to a request body, and a failed lookup records only the error's type.
+The reviewer tried to prove the promise false, following an address and a point through the browser, the API, its logs and
+its traces, and found no way. The should-fix points were a ZIP in the crash log and wording; all are fixed. Verdict: approve.
 
 ## Scope of Change
-
-- `api/routes/governing_body.py`
-- `tests/test_api_governing_body_244.py`
-- `tests/test_api_governing_body_officials_245.py`
-- `web_app/src/lib/api.types.ts`
-- `web_app/src/pages/WhoGovernsPage.test.tsx`
-- `web_app/src/pages/WhoGovernsPage.tsx`
-- `web_app/src/utils/governingBody.test.ts`
-- `web_app/src/utils/governingBody.ts`
-- `web_docs/docs/development/governing-bodies.md`
-- `web_docs/docs/development/privacy-and-data-ethics.md`
-- `web_docs/docs/legal/privacy-policy.md`
+- Areas touched: api, web_app, web_docs, tests, pull_requests. No table, job or migration.
+- Breaking: the `GET` forms of `/api/governing-body` and `/api/governing-body/officials` are gone. Nothing in the repo
+  called them except the page changed here.
+- Range reviewed: `origin/main..HEAD`. The independent review read the first version; the coordinator checked the fixes.
 
 ## CI Status
-
-See the PR checks on `ff4d0be1f733`.
+| Check | Status |
+|---|---|
+| Frontend Build, Documentation Build, Backend Tests, API Types, PR conventions | read on the head commit before merge |
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
+- Secrets: clean.
+- Fabricated data: clean. Test rows use made-up places.
+- Personal data: the change removes two ways an address could be kept (the link and the error's text).
+- Destructive data changes: none.
 
 ## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+- The privacy test runs the real Census call against a stand-in server for each kind of failure. With the old line put
+  back, 8 of its cases fail.
+- Every request was recorded in Chrome: the address is in one `POST` body, no link and no browser storage.
 
 ## Findings
-
 ### 🔴 Blocking (Critical)
-
 None.
 
 ### 🟡 Should fix (Important)
+All fixed.
+- `api/main.py`: the 500 handler logged the ZIP lookup's path, ZIP included. It is masked now, with a test.
+- `WhoGovernsPage.tsx`: the promise said everything goes to the Census Bureau, but a ZIP doesn't. The page says so now.
+- `governing-bodies.md`: two headings still showed the `GET` forms.
 
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+### ⚪ Nits
+- Fixed: a town's clearer name ("Monroe (town)"), a browser with no location support, an address of only spaces, and the
+  privacy policy naming our logs.
+- Not a problem: a ZIP with a county but no city or town would read as unknown. The local table has no such ZIP.
+- Left: a ZIP is still in the link of `GET /api/lookup/zip/{zip}`, as it was. It is masked in our logs and traces.
