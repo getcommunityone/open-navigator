@@ -2474,7 +2474,7 @@ function UnifiedSearchInner() {
 
         {/* Before a search: what to try, the lookups that aren't a word search, and what to browse. It comes before the
             place's own records, so a reader who arrives with only their town set isn't met by a long list. */}
-        {!activeQuery && otherChips.length === 0 && !isLegTab && (
+        {!activeQuery && (otherChips.length === 0 || !searchEnabled) && !isLegTab && (
           <>
             <SearchStart
               stateCode={selectedState || undefined}

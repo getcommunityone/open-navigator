@@ -33,7 +33,7 @@ export default function NothingFound({ q, state, city, chips, onWholeState, onNa
         {where ? ` in ${where}` : ''}
       </h2>
       <p className="mt-1 text-gray-700">
-        {where ? `We don’t have every record for ${where} yet. Try a wider search.` : 'Try fewer or different words.'}
+        {where ? `We don’t have every record for ${where} yet. Try a wider search.` : q ? 'Try fewer or different words.' : 'Try taking a filter off.'}
       </p>
       {(state || chips.length > 0) && (
         <div className="mt-4 flex flex-wrap gap-2">
