@@ -21,7 +21,12 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  transition: transform 0.6s ease;
 }
+/* Pointing at the banner does what pointing at a story card does (StoryCard.css, #4384): the photo grows a little and the
+   shade eases off, then both go back. The text keeps its own shade. */
+.place-banner:hover .place-banner__photo { transform: scale(1.03); }
+.place-banner:hover .place-banner__scrim { opacity: 0.45; }
 
 .place-banner__scrim {
   position: absolute;
@@ -33,7 +38,8 @@
     rgba(6, 15, 24, 0.38) 52%,
     rgba(6, 15, 24, 0.72) 100%
   );
-  animation: place-banner-settle 2.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+  transition: opacity 0.6s ease;
+  animation: place-banner-settle 2.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /*
@@ -114,7 +120,7 @@
 .place-banner__credit a:hover { color: #fff; }
 .place-banner a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
-@keyframes place-banner-settle { from { opacity: 0.2; } to { opacity: 1; } }
+@keyframes place-banner-settle { from { opacity: 0.2; } }
 @keyframes place-banner-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 @keyframes place-banner-dash { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 
@@ -129,4 +135,7 @@
   .place-banner__scrim,
   .place-banner__text,
   .place-banner__eyebrow::before { animation: none; }
+  .place-banner__photo { transition: none; }
+  .place-banner__scrim { transition: none; }
+  .place-banner:hover .place-banner__photo { transform: none; }
 }
