@@ -194,7 +194,7 @@ class SocialFollow(Base):
 # ============================================================================
 # FEED PERSONALIZATION MODELS
 # ============================================================================
-# Operational user-preference tables for the feed-setup screen. Like User /
+# Operational user-preference tables, first made for the old feed-setup screen. Like User /
 # SocialFollow these are ORM-managed public-schema tables (NOT dbt marts),
 # auto-created by Base.metadata.create_all in api/database.py at startup. All
 # three cascade-delete with their owning user.
