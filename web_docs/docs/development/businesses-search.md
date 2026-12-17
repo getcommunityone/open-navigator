@@ -1,7 +1,7 @@
 ---
 sidebar_position: 37
 title: Businesses in search
-description: How Open Navigator finds, types and places the businesses that meetings, decisions, bills and ballot measures name, and serves them within the Neon budget (#1088).
+description: How CommunityOne Navigator finds, types and places the businesses that meetings, decisions, bills and ballot measures name, and serves them within the Neon budget (#1088).
 ---
 
 # Businesses in search

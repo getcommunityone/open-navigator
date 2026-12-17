@@ -121,7 +121,7 @@ the weekly job is #3577 and alerts are #3578. Design:
 - **Sender.** `packages/core-lib/src/core_lib/email/`: `send(OutgoingEmail(...)) -> SendResult`, through Azure
   Communication Services SMTP (`EMAIL_TRANSPORT=smtp`), the log only (`console`, the default) or memory (`fake`, for
   tests). It refuses to build a message without From, Reply-To, a footer with the reason, the postal address
-  (`EMAIL_POSTAL_ADDRESS`), a stop link per place or topic and "Stop all email from Open Navigator", and the
+  (`EMAIL_POSTAL_ADDRESS`), a stop link per place or topic and "Stop all email from CommunityOne Navigator", and the
   `List-Unsubscribe` and `List-Unsubscribe-Post: List-Unsubscribe=One-Click` headers (RFC 8058).
 - **Tokens.** HMAC-SHA256 with `EMAIL_TOKEN_SECRET` over the user id, the scope (`place`, `topic` or `all`) and the
   place or topic key. No email address inside, no expiry, checked in constant time.

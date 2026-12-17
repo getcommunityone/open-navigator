@@ -4,7 +4,7 @@ sidebar_position: 10
 
 # Product Backlog & Feature Roadmap
 
-This page tracks planned features, enhancements, and research directions for Open Navigator. Items are organized by theme and priority.
+This page tracks planned features, enhancements, and research directions for CommunityOne Navigator. Items are organized by theme and priority.
 
 ## High Priority Features
 

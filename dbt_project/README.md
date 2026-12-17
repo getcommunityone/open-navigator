@@ -1,4 +1,4 @@
-# Open Navigator dbt Project
+# CommunityOne Navigator dbt Project
 
 📖 **Documentation has moved to the Docusaurus site** (`web_docs/docs/dbt/`):
 

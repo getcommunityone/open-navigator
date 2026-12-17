@@ -5,7 +5,7 @@ sidebar_label: Postgres serving vs. batch
 
 # Postgres serving vs. precomputed marts vs. batch engines
 
-Postgres remains the right engine for serving Open Navigator's public API (#3637): it handles many small, concurrent, indexed reads alongside user writes (auth, claims, alerts, admin actions) with a single operational surface and no cross-engine consistency lag.
+Postgres remains the right engine for serving CommunityOne Navigator's public API (#3637): it handles many small, concurrent, indexed reads alongside user writes (auth, claims, alerts, admin actions) with a single operational surface and no cross-engine consistency lag.
 
 When a home-page or topic endpoint takes tens of seconds, the cause is almost never Postgres itself — it is either:
 1. Per-request aggregation over large marts (e.g. `topic_transcript_link`, `data_center_meeting_mention`, `meeting_bill_link`),

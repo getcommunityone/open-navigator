@@ -4766,7 +4766,7 @@ License: MIT
 ```bibtex
 @software{open-navigator-2026,
  title = {CommunityOne Navigator},
- author = {Community One},
+ author = {CommunityOne Navigator},
  year = {2026},
  url = {https://github.com/getcommunityone/open-navigator-for-engagement},
  license = {MIT}

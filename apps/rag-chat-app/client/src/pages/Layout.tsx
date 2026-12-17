@@ -10,7 +10,7 @@ export function Layout() {
   return (
     <div className="flex h-screen flex-col bg-background">
       <nav className="flex items-center gap-1 border-b px-4 py-2">
-        <span className="mr-4 text-sm font-semibold text-foreground">Open Navigator · Databricks</span>
+        <span className="mr-4 text-sm font-semibold text-foreground">CommunityOne Navigator · Databricks</span>
         {TABS.map(({ to, label, icon: Icon, end }) => (
           <NavLink
             key={to}

@@ -1,7 +1,7 @@
 #!/bin/bash
 set -e
 
-echo "🦷 CommunityOne Open Navigator - Installation Script"
+echo "🦷 CommunityOne Navigator - Installation Script"
 echo "=================================================="
 echo ""
 

@@ -1,7 +1,7 @@
 ---
 sidebar_label: release process
 title: Release process
-description: How Open Navigator numbers, tags, ships and patches releases, and how Jira releases tie to epics.
+description: How CommunityOne Navigator numbers, tags, ships and patches releases, and how Jira releases tie to epics.
 ---
 
 # Release process

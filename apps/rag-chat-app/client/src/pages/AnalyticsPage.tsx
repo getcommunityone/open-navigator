@@ -8,7 +8,7 @@ const DATA_SOURCE = {
   schema: 'nyctaxi',
   table: 'trips',
   fqn: 'samples.nyctaxi.trips',
-  description: 'NYC yellow taxi trips — a read-only Databricks sample dataset. (Demo data, not Open Navigator civic data.)',
+  description: 'NYC yellow taxi trips — a read-only Databricks sample dataset. (Demo data, not CommunityOne Navigator civic data.)',
   // Real columns from `databricks tables get samples.nyctaxi.trips`.
   columns: [
     { name: 'tpep_pickup_datetime', type: 'timestamp' },

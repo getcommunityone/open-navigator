@@ -1,7 +1,7 @@
 ---
 title: DataOps walkthrough
 sidebar_label: DataOps walkthrough
-description: How Open Navigator's pipelines detect failures, recover, check data quality and keep AI output honest, with a link to the code for each piece and what isn't built yet.
+description: How CommunityOne Navigator's pipelines detect failures, recover, check data quality and keep AI output honest, with a link to the code for each piece and what isn't built yet.
 format: md
 ---
 

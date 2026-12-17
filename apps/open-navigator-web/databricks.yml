@@ -1,4 +1,4 @@
-# Databricks Asset Bundle (DAB) for the Open Navigator web app on Databricks Apps.
+# Databricks Asset Bundle (DAB) for the CommunityOne Navigator web app on Databricks Apps.
 #
 # Deploys the FastAPI app (api.main:app) that serves the REST API + built
 # React/Vite frontend + Docusaurus docs as a SINGLE process, pointed at the
@@ -25,7 +25,7 @@ resources:
   apps:
     open-navigator:
       name: open-navigator            # <=26 chars, lowercase/hyphens
-      description: "Open Navigator — civic intelligence web app (FastAPI + React + Docusaurus) over Neon prod Postgres."
+      description: "CommunityOne Navigator — civic intelligence web app (FastAPI + React + Docusaurus) over Neon prod Postgres."
       source_code_path: ./
 
       # Secret injected as an env var to the app's service principal. The

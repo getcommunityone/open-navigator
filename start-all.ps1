@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Start all three Open Navigator services on Windows (PowerShell).
+    Start all three CommunityOne Navigator services on Windows (PowerShell).
 
 .DESCRIPTION
     Windows-native equivalent of start-all.sh. start-all.sh uses tmux, which is
@@ -19,7 +19,7 @@ $ErrorActionPreference = 'Stop'
 $RepoRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location $RepoRoot
 
-Write-Host "Starting Open Navigator"
+Write-Host "Starting CommunityOne Navigator"
 Write-Host "=========================================="
 Write-Host ""
 
@@ -82,20 +82,20 @@ function Start-ServiceWindow {
 
 Write-Host "Launching services in separate windows..."
 
-Start-ServiceWindow -Title "Open Navigator - API" `
+Start-ServiceWindow -Title "CommunityOne Navigator - API" `
     -Command "Set-Location '$RepoRoot'; & '$venvActivate'; Write-Host 'Starting API Backend...'; python main.py serve"
 
-Start-ServiceWindow -Title "Open Navigator - App" `
+Start-ServiceWindow -Title "CommunityOne Navigator - App" `
     -Command "Set-Location '$RepoRoot\web_app'; Write-Host 'Starting React Dashboard...'; npm run dev"
 
-Start-ServiceWindow -Title "Open Navigator - Docs" `
+Start-ServiceWindow -Title "CommunityOne Navigator - Docs" `
     -Command "Set-Location '$RepoRoot\web_docs'; Write-Host 'Starting Documentation Site...'; npm start"
 
 Write-Host ""
 Write-Host "[OK] All services launched!"
 Write-Host ""
 Write-Host "Services:"
-Write-Host "  - MAIN APP:       http://localhost:5173 (Open Navigator - search, filters, heatmap)"
+Write-Host "  - MAIN APP:       http://localhost:5173 (CommunityOne Navigator - search, filters, heatmap)"
 Write-Host "  - Documentation:  http://localhost:3000 (Docusaurus - guides & tutorials)"
 Write-Host "  - API Backend:    http://localhost:8000 (FastAPI)"
 Write-Host "  - API Docs:       http://localhost:8000/docs"

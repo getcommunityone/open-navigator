@@ -512,7 +512,7 @@ def main() -> int:
     logger.add(orchestrator_log, level="DEBUG", format="{time:YYYY-MM-DD HH:mm:ss} | {level} | {message}")
 
     logger.info("=" * 80)
-    logger.info("  OPEN NAVIGATOR — BRONZE INGESTION")
+    logger.info("  COMMUNITYONE NAVIGATOR — BRONZE INGESTION")
     logger.info(f"  {started_at.strftime('%Y-%m-%d %H:%M:%S')}  (run: {run_id})  machine: {MACHINE_ID}")
     logger.info("=" * 80)
 
