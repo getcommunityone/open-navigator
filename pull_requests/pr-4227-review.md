@@ -5,7 +5,7 @@ title: "chore(web_app): redirect or retire the old pages on the site map"
 author: jcbowyer
 reviewed_at: 2026-12-17
 reviewer: github-actions
-head_sha: 336ce0c57ee54a413d10a78efdb05980dc7e8c2a
+head_sha: 93255247a7b6f46f8134f026e073ce67e46aed8c
 verdict: approve-with-nits
 ---
 
@@ -19,6 +19,7 @@ Automated review (#648) for PR #4227 on `chore/4211-old-page-redirects`. Heurist
 ## Scope of Change
 
 - `api/routes/search_postgres.py`
+- `pull_requests/pr-4227-review.md`
 - `web_app/src/App.tsx`
 - `web_app/src/components/AddressLookup.tsx`
 - `web_app/src/components/GetInvolved.test.tsx`
@@ -57,12 +58,11 @@ Automated review (#648) for PR #4227 on `chore/4211-old-page-redirects`. Heurist
 - `web_app/src/pages/design-lab/muse-wonder/stance.tsx`
 - `web_app/src/pages/design-lab/muse-wonder/stories.tsx`
 - `web_app/src/pages/design-lab/registry.ts`
-- `web_app/src/styles/noAllCaps.test.ts`
-- …and 11 more
+- …and 12 more
 
 ## CI Status
 
-See the PR checks on `336ce0c57ee5`.
+See the PR checks on `93255247a7b6`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
