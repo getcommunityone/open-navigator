@@ -38,6 +38,8 @@ None.
 ### 🟡 Should fix (Important, non-blocking)
 1. Fixed. The bulk rename changed the documented default of `ACCESSIBILITY_USER_AGENT`, which the code doesn't send. The
    docs line is back to the real value.
+2. Fixed. The pitch deck is built from `web_docs/deck/slides/`; only the built copy had been renamed, which failed the
+   Documentation Build. The slides are renamed and the deck rebuilt.
 ### 🔵 Nits / suggestions (Minor)
 - Text messages still say "Open Navigator" until the owner confirms the name registered with the carriers.
 - The sign-in setup page now names the app "CommunityOne Navigator"; the apps registered with Google and Facebook may
@@ -56,7 +58,7 @@ None.
 ## Test Coverage
 Vitest 3,321 passed; the 4 header tests that timed out on a busy machine passed when re-run (5 of 5). pytest: 395 passed and
 1 skipped for core-lib, SEO, unsubscribe and incoming texts; mcp-server 122 passed. Header checked in Chromium at 1280,
-700 and 390 px. `tests/db` and the docs build run in CI.
+700 and 390 px. `tests/db` runs in CI. The docs build passes locally.
 
 ## Verdict
 approve-with-nits. Nothing must change first.

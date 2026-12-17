@@ -347,7 +347,7 @@ const sidebars: SidebarsConfig = {
         {
           type: 'doc',
           id: 'open-navigator',
-          label: 'Getting Started with Open Navigator',
+          label: 'Getting Started with CommunityOne Navigator',
         },
         {
           type: 'doc',
@@ -496,7 +496,7 @@ const sidebars: SidebarsConfig = {
         {
           type: 'doc',
           id: 'open-navigator',
-          label: 'Getting Started with Open Navigator',
+          label: 'Getting Started with CommunityOne Navigator',
         },
         {
           type: 'doc',
