@@ -303,17 +303,16 @@ function countedStats(data: StoryData, scope: StoryScope, readMeetings?: number 
 
 /**
  * The topic whose meetings the Overview's meetings tile opens (#1292), or null when the tile stays plain. The list
- * (`/api/topics/{topic}/counted-meetings`) adds up to the caption facts' `meetings` for the nation or a state, which is
- * the topic's map count. It doesn't for a city (another source), for data centers read without v4 readings (the
- * mention set), or before the caption facts load (the tile then shows the older mention count).
+ * (`/api/topics/{topic}/counted-meetings`) adds up to the caption facts' `meetings` only when the API says so
+ * (`meetings_listed`: the nation's or a state's topic_meeting_year count). Never under a city, and not before the
+ * caption facts load (the tile then shows the older mention count).
  */
 export function meetingsDrillTopic(
   topic: string,
-  caption: { meetings?: number | null; reading?: string | null } | null | undefined,
+  caption: { meetings?: number | null; meetings_listed?: boolean | null } | null | undefined,
   city: string | null | undefined,
 ): string | null {
-  if (!caption || caption.meetings == null || city) return null
-  if (topic === 'data-centers' && caption.reading !== 'v4') return null
+  if (!caption || caption.meetings == null || city || caption.meetings_listed !== true) return null
   return topic
 }
 

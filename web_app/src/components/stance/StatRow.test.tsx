@@ -44,12 +44,13 @@ describe('StatRow drill-downs (#1292)', () => {
   })
 
   it('the meetings tile drills only where the list adds up to it (#1292)', () => {
-    // The nation or a state, once the caption facts' count is in; data centers only on the v4 readings (the map count).
-    expect(meetingsDrillTopic('data-centers', { meetings: 12, reading: 'v4' }, null)).toBe('data-centers')
-    expect(meetingsDrillTopic('short-term-rentals', { meetings: 12, reading: 'v1' }, null)).toBe('short-term-rentals')
-    expect(meetingsDrillTopic('data-centers', { meetings: 12, reading: 'v1' }, null)).toBeNull()
-    expect(meetingsDrillTopic('data-centers', { meetings: 12, reading: 'v4' }, 'Testville')).toBeNull()
-    expect(meetingsDrillTopic('data-centers', { meetings: null, reading: 'v4' }, null)).toBeNull()
+    // Only when the API says the count is the one the list holds (meetings_listed), never under a city.
+    expect(meetingsDrillTopic('data-centers', { meetings: 12, meetings_listed: true }, null)).toBe('data-centers')
+    expect(meetingsDrillTopic('short-term-rentals', { meetings: 12, meetings_listed: true }, null)).toBe('short-term-rentals')
+    expect(meetingsDrillTopic('data-centers', { meetings: 12, meetings_listed: false }, null)).toBeNull()
+    expect(meetingsDrillTopic('data-centers', { meetings: 12 }, null)).toBeNull()
+    expect(meetingsDrillTopic('data-centers', { meetings: 12, meetings_listed: true }, 'Testville')).toBeNull()
+    expect(meetingsDrillTopic('data-centers', { meetings: null, meetings_listed: true }, null)).toBeNull()
     expect(meetingsDrillTopic('data-centers', undefined, null)).toBeNull()
   })
 

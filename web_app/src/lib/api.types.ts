@@ -19656,6 +19656,12 @@ export interface components {
              */
             meetings?: number | null;
             /**
+             * Meetings Listed
+             * @description #1292: true when `meetings` is the nation's or a state's sum of topic_meeting_year, so GET /api/topics/{topic}/counted-meetings lists exactly those meetings. False under a city, for data centers without v4 readings, and when the count fell back to another source.
+             * @default false
+             */
+            meetings_listed: boolean;
+            /**
              * Official Against Meetings
              * @description #1330 reading: meetings where officials mostly opposed (P >= 0.7). Null when not loaded.
              */

@@ -849,7 +849,7 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
             // Only the Overview draws the pending place, so only its panel is keyed on it: the other screens keep their
             // memo and are not drawn again when the address changes.
             const pendingHere = overview ? placePending : null
-            return panel([data, status, statements.get(s.id), saidLine, leadKey, captionQ.data?.meetings, captionQ.data?.reading, pendingHere?.label, readingKey, reading.stance, reading.stanceQ.data, reading.divergence, reading.loading, reading.stanceQ.isError], () => (
+            return panel([data, status, statements.get(s.id), saidLine, leadKey, captionQ.data?.meetings, captionQ.data?.meetings_listed, pendingHere?.label, readingKey, reading.stance, reading.stanceQ.data, reading.divergence, reading.loading, reading.stanceQ.isError], () => (
               <StoryScreenView
                 {...common}
                 strongVerbNote={strongVerbNote(storyId, whoOf(captionQ.data))}

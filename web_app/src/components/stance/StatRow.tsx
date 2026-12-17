@@ -77,7 +77,8 @@ export function statDrillKind(key: string, meetingsTopic: string | null): Record
 }
 
 function statDrill(kind: RecordDrillKind | 'meetings', meetingsTopic: string | null): DrillKind {
-  return kind === 'meetings' ? { kind: 'meetings', topic: meetingsTopic ?? 'data-centers' } : { kind }
+  // statDrillKind gives 'meetings' only with a topic.
+  return kind === 'meetings' && meetingsTopic ? { kind: 'meetings', topic: meetingsTopic } : { kind: kind as RecordDrillKind }
 }
 
 /** The meetings list is for the nation or the state (a city scope never opens it); the records keep their own scope. */

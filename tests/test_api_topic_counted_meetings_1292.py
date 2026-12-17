@@ -141,3 +141,16 @@ def test_without_titles_the_list_still_loads(monkeypatch):
 
 def test_limit_is_capped(monkeypatch):
     assert _get(monkeypatch, _Conn(), params={"limit": 101}).status_code == 422
+
+
+def test_caption_facts_says_when_its_count_is_the_listed_one():
+    from api.routes.topic_caption_facts import meetings_listed
+
+    tmy = [{"state_code": "ZZ", "meetings": 3, "from_topic_meeting_year": True}]
+    fallback = [{"state_code": "ZZ", "meetings": 3}]  # topic_transcript_link / browse marts: no flag
+    assert meetings_listed(None, 3, True, tmy) is True
+    assert meetings_listed("Testville", 3, True, tmy) is False  # a city counts from another source
+    assert meetings_listed(None, 3, False, tmy) is False  # data centers without v4: the mention set
+    assert meetings_listed(None, 3, True, fallback) is False  # fell back: the list would not add up
+    assert meetings_listed(None, None, True, tmy) is False
+    assert meetings_listed(None, 0, True, []) is False
