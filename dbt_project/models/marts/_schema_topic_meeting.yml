@@ -1,0 +1,80 @@
+version: 2
+
+# #1292: the meetings behind a topic's meeting count. Built into gold and published to public.
+
+models:
+  - name: topic_meeting
+    description: >
+      One row per (topic_id, meeting_key): the distinct recorded meetings topic_meeting_year counts, which now
+      aggregates this model, so the rows for a topic and state add up to its meetings. Data centers come from
+      data_center_meeting_mention (without excluded_no_item meetings); every other topic from
+      int_transcript_keyword_topic joined to the canonical transcript. A meeting held as both a YouTube video and an
+      Open Publica copy is one row (meeting_source_map, #3218). Student-event videos and undated or future meetings are
+      left out. Read by GET /api/topics/{topic}/meetings.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+      tags: ['marts', 'topics', 'serving']
+    constraints:
+      - type: primary_key
+        columns: [topic_meeting_id]
+      - type: foreign_key
+        columns: [topic_id]
+        to: ref('civicsearch_topic')
+        to_columns: [topic_id]
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [topic_id, meeting_key]
+    columns:
+      - name: topic_meeting_id
+        description: "Primary key: md5(topic_id|meeting_key)."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - unique
+          - not_null
+      - name: topic_id
+        description: "FK -> civicsearch_topic.topic_id."
+        data_type: integer
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('civicsearch_topic')
+                field: topic_id
+      - name: meeting_key
+        description: "meeting_source_map's key for the meeting (its main copy), or the video_id when unmapped."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+      - name: video_id
+        description: "The copy kept for the meeting: the main copy when it is linked to the topic, else the linked copy."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: state_code
+        description: "2-letter state code of the meeting's government (null when unknown)."
+        data_type: text
+      - name: state
+        description: "Full state name."
+        data_type: text
+      - name: jurisdiction_name
+        description: "Name of the government that met, as on the meeting video (null when unknown)."
+        data_type: text
+      - name: meeting_date
+        description: "Meeting date (meeting_source_map.meeting_date when mapped), never after the build date."
+        data_type: date
+        constraints:
+          - type: not_null
+      - name: meeting_year
+        description: "Calendar year of meeting_date (integer; a string on the wire)."
+        data_type: integer
+        constraints:
+          - type: not_null
