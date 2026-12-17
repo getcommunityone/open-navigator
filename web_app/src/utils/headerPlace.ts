@@ -20,6 +20,17 @@ export function headerPlace(
   return { stateCode: st, city: (saved?.city ?? '').trim() || null }
 }
 
+/**
+ * Where the header's Search starts (#4267): the place the header is naming, as a query string. On home or a person's page
+ * that is the reader's own town; on a page showing national data it is the whole country. The search page names the place
+ * on a chip that takes it off.
+ */
+export function searchStartQuery(shown: HeaderPlaceState): string {
+  const place = shown.kind === 'scoped' || shown.kind === 'town' ? shown.place : null
+  if (!place) return ''
+  return `?${new URLSearchParams({ state: place.stateCode, ...(place.city ? { city: place.city } : {}) })}`
+}
+
 const isHome = (pathname: string) => (pathname.replace(/\/+$/, '') || '/') === '/'
 
 /**

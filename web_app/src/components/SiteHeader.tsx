@@ -12,7 +12,7 @@ import { usePlacePick } from '../hooks/usePlacePick'
 import { DATABRICKS_APP_URL, DATABRICKS_WORKSPACE_URL } from '../utils/adminPaths'
 import { DATA_EXPLORER_MAP_BASE } from '../utils/dataExplorerPaths'
 import { DOCS_INTRO } from '../utils/docsLinks'
-import { carriedPlace, headerPlaceLabel, headerPlaceState, newsletterArchiveHref, SUBSCRIPTIONS_PATH, thisWeekHref } from '../utils/headerPlace'
+import { carriedPlace, headerPlaceLabel, headerPlaceState, newsletterArchiveHref, searchStartQuery, SUBSCRIPTIONS_PATH, thisWeekHref } from '../utils/headerPlace'
 import { askedStory, DEFAULT_STORY, scrollToStoryForTopic, showsTopicRow, withStory } from '../utils/homeTopic'
 import { allTopicPills, headerRowPills, storyRow } from '../utils/hotTopics'
 import { useTopicStories } from '../hooks/useTopicStories'
@@ -317,7 +317,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
   const carried = carriedQuery()
   const homeHref = `/${carried || (searchParams.get('scope') === 'national' ? '?scope=national' : '')}`
   const searchHref = (term: string) => {
-    const params = new URLSearchParams(carried)
+    const params = new URLSearchParams(searchStartQuery(placeState))
     if (term) params.set('q', term)
     const query = params.toString()
     return query ? `/search?${query}` : '/search'
@@ -575,7 +575,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
         currentPlace={placeState.kind === 'scoped' || placeState.kind === 'town' ? placeState.place : placeState.kind === 'national-saved' ? placeState.saved : null}
       />
     </header>
-    <PhoneNav homeHref={homeHref} onHome={goHome} carried={carried} active={active} />
+    <PhoneNav homeHref={homeHref} onHome={goHome} carried={carried} searchHref={searchHref('')} active={active} />
     </>
   )
 }
