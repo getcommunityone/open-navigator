@@ -2617,9 +2617,13 @@ async def unified_search(
                 finally:
                     _SPELL_RETRY.reset(token)
                 if isinstance(retried, dict) and retried.get("total_results", 0) > 0:
-                    retried["corrected_query"] = retried.get("query") or suggestion
-                    retried["corrected_from"] = _call_args.get("q")
-                    return retried
+                    # The retry's answer is the object the search cache keeps for the
+                    # corrected spelling (#4139). Write the correction fields on a copy
+                    # so a later search for those words is not marked corrected (#4184).
+                    shown = dict(retried)
+                    shown["corrected_query"] = retried.get("query") or suggestion
+                    shown["corrected_from"] = _call_args.get("q")
+                    return shown
 
         response_data = {
             "query": q or "",

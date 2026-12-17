@@ -76,6 +76,19 @@ def test_picker_counts_use_the_same_corrected_spelling(monkeypatch):
     assert seen["counts"] == ["walt madddox", "walt maddox"]
 
 
+def test_correct_spelling_after_a_typo_is_not_marked_corrected(monkeypatch):
+    """#4184: the typo response must not stick its correction fields onto the cached correct spelling."""
+    _mock(monkeypatch, known="walt maddox", suggestion="walt maddox")
+    typo = _get({"types": "bills", "q": "walt madddox"}).json()
+    assert typo["corrected_query"] == "walt maddox"
+    assert typo["corrected_from"] == "walt madddox"
+    typed = _get({"types": "bills", "q": "walt maddox"}).json()
+    assert typed["corrected_query"] is None
+    assert typed["corrected_from"] is None
+    assert typed["query"] == "walt maddox"
+    assert typed["type_totals"]["bills"] == 3
+
+
 def test_query_with_matches_as_typed_is_never_changed(monkeypatch):
     seen = _mock(monkeypatch, known="walt maddox", suggestion="walt madox")
     body = _get({"types": "bills", "q": "walt maddox"}).json()
