@@ -4,59 +4,54 @@ branch: test/4392-visitor-journeys
 title: "test(web_app): the 16 visitor journeys in a real browser, with a conversion coverage page"
 author: jcbowyer
 reviewed_at: 2026-12-17
-reviewer: github-actions
-head_sha: 22f38cac74ba643748d5fc62f664b3d362ffc010
-verdict: approve
+reviewer: claude-opus-5-5 (/pr-review)
+head_sha: 52ca82dc13475d6eedb793cbdf45e4a706a33a08
+verdict: approve-with-nits
 ---
 
-# PR Review: test(web_app): the 16 visitor journeys in a real browser, with a conversion coverage page
+# PR Review: the 16 visitor journeys in a real browser (#4392)
 
 ## Summary
 
-Automated review (#648) for PR #4417 on `test/4392-visitor-journeys`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Adds `web_app/e2e/journeys.e2e.ts`, which walks the brief's 16 visitor journeys at 390 and 1280 px, checks widths from
+320 to 1440 px and runs axe on the main pages. It fixes what the journeys found: shared story links dropped
+`?county=`, the header's home link and the DC and territory pills had names that didn't start with their visible text
+(WCAG 2.5.3), and "Get alerts" was too small to tap. Docs: a new `conversion-coverage.md` and the run steps in
+`accessibility.md`.
 
-## Scope of Change
+## Checks
 
-- `web_app/e2e/home-link.check.mjs`
-- `web_app/e2e/journeys.e2e.ts`
-- `web_app/src/components/SiteHeader.test.tsx`
-- `web_app/src/components/SiteHeader.tsx`
-- `web_app/src/components/home/TerritoryPills.test.tsx`
-- `web_app/src/components/home/TerritoryPills.tsx`
-- `web_app/src/lib/storyShareUrl.test.ts`
-- `web_app/src/lib/storyShareUrl.ts`
-- `web_app/src/pages/town/TownLayout.tsx`
-- `web_docs/docs/development/accessibility.md`
-- `web_docs/docs/development/conversion-coverage.md`
+- Full run on a production build against the local API: 45 passed, 1 skipped (journey 16 is for phones only).
+  Journeys 03 and 04 were then tightened to press the real action and passed again at both widths.
+- Unit tests on the changed files: 53 passed. ESLint: no errors (3 older warnings in `TerritoryPills.tsx`).
 
-## CI Status
+## Rules
 
-See the PR checks on `22f38cac74ba`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+- **Nothing is sent.** Email, text, donation and contact POSTs are answered inside the test. Every request to Google
+  Analytics is blocked and the events are read from the page's own queue. The only email address used is
+  `journey-test@example.invalid`, which can't be delivered.
+- **No invented data.** Journeys read the warehouse's real records. Where this machine lacks a service (email settings,
+  the giving switch), the test supplies that one answer and its note says so.
+- **Neutrality and privacy.** No new copy on legislation, candidates or religion. The pill names add the state code
+  only.
 
 ## Findings
 
-### 🔴 Blocking (Critical)
+### 🔴 Blocking
 
 None.
 
-### 🟡 Should fix (Important)
+### 🟡 Should fix
 
-None from automated heuristics.
+None.
 
-### 🔵 Nit (Minor)
+### 🔵 Nits
 
-None from automated heuristics.
+- The journeys need the local API and warehouse, so they don't run in CI. They join `a11y.e2e.ts`, which has the
+  same limit, and the coverage page says how to run them.
+- A decision card in search results opens by click or Enter but isn't a plain link, so it can't be opened in a new
+  tab. The coverage page lists this.
 
 ## Verdict
 
-**approve**
+**approve-with-nits**
