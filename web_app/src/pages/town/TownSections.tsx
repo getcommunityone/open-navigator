@@ -6,6 +6,7 @@ import { fetchCountyOfficialContacts, fetchOfficialContacts, type OfficialContac
 import type { PlaceIdentity } from '../../api/places'
 import { telHref } from '../../utils/officialScripts'
 import { fetchLegislation, type LegislationItem } from '../../api/legislation'
+import CommunityPageLink from '../../components/place/CommunityPageLink'
 import PlaceGovernance from '../../components/bodies/PlaceGovernance'
 import FollowTheMoney from '../../components/FollowTheMoney'
 import MoneyGameModal from '../../components/MoneyGameModal'
@@ -179,6 +180,7 @@ export function TownGovernment() {
             Look up your address
           </Link>
         </p>
+        <CommunityPageLink jurisdictionId={place.jurisdiction_id} placeName={place.name} />
       </div>
       <PlaceGovernance jurisdictionId={place.jurisdiction_id} />
       {laws.data && <LocalLaws items={laws.data.items} total={laws.data.total} placeName={place.name} />}
