@@ -26,6 +26,7 @@ for photo-quality pictures, made with Gemini, on December 17, 2026. They replace
 
 `StoryCard` (`web_app/src/components/place/StoryCard.tsx`) holds only what the record says: the subject (or "Public meeting"),
 the headline, then the body, outcome, votes and date. The whole card opens the story.
+The small subject label is shown in capitals, at the owner's request; its text stays in sentence case for screen readers.
 
 | Stories that week | Town front page | Home page |
 | --- | --- | --- |
