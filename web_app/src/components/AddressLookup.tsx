@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { MapPinIcon, MagnifyingGlassIcon } from '@heroicons/react/24/outline'
 import { nominatimUsStateCode, STATE_CODE_TO_NAME } from '../utils/stateMapping'
 import { STATE_CODES } from '../lib/usStates'
-import { resolveZipToChoices } from '../utils/resolvePlace'
+import { looksLikeStreetAddress, NO_STREET_ADDRESS, resolveZipToChoices } from '../utils/resolvePlace'
 import { useLocation as useLocationContext, type LocationData, type LocationGranularity } from '../contexts/LocationContext'
 import { tracedFetch } from '../lib/api'
 import {
@@ -18,8 +18,6 @@ import ZipSplitQuestions from './ZipSplitQuestions'
 
 interface AddressLookupProps {
   onLocationFound: (location: LocationData) => void
-  initialAddress?: string
-  compact?: boolean
 }
 
 // In "city or county" mode we only want real places — cities, towns, villages,
@@ -84,15 +82,13 @@ export function StatePicker({ onPick }: { onPick: (code: string) => void }) {
   )
 }
 
-export default function AddressLookup({ onLocationFound, initialAddress = '', compact = false }: AddressLookupProps) {
+export default function AddressLookup({ onLocationFound }: AddressLookupProps) {
   const { clearLocation } = useLocationContext()
   // Default lookup mode is ZIP/postal code (mirrors the MoneyGameModal "where's
   // home?" gate). For people who don't know their ZIP, 'place' searches by city
-  // or county name, and 'address' is the optional full-address search. The
-  // 'place' and 'address' modes share the same autocomplete + processResult
-  // machinery (Nominatim resolves both to a real LocationData) — they differ
-  // only in the copy that frames what to type.
-  const [mode, setMode] = useState<'zip' | 'place' | 'address' | 'state'>('zip')
+  // or county name. There is no street address search: the town is all we need,
+  // and an address typed anyway is never sent (owner, #4306).
+  const [mode, setMode] = useState<'zip' | 'place' | 'state'>('zip')
   const [zip, setZip] = useState('')
   // When a ZIP spans cities / inside-vs-outside city limits, the user picks which
   // real place is home. Built from real geocode results (resolvePlace.buildZipChoices).
@@ -103,7 +99,7 @@ export default function AddressLookup({ onLocationFound, initialAddress = '', co
   const [zipAnswers, setZipAnswers] = useState<Record<string, string>>({})
   // #2927: districts listed in the ZIP's counties, shown as links once the place is found.
   const [districtCounts, setDistrictCounts] = useState<SpecialDistrictCount[]>([])
-  const [address, setAddress] = useState(initialAddress)
+  const [address, setAddress] = useState('')
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [suggestions, setSuggestions] = useState<any[]>([])
@@ -162,7 +158,7 @@ export default function AddressLookup({ onLocationFound, initialAddress = '', co
         return
       }
       if (opts.length === 0) {
-        setError("We couldn't find that ZIP. Try another, or search by address.")
+        setError("We couldn't find that ZIP. Try another, or search by city or county.")
       } else if (opts.length === 1) {
         commitLocation(opts[0].loc)
       } else {
@@ -196,7 +192,7 @@ export default function AddressLookup({ onLocationFound, initialAddress = '', co
     void resolveZip()
   }
 
-  const switchMode = (next: 'zip' | 'place' | 'address' | 'state') => {
+  const switchMode = (next: 'zip' | 'place' | 'state') => {
     setMode(next)
     setError(null)
     setChoices(null)
@@ -209,7 +205,7 @@ export default function AddressLookup({ onLocationFound, initialAddress = '', co
 
   // Fetch suggestions as user types
   const fetchSuggestions = async (query: string) => {
-    if (query.trim().length < 3) {
+    if (query.trim().length < 3 || looksLikeStreetAddress(query)) {
       setSuggestions([])
       setShowSuggestions(false)
       return
@@ -287,7 +283,11 @@ export default function AddressLookup({ onLocationFound, initialAddress = '', co
 
   const lookupAddress = async (addressToLookup: string) => {
     if (!addressToLookup.trim()) {
-      setError('Please enter an address')
+      setError('Please enter a city or county')
+      return
+    }
+    if (looksLikeStreetAddress(addressToLookup)) {
+      setError(NO_STREET_ADDRESS)
       return
     }
 
@@ -312,7 +312,7 @@ export default function AddressLookup({ onLocationFound, initialAddress = '', co
       const data = await response.json()
 
       if (data.length === 0) {
-        setError('Address not found. Please try a different address or be more specific.')
+        setError('We couldn’t find that place. Try a city and state, like “Tuscaloosa, AL”.')
         return
       }
 
@@ -339,7 +339,7 @@ export default function AddressLookup({ onLocationFound, initialAddress = '', co
       }
 
       if (uniqueResults.length === 0) {
-        setError('Address not found. Please try a different address or be more specific.')
+        setError('We couldn’t find that place. Try a city and state, like “Tuscaloosa, AL”.')
         return
       }
 
@@ -354,7 +354,7 @@ export default function AddressLookup({ onLocationFound, initialAddress = '', co
       processResult(uniqueResults[0])
     } catch (err) {
       console.error('Address lookup error:', err)
-      setError('Failed to lookup address. Please try again.')
+      setError('We couldn’t look that up right now. Please try again.')
     } finally {
       setIsLoading(false)
     }
@@ -394,7 +394,7 @@ export default function AddressLookup({ onLocationFound, initialAddress = '', co
     }
 
     if (!stateCode) {
-      setError('Could not determine a U.S. state from this place. Try a street address or pick a suggestion from the list.')
+      setError('Could not determine a U.S. state from this place. Try a city and state, or pick a suggestion from the list.')
       setSuggestions([])
       setShowSuggestions(false)
       return
@@ -402,7 +402,7 @@ export default function AddressLookup({ onLocationFound, initialAddress = '', co
 
     if (!hasMunicipality && !granularity) {
       setError(
-        'Could not determine a city or county from this place. Try a street address, city name, or pick a more specific suggestion.'
+        'Could not determine a city or county from this place. Try a city and state, or pick a more specific suggestion.'
       )
       setSuggestions([])
       setShowSuggestions(false)
@@ -434,9 +434,7 @@ export default function AddressLookup({ onLocationFound, initialAddress = '', co
   }
 
   const handleSuggestionClick = (suggestion: any) => {
-    // In city/county mode show the short "Atlanta, GA" label; full address mode
-    // keeps the complete display_name.
-    setAddress(mode === 'place' ? placeLabel(suggestion) : suggestion.display_name)
+    setAddress(placeLabel(suggestion))
     processResult(suggestion)
   }
 
@@ -493,14 +491,14 @@ export default function AddressLookup({ onLocationFound, initialAddress = '', co
 
           const data = await response.json()
           
-          // Update the address input field
-          setAddress(data.display_name)
+          // Name the town in the box, never the street address the point is at (#4306).
+          setAddress(placeLabel(data))
           
           // Process the result
           processResult(data)
         } catch (err) {
           console.error('Reverse geocoding error:', err)
-          setError('Failed to determine your location. Please enter your address manually.')
+          setError('Failed to determine your location. Please enter your ZIP code.')
         } finally {
           setIsLoading(false)
         }
@@ -511,16 +509,16 @@ export default function AddressLookup({ onLocationFound, initialAddress = '', co
         
         switch (error.code) {
           case error.PERMISSION_DENIED:
-            setError('Location access denied. Please enter your address manually or enable location permissions.')
+            setError('Location access denied. Please enter your ZIP code or enable location permissions.')
             break
           case error.POSITION_UNAVAILABLE:
-            setError('Location information unavailable. Please enter your address manually.')
+            setError('Location information unavailable. Please enter your ZIP code.')
             break
           case error.TIMEOUT:
-            setError('Location request timed out. Please try again or enter your address manually.')
+            setError('Location request timed out. Please try again or enter your ZIP code.')
             break
           default:
-            setError('An error occurred while getting your location. Please enter your address manually.')
+            setError('An error occurred while getting your location. Please enter your ZIP code.')
         }
       },
       {
@@ -531,68 +529,6 @@ export default function AddressLookup({ onLocationFound, initialAddress = '', co
     )
   }
 
-
-  if (compact) {
-    return (
-      <form onSubmit={handleSubmit} className="w-full">
-        <div className="relative">
-          <input
-            key="address-input-compact"
-            ref={inputRef}
-            type="text"
-            value={address}
-            onChange={(e) => handleAddressChange(e.target.value)}
-            onKeyDown={handleKeyDown}
-            placeholder="Enter your address..."
-            className="w-full px-4 py-2 pl-10 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 text-gray-900"
-            disabled={isLoading}
-            autoComplete="off"
-          />
-          <MapPinIcon className="absolute left-3 top-2.5 h-5 w-5 text-gray-500" />
-          <button
-            type="submit"
-            disabled={isLoading}
-            className="absolute right-2 top-1.5 px-3 py-1 text-white rounded-md transition-colors text-sm disabled:opacity-50"
-            style={{ backgroundColor: '#354F52' }}
-            onMouseEnter={(e) => !isLoading && (e.currentTarget.style.backgroundColor = '#2e4346')}
-            onMouseLeave={(e) => !isLoading && (e.currentTarget.style.backgroundColor = '#354F52')}
-          >
-            {isLoading ? 'Finding...' : 'Find'}
-          </button>
-          
-          {/* Autocomplete suggestions dropdown */}
-          {showSuggestions && suggestions.length > 0 && (
-            <div className="absolute z-50 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-60 overflow-y-auto">
-              {suggestions.map((suggestion, index) => {
-                const addr = suggestion.address
-                const locationName = addr.city || addr.town || addr.village || addr.county || 'Unknown'
-                return (
-                  <button
-                    key={`${suggestion.osm_type}_${suggestion.osm_id}`}
-                    type="button"
-                    onClick={() => handleSuggestionClick(suggestion)}
-                    className={`w-full px-4 py-2 text-left hover:bg-gray-100 transition-colors ${
-                      index === selectedIndex ? 'bg-gray-100' : ''
-                    }`}
-                  >
-                    <p className="text-sm font-medium text-gray-900">
-                      {suggestion.display_name}
-                    </p>
-                    <p className="text-xs text-gray-500">
-                      {locationName}, {addr.state}
-                    </p>
-                  </button>
-                )
-              })}
-            </div>
-          )}
-        </div>
-        {error && (
-          <p className="mt-2 text-sm text-red-600">{error}</p>
-        )}
-      </form>
-    )
-  }
 
   return (
     <div className="w-full">
@@ -685,15 +621,13 @@ export default function AddressLookup({ onLocationFound, initialAddress = '', co
           </button>
         </form>
       ) : (
-        /* For people who don't know their ZIP: 'place' searches by city or
-           county name, 'address' is full-address search. Both use the same
-           autocomplete + processResult path — only the framing copy differs. */
+        /* For people who don't know their ZIP: search by city or county name. */
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label htmlFor="address" className="block text-sm font-medium text-gray-700 mb-2">
               <span className="flex items-center gap-2">
                 <MapPinIcon className="h-5 w-5" />
-                {mode === 'place' ? 'Enter Your City or County' : 'Enter Your Address'}
+                Enter Your City or County
               </span>
             </label>
             <div className="relative">
@@ -706,11 +640,7 @@ export default function AddressLookup({ onLocationFound, initialAddress = '', co
                 value={address}
                 onChange={(e) => handleAddressChange(e.target.value)}
                 onKeyDown={handleKeyDown}
-                placeholder={
-                  mode === 'place'
-                    ? 'e.g. Tuscaloosa, or Tuscaloosa County, AL'
-                    : '123 Main St, Los Angeles, CA 90001'
-                }
+                placeholder="e.g. Tuscaloosa, or Tuscaloosa County, AL"
                 className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 text-base text-gray-900"
                 disabled={isLoading}
                 autoComplete="off"
@@ -732,7 +662,7 @@ export default function AddressLookup({ onLocationFound, initialAddress = '', co
                         }`}
                       >
                         <p className="text-sm font-medium text-gray-900">
-                          {suggestion.display_name}
+                          {placeLabel(suggestion)}
                         </p>
                         <p className="text-xs text-gray-500 mt-1">
                           {locationName}, {addr.state}
@@ -744,9 +674,7 @@ export default function AddressLookup({ onLocationFound, initialAddress = '', co
               )}
             </div>
             <p className="mt-1 text-xs text-gray-500">
-              {mode === 'place'
-                ? "Don't know your ZIP? Type a city or county — we'll find your community. Nothing stored."
-                : "We'll find your local organizations based on your address"}
+              No street address needed. We only use this to find your community.
             </p>
           </div>
 
@@ -761,7 +689,7 @@ export default function AddressLookup({ onLocationFound, initialAddress = '', co
             {isLoading ? (
               <>
                 <div className="animate-spin h-5 w-5 border-2 border-white border-t-transparent rounded-full"></div>
-                <span>Looking up address...</span>
+                <span>Finding…</span>
               </>
             ) : (
               <>
@@ -773,7 +701,7 @@ export default function AddressLookup({ onLocationFound, initialAddress = '', co
         </form>
       )}
 
-      {/* Shared: use my current location + switch between ZIP and address. */}
+      {/* Shared: use my current location + switch between ZIP, city or county, and state. */}
       <div className="mt-3">
         <button
           type="button"
@@ -808,15 +736,6 @@ export default function AddressLookup({ onLocationFound, initialAddress = '', co
             Don't know your ZIP? Search by city or county
           </button>
         )}
-        {mode !== 'address' && (
-          <button
-            type="button"
-            onClick={() => switchMode('address')}
-            className="text-sm text-primary-600 hover:text-primary-700 font-medium underline"
-          >
-            Search by full address instead
-          </button>
-        )}
         {mode !== 'state' && (
           <button
             type="button"
@@ -840,7 +759,7 @@ export default function AddressLookup({ onLocationFound, initialAddress = '', co
       {/* Note: Suggestions now appear as autocomplete dropdown above */}
 
       {/* Location Results */}
-      {foundLocation && !compact && (
+      {foundLocation && (
         <div className="mt-6 border-2 border-primary-200 rounded-lg overflow-hidden bg-primary-50">
           <div className="bg-primary-600 px-4 py-3 flex items-center justify-between">
             <h3 className="text-lg font-semibold text-white flex items-center gap-2">
