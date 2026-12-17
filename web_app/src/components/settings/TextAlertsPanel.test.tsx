@@ -76,6 +76,16 @@ describe('TextAlertsView', () => {
     expect(html.indexOf('text-alerts-consent')).toBeLessThan(html.indexOf('Agree and text me a code'))
   })
 
+  it('enter-number: the consent says what, how often, the cost and how to stop, and links the terms and policy (#4290)', () => {
+    const html = render('enter-number')
+    const consent = html.slice(html.indexOf('data-testid="text-alerts-consent"'), html.indexOf('type="submit"'))
+    for (const words of ['public meetings and hearings', 'up to one alert a day', 'not a condition', 'Message and data rates may apply', 'Reply STOP', 'HELP']) {
+      expect(consent).toContain(words)
+    }
+    expect(consent).toContain('/legal/terms-of-service"')
+    expect(consent).toContain('/legal/privacy-policy"')
+  })
+
   it('enter-code: names only the last two digits and says nothing is texted before confirming', () => {
     const html = render('enter-code', '00')
     expect(html).toContain('Enter the 6-digit code we texted to the number ending 00')

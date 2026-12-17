@@ -6,7 +6,7 @@ sidebar_label: Privacy Policy
 # Privacy Policy
 
 **Effective Date:** April 28, 2026
-**Last Updated:** November 22, 2026
+**Last Updated:** December 17, 2026
 
 :::info[Your Privacy Matters]
 CommunityOne Navigator is committed to protecting your privacy. This Privacy Policy explains how we collect, use, and protect your information when you use our Service.
@@ -40,6 +40,10 @@ When you use certain features of the Service, we may collect:
 - Email address (if you create an account)
 - Username or display name
 - OAuth tokens from third-party authentication (HuggingFace, Google, GitHub)
+
+**Mobile number (only if you turn on text alerts):**
+- Your US mobile number, when you agreed to get texts, and which wording you agreed to
+- The days we texted you and whether each text went out (this record doesn't hold your number)
 
 **User-Generated Content:**
 - Comments or feedback you submit
@@ -93,7 +97,17 @@ We may use your email address to:
 
 **You can opt out of non-essential communications at any time.**
 
-### 3.4 Legal and Safety
+### 3.4 To Send Text Alerts You Ask For
+
+[Text alerts](https://www.communityone.com/text-alerts) are optional and off until you turn them on. If you do, we use
+your mobile number only to:
+- Text you a code to confirm the number is yours
+- Text you about public meetings and hearings on the topics and places you follow
+
+You may receive up to 1 alert a day, plus a code each time you ask for one. Message and data rates may apply. Reply STOP
+to any text to stop, or HELP for help. We don't use your number for marketing or fundraising.
+
+### 3.5 Legal and Safety
 
 We may use information to:
 - Comply with legal obligations
@@ -190,6 +204,10 @@ We share information with trusted service providers who help us operate the Serv
 - May only use data to provide services to us
 - Must comply with applicable privacy laws
 
+**Text alerts:**
+- Texts are sent by Twilio, which receives your number and the text so it can deliver them through the phone companies.
+  Twilio keeps its own delivery records under its own privacy policy.
+
 ### 6.2 Legal Requirements
 
 We may disclose information when required by law:
@@ -209,6 +227,12 @@ If we are acquired, merge with another organization, or sell assets:
 ### 6.4 With Your Consent
 
 We may share information in other circumstances with your explicit consent.
+
+### 6.5 Mobile Numbers and Text Message Consent
+
+**We don't sell mobile numbers or text message consent, and we don't share them with third parties or affiliates for
+marketing or promotional purposes.** Nothing else in this section changes that. The only companies that receive your
+number are those that deliver our texts to you and host our service.
 
 ## 7. Data Security
 
@@ -317,6 +341,8 @@ You have the right to request deletion of:
 
 You can opt out of:
 - **Email communications:** Unsubscribe link in all emails
+- **Text alerts:** Reply STOP to any text, or turn texts off in Settings → Following. Either way we delete your number
+  from our database at once. Deleting your account deletes it too.
 - **Cookies:** Browser settings (may affect functionality)
 - **Analytics:** if your browser sends Do Not Track or Global Privacy Control, Google Analytics is not loaded at all
 
@@ -448,8 +474,8 @@ For questions about this Privacy Policy or privacy practices:
 ## 17. Effective Date & Version
 
 - **Effective Date:** April 28, 2026
-- **Last Updated:** November 22, 2026
-- **Version:** 1.1
+- **Last Updated:** December 17, 2026
+- **Version:** 1.2
 
 ---
 
@@ -460,6 +486,7 @@ For questions about this Privacy Policy or privacy practices:
 | **Public government data** | To provide civic engagement tools | Request removal (case-by-case) |
 | **Public YouTube metadata** (via YouTube API Services) | Find and link meeting videos | Ask us to remove a listing; see §9 |
 | **Email (optional)** | Account management, notifications | Delete account anytime |
+| **Mobile number (optional)** | Text alerts you ask for | Reply STOP or turn texts off; we delete the number |
 | **Usage data** | Improve the Service | Opt out of analytics |
 | **Cookies** | Authentication, preferences | Block through browser |
 
