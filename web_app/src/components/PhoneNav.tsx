@@ -5,19 +5,21 @@ import type { NavKey } from '../utils/navActive'
 import './PhoneNav.css'
 
 /** Home, Your Town, Data Stories and Search, one tap away on every phone page (#4138). */
-export default function PhoneNav({ homeHref, onHome, carried, active }: {
+export default function PhoneNav({ homeHref, onHome, carried, searchHref, active }: {
   homeHref: string
   /** The header mark's own click, so the bar's Home does the same: keep the place and go to the top. */
   onHome: () => void
   /** The place in the address, as a query string, carried to every section. */
   carried: string
+  /** Search, starting at the place the header names. */
+  searchHref: string
   active: NavKey | null
 }) {
   const items = [
     { key: 'home', label: 'Home', to: homeHref, Icon: House },
     { key: 'places', label: 'Your Town', to: `/your-town${carried}`, Icon: MapPin },
     { key: 'stories', label: 'Data Stories', to: `/stories${carried}`, Icon: BookOpen },
-    { key: 'search', label: 'Search', to: `/search${carried}`, Icon: Search },
+    { key: 'search', label: 'Search', to: searchHref, Icon: Search },
   ] as const
   return (
     <nav className="phone-nav" aria-label="Main, at the bottom of the screen" data-testid="phone-nav">

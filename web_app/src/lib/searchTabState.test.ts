@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildResultTabs, formatTabCount, hasUncountedType, resultListState } from './searchTabState'
+import { buildResultTabs, formatTabCount, hasUncountedType, resultListState, totalLabel } from './searchTabState'
 
 const TABS = [
   { key: 'decisions', label: 'Decisions' },
@@ -55,5 +55,16 @@ describe('resultListState (#4162)', () => {
     expect(resultListState({ total_results: 0 }, 'meetings')).toBe('empty')
     expect(resultListState({ total_results: 0, timed_out_types: ['bills'] }, 'meetings')).toBe('empty')
     expect(resultListState({ total_results: 5, timed_out_types: [] }, 'meetings')).toBe('results')
+  })
+})
+
+describe('totalLabel', () => {
+  it('never calls an unfinished count 0 results', () => {
+    expect([totalLabel(0, true), totalLabel(1200, true), totalLabel(1200, false), totalLabel(1, false)]).toEqual([
+      'Results',
+      'At least 1,200 results',
+      '1,200 results',
+      '1 result',
+    ])
   })
 })
