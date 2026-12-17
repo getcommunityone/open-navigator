@@ -2326,7 +2326,8 @@ async def _suggest_corrected_query(conn, raw: str) -> Optional[str]:
     """Map a misspelled document query to its nearest real corpus spelling.
 
     Splits the raw query into alphabetic terms and, for each term that is NOT
-    already a known corpus lexeme, finds the closest lexeme in
+    already a known corpus lexeme (the list holds stems, so "centers" is known
+    by "center"; #4179), finds the closest lexeme in
     public.event_document_lexicon by trigram similarity (pg_trgm `%` operator +
     its GIN index, so this is an indexed lookup, not a scan). Returns the
     rebuilt query string only if at least one term was actually corrected,
@@ -2349,11 +2350,10 @@ async def _suggest_corrected_query(conn, raw: str) -> Optional[str]:
             term_l = term.lower()
             row = await conn.fetchrow(
                 """
-                SELECT word, (word = $1) AS exact
+                SELECT word, (word = $1 OR word = ANY(ts_lexize('english_stem', $1))) AS exact
                 FROM event_document_lexicon
-                WHERE word % $1
-                  AND left(word, 1) = left($1, 1)
-                ORDER BY (word = $1) DESC, similarity(word, $1) DESC, document_count DESC
+                WHERE (word % $1 AND left(word, 1) = left($1, 1)) OR word = ANY(ts_lexize('english_stem', $1))
+                ORDER BY exact DESC, similarity(word, $1) DESC, document_count DESC
                 LIMIT 1
                 """,
                 term_l,
@@ -2365,7 +2365,7 @@ async def _suggest_corrected_query(conn, raw: str) -> Optional[str]:
                 corrected.append(row["word"])
                 changed = True
     except Exception as e:  # lexicon missing / pg_trgm absent — skip correction
-        logger.debug(f"document query correction skipped: {e}")
+        logger.warning("Spelling correction is off, the word list can't be read: {}", type(e).__name__)
         return None
 
     return " ".join(corrected) if changed else None

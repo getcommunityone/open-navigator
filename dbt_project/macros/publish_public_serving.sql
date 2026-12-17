@@ -312,6 +312,7 @@
 
 {%- set served = [
     'event', 'event_meeting', 'event_meeting_type', 'event_documents', 'event_meeting_document',
+    'event_document_lexicon',
     'meeting_document', 'event_analysis_provenance', 'event_decision', 'event_decision_place', 'decision_speakers',
     'event_uncontested_item',
     'event_place_geocoded', 'event_financial_item', 'event_bill', 'event_topic',

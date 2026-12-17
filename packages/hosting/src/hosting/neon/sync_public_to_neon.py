@@ -456,6 +456,8 @@ LAKEBASE_SERVING = frozenset(
         # federal awards (/api/benchmark federal_opioid) and license-plate reader cameras (alpr routes)
         "federal_award",
         "alpr_camera",
+        # search: the words of every transcript (295k rows, 27 MB), so a typo can be corrected (#4179)
+        "event_document_lexicon",
     }
 )
 
