@@ -1,6 +1,7 @@
 // #244 (CORE-4.1): plain words for `POST /api/governing-body`, which says whether the city, the town or the county
 // governs a point, by Census boundaries. Every name comes from the response; nothing is guessed. A body that our
 // jurisdictions table doesn't hold comes back with a null id, so it gets no link.
+import { townPath } from './townPaths'
 import { countyOf, isUnincorporated, type ZipChoice, type ZipLookup, type ZipResolved } from './zipLookup'
 
 export type GoverningBasis = 'incorporated_place' | 'town_or_township' | 'county'
@@ -28,14 +29,14 @@ export interface GoverningBodyAnswer {
   why: string
   /** The county line, when the county is a different body from the governing one. */
   countyLine: string | null
-  /** The body's meetings page, when we hold it. */
+  /** The body's front page, when we hold it. */
   href: string | null
   countyHref: string | null
 }
 
-/** Where a body's page is: its meetings, by our jurisdiction id. */
+/** Where a body's page is: the place's front page, by our jurisdiction id. */
 export function bodyHref(body: GoverningBodyRef | null): string | null {
-  return body?.jurisdiction_id ? `/jurisdiction/${encodeURIComponent(body.jurisdiction_id)}/meetings` : null
+  return body?.jurisdiction_id ? townPath(body.jurisdiction_id) : null
 }
 
 const countyMatters = (county: string) => `${county} governs county matters here, such as courts, property records and county roads.`
@@ -75,7 +76,6 @@ export function describeZip(lookup: ZipLookup, choice: ZipChoice | null = null):
   // The button's name, where the bare one is unclear: "Monroe (town)".
   const gov = outside ? countyOf(place.name) : (choice?.label ?? place.name)
   const county = lookup.resolved.find((r) => r.layer === 'county')
-  const link = (id: string) => `/jurisdiction/${encodeURIComponent(id)}/meetings`
   const other = county && county.jurisdiction_id !== place.jurisdiction_id ? county : null
   return {
     headline: choice ? `${gov} governs your home` : `${gov} governs most of ZIP code ${lookup.zip}`,
@@ -85,7 +85,7 @@ export function describeZip(lookup: ZipLookup, choice: ZipChoice | null = null):
         ? `Outside the city limits, ${gov} governs local matters.`
         : `${gov} governs local matters such as zoning and public safety.`,
     countyLine: other ? countyMatters(other.name) : null,
-    href: link(place.jurisdiction_id),
-    countyHref: other ? link(other.jurisdiction_id) : null,
+    href: townPath(place.jurisdiction_id),
+    countyHref: other ? townPath(other.jurisdiction_id) : null,
   }
 }

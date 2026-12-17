@@ -27,6 +27,9 @@ so a page can be shared, bookmarked and reached with the Back button. The whole 
 `:id` is a `jurisdiction_id` or a census geoid. `/jurisdiction/:id/meetings/:eventMeetingId/compare` is unchanged. A link with
 `?help=` to the Meetings page, from when "Get help here" was there, goes to Community.
 
+A link whose words are a place's name opens its Front Page (#4324): search results, the Places list, followed places, who
+governs an address. A link opens Meetings only when its words say meetings or documents.
+
 ## The frame
 
 `TownLayout` (`web_app/src/pages/town/TownLayout.tsx`) draws the same top on every page: State / County / City, the town's

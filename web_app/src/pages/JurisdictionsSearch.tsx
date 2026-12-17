@@ -10,6 +10,7 @@ import {
   MapPinIcon,
   ArrowLeftIcon
 } from '@heroicons/react/24/outline'
+import { townPath } from '../utils/townPaths'
 import JurisdictionDiscovery from '../components/JurisdictionDiscovery'
 import PlaceClusterMap from '../components/PlaceClusterMap'
 import StateSelect from '../components/StateSelect'
@@ -714,7 +715,7 @@ export default function JurisdictionsSearch() {
                       {group.places.map((place) => (
                         <Link
                           key={place.metadata!.geoid as string}
-                          to={`/jurisdiction/${encodeURIComponent(place.metadata!.geoid as string)}/meetings`}
+                          to={townPath(place.metadata!.geoid as string)}
                           className="inline-flex items-center px-3 py-1.5 rounded-full bg-primary-50 text-primary-700 text-sm font-medium border border-primary-100 hover:bg-primary-100 hover:border-primary-500 transition-colors"
                         >
                           {place.title}
