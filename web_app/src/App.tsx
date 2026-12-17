@@ -13,7 +13,6 @@ import PolicyQuestionPage from './pages/PolicyQuestionPage'
 import BrowseTopics from './pages/BrowseTopics'
 import BrowseCauses from './pages/BrowseCauses'
 import DataCenters from './pages/DataCenters'
-import MoneyTalk from './pages/MoneyTalk'
 import Nonprofits from './pages/Nonprofits'
 import Efile990Viewer from './pages/Efile990Viewer'
 import Settings from './pages/Settings'
@@ -325,7 +324,8 @@ function App() {
             </LazyRouteBoundary>
           }
         />
-        <Route path="money-and-talk" element={<MoneyTalk />} />
+        {/* #4226: Money and Talk is on each town's Government tab now; old links open it there. */}
+        <Route path="money-and-talk" element={<LazyRouteBoundary name="Your town"><YourTown section="government" /></LazyRouteBoundary>} />
         <Route path="census-map/county/:vintage/:metric" element={<CensusCountyAliasRedirect />} />
         <Route path="census-map/*" element={<LegacyCensusMapRedirect />} />
         <Route path="data-explorer" element={<DataExplorerLayout />}>

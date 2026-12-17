@@ -255,6 +255,11 @@ outputPorts:
   contractId: open-navigator-public-topic_money_and_talk
   type: table
   description: Per (jurisdiction, canonical COFOG theme, month) rollup of the "talk" (decision_count) vs the "money" (spend_amount = SUM(ABS(net_dollar_impact))) signals, powering the topic money-vs-talk web feature.
+- name: place_money_and_talk
+  version: 1.0.0
+  contractId: open-navigator-public-place_money_and_talk
+  type: table
+  description: One government's budget by category beside how often its meetings decided on that category (#4226), for a town's Government tab.
 - name: civicsearch_topic
   version: 1.0.0
   contractId: open-navigator-public-civicsearch_topic

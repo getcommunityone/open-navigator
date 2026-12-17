@@ -417,6 +417,7 @@ models:
       topic_legislation_bill: {+tags: [protected_after_drop]}
       topic_meeting_lean: {+tags: [protected_after_drop]}
       topic_meeting_year: {+tags: [protected_after_drop]}
+      place_money_and_talk: {+tags: [protected_after_drop]}
       topic_money_and_talk: {+tags: [protected_after_drop]}
       topic_organization: {+tags: [protected_after_drop]}
       topic_organization_count: {+tags: [protected_after_drop]}
