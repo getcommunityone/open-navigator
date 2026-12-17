@@ -170,7 +170,7 @@ Local news, government and community.
   - ✅ Latest meetings
   - ⬜ Around T-Town
   - 🟡 Upcoming events: a tab and a front page block, shown when a town has some (#4223); few calendars are read so far (#4329)
-  - ✅ Upcoming public meetings: "Coming up" in the place paper
+  - ✅ Upcoming public meetings: "Coming up" first on the Meetings tab, with Add to calendar (#4400); the front page shows the weekly edition's few
   - ✅ Where your taxes go: on the home page today
   - 🟡 Related data stories: on home, not on the place page
   - ✅ Our Town Weekly signup: an email address and one press, no account (#4251). It shows once email is set up on the server; until then it comes with following the place
@@ -192,6 +192,7 @@ Local news, government and community.
 - 🟡 **Events** `/events`: upcoming events from the calendars we read (#4223), then topics with real public meetings
 - ⬜ **Public notices**
 - ✅ **Meetings**
+  - ✅ Coming up *(added)*: the town's next posted meetings and hearings, soonest first, each with Add to calendar; canceled ones marked; a town with none says so (#4400)
   - ✅ Latest meetings
   - ✅ Disputed decisions
   - ✅ Meetings worth a closer look: keeps "Manual human review recommended"
