@@ -629,8 +629,8 @@ A shelter that keeps its address private never shows one. Crashes and cameras ge
 
 ## What's happening near my home
 
-- 🟡 Use your location to see what is within a mile, or enter a ZIP `/near-home`: decisions, food, shelter, health care, job centers and data centers (#4216). Meetings and most projects have no exact location yet, and the page says so. The address is used, not saved
-- ⬜ Follow my neighborhood: A Census block group, an area of about 600 to 3,000 people
+- 🟡 Use your location to see what is within a mile, or enter a ZIP `/near-home`: decisions, food, shelter, health care, job centers and data centers (#4216). Meetings and most projects have no exact location yet, and the page says so. The location is used, not saved
+- 🟡 Follow my neighborhood `/near-home`: after a location answer, a signed-in reader saves its Census block group, an area of about 600 to 3,000 people, and sees it again without sharing a location (#4216). No email or alert yet
 - ⬜ Your council district and its member
 - ⬜ Fire and police stations on the map
 - ⬜ Schools on the map

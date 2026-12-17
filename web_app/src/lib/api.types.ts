@@ -4182,6 +4182,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/neighborhood": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Neighborhood
+         * @description The area the reader follows, with what our records hold around its middle.
+         */
+        get: operations["get_neighborhood_api_me_neighborhood_get"];
+        /**
+         * Follow Neighborhood
+         * @description Follow one block group. A second save replaces the first: a reader follows one neighborhood.
+         */
+        put: operations["follow_neighborhood_api_me_neighborhood_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/neighborhood/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop Following
+         * @description Stop following. The saved area is cleared, so nothing about where the reader lives is left.
+         */
+        post: operations["stop_following_api_me_neighborhood_stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/phone": {
         parameters: {
             query?: never;
@@ -12112,6 +12156,17 @@ export interface components {
             /** Follows */
             follows: components["schemas"]["FollowItem"][];
         };
+        /**
+         * FollowNeighborhood
+         * @description Extra fields are refused, so an address can't be sent here by mistake.
+         */
+        FollowNeighborhood: {
+            /**
+             * Block Group Geoid
+             * @description A Census block group id, 12 digits.
+             */
+            block_group_geoid: string;
+        };
         /** FollowRequest */
         FollowRequest: {
             /** Target Id */
@@ -14952,7 +15007,7 @@ export interface components {
              * @default mile
              * @enum {string}
              */
-            scope: "mile" | "zip";
+            scope: "mile" | "zip" | "neighborhood";
             /**
              * Unavailable
              * @description Kinds that couldn't be read just now. Not the same as none.
@@ -15017,6 +15072,18 @@ export interface components {
             owner?: string | null;
             /** Site Name */
             site_name?: string | null;
+        };
+        /** Neighborhood */
+        Neighborhood: {
+            /**
+             * Block Group Geoid
+             * @description The saved Census block group. The only thing we keep.
+             */
+            block_group_geoid?: string | null;
+            /** Following */
+            following: boolean;
+            /** @description What is near the middle of the area. Null on a save, and when the area isn't on record. */
+            near?: components["schemas"]["NearHome"] | null;
         };
         /**
          * NeutralMode
@@ -29856,6 +29923,79 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_neighborhood_api_me_neighborhood_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Neighborhood"];
+                };
+            };
+        };
+    };
+    follow_neighborhood_api_me_neighborhood_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FollowNeighborhood"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Neighborhood"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_following_api_me_neighborhood_stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Neighborhood"];
                 };
             };
         };

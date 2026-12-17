@@ -1,0 +1,72 @@
+version: 2
+
+models:
+  - name: census_block_group
+    description: >
+      #4216: the area a reader saves to follow their neighborhood, one row per Census block group (about 600 to 3,000
+      people), newest vintage, from the U.S. Census Bureau's 1:500k boundary file (public domain). Holds a point inside the
+      area, its size and who governs that point; the polygons stay in bronze. Read by /api/me/neighborhood. Empty until
+      `python -m ingestion.census.block_groups` has loaded the bronze table.
+    config:
+      materialized: table
+      contract:
+        enforced: true
+      tags: ['marts', 'jurisdictions']
+    constraints:
+      - type: primary_key
+        columns: [geoid]
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+      - type: foreign_key
+        columns: [county_jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    columns:
+      - name: geoid
+        description: "12-digit Census block group id (state, county, tract, block group; text, leading zeros kept). Primary key."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [unique, not_null]
+      - name: vintage
+        description: "Year of the Census boundary file."
+        data_type: integer
+        constraints:
+          - type: not_null
+      - name: state_code
+        description: "2-letter state code."
+        data_type: text
+      - name: state
+        description: "Full state name."
+        data_type: text
+      - name: latitude
+        description: "Latitude of a point inside the area. Never a home."
+        data_type: double precision
+        constraints:
+          - type: not_null
+      - name: longitude
+        description: "Longitude of a point inside the area. Never a home."
+        data_type: double precision
+        constraints:
+          - type: not_null
+      - name: area_sq_miles
+        description: "Size of the area in square miles, water included. A large rural area is searched more widely."
+        data_type: double precision
+        constraints:
+          - type: not_null
+      - name: jurisdiction_id
+        description: "The city, town or county that governs the area's point; null when jurisdictions holds none."
+        data_type: text
+        tests:
+          - relationships:
+              to: ref('jurisdictions')
+              field: jurisdiction_id
+      - name: county_jurisdiction_id
+        description: "The county the area is in; null when jurisdictions doesn't hold it."
+        data_type: text
+        tests:
+          - relationships:
+              to: ref('jurisdictions')
+              field: jurisdiction_id

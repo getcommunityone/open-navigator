@@ -2067,6 +2067,25 @@ sources:
             description: "The site name this timeline row belongs to (Epoch's 'Data center' link)."
           - name: record
             description: "The whole CSV row, header -> value."
+      - name: bronze_census_block_group
+        description: >
+          U.S. Census Bureau block group polygons (cb_<year>_us_bg_500k; public domain), one row per (geoid, vintage), as
+          PostGIS MultiPolygon (SRID 4326, stored from NAD83). Loaded by `python -m ingestion.census.block_groups` (#4216)
+          from data/cache/census/block_groups. Needs the postgis extension.
+        columns:
+          - name: geoid
+            description: "12-digit block group GEOID; with vintage, the primary key."
+          - name: vintage
+            description: "Census vintage year (integer)."
+          - name: state_code
+            description: "2-letter state code, from the first two digits of geoid (the file has no state abbreviation)."
+          - name: county_geoid
+            description: "5-digit county GEOID, the first five digits of geoid."
+          - name: geom
+            description: "The boundary."
+          - name: loaded_at
+            description: "When the row was loaded."
+
       - name: bronze_census_boundary
         description: >
           U.S. Census Bureau cartographic boundary polygons (cb_<year>_us_<layer>_500k; public domain) for

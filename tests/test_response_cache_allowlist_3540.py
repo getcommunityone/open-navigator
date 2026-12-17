@@ -80,6 +80,7 @@ NEVER_GET = (
     "/api/stance/packs/{pack_id}/results",
     "/api/stats/search",
     "/api/unsubscribe",  # #3576: answers about one reader's signed link (a token)
+    "/api/me/neighborhood",  # #4216: the block group one signed-in reader follows
     "/api/me/alerts",  # #4295: one signed-in reader's alerts on the website
     "/api/me/email-prefs",  # #3578: one signed-in reader's email settings
     "/api/me/phone",  # #3783: one signed-in reader's number for texts

@@ -47,7 +47,7 @@ export type ConversionAction =
   | 'city_reply_sent'
 
 /** What can be followed (#3569). `follow` fires only after the API confirms a new follow, never on the click. */
-export type FollowKind = 'place' | 'leader' | 'topic'
+export type FollowKind = 'place' | 'leader' | 'topic' | 'neighborhood'
 
 /** What an alert can be set on. Only `topic` exists today (#3578); `place` and `person` are for when those alerts do. */
 export type AlertKind = 'topic' | 'place' | 'person'

@@ -237,7 +237,10 @@ in served data stay "First L." unless the person claims their comment and choose
 - **A location is used for one answer and dropped (#4312, #4216).** The browser asks for it only when the reader presses the
   button, rounds it to about 11 meters and sends it in a request body. We pass it to the U.S. Census Geocoder, answer once
   and keep nothing: not the point or its block group. Distances are rounded to a tenth of a mile, and a decision is listed
-  without the address it is about. If a reader later follows their neighborhood, only its Census block group is saved. An
+  without the address it is about. If a
+  reader then chooses "Follow my neighborhood", only its Census block group is saved, an area of about 600 to 3,000
+  people, in `user_neighborhood`. It is never counted in public, logged or sent to analytics. "Stop following" clears it
+  at once, and deleting the account removes the row. An
   error's text can hold the point (the Census link is in it), so only the error's type is logged or traced;
   `tests/test_api_governing_body_244.py` and `tests/test_api_near_home_4216.py` fail if a point reaches a log or a span.
 - **Keep it short.** Data is kept only as long as the feature needs it, then deleted.

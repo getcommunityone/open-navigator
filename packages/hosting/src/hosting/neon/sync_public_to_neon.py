@@ -139,6 +139,8 @@ RUNTIME_OWNED = frozenset(
         # readers' phone numbers for text alerts and each day's text (#3783: written by the app and the text job)
         "user_phone",
         "text_send",
+        # the neighborhood a reader follows (#4216: written by the app)
+        "user_neighborhood",
         # pending email-only sign-ups for Our Town Weekly, with the reader's address (#4251: written by the app)
         "newsletter_signup",
         # mistakes readers report, in their own words (#4284: written by the app)
@@ -494,6 +496,8 @@ LAKEBASE_SERVING = frozenset(
         "zip_centroid",
         # ZIP -> city, county and school district by 2020 population for /api/lookup/zip (#2927).
         "zip_jurisdiction_overlap",
+        # the area a reader saves to follow their neighborhood (#4216): 242k small rows, no polygons
+        "census_block_group",
         # federal awards (/api/benchmark federal_opioid) and license-plate reader cameras (alpr routes)
         "federal_award",
         "alpr_camera",
