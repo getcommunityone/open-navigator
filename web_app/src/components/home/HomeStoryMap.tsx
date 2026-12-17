@@ -203,7 +203,7 @@ export default function HomeStoryMap({ topicId, mapState, onMapState, bar, squar
   }, [mapState])
 
   return (
-    <div ref={wrapRef} style={{ position: 'relative' }} data-home-map={layer}>
+    <div ref={wrapRef} style={{ position: 'relative', scrollMarginTop: 'var(--site-header-h, 0px)' }} data-home-map={layer}>
       {/* One continuous map (#2420): the bar's row is always reserved, so drilling never moves the map. */}
       {/* #2451 (owner: "Back button is hidden out of view"): the bar sticks under the site header while the map is in view. */}
       <div ref={barRef} className={`home-map-bar md:min-h-[2.6rem]${mapState ? ' min-h-[2.9rem]' : ''}`} data-sticky-bar={mapState ? '' : undefined}>{mapState && bar}</div>

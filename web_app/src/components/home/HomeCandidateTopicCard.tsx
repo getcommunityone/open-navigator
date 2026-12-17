@@ -173,7 +173,7 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
             topicId={topic.topic_id}
             mapState={mapState}
             onMapState={(code) => (code ? mapDrill.open(code) : mapToCountry())}
-            bar={mapState ? <MapDrillBar stateCode={mapState} onCountry={mapToCountry} storyHref={mapOnly ? where(mapState) : null} linkWords={`See ${STATE_CODE_TO_NAME[mapState] ?? mapState}’s meetings`} /> : null}
+            bar={mapState ? <MapDrillBar county stateCode={mapState} onCountry={mapToCountry} storyHref={mapOnly ? where(mapState) : null} linkWords={`See ${STATE_CODE_TO_NAME[mapState] ?? mapState}’s meetings`} /> : null}
             {...buildTopicMapProps({
               slug: topic.slug,
               subject,
