@@ -262,7 +262,7 @@ the latest N of `meeting_count`". `GET /api/bodies/{id}?limit=` now defaults to 
 
 ## Which body governs an address (#244)
 
-`GET /api/governing-body?address=<one line>` (`api/routes/governing_body.py`) answers whether the city, the town or the
+`POST /api/governing-body` with `{address}` or `{latitude, longitude}` (`api/routes/governing_body.py`) answers whether the city, the town or the
 county governs an address, so a resident doesn't lobby a body with no say over it.
 
 - **Point in polygon:** the U.S. Census Geocoder's `geographies/onelineaddress` (public, no key, current boundaries),
@@ -309,10 +309,10 @@ county governs an address, so a resident doesn't lobby a body with no say over i
 
 ## The officials of the body that governs an address (#245, first part)
 
-`GET /api/governing-body/officials?address=<one line>&limit=10` (`api/routes/governing_body.py`) answers who sits on
+`POST /api/governing-body/officials` with the same body plus `limit` (default 10) (`api/routes/governing_body.py`) answers who sits on
 the body that governs an address, and how to reach them, so a resident can contact the people whose vote counts.
 
-- **Which body:** the same resolution as `GET /api/governing-body` (above). A city or town gets its government's
+- **Which body:** the same resolution as `POST /api/governing-body` (described in the section before this one). A city or town gets its government's
   officials (`contact_official.office` `government` or `executive`), and unincorporated county land gets the county's
   officers (`office = 'county'`). The SQL is `api/routes/official_contacts.py`'s, so the two routes can't drift.
 - **Matching the name:** Census's name loses its kind of place ("Testville city" → "Testville", `place_key`), and

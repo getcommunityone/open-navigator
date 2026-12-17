@@ -72,6 +72,8 @@ class LookupRequest(BaseModel):
 
     @model_validator(mode="after")
     def _one_question(self) -> LookupRequest:
+        if self.address is not None and len(self.address.strip()) < 5:
+            raise ValueError("Send a whole street address.")
         point = self.latitude is not None and self.longitude is not None
         half = (self.latitude is None) != (self.longitude is None)
         if half or point == (self.address is not None):

@@ -125,6 +125,7 @@ export default function WhoGovernsPage() {
 
   const useMyLocation = () => {
     if (loading) return
+    if (!navigator.geolocation) return setState({ kind: 'error', message: LOCATION_FAILED })
     setState({ kind: 'loading' })
     navigator.geolocation.getCurrentPosition(
       (position) => {
@@ -149,7 +150,7 @@ export default function WhoGovernsPage() {
           <p className="text-lg font-bold">We don’t store your address.</p>
           <p className="mt-1">
             We send it to the U.S. Census Bureau to find your city or county, show you the answer, and forget it. It isn’t saved to your
-            account, our database or our logs. The same goes for your location.
+            account, our database or our logs. The same goes for your location. A ZIP code isn’t sent to the Census Bureau or stored.
           </p>
         </div>
       </div>

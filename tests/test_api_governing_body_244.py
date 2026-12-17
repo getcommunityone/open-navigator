@@ -180,7 +180,7 @@ def test_a_point_outside_every_area_is_an_empty_answer(monkeypatch) -> None:
 
 
 @pytest.mark.parametrize(
-    "body", [{}, {"latitude": LAT}, {"address": ADDRESS, "latitude": LAT, "longitude": LON}, {"address": ADDRESS, "latitude": LAT}]
+    "body", [{}, {"address": "      "}, {"latitude": LAT}, {"address": ADDRESS, "latitude": LAT, "longitude": LON}, {"address": ADDRESS, "latitude": LAT}]
 )
 def test_one_question_at_a_time(monkeypatch, body) -> None:
     response, sent = _send(monkeypatch, lambda r: httpx.Response(500), body)
@@ -190,3 +190,21 @@ def test_one_question_at_a_time(monkeypatch, body) -> None:
 def test_no_link_can_carry_the_address() -> None:
     methods = {m for r in gb.router.routes for m in r.methods}
     assert methods == {"POST"}
+
+
+def test_a_crash_on_the_zip_lookup_logs_no_zip() -> None:
+    from types import SimpleNamespace
+
+    from starlette.requests import Request
+
+    from api import main
+
+    scope = {"type": "http", "method": "GET", "path": "/api/lookup/zip/99999", "query_string": b"", "headers": [],
+             "server": ("t", 80), "scheme": "http", "app": SimpleNamespace(state=SimpleNamespace())}
+    lines: list[str] = []
+    sink = logger.add(lines.append, level="TRACE")
+    try:
+        asyncio.run(main.internal_server_error_handler(Request(scope), RuntimeError("boom")))
+    finally:
+        logger.remove(sink)
+    assert any("boom" in line for line in lines) and "99999" not in " ".join(lines)

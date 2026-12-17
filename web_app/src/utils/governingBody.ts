@@ -77,7 +77,8 @@ export function describeZip(lookup: ZipLookup, choice: ZipChoice | null = null):
   const place: ZipChoice | ZipResolved | undefined = choice ?? lookup.resolved.find((r) => r.layer === 'place')
   if (!place) return null
   const outside = isUnincorporated(place.name)
-  const gov = outside ? countyOf(place.name) : place.name
+  // The button's name, where the bare one is unclear: "Monroe (town)".
+  const gov = outside ? countyOf(place.name) : (choice?.label ?? place.name)
   const county = lookup.resolved.find((r) => r.layer === 'county')
   const link = (id: string) => `/jurisdiction/${encodeURIComponent(id)}/meetings`
   const other = county && county.jurisdiction_id !== place.jurisdiction_id ? county : null
@@ -87,7 +88,7 @@ export function describeZip(lookup: ZipLookup, choice: ZipChoice | null = null):
       ? 'A ZIP code is an area, so a few homes in it can have another government. Type your street address to be sure.'
       : outside
         ? `Outside the city limits, ${gov} governs local matters.`
-        : `${gov} governs local matters such as zoning, police and city services.`,
+        : `${gov} governs local matters such as zoning and public safety.`,
     countyLine: other ? countyMatters(other.name) : null,
     href: link(place.jurisdiction_id),
     countyHref: other ? link(other.jurisdiction_id) : null,

@@ -68,6 +68,7 @@ describe('WhoGovernsPage', () => {
           choices: [
             { jurisdiction_id: 'testville_0100001', name: 'Testville', population_share: 0.8 },
             { jurisdiction_id: 'test_01001', name: 'Test County (unincorporated)', population_share: 0.2 },
+            { jurisdiction_id: 'oak_0100002', name: 'Oak', label: 'Oak (town)', population_share: 0 },
           ],
         },
         { layer: 'school_district', choices: [] },
@@ -85,7 +86,7 @@ describe('WhoGovernsPage', () => {
 
     it('asks only about the city limits, and gives no answer until it is picked', () => {
       const out = show(split)
-      expect(out).toContain('Is your home inside Testville city limits?')
+      expect(out).toContain('Which city or town is your home in?')
       expect(out).not.toContain('school district')
       expect(out).not.toContain('data-answer')
     })
@@ -96,6 +97,7 @@ describe('WhoGovernsPage', () => {
       expect(out).toContain('href="/jurisdiction/test_01001/meetings"')
       expect(out).not.toContain('governs county matters')
       expect(show(split, 'testville_0100001')).toContain('Testville governs your home')
+      expect(show(split, 'oak_0100002')).toContain('Oak (town) governs your home')
     })
 
     it('says so when the ZIP is not on record', () => {
