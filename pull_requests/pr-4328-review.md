@@ -4,60 +4,37 @@ branch: fix/4324-place-links-front-page
 title: "fix(search): a place's name opens its front page, not its Meetings tab"
 author: jcbowyer
 reviewed_at: 2026-12-17
-reviewer: github-actions
+reviewer: claude-code (the session that wrote it)
 head_sha: 4266ea87debafebb1e82f6a51ace2e4c75f6d802
 verdict: approve
 ---
 
-# PR Review: fix(search): a place's name opens its front page, not its Meetings tab
+# PR Review: a place's name opens its front page
 
 ## Summary
 
-Automated review (#648) for PR #4328 on `fix/4324-place-links-front-page`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Links labelled with a place's name open the town's front page. Links that say "meetings" or "documents" are unchanged. Closes #4324.
 
-## Scope of Change
+## Scans
 
-- `api/routes/follows.py`
-- `api/routes/search_postgres.py`
-- `tests/test_api_jurisdiction_hit_url_646.py`
-- `tests/test_follows_routes.py`
-- `web_app/src/components/bodies/PlaceGovernance.test.tsx`
-- `web_app/src/components/bodies/PlaceGovernance.tsx`
-- `web_app/src/pages/BodyDetail.tsx`
-- `web_app/src/pages/JurisdictionsSearch.tsx`
-- `web_app/src/pages/WhoGovernsPage.test.tsx`
-- `web_app/src/utils/governingBody.test.ts`
-- `web_app/src/utils/governingBody.ts`
-- `web_docs/docs/development/your-town-pages.md`
-
-## CI Status
-
-See the PR checks on `4266ea87deba`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+Secrets, fabricated data, personal data, destructive changes: none.
 
 ## Findings
 
-### 🔴 Blocking (Critical)
+### 🔴 Blocking
 
 None.
 
-### 🟡 Should fix (Important)
+### 🟡 Should fix
 
-None from automated heuristics.
+None. Main's new ZIP and location answers (#4323) had the same link; they were changed in the merge.
 
-### 🔵 Nit (Minor)
+### 🔵 Nit
 
-None from automated heuristics.
+- Map popups still say "Open meetings" and open Meetings, which is what they promise. Whether a map should lead to the front page is a separate choice.
 
-## Verdict
+## Checks
 
-**approve**
+- Every link to `/meetings` in `api/` and `web_app/src` was read; the ones left name meetings or documents.
+- Both addresses use the same page frame and place lookup, so every id that opened before still opens.
+- 1,488 web tests before the merge with main, 27 in the files the merge touched after it. CI runs the rest, with the backend tests.
