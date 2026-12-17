@@ -140,6 +140,7 @@ models:
         description: "Dedup key used to resolve the master event."
       - name: video_url
         data_type: text
+        description: "Meeting video link from the source row (CDP or LocalView). For LocalView rows it is also the match_key; NULL for CDP rows without a video."
 
   - name: mdm_bridge_event_analysis
     description: >

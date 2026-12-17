@@ -47,6 +47,44 @@ models:
     tests:
     - unique
     - not_null
+  - name: org_name
+    description: 'Survived display name: the current (most-authoritative, then most-recent) name variant, run through display_org_name. Falls back to the golden row''s org_name.'
+  - name: org_name_norm
+    description: 'Normalized form of the current name (lower/cleaned) used for matching and the org browse name-sort index. Falls back to the golden row''s norm.'
+  - name: org_type
+    description: 'Canonical type: the most common non-''other'' type voted across the cluster, falling back to the golden row''s type (e.g. nonprofit, government, school).'
+  - name: org_subtype
+    description: 'Finer-grained type qualifier from the golden (most-trusted) occurrence; NULL when none.'
+  - name: ein
+    description: 'Employer Identification Number from the golden occurrence (preferred from a registry source); non-null for resolved nonprofits, NULL otherwise.'
+  - name: city_norm
+    description: 'Normalized city of the golden (most-complete/trusted, NCCS-preferred) occurrence.'
+  - name: state_code
+    description: '2-letter state code of the golden occurrence.'
+  - name: zip5
+    description: '5-digit ZIP of the golden occurrence; NULL when the source had none.'
+  - name: lat
+    description: 'Latitude of the golden occurrence (NCCS-preferred for geocoding); NULL when ungeocoded.'
+  - name: lon
+    description: 'Longitude of the golden occurrence; NULL when ungeocoded.'
+  - name: website
+    description: 'Organization website from the golden occurrence; NULL when none.'
+  - name: n_occurrences
+    description: 'Evidence count: number of source occurrences (rows) in this cluster.'
+  - name: n_sources
+    description: 'Evidence count: number of distinct source systems contributing to this cluster.'
+  - name: first_seen_year
+    description: 'Earliest source as_of_year observed across the cluster (the date span''s start). Integer calendar year.'
+  - name: last_seen_year
+    description: 'Latest source as_of_year observed across the cluster (the date span''s end). Integer calendar year.'
+  - name: former_names
+    description: 'Prior org names for this golden record (most-recent-first), i.e. every distinct name except the current org_name. Empty array when the name has never changed. See name_history for the year spans.'
+  - name: name_history
+    description: 'Full name history: array of {name, name_norm, first_year, last_year, sources} for every distinct name observed in the cluster, newest last_year first. Years are JSON strings (e.g. "2024") per the calendar-year convention. They are observation years (source as_of_year), not legal change dates — they bound a rename rather than pinpoint it.'
+  - name: current_name_since_year
+    description: 'Earliest year the current org_name was observed (the current name''s first_year in name_history). Approximate "in use since" for the name.'
+  - name: has_name_change
+    description: 'True when the cluster carries more than one distinct name.'
 - name: serving_mdm_organization_nonprofit
   description: 'Serving-tier nonprofit satellite (990 financials) for orgs retained in serving_mdm_organization.
     Grain: one row per ein. PK ein.
@@ -61,6 +99,54 @@ models:
     tests:
     - unique
     - not_null
+  - name: master_org_id
+    description: 'Golden org id, FK to serving_mdm_organization.master_org_id (added NOT VALID in the model post_hook); one row per org with an EIN.'
+  - name: ntee_code
+    description: 'Full NTEE classification code (e.g. ''E20'').'
+  - name: ntee_description
+    description: 'NTEE major-group (first letter of ntee_code) description, inlined here for serving parity; the canonical hierarchical taxonomy is the `tag` mart.'
+  - name: subsection_code
+    description: 'IRS 501(c) subsection code (from int_nonprofits_combined.subsection).'
+  - name: classification_code
+    description: 'IRS classification code (from int_nonprofits_combined.classification; distinct from OCD classification).'
+  - name: revenue
+    description: 'IRS BMF revenue figure (registry proxy).'
+  - name: assets
+    description: 'IRS BMF assets figure (registry proxy).'
+  - name: income
+    description: 'IRS BMF income figure (registry proxy).'
+  - name: tax_period
+    description: 'IRS BMF tax period (YYYYMM).'
+  - name: ruling_date
+    description: 'IRS ruling date (tax-exempt status grant).'
+  - name: foundation_code
+    description: 'IRS foundation type code.'
+  - name: gt990_tax_year
+    description: 'GivingTuesday curated-990 datamart tax year (the e-filed return year). Integer calendar year.'
+  - name: gt990_total_revenue
+    description: 'Real e-filed 990 total revenue (GivingTuesday datamart).'
+  - name: gt990_total_expenses
+    description: 'Real e-filed 990 total expenses (GivingTuesday datamart).'
+  - name: gt990_total_assets
+    description: 'Real e-filed 990 end-of-year total assets (GivingTuesday datamart).'
+  - name: gt990_total_liabilities
+    description: 'Real e-filed 990 end-of-year total liabilities (GivingTuesday datamart).'
+  - name: gt990_net_assets
+    description: 'Real e-filed 990 net assets / fund balances (GivingTuesday datamart).'
+  - name: gt990_total_contributions
+    description: 'Real e-filed 990 total contributions, gifts & grants received (GivingTuesday datamart).'
+  - name: gt990_program_service_revenue
+    description: 'Real e-filed 990 program service revenue (GivingTuesday datamart).'
+  - name: gt990_source_url
+    description: 'URL of the source 990 filing/datamart record backing the gt990_* figures.'
+  - name: gt990_mission
+    description: '990-filed mission statement (GivingTuesday datamart).'
+  - name: has_gt990_data
+    description: 'True when a real 990 (financials or mission) was matched.'
+  - name: source
+    description: 'Upstream datasource label (irs / nccs / ...).'
+  - name: dbt_loaded_at
+    description: 'dbt build timestamp.'
 - name: serving_mdm_bridge_org_jurisdiction
   description: "Serving-tier org\u2194jurisdiction bridge edges for retained orgs. Grain: one row per\
     \ org_jurisdiction_id. PK org_jurisdiction_id.\n"
@@ -73,6 +159,18 @@ models:
     tests:
     - unique
     - not_null
+  - name: master_org_id
+    description: 'Organization side, FK to serving_mdm_organization.master_org_id (added NOT VALID in the model post_hook). Only orgs kept in serving_mdm_organization appear.'
+  - name: jurisdiction_id
+    description: 'Jurisdiction side, FK to jurisdictions.jurisdiction_id (added NOT VALID in the model post_hook).'
+  - name: jurisdiction_level
+    description: 'Tier of the link: ''city'' | ''county'' | ''state''.'
+  - name: match_method
+    description: 'How the link was derived: ''state_code'' (state tier) | ''city_name_state'' (city tier) | ''zip5_hud'' (county tier via HUD ZIP->county crosswalk).'
+  - name: allocation_ratio
+    description: 'HUD ZIP->county tot_ratio (a ZIP can straddle counties); populated only on the county tier, NULL on state/city tiers.'
+  - name: is_dominant
+    description: 'TRUE for the single best row per (org, level): always TRUE for state/city tiers; the max-tot_ratio (largest-share) county for the county tier.'
 - name: jurisdiction_mapping_analysis
   description: 'Per-jurisdiction website/YouTube mapping analysis for DQ dashboards. Grain: one row per
     jurisdiction_id. PK jurisdiction_id.

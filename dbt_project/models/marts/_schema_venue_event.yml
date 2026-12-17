@@ -51,14 +51,17 @@ models:
                 to: ref('jurisdictions')
                 field: jurisdiction_id
       - name: state_code
+        description: "2-letter state code of the venue (public_venue.state_code)."
         data_type: text
         constraints:
           - type: not_null
       - name: state
+        description: "Full state name of the venue (public_venue.state)."
         data_type: text
         constraints:
           - type: not_null
       - name: title
+        description: "Event title as the venue's calendar prints it, from the earliest fetch that listed it."
         data_type: text
         constraints:
           - type: not_null
@@ -66,26 +69,35 @@ models:
         description: "The headliner as the venue prints it (the title)."
         data_type: text
       - name: event_date
+        description: "Date of the event, from the earliest fetch that listed it; the year may be inferred (see date_inferred)."
         data_type: date
         constraints:
           - type: not_null
       - name: date_inferred
+        description: "True when the venue printed the date without a year and the loader inferred it (next occurrence on or after the fetch date, checked against the printed weekday)."
         data_type: boolean
         constraints:
           - type: not_null
       - name: gates_time
+        description: "Time the doors or gates open, as printed on the calendar (local time, no zone); null when not printed."
         data_type: time
       - name: start_time
+        description: "Time the show starts, as printed on the calendar (local time, no zone); null when not printed."
         data_type: time
       - name: ticket_url
+        description: "Ticket link from the latest fetch that listed the event. Stored only, never fetched."
         data_type: text
       - name: ticket_vendor
+        description: "Ticket seller read from the ticket link's host: 'Ticketmaster' | 'Live Nation' | 'AXS' | 'Etix' | 'Eventbrite' | 'Other'; null when there is no ticket link."
         data_type: text
       - name: source_url
+        description: "The venue calendar page the event was read from (latest fetch)."
         data_type: text
       - name: first_seen_at
+        description: "When the event was first fetched from the venue's calendar (earliest first_fetched_at across fetches)."
         data_type: timestamp
       - name: last_seen_at
+        description: "When the event was last seen on the venue's calendar (latest fetched_at)."
         data_type: timestamp
       - name: on_calendar
         description: "True when the event was on the venue's latest fetched calendar."

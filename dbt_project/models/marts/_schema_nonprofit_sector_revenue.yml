@@ -65,4 +65,5 @@ models:
         constraints:
           - type: not_null
       - name: dbt_loaded_at
+        description: "When dbt built this row (the build's current_timestamp)."
         data_type: timestamp with time zone

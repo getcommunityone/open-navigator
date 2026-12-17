@@ -97,15 +97,19 @@ models:
           - relationships: {to: ref('segmented_meeting'), field: video_id}
       - name: meeting_date
         data_type: date
+        description: "Meeting date, from segmented_meeting; null when unknown or the source date is in the future."
       - name: jurisdiction_id
         data_type: text
         description: "FK to jurisdictions."
       - name: jurisdiction_name
         data_type: text
+        description: "Name of the government whose meeting it is, from segmented_meeting."
       - name: state_code
         data_type: text
+        description: "2-letter state code, from segmented_meeting."
       - name: state
         data_type: text
+        description: "Full state name, from segmented_meeting."
       - name: comment_index
         data_type: int
         description: "Order of the comment within the meeting, from 0."
@@ -120,9 +124,11 @@ models:
         constraints: [{type: not_null}]
       - name: end_seconds
         data_type: numeric(12, 3)
+        description: "Seconds into the recording where the comment ends."
         constraints: [{type: not_null}]
       - name: word_count
         data_type: int
+        description: "Number of caption words in the comment, as counted by the segmenter; always 30 or more."
         constraints: [{type: not_null}]
         tests:
           - dbt_utils.expression_is_true: {expression: ">= 30"}
@@ -175,6 +181,7 @@ models:
         description: "Self-described roles from the introduction (comment_role_terms)."
       - name: segmenter_version
         data_type: text
+        description: "Version of `python -m ingestion.meetings.comment_segments` that produced the segment (from bronze_meeting_comment_segment)."
       - name: meeting_speaker_turn_id
         data_type: text
         description: "The speaker turn this segment belongs to (FK to meeting_speaker_turn)."
@@ -380,15 +387,19 @@ models:
           - relationships: {to: ref('segmented_meeting'), field: video_id}
       - name: meeting_date
         data_type: date
+        description: "Meeting date, from segmented_meeting; null when unknown or the source date is in the future."
       - name: jurisdiction_id
         data_type: text
         description: "FK to jurisdictions."
       - name: jurisdiction_name
         data_type: text
+        description: "Name of the government whose meeting it is, from segmented_meeting."
       - name: state_code
         data_type: text
+        description: "2-letter state code, from segmented_meeting."
       - name: state
         data_type: text
+        description: "Full state name, from segmented_meeting."
       - name: speaker_number
         data_type: int
         description: "Order of first appearance in the meeting, from 1."
@@ -399,6 +410,7 @@ models:
         constraints: [{type: not_null}]
       - name: speaker_named
         data_type: boolean
+        description: "True when speaker_label is a name (\"First L.\" or an official's name and title); false when it is \"Speaker N\"."
         constraints: [{type: not_null}]
       - name: speaker_role
         data_type: text
@@ -409,17 +421,22 @@ models:
         constraints: [{type: not_null}]
       - name: possible_minor
         data_type: boolean
+        description: "True when any of the speaker's introductions gives a child's age, grade or school year; the speaker is then never named."
         constraints: [{type: not_null}]
       - name: turn_count
         data_type: int
+        description: "Number of separate turns (uninterrupted stretches) the speaker took in the meeting."
         constraints: [{type: not_null}]
       - name: segment_count
         data_type: int
+        description: "Number of meeting_comment segments that make up the speaker's turns."
         constraints: [{type: not_null}]
       - name: word_count
         data_type: int
+        description: "Total caption words across all the speaker's segments."
       - name: first_start_seconds
         data_type: numeric(12, 3)
+        description: "Seconds into the recording where the speaker first spoke."
       - name: stance_shape
         data_type: text
         description: "The speaker's position, read once over all their segments (cue seed comment_stance_shape_terms)."
@@ -510,6 +527,7 @@ models:
         tests: [unique, not_null]
       - name: video_id
         data_type: text
+        description: "The meeting's YouTube video id (FK to segmented_meeting)."
         constraints: [{type: not_null}]
         tests:
           - relationships: {to: ref('segmented_meeting'), field: video_id}
@@ -525,14 +543,18 @@ models:
         constraints: [{type: not_null}]
       - name: segment_count
         data_type: int
+        description: "Number of meeting_comment segments in the turn."
         constraints: [{type: not_null}]
       - name: word_count
         data_type: int
+        description: "Total caption words across the turn's segments."
       - name: start_seconds
         data_type: numeric(12, 3)
+        description: "Seconds into the recording where the turn starts (its first segment's start)."
         constraints: [{type: not_null}]
       - name: end_seconds
         data_type: numeric(12, 3)
+        description: "Seconds into the recording where the turn ends (its last segment's end)."
         constraints: [{type: not_null}]
       - name: attribution_method
         data_type: text
