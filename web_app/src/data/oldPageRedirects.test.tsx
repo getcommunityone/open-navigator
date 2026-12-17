@@ -1,0 +1,81 @@
+import { describe, expect, it, vi } from 'vitest'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { MemoryRouter, matchPath } from 'react-router-dom'
+
+const nav = vi.hoisted(() => ({ to: null as null | { pathname: string; search: string; hash: string } }))
+vi.mock('react-router-dom', async (load) => ({
+  ...(await load<typeof import('react-router-dom')>()),
+  Navigate: ({ to }: { to: typeof nav.to }) => {
+    nav.to = to
+    return null
+  },
+}))
+
+import KeepQueryRedirect from '../components/KeepQueryRedirect'
+import { OLD_PAGE_REDIRECTS } from './oldPageRedirects'
+
+function open(url: string): string {
+  const row = OLD_PAGE_REDIRECTS.find((r) => matchPath(r.from, url.split('?')[0]))
+  if (!row) return 'no redirect'
+  renderToStaticMarkup(
+    <MemoryRouter initialEntries={[url]}>
+      <KeepQueryRedirect to={row.to} params={row.params} rename={row.rename} hash={row.hash} />
+    </MemoryRouter>,
+  )
+  return nav.to ? nav.to.pathname + nav.to.search + nav.to.hash : 'no redirect'
+}
+
+const QUERY = 'state=AL&city=Tuscaloosa&q=fluoride'
+
+describe('old pages (#4211)', () => {
+  const expected: Record<string, string> = {
+    '/documents': '/search',
+    '/services': '/explore',
+    '/nonprofits-hf': '/nonprofits',
+    '/support': '/chat',
+    '/home-original': '/',
+    '/design-lab': '/',
+    '/design-lab/muse-wonder/search': '/',
+    '/dashboard': '/data-explorer',
+    '/analytics': '/data-explorer',
+    '/heatmap': '/data-explorer',
+    '/opportunities': '/policy-map',
+    '/fact-checking': '/explore',
+    '/debate-grader': '/explore',
+  }
+
+  for (const [from, to] of Object.entries(expected)) {
+    it(`${from} opens ${to} and keeps state, city and q`, () => {
+      const out = open(`${from}?${QUERY}`)
+      const url = new URL(out, 'http://x')
+      expect(url.pathname).toBe(to)
+      expect(url.searchParams.get('state')).toBe('AL')
+      expect(url.searchParams.get('city')).toBe('Tuscaloosa')
+      expect(url.searchParams.get('q')).toBe('fluoride')
+    })
+  }
+
+  it('/documents also chooses meeting documents, next to the kept query', () => {
+    const url = new URL(open(`/documents?${QUERY}`), 'http://x')
+    expect(url.searchParams.get('types')).toBe('meeting_documents')
+  })
+
+  it('/documents turns the old search= into q', () => {
+    const url = new URL(open('/documents?state=GA&search=budget'), 'http://x')
+    expect(url.searchParams.get('q')).toBe('budget')
+    expect(url.searchParams.has('search')).toBe(false)
+    expect(url.searchParams.get('state')).toBe('GA')
+  })
+
+  it('/services lands on the Find help section', () => {
+    expect(open('/services?state=AL')).toBe('/explore?state=AL#explore-find-help')
+  })
+
+  it('every row of the table is covered above', () => {
+    expect(OLD_PAGE_REDIRECTS.map((r) => r.from.replace('/*', '')).filter((f) => !(f in expected))).toEqual([])
+  })
+
+  it('goes home with no query left over', () => {
+    expect(open('/home-original')).toBe('/')
+  })
+})

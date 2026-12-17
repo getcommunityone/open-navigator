@@ -28,6 +28,7 @@ Usage (local warehouse only; the DSN comes from OPEN_NAVIGATOR_DATABASE_URL / DA
     python -m ingestion.openpublica.load --all --dry-run --limit-governments 2
     python -m ingestion.openpublica.load --transcripts --limit-transcripts 200   # bounded slice, newest first
     python -m ingestion.openpublica.load --transcripts                           # the rest (~18 h at 1 req/s)
+    python -m ingestion.openpublica.load --nightly                               # what the 3 a.m. timer runs (#4206)
 """
 
 from __future__ import annotations
@@ -43,10 +44,11 @@ import subprocess
 import sys
 import time
 from collections.abc import Iterable
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+import httpx
 from loguru import logger
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
@@ -349,10 +351,20 @@ def load_meetings(
     engine: Engine | None,
     government_ids: list[str],
     since: str | None = None,
+    failed: list[str] | None = None,
 ) -> int:
+    """Upsert each government's meetings. With ``failed``, a government whose request fails is added to that list and
+    the run goes on (the nightly pull, #4206); without it the error is raised. A 403 always stops."""
     total = 0
     for i, gid in enumerate(government_ids, 1):
-        batch = [r for r in (meeting_record(m, gid) for m in client.iter_meetings(gid, since)) if r]
+        try:
+            batch = [r for r in (meeting_record(m, gid) for m in client.iter_meetings(gid, since)) if r]
+        except httpx.HTTPError as e:
+            if failed is None:
+                raise
+            logger.warning("[{}/{}] {}: {}; going on", i, len(government_ids), gid, e.__class__.__name__)
+            failed.append(gid)
+            continue
         if engine is not None:
             with engine.begin() as conn:
                 if batch:
@@ -469,12 +481,62 @@ def load_transcripts(
     return done
 
 
+#: Governments that may fail in one nightly run before the run counts as failed.
+NIGHTLY_MAX_FAILED = 25
+
+
+def held_counts(engine: Engine) -> tuple[int, int]:
+    """Meetings and transcripts with text that we hold."""
+    with engine.connect() as conn:
+        return (
+            conn.execute(text(f"SELECT count(*) FROM {MEETING_TABLE}")).scalar_one(),
+            conn.execute(text(f"SELECT count(*) FROM {TRANSCRIPT_TABLE} WHERE status = 'ok'")).scalar_one(),
+        )
+
+
+def nightly(
+    client: OpenPublicaClient, engine: Engine, since_days: int, min_free_gb: float, today: date | None = None
+) -> int:
+    """The nightly pull (#4206): the government list, every government's meetings dated in the last ``since_days``
+    days, then the transcripts we don't hold. Open Publica has no "changed since" filter and posts a meeting days
+    after it happened, so each night looks back over the whole window. Returns the exit code: 0, or 1 when it was
+    blocked, stopped early, or lost more than ``NIGHTLY_MAX_FAILED`` governments."""
+    started = time.monotonic()
+    since = ((today or datetime.now(UTC).date()) - timedelta(days=since_days)).isoformat()
+    meetings_before, transcripts_before = held_counts(engine)
+    failed: list[str] = []
+    problem = None
+    try:
+        load_governments(client, engine)
+        load_meetings(client, engine, governments_to_fetch(engine, 0, None, None), since=since, failed=failed)
+        todo = transcripts_to_fetch(engine, None)
+        logger.info("{:,} transcripts to fetch", len(todo))
+        done = load_transcripts(client, engine, todo, min_free_gb)
+        if done < len(todo):
+            problem = f"stopped after {done:,} of {len(todo):,} transcripts"
+    except (OpenPublicaBlocked, httpx.HTTPError) as e:
+        problem = f"{e.__class__.__name__}: {e}"
+    if problem is None and len(failed) > NIGHTLY_MAX_FAILED:
+        problem = f"{len(failed)} governments failed"
+    meetings, transcripts = held_counts(engine)
+    log = logger.error if problem else logger.success
+    log(
+        "Nightly pull {}: {:,} new meetings, {:,} new transcripts, {} governments failed, {} requests, {:.0f} minutes",
+        f"FAILED ({problem})" if problem else "done", meetings - meetings_before, transcripts - transcripts_before,
+        len(failed), client.requests, (time.monotonic() - started) / 60,
+    )
+    return 1 if problem else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--governments", action="store_true", help="load the government list")
     ap.add_argument("--meetings", action="store_true", help="load meetings for governments not yet loaded")
     ap.add_argument("--all", action="store_true", help="governments, then meetings")
     ap.add_argument("--transcripts", action="store_true", help="fetch transcripts not yet stored, newest first")
+    ap.add_argument("--nightly", action="store_true",
+                    help="governments, every government's recent meetings (--since-days), then new transcripts (#4206)")
+    ap.add_argument("--since-days", type=int, default=45, help="with --nightly: how many days back to look")
     ap.add_argument("--limit-transcripts", type=int, help="cap transcripts fetched this run")
     ap.add_argument("--backfill-raw", action="store_true",
                     help="with --transcripts: after new ones, re-fetch stored transcripts that have no raw response")
@@ -486,8 +548,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--min-interval", type=float, default=1.0, help="seconds between requests (>= 1.0)")
     ap.add_argument("--dry-run", action="store_true", help="fetch and count; write nothing")
     args = ap.parse_args(argv)
-    if not (args.governments or args.meetings or args.all or args.transcripts):
-        ap.error("pick --governments, --meetings, --all or --transcripts")
+    if not (args.governments or args.meetings or args.all or args.transcripts or args.nightly):
+        ap.error("pick --governments, --meetings, --all, --transcripts or --nightly")
+    if args.nightly and (args.governments or args.meetings or args.all or args.transcripts or args.dry_run):
+        ap.error("--nightly runs on its own")
+    if args.nightly and args.since_days < 1:
+        ap.error("--since-days must be 1 or more")
     if args.transcripts and args.dry_run:
         ap.error("--transcripts has no dry run; use --limit-transcripts for a small slice")
     if args.min_interval < 1.0:
@@ -497,6 +563,9 @@ def main(argv: list[str] | None = None) -> int:
     if engine is not None:
         bootstrap(engine)
     with OpenPublicaClient(min_interval=args.min_interval) as client:
+        if args.nightly:
+            assert engine is not None
+            return nightly(client, engine, args.since_days, args.min_free_gb)
         if args.governments or args.all:
             load_governments(client, engine, limit=args.limit_governments if args.dry_run else None)
         if args.meetings or args.all:

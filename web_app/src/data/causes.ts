@@ -44,7 +44,7 @@ export const CAUSES: CauseDef[] = [
     label: 'Family & Parenting',
     desc: 'Parenting skills, childcare, family services',
     tag: 'Services',
-    to: '/services',
+    to: '/explore#explore-find-help',
   },
   {
     id: 'health',
@@ -60,6 +60,6 @@ export const CAUSES: CauseDef[] = [
     label: 'Something Else',
     desc: "Describe your issue — we'll find where it belongs",
     tag: 'Free text',
-    to: '/opportunities?type=feedback',
+    to: '/search',
   },
 ]

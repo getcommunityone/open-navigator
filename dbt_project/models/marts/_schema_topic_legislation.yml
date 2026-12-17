@@ -67,11 +67,13 @@ models:
         description: "Bill number, e.g. 'HB 2395'."
         data_type: text
       - name: title
+        description: "The bill's title, from bills.title (OpenStates)."
         data_type: text
       - name: session
         description: "OpenStates session identifier, e.g. '2025-2026'."
         data_type: text
       - name: session_name
+        description: "Legislative session display name, from bills.session_name (OpenStates)."
         data_type: text
       - name: category
         description: "From the topic's vocabulary (topic_legislation_category): ban/restriction/protection/study/unclear for water fluoridation, restrict/incentive/protect for data centers, restrict/support/other otherwise."
@@ -102,6 +104,7 @@ models:
         description: "The bill's latest action date."
         data_type: date
       - name: last_action_description
+        description: "Text of the bill's latest action (e.g. a committee referral or signature), from bills.latest_action_description; status is read from it."
         data_type: text
       - name: year
         description: "Calendar year of the latest action (integer)."
@@ -110,6 +113,7 @@ models:
         description: "The bill's OpenStates page."
         data_type: text
       - name: dbt_loaded_at
+        description: "When dbt last built this table (timestamp with time zone)."
         data_type: timestamp with time zone
 
   - name: topic_legislation_category
@@ -135,23 +139,28 @@ models:
             combination_of_columns: [topic_id, category]
     columns:
       - name: topic_id
+        description: "FK to civicsearch_topic; the curated topic this category belongs to."
         data_type: integer
         constraints:
           - type: not_null
       - name: topic_query_id
+        description: "The topic's slug (curated_topics.query_id), e.g. 'water-fluoridation'."
         data_type: text
         constraints:
           - type: not_null
       - name: category
+        description: "Category key used by topic_legislation_bill.category, e.g. 'ban', 'restrict', 'support', 'other' (from the topic_legislation_vocabulary seed)."
         data_type: text
         constraints:
           - type: not_null
       - name: display_order
+        description: "Sort order of the category within its topic (1 first), from the seed."
         data_type: integer
       - name: label
         description: "Display label, e.g. 'Ban'."
         data_type: text
       - name: description
+        description: "Plain-language meaning of the category, from the topic_legislation_vocabulary seed."
         data_type: text
       - name: is_generic
         description: "True when the topic uses the generic '*' vocabulary."

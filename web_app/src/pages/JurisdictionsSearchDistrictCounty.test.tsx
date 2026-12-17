@@ -26,7 +26,7 @@ const district = {
 
 function render(url: string, countyName: string | null, rows = [district]) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
-  qc.setQueryData(['jurisdictions-search', '', ['special_district'], 'AL', '', '', '', '', 'county_01125', 1], {
+  qc.setQueryData(['jurisdictions-search', '', ['special_district'], 'AL', '', '', '', '', 'county_01125', 0, false, 1], {
     query: '',
     total_results: rows.length,
     results: { jurisdictions: rows },

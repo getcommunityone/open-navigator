@@ -14,13 +14,13 @@ models:
         description: "YouTube video id or '<platform>:<uid>' (int_recorded_meeting)."
         data_tests: [not_null]
       - name: shared_runs
-        description: "Rare 6-word runs both transcripts contain."
+        description: "Number of sampled rare 6-word runs both transcripts contain (one run in 4 is kept, chosen by hash)."
       - name: op_runs
-        description: "Rare runs in the Open Publica transcript."
+        description: "Number of sampled rare runs in the Open Publica transcript."
       - name: rec_runs
-        description: "Rare runs in the YouTube or platform transcript."
+        description: "Number of sampled rare runs in the YouTube or platform transcript."
       - name: score
-        description: "shared_runs over the smaller of op_runs and rec_runs (0-1)."
+        description: "shared_runs over the smaller of op_runs and rec_runs, 0 to 1, rounded to 4 decimals."
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:

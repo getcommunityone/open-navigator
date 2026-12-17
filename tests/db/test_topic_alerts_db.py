@@ -390,14 +390,14 @@ def test_the_weekly_email_holds_your_topics_this_week(dbs):
 
     one = by_to["reader-1@example.test"]
     text = _text(one)
-    assert one["Subject"] == "This week in Testville, Alabama · 7–13 December 2026"
+    assert one["Subject"] == "Our Town Weekly · Testville, Alabama · 7–13 December 2026"
     assert "Council approves the test budget" in text
     assert "YOUR TOPICS THIS WEEK" in text and "Your topics this week" in _html(one)
     assert "Regular meeting (16 December 2026, 6:00 PM)" in text
     assert "Public hearing on the test rezoning" in text
     for absent in GUESSES + PASSAGES:
         assert absent not in text
-    assert "Stop This week in Testville, Alabama:" in text
+    assert "Stop Our Town Weekly for Testville, Alabama:" in text
     assert "Stop alerts for Data centers:" in text
     assert (
         "You follow Testville, Alabama and Data centers on Open Navigator, with email on"

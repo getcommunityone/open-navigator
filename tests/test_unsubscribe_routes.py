@@ -151,7 +151,7 @@ async def test_get_describes_what_it_would_stop_and_changes_nothing(session) -> 
         "scope": "place",
         "target_id": "test_place_al",
         "label": "Testville",
-        "what": "This week in Testville",
+        "what": "Our Town Weekly for Testville",
         "stopped": False,
     }
     assert r_topic.json()["what"] == "alerts for Data centers"
@@ -173,7 +173,10 @@ async def test_post_from_the_page_stops_that_place_only_and_records_it(session) 
         r = await client.post("/api/unsubscribe", json={"token": token})
         after = await client.get("/api/unsubscribe", params={"token": token})
     assert r.status_code == 200 and r.headers["cache-control"] == "no-store"
-    assert r.json()["stopped"] is True and r.json()["what"] == "This week in Testville"
+    assert (
+        r.json()["stopped"] is True
+        and r.json()["what"] == "Our Town Weekly for Testville"
+    )
     assert _notify(session, 1, "place", "test_place_al") is False
     assert (
         _notify(session, 1, "topic", "data-centers") is True

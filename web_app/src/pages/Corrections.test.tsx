@@ -22,6 +22,7 @@ describe('Corrections and removals page (#1064)', () => {
   it('says hide and remove need no proof, and a person reviews every request', () => {
     expect(html).toContain('you don&#x27;t need to prove anything')
     expect(html).toContain('A person reviews every request by hand')
+    expect(html).toContain('Once a hide or remove is approved, it shows the next time the page loads.')
     expect(html).toContain('honour a removal request even without full proof')
   })
 

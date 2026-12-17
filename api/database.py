@@ -8,7 +8,7 @@ from loguru import logger
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker, Session
 from sqlalchemy.pool import StaticPool
-from typing import Generator
+from typing import Any, Generator
 
 from api.models import Base
 
@@ -71,6 +71,23 @@ DB_SCHEMA = os.getenv("API_DB_SCHEMA", "public").strip() or "public"
 # "public, gold" into the malformed search_path "public,"). Commas only.
 #: search_path for raw DATA reads (asyncpg pools): data schema first, public fallback.
 DATA_SEARCH_PATH = DB_SCHEMA if DB_SCHEMA == "public" else f"{DB_SCHEMA},public"
+
+
+async def create_serving_pool(dsn: str, **kwargs: Any) -> Any:
+    """An asyncpg pool for serving queries: the data search path, and Postgres's JIT compiler off (#4140).
+
+    JIT compiles a query the planner expects to be large before running it. On our search counts that cost more than
+    the query: "data centers" took 22.9 s with it and 1.3 s without. Both are startup settings, so asyncpg's reset
+    between uses keeps them. A connection pooler may refuse ``jit`` at startup; the pool then opens without it.
+    """
+    import asyncpg
+
+    settings = {"search_path": DATA_SEARCH_PATH}
+    try:
+        return await asyncpg.create_pool(dsn, server_settings={**settings, "jit": "off"}, **kwargs)
+    except asyncpg.exceptions.ProtocolViolationError as e:
+        logger.warning("Database refused jit=off at startup; opening the pool without it: {}", type(e).__name__)
+        return await asyncpg.create_pool(dsn, server_settings=settings, **kwargs)
 #: search_path for the ORM/auth engine: public FIRST so operational tables stay in public.
 _ORM_SEARCH_PATH = "public" if DB_SCHEMA == "public" else f"public,{DB_SCHEMA}"
 

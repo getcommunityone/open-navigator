@@ -1,4 +1,4 @@
-"""Email and text jobs (#3577, #3578, #3783): the weekly place paper email and topic alerts.
+"""Email and text jobs (#3577, #3578, #3783): Our Town Weekly (the weekly town newsletter) and topic alerts.
 
 ``python -m core_lib.notify.weekly_email --week YYYY-MM-DD [--send] [--only-user N]``: the Monday email, with "Your
 topics this week" for readers who keep alerts weekly. ``python -m core_lib.notify.alerts [--send] [--day YYYY-MM-DD]

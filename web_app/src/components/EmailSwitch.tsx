@@ -3,7 +3,7 @@
  * only the server's setting; the caller renders nothing while that is unknown.
  */
 export interface EmailSwitchProps {
-  /** What the switch turns on or off, in words: "This week in Testville by email on Mondays". */
+  /** What the switch turns on or off, in words: "Our Town Weekly for Testville by email on Mondays". */
   label: string
   on: boolean
   busy: boolean

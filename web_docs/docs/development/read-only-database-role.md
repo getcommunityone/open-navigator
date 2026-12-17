@@ -60,3 +60,6 @@ Check it: as `agent_reader`, `SELECT 1 FROM public.jurisdictions LIMIT 1` works 
   `SELECT nspname, nspacl FROM pg_namespace;` after changing grants.
 
 </details>
+
+The API's own logins, a private `ops` schema for admin-only tables and row-level security are designed in
+[Admin data, secured in the database](./admin-data-database-security.md) (#4168).

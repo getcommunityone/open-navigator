@@ -46,6 +46,7 @@ schema:
     name: item_type
     logicalType: string
     physicalType: text
+    description: ordinance or resolution, taken from event_bill when it has the item, else from Open Publica.
     required: true
     quality:
     - type: library
@@ -61,6 +62,7 @@ schema:
     name: item_subtype
     logicalType: string
     physicalType: text
+    description: ordinance, ordinance_amendment, rezoning or resolution (from event_bill's leg_type when present).
     required: true
     quality:
     - type: library
@@ -86,14 +88,17 @@ schema:
     name: jurisdiction_name
     logicalType: string
     physicalType: text
+    description: The government's name as the source gives it (for event_bill, the meeting body type's place name when known).
   - id: state_code
     name: state_code
     logicalType: string
     physicalType: text
+    description: 2-letter state code of the government.
   - id: state
     name: state
     logicalType: string
     physicalType: text
+    description: Full state name.
   - id: identifier
     name: identifier
     logicalType: string
@@ -104,6 +109,7 @@ schema:
     name: normalized_number
     logicalType: string
     physicalType: text
+    description: The item's number with spaces removed and dashes unified, upper-cased (e.g. 25-01, 4343-7B).
     required: true
   - id: title
     name: title
@@ -138,6 +144,7 @@ schema:
     name: introduced_date
     logicalType: date
     physicalType: date
+    description: Date of the earliest meeting where the item came up (not necessarily its formal introduction).
   - id: final_action_date
     name: final_action_date
     logicalType: date
@@ -157,6 +164,7 @@ schema:
     name: first_seen_source
     logicalType: string
     physicalType: text
+    description: 'Source of the earliest dated mention: openpublica or event_bill.'
     quality:
     - type: library
       metric: invalidValues
@@ -171,3 +179,4 @@ schema:
     name: action_count
     logicalType: integer
     physicalType: integer
+    description: Number of mentions (rows in local_legislation_action) for this item.

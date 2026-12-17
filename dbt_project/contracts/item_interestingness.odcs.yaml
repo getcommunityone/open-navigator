@@ -83,6 +83,7 @@ schema:
     name: jurisdiction_name
     logicalType: string
     physicalType: text
+    description: Place name as the decision's event record gives it (civic_event.jurisdiction_name via event_decision).
   - id: state_code
     name: state_code
     logicalType: string
@@ -92,10 +93,12 @@ schema:
     name: state
     logicalType: string
     physicalType: text
+    description: Full state name for state_code.
   - id: city
     name: city
     logicalType: string
     physicalType: text
+    description: City as the decision's event record gives it (civic_event.city via event_decision); null when none.
   - id: size_tier
     name: size_tier
     logicalType: integer
@@ -122,6 +125,7 @@ schema:
     name: subject_id
     logicalType: string
     physicalType: text
+    description: The AI analysis's subject identifier for the decision (event_decision.subject_id); unique only within one meeting's analysis.
   - id: subject_key
     name: subject_key
     logicalType: string
@@ -131,22 +135,27 @@ schema:
     name: title
     logicalType: string
     physicalType: text
+    description: The decision's AI-written headline (event_decision.headline).
   - id: summary
     name: summary
     logicalType: string
     physicalType: text
+    description: The decision's AI-written statement of what was decided (event_decision.decision_statement).
   - id: primary_theme
     name: primary_theme
     logicalType: string
     physicalType: text
+    description: The decision's policy theme label from the AI analysis (event_decision.primary_theme), e.g. 'Zoning and Land Use'.
   - id: cofog_code
     name: cofog_code
     logicalType: string
     physicalType: text
+    description: COFOG government-function code for primary_theme from seed policy_theme_cofog (e.g. COFOG-06); null when the theme isn't in the seed.
   - id: outcome
     name: outcome
     logicalType: string
     physicalType: text
+    description: The decision's outcome as the AI analysis wrote it (event_decision.outcome), e.g. approved, denied, tabled.
   - id: conflict
     name: conflict
     logicalType: number
@@ -263,26 +272,32 @@ schema:
     name: votes_yes
     logicalType: integer
     physicalType: integer
+    description: Yes votes from the decision's vote_tally; null when the tally has no whole-number yes count.
   - id: votes_no
     name: votes_no
     logicalType: integer
     physicalType: integer
+    description: No votes from the decision's vote_tally; null when the tally has no whole-number no count.
   - id: total_votes
     name: total_votes
     logicalType: integer
     physicalType: integer
+    description: votes_yes + votes_no, nulls counted as 0 (abstentions are never in the source); 0 when no tally.
   - id: competing_views_count
     name: competing_views_count
     logicalType: integer
     physicalType: integer
+    description: Number of counter views plus additional views in the decision's competing_views; 0 when none.
   - id: has_competing_views
     name: has_competing_views
     logicalType: boolean
     physicalType: boolean
+    description: True when competing_views_count > 0.
   - id: public_comment_speaker_count
     name: public_comment_speaker_count
     logicalType: integer
     physicalType: integer
+    description: Distinct public-comment speakers extracted for the decision's meeting (bronze_public_participation_from_ai); 0 when none were extracted.
   - id: net_dollar_impact
     name: net_dollar_impact
     logicalType: number
@@ -297,10 +312,12 @@ schema:
     name: is_reversal
     logicalType: boolean
     physicalType: boolean
+    description: True when this subject came up before in the same state and the outcome flipped direction (approve vs reject) from the previous appearance.
   - id: is_revisit
     name: is_revisit
     logicalType: boolean
     physicalType: boolean
+    description: True when this subject came up before in the same state (appearance_idx > 1).
   - id: primary_latitude
     name: primary_latitude
     logicalType: number
@@ -310,6 +327,7 @@ schema:
     name: primary_longitude
     logicalType: number
     physicalType: double precision
+    description: Primary geocoded point longitude (exposed for downstream/per-request proximity only).
   - id: time_decay
     name: time_decay
     logicalType: number

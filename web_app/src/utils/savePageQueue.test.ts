@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { apiErrorText, progressLabel, safePageUrl, yieldLabel } from './savePageQueue'
+import { apiErrorText, placesFor, progressLabel, safePageUrl, yieldLabel } from './savePageQueue'
 
 describe('progressLabel', () => {
   it('says done, skipped and to do out of the total', () => {
@@ -22,6 +22,15 @@ describe('yieldLabel', () => {
     expect(yieldLabel({ status: 'done', links_found: 42 })).toBe('Saved: 42 links found on the page.')
     expect(yieldLabel({ status: 'done', links_found: 1 })).toBe('Saved: 1 link found on the page.')
     expect(yieldLabel({ status: 'todo', links_found: null })).toBeNull()
+  })
+
+  it('keeps the places a save named through the refetch that carries none (#2767)', () => {
+    const places = [{ jurisdiction_id: 'testville_zz', name: 'Testville', link_url: 'https://testville.example/' }]
+    // After the save the view is refetched with a plain GET (matched_places null): the kept answer still shows.
+    expect(placesFor({ task_id: 4 }, { taskId: 4, places }, null)).toEqual(places)
+    expect(placesFor({ task_id: 5 }, { taskId: 4, places }, null)).toBeNull()
+    expect(placesFor({ task_id: 4 }, null, places)).toEqual(places)
+    expect(placesFor(null, { taskId: 4, places }, places)).toBeNull()
   })
 })
 

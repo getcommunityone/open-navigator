@@ -326,12 +326,15 @@ unit_tests:
         rows: |
           select null::text as meeting_id, null::date as meeting_date, null::text as jurisdiction_name,
                  null::text as state_code, null::text as state_name where false
+      - input: ref('int_openpublica_comment__data_center_side')
+        rows: []
       - input: ref('openpublica_meeting_comment')
         format: sql
         rows: |
           select null::text as meeting_id, null::text as speaker_display, null::text as side,
                  null::boolean as is_official, null::text as comment_text,
-                 null::text as openpublica_meeting_vote_id where false
+                 null::text as openpublica_meeting_vote_id,
+                 null::text as openpublica_meeting_comment_id where false
       - input: ref('openpublica_meeting_vote')
         format: sql
         rows: |
@@ -392,15 +395,18 @@ unit_tests:
         format: sql
         rows: |
           select 'v1'::text as openpublica_meeting_vote_id, 'Data center rezoning approved.'::text as outcome_text
+      - input: ref('int_openpublica_comment__data_center_side')
+        rows: []
       - input: ref('openpublica_meeting_comment')
         format: sql
         rows: |
           select 'm1'::text as meeting_id, 'Ana T.'::text as speaker_display, 'against'::text as side, false as is_official,
-                 'Opposed to the data center.'::text as comment_text, null::text as openpublica_meeting_vote_id
-          union all select 'm1', 'Ana T.', 'against', false, 'Again against the data center.', null
-          union all select 'm1', 'Bo C.', 'for', false, 'Supports it.', 'v1'
-          union all select 'm1', 'Mayor Smith', 'for', true, 'The data center is good.', null
-          union all select 'm1', null, 'against', false, 'A data center complaint with no name.', null
+                 'Opposed to the data center.'::text as comment_text, null::text as openpublica_meeting_vote_id,
+                 'c1'::text as openpublica_meeting_comment_id
+          union all select 'm1', 'Ana T.', 'against', false, 'Again against the data center.', null, 'c2'
+          union all select 'm1', 'Bo C.', 'for', false, 'Supports it.', 'v1', 'c3'
+          union all select 'm1', 'Mayor Smith', 'for', true, 'The data center is good.', null, 'c4'
+          union all select 'm1', null, 'against', false, 'A data center complaint with no name.', null, 'c5'
       - input: ref('int_data_center_openpublica__vote')
         format: sql
         rows: |
@@ -464,12 +470,15 @@ unit_tests:
         rows: |
           select null::text as meeting_id, null::date as meeting_date, null::text as jurisdiction_name,
                  null::text as state_code, null::text as state_name where false
+      - input: ref('int_openpublica_comment__data_center_side')
+        rows: []
       - input: ref('openpublica_meeting_comment')
         format: sql
         rows: |
           select null::text as meeting_id, null::text as speaker_display, null::text as side,
                  null::boolean as is_official, null::text as comment_text,
-                 null::text as openpublica_meeting_vote_id where false
+                 null::text as openpublica_meeting_vote_id,
+                 null::text as openpublica_meeting_comment_id where false
       - input: ref('openpublica_meeting_vote')
         format: sql
         rows: |

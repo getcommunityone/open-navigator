@@ -10,6 +10,11 @@ models:
       Events whose scraped place did not resolve to a Census GEOID keep
       jurisdiction_id and the resolved jurisdiction_name/type NULL, but are still
       emitted (source_place_name / state_code remain populated).
+
+      Data comes from bronze_events_localview through int_events_localview (place
+      resolution, channel lookup); names and types come from int_jurisdictions.
+      A few corrupt source rows (place name 'NaN', or no state) are dropped.
+      Grain: one row per datasource_id (YouTube video id).
     config:
       materialized: table
     columns:
@@ -28,6 +33,28 @@ models:
         tests:
           - unique
           - not_null
+      - name: video_url
+        description: "URL of the meeting video as LocalView recorded it."
+      - name: event_date
+        description: "Meeting date, from bronze_events_localview.event_date."
+      - name: event_title
+        description: "Video / meeting title from LocalView (bronze title)."
+      - name: event_description
+        description: "Video description text from LocalView (bronze vid_desc)."
+      - name: meeting_type
+        description: "Meeting type label copied from bronze_events_localview; values not documented upstream."
+      - name: channel_id
+        description: >
+          YouTube channel id of the video: int_localview_youtube_video_channels when it has the video, else
+          bronze_event_youtube. Null when neither has it.
+      - name: channel_type
+        description: "Channel type label copied from bronze_events_localview; meaning not documented upstream."
+      - name: view_count
+        description: "YouTube view count recorded by LocalView (bronze vid_views); null when the source held NaN or Infinity."
+      - name: duration_minutes
+        description: "Video length in minutes (bronze vid_length_min); null when the source held NaN or Infinity."
+      - name: like_count
+        description: "YouTube like count recorded by LocalView (bronze vid_likes); null when the source held NaN or Infinity."
       - name: jurisdiction_id
         description: "Canonical {place_slug}_{geoid} id; NULL when the place did not resolve."
         tests:
@@ -36,8 +63,18 @@ models:
               field: jurisdiction_id
               config:
                 where: "jurisdiction_id is not null"
+      - name: jurisdiction_name
+        description: >
+          Canonical government name from int_jurisdictions. NULL when the place did not resolve (it does not fall
+          back to the scraped name; use source_place_name for that).
+      - name: jurisdiction_type
+        description: "Canonical government type from int_jurisdictions (municipality, county, township, ...); NULL when unresolved."
+      - name: jurisdiction_geoid
+        description: >
+          Census GEOID that resolved the place (5-digit county FIPS for a county; place, township or school
+          district code otherwise); NULL when unresolved.
       - name: jurisdiction_match_type
-        description: "Geography tier that resolved the jurisdiction."
+        description: "Geography tier that resolved the jurisdiction: municipality, county, township or school_district; NULL when unresolved."
         tests:
           - accepted_values:
               values: ['municipality', 'county', 'township', 'school_district']
@@ -49,3 +86,7 @@ models:
         description: "2-letter state code."
         tests:
           - not_null
+      - name: state
+        description: "Full state name as LocalView recorded it (pairs with state_code)."
+      - name: loaded_at
+        description: "Timestamp when the row was loaded into bronze_events_localview."

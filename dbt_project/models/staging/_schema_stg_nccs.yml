@@ -19,36 +19,46 @@ models:
         tests:
           - not_null
       - name: ntee_irs
+        description: "NTEE activity code the IRS assigned in its Business Master File (for example E32), trimmed; null when blank."
         data_type: varchar(20)
       - name: ntee_nccs
+        description: "NTEE activity code as NCCS revised it in the Unified BMF, trimmed; null when blank. Downstream prefers it over ntee_irs."
         data_type: varchar(20)
       - name: nccs_level_1
+        description: "NCCS's top-level grouping of the organization (field NCCS_LEVEL_1 of the Unified BMF), trimmed; null when blank."
         data_type: varchar(100)
       - name: org_name_current
         description: "Most recent organization name for this version."
         data_type: text
       - name: city
+        description: "City of the organization's mailing address on its Form 990 filing (f990_org_addr_city), trimmed."
         data_type: varchar(100)
       - name: state_code
         description: "2-letter org address state, uppercased + trimmed."
         data_type: varchar(2)
       - name: org_year_first
+        description: "First calendar year this organization version appears in the BMF, as an integer; null when the source value isn't a 4-digit year."
         data_type: integer
       - name: org_year_last
         description: "Latest filing year for this version. Natural-key component."
         data_type: integer
       - name: latitude
+        description: "Latitude of the geocoded organization address (decimal degrees, WGS84), as NCCS geocoded it."
         data_type: double precision
       - name: longitude
+        description: "Longitude of the geocoded organization address (decimal degrees, WGS84), as NCCS geocoded it."
         data_type: double precision
       - name: total_revenue_recent
+        description: "Total revenue in US dollars from the organization's most recent Form 990 in the Unified BMF (f990_total_revenue_recent)."
         data_type: bigint
       - name: total_assets_recent
+        description: "Total assets in US dollars from the organization's most recent Form 990 in the Unified BMF (f990_total_assets_recent)."
         data_type: bigint
       - name: source_ingested_at
         description: "loaded_at from the bronze history table."
         data_type: timestamp
       - name: dbt_loaded_at
+        description: "When dbt built this row (the time the view was queried, with time zone)."
         # `current_timestamp` in Postgres returns `timestamp with time zone`;
         # the contract has to match or dbt aborts the view creation.
         data_type: timestamp with time zone

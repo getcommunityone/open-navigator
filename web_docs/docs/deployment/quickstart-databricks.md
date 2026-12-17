@@ -126,10 +126,10 @@ curl http://localhost:8001/api/agents/status
 
 | Page | Route | Description |
 |------|-------|-------------|
-| Dashboard | `/` | Stats, charts, recent activity |
-| Heatmap | `/heatmap` | Interactive map of opportunities |
-| Documents | `/documents` | Browse analyzed documents |
-| Opportunities | `/opportunities` | Manage advocacy opportunities |
+| Home | `/` | The home map and numbers |
+| Data Explorer | `/data-explorer` | Maps and tables (the old `/dashboard`, `/analytics` and `/heatmap` go here) |
+| Search | `/search` | Meeting documents are a result type (the old `/documents` goes to `/search?types=meeting_documents`) |
+| State bills | `/policy-map` | Bills on a map (the old `/opportunities` goes here) |
 | Settings | `/settings` | Configure system |
 
 ---

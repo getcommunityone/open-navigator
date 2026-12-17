@@ -145,18 +145,18 @@ export default function AdvocacyTopics() {
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Link
-              to="/documents"
+              to="/search?types=meeting_documents"
               className="px-6 py-3 rounded-lg text-white font-semibold hover:shadow-lg transition-all"
               style={{ backgroundColor: '#52796F' }}
             >
               Search Meeting Minutes
             </Link>
             <Link
-              to="/opportunities"
+              to="/policy-map"
               className="px-6 py-3 rounded-lg font-semibold hover:shadow-lg transition-all border-2"
               style={{ borderColor: '#52796F', color: '#52796F' }}
             >
-              View All Opportunities
+              Browse State Bills
             </Link>
           </div>
         </div>
@@ -167,13 +167,13 @@ export default function AdvocacyTopics() {
             {TOPICS.map((topic, i) => {
               const Icon = topic.icon
               const label = advocacyMeetingCountLabel(countQueries[i]?.data)
-              const searchTo = new URLSearchParams({ search: topic.keywords[0] })
+              const searchTo = new URLSearchParams({ q: topic.keywords[0], types: 'meeting_documents' })
               if (stateCode) searchTo.set('state', stateCode)
               if (cityName) searchTo.set('city', cityName)
               return (
                 <Link
                   key={topic.title}
-                  to={`/documents?${searchTo.toString()}`}
+                  to={`/search?${searchTo.toString()}`}
                   className="bg-white rounded-lg shadow-sm p-6 hover:shadow-md transition-all group"
                 >
                   <div className="flex items-start justify-between mb-4">
@@ -245,7 +245,7 @@ export default function AdvocacyTopics() {
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Link
-              to="/heatmap"
+              to="/data-explorer"
               className="px-6 py-3 rounded-lg text-white font-semibold hover:shadow-lg transition-all"
               style={{ backgroundColor: '#354F52' }}
             >

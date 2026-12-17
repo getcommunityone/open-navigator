@@ -128,7 +128,7 @@ models:
         description: 'Meeting date (the decision''s meeting date); null when not known.'
         data_type: date
       - name: jurisdiction_name
-        description: 'Where.'
+        description: 'Name of the place (city, county or other government) where the meeting or decision happened, as the upstream meeting or decision row gives it.'
         data_type: text
       - name: state_code
         description: '2-letter state code.'

@@ -6,25 +6,31 @@ models:
       The jurisdictions each news story is about, by the gdelt_place rule (#1784): a county by GDELT's
       feature_id = jurisdictions.ansicode; a city or town by name inside the state and the county GDELT
       gives. One row per news_item_id and jurisdiction_id. A place that fits two jurisdictions in its
-      county gets no link.
+      county gets no link. Reads only GDELT place type 3 entries with a US state in stg_news_item.places;
+      several places of one story that reach the same jurisdiction collapse to one row.
     columns:
       - name: news_item_id
+        description: "The news story (stg_news_item.news_item_id)."
         tests:
           - not_null
           - relationships:
               arguments: {to: ref('stg_news_item'), field: news_item_id}
       - name: jurisdiction_id
+        description: >
+          A county (GDELT feature_id = jurisdictions.ansicode, same state) or a city or town (name match inside the
+          state and the GDELT county, via jurisdiction_county_crosswalk) the story is about.
         tests:
           - not_null
           - relationships:
               arguments: {to: ref('jurisdictions'), field: jurisdiction_id}
       - name: match_basis
+        description: "How the link was made. Always 'gdelt_place' today (#1784)."
         tests:
           - not_null
           - accepted_values:
               arguments: {values: ['gdelt_place']}
       - name: named_in_title
-        description: "The headline names the place as whole words."
+        description: "TRUE when the headline names the place as whole words (a county by its full name, a city by its name); TRUE if any of the story's places that reach this jurisdiction is named."
         tests: [not_null]
     data_tests:
       - dbt_utils.unique_combination_of_columns:

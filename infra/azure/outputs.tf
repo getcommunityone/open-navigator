@@ -45,5 +45,8 @@ output "services" {
     agilenav_url                             = module.services.agilenav_url
     agilenav_auth_client_id                  = module.services.agilenav_auth_client_id
     dev_site_url                             = module.services.dev_site_url
+    dev_site_ship_client_id                  = module.services.dev_site_ship_client_id
+    tenant_id                                = module.services.tenant_id
+    subscription_id                          = module.services.subscription_id
   }
 }

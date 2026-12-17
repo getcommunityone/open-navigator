@@ -49,6 +49,20 @@ export interface SiteSource {
   updated_at: string | null
 }
 
+/** One of the government's own links (#3912). */
+export interface StatementLink {
+  label: string
+  url: string
+}
+
+/** "From [government]" (#3912): the government's own words, written under a verified claim, shown apart from the record. */
+export interface GovernmentStatement {
+  government_name: string
+  description: string | null
+  links: StatementLink[]
+  updated_at: string | null
+}
+
 export interface CommunitySite {
   place: SitePlace
   kind: 'community' | 'government'
@@ -58,6 +72,8 @@ export interface CommunitySite {
   bodies: GoverningBody[]
   recent_meetings: SiteMeeting[]
   sources: SiteSource[]
+  /** Null (or absent) unless a verified claimant wrote it. */
+  from_government?: GovernmentStatement | null
 }
 
 export const NOT_OFFICIAL = 'This is not an official government website.'
@@ -96,4 +112,9 @@ export function ineligibleLine(site: Pick<CommunitySite, 'ineligible_reason' | '
 /** The body whose members answer "who represents you": the primary body, else none. */
 export function primaryBody(bodies: GoverningBody[]): GoverningBody | null {
   return bodies.find((b) => b.is_primary) ?? null
+}
+
+/** The heading of the government's own section: "From Testville". */
+export function fromGovernmentHeading(st: Pick<GovernmentStatement, 'government_name'>): string {
+  return `From ${st.government_name}`
 }

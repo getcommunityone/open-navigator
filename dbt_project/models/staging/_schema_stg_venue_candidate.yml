@@ -5,12 +5,37 @@ models:
     description: "Venue candidates typed from bronze.bronze_venue_candidate (#3380 part 2), one row per (source, jurisdiction_id, candidate_key)."
     columns:
       - name: source
+        description: "How the candidate was found: 'meeting' (a venue name said in meeting transcripts) or 'city_site' (a facility page on the city's website)."
         data_tests:
           - not_null
           - accepted_values:
               arguments:
                 values: ['meeting', 'city_site']
       - name: jurisdiction_id
+        description: "Our jurisdiction id for the government where the venue is."
         data_tests: [not_null]
       - name: candidate_key
+        description: "The normalised venue name with underscores for spaces (for a city-site facility with no usable name, its page URL); unique within source and jurisdiction."
         data_tests: [not_null]
+      - name: venue_name
+        description: "The venue's canonical name, trimmed. Rows with a blank name are dropped."
+      - name: name_variants
+        description: "Text array of the name forms matched for this venue (for 'meeting' rows, the forms searched in transcripts)."
+      - name: venue_kind
+        description: "The kind of venue the name carries (e.g. 'amphitheater', 'park'); null when none was recognised."
+      - name: state_code
+        description: "2-letter state code, uppercased."
+      - name: meeting_count
+        description: "Number of meeting videos whose transcripts mention the venue ('meeting' rows); 0 for 'city_site' rows."
+      - name: address
+        description: "Venue address when the source page gives one; null otherwise."
+      - name: page_url
+        description: "The city website page about the facility ('city_site' rows); null for 'meeting' rows."
+      - name: calendar_url
+        description: "Events calendar page found on the city's site, when found."
+      - name: calendar_feed_url
+        description: "Machine-readable calendar feed (e.g. iCal) found on the city's site, when found."
+      - name: matched_venue_id
+        description: "venue_id of the public_venue_seed venue this candidate matches by name in the same jurisdiction; null when new."
+      - name: fetched_at
+        description: "When the discovery run wrote the row. Only each source's newest run per state is kept."

@@ -78,11 +78,13 @@ schema:
     name: measure_title
     logicalType: string
     physicalType: text
+    description: The measure's title as the NCSL export gives it (its Measure Title / Title column). Part of the grain.
     required: true
   - id: measure_summary
     name: measure_summary
     logicalType: string
     physicalType: text
+    description: The NCSL summary of what the measure does. When the export repeats the measure once per topic, the longest summary is kept; NULL when the export has none.
   - id: measure_type
     name: measure_type
     logicalType: string

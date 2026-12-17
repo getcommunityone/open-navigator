@@ -54,21 +54,28 @@ models:
         description: "Full state name."
         data_type: text
       - name: body_name
+        description: "The body that met (council, board, commission), as the platform names it."
         data_type: text
       - name: title
+        description: "Meeting title. Legistar: the body name and the event comment joined with ' - '. Granicus: the meeting name."
         data_type: text
       - name: meeting_date
+        description: "Date of the meeting."
         data_type: date
       - name: meeting_time
         description: "Time as the platform lists it (e.g. '9:00 AM')."
         data_type: text
       - name: location
+        description: "Where the meeting was held, as the platform lists it (Legistar EventLocation); null when not given."
         data_type: text
       - name: agenda_url
+        description: "Link to the agenda file on the platform; null when none."
         data_type: text
       - name: minutes_url
+        description: "Link to the minutes file on the platform; null when none."
         data_type: text
       - name: video_url
+        description: "Link to the meeting video; null when the platform gives none. video_url_source says where it came from."
         data_type: text
       - name: video_url_source
         description: "'legistar' (EventVideoPath), 'granicus_clip' (Legistar clip id on the government's Granicus host) or 'granicus'."
@@ -77,12 +84,16 @@ models:
         description: "The meeting's page on the platform."
         data_type: text
       - name: has_agenda_text
+        description: "True when the platform served agenda item text (not text pulled from a PDF). The text is in event_meeting_document."
         data_type: boolean
       - name: has_minutes_text
+        description: "True when the platform served minutes text (notes, actions, roll call). The text is in event_meeting_document."
         data_type: boolean
       - name: has_captions
+        description: "True when the platform serves caption text for the meeting video. The text is in event_documents."
         data_type: boolean
       - name: transcription_status
+        description: "'captions' (the platform serves captions), 'queued_whisper' (a video URL but no captions, waiting for Whisper), 'video_url_unknown' (the platform says there is a video but gives no URL) or 'no_video'."
         data_type: text
         data_tests:
           - accepted_values:

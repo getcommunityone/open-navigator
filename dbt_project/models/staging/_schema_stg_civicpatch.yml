@@ -7,10 +7,23 @@ models:
     description: "One row per CivicPatch person (OCD person id) with office phone, email, profile URL and verification status."
     columns:
       - name: person_id
+        description: "Primary key: the Open Civic Data (OCD) person id CivicPatch gives the person."
         tests: [unique, not_null]
       - name: verification_status
         description: "unverified | machine-extracted | volunteer-verified | disputed."
         tests: [not_null]
+      - name: full_name
+        description: "The person's name as CivicPatch lists it; null when blank."
+      - name: phone
+        description: "Office phone from the CivicPatch contact block; null when blank."
+      - name: email
+        description: "Contact email from the CivicPatch contact block, lowercased; null when blank."
+      - name: profile_url
+        description: "Link to the person's official profile page, from the contact block; null when blank."
+      - name: source_url
+        description: "URL of the first source CivicPatch cites for the person."
+      - name: source_retrieved
+        description: "When CivicPatch retrieved that first source, as the text it gives (usually an ISO date)."
 
   - name: stg_civicpatch__official
     description: >
@@ -19,16 +32,58 @@ models:
       person's verification status. Feeds contact_official.
     columns:
       - name: membership_id
+        description: "Primary key: CivicPatch's id for the officeholding (one person in one office)."
         tests: [unique, not_null]
       - name: person_id
+        description: "OCD person id of the officeholder; joins to stg_civicpatch__person."
         tests:
           - not_null
           - relationships:
               to: ref('stg_civicpatch__person')
               field: person_id
       - name: office
+        description: "Our office type for the tier: county, government (municipal) or school_board."
         tests:
           - accepted_values:
               values: ['county', 'government', 'school_board']
       - name: state_code
+        description: "Two-letter state code, upper case."
         tests: [not_null]
+      - name: organization_id
+        description: "CivicPatch id of the body the office belongs to (council, county board, school board)."
+      - name: full_name
+        description: "Officeholder's name, from stg_civicpatch__person. Rows without a name are dropped."
+      - name: role
+        description: "The office held, as CivicPatch words it (for example Mayor or Council Member); null when blank."
+      - name: seat
+        description: "Seat, ward or district of the office; null when blank."
+      - name: how_seated
+        description: "How the person took office (for example elected or appointed), as CivicPatch gives it; null when blank."
+      - name: start_date
+        description: "Start of the term as a partial ISO date text (YYYY, YYYY-MM or YYYY-MM-DD); null when unknown."
+      - name: end_date
+        description: "End of the term as a partial ISO date text (YYYY, YYYY-MM or YYYY-MM-DD); null when open-ended or unknown."
+      - name: tier
+        description: "CivicPatch level of government: county, municipal or school."
+      - name: jurisdiction_name
+        description: "Name of the jurisdiction the body serves, else the body's own name."
+      - name: division_id
+        description: "Open Civic Data division id of the jurisdiction (ocd-division/...)."
+      - name: website_url
+        description: "The jurisdiction's website as CivicPatch lists it; null when blank."
+      - name: state
+        description: "Full state name, derived from state_code."
+      - name: phone
+        description: "Office phone, from the person record."
+      - name: email
+        description: "Contact email, from the person record."
+      - name: profile_url
+        description: "Official profile link, from the person record."
+      - name: source_url
+        description: "The membership's first source URL, else the person's first source URL."
+      - name: source_retrieved
+        description: "When that source was retrieved, as the text CivicPatch gives."
+      - name: verification_status
+        description: "How far to trust the record, from the person: unverified, machine-extracted, volunteer-verified or disputed."
+      - name: is_current
+        description: "True when the term has no end date, the end date is today or later (compared at its own precision), or the end date is not an ISO date."

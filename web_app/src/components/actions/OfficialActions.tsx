@@ -27,6 +27,19 @@ interface Props {
 
 const SHOWN = 3
 
+/** The first few officials, each with its actions. */
+export function OfficialList({ officials, topic, stateCode, city, subject }: Props & { officials: OfficialContact[] }) {
+  return (
+    <ul className="np-list" data-testid="official-actions">
+      {officials.slice(0, SHOWN).map((o) => (
+        <li key={o.official_id} className="np-item">
+          <OfficialRow official={o} topic={topic} stateCode={stateCode} city={city} subject={subject} />
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 /**
  * Contact your official (#2360, part of #2305): the place's current local officials with an official phone or email,
  * each with Call (and a script), Email (a draft) and Send to someone. Each control fires its key event:
@@ -51,15 +64,7 @@ export default function OfficialActions({ topic, stateCode, city, subject }: Pro
       </>
     )
   }
-  return (
-    <ul className="np-list" data-testid="official-actions">
-      {officials.slice(0, SHOWN).map((o) => (
-        <li key={o.official_id} className="np-item">
-          <OfficialRow official={o} topic={topic} stateCode={stateCode} city={city} subject={subject} />
-        </li>
-      ))}
-    </ul>
-  )
+  return <OfficialList officials={officials} topic={topic} stateCode={stateCode} city={city} subject={subject} />
 }
 
 /**

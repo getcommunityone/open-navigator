@@ -46,6 +46,7 @@ schema:
     name: name
     logicalType: string
     physicalType: text
+    description: The group's name as DeFlock lists it on its groups page.
     required: true
   - id: area
     name: area
@@ -120,13 +121,16 @@ schema:
     name: source_url
     logicalType: string
     physicalType: text
+    description: The DeFlock page the row was read from (https://deflock.org/groups); credited on every row.
     required: true
   - id: source_name
     name: source_name
     logicalType: string
     physicalType: text
+    description: Always 'DeFlock', the list this row comes from.
     required: true
   - id: fetched_at
     name: fetched_at
     logicalType: timestamp
     physicalType: timestamp with time zone
+    description: When the DeFlock page copy used for this row was saved (newest saved copy only).

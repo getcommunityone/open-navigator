@@ -55,6 +55,7 @@ schema:
     name: meeting_date
     logicalType: date
     physicalType: date
+    description: Meeting date, from segmented_meeting; null when unknown or the source date is in the future.
   - id: jurisdiction_id
     name: jurisdiction_id
     logicalType: string
@@ -67,14 +68,17 @@ schema:
     name: jurisdiction_name
     logicalType: string
     physicalType: text
+    description: Name of the government whose meeting it is, from segmented_meeting.
   - id: state_code
     name: state_code
     logicalType: string
     physicalType: text
+    description: 2-letter state code, from segmented_meeting.
   - id: state
     name: state
     logicalType: string
     physicalType: text
+    description: Full state name, from segmented_meeting.
   - id: comment_index
     name: comment_index
     logicalType: integer

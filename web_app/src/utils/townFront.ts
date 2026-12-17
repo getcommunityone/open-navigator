@@ -1,0 +1,45 @@
+// What a town's front page leads with (#4204): the records of its newest week with meetings, in the edition's own order.
+import type { EditionDetail, EditionLine } from '../api/editions'
+import { lineHref } from '../pages/ThisWeek'
+
+function byRank(lines: EditionLine[] | undefined): EditionLine[] {
+  return [...(lines ?? [])].filter((l) => l.title && l.title.trim()).sort((a, b) => a.rank_in_section - b.rank_in_section)
+}
+
+/** Up to three stories: the week's decisions first, then its meetings. A meeting a decision already came from isn't repeated. */
+export function topStories(edition: EditionDetail | null | undefined, max = 3): EditionLine[] {
+  if (!edition) return []
+  const decisions = byRank(edition.sections.decisions)
+  const used = new Set(decisions.slice(0, max).map((l) => videoIdOf(l)).filter(Boolean))
+  const meetings = byRank(edition.sections.meetings).filter((l) => !used.has(videoIdOf(l)))
+  return [...decisions, ...meetings].slice(0, max)
+}
+
+export function videoIdOf(line: Pick<EditionLine, 'source_url'>): string | null {
+  const m = /(?:youtube\.com\/watch\?(?:.*&)?v=|youtu\.be\/)([A-Za-z0-9_-]{11})/.exec(line.source_url)
+  return m ? m[1]! : null
+}
+
+/** Our own page for a line (its decision or its meeting), else the record itself. */
+export function storyLink(line: EditionLine): { to: string; internal: boolean } {
+  if (line.source_kind === 'decision') return { to: `/decisions/${encodeURIComponent(line.source_id)}`, internal: true }
+  const video = videoIdOf(line)
+  if (line.source_kind === 'meeting' && video) return { to: `/meetings/video/${video}`, internal: true }
+  return { to: lineHref(line), internal: false }
+}
+
+/** Agenda items dated today or later, soonest first. */
+export function comingUp(newest: EditionDetail | null | undefined, today: string): EditionLine[] {
+  return byRank(newest?.sections.next_week)
+    .filter((l) => l.occurred_on != null && l.occurred_on >= today)
+    .sort((a, b) => (a.occurred_on! < b.occurred_on! ? -1 : a.occurred_on! > b.occurred_on! ? 1 : 0))
+}
+
+/** The week whose meetings lead the page, and the newest week (its agenda items are what comes next). */
+export function frontWeeks(editions: { week_start: string; is_quiet: boolean }[]): { lead?: string; newest?: string } {
+  return { lead: editions.find((e) => !e.is_quiet)?.week_start, newest: editions[0]?.week_start }
+}
+
+export function localIsoDate(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}

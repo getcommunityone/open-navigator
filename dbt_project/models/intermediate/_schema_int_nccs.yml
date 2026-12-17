@@ -21,32 +21,46 @@ models:
           - unique
           - not_null
       - name: ntee_irs
+        description: "NTEE activity code the IRS assigns to the organization, trimmed. NULL when empty."
         data_type: varchar(20)
       - name: ntee_nccs
+        description: "NTEE activity code as NCCS assigns it, trimmed. NULL when empty."
         data_type: varchar(20)
       - name: nccs_level_1
+        description: "Top-level NCCS organization category, trimmed. Copied from NCCS; values not documented upstream."
         data_type: varchar(100)
       - name: org_name_current
+        description: "Most recent organization name for this EIN."
         data_type: text
       - name: city
+        description: "City of the organization address on its Form 990 (f990_org_addr_city)."
         data_type: varchar(100)
       - name: state_code
+        description: "2-letter state of the organization address on its Form 990, upper-cased and trimmed."
         data_type: varchar(2)
       - name: org_year_first
+        description: "First filing year for the organization, calendar year (integer). NULL when the source value is not a 4-digit year."
         data_type: integer
       - name: org_year_last
+        description: "Latest filing year, calendar year (integer). The row with the highest value per EIN is the one kept."
         data_type: integer
       - name: latitude
+        description: "Latitude of the organization address, decimal degrees, as NCCS gives it."
         data_type: double precision
       - name: longitude
+        description: "Longitude of the organization address, decimal degrees, as NCCS gives it."
         data_type: double precision
       - name: total_revenue_recent
+        description: "Total revenue on the most recent Form 990, US dollars (f990_total_revenue_recent)."
         data_type: bigint
       - name: total_assets_recent
+        description: "Total assets on the most recent Form 990, US dollars (f990_total_assets_recent)."
         data_type: bigint
       - name: source_ingested_at
+        description: "When the raw row was loaded into the bronze history table (loaded_at)."
         data_type: timestamp
       - name: dbt_loaded_at
+        description: "When dbt built this row (current_timestamp at build time)."
         # Same Postgres `current_timestamp` → `timestamptz` mismatch as the
         # staging contract; align so the table CREATE doesn't abort.
         data_type: timestamp with time zone

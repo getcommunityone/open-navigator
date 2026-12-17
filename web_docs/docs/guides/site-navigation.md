@@ -7,7 +7,8 @@ description: The shared header on every page — its links, the place control, t
 
 Every page, home included, renders one header: `web_app/src/components/SiteHeader.tsx`. Change it there and it changes
 everywhere. Issue: [#1191](https://github.com/getcommunityone/open-navigator/issues/1191). Why the tabs scroll to home
-sections: [Site look and navigation](../development/site-look-and-navigation.md).
+sections: [Site look and navigation](../development/site-look-and-navigation.md). The whole proposed site, page by page:
+[Site map](../development/site-map.md).
 
 ## Links
 
@@ -119,7 +120,24 @@ and puts the default title back when the page unmounts. Home keeps the default t
 | `/stories/:id` | `<Topic> — Data story \| Open Navigator`, e.g. `Guns — Data story \| Open Navigator` |
 | `/search?q=fluoride` | `Search: fluoride \| Open Navigator` |
 | `/jurisdictions` | `Places \| Open Navigator` |
-| `/jurisdiction/:id/meetings` | `<Jurisdiction name> — Meetings \| Open Navigator` |
+| `/jurisdiction/:id` | `Our Town: <Place, State> \| CommunityOne` |
+| `/jurisdiction/:id/meetings` (and `government`, `money`, `community`) | `Meetings: <Place, State> \| CommunityOne` |
 
 The story route takes the topic's name from the story registry or the topic catalog. It does not use the story's
 conclusion headline, because that is computed inside the story page.
+
+## Old addresses that redirect (#4211)
+
+These addresses no longer have a page. Each redirects and keeps the old link's `state`, `city`, `q` and other query
+parameters. The table is `web_app/src/data/oldPageRedirects.ts`, and `oldPageRedirects.test.tsx` checks every row.
+
+| Old address | Opens |
+|-------------|-------|
+| `/documents` | `/search?types=meeting_documents` (old `search=` becomes `q=`) |
+| `/services` | `/explore#explore-find-help` (Get help here needs a place id, so there is no place-free address) |
+| `/nonprofits-hf` | `/nonprofits` |
+| `/support` | `/chat` |
+| `/home-original`, `/design-lab` and its sub-routes | `/` |
+| `/dashboard`, `/analytics`, `/heatmap` | `/data-explorer` |
+| `/opportunities` | `/policy-map` (State bills) |
+| `/fact-checking`, `/debate-grader` | `/explore` |
