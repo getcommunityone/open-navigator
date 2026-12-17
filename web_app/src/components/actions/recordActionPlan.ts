@@ -1,7 +1,24 @@
 // What a record page offers the reader to do next (#4210). Pure, so it is tested. Every value comes from the record's own
 // API response; a field the record does not have means that action is left out, never filled in.
+import type { UpcomingItem } from '../../api/topicUpcoming'
 
-export type RecordKind = 'decision' | 'meeting' | 'body' | 'bill' | 'question' | 'topic' | 'organization'
+export type RecordKind =
+  | 'decision'
+  | 'meeting'
+  | 'body'
+  /** A state bill: its contact is a state legislator. */
+  | 'bill'
+  /** A local ordinance or a bill a local meeting took up: its contact is a local official. */
+  | 'ordinance'
+  | 'question'
+  | 'topic'
+  | 'cause'
+  | 'organization'
+  /** A place shown on another page (a dot on Compare communities). */
+  | 'place'
+
+/** The actions a record page can offer, as short codes. */
+export type ActionType = 'calendar' | 'officials' | 'legislator' | 'donate' | 'topic' | 'nonprofits' | 'place'
 
 export interface RecordActionInput {
   kind: RecordKind
@@ -19,6 +36,10 @@ export interface RecordActionInput {
   ein?: string | null
   orgName?: string | null
   isCompany?: boolean
+  /** A meeting's own date and details, when the record gives them; the calendar shows only while the date is ahead. */
+  meeting?: { date?: string | null; title?: string | null; bodyName?: string | null; url?: string | null } | null
+  /** A cause's name, for the search that finds nonprofits working on it. */
+  causeName?: string | null
 }
 
 export interface RecordActionPlan {
@@ -26,6 +47,45 @@ export interface RecordActionPlan {
   place: { id: string; name: string } | null
   topic: { slug: string; name: string } | null
   donate: { ein: string; name: string; stateCode: string | null } | null
+  calendar: UpcomingItem | null
+  legislator: { stateCode: string } | null
+  nonprofits: { cause: string; href: string } | null
+}
+
+/** Which action leads, from most to least direct. The first one the record really has is the page's one main action. */
+const LEAD: readonly ActionType[] = ['calendar', 'officials', 'legislator', 'donate', 'nonprofits', 'topic', 'place']
+
+/** The page's one main action, or null when the record offers none (#4252). */
+export const primaryAction = (p: RecordActionPlan): ActionType | null => LEAD.find((a) => p[a]) ?? null
+
+/** Today as YYYY-MM-DD where the reader is. */
+export const localToday = (now = new Date()): string =>
+  `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+
+/** The calendar entry for a meeting still ahead. A past meeting, or one with no full date, gets none. */
+export function upcomingMeeting(i: RecordActionInput, today: string): UpcomingItem | null {
+  const date = (i.meeting?.date ?? '').slice(0, 10)
+  if (i.kind !== 'meeting' || !/^\d{4}-\d{2}-\d{2}$/.test(date) || date < today) return null
+  if (!/^[A-Za-z]{2}$/.test(i.stateCode ?? '') || !i.meeting?.url) return null
+  return {
+    upcoming_id: `${date}-${i.placeName ?? ''}`,
+    kind: 'meeting',
+    match_basis: 'agenda_text',
+    date,
+    time: null,
+    jurisdiction_name: i.placeName ?? null,
+    state_code: (i.stateCode as string).toUpperCase(),
+    state: null,
+    body_name: i.meeting.bodyName ?? null,
+    title: i.meeting.title ?? null,
+    location: null,
+    source_url: i.meeting.url,
+    source_label: 'Meeting page',
+    matched_text: '',
+    prior_meeting_date: null,
+    prior_url: null,
+    tentative: false,
+  }
 }
 
 // Types whose officials are listed by the city/town name (GET /api/officials/contacts matches a city or town).
@@ -58,8 +118,8 @@ export function validEin(ein: string | null | undefined): string | null {
   return /^\d{9}$/.test(d) ? d : null
 }
 
-export function recordActionPlan(i: RecordActionInput): RecordActionPlan {
-  const placeKinds: RecordKind[] = ['decision', 'meeting', 'body']
+export function recordActionPlan(i: RecordActionInput, today: string = localToday()): RecordActionPlan {
+  const placeKinds: RecordKind[] = ['decision', 'meeting', 'body', 'ordinance', 'place']
   const local = placeKinds.includes(i.kind)
   const city = local ? officialsCity(i) : null
   const id = local ? (i.jurisdictionId ?? '').trim() : ''
@@ -70,11 +130,15 @@ export function recordActionPlan(i: RecordActionInput): RecordActionPlan {
   const topic = (i.kind === 'topic' || i.kind === 'question' || i.kind === 'bill') && i.topic?.slug ? i.topic : null
   const ein = i.kind === 'organization' && !i.isCompany ? validEin(i.ein) : null
   const donate = ein && i.orgName?.trim() ? { ein, name: i.orgName.trim(), stateCode: /^[A-Za-z]{2}$/.test(i.stateCode ?? '') ? (i.stateCode as string).toUpperCase() : null } : null
+  const cause = i.kind === 'cause' ? (i.causeName ?? '').trim() : ''
   return {
-    officials: city ? { stateCode: (i.stateCode as string).toUpperCase(), city } : null,
+    officials: city && i.kind !== 'place' ? { stateCode: (i.stateCode as string).toUpperCase(), city } : null,
     place,
     topic,
     donate,
+    calendar: upcomingMeeting(i, today),
+    legislator: i.kind === 'bill' && /^[A-Za-z]{2}$/.test(i.stateCode ?? '') ? { stateCode: (i.stateCode as string).toUpperCase() } : null,
+    nonprofits: cause ? { cause, href: `/search?${new URLSearchParams({ q: cause, types: 'organizations' })}` } : null,
   }
 }
 
@@ -105,7 +169,39 @@ export function withPlace(
   return ok ? { ...p, place: { id: found.jurisdiction_id, name: townNameOf(found.name) } } : p
 }
 
-export const hasAnyAction = (p: RecordActionPlan): boolean => Boolean(p.officials || p.place || p.topic || p.donate)
+/**
+ * The plan once the officials' contacts are known: with none on record and a place to follow, following leads instead, so
+ * the main action never opens on "nothing on record".
+ */
+export const withContacts = (p: RecordActionPlan, anyContact: boolean | undefined): RecordActionPlan =>
+  anyContact === false && p.officials && p.place ? { ...p, officials: null } : p
+
+export const hasAnyAction = (p: RecordActionPlan): boolean => primaryAction(p) !== null
+
+/** Where a reader finds and writes to their state legislators by address. OpenStates' own finder sends readers here. */
+export const FIND_LEGISLATOR_URL = 'https://pluralpolicy.com/find-your-legislator/'
+
+/** The main action in words, for the bar at the bottom of a phone. */
+export function primaryLabel(p: RecordActionPlan): string | null {
+  switch (primaryAction(p)) {
+    case 'calendar':
+      return 'Add to calendar'
+    case 'officials':
+      return `Contact ${p.officials!.city}’s officials`
+    case 'legislator':
+      return 'Find your state legislators'
+    case 'donate':
+      return `Give to ${p.donate!.name}`
+    case 'nonprofits':
+      return `Find ${p.nonprofits!.cause} nonprofits`
+    case 'topic':
+      return `Follow ${p.topic!.name}`
+    case 'place':
+      return `Get ${p.place!.name}’s weekly email`
+    default:
+      return null
+  }
+}
 
 /** What the email draft and call script say when the record has no curated topic (a decision, meeting or board). */
 export const GENERAL_SUBJECT = 'local government decisions'

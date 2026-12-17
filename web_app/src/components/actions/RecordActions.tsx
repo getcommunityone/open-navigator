@@ -1,104 +1,231 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
 import { fetchDonationConfig, type DonationConfig } from '../../api/donations'
 import { fetchPlace } from '../../api/places'
 import { gaClientId, track } from '../../lib/analytics'
+import { fetchOfficialContacts } from '../../api/officialContacts'
 import { everyOrgDonateUrl, newPartnerDonationId } from '../../utils/donateLink'
 import FollowTargetButton from '../FollowTargetButton'
+import NewsletterSignup from '../NewsletterSignup'
+import MeetingActions from './MeetingActions'
 import OfficialActions from './OfficialActions'
 import {
+  FIND_LEGISLATOR_URL,
   GENERAL_SUBJECT,
   hasAnyAction,
   placeToLookUp,
+  primaryAction,
+  primaryLabel,
   recordActionPlan,
+  withContacts,
   withGiving,
   withPlace,
   type RecordActionInput,
   type RecordActionPlan,
 } from './recordActionPlan'
 
+export const RECORD_ACTIONS_ID = 'record-actions'
+const PHONE = '(max-width: 767px)'
+
+/** Filled: the page has one of these, its main action. */
+export const MAIN_BUTTON = 'inline-flex min-h-[44px] items-center rounded-lg bg-[#354F52] px-4 py-2 text-sm font-semibold text-white hover:bg-[#2b4043]'
+
 /**
- * "What you can do" at the end of a record page (#4210): contact an official of the place, then follow it (decision,
- * meeting, board); follow the topic (bill, question, topic); give to a nonprofit (organization). Everything shown comes
- * from the record's own fields, so a record without the field simply has no such action, and a record with none shows
- * nothing at all, not even the heading. The reused controls fire their own events; nothing is fired here except
- * `donate_start` on the donate click, the same event the Give line sends.
- * The controls load their data only once the block is near the screen, so a record page loads no slower.
+ * "What you can do" on a record page (#4210, #4252): one main action, then the others the record has, at most two. The main
+ * one is picked by `primaryAction`: add an upcoming meeting to a calendar, contact a leader, give to a nonprofit, or follow.
+ * Everything shown comes from the record's own fields, so a record without the field simply has no such action, and a record
+ * with none shows nothing at all, not even the heading.
+ *
+ * On a phone the main action is also in a bar at the bottom of the screen until the reader reaches the block (`bar`).
+ * Only one `RecordActions` with a bar belongs on a page. The controls load their data once the block is near the screen, or
+ * straight away on a phone, where the bar must name an action that really works.
  */
-export default function RecordActions(props: RecordActionInput) {
+export default function RecordActions({ bar = true, heading = 'What you can do', ...props }: RecordActionInput & { bar?: boolean; heading?: string }) {
   const full = recordActionPlan(props)
   // Giving is the only thing an organization page offers, so ask whether it is switched on first: otherwise the heading
   // would show with nothing under it.
   const giving = useQuery({ queryKey: ['donations', 'config'], queryFn: fetchDonationConfig, staleTime: 60 * 60_000, retry: 0, enabled: Boolean(full.donate) })
   const ref = useRef<HTMLElement | null>(null)
   const [near, setNear] = useState(false)
-  // A decision or meeting names its city but not its place id, so ask for it once the block is near the screen.
+  const [phone, setPhone] = useState(false)
+  // Below: the block is still further down the page. Only then does the bar show.
+  const [below, setBelow] = useState(false)
+  const load = near || (bar && phone)
+  // A decision or meeting names its city but not its place id, so ask for it.
   const lookup = placeToLookUp(full)
   const found = useQuery({
     queryKey: ['place', 'by-name', lookup?.state, lookup?.city],
     queryFn: () => fetchPlace(lookup as { state: string; city: string }),
     staleTime: 60 * 60_000,
     retry: 0,
-    enabled: near && Boolean(lookup),
+    enabled: load && Boolean(lookup),
   })
-  const plan = withPlace(withGiving(full, giving.data), found.data, props.jurisdictionType)
+  // The same query OfficialActions makes, so it is asked once.
+  const contacts = useQuery({
+    queryKey: ['officials', 'contacts', full.officials?.stateCode, full.officials?.city],
+    queryFn: () => fetchOfficialContacts(full.officials!.stateCode, full.officials!.city),
+    staleTime: 30 * 60_000,
+    retry: 1,
+    enabled: load && Boolean(full.officials),
+  })
+  const c = contacts.data
+  const anyContact = c ? Boolean((c.available && c.officials.length > 0) || c.office_contact?.phone || c.office_contact?.email) : undefined
+  const plan = withContacts(withPlace(withGiving(full, giving.data), found.data, props.jurisdictionType), anyContact)
+  const any = hasAnyAction(plan)
+
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return
+    const mq = window.matchMedia(PHONE)
+    const set = () => setPhone(mq.matches)
+    set()
+    mq.addEventListener?.('change', set)
+    return () => mq.removeEventListener?.('change', set)
+  }, [])
+
   useEffect(() => {
     const el = ref.current
-    if (!el || near) return
+    if (!el) return
     if (typeof IntersectionObserver === 'undefined') {
       setNear(true)
       return
     }
-    const io = new IntersectionObserver(
+    const nearIo = new IntersectionObserver(
       (entries) => {
         if (entries.some((e) => e.isIntersecting)) {
           setNear(true)
-          io.disconnect()
+          nearIo.disconnect()
         }
       },
       { rootMargin: '400px' },
     )
-    io.observe(el)
-    return () => io.disconnect()
-  }, [near, plan.officials?.city, plan.place?.id, plan.topic?.slug, plan.donate?.ein])
-  if (!hasAnyAction(plan)) return null
+    const seenIo = new IntersectionObserver((entries) => {
+      const e = entries[entries.length - 1]
+      if (e) setBelow(!e.isIntersecting && e.boundingClientRect.top > 0)
+      // The bar covers the bottom of the screen, so the block counts as reached only once its button clears the bar.
+    }, { rootMargin: '0px 0px -120px 0px' })
+    nearIo.observe(el)
+    seenIo.observe(el)
+    return () => {
+      nearIo.disconnect()
+      seenIo.disconnect()
+    }
+  }, [any])
+
+  const go = () => {
+    setNear(true)
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    ref.current?.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' })
+    ref.current?.focus({ preventScroll: true })
+  }
+
+  if (!any) return null
+  // While the officials are still being looked up the bar waits: it never names an action that may not be there.
+  const settled = !plan.officials || (contacts.isFetched && anyContact !== false)
   return (
-    <section ref={ref} aria-labelledby="record-actions-h" className="mt-6 rounded-lg border border-gray-200 bg-white p-5 text-left" data-testid="record-actions">
-      <h2 id="record-actions-h" className="text-lg font-bold text-gray-900">What you can do</h2>
-      {near ? <RecordActionsView plan={plan} donationConfig={giving.data} /> : <div className="mt-3 min-h-[44px]" aria-hidden="true" />}
-    </section>
+    <>
+      <section
+        ref={ref}
+        id={bar ? RECORD_ACTIONS_ID : undefined}
+        tabIndex={-1}
+        aria-label={heading}
+        className="mt-6 scroll-mt-24 rounded-lg border border-gray-200 bg-white p-5 text-left focus:outline-none"
+        data-testid="record-actions"
+      >
+        <h2 className="text-lg font-bold text-gray-900">{heading}</h2>
+        {near ? <RecordActionsView plan={plan} donationConfig={giving.data} /> : <div className="mt-3 min-h-[44px]" aria-hidden="true" />}
+      </section>
+      {bar && phone && below && settled && <RecordActionBar plan={plan} donationConfig={giving.data} onGo={go} />}
+    </>
   )
 }
 
-/** The controls themselves (what the tests render): the main action first, the others after it. */
-export function RecordActionsView({ plan, donationConfig }: { plan: RecordActionPlan; donationConfig?: DonationConfig }) {
+/**
+ * The main action at the bottom of a phone's screen (#4252). A link goes straight to its page; the others bring the reader
+ * to the block, where the choices are. It leaves the lower right corner free for the page's own Close button, and sits on
+ * top of a bottom menu when the page has one (`--phone-nav-height`).
+ */
+export function RecordActionBar({ plan, donationConfig, onGo }: { plan: RecordActionPlan; donationConfig?: DonationConfig; onGo: () => void }) {
+  const label = primaryLabel(plan)
+  if (!label) return null
+  const main = primaryAction(plan)
   return (
-    <div className="mt-3 space-y-4 [&_*]:max-w-full">
+    <div
+      className="fixed inset-x-0 z-30 border-t border-gray-200 bg-white py-3 pl-4 pr-20 shadow-[0_-2px_8px_rgba(0,0,0,0.08)] md:hidden"
+      style={{ bottom: 'var(--phone-nav-height, 0px)', paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
+      data-testid="record-actions-bar"
+    >
+      {main === 'donate' && plan.donate ? (
+        <DonateLinkView nonprofit={plan.donate} config={donationConfig} note={false} />
+      ) : main === 'legislator' ? (
+        <LegislatorLink />
+      ) : main === 'nonprofits' && plan.nonprofits ? (
+        <Link to={plan.nonprofits.href} className={BAR_BUTTON}>{label}</Link>
+      ) : (
+        <button type="button" onClick={onGo} className={BAR_BUTTON}>{label}</button>
+      )}
+    </div>
+  )
+}
+const BAR_BUTTON = `${MAIN_BUTTON} w-full justify-center`
+
+function LegislatorLink() {
+  return (
+    <a href={FIND_LEGISLATOR_URL} target="_blank" rel="noopener noreferrer" className={MAIN_BUTTON}>
+      Find your state legislators ↗
+    </a>
+  )
+}
+
+/** The controls themselves (what the tests render): the main action first, the only filled one, the others after it. */
+export function RecordActionsView({ plan, donationConfig }: { plan: RecordActionPlan; donationConfig?: DonationConfig }) {
+  const main = primaryAction(plan)
+  return (
+    <div className="mt-3 space-y-4 [&_*]:max-w-full" data-main-action={main ?? undefined}>
+      {plan.calendar && (
+        <div data-testid="record-actions-calendar">
+          <MeetingActions item={plan.calendar} topic="" subject="" lead />
+        </div>
+      )}
       {plan.officials && (
         <div data-testid="record-actions-officials">
           <p className="mb-1 text-sm font-semibold text-gray-800">Contact your officials in {plan.officials.city}</p>
           {/* No curated topic on this record: the empty topic is dropped from the analytics event, and the draft reads
               "about local government decisions". */}
-          <OfficialActions topic="" stateCode={plan.officials.stateCode} city={plan.officials.city} subject={GENERAL_SUBJECT} />
+          <OfficialActions topic="" stateCode={plan.officials.stateCode} city={plan.officials.city} subject={GENERAL_SUBJECT} lead={main === 'officials'} />
         </div>
       )}
-      {plan.place && (
-        <div data-testid="record-actions-place">
-          <FollowTargetButton targetType="place" targetId={plan.place.id} name={plan.place.name} showCount={false} />
+      {plan.legislator && (
+        <div data-testid="record-actions-legislator">
+          <LegislatorLink />
+          <p className="mt-1 text-sm text-gray-600">Your state legislators write and vote on state law. Opens Plural, where you find yours by address.</p>
+        </div>
+      )}
+      {plan.donate && <DonateLinkView nonprofit={plan.donate} config={donationConfig} />}
+      {plan.nonprofits && (
+        <div data-testid="record-actions-nonprofits">
+          <Link to={plan.nonprofits.href} className={MAIN_BUTTON}>Find {plan.nonprofits.cause} nonprofits</Link>
+          <p className="mt-1 text-sm text-gray-600">Searches our records for the name. Each nonprofit&apos;s page says how to give.</p>
         </div>
       )}
       {plan.topic && (
         <div data-testid="record-actions-topic">
-          <FollowTargetButton targetType="topic" targetId={plan.topic.slug} name={plan.topic.name} showCount={false} />
+          <FollowTargetButton targetType="topic" targetId={plan.topic.slug} name={plan.topic.name} showCount={false} quiet={main !== 'topic'} />
         </div>
       )}
-      {plan.donate && <DonateLinkView nonprofit={plan.donate} config={donationConfig} />}
+      {plan.place && (
+        <div data-testid="record-actions-place">
+          {/* #4251: an address box for a signed-out reader, the one-press follow for a signed-in one. */}
+          {main !== 'place' && <p className="mb-1 text-sm font-semibold text-gray-800">Get {plan.place.name}&apos;s week by email</p>}
+          <NewsletterSignup jurisdictionId={plan.place.id} placeName={plan.place.name} quiet={main !== 'place'} />
+        </div>
+      )}
     </div>
   )
 }
 
 /** A link to give to the nonprofit through Every.org; hidden while donations are not turned on (the Give line's switch). */
-export function DonateLinkView({ nonprofit, config }: { nonprofit: NonNullable<RecordActionPlan['donate']>; config: DonationConfig | undefined }) {
+export function DonateLinkView({ nonprofit, config, note = true }: { nonprofit: NonNullable<RecordActionPlan['donate']>; config: DonationConfig | undefined; note?: boolean }) {
   if (!config?.enabled || !config.communityone_slug) return null
   const onClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
     const url = everyOrgDonateUrl({
@@ -126,11 +253,11 @@ export function DonateLinkView({ nonprofit, config }: { nonprofit: NonNullable<R
         rel="noopener noreferrer"
         onClick={onClick}
         data-give="nonprofit"
-        className="inline-flex min-h-[44px] items-center rounded-lg bg-[#354F52] px-4 py-2 text-sm font-semibold text-white hover:bg-[#2b4043]"
+        className={MAIN_BUTTON}
       >
         Give to {nonprofit.name} ↗
       </a>
-      <p className="mt-1 text-sm text-gray-600">Opens Every.org, which handles the payment. We never see your card.</p>
+      {note && <p className="mt-1 text-sm text-gray-600">Opens Every.org, which handles the payment. We never see your card.</p>}
     </div>
   )
 }
