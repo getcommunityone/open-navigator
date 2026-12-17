@@ -10,11 +10,11 @@ The proposed future site, checked against the code on December 17, 2026. Issue:
 
 | Mark | Meaning | Items |
 |---|---|---|
-| ✅ | On the site: built, in the current code | 222 |
-| 🟡 | Partly there: some of it is built | 49 |
-| ⬜ | New: not built | 33 |
+| ✅ | On the site: built, in the current code | 232 |
+| 🟡 | Partly there: some of it is built | 40 |
+| ⬜ | New: not built | 34 |
 
-*(added)* marks 107 items that were missing from the original proposal. "On the site" was read from the code; each page was
+*(added)* marks 109 items that were missing from the original proposal. "On the site" was read from the code; each page was
 not clicked through. communityone.com runs an older build than the code: see [Which site has what](#which-site-has-what).
 
 How the header works today: [Site navigation](../guides/site-navigation.md). Why it has three items:
@@ -50,7 +50,7 @@ Last, after the reader gets something useful: ⬜ ask for a yearly gift.
 | Step | Work | Starting point |
 |---|---|---|
 | **1. Clean up** | Quality reports admin only, made-up events removed, every state in search, working Places filters | Done in the code December 16, 2026; not on communityone.com yet |
-| **Next. An action on every path** | Subscribe, donate, contact a leader or follow on every record page, and each one counted | The buttons and the Google tracking exist; most record pages don't use them |
+| **Next. An action on every path** | Subscribe, donate, contact a leader or follow on every record page, and each one counted | Done in the code December 17, 2026: each record page ends in one main action where the record has what it needs (#4252), and the sign-up needs no account (#4251); not on communityone.com yet |
 | **2. Three doors** | Data stories opens /stories; Your town gets its own page; home introduces all three | Done in the code December 17, 2026 (#4138); not on communityone.com yet |
 | **3. Your town front page** | Photo banner, masthead, place paper, meetings, government and Find local help on one page | Nearly every part exists, on separate pages |
 | **4. Money and meetings move in** | Where your taxes go and Government spending get addresses under Your town | Both work today |
@@ -209,7 +209,7 @@ Local news, government and community.
   - ✅ The guessing game
   - ✅ The grandkids forecast
 - ✅ **Our Town Weekly** `/this-week/…`
-  - ✅ Subscribe: turned on by following a place
+  - ✅ Subscribe: with an email address, no account needed (#4251), or by following a place
   - ✅ Latest edition
   - ✅ Previous editions, by year
   - ✅ Manage alerts
@@ -638,7 +638,7 @@ A shelter that keeps its address private never shows one. Crashes and cameras ge
 
 ## Every drill-down, and the action it should end in
 
-Today most paths stop at a record. "Has it today" says whether the action is there now.
+The plan is for no path to stop at a record. "Has it today" says whether the action is there now.
 
 | From | Path | Should end in | Has it today |
 |---|---|---|---|
