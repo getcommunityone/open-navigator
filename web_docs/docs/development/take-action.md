@@ -140,7 +140,8 @@ The Access to health care story's "What you can do" screen ends with **Book a he
 ## The $1 a year ask, after the action (#4224)
 
 Once a meeting action or a call or email to an official succeeds, one small card asks "Did this help?" and offers **Give $1 a
-year**, **Use PayPal** and **Not now**. It never shows before the action, and at most once per visit. The wording, the two
+year**, **Use PayPal** and **Not now**. It never shows before the action, and at most once per visit. A
+"Not now" is kept for 90 days. The wording, the two
 payment pages and what isn't counted yet are in [Donations](./donations.md).
 
 ## Add to your phone (#2367)

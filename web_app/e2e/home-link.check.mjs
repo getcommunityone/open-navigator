@@ -92,7 +92,7 @@ for (const [w, h] of [[360, 740], [412, 915], [1440, 900]]) {
   await page.waitForURL((url) => url.searchParams.get('q') === 'data centers')
   const searchUrl = new URL(page.url())
   ok(searchUrl.searchParams.get('state') === 'AL' && searchUrl.searchParams.get('city') === 'Tuscaloosa', 'submitting search keeps the query and place')
-  const filters = page.getByRole('dialog', { name: 'Advanced Filters' })
+  const filters = page.getByRole('dialog', { name: 'Filters', exact: true })
   await page.getByRole('button', { name: /^Filters/ }).click()
   await filters.waitFor()
   ok(true, 'Search opens its filters from the button beside its box')

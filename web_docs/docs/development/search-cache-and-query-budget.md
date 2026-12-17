@@ -33,6 +33,8 @@ Each `/api/search` type runs one row query, plus one count query when it has one
   timed out, the API names the type in `timed_out_types` and the page says "This search took too long" with a
   **Try again** button, never "No results found". Code: `web_app/src/lib/searchTabState.ts`; tests:
   `web_app/src/lib/searchTabState.test.ts` and `tests/test_api_search_timed_out_types_4162.py`.
+- **The headline never counts what is missing (#4267).** With a type left uncounted it says "At least 1,200 results", or
+  just "Results" when nothing else was found, never "0 results" (`totalLabel`).
 - **Typing preview.** Four types instead of nine. The dropdown's footer now reads "See all results", without a
   number: the total of four types would not match the total the full search shows.
 

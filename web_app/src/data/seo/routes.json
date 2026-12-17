@@ -251,6 +251,12 @@
       "priority": "0.3"
     },
     {
+      "path": "/text-alerts",
+      "title": "Text alerts",
+      "description": "What CommunityOne Navigator text alerts are, how often they come, how to sign up and how to stop them.",
+      "sitemap": false
+    },
+    {
       "path": "/chat",
       "title": "Chat & contact",
       "description": "Ask questions about local government meetings, or get in touch with CommunityOne.",

@@ -15,7 +15,7 @@ export interface PhoneState {
 }
 
 /** The version of the consent wording in `TextAlertsPanel`. Change it whenever that wording changes. */
-export const TEXT_CONSENT_VERSION = '2026-12'
+export const TEXT_CONSENT_VERSION = '2026-12-17'
 
 export const phoneKey = ['me', 'phone'] as const
 

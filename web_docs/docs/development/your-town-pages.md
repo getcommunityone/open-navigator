@@ -86,8 +86,9 @@ event it already sends ([Analytics events](./analytics-events.md)).
 |---|---|
 | Front Page | Follow the town for Our Town Weekly, sent on Mondays |
 | Government | Call or email an official at their official address; the reader's own phone or mail app opens it |
-| Community | Give, with the site's one give control ([Donations](./donations.md)) |
-| Meetings, Where your taxes go | Follow the town |
+| Community | Call a shelter, food pantry or health center, or open its page. No ask for money: the reader may need help now (#4288) |
+| Meetings | Follow the town |
+| Where your taxes go | Follow the town, then the $1 a year ask ([Donations](./donations.md)) |
 
 ## Tabs that wait for records
 

@@ -58,6 +58,16 @@ export function hasUncountedType(
   return selectedTypes.some((t) => !ALWAYS_SHOWN.has(t) && typeof typeTotals?.[t] !== 'number')
 }
 
+/**
+ * The headline's total. With a type left uncounted the sum is a floor, so it says "At least"; a floor of 0 says nothing,
+ * so there is no number at all, never "0 results".
+ */
+export function totalLabel(total: number, uncounted: boolean): string {
+  if (uncounted && total === 0) return 'Results'
+  const n = `${total.toLocaleString()} ${total === 1 ? 'result' : 'results'}`
+  return uncounted ? `At least ${n}` : n
+}
+
 export type ResultListState = 'timed_out' | 'empty' | 'results'
 
 /** What the active tab's list shows: a "took too long, try again" note, "no results", or its rows. */
