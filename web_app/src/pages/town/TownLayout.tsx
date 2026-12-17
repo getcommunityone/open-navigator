@@ -13,11 +13,11 @@ import LoadError from '../../components/loading/LoadError'
 import PageSkeleton from '../../components/loading/PageSkeleton'
 import LazyRouteBoundary from '../../components/LazyRouteBoundary'
 import { SUBSCRIPTIONS_PATH } from '../../utils/headerPlace'
-import { mastheadDate, townCrumbs, townTabs } from '../../utils/townPaths'
+import { townCrumbs, townDateline, townTabs } from '../../utils/townPaths'
 
 /**
  * The frame every Your town page shares (#4204), laid out as the owner's site map has it (4.1): State / County / City,
- * the town's own photo with its credit, the newspaper masthead, the tabs, then Our Town Weekly, Get alerts and Follow.
+ * the newspaper masthead on the town's own photo with its credit (#4326), the tabs, then Our Town Weekly, Get alerts and Follow.
  * The tabs are links to pages with their own addresses, never in-page state.
  */
 
@@ -35,7 +35,8 @@ export function townLabel(place: Pick<PlaceIdentity, 'name' | 'state'>): string 
 
 export function TownMasthead({ place, photo, front, weekly = true, today = new Date() }: {
   place: PlaceIdentity
-  photo: PlacePhoto | null
+  /** Undefined while it is being looked up, null when the town has none. */
+  photo: PlacePhoto | null | undefined
   /** On the front page the town's name is the page's heading; a section page has its own. */
   front: boolean
   /** Whether the town has a weekly edition; without one, nothing links to it. */
@@ -72,19 +73,15 @@ export function TownMasthead({ place, photo, front, weekly = true, today = new D
         </ol>
       </nav>
 
-      {photo && <PlacePhotoHeader placeName={townLabel(place)} photo={photo} />}
-
-      <div className="grid grid-cols-1 items-end gap-1 py-4 text-center sm:grid-cols-[1fr_auto_1fr]" data-testid="town-masthead">
-        <p className="order-2 text-sm text-gray-700 sm:order-1 sm:text-left">{mastheadDate(today)}</p>
-        <div className="order-1 sm:order-2">
-          <p className="text-sm font-semibold tracking-[0.2em] text-gray-700">Our Town</p>
-          <Name className="text-4xl font-bold leading-tight text-gray-900 sm:text-5xl" style={{ fontFamily: 'var(--font-display)' }}>
-            {place.name}
-          </Name>
+      <PlacePhotoHeader placeName={townLabel(place)} photo={photo}>
+        <div data-testid="town-masthead">
+          <p className="place-banner__eyebrow">Our Town</p>
+          <Name className="place-banner__name">{place.name}</Name>
+          <p className="place-banner__dateline">{townDateline(place, today)}</p>
         </div>
-      </div>
+      </PlacePhotoHeader>
 
-      <nav aria-label={`${place.name} sections`} className="border-y-2 border-gray-900" data-testid="town-tabs">
+      <nav aria-label={`${place.name} sections`} className="mt-3 border-y-2 border-gray-900" data-testid="town-tabs">
         <ul ref={strip} className="flex gap-x-1 overflow-x-auto sm:flex-wrap sm:justify-center">
           {townTabs(id, weekly).map((t) => (
             <li key={t.key} className="shrink-0">
@@ -169,7 +166,7 @@ export default function TownLayout() {
         )}
         {place.data && (
           <>
-            <TownMasthead place={place.data} photo={photo.data?.photo ?? null} front={isFrontPage(pathname)} weekly={!editions.isSuccess || editions.data.editions.length > 0} />
+            <TownMasthead place={place.data} photo={photo.isPending ? undefined : (photo.data?.photo ?? null)} front={isFrontPage(pathname)} weekly={!editions.isSuccess || editions.data.editions.length > 0} />
             <div className="pt-6">
               {/* Its own boundary, so the masthead and tabs stay while a tab's code loads. */}
               <LazyRouteBoundary key={pathname} name="This section">
