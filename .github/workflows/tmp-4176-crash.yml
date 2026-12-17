@@ -30,7 +30,7 @@ jobs:
           pip install -q --no-deps -e packages/core -e packages/core-lib -e packages/datamodels -e packages/agents -e packages/ingestion -e packages/llm
           pip install -q aiolimiter aiosqlite h2 zipfile-deflate64 google-genai
           if [ -n "${{ matrix.pin }}" ]; then pip install -q "${{ matrix.pin }}"; fi
-          sudo apt-get install -y -q gdb >/dev/null
+          (sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends gdb) >/dev/null || echo "no gdb"
       - name: run
         env:
           REQUIRE_DB_TESTS: '1'
