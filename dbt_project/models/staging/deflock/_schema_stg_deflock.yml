@@ -63,15 +63,29 @@ models:
       independently run and are not affiliated with DeFlock.
     columns:
       - name: group_key
+        description: "Primary key: md5 of the lower-cased name, the state heading and the link."
         tests:
           - unique
           - not_null
       - name: name
+        description: "Group name as the page shows it."
         tests:
           - not_null
       - name: state
+        description: "State heading the group is listed under, as shown (for example 'Alabama' or 'Canada - Ontario')."
         tests:
           - not_null
       - name: country
+        description: "'US' for groups in the US section; otherwise the part of the heading before ' - ' (for example 'Canada')."
         tests:
           - not_null
+      - name: area
+        description: "City or area text the page gives; null when blank or 'n/a'."
+      - name: link_url
+        description: "The group's own link, as listed; null when none."
+      - name: link_kind
+        description: "Where the link points: a social network by host (instagram, facebook, discord, linktree, x, ...) or 'website'; null when no link."
+      - name: source_url
+        description: "Page the group was read from (https://deflock.org/groups)."
+      - name: fetched_at
+        description: "When the page copy was fetched."

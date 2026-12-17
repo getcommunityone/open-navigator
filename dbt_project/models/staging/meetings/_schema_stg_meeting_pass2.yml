@@ -11,14 +11,51 @@ models:
           combination_of_columns: [video_id, prompt_version, run_at]
     columns:
       - name: video_id
+        description: "YouTube video id of the meeting recording."
         tests: [not_null]
       - name: prompt_version
+        description: "Version of the Pass 2 prompt used (for example pass2-v2)."
         tests: [not_null]
       - name: run_at
+        description: "When the Pass 2 read ran."
         tests: [not_null]
       - name: is_latest_passed
         description: "True for the newest passed report per video_id, across prompt versions (#3260)."
         tests: [not_null]
+      - name: passed
+        description: "True when the report passed the code checks."
+      - name: model
+        description: "Claude model that wrote the report."
+      - name: cost_usd
+        description: "Cost of the read in US dollars."
+      - name: transcript_id
+        description: "The Pass 1 transcript the read was made from."
+      - name: source_file
+        description: "Report JSON file the row was loaded from (data/cache/gemini_audio/<video_id>/pass2-*-report.json)."
+      - name: summary_title
+        description: "Title of the meeting summary in the report."
+      - name: summary_text
+        description: "Text of the meeting summary in the report."
+      - name: body_heard
+        description: "Name of the meeting body as heard; null when not given."
+      - name: place_heard
+        description: "Name of the place as heard; null when not given."
+      - name: is_public_meeting
+        description: "The report's answer to whether the recording is a public government meeting."
+      - name: turn_count
+        description: "Number of transcript turns the report read."
+      - name: items
+        description: "JSONB list of agenda items from the report ('[]' when none)."
+      - name: votes
+        description: "JSONB list of votes from the report ('[]' when none)."
+      - name: outcomes
+        description: "JSONB object of outcomes from the report ('{}' when none)."
+      - name: sides_kept
+        description: "JSONB list of the speaker sides (for or against a topic question) the report kept ('[]' when none)."
+      - name: flags
+        description: "JSONB list of flags the report raised ('[]' when none)."
+      - name: loaded_at
+        description: "When the row was landed."
   - name: stg_meeting_pass2_turn
     description: >
       The transcript turns Pass 2 read (#3076). One row per (video_id, transcript_id, turn_id); turn_id is Pass 2's
@@ -28,8 +65,10 @@ models:
           combination_of_columns: [video_id, transcript_id, turn_id]
     columns:
       - name: video_id
+        description: "YouTube video id of the meeting recording."
         tests: [not_null]
       - name: turn_id
+        description: "Pass 2's turn number (T1, T2 ...) in time order."
         tests: [not_null]
       - name: speaker_name
         description: >
@@ -45,6 +84,20 @@ models:
         description: >
           Meeting-wide speaker label (S1, S2 ...) from the text-cue speaker map (#3396): one label per person across a
           meeting's 30-minute slices, by names heard and roles, never voice. Null without a map.
+      - name: transcript_id
+        description: "The Pass 1 transcript the turn belongs to."
+      - name: turn_no
+        description: "The turn's number as an integer (1, 2 ...)."
+      - name: speaker_label
+        description: "The transcript's speaker label for the turn (not a name)."
+      - name: role
+        description: "Speaker's role in the transcript (for example official or staff)."
+      - name: start_seconds
+        description: "Second of the recording where the turn starts."
+      - name: turn_text
+        description: "What was said in the turn, as transcribed. Heard names are whole here."
+      - name: loaded_at
+        description: "When the row was landed."
   - name: stg_meeting_side_reason
     description: >
       The side-reason tags (#3566), one row per (meeting_reading_side_id, reason_rank) from each side's latest tag.
@@ -54,10 +107,44 @@ models:
           combination_of_columns: [meeting_reading_side_id, reason_rank]
     columns:
       - name: meeting_reading_side_id
+        description: "The speaker side the tag is for (md5 of video_id, proposition_slug, turn_id and speaker_label, as in meeting_reading_side)."
         tests: [not_null]
       - name: reason_kind
+        description: "reason (on the question's list), other (not on the list), no_reason_given or off_topic."
         tests: [{accepted_values: {values: ['reason', 'other', 'no_reason_given', 'off_topic']}}]
       - name: cause
         description: "What the speaker says causes the problem or what the policy will cause (#3595), side-level; null when none."
       - name: moral_evaluation
         description: "The speaker's judgment in one short plain sentence, in their direction (#3595), side-level; null when none."
+      - name: video_id
+        description: "YouTube video id of the meeting recording."
+      - name: proposition_slug
+        description: "Topic question (proposition) the side is on."
+      - name: side
+        description: "Whether the speaker was for or against the question."
+      - name: reason_rank
+        description: "Rank of the reason within the side, from 1 (at most two reasons)."
+      - name: reason_id
+        description: "Id of the listed reason; null unless reason_kind is reason."
+      - name: other_text
+        description: "The reason in a few words, when reason_kind is other."
+      - name: off_topic_slug
+        description: "Why the turns are off topic (other_question, procedure, not_about_it), when reason_kind is off_topic."
+      - name: evidence_quote
+        description: "Words from the speaker's turns that show the reason, checked to be verbatim."
+      - name: evidence_turn_id
+        description: "Turn (T1, T2 ...) the evidence quote is in."
+      - name: evidence_start_seconds
+        description: "Second of the recording where the evidence turn starts."
+      - name: speaker_check
+        description: "Who the classifier judged was speaking: resident, applicant_or_agent, official_or_staff or unclear (default)."
+      - name: list_version
+        description: "Version of the question's reason list used."
+      - name: classifier_version
+        description: "Version of the side-reason classifier."
+      - name: model
+        description: "Model that answered."
+      - name: tagged_at
+        description: "When the tag was made; the newest tag per side is kept."
+      - name: loaded_at
+        description: "When the row was landed."

@@ -1,0 +1,681 @@
+version: 2
+
+# Bronze models built by dbt (#4185). Most are either passthroughs of a table a Python loader lands in the
+# bronze schema, or extractors that unnest one array of the Gemini meeting analysis
+# (bronze.bronze_events_analysis_ai.structured_analysis). The extractors keep only publishable analyses
+# (is_publishable_governance_analysis: the JSON has no '_error' key).
+
+models:
+  - name: bronze_ballot_measures_from_ai
+    description: >
+      Placeholder for ballot measures extracted by AI from meeting minutes or policy JSON. Always empty: it
+      returns typed columns and zero rows until a loader exists, so bronze_ballot_measures_nist can union it.
+    columns:
+      - name: source_event_id
+        description: "Analysis or event the measure would come from. Always null today (no rows)."
+      - name: measure_id
+        description: "Measure id inside that analysis. Always null today (no rows)."
+      - name: ocd_division_id
+        description: "OCD division id of the place voting on the measure. Always null today (no rows)."
+      - name: measure_data
+        description: "JSONB with the extracted measure fields (election_date, identifier, title, full_text, summary, type, subject_areas, source_url). Always null today (no rows)."
+      - name: extracted_at
+        description: "When the measure would have been extracted. Always null today (no rows)."
+
+  - name: bronze_ballot_measures_nist
+    description: >
+      Ballot measures from every source in one table shaped after the NIST Election Results Reporting common
+      data format (SP 1500-100). One row per measure per source: Ballotpedia (via int_ballotpedia__measure_resolved),
+      VIP feeds (bronze_vip_ballot_measures, zero rows when that table is missing locally) and AI-extracted
+      measures (bronze_ballot_measures_from_ai, empty today). Rows without an OCD division id are dropped.
+    columns:
+      - name: ballot_measure_uid
+        description: "Unique id: source_system and source_record_id joined with ':'."
+      - name: source_system
+        description: "Where the row came from: ballotpedia, vip_cdf or ai_extraction."
+      - name: source_record_id
+        description: "The measure's id in its source (Ballotpedia measure_id, VIP contest object id, or analysis id '_' measure id)."
+      - name: source_url
+        description: "Link to the source page for the measure."
+      - name: extracted_at
+        description: "When the source row was ingested (Ballotpedia source_ingested_at, VIP ingested_at, or AI extracted_at)."
+      - name: ocd_division_id
+        description: "OCD division id of the place voting on the measure."
+      - name: election_date
+        description: "Election date as text, as the source gave it."
+      - name: contest_identifier
+        description: "Measure number or identifier on the ballot (for example 'Proposition 1')."
+      - name: contest_name
+        description: "Measure title."
+      - name: contest_full_text
+        description: "Full text of the measure, when the source has it."
+      - name: contest_summary_text
+        description: "Short summary of the measure, when the source has it."
+      - name: subject_areas
+        description: "Subject areas the source tags the measure with, as text."
+      - name: ballot_measure_type_raw
+        description: "Measure type as the source wrote it (for example initiative, referendum, bond), not normalised."
+      - name: yes_votes
+        description: "Votes for the measure. Only Ballotpedia gives it; null for other sources and before results."
+      - name: no_votes
+        description: "Votes against the measure. Only Ballotpedia gives it; null for other sources and before results."
+      - name: passed
+        description: "True if the measure passed, false if it failed, null if unknown or not yet decided. Only Ballotpedia gives it."
+
+  - name: bronze_bills_from_ai
+    description: >
+      Bills and other legislation the Gemini meeting analysis says were discussed. One row per analysis and
+      legislation item (the structured_analysis 'legislation' array). Incremental: only new analyses are added.
+    columns:
+      - name: source_event_id_leg_id
+        description: "Unique key: source_event_id and leg_id joined with '_'."
+      - name: source_event_id
+        description: "Id of the analysis row in bronze.bronze_events_analysis_ai."
+      - name: source_ai_model
+        description: "AI model that produced the analysis (for example a Gemini model id)."
+      - name: leg_id
+        description: "Id the analysis gave the legislation item, unique within one analysis."
+      - name: leg_type
+        description: "Kind of legislation as the analysis labelled it (for example ordinance, resolution, state bill)."
+      - name: official_number
+        description: "Official bill or ordinance number, when the meeting gave one."
+      - name: title
+        description: "Title of the legislation as the analysis wrote it."
+      - name: jurisdiction
+        description: "Government the legislation belongs to, as free text from the analysis."
+      - name: year
+        description: "Four-digit year of the legislation as text; null when the analysis gave anything other than four digits."
+      - name: status
+        description: "Status the analysis reported (for example introduced, passed, tabled), free text."
+      - name: relevance
+        description: "Why the analysis says the legislation matters to the meeting, free text."
+      - name: url
+        description: "Link to the legislation, when the analysis gave one."
+      - name: extracted_at
+        description: "When the analysis was created (bronze_events_analysis_ai.created_at)."
+
+  - name: bronze_bls_cpi
+    description: >
+      Passthrough of bronze.bronze_bls_cpi so staging can ref() it: Bureau of Labor Statistics Consumer Price
+      Index observations, landed by ingestion.bls.cpi. One row per series, year and period. The default series
+      CUUR0000SA0 (CPI-U, not seasonally adjusted, all items, U.S. city average) drives the site's real-dollar
+      toggle. Empty on the neon_init target.
+    columns:
+      - name: series_id
+        description: "BLS series id (for example CUUR0000SA0)."
+      - name: year
+        description: "Calendar year as text (VARCHAR(4) in the source; staging casts it to integer)."
+      - name: period
+        description: "BLS period code: M01 to M12 are months, M13 is the annual average."
+      - name: period_name
+        description: "Period name as BLS gives it (January ... December, Annual)."
+      - name: value
+        description: "Index value for the period (index points, numeric)."
+      - name: footnotes
+        description: "Footnote text from the BLS response, if any."
+      - name: loaded_at
+        description: "When the row was first landed."
+      - name: last_updated
+        description: "When the row was last written by the loader."
+
+  - name: bronze_bls_qcew_industry
+    description: >
+      Passthrough of bronze.bronze_bls_qcew_industry (#1019): BLS Quarterly Census of Employment and Wages annual
+      averages for one industry (default NAICS 518210, data processing and hosting, where BLS counts data center
+      jobs), for every area and ownership, landed by ingestion.bls.qcew. Figures are text as published.
+    columns:
+      - name: area_fips
+        description: "QCEW area code: 'US000' national, 'SS000' a state, 5-digit county FIPS, 'C####' a metro area."
+      - name: own_code
+        description: "Ownership: 0 total covered, 1 to 3 government, 5 private."
+      - name: industry_code
+        description: "NAICS industry code."
+      - name: agglvl_code
+        description: "QCEW aggregation level code (for example 18 national, 58 state, 78 county for a 6-digit industry)."
+      - name: size_code
+        description: "Establishment size class (0 means all sizes)."
+      - name: year
+        description: "Calendar year as text (staging casts it to integer)."
+      - name: qtr
+        description: "Quarter; 'A' means the annual average."
+      - name: disclosure_code
+        description: "'N' when BLS withheld the figures to protect an employer; otherwise blank."
+      - name: annual_avg_estabs
+        description: "Annual average number of establishments (text as published)."
+      - name: annual_avg_emplvl
+        description: "Annual average employment (text as published)."
+      - name: total_annual_wages
+        description: "Total annual wages in dollars (text as published)."
+      - name: annual_avg_wkly_wage
+        description: "Average weekly wage in dollars (text as published)."
+      - name: avg_annual_pay
+        description: "Average annual pay in dollars (text as published)."
+      - name: oty_annual_avg_emplvl_chg
+        description: "Over-the-year change in annual average employment (text as published)."
+      - name: oty_annual_avg_emplvl_pct_chg
+        description: "Over-the-year percent change in annual average employment (text as published)."
+      - name: source_url
+        description: "The BLS CSV the row came from."
+      - name: loaded_at
+        description: "When the row was landed."
+
+  - name: bronze_causes_from_ai
+    description: >
+      Underlying causes the Gemini meeting analysis gives for decisions (decisions[].underlying_causes). One row per
+      distinct cause headline across all meetings, keeping the most recent occurrence's details, so recurring
+      issues can be tracked. Incremental: only new analyses are added.
+    columns:
+      - name: cause_headline
+        description: "Unique key: the cause's short headline as the analysis wrote it."
+      - name: source_event_id
+        description: "Analysis (bronze_events_analysis_ai id) of the most recent occurrence."
+      - name: source_ai_model
+        description: "AI model of the most recent occurrence."
+      - name: decision_id
+        description: "Decision id, inside that analysis, the most recent occurrence belongs to."
+      - name: cause_detail
+        description: "Longer explanation of the cause from the most recent occurrence."
+      - name: extracted_at
+        description: "Latest analysis creation time in which the cause appeared."
+      - name: last_seen_event_id
+        description: "Highest analysis id the headline appeared in (MAX of the id, not by date)."
+      - name: first_seen_event_id
+        description: "Lowest analysis id the headline appeared in (MIN of the id, not by date)."
+
+  - name: bronze_census_finance_variables
+    description: >
+      Passthrough of bronze.bronze_census_finance_variables: the Census Bureau timeseries/govsstatefin variable
+      codebook, one row per dataset and variable code, landed by ingestion.census.govsstatefin_variables. Its
+      variable codes are the keys inside bronze_jurisdiction_tpc.raw_record. Empty on the neon_init target.
+    columns:
+      - name: dataset
+        description: "Census dataset id (for example 'govsstatefin')."
+      - name: variable_code
+        description: "Census variable code (for example 'T01')."
+      - name: label
+        description: "Human-readable label of the variable."
+      - name: concept
+        description: "Census concept the variable belongs to (for example 'Tax Revenue')."
+      - name: predicate_type
+        description: "Census query predicate type (int, string, fips-for, ...)."
+      - name: var_group
+        description: "Variable group (the source's 'group' field, renamed to avoid a SQL keyword)."
+      - name: var_limit
+        description: "The source's 'limit' field, renamed to avoid a SQL keyword."
+      - name: attributes
+        description: "Comma-joined attribute variable codes, if any."
+      - name: required
+        description: "Whether the Census API requires the variable in queries."
+      - name: source_url
+        description: "URL the codebook snapshot was fetched from."
+      - name: snapshot_at
+        description: "UTC time of the snapshot, from the snapshot file name."
+      - name: raw_record
+        description: "JSONB of the variable's metadata exactly as Census returned it."
+      - name: loaded_at
+        description: "When the row was first landed."
+      - name: last_updated
+        description: "When the row was last written by the loader."
+
+  - name: bronze_decisions_from_ai
+    description: >
+      Decisions the Gemini meeting analysis found (the structured_analysis 'decisions' array). One row per analysis
+      and decision. Scalar fields get their own columns; reference lists and narrative blocks stay JSONB.
+      Incremental: only new analyses are added.
+    columns:
+      - name: source_event_id_decision_id
+        description: "Unique key: source_event_id and decision_id joined with '_'."
+      - name: source_event_id
+        description: "Id of the analysis row in bronze.bronze_events_analysis_ai."
+      - name: source_ai_model
+        description: "AI model that produced the analysis."
+      - name: decision_id
+        description: "Id the analysis gave the decision, unique within one analysis."
+      - name: subject_id
+        description: "Id of the subject (topic entity) the decision is about, from the analysis."
+      - name: primary_place_id
+        description: "Id of the main place the decision concerns (a place_id in bronze_places_from_ai), if any."
+      - name: place_refs
+        description: "JSONB list of place ids the decision mentions."
+      - name: legislation_refs
+        description: "JSONB list of legislation ids (leg_id in bronze_bills_from_ai) the decision refers to."
+      - name: financial_item_refs
+        description: "JSONB list of financial item ids (bronze_financial_items_from_ai) the decision refers to."
+      - name: headline
+        description: "Short headline for the decision."
+      - name: decision_statement
+        description: "What was decided, in a sentence or two."
+      - name: primary_theme
+        description: "Main theme the analysis assigned to the decision, free text."
+      - name: outcome
+        description: "Outcome as the analysis reported it (for example approved, denied, tabled)."
+      - name: vote_tally
+        description: "JSONB vote count for the decision, as the analysis gave it."
+      - name: human_element
+        description: "JSONB narrative block on who the decision affects."
+      - name: competing_views
+        description: "JSONB narrative block with the views for and against."
+      - name: smart_brevity
+        description: "JSONB short-form summary block of the decision."
+      - name: diagram_timeline
+        description: "Rendered timeline diagram text for the decision, if the analysis made one."
+      - name: diagram_timeline_lines
+        description: "JSONB list of the timeline diagram's lines."
+      - name: diagram_mindmap
+        description: "Rendered mind-map diagram text for the decision, if the analysis made one."
+      - name: diagram_mindmap_lines
+        description: "JSONB list of the mind-map diagram's lines."
+      - name: extracted_at
+        description: "When the analysis was created (bronze_events_analysis_ai.created_at)."
+
+  - name: bronze_event_youtube
+    description: >
+      Passthrough of bronze.bronze_event_youtube: raw YouTube videos from government channels, landed verbatim by
+      ingestion.youtube.events. One row per landed video record. event_date and event_time are null here; the
+      meeting date, channel type and per-video dedup are derived in stg_youtube__event. Empty on the neon_init
+      target.
+    columns:
+      - name: id
+        description: "Row id of the landed record in the bronze table."
+      - name: event_id
+        description: "Stable integer id derived from a hash of the video id."
+      - name: video_id
+        description: "YouTube video id."
+      - name: event_date
+        description: "Meeting date. Null as landed; stg_youtube__event derives it from the title."
+      - name: event_time
+        description: "Meeting start time. Null as landed."
+      - name: title
+        description: "Video title as published on YouTube."
+      - name: description
+        description: "Video description as published on YouTube."
+      - name: jurisdiction_id
+        description: "Id of the government the channel was collected for."
+      - name: jurisdiction_name
+        description: "Name of that government."
+      - name: jurisdiction_type
+        description: "Jurisdiction type as landed (for example city, county, state, school district)."
+      - name: city
+        description: "City name, when the channel belongs to a city."
+      - name: state_code
+        description: "Two-letter state code."
+      - name: state
+        description: "Full state name."
+      - name: meeting_type
+        description: "Meeting type label as landed."
+      - name: location
+        description: "Meeting location as landed."
+      - name: location_description
+        description: "Free-text location from the source video."
+      - name: channel_id
+        description: "YouTube channel id."
+      - name: channel_url
+        description: "YouTube channel URL."
+      - name: channel_type
+        description: "Channel type as landed; stg_youtube__event re-derives it (municipal, county, state, school, unknown)."
+      - name: video_url
+        description: "YouTube watch URL of the video."
+      - name: view_count
+        description: "View count when the video was collected."
+      - name: duration_minutes
+        description: "Video length in minutes."
+      - name: like_count
+        description: "Like count when the video was collected."
+      - name: language
+        description: "Caption or video language (for example 'en')."
+      - name: datasource
+        description: "Always 'youtube'."
+      - name: datasource_id
+        description: "Source id of the record: the YouTube video id."
+      - name: published_at
+        description: "When YouTube published the video."
+      - name: loaded_at
+        description: "When the row was first landed."
+      - name: last_updated
+        description: "When the row was last written by the loader."
+
+  - name: bronze_financial_items_from_ai
+    description: >
+      Money items (budgets, spending, grants, funding) the Gemini meeting analysis found (the structured_analysis
+      'financial_items' array). One row per analysis and financial item. Incremental: only new analyses are added.
+    columns:
+      - name: source_event_id_financial_item_id
+        description: "Unique key: source_event_id and financial_item_id joined with '_'."
+      - name: source_event_id
+        description: "Id of the analysis row in bronze.bronze_events_analysis_ai."
+      - name: source_ai_model
+        description: "AI model that produced the analysis."
+      - name: financial_item_id
+        description: "Id the analysis gave the item, unique within one analysis."
+      - name: decision_id
+        description: "Decision (bronze_decisions_from_ai) the item belongs to, if any."
+      - name: subject_id
+        description: "Subject (topic entity) id the item is about, from the analysis."
+      - name: event_description
+        description: "What happened with the money (for example approved, proposed), as the analysis wrote it."
+      - name: item_description
+        description: "What the money is for."
+      - name: amount
+        description: "Amount as a number, parsed by parse_money_amount. Null when the analysis gave free text (for example a range or 'TBD'); that text stays in amount_qualifier or notes."
+      - name: amount_type
+        description: "Kind of amount as the analysis labelled it (for example appropriation, expenditure, grant)."
+      - name: amount_qualifier
+        description: "Words qualifying the amount (for example 'up to', 'approximately'), free text."
+      - name: currency
+        description: "Currency code; 'USD' when the analysis gave none."
+      - name: item_date
+        description: "Date tied to the item; only strict YYYY-MM-DD values are kept, otherwise null."
+      - name: item_date_type
+        description: "What item_date means (for example effective date, due date), as the analysis wrote it."
+      - name: org_id
+        description: "Organization (bronze_organizations_from_ai org_id) involved in the item, if any."
+      - name: org_role
+        description: "That organization's role (for example recipient, payer), free text."
+      - name: authorized_by_person_id
+        description: "Person id (bronze_persons_from_ai) who authorized the item, if the analysis named one."
+      - name: funding_source
+        description: "Where the money comes from (for example general fund, a state grant), free text."
+      - name: notes
+        description: "Extra notes from the analysis about the item."
+      - name: extracted_at
+        description: "When the analysis was created (bronze_events_analysis_ai.created_at)."
+
+  - name: bronze_jurisdiction_tpc
+    description: >
+      Passthrough of bronze.bronze_jurisdiction_tpc: the Tax Policy Center / Urban Institute republication of the
+      Census Annual Survey of State and Local Government Finances and Census of Governments, 1977 onward, landed
+      by ingestion.tpc.finance. One row per government type, government id and fiscal year. The ~300 finance
+      variables stay in raw_record JSONB. Empty on the neon_init target.
+    columns:
+      - name: id_code
+        description: "TPC government identifier (source-defined natural key)."
+      - name: name
+        description: "Government name."
+      - name: state_fips
+        description: "Two-digit Census state FIPS code."
+      - name: state_code
+        description: "Two-letter state code, filled from state_fips when the source only has FIPS."
+      - name: gov_type
+        description: "Government type from the Census type code: state, county, city, township, school_district, special_district or other."
+      - name: fiscal_year
+        description: "Fiscal year of the observation."
+      - name: population
+        description: "Population when the source file gives it; null otherwise."
+      - name: raw_record
+        description: "JSONB of the source CSV row verbatim (the full TPC variable set; keys match bronze_census_finance_variables.variable_code)."
+      - name: source_file
+        description: "CSV file name the row came from."
+      - name: loaded_at
+        description: "When the row was first landed."
+      - name: last_updated
+        description: "When the row was last written by the loader."
+
+  - name: bronze_meetings_from_ai
+    description: >
+      The meeting-level block of the Gemini meeting analysis (structured_analysis 'meeting'). One row per analysis;
+      the other bronze_*_from_ai extractors hang off it by source_event_id. Incremental: only new analyses are added.
+    columns:
+      - name: source_event_id
+        description: "Unique key: id of the analysis row in bronze.bronze_events_analysis_ai."
+      - name: source_ai_model
+        description: "AI model that produced the analysis."
+      - name: video_id
+        description: "YouTube video id of the meeting the analysis was made from."
+      - name: meeting_id
+        description: "Meeting id the analysis gave."
+      - name: body_name
+        description: "Name of the meeting body (for example a city council or planning commission), as the analysis wrote it."
+      - name: meeting_date
+        description: "Meeting date as text, from the meeting block."
+      - name: jurisdiction
+        description: "Government holding the meeting, free text from the analysis."
+      - name: meeting_summary
+        description: "Summary of the meeting written by the analysis."
+      - name: agenda_summary
+        description: "Summary of the agenda written by the analysis."
+      - name: session_info
+        description: "JSONB with session details from the meeting block."
+      - name: event_date
+        description: "Calendar date of the meeting as text, from the analysis's top-level event_date (the canonical date)."
+      - name: extracted_at
+        description: "When the analysis was created (bronze_events_analysis_ai.created_at)."
+
+  - name: bronze_organizations_from_ai
+    description: >
+      Organizations the Gemini meeting analysis names (the structured_analysis 'organizations' array). One row per
+      normalised organization name and state, keeping the most recent occurrence's details. Incremental: only new
+      analyses are added.
+    columns:
+      - name: org_name_normalized_state_code
+        description: "Unique key: org_name_normalized and state_code joined with '_' (empty state when none)."
+      - name: source_event_id
+        description: "Analysis (bronze_events_analysis_ai id) of the most recent occurrence."
+      - name: source_ai_model
+        description: "AI model of the most recent occurrence."
+      - name: org_id
+        description: "Organization id the analysis gave, from the most recent occurrence."
+      - name: org_name
+        description: "Organization name as the analysis wrote it, from the most recent occurrence."
+      - name: org_name_normalized
+        description: "Lower-cased name with punctuation replaced by spaces and a trailing commission, council, board, department, authority or agency removed; used to match the same organization across meetings."
+      - name: state_code
+        description: "Two-letter state code taken from a '_xx' suffix of org_id; null when there is none."
+      - name: org_type
+        description: "Organization type as the analysis labelled it (for example government, nonprofit, business)."
+      - name: org_subtype
+        description: "Finer organization type from the analysis."
+      - name: is_lobbyist_entity
+        description: "True when the analysis marked the organization as a lobbying entity; false when it did not say."
+      - name: lobbying_clients
+        description: "JSONB list of the lobbying entity's clients, as the analysis gave them."
+      - name: party_affiliation
+        description: "Political party, when the organization is party-affiliated."
+      - name: ein
+        description: "IRS employer identification number, when the analysis gave one."
+      - name: wikidata_qid
+        description: "Wikidata item id (Q...), when the analysis gave one."
+      - name: ntee_major_group
+        description: "NTEE major group letter the analysis assigned."
+      - name: ntee_category_label
+        description: "NTEE category label the analysis assigned."
+      - name: ntee_code
+        description: "NTEE code the analysis assigned."
+      - name: role_in_meeting
+        description: "What the organization did in the meeting (for example applicant, presenter), free text."
+      - name: financial_interest
+        description: "Financial interest the organization has in the matter, free text from the analysis."
+      - name: extracted_at
+        description: "Latest analysis creation time in which the organization appeared."
+      - name: last_seen_event_id
+        description: "Highest analysis id the organization appeared in (MAX of the id, not by date)."
+      - name: first_seen_event_id
+        description: "Lowest analysis id the organization appeared in (MIN of the id, not by date)."
+
+  - name: bronze_persons_from_ai
+    description: >
+      People the Gemini meeting analysis names (the structured_analysis 'people' array). One row per analysis and
+      person. Bronze keeps names as the source gives them; privacy (private residents shown as "First L.") is
+      applied where data is served. org_id, party and lobbyist fields are forward-compatible and null when absent.
+      Incremental: only new analyses are added.
+    columns:
+      - name: source_event_id_person_id
+        description: "Unique key: source_event_id and person_id joined with '_'."
+      - name: source_event_id
+        description: "Id of the analysis row in bronze.bronze_events_analysis_ai."
+      - name: source_ai_model
+        description: "AI model that produced the analysis."
+      - name: person_id
+        description: "Id the analysis gave the person, unique within one analysis."
+      - name: full_name
+        description: "Name as the analysis wrote it. Bronze only; not served as is for private people."
+      - name: role
+        description: "Role in the meeting or office as the analysis wrote it (for example council member, resident)."
+      - name: org_id
+        description: "Organization (bronze_organizations_from_ai org_id) the person is tied to; usually null today."
+      - name: party_affiliation
+        description: "Political party, if given; usually null today."
+      - name: is_lobbyist
+        description: "True when the analysis marked the person as a lobbyist; false when it did not say."
+      - name: lobbyist_registration_number
+        description: "Lobbyist registration number, if given; usually null today."
+      - name: lobbyist_clients
+        description: "JSONB list of the lobbyist's clients, if given."
+      - name: wikidata_qid
+        description: "Wikidata item id (Q...), if given."
+      - name: appeared_as
+        description: "How the person took part (for example official, staff, public speaker), as the analysis wrote it."
+      - name: extracted_at
+        description: "When the analysis was created (bronze_events_analysis_ai.created_at)."
+
+  - name: bronze_places_from_ai
+    description: >
+      Places (addresses, parcels, sites) mentioned in meetings, from the Gemini analysis 'places' array. One row per
+      analysis and place. Latitude and longitude are often still pending geocoding. Incremental: only new analyses
+      are added.
+    columns:
+      - name: source_event_id_place_id
+        description: "Unique key: source_event_id and place_id joined with '_'."
+      - name: source_event_id
+        description: "Id of the analysis row in bronze.bronze_events_analysis_ai."
+      - name: source_ai_model
+        description: "AI model that produced the analysis."
+      - name: place_id
+        description: "Id the analysis gave the place, unique within one analysis."
+      - name: raw_text
+        description: "The place as it was mentioned in the meeting."
+      - name: normalized_address
+        description: "Cleaned-up address the analysis produced."
+      - name: place_type
+        description: "Kind of place as the analysis labelled it (for example address, intersection, parcel, facility)."
+      - name: street_address
+        description: "Street address part, when known."
+      - name: city
+        description: "City, when known."
+      - name: state_code
+        description: "State as the analysis gave it (its 'state' field), expected to be a two-letter code."
+      - name: geocode_query
+        description: "Text to send to a geocoder for this place."
+      - name: latitude
+        description: "Latitude in decimal degrees; often null until geocoded."
+      - name: longitude
+        description: "Longitude in decimal degrees; often null until geocoded."
+      - name: geocode_status
+        description: "Geocoding status from the analysis (for example pending)."
+      - name: linked_decision_ids
+        description: "JSONB list of decision ids (bronze_decisions_from_ai) that mention the place."
+      - name: linked_item_ids
+        description: "JSONB list of agenda item ids that mention the place."
+      - name: mention_count
+        description: "How many times the place was mentioned in the meeting."
+      - name: extracted_at
+        description: "When the analysis was created (bronze_events_analysis_ai.created_at)."
+
+  - name: bronze_public_participation_from_ai
+    description: >
+      Public comments from the Gemini analysis 'public_participation' array: one row per analysis, speaker and
+      decision commented on (or per speaker when there is no decision). Feeds the engagement signal. Coverage is
+      thin: few analyses carry the array yet. Incremental: only new analyses are added.
+    columns:
+      - name: source_event_id_speaker_id
+        description: "Unique key: source_event_id, speaker_id and, when present, decision_id, joined with '_'."
+      - name: source_event_id
+        description: "Id of the analysis row in bronze.bronze_events_analysis_ai."
+      - name: source_ai_model
+        description: "AI model that produced the analysis."
+      - name: speaker_id
+        description: "Id the analysis gave the speaker, unique within one analysis."
+      - name: decision_id
+        description: "Decision (bronze_decisions_from_ai) the comment was about; null when none."
+      - name: topic
+        description: "Topic of the comment, free text."
+      - name: stance
+        description: "Speaker's stance on the item as the analysis labelled it (for example support, oppose, neutral)."
+      - name: stance_evidence
+        description: "Words from the comment that show the stance."
+      - name: speaker_role
+        description: "Speaker's role as given (for example resident, business owner); null when blank."
+      - name: heat
+        description: "How heated the comment was, 1 (calm) to 5 (very heated); null when the analysis gave anything else."
+      - name: summary
+        description: "Summary of the comment."
+      - name: primary_theme
+        description: "Main theme of the comment, free text."
+      - name: place_refs
+        description: "JSONB list of place ids the comment mentions."
+      - name: timestamp_start_seconds
+        description: "Where the comment starts in the video, in seconds; null when not a number."
+      - name: timestamp_end_seconds
+        description: "Where the comment ends in the video, in seconds; null when not a number."
+      - name: extracted_at
+        description: "When the analysis was created (bronze_events_analysis_ai.created_at)."
+
+  - name: bronze_topics_from_ai
+    description: >
+      Topic classification of each decision in the Gemini analysis (themes, COFOG and NTEE codes). One row per
+      analysis and decision. Incremental: only new analyses are added.
+    columns:
+      - name: source_event_id_decision_id
+        description: "Unique key: source_event_id and decision_id joined with '_'."
+      - name: source_event_id
+        description: "Id of the analysis row in bronze.bronze_events_analysis_ai."
+      - name: source_ai_model
+        description: "AI model that produced the analysis."
+      - name: decision_id
+        description: "Decision id within the analysis (matches bronze_decisions_from_ai)."
+      - name: primary_theme
+        description: "Main theme of the decision, free text."
+      - name: primary_theme_cofog
+        description: "UN COFOG (classification of government functions) code for the main theme."
+      - name: secondary_theme
+        description: "Second theme of the decision, if any."
+      - name: secondary_theme_cofog
+        description: "COFOG code for the second theme, if any."
+      - name: ntee_code
+        description: "NTEE cause code the analysis assigned."
+      - name: ntee_major_group
+        description: "NTEE major group letter the analysis assigned."
+      - name: ntee_category_label
+        description: "NTEE category label the analysis assigned."
+      - name: secondary_ntee_code
+        description: "Second NTEE code, if any."
+      - name: secondary_ntee_major_group
+        description: "NTEE major group of the second code, if any."
+      - name: secondary_ntee_category_label
+        description: "NTEE category label of the second code, if any."
+      - name: primary_org_ids
+        description: "JSONB list of the main organization ids (bronze_organizations_from_ai) involved in the decision."
+      - name: topic
+        description: "Topic of the decision, free text."
+      - name: headline
+        description: "Decision headline."
+      - name: extracted_at
+        description: "When the analysis was created (bronze_events_analysis_ai.created_at)."
+
+  - name: bronze_uncontested_items_from_ai
+    description: >
+      Items passed without debate (minutes, consent agenda, routine approvals) from the Gemini analysis
+      'uncontested_items' array (#932); contested ones are in bronze_decisions_from_ai. One row per analysis and
+      item; a repeated item_id within an analysis keeps its first occurrence. Rebuilt in full each run.
+    columns:
+      - name: source_event_id_item_id
+        description: "Unique key: source_event_id and item_id joined with '_'."
+      - name: source_event_id
+        description: "Id of the analysis row in bronze.bronze_events_analysis_ai (integer)."
+      - name: source_ai_model
+        description: "AI model that produced the analysis."
+      - name: item_id
+        description: "Id the analysis gave the item (U001, U002, ...)."
+      - name: headline
+        description: "Short headline for the item."
+      - name: outcome
+        description: "Outcome as the analysis reported it (for example approved)."
+      - name: vote
+        description: "Vote as the analysis wrote it (for example 'voice vote', '5-0')."
+      - name: primary_theme
+        description: "Main theme of the item, free text."
+      - name: primary_cause_ntee
+        description: "NTEE cause code the analysis assigned."
+      - name: primary_cause_label
+        description: "Label of that NTEE cause."
+      - name: extracted_at
+        description: "When the analysis was created (bronze_events_analysis_ai.created_at)."
