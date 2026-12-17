@@ -66,6 +66,7 @@ import DecisionDetail from './pages/DecisionDetail'
 import MeetingDetail from './pages/MeetingDetail'
 import OpenPublicaMeeting from './pages/OpenPublicaMeeting'
 import MeetingByVideo from './pages/MeetingByVideo'
+import TopicLinkRedirect from './pages/TopicLinkRedirect'
 import BodyDetail from './pages/BodyDetail'
 import CommunitySite from './pages/CommunitySite'
 // Your town pages (#4204): one frame, each tab its own address.
@@ -434,6 +435,9 @@ function App() {
       {OLD_PAGE_REDIRECTS.map(({ from, to, params, rename, hash }) => (
         <Route key={from} path={from} element={<KeepQueryRedirect to={to} params={params} rename={rename} hash={hash} />} />
       ))}
+
+      {/* Old search links to a meeting topic open its decision or meeting (#4282) */}
+      <Route path="topics/:topicId" element={<TopicLinkRedirect />} />
 
       {/* 404 Page - Catch all unmatched routes */}
       <Route path="*" element={<NotFound />} />

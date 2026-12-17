@@ -3203,6 +3203,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/event-topic/{event_topic_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Event Topic Link
+         * @description The decision or meeting page for one meeting topic; 404 when the id is unknown.
+         */
+        get: operations["get_event_topic_link_api_event_topic__event_topic_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/feed/config": {
         parameters: {
             query?: never;
@@ -11546,6 +11566,16 @@ export interface components {
              * @default 0
              */
             zoom: number;
+        };
+        /**
+         * EventTopicLink
+         * @description The in-site page a meeting topic opens.
+         */
+        EventTopicLink: {
+            /** Event Topic Id */
+            event_topic_id: string;
+            /** Url */
+            url: string;
         };
         /** Example */
         Example: {
@@ -28029,6 +28059,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BillReferenceDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_event_topic_link_api_event_topic__event_topic_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_topic_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventTopicLink"];
                 };
             };
             /** @description Validation Error */
