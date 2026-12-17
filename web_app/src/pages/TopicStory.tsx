@@ -56,7 +56,7 @@ import TopicCountyMap from '../components/stance/TopicCountyMap'
 import { ENTERTAINMENT_SLUG, HEALTH_SLUG, JOBS_SLUG, SHELTERS_SLUG, TRAFFIC_SLUG } from '../components/stance/mapLayer'
 import MapDrillBar from '../components/stance/MapDrillBar'
 import { useMapDrill } from '../hooks/useMapDrill'
-import { MAP_STATE_PARAM } from '../utils/mapDrill'
+import { MAP_COUNTY_PARAM, MAP_STATE_PARAM } from '../utils/mapDrill'
 import type { MapPassage } from '../components/stance/StoryDotMap'
 import { overviewLead } from '../utils/overviewLead'
 import TimelineChart, { useScopeCityLabel } from '../components/stance/TimelineChart'
@@ -320,6 +320,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
           n.set('screen', 'overview')
           // #2332: a new story place resets the map's own drill, so the map follows the place chosen.
           n.delete(MAP_STATE_PARAM)
+          n.delete(MAP_COUNTY_PARAM)
           return n
         },
         { replace: true },

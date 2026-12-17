@@ -664,7 +664,7 @@ No path needs the whole record scrolled: the action sits in a bar at the bottom 
 | From | First screen | Taps to the action |
 |---|---|---|
 | **Topic map** | The map, then a sheet with the meeting tapped | 3: the state, the meeting, the bar |
-| **Story** | One screen at a time, with Next | 2 from any screen: the screen list, What you can do |
+| **Story** | One screen at a time, with Next | 1 from any screen: Take action, in the row of shortcuts (#4256) |
 | **Question, topic, cause** | The record's title and first lines, with the bar | 1 |
 | **Meeting, decision, board, bill, ordinance** | Title, place and date, with the bar | 1 to reach the contacts, 2 to call or email |
 | **Nonprofit** | Name and numbers, with the bar | 1, once giving is switched on |

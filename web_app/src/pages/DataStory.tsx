@@ -89,7 +89,7 @@ import { optionLabel } from '../utils/storyQuestion'
 import { useStoryScope, type StoryScopeState } from '../hooks/useStoryScope'
 import { useTopicStories } from '../hooks/useTopicStories'
 import { foldPlacePossessive, placeWithPossessive, scopePlaceName, splitCaptionAtPlace, splitTextAtPlace } from '../utils/captionPlace'
-import { MAP_STATE_PARAM } from '../utils/mapDrill'
+import { MAP_COUNTY_PARAM, MAP_STATE_PARAM } from '../utils/mapDrill'
 import FollowTargetButton from '../components/FollowTargetButton'
 
 
@@ -436,6 +436,7 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
           next.set('screen', 'overview')
           // #2332: a new story place resets the map's own drill, so the map follows the place chosen.
           next.delete(MAP_STATE_PARAM)
+          next.delete(MAP_COUNTY_PARAM)
           return next
         },
         { replace: true },
