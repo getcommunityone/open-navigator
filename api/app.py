@@ -737,6 +737,10 @@ app.include_router(free_medicine_routes.router, prefix="/api")
 from api.routes import governing_body as governing_body_routes
 
 app.include_router(governing_body_routes.router, prefix="/api")
+# What our records hold within a mile of a home; the address is used once and never kept (#4216)
+from api.routes import near_home as near_home_routes
+
+app.include_router(near_home_routes.router, prefix="/api")
 # Help near a place: shelters, food, health centers (#2289, for the help agent #2294)
 from api.routes import homeless_resources as homeless_resources_routes
 

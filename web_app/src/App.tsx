@@ -49,6 +49,7 @@ import MeetingChat from './pages/MeetingChat'
 import JurisdictionsSearch from './pages/JurisdictionsSearch'
 import PolicyMap from './pages/PolicyMap'
 import DecisionsMapPage from './pages/DecisionsMapPage'
+import NearHomePage from './pages/NearHomePage'
 import WhoGovernsPage from './pages/WhoGovernsPage'
 import DecisionStancePage from './pages/DecisionStancePage'
 import CensusDrilldownMapPage from './pages/CensusDrilldownMapPage'
@@ -262,6 +263,8 @@ function App() {
         <Route path="decisions-map" element={<DecisionsMapPage />} />
         {/* Does the city, the town or the county govern an address (#244)? */}
         <Route path="who-governs" element={<WhoGovernsPage />} />
+        {/* What our records hold within a mile of a home; the address is never in the URL (#4216). */}
+        <Route path="near-home" element={<NearHomePage />} />
         {/* Public comment by decision as diverging bars, net support first (#854). */}
         <Route path="decision-stance" element={<DecisionStancePage />} />
         <Route path="policy-questions" element={<PolicyQuestionsPage />} />
