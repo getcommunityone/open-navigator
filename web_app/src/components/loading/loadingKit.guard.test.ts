@@ -36,7 +36,6 @@ const STILL_TO_MOVE = [
   'pages/FacebookMeetingsAdminPage.tsx',
   'pages/FeedSetup.tsx',
   'pages/GrantDetail.tsx',
-  'pages/Home.tsx',
   'pages/HomeV9.tsx',
   'pages/JurisdictionsSearch.tsx',
   'pages/LighthouseReportPage.tsx',
@@ -48,7 +47,6 @@ const STILL_TO_MOVE = [
   'pages/MeetingKindsAdminPage.tsx',
   'pages/MoneyTalk.tsx',
   'pages/Nonprofits.tsx',
-  'pages/NonprofitsHF.tsx',
   'pages/OpenPublicaMeeting.tsx',
   'pages/OrganizationPage.tsx',
   'pages/PeopleFinder.tsx',
@@ -68,7 +66,7 @@ const ONE_OFF = /\bLoading(?:…|\\u2026|\.\.\.)|\banimate-(?:spin|pulse)\b/
 const withoutComments = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*/g, '')
 
 const found = readdirSync(SRC, { recursive: true, encoding: 'utf8' })
-  .filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f) && !f.startsWith('pages/design-lab/') && f !== KIT_SPINNER)
+  .filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f) && f !== KIT_SPINNER)
   .filter((f) => ONE_OFF.test(withoutComments(readFileSync(new URL(f, SRC), 'utf8'))))
   .sort()
 

@@ -4,6 +4,10 @@ sidebar_label: "Muse Wonder design system"
 description: "Tokens, components, layouts, accessibility and stance-colour rule for the Muse Wonder homepage concepts (#2116)."
 ---
 
+:::caution Retired
+The design lab at `/design-lab` was retired in #4211; the old address goes to the home page. Kept for the record.
+:::
+
 # Muse Wonder design system
 
 One system behind all three concepts (`search`, `map`, `stories` at `/design-lab/muse-wonder/…`). A warm-paper

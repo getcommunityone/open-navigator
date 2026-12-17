@@ -970,7 +970,7 @@ export default function AddressLookup({ onLocationFound, initialAddress = '', co
                     const cityQ = foundLocation.city
                       ? `&city=${encodeURIComponent(foundLocation.city)}`
                       : ''
-                    window.location.href = `/documents?state=${foundLocation.state}${cityQ}`
+                    window.location.href = `/search?types=meeting_documents&state=${foundLocation.state}${cityQ}`
                   }}
                   className="flex-1 min-w-[200px] px-4 py-2 bg-white border-2 border-primary-600 text-primary-700 rounded-lg hover:bg-primary-50 transition-colors font-medium"
                 >
