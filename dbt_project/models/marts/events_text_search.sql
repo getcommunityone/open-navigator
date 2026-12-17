@@ -17,6 +17,7 @@
     pushes into the staging view, so the full-text checks run on those rows only). --vars '{full_run: true}' reads
     them all, without a table swap. -#}
 {%- set full_scan = (not is_incremental()) or var('full_run', false) -%}
+{%- set strip_batch = var('strip_timestamps_batch', 0) | int -%}
 
 /*
 Production events_text_search table - Video transcripts for full-text search
@@ -69,8 +70,19 @@ WITH transcripts_with_quality AS (
         NOT missing_transcript
         AND NOT very_short_transcript  -- Filter out <100 char transcripts
         {% if not full_scan %}
-        AND COALESCE(t.last_updated, t.created_at)
-            > (SELECT COALESCE(MAX(source_updated_at), '1900-01-01'::timestamp) FROM {{ this }})
+        AND (
+            COALESCE(t.last_updated, t.created_at)
+                > (SELECT COALESCE(MAX(source_updated_at), '1900-01-01'::timestamp) FROM {{ this }})
+            {%- if strip_batch > 0 %}
+            -- #4305: rows built while caption stamps were still in the text, N per run (off by default).
+            OR t.video_id IN (
+                SELECT s.video_id FROM {{ this }} s
+                WHERE s.transcript_source = 'localview' AND {{ has_inline_timestamps('s.raw_text') }}
+                ORDER BY s.video_id
+                LIMIT {{ strip_batch }}
+            )
+            {%- endif %}
+        )
         {% endif %}
 ),
 

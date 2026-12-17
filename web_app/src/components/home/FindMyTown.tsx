@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import type { LocationData } from '../../contexts/LocationContext'
 import { usePlacePick } from '../../hooks/usePlacePick'
 import { track } from '../../lib/analytics'
-import { answeredTown, findTown, typedZip, type TownAnswer, type TownChoice } from '../../utils/findMyTown'
+import { answeredTown, findTown, type TownAnswer, type TownChoice } from '../../utils/findMyTown'
+import { looksLikeStreetAddress, NO_STREET_ADDRESS } from '../../utils/resolvePlace'
 import { townPath } from '../../utils/townPaths'
 import ZipSplitQuestions from '../ZipSplitQuestions'
 
@@ -29,16 +30,17 @@ export function whichPlace(choices: TownChoice[], zip?: string): string {
 type Phase = { step: 'idle' } | { step: 'looking' } | { step: 'failed' } | { step: 'answer'; answer: Exclude<TownAnswer, { kind: 'found' }> }
 
 /**
- * One box for an address, a city or a ZIP (#4138). It asks only when the button is pressed, keeps the town and drops what
- * was typed (#4258), and asks again only when a ZIP is split between places.
+ * One box for a ZIP, or a city or county for a reader who doesn't know it (#4138). Never a street address: the town is all
+ * we need (owner, #4306). It asks only when the button is pressed, and asks again only when a ZIP is split between places.
  */
 export default function FindMyTown() {
   const navigate = useNavigate()
   const pickPlace = usePlacePick()
   const id = useId()
   const input = useRef<HTMLInputElement>(null)
+  const [by, setBy] = useState<'zip' | 'place'>('zip')
   const [text, setText] = useState('')
-  const [empty, setEmpty] = useState(false)
+  const [mistake, setMistake] = useState<string | null>(null)
   const [phase, setPhase] = useState<Phase>({ step: 'idle' })
   const [answers, setAnswers] = useState<Record<string, string>>({})
 
@@ -51,8 +53,12 @@ export default function FindMyTown() {
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (phase.step === 'looking') return
-    if (!text.trim()) {
-      setEmpty(true)
+    const wrong =
+      by === 'zip'
+        ? /^\d{5}$/.test(text) ? null : 'Type a 5-digit ZIP code.'
+        : !text.trim() ? 'Type a city or county.' : looksLikeStreetAddress(text) ? NO_STREET_ADDRESS : null
+    if (wrong) {
+      setMistake(wrong)
       input.current?.focus()
       return
     }
@@ -67,12 +73,20 @@ export default function FindMyTown() {
     }
   }
 
-  const problem = empty
-    ? 'Type an address, a city or a ZIP code.'
+  const switchBy = () => {
+    setBy(by === 'zip' ? 'place' : 'zip')
+    setText('')
+    setMistake(null)
+    setPhase({ step: 'idle' })
+    input.current?.focus()
+  }
+
+  const problem = mistake
+    ? mistake
     : phase.step === 'failed'
       ? 'We couldn’t look that up right now. Please try again.'
       : phase.step === 'answer' && phase.answer.kind === 'none'
-        ? typedZip(text)
+        ? by === 'zip'
           ? 'We couldn’t find that ZIP code. Try your city and state instead.'
           : 'We couldn’t find that place. Try a city and state, like “Tuscaloosa, AL”.'
         : null
@@ -82,7 +96,7 @@ export default function FindMyTown() {
     <div>
       <form onSubmit={(e) => void submit(e)} noValidate data-testid="find-my-town">
         <label htmlFor={`${id}-place`} className="block text-base font-semibold text-gray-900">
-          Enter your address, city or ZIP
+          {by === 'zip' ? 'Enter your ZIP code' : 'Enter your city or county'}
         </label>
         <div className="mt-2 flex flex-col gap-3 sm:flex-row">
           <input
@@ -92,11 +106,12 @@ export default function FindMyTown() {
             type="text"
             value={text}
             onChange={(e) => {
-              setText(e.target.value)
-              setEmpty(false)
+              setText(by === 'zip' ? e.target.value.replace(/\D/g, '').slice(0, 5) : e.target.value)
+              setMistake(null)
               if (phase.step !== 'looking') setPhase({ step: 'idle' })
             }}
-            autoComplete="off"
+            inputMode={by === 'zip' ? 'numeric' : 'text'}
+            autoComplete={by === 'zip' ? 'postal-code' : 'off'}
             aria-invalid={problem ? true : undefined}
             aria-describedby={`${problem ? `${id}-problem ` : ''}${id}-privacy`}
             className="min-h-[52px] w-full min-w-0 flex-1 rounded-xl border-2 border-gray-500 bg-white px-4 text-lg text-gray-900 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700"
@@ -115,8 +130,11 @@ export default function FindMyTown() {
           </p>
         )}
         <p id={`${id}-privacy`} className="mt-2 text-sm text-gray-700">
-          We look this up once, through OpenStreetMap, to find your town. We don’t save it.
+          No street address needed. We only use this to find your town.
         </p>
+        <button type="button" onClick={switchBy} disabled={phase.step === 'looking'} className="min-h-[44px] text-base font-semibold text-teal-800 underline underline-offset-4">
+          {by === 'zip' ? 'Don’t know your ZIP? Search by city or county' : 'Use my ZIP code instead'}
+        </button>
       </form>
 
       {answer?.kind === 'choose' && (
@@ -138,7 +156,7 @@ export default function FindMyTown() {
             ))}
           </ul>
           {answer.zip && answer.choices.some((c) => c.loc.city) && (
-            <p className="mt-2 text-base text-gray-700">Not listed? Type your city or street address instead.</p>
+            <p className="mt-2 text-base text-gray-700">Not listed? Search by city or county instead.</p>
           )}
         </div>
       )}

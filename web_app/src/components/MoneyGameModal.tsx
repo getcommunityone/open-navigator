@@ -41,7 +41,7 @@ import {
   type GrandkidOutlook as GrandkidOutlookData,
 } from '../api/grandkidOutlook'
 import { useLocation as useLocationContext, type LocationData } from '../contexts/LocationContext'
-import { resolveCoordsToLocation, resolveQueryToChoices, resolveZipToChoices } from '../utils/resolvePlace'
+import { looksLikeStreetAddress, NO_STREET_ADDRESS, resolveCoordsToLocation, resolveQueryToChoices, resolveZipToChoices } from '../utils/resolvePlace'
 import { PLAIN_NAMES } from '../utils/plainNames'
 
 // Match the design prototype's typography (loaded globally by HomeV9): Playfair
@@ -1590,9 +1590,9 @@ function ModalSkeleton() {
 // modal opens without a known place. The ZIP/coords resolve to a REAL place via
 // the shared /api/geocode helpers (never fabricated); a ZIP that spans cities /
 // city-vs-county offers the real choices, since city taxes stack on the county's.
-// The location-entry mode in the gate: a 5-digit ZIP, a city/county name, or a
-// full street address. All three resolve to a REAL place via /api/geocode.
-type GateMode = 'zip' | 'place' | 'address'
+// The location-entry mode in the gate: a 5-digit ZIP, or a city/county name. Both resolve
+// to a REAL place via /api/geocode. Never a street address (owner, #4306).
+type GateMode = 'zip' | 'place'
 
 function WhereIsHome({
   onResolved,
@@ -1601,7 +1601,7 @@ function WhereIsHome({
   autoFocus = true,
 }: {
   onResolved: (loc: LocationData) => void
-  /** A real saved place (from the site-wide location), used for the no-address fallback. */
+  /** A real saved place (from the site-wide location), used when the reader types nothing. */
   knownPlace?: LocationData | null
   knownLabel?: string
   /** Off when the steps are part of a page: focusing the box would scroll the reader past the top (#4204). */
@@ -1609,7 +1609,7 @@ function WhereIsHome({
 }) {
   const [mode, setMode] = useState<GateMode>('zip')
   const [zip, setZip] = useState('')
-  // Free-text query for the 'place' (city/county) and 'address' modes.
+  // Free-text query for the 'place' (city/county) mode.
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [locating, setLocating] = useState(false)
@@ -1634,7 +1634,7 @@ function WhereIsHome({
     try {
       const opts = await resolveZipToChoices(zip)
       if (opts.length === 0) {
-        setError("We couldn't find that ZIP. Try a city/county, an address, or your location.")
+        setError("We couldn't find that ZIP. Try a city or county, or your location.")
       } else if (opts.length === 1) {
         onResolved(opts[0].loc)
       } else {
@@ -1647,19 +1647,18 @@ function WhereIsHome({
     }
   }
 
-  // City/county name OR full address — both go through the same geocoder.
   const resolveText = async () => {
+    if (looksLikeStreetAddress(text)) {
+      setError(NO_STREET_ADDRESS)
+      return
+    }
     setError(null)
     setChoices(null)
     setBusy(true)
     try {
       const opts = await resolveQueryToChoices(text)
       if (opts.length === 0) {
-        setError(
-          mode === 'address'
-            ? "We couldn't find that address. Try adding the city and state, or use a ZIP."
-            : "We couldn't find that place. Try \"City, ST\" or a county name.",
-        )
+        setError("We couldn't find that place. Try \"City, ST\" or a county name.")
       } else if (opts.length === 1) {
         onResolved(opts[0].loc)
       } else {
@@ -1716,9 +1715,7 @@ function WhereIsHome({
       <p className="mx-auto mt-1.5 max-w-sm text-[13.5px] leading-relaxed text-[#4f6f6f]" style={FONT}>
         {mode === 'zip'
           ? 'Local taxes depend on where you live, so all we need is your ZIP: no street address, no apartment number. Nothing stored.'
-          : mode === 'place'
-            ? 'Local taxes depend on where you live, so a city or county is enough: no street address or apartment number. Nothing stored.'
-            : 'Local taxes depend on where you live. A street address is optional and we only use it to find your community (no apartment number needed). Nothing stored.'}
+          : 'Local taxes depend on where you live, so a city or county is enough: no street address or apartment number. Nothing stored.'}
       </p>
 
       <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
@@ -1746,7 +1743,7 @@ function WhereIsHome({
               setChoices(null)
             }}
             onKeyDown={(e) => e.key === 'Enter' && handleShow()}
-            placeholder={mode === 'place' ? 'e.g. Tuscaloosa, AL' : 'Try 123 Main St, Tuscaloosa'}
+            placeholder="e.g. Tuscaloosa, AL"
             autoFocus={autoFocus}
             className="w-72 max-w-full rounded-full border-[1.5px] px-4 py-3 text-center text-[15px] outline-none transition-colors"
             style={{ ...FONT, borderColor: textValid ? '#1a6b6b' : '#d4e8e8' }}
@@ -1769,7 +1766,7 @@ function WhereIsHome({
 
       {/* Trust line: the reassurance that moves hesitant users to enter a location,
           so it stays right under the box at readable size, with a clickable
-          no-address path. The fallback only appears when a real place is already
+          path that needs nothing typed. The fallback only appears when a real place is already
           known (never a made-up area). */}
       <div className="mt-3 flex flex-col items-center gap-1" style={FONT}>
         <p className="text-[14px] font-semibold text-[#0f766e]">
@@ -1777,7 +1774,7 @@ function WhereIsHome({
         </p>
         {knownPlace ? (
           <p className="text-[13.5px] text-[#4d6b6b]">
-            No address?{' '}
+            Rather not say?{' '}
             <button
               type="button"
               onClick={() => onResolved(knownPlace)}
@@ -1788,7 +1785,7 @@ function WhereIsHome({
           </p>
         ) : (
           <p className="text-[13.5px] text-[#4d6b6b]">
-            No address? A city or county works too — use the links below.
+            A city or county works too. Use the links below.
           </p>
         )}
       </div>
@@ -1833,8 +1830,7 @@ function WhereIsHome({
         {locating ? 'Locating…' : '📍 or use my location'}
       </button>
 
-      {/* Other ways to find home — city/county or full address, both resolved by
-          the same real geocoder. */}
+      {/* The other way to find home: a city or county, resolved by the same real geocoder. */}
       <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5">
         {mode !== 'zip' && (
           <button
@@ -1854,16 +1850,6 @@ function WhereIsHome({
             style={FONT}
           >
             Don&apos;t know your ZIP? Search by city or county
-          </button>
-        )}
-        {mode !== 'address' && (
-          <button
-            type="button"
-            onClick={() => switchMode('address')}
-            className="text-[12.5px] font-semibold text-[#0f766e] transition-colors hover:underline"
-            style={FONT}
-          >
-            Search by full address instead
           </button>
         )}
       </div>

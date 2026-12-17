@@ -89,7 +89,7 @@ export const GUIDES: Guide[] = [
         heading: 'Find your place',
         body: (
           <p>
-            Search by address, ZIP code or town name. We use an address to find the place and don't keep it. Save a town
+            Search by ZIP code or town name. We don't need your street address. Save a town
             and Your town opens it next time.
           </p>
         ),

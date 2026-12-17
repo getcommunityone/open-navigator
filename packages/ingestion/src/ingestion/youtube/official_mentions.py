@@ -36,6 +36,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 from typing import Any, Iterable, Optional, Sequence
 
+from core_lib.text import strip_inline_timestamps
 from loguru import logger
 
 from ingestion.governance.roles import name_key
@@ -262,7 +263,7 @@ def run(*, days: int, jurisdiction_ids: Sequence[str], dry_run: bool, database: 
             cur.execute(_VIDEOS_SQL, {"days": days, "jids": list(members)})
             for video_id, jid, raw_text, segments in cur:
                 stats["transcripts"] += 1
-                found = find_mentions(video_id, raw_text, members.get(jid, []), segments)
+                found = find_mentions(video_id, strip_inline_timestamps(raw_text), members.get(jid, []), segments)
                 if found:
                     stats["with_mention"] += 1
                     stats["mentions"] += len(found)

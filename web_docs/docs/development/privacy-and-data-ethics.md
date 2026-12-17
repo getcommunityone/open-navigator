@@ -220,9 +220,13 @@ in served data stay "First L." unless the person claims their comment and choose
 
 ## Our users' data
 
-- **Minimize.** We collect only what a feature needs and say why. An address typed to look up local taxes is used for
-  the lookup and not stored ([Contact form privacy](./contact-form-privacy.md) is the model).
-- **A typed address finds the place and is dropped (#4258).** The browser keeps only the state, county, city and kind of
+- **Minimize.** We collect only what a feature needs and say why. Local taxes are looked up from a ZIP, city or
+  county ([Contact form privacy](./contact-form-privacy.md) is the model).
+- **Finding a town never asks for a street address (owner, 2026-12-17, #4306).** We don't ask for, or store, the address
+  of a reader who isn't donating. The home box, the town picker, Settings and the tax steps take a ZIP, a city or a
+  county, and an address typed there anyway is not sent to the geocoder. A donor's address is asked for by the payment
+  company, not by us.
+- **What a reader types finds the place and is dropped (#4258).** The browser keeps only the state, county, city and kind of
   place (`savedPlace`). The geocoder's query is masked in the access log and in traces.
 - **An address or a location finds who governs it and is dropped (#4312).** `POST /api/governing-body` takes it in the
   request body, sends it to the U.S. Census Geocoder, answers once and keeps nothing. `/who-governs` says so before the
