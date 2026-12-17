@@ -76,6 +76,10 @@ python -m hosting.neon.sync_public_to_neon --target lakebase
 - **Keys kept.** Primary keys, unique keys, indexes and foreign keys (its own and those pointing at it) are read
   before the swap and re-created after it. Foreign keys come back `NOT VALID`: enforced for new rows, without a
   scan of the old ones.
+- **New tables get keys and indexes (#4337).** After the swap, a Lakebase publish builds the primary key and indexes the
+  warehouse's `gold` table has and the target lacks. One that can't be built there (the served copy leaves out the
+  column, or the database doesn't have the extension) is a warning, and the publish goes on. Neon targets skip this
+  step to stay in their size budget.
 - **Comments kept (#4205).** The swap drops the old table's comments, so after each swap the tool writes the table
   and column descriptions again from `dbt_project/target/manifest.json` (a `public` model's own docs, otherwise the
   `gold` model of the same name, which the served copy is made from). Columns the table doesn't have are skipped.
@@ -91,6 +95,11 @@ python -m hosting.neon.sync_public_to_neon --target lakebase
   - `NON_SERVING` and `DEDICATED_LOADER`: never copied by this tool.
 
   A dry run warns about any object on none of these lists. Classify it before publishing.
+  A test (`test_publish_lists_4337.py`) fails when a relation the dbt macro publishes to `public` is on none of them, so
+  a new served table is put on a list in the pull request that adds it. On 2026-12-17, 40 tables had been added without
+  one, and 27 of them went onto `LAKEBASE_SERVING`
+  ([#4337](https://github.com/getcommunityone/open-navigator/issues/4337)). Tables built from the Claude meeting reads
+  stay on `NON_SERVING` until the owner chooses to publish them.
 
 A full publish copies every served table, so it costs the most time. The daily `--from-dbt-run` mode copies
 only what changed. A full dump and restore (as in the move above) is for a new database, not for routine
