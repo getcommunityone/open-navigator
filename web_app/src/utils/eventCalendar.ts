@@ -116,7 +116,7 @@ export function icsText(e: LocalEvent, now: Date = new Date()): string {
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//CommunityOne//Open Navigator//EN',
+    'PRODID:-//CommunityOne//CommunityOne Navigator//EN',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     'BEGIN:VEVENT',
