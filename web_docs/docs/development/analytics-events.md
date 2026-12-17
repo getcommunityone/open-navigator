@@ -92,7 +92,7 @@ with the same `content_type`. The `content_type` breakdown starts only when the 
 | `share` | Sharing a story through the share sheet, or copying its link. | `method`, `content_type` |
 | `login` | An existing reader signs in, including linking another provider to their account (#2595). Only completed sign-ins count, so a failed or cancelled one sends nothing. | `method` (the sign-in provider) |
 | `map_drill` | The map drilled into a state, or back out to the country. | `level`, `state_code` |
-| `donate_start` | Opening an Every.org donate link after an action (#2348). | `content_type` (the action event), `method` (`communityone` or `nonprofit`), `topic`, `state_code` |
+| `donate_start` | Opening a donate link after an action (#2348): Zeffy or PayPal for CommunityOne (#4224), Every.org for another nonprofit. | `content_type` (the action event), `method` (`communityone` or `nonprofit`), `topic`, `state_code` |
 | `unsubscribe` | A reader stopped email from a stop link on `/unsubscribe`, after the API confirmed it (#3576), or turned a place's weekly email off with the switch on the place page or in Settings → Following, after the API said it changed (#3577), or turned a topic's alerts off with its switch, or stopped all email in Settings → Following (`all_email`), after the API said it changed (#3578). The page sends no automatic page view (the link's address carries a token), and it moves the token out of the address bar before anything is sent. | `content_type` (`weekly_email`, `topic_alert` or `all_email`); never an id, a token or an address |
 
 Page views come from GA's enhanced measurement ("Page changes based on browser history events"). It must stay on in

@@ -1,0 +1,96 @@
+import { useEffect, useState } from 'react'
+import { track } from '../../lib/analytics'
+import './MeetingActions.css'
+
+/** CommunityOne's own donation form on Zeffy (owner, 2026-12-16, #4224). It opens with $1 filled in. */
+export const ZEFFY_FORM_URL = 'https://www.zeffy.com/en-US/donation-form/your-town-is-deciding-are-you-in-the-room'
+/** Our PayPal donate button, for readers who prefer PayPal (owner, 2026-12-16). Its page decides the amount and how often. */
+export const PAYPAL_DONATE_URL = 'https://www.paypal.com/donate/?hosted_button_id=SJBY679XXC7EW'
+
+const SEEN_KEY = 'give_ask_seen'
+
+type SeenStore = Pick<Storage, 'getItem' | 'setItem'>
+
+function visitStore(): SeenStore | null {
+  try {
+    return typeof window === 'undefined' ? null : window.sessionStorage
+  } catch {
+    return null // storage is blocked: the ask may show again, nothing breaks
+  }
+}
+
+/** Has the ask already been shown on this visit (this browser tab)? */
+export function askSeen(store: SeenStore | null = visitStore()): boolean {
+  try {
+    return store?.getItem(SEEN_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+export function markAskSeen(store: SeenStore | null = visitStore()): void {
+  try {
+    store?.setItem(SEEN_KEY, '1')
+  } catch {
+    // storage is full or blocked
+  }
+}
+
+interface Props {
+  /** The conversion the reader just completed, e.g. `add_public_hearing`; empty when the ask ends a page instead. */
+  action: string
+  topic: string
+  stateCode: string | null
+  /** The question before the ask; a page that ends with it gives its own. */
+  lead?: string
+}
+
+/**
+ * The last step after a reader gets something useful: $1 a year, with the reason, and a way to say no (#4224).
+ *
+ * At most once per visit, and never before the action. It carries no figure about our costs or what others gave. Zeffy
+ * or PayPal takes the payment in its own tab; we never touch card data.
+ */
+export default function DollarAsk(props: Props) {
+  const [open, setOpen] = useState(() => !askSeen())
+  useEffect(() => {
+    if (open) markAskSeen()
+  }, [open])
+  return open ? <DollarAskView {...props} onDismiss={() => setOpen(false)} /> : null
+}
+
+export function DollarAskView({ action, topic, stateCode, lead = 'Did this help?', onDismiss }: Props & { onDismiss: () => void }) {
+  const started = () =>
+    track('donate_start', {
+      content_type: action || undefined,
+      method: 'communityone',
+      topic: topic || undefined,
+      state_code: stateCode ?? undefined,
+    })
+  return (
+    <div className="ma-ask" data-testid="dollar-ask">
+      <p className="ma-ask-why">
+        <strong>{lead}</strong> We&apos;re a small nonprofit. $1 a year helps keep local meetings free and searchable for everyone.
+      </p>
+      <div className="ma-row">
+        <a
+          className="ma-btn ma-ask-give"
+          href={ZEFFY_FORM_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          data-give="communityone"
+          onClick={started}
+        >
+          Give $1 a year ↗
+        </a>
+        <a className="ma-btn" href={PAYPAL_DONATE_URL} target="_blank" rel="noopener noreferrer" data-give="paypal" onClick={started}>
+          Use PayPal ↗
+        </a>
+        <button type="button" className="ma-btn" onClick={onDismiss}>
+          Not now
+        </button>
+      </div>
+      <p className="ma-note">Zeffy handles card payments. It suggests a small tip for itself, which you can change to $0.</p>
+    </div>
+  )
+}

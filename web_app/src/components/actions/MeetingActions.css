@@ -13,3 +13,8 @@
 .ma-script { flex-basis: 100%; }
 .ma-script p { margin: 0 0 8px; font-size: 15px; line-height: 1.5; }
 .ma-give { margin-top: 8px; }
+.ma-ask { margin-top: 12px; padding: 12px; border: 1px solid var(--rule, #d6d3d1); border-radius: 12px; background: var(--paper, #fff); }
+.ma-ask-why { margin: 0 0 8px; font-size: 15px; line-height: 1.5; color: var(--ink, #1c1917); }
+.ma-ask .ma-note { margin-top: 8px; }
+/* Strong enough to beat a page's own link colour (a story paints every link in its accent, so white text vanished). */
+.ma-ask a.ma-btn.ma-ask-give, .ma-ask a.ma-btn.ma-ask-give:hover { background: #0f766e; border-color: #0f766e; color: #fff; }
