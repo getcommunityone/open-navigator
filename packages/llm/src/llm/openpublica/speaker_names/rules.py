@@ -259,7 +259,8 @@ def read_place(meetings: list[Meeting], lists: Lists) -> list[Voices]:
             trusted = t[0] in TRUSTED_TIERS
             rules[s] = {"f": q["f"], "l": q["l"], "tier": t, "role": role(q if trusted else None, r["does"][s], town),
                         "why": [(c[3], c[5], c[6]) for c in q["why"][:4]]}  # fmt: skip
-        minors = {s for s, d in r["does"].items() if d["kid"]}
+        youth = clues.youth_meeting(m.title, m.body)
+        minors = {s for s, d in r["does"].items() if d["kid"] or youth}
         ask = [
             s
             for s, n in sorted(r["words"].items())

@@ -6,7 +6,7 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-from llm.openpublica.speaker_names import checks, people
+from llm.openpublica.speaker_names import checks, clues, people
 
 MIN_WORDS = 30  # a voice with fewer words gets no name
 TRUSTED_TIERS = ("A", "B")
@@ -67,6 +67,8 @@ def choose(
         source: str,
         sure: str,
     ):
+        if role.split(":")[0] not in ("official", "staff") and clues.maybe_young(turns, s):
+            return no("may be a student")
         if last and checks.only_shared_roll_answers(turns, s, last, people.same):
             return no("answers the roll for several people")
         if (

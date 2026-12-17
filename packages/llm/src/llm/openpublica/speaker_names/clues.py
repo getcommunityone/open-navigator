@@ -391,6 +391,46 @@ KID = re.compile(
     "\\bsenior (?:at|in|from) (?!living|center|citizen)|\\bstudent (?:at|from|council|body|government|representative|trustee|board member|commissioner)\\b|"
     f"\\b(?:i (?:attend|go to)|attending|class of|graduat\\w+ from) (?:\\w+ ){{0,4}}{_SCHOOL} school\\b(?! (?:in|back in) (?:19|20))"
 )
+_YOUTH = "(?:youth|teen|student|junior|young (?:people|adult)s?)"
+_PANEL = "(?:council|commission|commissioner|advisory|board|cabinet|congress|court|leadership|leaders?|ambassadors?|corps|government|parliament|trustee|rep(?:resentative)?|liaison|member|delegate|delegation)"
+YOUNG = re.compile(  # on a youth commission, a senior this year, working on a Scout award: said about oneself
+    "(?i)\\b(?:i am|i'm|i serve|i've (?:been|served)|have been|serving|i joined|since i(?:'ve)? joined|part of|member of|members? on|president of|"
+    "chair(?:person)? of|commissioner (?:on|for)|here with|representing|interested in being|on behalf of|experience (?:for|with)) "
+    f"(?:\\S+ ){{0,7}}{_YOUTH} (?:\\w+ )?{_PANEL}\\b|"
+    f"\\b(?:the|our|your|mayor's|governor's|{_YOUTH}) {_YOUTH} {_PANEL}(?: experience)?,? (?:for me|and (?:i|my fellow))\\b|\\byouth commissioner\\b|"
+    "\\b(?:i am|i'm) (?:also )?(?:uh |um )?(?:currently )?(?:a|one of the) senior(?: captains?)?(?= this year|[.,]? and i joined| in (?:high )?school)|"
+    "\\b(?:college|university|graduate|high school|middle school) student\\b(?<!for )|\\b(?:resident|citizen) and (?:a )?student\\b|\\bmajoring in\\b|"
+    "\\b(?:my|our) (?:girl scout|eagle scout|gold award|silver award|bronze award|classmates)\\b|"
+    "\\b(?:i'm|i am) (?:\\w+ ){0,3}(?:eagle scout candidate|(?:boy|girl|cub) scout)\\b"
+)
+YOUTH_MEETING = re.compile(
+    f"(?i)\\b{_YOUTH}(?:'?s)? (?:\\w+ )?(?:council|commission|advisory|board|cabinet|congress|court|leadership|government|summit|forum|committee)\\b"
+)
+_STUDENT_NEXT = re.compile(f"(?i)\\b{_YOUTH} (?:board )?(?:member|trustee|rep(?:resentative)?|commissioner|liaison|delegate|ambassador)\\b[^?]{{0,60}}$")
+
+
+MAYBE_YOUNG = re.compile(  # wider than KID on purpose: a parent or teacher left unnamed costs little, a named child costs a lot
+    "(?i)\\bstudents?\\b|\\b(?:high|middle|elementary|junior high|grade) school|\\b(?:my|our) (?:school|teacher|class|classmates|campus|troop|team|coach|mom|dad|mother|father|parents)\\b|"
+    f"\\b{_YOUTH}s? (?:\\w+ )?(?:{_PANEL}|group|program|club)\\b|\\b(?:junior|senior|sophomore|freshman|first|second|third|final) year\\b|"
+    "\\b(?:sophomore|freshman|homework|scouts?|key club|grader|\\d{1,2}th grade|when i grow up|when i'm older|asb|fbla|deca|rotc|4-?h)\\b|"
+    "\\b(?:[5-9]|1[0-7]|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen) years? old\\b"
+)
+
+
+def maybe_young(turns, speaker):
+    """Does this voice introduce itself in the same breath as school, scouts or a youth group?"""
+    for t in turns:
+        if t[1] == speaker:
+            x = " ".join(t[3:])[:600]
+            if re.search(r"(?i)\b(?:my name|name is|name's|i'm|i am)\b", x) and MAYBE_YOUNG.search(x):
+                return True
+    return False
+
+
+def youth_meeting(title, body=""):
+    """A youth commission or student council: most voices are minors, so nobody in it is named."""
+    return bool(YOUTH_MEETING.search(f"{title or ''} {body or ''}"))
+
 CHILD = re.compile(  # "this is my daughter Sarah", then a new voice: a child, so never named
     "(?i)\\b(?:my|our|her|his|their) (?:\\w+ ){0,2}(?:son|daughter|child|children|kids?|grandson|granddaughter|grandchild|niece|nephew)\\b"
 )
@@ -575,8 +615,10 @@ def func(tr):
         if re.search("(?i)\\b(my name|name is|i'm|i am)\\b", x[:420]):
             if RES.search(x[:420]):
                 d["res"] += 1
-            if KID.search(x[:420]):
+            if KID.search(x[:420]) or YOUNG.search(x[:420]):
                 d["kid"] += 1
+        if k and tr[k - 1][1] != t[1] and _STUDENT_NEXT.search(tr[k - 1][-1][-120:]):
+            d["kid"] += 1
         if new and k and tr[k - 1][1] != t[1] and CHILD.search(tr[k - 1][-1][-160:]):
             d["kid"] += 1
     intro = {}  # young people often speak one after another for the same club, and only one gives an age

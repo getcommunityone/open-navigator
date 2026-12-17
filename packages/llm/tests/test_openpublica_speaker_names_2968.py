@@ -285,6 +285,13 @@ def test_a_child_introduced_by_a_parent_is_a_minor():
         ("My name is Anna Torvald and I'm a 10th grade student.", True),
         ("My name is Anna Torvald, student representative.", True),
         ("My name is Anna Torvald, I'm 16 and I go to Elm Middle School.", True),
+        ("My name is Anna Torvald, and I serve as the co-vice chair of Mayor's Youth Council representing District I.", True),
+        ("I'm Anna Torvald, and I am the vice president of the Mayor's Youth Commission.", True),
+        ("My name is Anna Torvald. I'm also a senior, and I joined LEAP for the hours.", True),
+        ("My name is Anna Torvald. I'm a resident and student.", True),
+        ("I'm Anna Torvald and I'm working on my Girl Scout Gold Award.", True),
+        ("My name is Anna Torvald. I'm a senior citizen on a fixed income.", False),
+        ("I'm Councilmember Anna Torvald. I want to thank the youth council for coming tonight.", False),
         ("My name is Anna Torvald and I'm a senior planner with the city.", False),
         ("My name is Anna Torvald, I'm a fifth grade teacher.", False),
         ("My name is Anna Torvald and I'm a junior partner at Adler Law.", False),
@@ -318,3 +325,31 @@ def test_a_club_member_beside_a_student_is_not_named():
     assert clues.func(said)[1]["kid"] == 1
     said[0] = turn(1, "My name is Anna Torvald and I live at 12 Elm Street.")
     assert clues.func(said)[1]["kid"] == 0
+
+
+def test_nobody_is_named_in_a_youth_commission_meeting():
+    assert clues.youth_meeting("Youth Advisory Commission Meeting - May 5") and clues.youth_meeting("Student Council")
+    assert not clues.youth_meeting("City Council Meeting") and not clues.youth_meeting(None, "Planning Commission")
+    m = meeting(title="Youth Commission Meeting", turns=[turn(4, "My name is Anna Torvald and I have a report for you today. " * 4)] * 2)
+    assert rules.read_place([m], rules.Lists())[0].minors == {4}
+
+
+def test_a_student_member_called_on_is_not_named():
+    said = [turn(1, "Now we hear from our student trustee, Anna Torvald."), turn(2, "Thank you. Our school had a busy week.")]
+    assert clues.func(said)[2]["kid"] == 1
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "My name is Anna Torvald. I'm going to be a junior at Elm High School this fall.",
+        "My name is Anna Torvald. I am the future president of the Key Club.",
+        "My name is Anna Torvald and I'm going into my junior year.",
+        "I'm Anna Torvald. One thing the youth advisory committee does is help with the derby.",
+    ],
+)
+def test_a_member_of_the_public_who_may_be_a_student_is_not_named(said):
+    words = said + " Thank you for hearing us on this tonight."
+    named, refused = pick([turn(1, words)], {1: rule("Anna", "Torvald")})
+    assert named == {} and refused == {"may be a student": 1}
+    assert pick([turn(1, words)], {1: rule("Anna", "Torvald", role="staff")})[0]
