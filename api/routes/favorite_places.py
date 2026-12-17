@@ -36,6 +36,7 @@ from sqlalchemy.orm import Session
 from api.auth import require_auth
 from api.database import get_db
 from api.models import User, UserLocation
+from api.place_scope import NAMED_PLACE_ORDER, NAMED_PLACE_WHERE
 
 router = APIRouter(prefix="/me", tags=["favorites"])
 tracer = trace.get_tracer(__name__)
@@ -104,15 +105,12 @@ def lookup_jurisdiction(db: Session, jurisdiction_id: str) -> dict | None:
 
 
 def resolve_city(db: Session, state_code: str, city: str) -> str | None:
-    """A state and a place name (the header's saved place) to one jurisdiction: a city first, then a town, a county;
-    the most populous on a tie. None when nothing matches."""
+    """A state and a place name (the header's saved place) to one jurisdiction, by the same rule as the place lookup
+    (``place_scope.NAMED_PLACE_ORDER``). None when nothing matches."""
     row = db.execute(
         text(
-            "select jurisdiction_id from jurisdictions "
-            "where state_code = :sc and lower(name) = lower(:city) "
-            "and jurisdiction_type in ('city', 'town', 'county') "
-            "order by case jurisdiction_type when 'city' then 0 when 'town' then 1 else 2 end, "
-            "population desc nulls last, jurisdiction_id limit 1"
+            "select j.jurisdiction_id from jurisdictions j "
+            f"where {NAMED_PLACE_WHERE.format(state=':sc', name=':city')} order by {NAMED_PLACE_ORDER} limit 1"
         ),
         {"sc": state_code, "city": city},
     ).first()

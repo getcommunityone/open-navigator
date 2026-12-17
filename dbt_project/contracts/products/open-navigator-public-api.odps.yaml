@@ -440,6 +440,11 @@ outputPorts:
   contractId: open-navigator-public-zip_centroid
   type: table
   description: '#2375: the point to search around for a ZIP code, one row per Census ZIP Code Tabulation Area (ZCTA), from the ZCTA gazetteer''s internal point (public domain).'
+- name: zip_jurisdiction_overlap
+  version: 1.0.0
+  contractId: open-navigator-public-zip_jurisdiction_overlap
+  type: table
+  description: 'One row per ZIP (2020 ZCTA) x layer x government: the people of the ZIP living inside that government, from Census 2020 blocks (public domain).'
 - name: job_claim
   version: 1.0.0
   contractId: open-navigator-public-job_claim

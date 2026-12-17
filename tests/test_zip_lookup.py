@@ -46,10 +46,13 @@ def test_partly_inside_city_limits_asks_one_question_for_place_only() -> None:
         {
             "layer": "place",
             "choices": [
-                {"jurisdiction_id": "tuscaloosa_0177256", "name": "Tuscaloosa", "population_share": 0.62},
+                {"jurisdiction_id": "tuscaloosa_0177256", "name": "Tuscaloosa", "label": "Tuscaloosa", "state_code": None,
+                 "population_share": 0.62},
                 {
                     "jurisdiction_id": "tuscaloosa_01125",
                     "name": "Tuscaloosa County (unincorporated)",
+                    "label": "Tuscaloosa County (unincorporated)",
+                    "state_code": None,
                     "population_share": 0.38,
                 },
             ],
@@ -73,7 +76,7 @@ def test_multi_city_zip_lists_each_city_and_drops_slivers() -> None:
 
 def test_exactly_95_percent_resolves() -> None:
     body = resolve_zip("35401", [_row("county", "a", "A", 0.95), _row("county", "b", "B", 0.05)])
-    assert body["resolved"] == [{"layer": "county", "jurisdiction_id": "a", "name": "A"}]
+    assert body["resolved"] == [{"layer": "county", "jurisdiction_id": "a", "name": "A", "state_code": None}]
 
 
 def test_never_fewer_than_two_choices() -> None:

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { answeredTown, distinctTowns, knownZipTowns, namedCity, townLabelOf, typedState, typedZip } from './findMyTown'
+import { answeredTown, distinctTowns, inTypedState, knownZipTowns, namedCity, placeOnly, townLabelOf, typedState, typedZip } from './findMyTown'
 import { homeTown } from '../components/home/HomeHero'
 import { townDoor, whichPlace } from '../components/home/FindMyTown'
 
@@ -51,16 +51,43 @@ describe('the places offered', () => {
     expect(whichPlace([county, { label: 'Testville, AL', loc: loc('Testville', '') }], '00000')).toContain('Which one is home?')
     expect(whichPlace([county])).toBe('Which one is yours?')
   })
-  it('waits for every answer of a split ZIP', () => {
+  it('keeps to the state the reader typed', () => {
+    const towns = distinctTowns([
+      { label: 'a', loc: loc('Lexington', 'Middlesex County', 'MA') },
+      { label: 'b', loc: loc('Lexington', 'Fayette County', 'KY') },
+      { label: 'c', loc: loc('Lexington', '', 'NY') },
+    ])
+    const states = (text: string) => inTypedState(text, towns).map((t) => t.loc.state)
+    expect(states('Lexington, MA')).toEqual(['MA'])
+    expect(states('Lexington, Kentucky 40507')).toEqual(['KY'])
+    expect(states('Lexington, New York')).toEqual(['NY'])
+    expect(states('Lexington')).toEqual(['MA', 'KY', 'NY'])
+    expect(states('Lexington, AL')).toEqual(['MA', 'KY', 'NY'])
+  })
+  it('waits for the answer of a split ZIP, then names the town and its record', () => {
     const lookup = {
       zip: '00000',
       available: true,
-      resolved: [],
+      resolved: [{ layer: 'county', jurisdiction_id: 'c', name: 'Test County', state_code: 'AL' }],
       special_districts: [],
-      questions: [{ layer: 'place', choices: [{ jurisdiction_id: 'x', name: 'Testville', population_share: 0.5 }] }],
+      questions: [
+        {
+          layer: 'place',
+          choices: [
+            { jurisdiction_id: 'x', name: 'Testville', state_code: 'AL', population_share: 0.5 },
+            { jurisdiction_id: 'c', name: 'Test County (unincorporated)', state_code: 'AL', population_share: 0.5 },
+          ],
+        },
+        { layer: 'school_district', choices: [{ jurisdiction_id: 's', name: 'Test Schools', population_share: 0.5 }] },
+      ],
     }
-    expect(answeredTown(loc('', 'Test County'), lookup, {})).toBeNull()
-    expect(answeredTown(loc('', 'Test County'), lookup, { place: 'x' })?.city).toBe('Testville')
+    const asked = placeOnly(lookup)!
+    expect(asked.questions.map((q) => q.layer)).toEqual(['place'])
+    expect(answeredTown(asked, {})).toBeNull()
+    expect(answeredTown(asked, { place: 'x' })).toEqual({ state: 'AL', county: 'Test County', city: 'Testville', jurisdiction_id: 'x' })
+    expect(answeredTown(asked, { place: 'c' })).toMatchObject({ city: '', county: 'Test County', granularity: 'county', jurisdiction_id: 'c' })
+    expect(placeOnly({ ...lookup, available: false })).toBeNull()
+    expect(placeOnly({ ...lookup, questions: [] })).toBeNull()
   })
 })
 
@@ -69,6 +96,7 @@ describe('where a place opens', () => {
     expect(townDoor(loc('Tuscaloosa', 'Tuscaloosa County'))).toBe('/your-town?state=AL&city=Tuscaloosa')
     expect(townDoor(loc('', 'Tuscaloosa County'))).toBe('/your-town?state=AL&city=Tuscaloosa+County')
     expect(townDoor(loc('', ''))).toBe('/jurisdictions?state=AL')
+    expect(townDoor({ ...loc('Twinton', ''), jurisdiction_id: 'twin_town' })).toBe('/jurisdiction/twin_town')
   })
   it('shows the reader\u2019s town on home, never for National, a whole state or a drilled map', () => {
     const saved = loc('Tuscaloosa', 'Tuscaloosa County')
@@ -78,6 +106,10 @@ describe('where a place opens', () => {
     expect(at('state=GA&city=Athens')).toEqual({ stateCode: 'GA', name: 'Athens' })
     expect(at('scope=national')).toBeNull()
     expect(at('state=GA')).toBeNull()
+    const withId = { ...saved, jurisdiction_id: 'x' }
+    expect(homeTown(new URLSearchParams(), withId)?.id).toBe('x')
+    expect(homeTown(new URLSearchParams('state=al&city=tuscaloosa'), withId)?.id).toBe('x')
+    expect(homeTown(new URLSearchParams('state=GA&city=Tuscaloosa'), withId)?.id).toBeUndefined()
     expect(homeTown(new URLSearchParams(), null)).toBeNull()
     expect(homeTown(new URLSearchParams(), { state: 'AL' })).toBeNull()
   })

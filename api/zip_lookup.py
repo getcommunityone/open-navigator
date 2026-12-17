@@ -43,7 +43,8 @@ def _layer_order(layer: str) -> tuple[int, str]:
 def resolve_zip(zip_code: str, rows: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
     """``{zip, resolved: [{layer, jurisdiction_id, name}], questions: [{layer, choices: [...]}]}``.
 
-    ``rows`` hold ``layer``, ``jurisdiction_id``, ``name`` and ``population_share`` (0..1). Rows for other ZIPs, with no
+    ``rows`` hold ``layer``, ``jurisdiction_id``, ``name`` and ``population_share`` (0..1), and optionally ``label``: the
+    name as a choice shows it, when the name alone is unclear ("Ypsilanti (township)"). Rows for other ZIPs, with no
     share, or with a share of 0 are ignored. A layer with no rows is neither resolved nor asked.
     """
     z = normalize_zip(zip_code)
@@ -66,7 +67,12 @@ def resolve_zip(zip_code: str, rows: Iterable[Mapping[str, Any]]) -> dict[str, A
         top = ranked[0]
         if float(top["population_share"]) >= RESOLVE_SHARE:
             resolved.append(
-                {"layer": layer, "jurisdiction_id": str(top["jurisdiction_id"]), "name": str(top["name"])}
+                {
+                    "layer": layer,
+                    "jurisdiction_id": str(top["jurisdiction_id"]),
+                    "name": str(top["name"]),
+                    "state_code": top.get("state_code"),
+                }
             )
             continue
         kept = [r for r in ranked if float(r["population_share"]) >= MIN_CHOICE_SHARE]
@@ -79,6 +85,8 @@ def resolve_zip(zip_code: str, rows: Iterable[Mapping[str, Any]]) -> dict[str, A
                     {
                         "jurisdiction_id": str(r["jurisdiction_id"]),
                         "name": str(r["name"]),
+                        "label": str(r.get("label") or r["name"]),
+                        "state_code": r.get("state_code"),
                         "population_share": round(float(r["population_share"]), 4),
                     }
                     for r in kept
