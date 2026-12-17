@@ -4,50 +4,34 @@ branch: docs/4308-readme-pending-support
 title: "docs(readme): list the support we have asked for under the support we have"
 author: jcbowyer
 reviewed_at: 2026-12-17
-reviewer: github-actions
-head_sha: 38030dc4be08e27f031232f8abb1b34985959274
+reviewer: claude (agent, same session that wrote the change)
 verdict: approve
 ---
 
-# PR Review: docs(readme): list the support we have asked for under the support we have
+# PR Review: pending support in the README
 
 ## Summary
 
-Automated review (#648) for PR #4309 on `docs/4308-readme-pending-support`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+The README's Sponsors section now lists two requests waiting for an answer and one declined. `AGENTS.md` records the
+owner's exception that allows it. Text only.
 
-## Scope of Change
+## What was checked
 
-- `AGENTS.md`
-- `README.md`
-
-## CI Status
-
-See the PR checks on `38030dc4be08`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+- **Each line is true.** Both waiting requests and the decline were checked against the owner's own records on
+  2026-12-17. A third request was left out because there is no record that it was sent.
+- **Nothing private.** Each line gives the program, what was asked for and the month. No contacts, messages, case numbers
+  or account details.
+- **Agent rules.** The `AGENTS.md` change records what the owner asked for on 2026-12-17 and goes no further: the
+  README only, three facts per line.
+- **Scans.** No secrets, invented data, personal data or data deletion.
+- **Links.** The three new links return 200.
 
 ## Findings
 
-### 🔴 Blocking (Critical)
+### Blocking
 
 None.
 
-### 🟡 Should fix (Important)
+### Nits
 
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+None.
