@@ -21,7 +21,7 @@ describe('Places of worship (#4319)', () => {
     expect(html).toContain(NEUTRAL_LINE)
     expect(html.indexOf('Grace Church')).toBeLessThan(html.indexOf('Masjid Omar'))
     expect(html.indexOf('Masjid Omar')).toBeLessThan(html.indexOf('Temple Israel'))
-    expect(html).toContain('Shelter · Testville')
+    expect(html).toContain('Shelter · 1 Main St, Testville')
   })
 
   it('never offers a way to give, and names no faith', () => {

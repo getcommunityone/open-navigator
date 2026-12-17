@@ -34,7 +34,7 @@ export function PlacesOfWorshipView({ placeName, data }: { placeName: string; da
           {shown.map((p) => (
             <li key={p.key} className="py-3" data-worship-row="">
               <div className="font-semibold text-gray-900">{p.name}</div>
-              <div className="text-sm text-gray-700">{[p.help.join(', '), p.city].filter(Boolean).join(' · ')}</div>
+              <div className="text-sm text-gray-700">{[p.help.join(', '), [p.address, p.city].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}</div>
               <div className="flex flex-wrap gap-x-4 text-sm">
                 {p.phone && (
                   <a href={`tel:${p.phone.replace(/[^+\d]/g, '')}`} className="underline">

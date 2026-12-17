@@ -113,6 +113,7 @@ export interface WorshipPlace {
   key: string
   name: string
   city: string | null
+  address: string | null
   help: string[]
   phone: string | null
   website: string | null
@@ -140,8 +141,9 @@ export function worshipPlaces(items: HelpResource[]): WorshipPlace[] {
     const help = r.service_tags.flatMap((t) => (WORSHIP_HELP[t] ? [WORSHIP_HELP[t]!] : []))
     if (r.location_withheld || help.length === 0) continue
     const key = `${r.name.trim().toLowerCase()}|${(r.city ?? '').trim().toLowerCase()}`
-    const p = by.get(key) ?? { key, name: r.name, city: r.city, help: [], phone: null, website: null, sources: [] }
+    const p = by.get(key) ?? { key, name: r.name, city: r.city, address: null, help: [], phone: null, website: null, sources: [] }
     for (const h of help) if (!p.help.includes(h)) p.help.push(h)
+    p.address ??= r.address
     p.phone ??= r.phone
     p.website ??= safeUrl(r.website_url)
     if (!p.sources.some((s) => s.attribution === r.attribution)) p.sources.push({ url: safeUrl(r.source_url), attribution: r.attribution })
