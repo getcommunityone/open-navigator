@@ -242,7 +242,7 @@ rate_limit_config = RateLimitConfig.from_env(
         "/api/city-questions/asked": "10/minute burst 5",
         "/api/city-questions/replies": "5/minute burst 2",
         # #4284: a reader reports one mistake, or a few on one visit.
-        "/api/reports": "10/minute burst 5",
+        "/api/reports": "3/minute burst 5",
         # #3242: the free public obituary API and its RSS feed, open to any site.
         "/api/v1/public/obituaries": "100/minute burst 100",
         "/obituaries/feed.xml": "100/minute burst 100",

@@ -22,7 +22,8 @@ mistake" lets them say so where they see it, without an account.
 | Under each chat answer | `chat_answer` | none; the report keeps the answer itself |
 | In the footer of every page | `page` | none |
 
-The welcome message and error messages in the chat have no button: there is no answer to report. Answers saved in a
+The welcome message and error messages in the chat have no button: there is no answer to report. "I found nothing" has
+one, because that can be wrong too. Answers saved in a
 reader's browser before this shipped have none either.
 
 The reader picks what is wrong, can add a note, and sends it. "Something else" needs a note. Someone whose own details are
@@ -51,8 +52,9 @@ private-table lists as `newsletter_signup`.
 
 ## Limits
 
-- 10 requests a minute from one address, like the other reader forms.
-- 500 new reports a day in all. After that the reader is told it wasn't saved. A repeat still counts.
+- 3 reports a minute from one address, after the first 5.
+- 3,000 new reports a day in all, so one address can't use up everyone's day. After that the reader is told it wasn't
+  saved. A repeat still counts.
 - At most two links in a note, and 2,000 characters.
 
 ## What a failure looks like

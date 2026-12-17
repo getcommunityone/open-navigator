@@ -34,8 +34,8 @@ Kind = Literal[
 
 #: Scope a page keeps in its address. Anything else in the query (a typed address, a search, a token) is dropped.
 SCOPE_KEYS = frozenset({"state", "city", "county", "scope", "screen"})
-#: New reports a day. A flood past this would bury the real ones, so it is refused and the reader is told.
-MAX_PER_DAY = 500
+#: New reports a day, all readers together. High enough that one address, at 3 a minute, needs most of a day to fill it.
+MAX_PER_DAY = 3000
 MAX_LINKS = 2
 _LINK = re.compile(r"https?://|www\.", re.IGNORECASE)
 
