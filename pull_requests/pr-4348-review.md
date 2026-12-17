@@ -4,53 +4,56 @@ branch: feat/4344-job-alerts
 title: "feat(ops): alert the admin when a long job stalls, crashes or ends, or a disk is low"
 author: jcbowyer
 reviewed_at: 2026-12-17
-reviewer: github-actions
-head_sha: 0805e08af2e92c1c02916fff87ef6a4ef096bae2
-verdict: request-changes
+reviewer: coordinator, with an independent read-only reviewer
+verdict: approve
 ---
 
 # PR Review: feat(ops): alert the admin when a long job stalls, crashes or ends, or a disk is low
 
 ## Summary
 
-Automated review (#648) for PR #4348 on `feat/4344-job-alerts`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+A timer-run check finds long jobs by the logs they hold open and sends one ntfy alert per change. Alerts hold the job or disk name and the state, never log text.
 
 ## Scope of Change
 
-- `packages/core-lib/src/core_lib/job_watch.py`
-- `packages/core-lib/systemd/job-watch.service`
-- `packages/core-lib/systemd/job-watch.timer`
-- `packages/core-lib/tests/test_job_watch_4344.py`
-- `web_docs/docs/development/job-alerts.md`
-
-## CI Status
-
-See the PR checks on `0805e08af2e9`.
+- Areas touched: packages/core-lib, web_docs
+- Range reviewed: `origin/main..9fefc4890`
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
-- Secrets / credentials: **findings**
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- (blocked on scan findings below)
+- Secrets, fabricated data, personal data, destructive data: clean
 
 ## Findings
 
 ### 🔴 Blocking (Critical)
 
-- Possible secret or credential pattern matched: `(?i)postgres(ql)?://[^:\s]+:[^@\s]+@…`
+None.
 
-### 🟡 Should fix (Important)
+### 🟡 Should fix (Important, non-blocking)
 
-None from automated heuristics.
+All found in review and fixed on the branch:
+- A job stopped from the Batch jobs page was reported as a crash, because only a one-line exit file was understood.
+- A job that passed one hour between its last two checks was never reported.
+- A hung job that woke now and then could alert again and again.
 
-### 🔵 Nit (Minor)
+### 🔵 Nits / suggestions (Minor)
 
-None from automated heuristics.
+- Fixed: the doc now says the timer needs WSL up and the user signed in.
+- Known limit, in the doc: a job that keeps logging but gets nothing done isn't caught.
+
+## Repo-Rule Compliance
+
+| Rule | Pass? | Notes |
+|---|---|---|
+| Issue first | yes | filed under OPS-12.2 |
+| Conventional Commits | yes | |
+| No fabricated data | yes | |
+| Docs with the change | yes | |
+
+## Test Coverage
+
+`test_job_watch_4344.py`: 19 passed, with a test for each fixed finding. Run live as a dry run and as a log-only timer.
 
 ## Verdict
 
-**request-changes**
+**approve**: merge when required CI is green.
