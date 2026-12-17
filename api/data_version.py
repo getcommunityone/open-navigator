@@ -88,6 +88,8 @@ RUNTIME_WRITTEN_TABLES: tuple[str, ...] = (
     # texts (#3783): the phone routes write the reader's number; the text job writes each day's send
     "user_phone",
     "text_send",
+    # #4251: pending email-only newsletter sign-ups; written by POST /api/newsletter/*, no cached route reads it
+    "newsletter_signup",
     # obituaries (#3239): the admin partner route writes partners; no cached route reads either table yet (the public
     # obituary API, #3242, moves `obituary` to RUNTIME_WRITTEN_SERVED_TABLES if its route is cached)
     "obituary_partner",
