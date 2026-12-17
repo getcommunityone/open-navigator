@@ -549,7 +549,7 @@ def dbt_run_models(path: str) -> set:
 # old table and its comments, so after each swap we write them again from the dbt
 # manifest. A served ``public.<name>`` is a copy of ``gold.<name>``
 # (publish_public_serving), so a public model's docs win and the gold model of the
-# same name fills in the rest.
+# same name is used when no public model has that name.
 
 DEFAULT_MANIFEST = Path(__file__).resolve().parents[5] / "dbt_project" / "target" / "manifest.json"
 
@@ -575,6 +575,14 @@ def load_model_docs(path: Path = DEFAULT_MANIFEST) -> ModelDocs:
     except (OSError, ValueError) as exc:
         logger.warning("⚠️  Could not read dbt manifest {} ({}): comments are not re-applied", path, exc)
         return {}
+    try:
+        return _docs_from_manifest(manifest)
+    except (AttributeError, TypeError, KeyError) as exc:  # a manifest of an unexpected shape
+        logger.warning("⚠️  dbt manifest {} has an unexpected shape ({}): comments are not re-applied", path, exc)
+        return {}
+
+
+def _docs_from_manifest(manifest: dict) -> ModelDocs:
     by_schema: dict[str, ModelDocs] = {"public": {}, "gold": {}}
     for node in (manifest.get("nodes") or {}).values():
         if node.get("resource_type") != "model" or node.get("schema") not in by_schema:

@@ -187,3 +187,99 @@ def test_publish_swap_keeps_comments(seeded_db: str) -> None:
         with admin.cursor() as cur:
             cur.execute("DROP DATABASE IF EXISTS t4205_target")
         admin.close()
+
+
+# --- The whole run-operation, with dbt's globals stubbed --------------------------------------------------------
+
+
+class _Agate:
+    def __init__(self, rows):
+        self.rows = rows
+
+
+def _run_macro(catalog_rows, nodes, dry_run):
+    """Run apply_column_comments with fake graph / run_query / log. Returns (executed SQL, log lines)."""
+    executed, logs = [], []
+
+    def run_query(sql):
+        executed.append(str(sql))
+        return _Agate(catalog_rows if "pg_catalog.pg_class" in str(sql) else [])
+
+    env = jinja2.Environment(extensions=["jinja2.ext.do"])
+    env.globals.update(
+        execute=True,
+        target={"type": "postgres"},
+        graph={"nodes": {n["unique_id"]: n for n in nodes}},
+        run_query=run_query,
+        log=lambda msg, info=False: logs.append(str(msg)) or "",
+        none=None,
+    )
+    env.globals["return"] = lambda value: ""
+    module = env.from_string(MACRO_SQL.read_text(encoding="utf-8")).module
+    module.apply_column_comments(dry_run=dry_run)
+    return executed[1:], logs  # [0] is the catalog read
+
+
+def _node(uid, schema, alias, description, columns, materialized="table"):
+    return {
+        "unique_id": uid,
+        "resource_type": "model",
+        "schema": schema,
+        "name": alias,
+        "alias": alias,
+        "config": {"materialized": materialized},
+        "description": description,
+        "columns": {c: {"name": c, "description": d} for c, d in columns.items()},
+    }
+
+
+NODES = [
+    _node(
+        "model.p.business",
+        "gold",
+        "business",
+        "A business.",
+        {"id": "It's the key.", "gone": "x", "blank": ""},
+    ),
+    _node("model.p.absent", "gold", "absent", "Not built.", {"id": "k"}),
+    _node(
+        "model.p.eph",
+        "intermediate",
+        "eph",
+        "Ephemeral.",
+        {"id": "k"},
+        materialized="ephemeral",
+    ),
+]
+CATALOG = [
+    ("gold", "business", "r", "id"),
+    ("gold", "business", "r", "blank"),
+    ("public", "business", "v", "id"),  # the served copy of gold.business
+]
+
+
+def test_macro_writes_table_and_public_mirror_and_counts_skips() -> None:
+    executed, logs = _run_macro(CATALOG, NODES, dry_run=False)
+    statements = [s for s in executed if s != "commit"]
+    assert len(statements) == 2 and executed.count("commit") == 2
+    assert 'COMMENT ON TABLE "gold"."business" IS \'A business.\';' in statements[0]
+    assert (
+        'COMMENT ON COLUMN "gold"."business"."id" IS \'It\'\'s the key.\';'
+        in statements[0]
+    )
+    assert 'COMMENT ON VIEW "public"."business"' in statements[1]
+    assert "gone" not in "".join(statements) and "absent" not in "".join(statements)
+    summary = logs[-1]
+    assert "set 2 table and 2 column comment(s)" in summary
+    assert (
+        "skipped 1 model(s) not in the database" in summary
+    )  # absent; ephemeral isn't looked for
+    assert "1 column(s) with no description" in summary
+
+
+@pytest.mark.parametrize("dry_run", [True, "true"])
+def test_macro_dry_run_writes_nothing(dry_run) -> None:
+    executed, logs = _run_macro(CATALOG, NODES, dry_run=dry_run)
+    assert executed == []
+    assert any(line.startswith("COMMENT ON TABLE") for line in logs)
+    assert "dry run, nothing written" in logs[-1]

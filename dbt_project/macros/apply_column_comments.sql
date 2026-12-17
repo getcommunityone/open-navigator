@@ -22,6 +22,8 @@
 #}
 {% macro apply_column_comments(dry_run=false) %}
     {%- if not execute -%}{{ return(none) }}{%- endif -%}
+    {#- --args '{dry_run: "true"}' arrives as a string: only a real yes means a dry run. -#}
+    {%- set dry_run = dry_run in [true, 'true', 'True', 'yes', 1] -%}
     {%- if target.type != 'postgres' -%}
         {{ log("apply_column_comments: target type " ~ target.type ~ " is not postgres; nothing done", info=true) }}
         {{ return(none) }}
@@ -87,12 +89,13 @@
             {%- for col in node.columns.values() -%}
                 {%- set description = (col.description or '') | trim -%}
                 {%- if not description -%}
-                    {%- do counts.update({'undocumented': counts['undocumented'] + 1}) -%}
+                    {%- if not t[3] -%}{%- do counts.update({'undocumented': counts['undocumented'] + 1}) -%}{%- endif -%}
                 {%- elif col.name in rel['columns'] -%}
                     {%- do columns.append([col.name, description]) -%}
                 {%- elif (col.name | lower) in rel['columns'] -%}
                     {%- do columns.append([col.name | lower, description]) -%}
-                {%- else -%}
+                {%- elif not t[3] -%}
+                    {#- Skips count once per model, not again for its public mirror (a served projection may drop columns). -#}
                     {%- do counts.update({'missing_columns': counts['missing_columns'] + 1}) -%}
                 {%- endif -%}
             {%- endfor -%}

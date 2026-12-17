@@ -155,3 +155,11 @@ def test_no_comments_flag_is_accepted(monkeypatch):
     except SystemExit:
         pass
     assert seen and seen[0].no_comments is True
+
+
+def test_manifest_of_unexpected_shape_warns_and_returns_nothing(tmp_path):
+    odd = tmp_path / "manifest.json"
+    odd.write_text("[]")
+    assert sync.load_model_docs(odd) == {}
+    odd.write_text(json.dumps({"nodes": {"model.p.x": "not a dict"}}))
+    assert sync.load_model_docs(odd) == {}
