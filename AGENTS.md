@@ -338,6 +338,25 @@ not seen the plan. Nothing of value was lost, but the same path could have delet
 - The owner's Claude Code guard hook blocks these commands on this machine. A block is not a puzzle to work around
   (another tool, a script, a wrapper): stop and ask.
 
+## Big jobs: do the arithmetic first
+
+On 2026-12-16 an agent started a download that managed about 7 meetings an hour. We list about 498,000. It could never
+have finished, and the owner had to say so (#4198). Before you start, or propose, any job over more than a few hundred
+records (downloads, scrapes, model reads, backfills, rebuilds), free or paid:
+
+- **Measure, then multiply.** Run a few records and time them. Write down how many there are in all, how many an hour,
+  how many days that makes, and what it costs in money and disk. Say whether the count is the whole catalogue or a
+  slice of it, and how big the slice is.
+- **Don't start a job that can't finish.** If it would take more than 3 days, don't start it as it is. Cut the list,
+  find a faster way, or tell the owner the number of days and what you recommend instead.
+- **Cut the list for free first.** Use rules and data we already hold to drop what nobody needs, then the cheapest
+  model that has passed a check, and the slow or paid step last.
+- **Best first.** Run the records in order of worth, never in date or id order, so a job that stops early has done the
+  ones that matter.
+- **Check the speed again after the first hour.** If it is much slower than planned, or the host starts to refuse,
+  stop and say so with the new number of days.
+- **Lead with the sum.** The first thing the owner reads about a big job is the total, the speed and the finish date.
+
 ## GPU and paid compute
 
 GPU steps (WhisperX diarization, local Gemma generation; #262, #297) run on paid or shared machines. The decision and
