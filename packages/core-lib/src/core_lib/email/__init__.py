@@ -7,6 +7,11 @@ them. Tokens for the stop links: ``make_token`` / ``read_token``. Transports: ``
 Design: ``web_docs/docs/development/weekly-email-and-alerts-design.md``. Never log an address or a token.
 """
 
+from core_lib.email.confirmation import (
+    ConfirmationEmail,
+    build_confirmation_mime,
+    send_confirmation,
+)
 from core_lib.email.message import (
     ONE_CLICK_POST,
     STOP_ALL_LABEL,
@@ -40,6 +45,7 @@ __all__ = [
     "ONE_CLICK_POST",
     "SCOPES",
     "STOP_ALL_LABEL",
+    "ConfirmationEmail",
     "ConsoleTransport",
     "EmailConfigError",
     "EmailRefused",
@@ -53,6 +59,7 @@ __all__ = [
     "Transport",
     "UnsubscribeClaim",
     "azure_smtp_username",
+    "build_confirmation_mime",
     "build_mime",
     "fake_outbox",
     "get_transport",
@@ -61,5 +68,6 @@ __all__ = [
     "read_token",
     "safe_headers",
     "send",
+    "send_confirmation",
     "unsubscribe_page_url",
 ]
