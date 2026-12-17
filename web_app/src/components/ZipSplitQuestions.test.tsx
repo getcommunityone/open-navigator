@@ -18,7 +18,7 @@ describe('ZIP split question (#2927)', () => {
   it('whole ZIP: resolves with no question', () => {
     const l = lookup({ resolved: [{ layer: 'place', jurisdiction_id: 'p1', name: 'Tuscaloosa' }] })
     expect(planZipLookup(l)).toBe('resolve')
-    expect(locationFromAnswer(base, 'Tuscaloosa', null)).toMatchObject({ city: 'Tuscaloosa', state: 'AL' })
+    expect(locationFromAnswer(base, { name: 'Tuscaloosa', jurisdiction_id: 'p1' }, null)).toMatchObject({ city: 'Tuscaloosa', state: 'AL', jurisdiction_id: 'p1' })
   })
 
   it('partial city: two choices, each with its real share', () => {
@@ -36,9 +36,10 @@ describe('ZIP split question (#2927)', () => {
     expect(h).toContain('Is your home inside Tuscaloosa city limits?')
     expect(h).toContain('62% of ZIP 35401')
     expect(h).toContain('38% of ZIP 35401')
-    expect(h).toContain('Tuscaloosa County (unincorporated)')
-    expect(locationFromAnswer(base, 'Tuscaloosa County (unincorporated)', null)).toMatchObject({
-      city: '', granularity: 'county',
+    expect(h).toContain('Yes, Tuscaloosa')
+    expect(h).toContain('No, outside the city, in Tuscaloosa County')
+    expect(locationFromAnswer(base, { name: 'Other County (unincorporated)', jurisdiction_id: 'c2' }, null)).toMatchObject({
+      city: '', county: 'Other County', granularity: 'county', jurisdiction_id: 'c2',
     })
   })
 
@@ -47,14 +48,15 @@ describe('ZIP split question (#2927)', () => {
       layer: 'place',
       choices: [
         { jurisdiction_id: 'a', name: 'Aville', population_share: 0.5 },
-        { jurisdiction_id: 'b', name: 'Bville', population_share: 0.3 },
+        { jurisdiction_id: 'b', name: 'Bville', label: 'Bville (town)', population_share: 0.3 },
         { jurisdiction_id: 'c', name: 'Cville', population_share: 0.2 },
       ],
     }]
     const h = renderToStaticMarkup(
       <ZipSplitQuestions zip="35401" questions={questions} answers={{ place: 'b' }} onAnswer={() => {}} />,
     )
-    expect(h).toContain('Which city is your home in?')
+    expect(h).toContain('Which city or town is your home in?')
+    expect(h).toContain('Bville (town)')
     expect((h.match(/<button/g) ?? []).length).toBe(3)
     expect(h).toContain('aria-pressed="true"')
   })

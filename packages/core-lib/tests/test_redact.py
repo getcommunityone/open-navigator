@@ -106,6 +106,9 @@ def test_the_access_log_masks_a_readers_zip_and_point():
     assert redact_locations("GET /api/geocode/search?q=100%20Example%20St&limit=5") == f"GET /api/geocode/search?q={MASK}&limit=5"
     assert redact_locations("/api/geocode/search?limit=5&q=100+Example+St") == f"/api/geocode/search?limit=5&q={MASK}"
     assert redact_locations("/api/search?q=zoning&state=AL") == "/api/search?q=zoning&state=AL"
+    # #2927: the ZIP lookup's ZIP is in its path.
+    assert redact_locations('"GET /api/lookup/zip/35401 HTTP/1.1" 200') == f'"GET /api/lookup/zip/{MASK} HTTP/1.1" 200'
+    assert redact_locations("/api/lookup/zip/35401-1234") == f"/api/lookup/zip/{MASK}"
     # A parameter that only ends in "zip" (gzip=) or other params stay as they are.
     assert redact_locations("/x?gzip=1&state=AL") == "/x?gzip=1&state=AL"
 

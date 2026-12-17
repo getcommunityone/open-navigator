@@ -9,6 +9,9 @@ import {
   type RankingsResponse,
   type RankingTopicSummary,
 } from '../api/rankings'
+import { fetchTopics } from '../api/topics'
+import RecordActions from '../components/actions/RecordActions'
+import { curatedTopicOf } from '../components/actions/recordActionPlan'
 import StanceGauge from '../components/rankings/StanceGauge'
 import PlacePanel from '../components/rankings/PlacePanel'
 import { STATE_CODES } from '../lib/usStates'
@@ -95,6 +98,9 @@ export default function WhereTownsStand() {
     queries: shown.map((slug) => ({ queryKey: ['rankings', slug, band ?? '', state ?? ''], queryFn: () => fetchRankings(slug, band, state), staleTime: 5 * 60_000, retry: 1 })),
   })
 
+  // #4252: one topic open: follow it, when it is a curated topic the follow API serves.
+  const catalogQ = useQuery({ queryKey: ['topics', null, null], queryFn: () => fetchTopics(), enabled: Boolean(topic), staleTime: 30 * 60_000 })
+
   const set = (k: string, v: string | undefined) => {
     const n = new URLSearchParams(sp)
     if (v) n.set(k, v)
@@ -152,6 +158,8 @@ export default function WhereTownsStand() {
           <TopicBlock key={d.topic.slug} data={d} band={band} state={state} detail={Boolean(topic)} headingLevel={topic ? 'h2' : 'h3'} />
         ))}
       </div>
+
+      {topic && ready[0] && <RecordActions kind="topic" topic={curatedTopicOf(catalogQ.data, ready[0].topic.topic_id)} />}
 
       <section className="mt-10 max-w-2xl border-t border-gray-200 pt-6" aria-labelledby="wts-how">
         <h2 id="wts-how" className="text-lg font-semibold">How these rankings work</h2>

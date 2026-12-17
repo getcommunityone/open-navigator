@@ -98,9 +98,9 @@ rules in `web_app/src/utils/findMyTown.ts`).
 - It looks a place up only when the button is pressed, never while the reader types. OpenStreetMap's geocoder gets the text
   once; we keep the town and drop the text (#4258). The line under the box says so.
 - A named city ("Tuscaloosa, AL") opens its page at once. A name that fits several places lists them.
-- A ZIP split between places asks which one is home, with each place's real share (`/api/lookup/zip`, #2927). Until that
-  table is built, it offers the geocoder's cities that we have a page for, and the county. When it knows
-  no city, it says so and asks for the city's name.
+- A ZIP split between places asks which one is home, with each place's real share (`/api/lookup/zip`, #2927). A ZIP
+  with one town opens it. A ZIP the table doesn't hold (PO boxes only) gets the geocoder's cities that we have a page for,
+  and the county. When no city is known, it says so and asks for the city's name.
 - A state alone opens the list of that state's places.
 
 A reader with a saved town sees "What's happening in [town]" in its place: the top stories and what is coming up, from the

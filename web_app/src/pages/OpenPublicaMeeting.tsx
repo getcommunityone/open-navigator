@@ -1,3 +1,4 @@
+import RecordActions from '../components/actions/RecordActions'
 import { useState } from 'react'
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -195,6 +196,16 @@ export default function OpenPublicaMeeting() {
             .
           </p>
         </section>
+
+        {/* #4252: contact an official of the place, then follow it. */}
+        <RecordActions
+          kind="meeting"
+          jurisdictionId={data.jurisdiction_id}
+          placeName={data.jurisdiction_name}
+          jurisdictionType={data.jurisdiction_type}
+          stateCode={data.state_code}
+          meeting={{ date: data.meeting_date, title: data.title, bodyName: data.body_name, url: data.source_url }}
+        />
 
         {data.transcript_available && (
           <section className="mt-6 rounded-lg border border-gray-200 bg-white p-6">

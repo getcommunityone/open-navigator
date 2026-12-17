@@ -1,3 +1,4 @@
+import RecordActions from '../components/actions/RecordActions'
 import { useParams, Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import api from '../lib/api'
@@ -239,6 +240,9 @@ export default function BillDetail() {
             </div>
           </div>
         )}
+
+        {/* #4252: state legislators vote on it, so they are the ones to contact. */}
+        <div className="mb-6"><RecordActions kind="bill" stateCode={bill.state} /></div>
 
         {/* Source Links */}
         <div className="bg-white rounded-lg shadow-sm p-6">

@@ -4,11 +4,13 @@ import type { LocationData } from '../../contexts/LocationContext'
 import { usePlacePick } from '../../hooks/usePlacePick'
 import { track } from '../../lib/analytics'
 import { answeredTown, findTown, typedZip, type TownAnswer, type TownChoice } from '../../utils/findMyTown'
+import { townPath } from '../../utils/townPaths'
 import ZipSplitQuestions from '../ZipSplitQuestions'
 
 /** Where a found place opens: the town's own page, or the list of a state's places when only a state was typed. */
 // eslint-disable-next-line react-refresh/only-export-components
 export function townDoor(loc: LocationData): string {
+  if (loc.jurisdiction_id) return townPath(loc.jurisdiction_id)
   const q = new URLSearchParams({ state: loc.state })
   const name = loc.city || loc.county
   if (!name) return `/jurisdictions?${q}`
@@ -149,7 +151,7 @@ export default function FindMyTown() {
             onAnswer={(layer, jurisdictionId) => {
               const next = { ...answers, [layer]: jurisdictionId }
               setAnswers(next)
-              const loc = answeredTown(answer.base, answer.lookup, next)
+              const loc = answeredTown(answer.lookup, next)
               if (loc) open(loc)
             }}
           />

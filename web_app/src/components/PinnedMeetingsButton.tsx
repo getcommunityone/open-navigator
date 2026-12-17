@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import api from '../lib/api'
+import { GET_WEEKLY_HASH } from './place/townWeekly'
 
 const VALID_GEOID_RE = /^(\d{5}|\d{7})$/
 
@@ -70,12 +71,21 @@ export function PinnedMeetingsButtonView({
   }
 
   return (
+    <>
     <Link
       to={`/jurisdiction/${encodeURIComponent(validGeoid)}/meetings`}
       className="inline-flex items-center justify-center gap-1.5 rounded-md bg-teal-600 px-2.5 py-1.5 text-[11px] font-semibold text-white shadow-sm hover:bg-teal-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
     >
       Open meetings →
     </Link>
+    {/* #4252: the map's own action: the place's weekly email. */}
+    <Link
+      to={`/jurisdiction/${encodeURIComponent(validGeoid)}${GET_WEEKLY_HASH}`}
+      className="inline-flex items-center justify-center rounded-md border border-teal-700 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-teal-800 hover:bg-teal-50"
+    >
+      Get its weekly email
+    </Link>
+    </>
   )
 }
 

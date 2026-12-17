@@ -140,7 +140,7 @@ Explore the issues shaping communities.
 
 | Filter | Choices | Status |
 |---|---|---|
-| **Question** | All questions, or one of the topic's questions | ✅ |
+| **Question** | All questions, or one of the topic's questions | ✅ Follow the topic, when it is a curated one. Its meetings and decisions lead with "Contact your officials" |
 | **Compare** | Public comments, official votes, officials vs. public, survey | ✅ |
 | **Neutral comments** | Leave out or include | ✅ |
 | **Map layer** | Comments, or the topic's one place layer: data centers, cameras, shelters, job centers, health centers, deadly crashes, venues and parks, where it's allowed | ✅ |
@@ -336,8 +336,8 @@ Search and browse the records.
 | Filter | Choices | Status |
 |---|---|---|
 | **Document type** | Agenda, notes (minutes), attachments | ✅ |
-| **Topic** | Type to find a topic | ✅ |
-| **Cause** | 17 causes, animals to youth | ✅ |
+| **Topic** | Type to find a topic | ✅ Follow, on the story pages and, for a curated topic, on the topic browse page |
+| **Cause** | 17 causes, animals to youth | 🟡 "Find nonprofits" for the cause (#4252). Giving in one step needs a link between causes and nonprofits we don't have |
 | **Question** | Any policy question | ✅ |
 
 **Organizations**
@@ -376,7 +376,7 @@ Search and browse the records.
 | **Show** | All major topics, not yet a story, live stories | ✅ |
 | **Measure** | Share of meetings, meeting count | ✅ |
 | **Sort** | Biggest rise, most discussed, most heated | ✅ |
-| **Compare communities** | Place size (large, mid-size, small), state, topic | ✅ |
+| **Compare communities** | Place size (large, mid-size, small), state, topic | ✅ Follow the topic; a picked place offers its weekly email (#4252) |
 
 **Questions and decisions**
 
@@ -642,20 +642,37 @@ Today most paths stop at a record. "Has it today" says whether the action is the
 
 | From | Path | Should end in | Has it today |
 |---|---|---|---|
-| **Topic map** ✅ | U.S. map → State → County → Meeting pop-up → Summary, transcript or video. The state is in the address. The county is not, so a county view can't be shared. | Follow the topic, contact a leader | ⬜ The pop-up has no action |
+| **Topic map** ✅ | U.S. map → State → County → Meeting pop-up → Summary, transcript or video. The state is in the address. The county is not, so a county view can't be shared. | Follow the topic, contact a leader | 🟡 The pop-up opens the meeting, whose page has the action (#4252). The pop-up itself keeps its three buttons |
 | **Story** ✅ | National story → State story → City filter → Number on a screen → Records behind it → Meeting. The available screens change with the place. | Contact a leader, add a meeting, donate, follow | ✅ On the "What you can do" screen |
 | **Question** ✅ | All questions → One question → Outcome → Decision → Moment in the meeting | Contact a leader, follow the topic | 🟡 The meeting and decision pages offer "Contact your officials" for a city or town. The question page offers "Follow the topic" when its topic is a curated one; the bill page has no topic to follow |
 | **Topic** ✅ | All topics → One topic → Its meetings → Decision | Follow the topic and get alerts | 🟡 Follow is on the story pages and, for a curated topic, on the topic browse page |
 | **Cause** ✅ | All causes → One cause → Its meetings | Donate to a nonprofit in that cause | ⬜ No action |
 | **Nonprofit** ✅ | All nonprofits → Category → Organization page | Donate | 🟡 "Give to [name]" through Every.org, for a nonprofit with a 9-digit EIN, once giving is switched on |
 | **Place** ✅ | All places → State → Place page → Board or council → Official | Subscribe, follow, call or email the official | ✅ Place, official and board pages have it (the board page: contact the officials of a city or town, and follow the place) |
-| **Search** ✅ | Search → Result type → Filters → Record | The action that fits the record | ⬜ Most record pages have none |
+| **Search** ✅ | Search → Result type → Filters → Record | The action that fits the record | ✅ Each record page ends in its action, where the record has what it needs (#4252) |
 | **Compare communities** ✅ | Topic → Place size → Place → What was said there | Ask the city, contact a leader | ⬜ No action |
 | **Money** ✅ | Home location → Your bill → Guess by government → Grandkids forecast. A pop-up, so no step can be linked to. Give it an address when it moves. | Contact a leader, subscribe | ⬜ No action |
 | **Newsletter** ✅ | Place → Year → Week → Decision → Moment in the meeting | Subscribe | ✅ An address box on the edition and the archive (#4251) |
-| **Community data map** ✅ | United States → State → County → ZIP codes, or cities and towns → Address | Subscribe to the place's newsletter | ⬜ No action |
+| **Community data map** ✅ | United States → State → County → ZIP codes, or cities and towns → Address | Subscribe to the place's newsletter | ✅ "Get its weekly email" on a chosen place (#4252) |
 | **Your town news** ⬜ | Place → Section → Story → Meeting or decision it reports. Linking news to meetings is planned (#3038). | Subscribe, contact a leader | ⬜ Not built |
 | **Your town events** 🟡 | Place → Date → Event → Venue. Arts and entertainment events sit under Entertainment, public meetings under Meetings and school events under Education. Where the rest go is still open. | Add to calendar, subscribe | ⬜ No page yet; one venue is collected |
+
+### The same paths on a phone
+
+No path needs the whole record scrolled: the action sits in a bar at the bottom of the screen until the reader reaches it (#4252).
+
+| From | First screen | Taps to the action |
+|---|---|---|
+| **Topic map** | The map, then a sheet with the meeting tapped | 3: the state, the meeting, the bar |
+| **Story** | One screen at a time, with Next | 2 from any screen: the screen list, What you can do |
+| **Question, topic, cause** | The record's title and first lines, with the bar | 1 |
+| **Meeting, decision, board, bill, ordinance** | Title, place and date, with the bar | 1 to reach the contacts, 2 to call or email |
+| **Nonprofit** | Name and numbers, with the bar | 1, once giving is switched on |
+| **Place** | Photo, name and tabs, then the main action | 1 |
+| **Person** | Name, then Call or Email | 1 |
+| **Newsletter** | The edition | The sign-up is below the stories |
+| **Search** | Results | 2: the record, then its bar |
+| **Community data map** | The map, with the place's details in a sheet opened by Details | 2 |
 
 ## Decisions
 

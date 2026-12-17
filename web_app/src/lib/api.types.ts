@@ -17835,6 +17835,8 @@ export interface components {
             layer: string;
             /** Name */
             name: string;
+            /** State Code */
+            state_code?: string | null;
         };
         /** Resource */
         Resource: {
@@ -22579,10 +22581,14 @@ export interface components {
         ZipChoice: {
             /** Jurisdiction Id */
             jurisdiction_id: string;
+            /** Label */
+            label: string;
             /** Name */
             name: string;
             /** Population Share */
             population_share: number;
+            /** State Code */
+            state_code?: string | null;
         };
         /** ZipLookupResponse */
         ZipLookupResponse: {

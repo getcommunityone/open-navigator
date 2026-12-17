@@ -1,3 +1,4 @@
+import RecordActions from '../components/actions/RecordActions'
 import { Link, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { fetchOrdinance, type OrdinanceAction, type OrdinanceDetailResponse } from '../api/ordinances'
@@ -182,6 +183,9 @@ export function OrdinanceDetailView({ state }: { state: OrdinanceViewState }) {
             </ol>
           )}
         </section>
+
+        {/* #4252 */}
+        <RecordActions kind="ordinance" placeName={ordinance.jurisdiction_name} stateCode={ordinance.state_code} />
 
         <p className="mt-6 text-sm">
           <Link to="/" className="text-blue-600 hover:underline">

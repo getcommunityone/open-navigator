@@ -1,0 +1,116 @@
+version: 2
+
+# #2927: ZIP -> government population shares behind the ZIP lookup, which resolves silently when one answer
+# holds at least 95% of a ZIP's people and asks one question per layer that splits.
+
+models:
+  - name: zip_jurisdiction_overlap
+    description: >
+      One row per ZIP (2020 ZCTA) x layer x government: the people of the ZIP living inside that government, from Census
+      2020 blocks (public domain). Layers: place (the city when it is a government, else the town or township in the 12
+      states where they govern, else the city a county is merged with, else the county for homes outside any city),
+      county, school_district (unified, else elementary). A ZIP with no residents has no row. Read by
+      /api/lookup/zip/{zip} (api/routes/zip_lookup.py).
+    config:
+      materialized: table
+      contract:
+        enforced: true
+    constraints:
+      - type: primary_key
+        columns: [zcta, layer, jurisdiction_id]
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [zcta, layer, jurisdiction_id]
+    columns:
+      - name: zcta
+        description: "5-digit ZIP Code Tabulation Area (2020)."
+        data_type: varchar
+        constraints:
+          - type: not_null
+      - name: layer
+        description: "place, county or school_district."
+        data_type: varchar
+        constraints:
+          - type: not_null
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['place', 'county', 'school_district']
+      - name: jurisdiction_id
+        description: "FK to jurisdictions."
+        data_type: varchar
+        constraints:
+          - type: not_null
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: place_basis
+        description: "For layer place: incorporated_place, township, consolidated_city, or unincorporated (the county). Null for other layers."
+        data_type: varchar
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['incorporated_place', 'township', 'consolidated_city', 'unincorporated']
+      - name: population
+        description: "2020 population of the ZIP inside this government."
+        data_type: integer
+        constraints:
+          - type: not_null
+      - name: zip_population
+        description: "2020 population of the whole ZIP."
+        data_type: integer
+        constraints:
+          - type: not_null
+      - name: population_share
+        description: "population / zip_population (0 to 1)."
+        data_type: numeric(5, 4)
+        constraints:
+          - type: not_null
+      - name: source_year
+        description: "Census year of the blocks (2020)."
+        data_type: integer
+        constraints:
+          - type: not_null
+
+unit_tests:
+  - name: zip_jurisdiction_overlap_names_the_government_people_live_under
+    description: >
+      A city that is a government wins; a CDP falls to its county; a town governs in Connecticut, matched by its own code
+      with its planning region as the county; a merged county gives its city; shares are of the ZIP's whole population.
+    model: zip_jurisdiction_overlap
+    given:
+      - input: ref('stg_census__block_2020')
+        rows:
+          - {zcta: '00001', state_fips: '01', county_geoid: '01001', place_geoid: '0100001', township_geoid: null, school_district_geoid: '0100009', population: 60}
+          - {zcta: '00001', state_fips: '01', county_geoid: '01001', place_geoid: '0100002', township_geoid: null, school_district_geoid: '0100009', population: 30}
+          - {zcta: '00001', state_fips: '01', county_geoid: '01001', place_geoid: null, township_geoid: null, school_district_geoid: '0100009', population: 10}
+          - {zcta: '00002', state_fips: '09', county_geoid: '09001', place_geoid: null, township_geoid: '0900111111', school_district_geoid: null, population: 5}
+          - {zcta: '00003', state_fips: '47', county_geoid: '47001', place_geoid: null, township_geoid: null, school_district_geoid: null, population: 7}
+          - {zcta: '00004', state_fips: '01', county_geoid: '01001', place_geoid: null, township_geoid: null, school_district_geoid: null, population: 0}
+      - input: ref('jurisdictions')
+        rows:
+          - {jurisdiction_id: city, geoid: '0100001', jurisdiction_category: municipality, is_government: true}
+          - {jurisdiction_id: cdp, geoid: '0100002', jurisdiction_category: municipality, is_government: false, governing_jurisdiction_id: county, governing_basis: county}
+          - {jurisdiction_id: county, geoid: '01001', jurisdiction_category: county, is_government: true}
+          - {jurisdiction_id: district, geoid: '0100009', jurisdiction_category: school_district, is_government: true}
+          - {jurisdiction_id: town, geoid: '0911011111', jurisdiction_category: township, is_government: true}
+          - {jurisdiction_id: region, geoid: '09110', jurisdiction_category: county, is_government: false, governing_basis: none}
+          - {jurisdiction_id: merged_county, geoid: '47001', jurisdiction_category: county, is_government: false, governing_jurisdiction_id: metro, governing_basis: consolidated_city}
+          - {jurisdiction_id: metro, geoid: '4700001', jurisdiction_category: municipality, is_government: true}
+    expect:
+      rows:
+        - {zcta: '00001', layer: place, jurisdiction_id: city, place_basis: incorporated_place, population: 60, population_share: 0.6}
+        - {zcta: '00001', layer: place, jurisdiction_id: county, place_basis: unincorporated, population: 40, population_share: 0.4}
+        - {zcta: '00001', layer: county, jurisdiction_id: county, place_basis: null, population: 100, population_share: 1}
+        - {zcta: '00001', layer: school_district, jurisdiction_id: district, place_basis: null, population: 100, population_share: 1}
+        - {zcta: '00002', layer: place, jurisdiction_id: town, place_basis: township, population: 5, population_share: 1}
+        - {zcta: '00002', layer: county, jurisdiction_id: region, place_basis: null, population: 5, population_share: 1}
+        - {zcta: '00003', layer: place, jurisdiction_id: metro, place_basis: consolidated_city, population: 7, population_share: 1}
+        - {zcta: '00003', layer: county, jurisdiction_id: merged_county, place_basis: null, population: 7, population_share: 1}

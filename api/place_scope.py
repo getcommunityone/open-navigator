@@ -30,13 +30,26 @@ PLACE_BY_ID_SQL = (
 )
 """The same order as ``editions.RESOLVE_ID_SQL`` (#3555), so a page and its paper name the same government."""
 
+NAMED_PLACE_WHERE = (
+    "j.state_code = {state} AND j.jurisdiction_type IN ('city', 'town', 'county') "
+    "AND (lower(j.name) = lower({name}) OR lower(split_part(j.display_name, ' (', 1)) = lower({name}))"
+)
+"""A place by its everyday name. A city merged with its county is filed under a long legal name ("Nashville-Davidson
+metropolitan government (balance)") and shown as "Nashville (Metro Nashville and Davidson County)": both match."""
+
+NAMED_PLACE_ORDER = (
+    "(j.jurisdiction_type <> 'county' AND j.is_government) DESC, "
+    "CASE j.jurisdiction_type WHEN 'city' THEN 0 WHEN 'town' THEN 1 ELSE 2 END, "
+    "j.population DESC NULLS LAST, j.jurisdiction_id"
+)
+"""A city or town that governs first, then a city, a town, a county (#2895, #2927). In New England a village (a Census
+place with no government) often shares its town's name, and the meetings are the town's."""
+
 PLACE_BY_NAME_SQL = (
     f"SELECT {_COLS} FROM jurisdictions j "
-    "WHERE j.state_code = $1 AND lower(j.name) = lower($2) AND j.jurisdiction_type IN ('city', 'town', 'county') "
-    "ORDER BY array_position(ARRAY['city', 'town', 'county'], j.jurisdiction_type::text), "
-    "j.population DESC NULLS LAST, j.jurisdiction_id LIMIT 1"
+    f"WHERE {NAMED_PLACE_WHERE.format(state='$1', name='$2')} ORDER BY {NAMED_PLACE_ORDER} LIMIT 1"
 )
-"""The same order as ``favorite_places.resolve_city`` (#2895): a city first, then a town, a county."""
+"""The same rule as ``favorite_places.resolve_city``."""
 
 COUNTY_OF_SQL = (
     "SELECT DISTINCT county_name, county_fips FROM jurisdiction_county_crosswalk "
@@ -46,7 +59,7 @@ COUNTY_OF_SQL = (
 
 SHARES_CITY_NAME_SQL = (
     "SELECT EXISTS (SELECT 1 FROM jurisdictions j WHERE j.state_code = $1 AND lower(j.name) = lower($2) "
-    "AND j.jurisdiction_type = 'city')"
+    "AND j.jurisdiction_type = 'city' AND j.is_government)"
 )
 
 

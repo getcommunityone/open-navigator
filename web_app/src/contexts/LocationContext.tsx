@@ -13,6 +13,8 @@ export interface LocationData {
   /** When Nominatim returns a state or county boundary without a city/town. */
   granularity?: LocationGranularity
   school_board?: string
+  /** The place's own record, when we know it: 3,710 town names repeat within their state (#2927). */
+  jurisdiction_id?: string
   latitude?: number
   longitude?: number
 }

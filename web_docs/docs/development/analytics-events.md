@@ -94,6 +94,10 @@ with the same `content_type`. The `content_type` breakdown starts only when the 
 | `map_drill` | The map drilled into a state, or back out to the country. | `level`, `state_code` |
 | `donate_start` | Opening a donate link after an action (#2348): Zeffy or PayPal for CommunityOne (#4224), Every.org for another nonprofit. | `content_type` (the action event), `method` (`communityone` or `nonprofit`), `topic`, `state_code` |
 | `newsletter_signup_started` | A signed-out reader sent their address for a town's weekly email (#4251). No address and no place is sent. `subscribe_town_newsletter` follows only if they confirm, so the gap between the two is how many never press the link. |
+| `action_shown` | A page's main action, or the weekly email box, stayed on the reader's screen for a second (#4253). Once per record. | `record_type`, `action_type`, `method` (`block` on the page, `bar` at the bottom of a phone) |
+| `action_clicked` | The reader pressed a button or link in one of those actions (#4253). What came of it is the action's own event. | the same |
+| `call_official`, `email_official`, `ask_city`, `add_to_calendar` | Sent beside `take_action`, right after it, so each kind of action has its own name (#4253). | the same as `take_action` |
+| `donation_to_nonprofit`, `donation_to_communityone` | Sent by the server beside `donation_completed` (#4253), saying who received the gift. No amount, so summing `value` never counts a gift twice. | the same, without `value` and `currency` |
 | `unsubscribe` | A reader stopped email from a stop link on `/unsubscribe`, after the API confirmed it (#3576), or turned a place's weekly email off with the switch on the place page or in Settings → Following, after the API said it changed (#3577), or turned a topic's alerts off with its switch, or stopped all email in Settings → Following (`all_email`), after the API said it changed (#3578). The page sends no automatic page view (the link's address carries a token), and it moves the token out of the address bar before anything is sent. | `content_type` (`weekly_email`, `topic_alert` or `all_email`); never an id, a token or an address |
 
 **Record pages (#4210).** The decision, meeting, governing-body, question, topic-browse and organization pages end in one "What you can do" block, built from `RecordActions`. It reuses the controls that already count, so it adds no event and no name:
@@ -106,7 +110,7 @@ with the same `content_type`. The `content_type` breakdown starts only when the 
 | Question, topic browse | Follow the topic, for a curated topic | `subscribe`, `set_alert` |
 | Organization | "Give to [name]" through Every.org, for a nonprofit with a 9-digit EIN, once giving is on | `donate_start` on the click |
 
-The block loads its data only when it is near the screen. A record with no matching action shows no block at all.
+The block loads its data when it is near the screen, or straight away on a phone. A record with no matching action shows no block at all.
 
 Page views come from GA's enhanced measurement ("Page changes based on browser history events"). It must stay on in
 **Admin → Data streams → Web → Enhanced measurement**, because the app changes pages without reloading.
@@ -115,7 +119,7 @@ Page views come from GA's enhanced measurement ("Page changes based on browser h
 
 [#4101](https://github.com/getcommunityone/open-navigator/issues/4101). `hosting.analytics.key_events` reads `KeyEvent` in `analytics.ts`, compares it with Google Analytics, and adds the key
 events that are missing. It also adds the custom dimensions reports use (`content_type`, `topic`, `state_code`, `level`,
-`method`). An event can be added before its first hit. It unmarks only the names in its own `RETIRED_EVENTS` list, and GA
+`method`, `record_type`, `action_type`). An event can be added before its first hit. It unmarks only the names in its own `RETIRED_EVENTS` list, and GA
 keeps the data already collected for them. It leaves every other key event alone.
 
 ```bash
@@ -147,6 +151,41 @@ minutes the Space takes to build, those few hits are collected but not counted a
 
 **Google allows 30 key events per property.** The sync changes nothing when the result would pass 30, and a test fails when
 the site's list would.
+
+## How well the site turns readers into action (#4253)
+
+**No baseline exists yet.** The events below start with the release that carries #4253, so there is nothing to compare with
+before it. Read the first four full weeks as the baseline, and compare rates after that, never counts: visits change from week
+to week.
+
+| Question | Measure | Break down by |
+| --- | --- | --- |
+| Do readers see what they can do? | sessions with `action_shown` ÷ sessions with a page view of a record page | `record_type`, device |
+| Do they press it? | `action_clicked` ÷ `action_shown` | `record_type`, `action_type`, `method` |
+| Do they finish? | `take_action` ÷ `action_clicked`, for calling, emailing and calendar | `content_type` |
+| Do they ask for the weekly email? | `newsletter_signup_started` ÷ `action_shown` with `action_type=newsletter` | page |
+| Do they confirm it? | `subscribe_town_newsletter` on `/newsletter/confirm` ÷ `newsletter_signup_started` | week |
+| Do they follow or set alerts? | sessions with `follow` or `set_alert` ÷ all sessions | `content_type` |
+| Do they give? | `donation_completed` ÷ `donate_start` | `method` (us or another nonprofit) |
+| Do they come back? | readers returning within 28 days, for those with a key event against those without | first key event |
+
+`action_clicked` can pass `action_shown` on a page whose reader presses several controls, so read it by session.
+
+**One act, two events.** `take_action` is the conversion. `call_official`, `email_official`, `ask_city` and `add_to_calendar`
+name its kind and are not key events. Never add the two together.
+
+**Names people ask for, and what we send.** We kept the names already collecting data, because a renamed event starts again
+from zero.
+
+| Asked for | What we send |
+| --- | --- |
+| `place_selected` | `map_drill` for the map; a page view of `/jurisdiction/…` for the rest |
+| `record_viewed` | The page view of the record's address, and `action_shown` with its `record_type` |
+| `calendar_added` | `add_to_calendar` |
+| `official_call_clicked`, `official_email_clicked` | `call_official`, `email_official` |
+| `city_question_submitted` | `ask_city` |
+| `donation_started` | `donate_start` |
+| `newsletter_signup_completed` | `subscribe_town_newsletter` |
 
 ## Adding an event
 

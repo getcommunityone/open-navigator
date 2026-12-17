@@ -12,6 +12,8 @@ interface Props {
   topic: string
   /** The topic in words ("data centers"), used in the message. */
   subject: string
+  /** Add to calendar is the page's main action, so it is the filled button (#4252). */
+  lead?: boolean
 }
 
 /**
@@ -20,7 +22,7 @@ interface Props {
  * text. Opening Send to someone is funnel step 3 (`select_content`, `action_open`). Nothing is sent from here: the
  * reader's own phone, calendar or clipboard does it, and no number or message is stored or reported.
  */
-export default function MeetingActions({ item, topic, subject }: Props) {
+export default function MeetingActions({ item, topic, subject, lead = false }: Props) {
   const [open, setOpen] = useState<'calendar' | 'send' | null>(null)
   const [script, setScript] = useState(false)
   const [copied, setCopied] = useState<'message' | 'script' | null>(null)
@@ -74,7 +76,7 @@ export default function MeetingActions({ item, topic, subject }: Props) {
   return (
     <div className="ma" data-testid="meeting-actions">
       <div className="ma-row">
-        <button type="button" className="ma-btn" aria-expanded={open === 'calendar'} onClick={() => toggle('calendar')}>
+        <button type="button" className={lead ? 'ma-btn ma-btn-lead' : 'ma-btn'} aria-expanded={open === 'calendar'} onClick={() => toggle('calendar')}>
           📅 Add to calendar
         </button>
         <button type="button" className="ma-btn" aria-expanded={open === 'send'} onClick={() => toggle('send')}>
