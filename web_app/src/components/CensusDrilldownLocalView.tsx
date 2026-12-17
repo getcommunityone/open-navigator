@@ -13,8 +13,6 @@ interface LocalViewProps {
   topLeftSlot?: React.ReactNode
   /** Basemap to show first. Defaults to 'satellite'. */
   initialBasemap?: Basemap
-  /** Fires when the user clicks the dropped pin — page handles details lookup. */
-  onMarkerClick?: () => void
   /** Drilled-from county boundary (lng/lat GeoJSON) — toggled via the overlay control. */
   countyOutline?: GeoJSON.Feature | null
   /** ZCTA (ZIP) boundaries in/around the county (lng/lat GeoJSON) — toggled via the control. */
@@ -40,7 +38,6 @@ export default function CensusDrilldownLocalView({
   label,
   topLeftSlot,
   initialBasemap = 'satellite',
-  onMarkerClick,
   countyOutline = null,
   zctaOutlines = null,
 }: LocalViewProps) {
@@ -155,14 +152,11 @@ export default function CensusDrilldownLocalView({
       markerRef.current.setLatLng([center.lat, center.lng])
     } else {
       markerRef.current = L.circleMarker([center.lat, center.lng], {
-        // Small enough to not dominate a house-scale aerial, big enough for
-        // the click target (Leaflet's hit detection has a few px slop too).
         radius: 4,
         color: '#ffffff',
         weight: 1,
         fillColor: '#b8442c',
         fillOpacity: 0.95,
-        className: 'cursor-pointer',
       }).addTo(map)
     }
     if (label) {
@@ -170,12 +164,7 @@ export default function CensusDrilldownLocalView({
     } else {
       markerRef.current.unbindTooltip()
     }
-    // Rebind click on every update so the latest onMarkerClick closure is used.
-    markerRef.current.off('click')
-    if (onMarkerClick) {
-      markerRef.current.on('click', () => onMarkerClick())
-    }
-  }, [center.lat, center.lng, label, onMarkerClick])
+  }, [center.lat, center.lng, label])
 
   // County outline overlay — add/remove with the toggle. Non-interactive so it
   // never steals the pin click; amber dashed to match the SVG map's county accent.
