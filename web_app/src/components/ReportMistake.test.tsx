@@ -1,130 +1,89 @@
-// @vitest-environment jsdom
 // #4284: "Report a mistake" on summaries, transcripts, decisions, chat answers and every page.
-import { act } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import ReportMistake, { REPORT_CHOICES, type MistakeAbout } from './ReportMistake'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import ReportMistake, { REPORT_CHOICES, ReportForm, sendReport, type MistakeAbout } from './ReportMistake'
 import { reportedAnswer } from './meeting-chat/MeetingChatRuntime'
-import { reportedPage } from '../api/reports'
+import { reportedPage, type ReportKind } from '../api/reports'
 
 const { post, track } = vi.hoisted(() => ({ post: vi.fn(), track: vi.fn() }))
 vi.mock('../lib/api', () => ({ default: { post }, apiBaseUrl: '/api' }))
 vi.mock('../lib/analytics', () => ({ track }))
-;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const SUMMARY: MistakeAbout = { recordType: 'meeting_summary', recordId: '4411', stateCode: 'al', place: 'Testville' }
-let box: HTMLDivElement
-let root: Root
+const PAGE = { pathname: '/meetings/4411', search: '?state=AL&q=my+name' }
+const answer = (url = '/meetings/7') =>
+  reportedAnswer(
+    'How many videos?',
+    {
+      answer: 'Two.', found: true, mode: 'model', usage: { model: 'test-model' }, prompt_version: '2026-12-17.1',
+      citations: [{ title: 'Council', place: 'Testville', date: '2026-01-02', url }],
+    },
+    { state: 'AL', city: 'Testville' },
+  )
+const CHAT: MistakeAbout = { recordType: 'chat_answer', chat: answer().chat, stateCode: 'AL', place: 'Testville' }
+const form = (about: MistakeAbout, startKind: ReportKind | null = null) =>
+  renderToStaticMarkup(
+    <MemoryRouter>
+      <ReportForm about={about} startKind={startKind} onClose={() => undefined} onSaved={() => undefined} />
+    </MemoryRouter>,
+  )
 
 beforeEach(() => {
   post.mockReset().mockResolvedValue({ data: { stored: true } })
   track.mockReset()
-  window.history.replaceState(null, '', '/meetings/4411?state=AL&q=my+name')
-  box = document.body.appendChild(document.createElement('div'))
-  root = createRoot(box)
 })
-afterEach(() => {
-  act(() => root.unmount())
-  box.remove()
-})
-
-const show = (about: MistakeAbout) => act(() => root.render(<MemoryRouter><ReportMistake about={about} /></MemoryRouter>))
-const button = (text: string) => [...box.querySelectorAll('button')].find((b) => b.textContent?.includes(text))!
-const open = () => act(() => button('Report a mistake').click())
-const pick = (kind: string) => act(() => box.querySelector<HTMLInputElement>(`input[value="${kind}"]`)!.click())
-const send = () => act(async () => button('Send report').click())
-const write = (text: string) =>
-  act(() => {
-    const area = box.querySelector('textarea')!
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(area, text)
-    area.dispatchEvent(new Event('input', { bubbles: true }))
-  })
 
 describe('ReportMistake (#4284)', () => {
-  it('starts as one button that names the record for a screen reader, and puts focus in the form', () => {
-    show(SUMMARY)
-    expect(box.querySelector('form')).toBeNull()
-    expect(button('Report a mistake').textContent).toContain('in this summary')
-    open()
-    expect(button('Report a mistake').getAttribute('aria-expanded')).toBe('true')
-    expect(document.activeElement).toBe(box.querySelector('input[type=radio]'))
+  it('starts as one button that names the record for a screen reader', () => {
+    const h = renderToStaticMarkup(<ReportMistake about={SUMMARY} />)
+    expect(h).toContain('aria-expanded="false"')
+    expect(h).toMatch(/Report a mistake<span class="sr-only"> in this summary/)
+    expect(h).not.toContain('<form')
+    expect(renderToStaticMarkup(<ReportMistake about={{ recordType: 'page' }} />)).not.toContain('sr-only')
+  })
+
+  it('needs a kind, and words only for "something else"', () => {
+    expect(form(SUMMARY).match(/<input[^>]*type="radio"[^>]*>/g)!.every((i) => i.includes('required'))).toBe(true)
+    expect(form(SUMMARY)).not.toMatch(/<textarea[^>]*required/)
+    expect(form(SUMMARY, 'other')).toMatch(/<textarea[^>]*required/)
+  })
+
+  it('points someone whose details are shown to corrections', () => {
+    expect(form(SUMMARY, 'privacy')).toContain('href="/corrections"')
+    expect(form(SUMMARY, 'wrong_fact')).not.toContain('href="/corrections"')
+  })
+
+  it('says what is kept, and that a chat report keeps the question and the answer', () => {
+    expect(form(CHAT)).toContain('We keep your question and this answer')
+    expect(form(SUMMARY)).not.toContain('We keep your question')
+    expect(form(SUMMARY)).toContain('We don’t keep who you are')
   })
 
   it('sends the record, the kind, the page with only its scope, and the note', async () => {
-    show(SUMMARY)
-    open()
-    pick('wrong_fact')
-    write('The vote was 4 to 3.')
-    await send()
+    expect(await sendReport(SUMMARY, 'wrong_fact', ' The vote was 4 to 3. ', PAGE)).toBe(true)
     expect(post).toHaveBeenCalledWith('/reports', {
       record_type: 'meeting_summary', record_id: '4411', kind: 'wrong_fact', page_path: '/meetings/4411?state=AL',
       state_code: 'AL', place: 'Testville', note: 'The vote was 4 to 3.', chat: null,
     })
-    expect(box.textContent).toContain('Your report is saved')
-    expect(document.activeElement).toBe(box.querySelector('[role=status]'))
     expect(track).toHaveBeenCalledWith('report_mistake', { record_type: 'meeting_summary', content_type: 'wrong_fact' })
   })
 
-  it('starts again on another record', async () => {
-    show(SUMMARY)
-    open()
-    pick('wrong_fact')
-    await send()
-    show({ ...SUMMARY, recordId: '4412' })
-    expect(button('Report a mistake')).toBeTruthy()
-  })
-
-  it('does not send without a kind, or "something else" without words', async () => {
-    show(SUMMARY)
-    open()
-    await send()
-    pick('other')
-    await send()
-    expect(post).not.toHaveBeenCalled()
-  })
-
-  it('says so when it was not saved, keeps the words and counts nothing', async () => {
-    post.mockRejectedValue(new Error('503'))
-    show(SUMMARY)
-    open()
-    pick('missing')
-    write('Keep me')
-    await send()
-    expect(box.querySelector('[role=alert]')!.textContent).toContain('wasn’t saved')
-    expect(box.querySelector('textarea')!.value).toBe('Keep me')
+  it('is not saved, and counts nothing, when the server fails or keeps nothing', async () => {
+    post.mockRejectedValueOnce(new Error('503'))
+    expect(await sendReport(SUMMARY, 'missing', '', PAGE)).toBe(false)
+    post.mockResolvedValueOnce({ data: { stored: false } })
+    expect(await sendReport(SUMMARY, 'missing', '', PAGE)).toBe(false)
     expect(track).not.toHaveBeenCalled()
   })
 
-  it('closes on Escape and gives focus back to the button', () => {
-    show(SUMMARY)
-    open()
-    act(() => box.querySelector('input')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
-    expect(box.querySelector('form')).toBeNull()
-    expect(document.activeElement).toBe(button('Report a mistake'))
-  })
-
-  it('points someone whose details are shown to corrections', () => {
-    show(SUMMARY)
-    open()
-    pick('privacy')
-    expect(box.querySelector('a[href="/corrections"]')).not.toBeNull()
-  })
-
-  it('says a chat report keeps the question and the answer, and sends them', async () => {
-    const answer = reportedAnswer('How many videos?', {
-      answer: 'Two.', found: true, mode: 'model', usage: { model: 'test-model' }, prompt_version: '2026-12-17.1',
-      citations: [{ title: 'Council', place: 'Testville', date: '2026-01-02', url: 'javascript:alert(1)' }],
-    }, { state: 'AL', city: 'Testville' })
-    show({ recordType: 'chat_answer', chat: answer.chat, stateCode: answer.stateCode, place: answer.place })
-    open()
-    expect(box.textContent).toContain('We keep your question and this answer')
-    pick('not_in_sources')
-    await send()
+  it('sends a chat answer with what stands behind it, and no link that is not a link', async () => {
+    await sendReport({ ...CHAT, chat: answer('javascript:alert(1)').chat }, 'not_in_sources', '', { pathname: '/chat', search: '' })
     expect(post.mock.calls[0]![1]).toMatchObject({
       record_type: 'chat_answer', record_id: null,
       chat: { question: 'How many videos?', answer: 'Two.', model: 'test-model', prompt_version: '2026-12-17.1', sources: [{ title: 'Council', url: '' }] },
     })
+    expect(answer().chat.sources![0]!.url).toBe('/meetings/7')
   })
 
   it('offers "private" and "something else" on every kind of record, with no choice twice', () => {

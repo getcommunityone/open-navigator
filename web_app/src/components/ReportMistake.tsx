@@ -83,11 +83,33 @@ const ABOUT: Record<ReportRecordType, string> = {
   page: 'this page',
 }
 
+/** Sends one report; true only once the server says it is kept. A failure is the caller's to show, never thrown. */
+export async function sendReport(about: MistakeAbout, kind: ReportKind, note: string, page: { pathname: string; search: string }): Promise<boolean> {
+  const stateCode = (about.stateCode ?? '').toUpperCase()
+  try {
+    const stored = await postReport({
+      record_type: about.recordType,
+      record_id: about.recordId ?? null,
+      kind,
+      page_path: reportedPage(page),
+      state_code: /^[A-Z]{2}$/.test(stateCode) ? stateCode : null,
+      place: about.place?.slice(0, 120) || null,
+      note: note.trim() || null,
+      chat: about.chat ?? null,
+    })
+    // Only once it is kept, and only the kind of record and mistake: never the words or which record.
+    if (stored) track('report_mistake', { record_type: about.recordType, content_type: kind })
+    return stored
+  } catch {
+    return false
+  }
+}
+
 const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700'
 
-export function ReportForm({ about, onClose, onSaved }: { about: MistakeAbout; onClose: () => void; onSaved: () => void }) {
+export function ReportForm({ about, onClose, onSaved, startKind = null }: { about: MistakeAbout; onClose: () => void; onSaved: () => void; startKind?: ReportKind | null }) {
   const id = useId()
-  const [kind, setKind] = useState<ReportKind | null>(null)
+  const [kind, setKind] = useState<ReportKind | null>(startKind)
   const [note, setNote] = useState('')
   const [state, setState] = useState<'idle' | 'sending' | 'failed'>('idle')
   const first = useRef<HTMLInputElement>(null)
@@ -97,31 +119,18 @@ export function ReportForm({ about, onClose, onSaved }: { about: MistakeAbout; o
     e.preventDefault()
     if (!kind || state === 'sending') return
     setState('sending')
-    const stateCode = (about.stateCode ?? '').toUpperCase()
-    try {
-      const stored = await postReport({
-        record_type: about.recordType,
-        record_id: about.recordId ?? null,
-        kind,
-        page_path: reportedPage(window.location),
-        state_code: /^[A-Z]{2}$/.test(stateCode) ? stateCode : null,
-        place: about.place?.slice(0, 120) || null,
-        note: note.trim() || null,
-        chat: about.chat ?? null,
-      })
-      if (!stored) throw new Error('not stored')
-      // Only once the API says it is kept, and only the kind of record and mistake: never the words or which record.
-      track('report_mistake', { record_type: about.recordType, content_type: kind })
-      onSaved()
-    } catch {
-      setState('failed')
-    }
+    if (await sendReport(about, kind, note, window.location)) onSaved()
+    else setState('failed')
   }
 
   return (
     <form
       onSubmit={(e) => void submit(e)}
-      onKeyDown={(e) => e.key === 'Escape' && onClose()}
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape') return
+        e.stopPropagation() // Escape also closes some whole pages (About, the chat): here it closes only this form.
+        onClose()
+      }}
       className="mt-2 w-full max-w-md rounded-lg border border-gray-300 bg-white p-4 text-left text-sm text-gray-800"
       data-testid="report-form"
     >
