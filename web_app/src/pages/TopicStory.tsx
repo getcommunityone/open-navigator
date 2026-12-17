@@ -70,6 +70,7 @@ import { useStoryBoxTransition } from '../components/stance/useStoryBoxTransitio
 import ScopeBar from '../components/stance/ScopeBar'
 import ScopeNote from '../components/stance/ScopeNote'
 import { StoryBottomBar } from '../components/stance/StoryProgress'
+import StoryShortcuts, { useStoryEvents } from '../components/stance/StoryShortcuts'
 import SentenceHeading from '../components/stance/SentenceHeading'
 import StoryScreenFrame from '../components/stance/StoryScreenFrame'
 import TopicPositionsBreakdown from '../components/stance/TopicPositionsBreakdown'
@@ -491,6 +492,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
     dialogOpen: placeOpen,
     reduced,
   })
+  useStoryEvents(def.slug, screens[active]?.id)
   const boxFlight = useBoxFlight()
   useStoryBoxTransition(rootRef, active, reduced)
   useIdleNudge({ rootRef, screen: `[data-panel="${active}"]`, resetKey: active, entranceMs: NUDGE_ENTRANCE_MS })
@@ -1123,6 +1125,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
         stateName={stateName}
         city={city}
         current={screens[active]?.eyebrow ?? ''}
+        shortcuts={<StoryShortcuts screens={screens} active={active} onJump={goTo} stateCode={stateCode} city={city} onApply={applyPlace} onAskPlace={() => setPlaceOpen(true)} />}
         progress={wide ? <ProgressPips count={n} active={active} labels={labels} onJump={goTo} /> : undefined}
         placeOpen={placeOpen}
         onPlaceOpenChange={setPlaceOpen}

@@ -2016,6 +2016,21 @@ select.stance-blank {
   color: var(--ink-2);
 }
 
+/* #4256: the story's shortcuts, one row above the segments; on a narrow phone it scrolls sideways inside itself. */
+.stance-top:has(.story-shortcuts) { flex-wrap: wrap; }
+.story-shortcuts { flex: 0 0 100%; order: 19; min-width: 0; }
+.story-shortcuts ul { display: flex; gap: 4px 18px; margin: 0; padding: 0; list-style: none; overflow-x: auto; scrollbar-width: none; }
+.story-shortcuts ul::-webkit-scrollbar { display: none; }
+.story-shortcuts li { flex: 0 0 auto; }
+.folio .story-shortcuts button {
+  appearance: none; min-height: 44px; padding: 0 2px; border: 0; border-radius: 0; background: transparent; cursor: pointer;
+  font: inherit; font-size: 14px; font-weight: 700; white-space: nowrap; color: #0f766e;
+  text-decoration: underline; text-underline-offset: 4px;
+}
+.folio .story-shortcuts button[aria-current] { color: var(--ink, #1c1917); text-decoration-thickness: 3px; }
+.folio .story-shortcuts button:focus-visible { outline: 3px solid #0f766e; outline-offset: -3px; }
+@media (max-width: 767px) { .story-shortcuts ul { gap: 4px 14px; } }
+
 /* --- The hub card: care-first hook + subtle Start pulse (#950 / #954 / #962) ----------------------------------------- */
 .stories-actions {
   align-items: center;
