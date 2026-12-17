@@ -31998,6 +31998,10 @@ export interface operations {
                 enrich?: boolean;
                 /** @description Counts only (#1225): skip every row search (and its snippets) and return type_totals holding only the types a count query actually counted. A type with no count query here (e.g. jurisdictions, or leaders/persons/grants with no query or place) is omitted, never estimated from a capped row fetch; results stay empty. For the home 'Search in' picker badges. */
                 counts_only?: boolean;
+                /** @description First day, YYYY-MM-DD, included (#4268). Keeps meetings, decisions, documents, meeting_documents, bills and news dated on or after it. While a range is set, types with no date are left out, and a record with no date never matches. */
+                date_from?: string | null;
+                /** @description Last day, YYYY-MM-DD, included (#4268). 422 when it is before date_from. */
+                date_to?: string | null;
                 /** @description Sort order: relevance, name-asc, name-desc, revenue-asc, revenue-desc, assets-asc, assets-desc */
                 sort?: string;
             };
