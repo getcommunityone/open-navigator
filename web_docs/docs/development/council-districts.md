@@ -49,7 +49,7 @@ python -m ingestion.law_areas.boundaries --layer tuscaloosa-council-districts
 
 `GET /api/jurisdictions/{id}/council-districts` (`api/routes/council_districts.py`): `available`, `districts[]` with the
 columns above, `source_map_url`, `read_at`. A place whose map we don't hold answers `available: false`, and the page says
-"We don't have <place>'s council district map yet. Some places elect their whole council citywide and have no districts."
+"We don’t have `<place>`’s council district map yet. Some places elect their whole council citywide and have no districts."
 
 ## Adding the next city
 
