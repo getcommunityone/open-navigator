@@ -71,14 +71,21 @@ def choose(
             return no("may be a student")
         if last and checks.only_shared_roll_answers(turns, s, last, people.same):
             return no("answers the roll for several people")
-        if (
-            first
-            and last
-            and not checks.first_name_confirmed(turns, first, last, listed, common_firsts, people.same, people.fsame)
-        ):
-            no("first name not confirmed (surname kept)")
-            first = None
-        out[s] = Name(s, _cap(first), _cap(last), role, basis, quote, source, sure)
+        introduced = source == "rule" and basis in ("my_name", "i_am", "greet", "this_is")
+        if introduced and not checks.surname_heard(turns, s, last, people.same):
+            return no("surname never said")
+        if first and last and checks.another_voice_says_it(turns, s, first, last, people.same, people.fsame):
+            return no("another voice says this is their name")
+        shown = checks.with_saint(turns, _cap(last)) if last else last
+        if first and last:
+            confirmed = (
+                checks.first_name_confirmed(turns, first, name, listed, common_firsts, people.same, people.fsame)
+                for name in {last, shown}
+            )
+            if not any(confirmed):
+                no("first name not confirmed (surname kept)")
+                first = None
+        out[s] = Name(s, _cap(first), shown, role, basis, quote, source, sure)
 
     asked = {int(a["v"]): a for a in answers}
     for s, n in sorted(words.items()):

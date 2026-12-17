@@ -160,3 +160,46 @@ def first_name_confirmed(tr, first, last, listed, common_firsts, same, same_firs
                 if intro or m.start() < 25 or first.lower() in common_firsts:
                     return True
     return False
+
+
+_OWN_INTRO = re.compile(
+    r"\b(?:my name is|my name's|i am|i'm)\s+(?:(?:dr|mr|mrs|ms|reverend|council\s?member)\.?\s+)?"
+    r"([A-Z][\w'’\-]+)\s+(?:[A-Z]\.?\s+)?([A-Z][\w'’\-]+)",
+    re.IGNORECASE,
+)
+
+
+def another_voice_says_it(tr, s, first, last, same, same_first):
+    """True when a different voice introduces itself with this full name and ``s`` never does: the caller's next
+    speaker was someone else."""
+    others = False
+    for turn in tr:
+        for text in turn[3:]:
+            for m in _OWN_INTRO.finditer(text):
+                if same(m[2], last) and same_first(m[1], first):
+                    if turn[1] == s:
+                        return False
+                    others = True
+    return others
+
+
+def surname_heard(tr, s, last, same):
+    """True when voice ``s``, or a voice just before or after it, says a word that sounds like ``last``.
+
+    "My name is Hilda, with Dignity and Power Now" is not Supervisor Hilda Solis: a first name alone never picks up a
+    surname from the town's list."""
+    for k, turn in enumerate(tr):
+        near = turn[1] == s or any(0 <= j < len(tr) and tr[j][1] == s for j in (k - 1, k + 1))
+        if near and any(same(w, last) for w in re.findall(r"[A-Z][\w'’\-]+", " ".join(turn[3:]))):
+            return True
+    return False
+
+
+def with_saint(tr, last):
+    """``Fleur`` -> ``St. Fleur`` when that is how the meeting says it."""
+    says = re.compile(rf"\b(St\.?|Saint|San|Santa) {re.escape(last)}\b", re.IGNORECASE)
+    for turn in tr:
+        for text in turn[3:]:
+            if m := says.search(text):
+                return f"{m[1]} {last}"
+    return last

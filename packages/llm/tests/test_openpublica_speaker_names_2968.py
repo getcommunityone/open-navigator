@@ -356,3 +356,34 @@ def test_a_member_of_the_public_who_may_be_a_student_is_not_named(said):
     named, refused = pick([turn(1, words)], {1: rule("Anna", "Torvald")})
     assert named == {} and refused == {"may be a student": 1}
     assert pick([turn(1, words)], {1: rule("Anna", "Torvald", role="staff")})[0]
+
+
+def test_a_first_name_alone_is_not_the_official_who_shares_it():
+    turns = [
+        turn(1, "Next speaker, please."),
+        turn(2, "My name is Hilda with Neighbors Now. The public deserves more than promises of reform."),
+    ]
+    solberg = {2: rule("Hilda", "Solberg", tier="B one clue, known name", role="official")}
+    out, refused = pick(turns, solberg, listed=[("Hilda", "Solberg")])
+    assert out == {} and refused == {"surname never said": 1}
+    said = [turn(1, "Supervisor Solberg."), turns[1]]
+    assert pick(said, solberg, listed=[("Hilda", "Solberg")])[0][2].last == "Solberg"
+
+
+def test_a_name_another_voice_gives_as_its_own_is_not_this_voice():
+    turns = [
+        turn(1, "Next up is Mark Torvald."),
+        turn(2, "Thank you for the opportunity to speak here. I want to talk about the project on Elm Street."),
+        turn(1, "Thanks, Larry. Following Larry is Mark."),
+        turn(3, "Good evening. My name is Mark Torvald. I am a resident of Elm Street."),
+    ]
+    out, refused = pick(turns, answers=[ai(2, "Mark Torvald"), ai(3, "Mark Torvald")])
+    assert set(out) == {3} and refused == {"another voice says this is their name": 1}
+
+
+def test_a_saint_in_a_surname_is_kept():
+    out, _ = pick(
+        [turn(2, "Good afternoon. My name is Rachel St. Fleurine. I am the emergency manager.")],
+        {2: rule("Rachel", "Fleurine")},
+    )
+    assert (out[2].first, out[2].last) == ("Rachel", "St. Fleurine")
