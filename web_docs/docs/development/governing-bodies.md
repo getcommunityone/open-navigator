@@ -179,9 +179,16 @@ and Richard Henry, across the council, its committees and Planning and Zoning.
   the last year so a vacancy reads as one), and officials heard recently. 404 for an unknown place; an empty list when
   we know no bodies.
 - `GET /api/bodies/{id}?limit=`: the body with its place, members, officials heard and recent meetings.
+- Each member carries `photo_url` and `biography` (its first 600 characters) from `person_government`, joined on
+  `person_id`, or null when we hold none (#4398). On 2026-12-17 that was a photo for 61 of the 534 people with a current
+  seat, and a biography for 6. A biography that names the official's relatives (married, sons, daughter, parents
+  and the like) is served as null, because those relatives are private people; a leading "Personal Profile" heading is
+  dropped (`served_biography`).
 - The four marts are on the `publish_public_serving` list with ODCS contracts. Their routes live in `api/main.py`, so
   `api.types.ts` (generated from `api.app`) does not change.
-- The place's Government tab, `/jurisdiction/:jurisdictionId/government` ([Your town pages](./your-town-pages.md)), shows "Who governs `<place>`" (the heading names the place in
+- The place's Government tab, `/jurisdiction/:jurisdictionId/government` ([Your town pages](./your-town-pages.md)), first shows the main body's current members as cards (#4398): photo, or initials when there is none or it won't load;
+  name; role and district; "Also on" the place's other bodies they sit on; and the start of their biography with a link
+  to their page, only when we hold one. Then it shows "Who governs `<place>`" (the heading names the place in
   the URL, the scope label) and "Officials heard most recently" with a play link to the YouTube moment and a link to
   the official's person page. `/bodies/:bodyId` shows the body with its place as the scope label, members and roles,
   ended seats, officials heard and recent meetings; the Close comes from Layout like every sub-page. Empty states say

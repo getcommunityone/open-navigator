@@ -8055,6 +8055,11 @@ export interface components {
         };
         /** BodyMember */
         BodyMember: {
+            /**
+             * Biography
+             * @description The start of the official's published biography (600 characters), when we hold one.
+             */
+            biography?: string | null;
             /** Body Membership Id */
             body_membership_id: string;
             /** District */
@@ -8067,6 +8072,11 @@ export interface components {
             member_name: string;
             /** Person Id */
             person_id?: string | null;
+            /**
+             * Photo Url
+             * @description The official's photo on their government's own site, when we hold one (#4398).
+             */
+            photo_url?: string | null;
             /** Role */
             role: string;
             /** Role Title */
