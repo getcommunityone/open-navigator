@@ -1,7 +1,7 @@
 ---
 sidebar_label: release history
 title: Release History
-description: Where Open Navigator's releases are listed, and how each one is tied to a Postgres backup.
+description: Where CommunityOne Navigator's releases are listed, and how each one is tied to a Postgres backup.
 ---
 
 # Release History

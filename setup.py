@@ -1,4 +1,4 @@
-"""Setup configuration for CommunityOne Open Navigator."""
+"""Setup configuration for CommunityOne Navigator."""
 from setuptools import setup, find_packages
 from pathlib import Path
 
@@ -9,7 +9,7 @@ long_description = readme_file.read_text(encoding="utf-8") if readme_file.exists
 setup(
     name="open-navigator",
     version="1.0.0",
-    author="Community One",
+    author="CommunityOne Navigator",
     author_email="johnbowyer@communityone.com",
     description="CommunityOne: The open path to everything local",
     long_description=long_description,

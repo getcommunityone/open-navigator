@@ -37,9 +37,9 @@ from scrapers.parcels.tiles import (
 )
 
 PUBLISHED_FIELDS = (*PUBLIC_FIELDS, "source", "fetched_at")
-DEFAULT_TAGS = ("parcels", "open data", "Open Navigator", "CommunityOne")
+DEFAULT_TAGS = ("parcels", "open data", "CommunityOne Navigator", "CommunityOne")
 NOT_REGRID = (
-    "This layer is built from public government sources by Open Navigator (CommunityOne). "
+    "This layer is built from public government sources by CommunityOne Navigator. "
     "It is not Regrid data and is not derived from Regrid's layers."
 )
 UPLOAD_NOT_BUILT = (

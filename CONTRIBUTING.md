@@ -1,6 +1,6 @@
-# Contributing to CommunityOne Open Navigator
+# Contributing to CommunityOne Navigator
 
-Thank you for your interest in contributing to the CommunityOne Open Navigator project!!
+Thank you for your interest in contributing to the CommunityOne Navigator project!
  
 ## How to Contribute
 

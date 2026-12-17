@@ -1,6 +1,6 @@
 ---
 title: People in meetings, claims and privacy
-description: What Open Navigator stores about people named in public meetings, how they can claim, correct or remove how we show them, and why private residents are never enriched or emailed uninvited.
+description: What CommunityOne Navigator stores about people named in public meetings, how they can claim, correct or remove how we show them, and why private residents are never enriched or emailed uninvited.
 ---
 
 # People in meetings, claims and privacy
@@ -75,7 +75,8 @@ never echoes what the person typed, and the logs record only the ids and the act
 
 **Storage.** `speaker_claim`, app-owned like `person_claim` (created by `Base.metadata.create_all`, runtime-owned in
 the Neon sync, outside the data-version hash, revoked from `public_reader` in migration 119): one row per request, PK
-`speaker_claim_id`, FK `user_id` → `user` (deleting the account deletes the requests). `public_comment_id` is text, not
+`speaker_claim_id`, FK `user_id` → `user` (deleting the account deletes a `claim`, but keeps a `hide` or `remove` with the
+account cleared: [Account deletion](./account-deletion.md)). `public_comment_id` is text, not
 a foreign key, because dbt drops and rebuilds the comment marts (the same reason as `person_claim.person_id`).
 `status` is `pending`, `approved` or `rejected`.
 

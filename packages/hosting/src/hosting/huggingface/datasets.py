@@ -1,4 +1,4 @@
-"""High-level publishers for Open Navigator's gold dataset families.
+"""High-level publishers for CommunityOne Navigator's gold dataset families.
 
 Each family is published one-table-per-repo (preserving the behavior of the
 legacy per-dataset scripts), built on :class:`hosting.huggingface.publisher.DatasetPublisher`.

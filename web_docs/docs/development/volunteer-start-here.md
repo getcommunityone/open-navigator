@@ -8,7 +8,7 @@ title: Volunteer start here
 **Issue:** [#3033](https://github.com/getcommunityone/open-navigator/issues/3033)  
 **Status:** current guide (2026-12-14)
 
-Welcome to CommunityOne Open Navigator. This page tells volunteer programmers how
+Welcome to CommunityOne Navigator. This page tells volunteer programmers how
 to set up, pick an issue, run a spot-check, and open a pull request safely — without
 touching production data or running paid AI jobs.
 

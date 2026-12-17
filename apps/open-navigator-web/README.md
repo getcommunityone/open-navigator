@@ -1,7 +1,7 @@
-# Open Navigator on Databricks Apps
+# CommunityOne Navigator on Databricks Apps
 
 Ready-to-deploy [Databricks Apps](https://docs.databricks.com/aws/en/dev-tools/databricks-apps)
-config for the existing Open Navigator web app: the FastAPI backend
+config for the existing CommunityOne Navigator web app: the FastAPI backend
 (`api.main:app`) serving the built React/Vite frontend **and** the Docusaurus docs
 as static files, all in one process, pointed at the already-loaded **Neon prod**
 Postgres.

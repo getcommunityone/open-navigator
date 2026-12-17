@@ -138,7 +138,7 @@ video_id,municipality_name,meeting_date,meeting_type,video_url,platform,duration
 
 ## Integration
 
-After scraping, load data into Open Navigator:
+After scraping, load data into CommunityOne Navigator:
 
 ```bash
 # Load into bronze/gold tables

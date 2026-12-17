@@ -1,7 +1,7 @@
 ---
 sidebar_position: 7
 title: Data freshness checks
-description: Which tables Open Navigator checks for staleness, the limits, and how to run the checks.
+description: Which tables CommunityOne Navigator checks for staleness, the limits, and how to run the checks.
 ---
 
 # Data freshness checks

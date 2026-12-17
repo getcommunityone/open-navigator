@@ -1,6 +1,6 @@
 ---
 title: MCP server (Open Publica-compatible)
-description: The Open Navigator MCP server gives AI assistants our places, governing bodies, meetings, decisions, transcripts, agendas and minutes, with the same tool names and arguments as the Open Publica MCP server, reading only the public API.
+description: The CommunityOne Navigator MCP server gives AI assistants our places, governing bodies, meetings, decisions, transcripts, agendas and minutes, with the same tool names and arguments as the Open Publica MCP server, reading only the public API.
 ---
 
 # MCP server (Open Publica-compatible)
@@ -14,7 +14,7 @@ Publica server ([`com.openpublica/civic-meetings`](https://www.openpublica.com/a
 either server, or both, unchanged. A contract test (`tests/fixtures/openpublica_tools_contract.json`, read from Open
 Publica's `tools/list`) fails if a name or argument drifts. Two more tools read agendas and minutes.
 
-**Public API only.** The server calls the public Open Navigator API (`OPEN_NAVIGATOR_API_BASE`, default
+**Public API only.** The server calls the public CommunityOne Navigator API (`OPEN_NAVIGATOR_API_BASE`, default
 `https://www.communityone.com`) and holds no database credentials, so it only ever serves public data.
 
 ## Ids: our standard first
@@ -139,7 +139,7 @@ The help tools follow the [help agent design](help-agent-design.md). They never 
     the real details are (the agenda, the place itself). `include_guidance=false` leaves the block out, and `guidance_available` says whether the role has
     one. A text meant to be forwarded never carries guidance.
 
-Nothing is invented: fields Open Navigator does not hold (`coordinates`, `duration_minutes`, Open Publica's semantic
+Nothing is invented: fields CommunityOne Navigator does not hold (`coordinates`, `duration_minutes`, Open Publica's semantic
 score) are null, and gaps are written in a result's `notes`. Every result carries an attribution line.
 
 ## Run it

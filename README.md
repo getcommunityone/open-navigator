@@ -235,6 +235,14 @@ on a branch `<type>/<issue>-<slug>`, through a pull request that closes it. See 
 [CONTRIBUTING.md](CONTRIBUTING.md).
 </details>
 
+## Credit us
+
+If you use our code, data or findings, please credit **[CommunityOne Navigator](https://www.communityone.com)** and link
+to the site. Writing a paper? Use "Cite this repository" on GitHub, or the [BibTeX entry](CITATIONS.md#-how-to-cite-this-project).
+
+This is a request. What the [MIT License](LICENSE) requires is that copies of the code keep our copyright line and the
+license text. Data from other sources keeps its own terms: see [CITATIONS.md](CITATIONS.md).
+
 ---
 
 Sources: U.S. Census Bureau, [Government Organization Summary Report: 2022 & 2025](https://www.census.gov/library/publications/2026/econ/govtorg2225.html).
