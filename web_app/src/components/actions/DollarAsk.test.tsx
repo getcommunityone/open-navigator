@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { askSeen, DollarAskView, markAskSeen, PAYPAL_DONATE_URL, ZEFFY_FORM_URL } from './DollarAsk'
+import { askQuiet, askSeen, DollarAskView, keepAskQuiet, markAskSeen, PAYPAL_DONATE_URL, ZEFFY_FORM_URL } from './DollarAsk'
 
 const base = { action: 'add_public_hearing', topic: 'data-centers', stateCode: 'AL', onDismiss: () => {} }
 
@@ -25,6 +25,23 @@ describe('DollarAsk (#4224)', () => {
   it('shows no amount other than the $1 ask and the $0 tip', () => {
     const amounts = renderToStaticMarkup(<DollarAskView {...base} />).match(/\$\d+/g) ?? []
     expect([...new Set(amounts)].sort()).toEqual(['$0', '$1'])
+  })
+
+  it('says the gift repeats', () => {
+    expect(renderToStaticMarkup(<DollarAskView {...base} />)).toContain('repeats every year until you stop it')
+  })
+
+  it('stays away 90 days after a no and a year after a press to give (#4288)', () => {
+    const day = 24 * 60 * 60 * 1000
+    const s = store()
+    expect(askQuiet(0, s)).toBe(false)
+    keepAskQuiet('no', 0, s)
+    expect([askQuiet(89 * day, s), askQuiet(90 * day, s)]).toEqual([true, false])
+    keepAskQuiet('gave', 0, s)
+    expect([askQuiet(364 * day, s), askQuiet(365 * day, s)]).toEqual([true, false])
+    const blocked = { getItem: () => { throw new Error('blocked') }, setItem: () => { throw new Error('blocked') } }
+    expect(askQuiet(0, blocked)).toBe(false)
+    expect(() => keepAskQuiet('no', 0, blocked)).not.toThrow()
   })
 
   it('takes its own question when it ends a page', () => {

@@ -8,6 +8,11 @@ export const ZEFFY_FORM_URL = 'https://www.zeffy.com/en-US/donation-form/your-to
 export const PAYPAL_DONATE_URL = 'https://www.paypal.com/donate/?hosted_button_id=SJBY679XXC7EW'
 
 const SEEN_KEY = 'give_ask_seen'
+/** Until when this device isn't asked again, in milliseconds (#4288). */
+const QUIET_KEY = 'give_ask_quiet_until'
+const DAY = 24 * 60 * 60 * 1000
+/** A "Not now" is kept for 90 days. A reader who went to give isn't asked for a year: we can't see whether they did. */
+export const QUIET_DAYS = { no: 90, gave: 365 } as const
 
 type SeenStore = Pick<Storage, 'getItem' | 'setItem'>
 
@@ -36,6 +41,31 @@ export function markAskSeen(store: SeenStore | null = visitStore()): void {
   }
 }
 
+function deviceStore(): SeenStore | null {
+  try {
+    return typeof window === 'undefined' ? null : window.localStorage
+  } catch {
+    return null
+  }
+}
+
+/** Did this reader say no, or go to give, recently enough that we leave them alone? */
+export function askQuiet(now: number = Date.now(), store: SeenStore | null = deviceStore()): boolean {
+  try {
+    return Number(store?.getItem(QUIET_KEY) ?? 0) > now
+  } catch {
+    return false
+  }
+}
+
+export function keepAskQuiet(why: keyof typeof QUIET_DAYS, now: number = Date.now(), store: SeenStore | null = deviceStore()): void {
+  try {
+    store?.setItem(QUIET_KEY, String(now + QUIET_DAYS[why] * DAY))
+  } catch {
+    // storage is full or blocked
+  }
+}
+
 interface Props {
   /** The conversion the reader just completed, e.g. `add_public_hearing`; empty when the ask ends a page instead. */
   action: string
@@ -48,29 +78,42 @@ interface Props {
 /**
  * The last step after a reader gets something useful: $1 a year, with the reason, and a way to say no (#4224).
  *
- * At most once per visit, and never before the action. It carries no figure about our costs or what others gave. Zeffy
- * or PayPal takes the payment in its own tab; we never touch card data.
+ * At most once per visit, never before the action, and not again for a while after a "Not now" or a press to give (#4288).
+ * It carries no figure about our costs or what others gave. Zeffy or PayPal takes the payment in its own tab; we never
+ * touch card data.
  */
 export default function DollarAsk(props: Props) {
-  const [open, setOpen] = useState(() => !askSeen())
+  const [open, setOpen] = useState(() => !askSeen() && !askQuiet())
   useEffect(() => {
     if (open) markAskSeen()
   }, [open])
-  return open ? <DollarAskView {...props} onDismiss={() => setOpen(false)} /> : null
+  return open ? (
+    <DollarAskView
+      {...props}
+      onGive={() => keepAskQuiet('gave')}
+      onDismiss={() => {
+        keepAskQuiet('no')
+        setOpen(false)
+      }}
+    />
+  ) : null
 }
 
-export function DollarAskView({ action, topic, stateCode, lead = 'Did this help?', onDismiss }: Props & { onDismiss: () => void }) {
-  const started = () =>
+export function DollarAskView({ action, topic, stateCode, lead = 'Did this help?', onGive, onDismiss }: Props & { onGive?: () => void; onDismiss: () => void }) {
+  const started = () => {
+    onGive?.()
     track('donate_start', {
       content_type: action || undefined,
       method: 'communityone',
       topic: topic || undefined,
       state_code: stateCode ?? undefined,
     })
+  }
   return (
     <div className="ma-ask" data-testid="dollar-ask">
       <p className="ma-ask-why">
         <strong>{lead}</strong> We&apos;re a small nonprofit. $1 a year helps keep local meetings free and searchable for everyone.
+        It repeats every year until you stop it.
       </p>
       <div className="ma-row">
         <a
