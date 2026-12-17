@@ -6,10 +6,12 @@ import { CloseButton, usePageClose } from '../components/PageClose'
 import { useState, useEffect } from 'react'
 import { SOUND_EVENT, readSoundSetting, writeSoundSetting } from '../utils/stanceSound'
 import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
 import { useOfferedProviders } from '../hooks/useOfferedProviders'
 import { useAuth } from '../contexts/AuthContext'
 import AddressLookup from '../components/AddressLookup'
 import SettingsFollowing from '../components/settings/SettingsFollowing'
+import DeleteAccountPanel from '../components/settings/DeleteAccountPanel'
 import {
   MapPinIcon,
   UserCircleIcon,
@@ -57,7 +59,9 @@ const SIGN_IN_LABELS = { google: 'Google', facebook: 'Facebook', github: 'GitHub
 const SIGN_IN_PROVIDERS = Object.keys(SIGN_IN_LABELS) as (keyof typeof SIGN_IN_LABELS)[]
 
 export default function Settings() {
-  const { user, refreshUser, login } = useAuth()
+  const { user, refreshUser, login, logout } = useAuth()
+  const queryClient = useQueryClient()
+  const [accountDeleted, setAccountDeleted] = useState(false)
   const signInProviders = useOfferedProviders(SIGN_IN_PROVIDERS, (p) => p)
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -177,6 +181,13 @@ export default function Settings() {
     }
   }
 
+  // #4294: the account is gone, so sign out and drop everything loaded for it.
+  const handleAccountDeleted = () => {
+    setAccountDeleted(true)
+    logout()
+    queryClient.clear()
+  }
+
   const topTabCls = (active: boolean) =>
     [
       'px-3 py-2 text-sm font-semibold rounded-lg transition-colors',
@@ -236,10 +247,17 @@ export default function Settings() {
 
         {!user ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-6 px-6">
+            {accountDeleted && (
+              <p role="status" className="max-w-md text-center text-lg font-semibold text-slate-900">
+                Your account is deleted. You can keep using the site without one.
+              </p>
+            )}
             <p className="text-slate-600">
               {accountTab === 'following'
                 ? 'Sign in to get the weekly newsletter by email and to choose your alerts.'
-                : 'Please sign in to access your account settings.'}
+                : accountDeleted
+                  ? 'Signing in again starts a new, empty account.'
+                  : 'Please sign in to access your account settings.'}
             </p>
             <div className="flex flex-wrap justify-center gap-2" aria-label="Sign in with" role="group">
               {signInProviders.map((p) => (
@@ -344,6 +362,7 @@ export default function Settings() {
                       </div>
                     </div>
                   )}
+                  {accountTab === 'profile' && <DeleteAccountPanel onDeleted={handleAccountDeleted} />}
 
                   {accountTab === 'location' && (
                     <form onSubmit={handleSubmit} className="space-y-4">
