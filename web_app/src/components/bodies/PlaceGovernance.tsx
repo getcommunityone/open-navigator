@@ -7,6 +7,7 @@ import { townPath } from '../../utils/townPaths'
 import HowCalculated from '../stance/HowCalculated'
 import MemberCards from './MemberCards'
 import { OfficialsHeard, WhoGoverns } from './WhoGoverns'
+import CouncilDistrictFinder from './CouncilDistrictFinder'
 
 /**
  * #2762: a place with no government of its own says, in plain words, which town or county governs it, with a link to
@@ -67,6 +68,7 @@ export default function PlaceGovernance({ jurisdictionId, followGoverning = true
   return (
     <>
       <MemberCards data={data} />
+      <CouncilDistrictFinder jurisdictionId={data.jurisdiction_id} />
       <WhoGoverns data={data} />
       <OfficialsHeard data={data} />
     </>

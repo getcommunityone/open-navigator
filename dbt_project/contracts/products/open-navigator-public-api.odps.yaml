@@ -425,6 +425,11 @@ outputPorts:
   contractId: open-navigator-public-place_law_area
   type: table
   description: One row per area inside a place where the place's own law sets a rule for a topic.
+- name: council_district
+  version: 1.0.0
+  contractId: open-navigator-public-council_district
+  type: table
+  description: One row per council district of a city, from the city's own published map layer (the law_area_boundary_layer seed, boundary_kind = council_district).
 - name: place_topic_contact
   version: 1.0.0
   contractId: open-navigator-public-place_topic_contact
