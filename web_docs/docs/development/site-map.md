@@ -10,9 +10,9 @@ The proposed future site, checked against the code on December 17, 2026. Issue:
 
 | Mark | Meaning | Items |
 |---|---|---|
-| ✅ | On the site: built, in the current code | 251 |
-| 🟡 | Partly there: some of it is built | 32 |
-| ⬜ | New: not built | 24 |
+| ✅ | On the site: built, in the current code | 253 |
+| 🟡 | Partly there: some of it is built | 31 |
+| ⬜ | New: not built | 23 |
 
 *(added)* marks 109 items that were missing from the original proposal. "On the site" was read from the code; each page was
 not clicked through. communityone.com runs an older build than the code: see [Which site has what](#which-site-has-what).
@@ -260,7 +260,7 @@ Local news, government and community.
 
 | Filter | Choices | Status |
 |---|---|---|
-| **Past newsletters** | Year and week today; month is new | 🟡 |
+| **Past newsletters** | Year, month and week (#4412) | ✅ |
 
 ### Search
 
@@ -464,7 +464,7 @@ Account, newsletters and alerts.
   - ✅ Newsletter archive: `/this-week/…/archive`
     - 🟡 Choose a community
     - ✅ By year
-    - ⬜ By month
+    - ✅ By month: inside each year (#4412)
     - ✅ Read a past edition
   - 🟡 Alert subscriptions: the part readers can customize at launch
     - ⬜ Breaking news
