@@ -511,7 +511,6 @@ from api.routes import batch_jobs as batch_jobs_routes
 from api.routes import batch_job_sources as batch_job_sources_routes
 from api.routes import deployments as deployments_routes
 from api.routes import locations as locations_routes
-from api.routes import addresses as addresses_routes
 from api.routes import geocode as geocode_routes
 from api.routes import cpi as cpi_routes
 from api.routes import grants as grants_routes
@@ -613,7 +612,6 @@ app.include_router(batch_job_sources_routes.router, prefix="/api")  # before bat
 app.include_router(batch_jobs_routes.router, prefix="/api")
 app.include_router(deployments_routes.router, prefix="/api")
 app.include_router(locations_routes.router, prefix="/api")
-app.include_router(addresses_routes.router, prefix="/api")
 app.include_router(geocode_routes.router, prefix="/api")
 app.include_router(cpi_routes.router, prefix="/api", tags=["cpi"])
 app.include_router(grants_routes.router, prefix="/api")
