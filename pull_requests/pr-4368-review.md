@@ -5,7 +5,7 @@ title: "feat(stories): say \"loves\" or \"hates\" only when 90% of meetings lean
 author: jcbowyer
 reviewed_at: 2026-12-17
 reviewer: github-actions
-head_sha: 72f611dd4fc4cc5a13c216ca48d341738de5f15d
+head_sha: 9e6b062cd3f7b893b4b152b63388894ae1d6f7b3
 verdict: approve
 ---
 
@@ -18,6 +18,7 @@ Automated review (#648) for PR #4368 on `feat/4364-loves-hates-90`. Heuristic ru
 
 ## Scope of Change
 
+- `pull_requests/pr-4368-review.md`
 - `web_app/src/utils/stanceHeadline.test.ts`
 - `web_app/src/utils/storyCaption.ts`
 - `web_app/src/utils/storyCaptionPosition.test.ts`
@@ -28,7 +29,7 @@ Automated review (#648) for PR #4368 on `feat/4364-loves-hates-90`. Heuristic ru
 
 ## CI Status
 
-See the PR checks on `72f611dd4fc4`.
+See the PR checks on `9e6b062cd3f7`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
