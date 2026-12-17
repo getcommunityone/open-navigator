@@ -36,4 +36,6 @@ export const OLD_PAGE_REDIRECTS: OldPageRedirect[] = [
   // No data behind these two pages: a list of outside fact-check sites and a text grader. Explore is Take action.
   { from: '/fact-checking', to: '/explore' },
   { from: '/debate-grader', to: '/explore' },
+  // The feed it set up is on no page any more. Followed places, topics and email alerts are under Settings, Following.
+  { from: '/feed-setup', to: '/settings', params: { section: 'account', tab: 'following' } },
 ]

@@ -1,7 +1,7 @@
 """
 Feed-personalization API: a user's saved locations, lenses, and signals.
 
-Backs the /feed-setup screen. Reads/writes three operational ORM tables
+No page uses this now: /feed-setup opens Settings, Following (#4211), and saved rows are kept. Reads/writes three operational ORM tables
 (user_locations / user_lens_prefs / user_signal_prefs — see api/models.py),
 keyed to the authenticated user. NO transformation/SQL logic lives here beyond
 straight ORM CRUD; these are operational user-preference tables, not dbt marts.
