@@ -398,7 +398,7 @@ Search and browse the records.
 On every page, and the front door.
 
 - ✅ **Header**
-  - ✅ Open Navigator by CommunityOne: home, keeping the chosen place
+  - ✅ CommunityOne Navigator (the logo): home, keeping the chosen place
   - ✅ Place or National
     - ✅ Find your town, by address, ZIP or city *(added)*
     - ✅ Saved places *(added)*

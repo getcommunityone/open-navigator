@@ -7,7 +7,7 @@ sidebar_label: Reader reports
 # Reader reports
 
 Issue: [#4284](https://github.com/getcommunityone/open-navigator/issues/4284) (story READ-15.1, and the chat part of
-READ-15.2). The review queue is [#4289](https://github.com/getcommunityone/open-navigator/issues/4289).
+READ-15.2). The review queue is [#4289](https://github.com/getcommunityone/open-navigator/issues/4289) (READ-15.4).
 
 Much of what we show was written by a computer from a recording, so some of it is wrong. Readers notice first. "Report a
 mistake" lets them say so where they see it, without an account.
@@ -62,10 +62,41 @@ private-table lists as `newsletter_signup`.
 The page says "Your report is saved" only after the server has stored it. If it wasn't, the form stays open with the
 reader's words in it and says so. Until migration 131 is applied to a database, every report there ends this way.
 
+## Checking reports
+
+[#4289](https://github.com/getcommunityone/open-navigator/issues/4289). A local admin MCP server, so Claude can read the
+waiting reports with the owner:
+
+```bash
+claude mcp add --scope user reader-reports -- "$PWD/.venv/bin/python" -m navigator_mcp.reader_reports_admin
+.venv/bin/python -m navigator_mcp.reader_reports_admin --check
+```
+
+Then ask Claude to "check the reader reports".
+
+| Tool | What it does |
+|---|---|
+| `report_queue` | Lists waiting reports: privacy first, then the most repeated, then the oldest. `status=confirmed` lists the ones found right and not fixed yet |
+| `report_decide` | Marks one `confirmed`, `fixed`, `rejected` or `duplicate`, with a reason |
+| `report_counts` | Counts waiting, confirmed, fixed and closed reports by kind of record, with the oldest one's date |
+
+**These rules are in code** (`ingestion.reader_reports.review`), not only in the prompt:
+
+- What a reader typed is always marked as a stranger's words.
+- Confirming gives a draft GitHub issue. It has the page, the record and the kind of mistake, and never the reader's
+  note, their question or the chat's answer, because the repository is public.
+- A privacy report can't be turned down without the owner's answer.
+- A closed report can't be reopened, and it is deleted 180 days after its review.
+
+The code can't prove who is typing in the chat, so keep the permission prompt on for `report_decide`.
+
+The tool reads the local database. To check the live site's reports, set `READER_REPORTS_DATABASE_URL` to that database.
+
+A confirmed chat report is a ready-made test for the chat: it has the question, the wrong answer, the sources, the model
+and the prompt version. There is no chat test set yet, so nothing is copied automatically.
+
 ## Not built yet
 
-- The review queue (#4289). Until it ships, waiting reports are read in SQL. Reviewed reports will be deleted 180 days after
-  their review.
 - Replies to a reader, and a "Corrected on" date on a record (READ-15.4). The form asks for no email until then.
 - The button on quote and speaker cards, and hiding an item at once after a privacy report (READ-15.3).
 
