@@ -475,7 +475,7 @@ view can be shared.
 | **Money: guessing game** | Combined, city, county, state, school | ✅ | not saved |
 | **Money: grandkids** | Parent income, child race, child gender | ✅ | not saved |
 | **Local news** | Section and date | ⬜ | proposed |
-| **Events** | Date, kind, venue, free or paid | ⬜ | proposed |
+| **Events** | Date, kind, venue, free or paid. One venue has events so far | 🟡 | proposed |
 | **Public notices** | Kind, government, deadline | ⬜ | proposed |
 
 ### Data Explorer filters
@@ -512,7 +512,7 @@ Today most paths stop at a record. "Has it today" says whether the action is the
 | **Newsletter** ✅ | Place → Year → Week → Decision → Moment in the meeting | Subscribe | 🟡 "Get it by email" opens another page first |
 | **Data Explorer map** ✅ | United States → State → County → ZIP codes, or cities and towns → Address | Subscribe to the place's newsletter | ⬜ No action |
 | **Your town news** ⬜ | Place → Section → Story → Meeting or decision it reports. Linking news to meetings is planned (#3038). | Subscribe, contact a leader | ⬜ Not built |
-| **Your town events** ⬜ | Place → Date → Event → Venue | Add to calendar, subscribe | ⬜ Not built |
+| **Your town events** 🟡 | Place → Date → Event → Venue. Arts and entertainment events sit under Entertainment, public meetings under Meetings and school events under Education. Where the rest go is still open. | Add to calendar, subscribe | ⬜ No page yet; one venue is collected |
 
 ## Decisions
 
