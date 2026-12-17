@@ -42,7 +42,7 @@ _ORG_WORD = re.compile(
 )
 _GOVERNMENT = re.compile(r"(?i)\b(?:city|town|village|county|township|borough|department|dept|division|commission|council|state) of\b|"
                          r"\b(?:city|county|town|police|fire|sheriff'?s?) (?:department|council|office|commission|government)\b")  # fmt: skip
-_STAFF = re.compile(r"(?i)\b(?:commissioner|city|county|town|mayor|council\w*|police|fire chief|planner|economic development)\b")
+_STAFF = re.compile(r"(?i)\b(?:director of (?:housing|public works|planning|finance|parks|utilities|community development|transportation)|commissioner|city|county|town|mayor|council\w*|police|fire chief|planner|economic development)\b")
 _DEPUTY = re.compile(r"(?i)\b(?:deputy|assistant|associate|chief of staff|aide|liaison)\b(?! (?:mayor|governor|secretary|justice))")
 _PRIVATE = re.compile(  # its president runs an organization, not a government
     r"(?i)\b(?:college|university|school|academy|institute|association|chamber|foundation|society|club|inc|llc|company|corporation|"
@@ -82,6 +82,23 @@ def _words(text: str) -> list[str]:
     return re.findall(r"[a-z0-9]+", text.lower().replace("'", "").replace("’", ""))
 
 
+_OWN_BOARD = re.compile(r"(?i)\b(?:advisory|planning|zoning|appeals|review|parks|ethics|arts|historic\w*) (?:board|commission|committee)\b")
+_JOB = re.compile(r"(?i)\b(?:director|owner|president|manager|ceo|founder|developer|representative|chair(?:man|woman|person)?|legislature|senate|congress|government|office)\b")
+_SPELLED = re.compile(r"\bC\.? ?O\.? ?O\.? (?:[A-Z]\.? ){2,}")  # "C O O K S T O N" spells a name; it is not a COO
+_FORMER_LOCAL = re.compile(r"(?i)\b(?:former|late|past)\b.*\b(?:commissioner|council\w*|supervisor|trustee|alder\w*|board)\b")
+
+
+def named_near(organization: str, line: Line, lines: Iterable[Line], reach: int = 60) -> bool:
+    """Is the leader's organization named close by? Two names far apart in a meeting are often joined by mistake."""
+    said = " ".join(x.text for x in lines if abs(x.number - line.number) <= reach)
+    words = {w for w in _words(said) if len(w) > 2}
+    wanted = [w for w in _words(organization) if len(w) > 2 and w not in ("the", "and", "inc", "llc", "for")]
+    if not wanted or any(w in words for w in wanted if not generic(w)):
+        return True
+    letters = "".join(w[0] for w in _words(organization) if w not in ("of", "the", "and", "for"))
+    return (len(letters) > 2 and letters in words) or any(SequenceMatcher(None, w, x).ratio() >= 0.75 for w in wanted for x in words)
+
+
 def heard_in(heard: str, text: str) -> bool:
     """The heard words stand in the line, in order."""
     a, b = _words(heard), _words(text)
@@ -116,10 +133,12 @@ def check(
     own_people: Iterable[str],
     own_place: str,
     politicians: Iterable[officials.Official] | None = None,
+    mayors: dict[str, str] | None = None,
 ) -> tuple[list[Reference], Counter]:
     """The references to keep, and a count of refusals by reason.
 
-    ``politicians``: the state's own list and its members of Congress. With it, a legislator must be on the list."""
+    ``politicians``: the state's own list and its members of Congress. With it, a legislator must be on the list.
+    ``mayors``: the state's mayors we list, by place in lower case; a serving mayor must fit the one listed there."""
     politicians = None if politicians is None else list(politicians)
     lines = list(lines)
     by_number = {line.number: line for line in lines}
@@ -133,6 +152,8 @@ def check(
         digits = re.sub(r"\D", "", str(row.get("n") or ""))
         line = by_number.get(int(digits)) if digits else None
         title, org = str(row.get("title") or "").strip() or None, str(row.get("org") or "").strip() or None
+        org = None if re.fullmatch(r"(?i)(?:unknown|none|n/?a|not (?:said|known|stated|given)|various|(?:the |this |an? )?"
+                                    r"(?:organization|company|business|nonprofit|property|building|firm)|\d.*|.* (?:project|building|property))", org or "") else org
         sure = row.get("sure") or "high"
         if line and not heard_in(heard, line.text):  # the right words, the wrong line number
             line = next((x for x in lines if heard_in(heard, x.text)), line)
@@ -145,7 +166,9 @@ def check(
             kind = "business_leader"
         found = None
         if kind == "political_leader" and politicians is not None and officials.listed(title or ""):
-            found = officials.find(name, title or "", org or "", politicians)
+            found = officials.find(name, title or "", org or "", politicians, heard)
+            if found and not officials.sounds_like(heard, found):
+                found = None
             if found and line and heard_in(heard, line.text):
                 name, sure = found.name, "high"
         if kind != "organization":
@@ -176,6 +199,12 @@ def check(
             reason = "a program, event or rule"
         elif kind == "organization" and re.fullmatch(r"[A-Z]{2,5}", name) and name not in _KNOWN_LETTERS and not BRAND_RE.search(name):
             reason = "letters nobody spelled out"
+        elif kind == "political_leader" and re.search(r"(?i)\b(?:candidate|nominee|running for)\b", title or ""):
+            reason = "a candidate, not an office"
+        elif kind == "political_leader" and re.fullmatch(r"(?i)mayor", title or "") and (
+            officials.mayor_agrees(name, org or "", mayors or {}) is False
+        ):
+            reason = "not the mayor we list"
         elif kind == "political_leader" and not found and politicians is not None and officials.listed(title or ""):
             reason = "not on the state's list"
         elif (
@@ -195,10 +224,18 @@ def check(
             reason = "government staff"
         elif kind != "organization" and _CLERGY.search(f"{title} {heard}"):
             reason = "clergy"
-        elif kind == "political_leader" and not (title and _LEADER_WORD.search(title)):
+        elif kind != "organization" and _JOB.search(name):
+            reason = "not a person"
+        elif kind == "business_leader" and re.search(r"(?i)chief operating|\bcoo\b", title or "") and _SPELLED.search(line.text):
+            reason = "leads nothing we can name"
+        elif kind == "business_leader" and _OWN_BOARD.search(org or ""):
+            reason = "government staff"
+        elif kind == "political_leader" and _FORMER_LOCAL.search(title or "") or kind == "political_leader" and not (title and _LEADER_WORD.search(title)):
             reason = "no office"
         elif kind == "business_leader" and not (title and org and _LEADS.search(title)):
             reason = "leads nothing we can name"
+        elif kind == "business_leader" and org and not named_near(org, line, lines):
+            reason = "organization not named nearby"
         else:
             reason = None
         if reason:

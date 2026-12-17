@@ -160,3 +160,51 @@ def test_rules_contracts_events_and_bare_letters_are_not_organizations(name):
 def test_a_college_president_is_not_a_politician():
     kept, _ = one("Ola Berg, president of Elm College, spoke.", k="pol", name="Ola Berg", title="president", org="Elm College")
     assert kept[0].kind == "business_leader"
+
+
+def test_a_mayor_must_fit_the_one_listed_and_a_candidate_is_left_out():
+    def mayor(name):
+        line = lines.Line(1, 5, 1, f"Elmtown Mayor {name} came by.")
+        row = {"k": "pol", "n": 1, "name": name, "title": "mayor", "org": "City of Elmtown"}
+        return check.check([row], [line], [], "Testville", [], {"elmtown": "R. Nils Parsson"})[0]
+
+    assert mayor("Nils Parson") and not mayor("RX Terrace")
+    row = {"k": "pol", "name": "Ola Berg", "title": "candidate for governor", "org": "Illinois"}
+    assert one("Ola Berg is running.", **row)[1] == {"a candidate, not an office": 1}
+
+
+def test_a_leader_of_nothing_named_is_refused():
+    row = {"k": "biz", "name": "Ola Berg", "title": "developer", "org": "unknown"}
+    assert one("Developers like Ola Berg came.", **row)[1] == {"leads nothing we can name": 1}
+
+
+def test_a_list_name_must_sound_like_the_words():
+    line = lines.Line(1, 5, 1, "We had money from Aguilar Curry and others.")
+    row = {"k": "pol", "n": 1, "heard": "Aguilar Curry", "name": "Kari Skiff", "title": "senator", "org": "United States"}
+    assert check.check([row], [line], [], "Testville", _list())[0] == []
+
+
+@pytest.mark.parametrize(
+    ("name", "title", "org"),
+    [
+        ("Community Cares director", "director", "Community Cares"),
+        ("Ola Berg", "executive director", "organization"),
+        ("Ola Berg", "owner", "14 Elm Road building"),
+        ("Ola Berg", "chair", "Utility Advisory Board"),
+        ("Ola Berg", "owner", "Wilden Engineering"),
+    ],
+)
+def test_leaders_need_a_name_and_a_real_organization_nearby(name, title, org):
+    assert one(f"We met {name} of Community Cares at 14 Elm Road, Utility Advisory Board.", k="biz", name=name, title=title, org=org)[0] == []
+
+
+def test_a_surname_heard_alone_is_the_serving_member():
+    people = _list() + [officials.Official("Alva Jordahl", "alva", "jordahl", "CA", "", False, "")]
+    assert officials.find("Alva Jordahl", "state senator", "California", people, "Senator Jordahl").name == "Emil Jordahl"
+    assert officials.find("Alva Jordahl", "former state senator", "California", people, "Alva Jordahl").name == "Alva Jordahl"
+
+
+def test_a_spelled_name_is_not_a_job():
+    row = {"k": "biz", "name": "Ola Cookberg", "title": "chief operating officer", "org": "Elm Services"}
+    assert one("Ola Cookberg, C O O K B E R G with Elm Services.", **row)[0] == []
+    assert one("Ola Cookberg, COO of Elm Services.", **row)[0]

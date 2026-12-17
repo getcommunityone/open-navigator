@@ -96,8 +96,17 @@ def listed(title: str) -> bool:
     return bool(_SENATE.search(title) or _HOUSE.search(title) or _GOVERNOR.search(title))
 
 
-def find(name: str, title: str, organization: str, people: Iterable[Official]) -> Official | None:
-    """The one person on the state's list this must be, or None. A surname alone needs exactly one serving member."""
+def find(name: str, title: str, organization: str, people: Iterable[Official], heard: str = "") -> Official | None:
+    """The one person on the state's list this must be, or None. A surname alone needs exactly one serving member.
+
+    When only a surname was heard, the first name is a guess, so the surname is looked up by itself first: in Imperial County
+    "State Senator Padilla" is Steve, not Alex."""
+    people = list(people)
+    alone = bare(re.sub(r"(?i)^senators\b|['’]s?(?: office)?$", "", heard.strip()))
+    if heard and alone and _plain(alone) != _plain(bare(name)) and len(alone.split()) == 1 and "former" not in title.lower():
+        one = find(alone, title, organization, people)
+        if one or sum(p.chamber != "" and p.last == _plain(alone) for p in people) == 0:
+            return one or find(name, title, organization, people)
     said = f"{title} {organization}"
     if _GOVERNOR.search(title):
         pool = [p for p in people if p.title == "Governor" or not p.chamber]
@@ -129,3 +138,27 @@ def find(name: str, title: str, organization: str, people: Iterable[Official]) -
     if not best or (len(best) > 1 and best[0][0] - best[1][0] < 0.02 and best[0][1].name != best[1][1].name):
         return None
     return best[0][1]
+
+
+def sounds_like(heard: str, person: Official) -> bool:
+    """The list's surname has to be in the words that were heard, give or take the spelling."""
+    words = _plain(bare(heard)).split()
+    last = person.last.replace(" ", "")
+    runs = ["".join(words[i : i + n]) for n in (1, 2, 3) for i in range(len(words) - n + 1)]
+    return any(_like(r, last) >= 0.6 for r in runs)
+
+
+def place_key(place: str) -> str:
+    """ "City of Lancaster", "Lancaster Government" and "Lancaster, CA" -> "lancaster"."""
+    kind = "city|town|village|borough|township|municipality"
+    text = re.sub(r"[^a-z. ]", "", place.lower().split(",")[0]).strip()
+    return re.sub(rf"^(?:the )?(?:{kind}) of |(?: (?:{kind}|government|city council))+$", "", text).strip()
+
+
+def mayor_agrees(name: str, organization: str, mayors: dict[str, str]) -> bool | None:
+    """Does this name fit the mayor we list for that place? None when we list nobody. ``mayors``: {place_key: name}."""
+    listed_name = mayors.get(place_key(organization))
+    if not listed_name:
+        return None
+    a, b = _plain(bare(name)).split(), _plain(listed_name.split(",")[0]).split()
+    return bool(a and b) and _like(a[-1], b[-1]) >= 0.6
