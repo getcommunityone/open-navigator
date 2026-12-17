@@ -35,7 +35,7 @@ with
 t as (
     select distinct on (video_id)
         video_id::text            as video_id,
-        raw_text,
+        {{ strip_inline_timestamps('raw_text') }} as raw_text,  -- no "[0:04:18]" caption stamps (#4305)
         last_updated::timestamp   as transcript_last_updated
     from {{ source('bronze', 'bronze_event_youtube_transcript') }}
     where raw_text is not null and video_id is not null

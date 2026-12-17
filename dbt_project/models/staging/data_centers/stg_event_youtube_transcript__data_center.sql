@@ -15,7 +15,7 @@
 
 select
     trim(t.video_id)::text                              as video_id,
-    t.raw_text::text                                    as raw_text,
+    {{ strip_inline_timestamps('t.raw_text') }}::text   as raw_text,  -- no "[0:04:18]" caption stamps (#4305)
     case
         when jsonb_typeof(t.segments) = 'array' and jsonb_array_length(t.segments) > 0
             then t.segments

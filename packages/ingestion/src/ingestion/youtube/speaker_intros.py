@@ -33,6 +33,7 @@ import sys
 from dataclasses import dataclass, field
 from typing import Any, Iterable, Iterator, Optional, Sequence
 
+from core_lib.text import strip_inline_timestamps
 from loguru import logger
 
 EXTRACTOR_VERSION = "speaker_intros/3"
@@ -500,7 +501,8 @@ def iter_transcripts(conn: Any, *, story_passages: bool, video_ids: Sequence[str
         cur.itersize = 200
         cur.execute(sql, params)
         for video_id, raw_text, segments in cur:
-            yield {"video_id": video_id, "raw_text": raw_text, "segments": segments}
+            # Stamps out (#4305), so offsets match event_documents.content, which is cleaned the same way.
+            yield {"video_id": video_id, "raw_text": strip_inline_timestamps(raw_text), "segments": segments}
 
 
 def write_intros(conn: Any, video_ids: Iterable[str], intros: list[SpeakerIntro]) -> None:
