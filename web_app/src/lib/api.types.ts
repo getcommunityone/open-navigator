@@ -16356,6 +16356,16 @@ export interface components {
              */
             name: string;
             /**
+             * Nickname
+             * @description The place's approved Wikidata nickname, shown as 'Around [nickname]' (#4212); null when none is approved.
+             */
+            nickname?: string | null;
+            /**
+             * Nickname Source Url
+             * @description The Wikidata item the nickname comes from.
+             */
+            nickname_source_url?: string | null;
+            /**
              * Shares City Name
              * @description A town with a city of the same name in its state: records kept by name alone (officials, tax rates) are the city's, so the town's page leaves them out.
              * @default false

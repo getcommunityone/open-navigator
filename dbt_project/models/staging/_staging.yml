@@ -159,6 +159,14 @@ sources:
           Each place's Wikimedia Commons photo (#2327), landed by ingestion.wikidata.place_images: one row per Wikidata
           item (PK wikidata_id), the banner (P948) preferred over the main image (P18), with the Commons author,
           licence, licence URL, size and a 1600 px thumbnail URL.
+      - name: bronze_wikidata_place_nickname
+        description: >
+          Each place's English nicknames on Wikidata (P1449, #4212), landed by ingestion.wikidata.place_nicknames: one
+          row per (wikidata_id, nickname) ever seen, fetched_at = the last answer it was in. Nothing is removed.
+      - name: bronze_wikidata_place_nickname_check
+        description: >
+          One row per Wikidata item ingestion.wikidata.place_nicknames asked about (PK wikidata_id), with the time of
+          its last answer and how many nicknames that answer held.
       - name: bronze_cms_timely_care
         description: >
           CMS Care Compare "Timely and Effective Care - Hospital" ER visit times (#3136), landed by
@@ -5662,6 +5670,25 @@ models:
         description: "When USAspending last modified the award (Last Modified Date)."
       - name: ingested_at
         description: "When the row was loaded into bronze (bronze ingestion_date)."
+
+  - name: stg_wikidata__place_nickname
+    description: >
+      Each place's current Wikidata nicknames (#4212): the nicknames in the item's last answer
+      (bronze_wikidata_place_nickname joined to bronze_wikidata_place_nickname_check on the answer's time), with the
+      Census geoid the place joins on (the same rule as stg_wikidata__place_image).
+    columns:
+      - name: wikidata_id
+        description: "Wikidata item id of the place."
+      - name: nickname
+        description: "The nickname, as Wikidata gives it in English."
+      - name: state_code
+        description: "Two-letter state code, uppercased."
+      - name: place_kind
+        description: "county or city, from the Wikidata download."
+      - name: geoid
+        description: "5-digit county FIPS for a county, 7-digit state + place FIPS for a city; null otherwise."
+      - name: fetched_at
+        description: "When Wikidata last answered for this item."
 
   - name: stg_wikidata__place_image
     description: >
