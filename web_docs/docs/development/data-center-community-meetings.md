@@ -1,7 +1,7 @@
 ---
 sidebar_position: 37
 title: Company-hosted data center meetings
-description: How Open Navigator finds town halls and open houses that data center companies hold, from news and company press releases (#532).
+description: How CommunityOne Navigator finds town halls and open houses that data center companies hold, from news and company press releases (#532).
 ---
 
 # Company-hosted data center meetings

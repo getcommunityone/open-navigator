@@ -32,7 +32,14 @@ so a page can be shared, bookmarked and reached with the Back button. The whole 
 photo with its credit, the date, the name, the tabs, then Our Town Weekly, Get alerts, Save and Follow. It looks the place up
 once, with `GET /api/places/lookup`, and each page reads that place from it.
 
-- No photo on record: no banner. Nothing stands in for it.
+- **The masthead is on the photo** ([#4326](https://github.com/getcommunityone/open-navigator/issues/4326)): "Our Town", the
+  town's name and the date with the county at the bottom left, the photo credit at the bottom right (below the date on a
+  phone). `PlacePhotoHeader` draws it.
+- No photo on record, or one that fails to load: a plain dark green and navy banner with no credit. No other picture stands in.
+- A soft spotlight follows the pointer. The text has its own shade, so each line keeps at least 4.5 to 1 contrast over any
+  photo, wherever the pointer is. Measured over a pure white photo, the lowest was 5.9 to 1.
+- The banner comes in once, when the page opens, not on each tab. With reduced motion nothing moves and the spotlight stays put.
+- "Our Town" is the one label shown in capitals, at the owner's request. Its text stays "Our Town" for screen readers.
 - A city in more than one county: no county in the breadcrumb.
 - A town with no weekly edition: no Our Town Weekly tab or link.
 
@@ -40,7 +47,7 @@ once, with `GET /api/places/lookup`, and each page reads that place from it.
 
 | Page | Section | Source | Left out when |
 |---|---|---|---|
-| Front Page | Top stories | The newest weekly edition with meetings: its decisions, then its meetings | The town has no edition with meetings |
+| Front Page | Top stories, each with a picture ([Story pictures](./story-pictures.md)) | The newest weekly edition with meetings: its decisions, then its meetings | The town has no edition with meetings |
 | | Coming up | Agenda items of the newest edition, dated today or later | None are left |
 | | Latest meetings | `GET /api/meetings?jurisdiction_id=` | None recorded |
 | | Money, Government and Community teasers, data stories | Links | Never |
@@ -48,10 +55,15 @@ once, with `GET /api/places/lookup`, and each page reads that place from it.
 | | Local laws | `GET /api/legislation?jurisdiction_id=` | None on file |
 | | Contact your officials | `GET /api/officials/contacts`, or `county-contacts` for a county | No official contact on record |
 | Community | Find local help | `GET /api/homeless-resources` | Says when none is found |
+| | Places of worship: the help each one lists, A to Z, all faiths alike (#4319) | `GET /api/homeless-resources?place_of_worship=true` | None on record |
 | Meetings | Latest meetings, Disputed decisions, Meetings worth a closer look | `GET /api/meetings` and `GET /api/lenses`, both with `jurisdiction_id` | Says so when the town has no recorded meeting |
 | | Agendas and minutes, one line per year | `GET /api/jurisdiction/{id}/meeting-documents` | Says when none is on file |
 | Where your taxes go | Your bill, the guessing game, the grandkids | The same steps as the home page's money window, starting at this town | Says when we hold no tax and budget figures |
 | | Government spending | `GET /api/money-flow?jurisdiction_id=` | Says when the town has no budget figures |
+
+Places of worship follows [Nonprofit law and neutrality](./nonprofit-law-and-neutrality.md). It shows the neutral line, no
+way to give, no worship services and no faith names. Topic events will join it when we hold some; on 17 December 2026 we
+held none from a place of worship.
 
 A county's front page draws on its roll-up edition, so its stories come from the cities and towns in it, and each one names
 its government.

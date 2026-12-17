@@ -1,0 +1,30 @@
+rule_id,kind,pattern,state_code,notes
+word_church,word,\mchurch\M,,"Singular only: a ""council of churches"" is not one place"
+word_iglesia,word,\miglesia\M,,Spanish for church
+word_chapel,word,\mchapel\M,,
+word_cathedral,word,\mcathedral\M,,
+word_basilica,word,\mbasilica\M,,
+word_parish,word,\mparish\M,,
+word_tabernacle,word,\mtabernacle\M,,
+word_synagogue,word,\msynagogue\M,,
+word_congregation,word,\mcongregation\M,,
+word_chabad,word,\mchabad\M,,
+word_jewish_temple,word,\mtemple (beth|b'?nai|emanu[- ]?el|israel|shalom|sinai|sholom|adath|chai|judea)\M,,"""Temple"" alone is a city in Texas, a street and a university"
+word_mosque,word,\m(mosque|masjid)\M,,
+word_islamic_center,word,\mislamic (center|centre|society|association)\M,,
+word_gurdwara,word,\mgur(u)?dwara\M,,
+word_sikh,word,\msikh (temple|center|society|association)\M,,
+word_hindu,word,"\m(hindu|jain|buddhist|shinto|taoist|baha'?i) (temple|center|centre|mandir|society|association|monastery)\M",,
+word_mandir,word,\mmandir\M,,
+word_monastery,word,\mmonastery\M,,
+word_kingdom_hall,word,\mkingdom hall\M,,
+ex_church_street,exclude,\mchurch (street|avenue|road|lane|hill|point|drive|square)\M,,"A street or place called Church"
+ex_church_st_abbrev,exclude,\mchurch (st|ave|rd|ln|dr)\M(?!\.\s*[a-z]),,"Church St / Church Ave; not ""Church St. Louis"""
+ex_falls_church,exclude,\mfalls church\M,,"Falls Church, Virginia (a city)"
+ex_church_agency,exclude,\mchurch (world service|women united|health|charities|army)\M,,"An agency, not one place of worship"
+ex_chapel_place,exclude,\m((wesley|whites|christian) chapel (fl|florida)|chapel (hill|street|avenue|road|lane))\M,,"Chapel Hill, North Carolina and street names"
+ex_cathedral_city,exclude,\mcathedral (city|street|avenue|road)\M,,"Cathedral City, California"
+ex_la_parish,exclude,\mparish\M,LA,In Louisiana a parish is a county
+ex_parish_government,exclude,\mparish (government|council|sheriff|school|schools|health unit|library|housing authority|council on aging|coroner|clerk|hospital|jail|human services)\M,,"A Louisiana-style parish office named outside LA"
+ex_worship_housing,exclude,\m(cathedral|monastery|chapel|church|parish) (townhouses?|manor|apartments|towers?)\M,,Housing named after a place of worship
+ex_school,exclude,^.*\m(elementary|middle school|high school|schools?)\M.*$,,"The whole name: a school named after a chapel or a church, or one we can't tell apart"

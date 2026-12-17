@@ -25,7 +25,9 @@ SELECT
     TRIM(t.video_id) AS video_id,
     
     -- Transcript data (cleaned)
-    NULLIF(TRIM(t.raw_text), '') AS raw_text,
+    -- #4305: LocalView v27 puts a "[0:04:18]" stamp at the start of every caption line, which split names and phrases
+    -- in two. Bronze keeps them; everything downstream reads the text without them.
+    NULLIF(TRIM({{ strip_inline_timestamps('t.raw_text') }}), '') AS raw_text,
     t.segments,  -- Keep JSONB as-is
 
     -- Metadata
@@ -69,7 +71,7 @@ SELECT
     -- Calculate word count (approximate)
     CASE 
         WHEN raw_text IS NOT NULL 
-        THEN array_length(regexp_split_to_array(TRIM(raw_text), '\s+'), 1)
+        THEN array_length(regexp_split_to_array(TRIM({{ strip_inline_timestamps('t.raw_text') }}), '\s+'), 1)
         ELSE 0 
     END AS word_count,
     

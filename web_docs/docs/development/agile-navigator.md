@@ -25,7 +25,7 @@ It lives in a separate database, **`agile_navigator`**:
   whose database isn't `agile_navigator`, and it runs only when the owner says so.
 - **Never public.** No dbt model reads it, no `public` view exposes it, and no public API route serves it. Every route
   over it is admin-only (`require_admin`).
-- **Donations only.** Open Navigator is a nonprofit and will stay one (owner: "we will never be anything but non
+- **Donations only.** CommunityOne Navigator is a nonprofit and will stay one (owner: "we will never be anything but non
   profit"). There is no investment or securities crowdfunding.
 
 ## Tables

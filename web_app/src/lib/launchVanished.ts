@@ -10,11 +10,20 @@ export type LaunchStepView = {
   last_at?: string
 }
 
-/** Steps the page must show as stopped, not as a quiet staleness counter. */
+const VANISHED_SHOWN_MS = 3 * 24 * 3600 * 1000
+
+/**
+ * Steps the page must show as stopped, not as a quiet staleness counter. A run that ended more than 3 days ago is
+ * old news and is left out (#4346); one with no readable time is kept.
+ */
 export function vanishedLaunchSteps(
   steps: LaunchStepView[] | undefined,
+  now: number = Date.now(),
 ): LaunchStepView[] {
-  return (steps ?? []).filter((s) => s.state === 'vanished')
+  return (steps ?? []).filter(
+    (s) =>
+      s.state === 'vanished' && !(now - Date.parse(s.last_at ?? '') > VANISHED_SHOWN_MS),
+  )
 }
 
 /** Steps a live process is running that this page didn't start (#3902). */

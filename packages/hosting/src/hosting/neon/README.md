@@ -1,4 +1,4 @@
-# Neon Integration for Open Navigator
+# Neon Integration for CommunityOne Navigator
 
 This directory contains the Neon Postgres integration for fast API queries on HuggingFace Spaces.
 

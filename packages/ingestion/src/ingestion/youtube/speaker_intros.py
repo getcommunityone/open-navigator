@@ -33,6 +33,7 @@ import sys
 from dataclasses import dataclass, field
 from typing import Any, Iterable, Iterator, Optional, Sequence
 
+from core_lib.text import has_inline_timestamps, strip_inline_timestamps
 from loguru import logger
 
 EXTRACTOR_VERSION = "speaker_intros/3"
@@ -452,7 +453,9 @@ CREATE TABLE IF NOT EXISTS {BRONZE_TABLE} (
 _ANCHOR_SQL = r"(my name|speaker (is|will be)|i live|i reside|resident of|good (evening|morning|afternoon)|this is)"
 
 _SOURCE_SQL = f"""
-SELECT t.video_id, t.raw_text, t.segments
+SELECT t.video_id, t.raw_text, t.segments,
+       (SELECT substr(d.content, 1, 256) FROM gold.event_documents d
+        WHERE d.video_id = t.video_id AND d.document_type = 'transcript') AS served_opening
 FROM bronze.bronze_event_youtube_transcript t
 WHERE t.raw_text IS NOT NULL AND t.raw_text ~* '{_ANCHOR_SQL}'
   {{extra}}
@@ -485,6 +488,13 @@ def database_url(explicit: Optional[str] = None) -> str:
     return url
 
 
+def served_text(raw_text: str, served_opening: Optional[str]) -> str:
+    """The text as ``event_documents.content`` holds it, so a character offset points at the same words. LocalView's
+    caption stamps are taken out (#4305), except on a row ``event_documents`` still serves with them: it was built
+    before #4305 and hasn't been rewritten yet. An offset from the other version would name the wrong speaker."""
+    return raw_text if has_inline_timestamps(served_opening) else strip_inline_timestamps(raw_text)
+
+
 def iter_transcripts(conn: Any, *, story_passages: bool, video_ids: Sequence[str], limit: Optional[int]) -> Iterator[dict[str, Any]]:
     extra = ""
     params: list[Any] = []
@@ -499,8 +509,8 @@ def iter_transcripts(conn: Any, *, story_passages: bool, video_ids: Sequence[str
     with conn.cursor(name="speaker_intro_src") as cur:
         cur.itersize = 200
         cur.execute(sql, params)
-        for video_id, raw_text, segments in cur:
-            yield {"video_id": video_id, "raw_text": raw_text, "segments": segments}
+        for video_id, raw_text, segments, served_opening in cur:
+            yield {"video_id": video_id, "raw_text": served_text(raw_text, served_opening), "segments": segments}
 
 
 def write_intros(conn: Any, video_ids: Iterable[str], intros: list[SpeakerIntro]) -> None:

@@ -8,8 +8,8 @@ version: 1.0.0
 status: active
 dataProduct: open-navigator-public-api
 description:
-  purpose: The columns, keys and quality rules the Open Navigator public API relies on in `public.student_event_video`.
-  usage: Read by the Open Navigator public API from the `public` schema, where the publish_public_serving dbt macro publishes it (by default as a view over gold).
+  purpose: The columns, keys and quality rules the CommunityOne Navigator public API relies on in `public.student_event_video`.
+  usage: Read by the CommunityOne Navigator public API from the `public` schema, where the publish_public_serving dbt macro publishes it (by default as a view over gold).
   limitations: 'Structure only: no row counts, freshness or service levels. Describes the relation as publish_public_serving builds it by default; with the public_serving_launch_scope var on, rows may be limited to the launch jurisdictions.'
 tags:
 - open-navigator

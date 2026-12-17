@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { askQuiet, askSeen, DollarAskView, keepAskQuiet, markAskSeen, PAYPAL_DONATE_URL, ZEFFY_FORM_URL } from './DollarAsk'
+import DollarAsk, { askQuiet, askSeen, DollarAskView, keepAskQuiet, markAskSeen, PAYPAL_DONATE_URL, ZEFFY_FORM_URL } from './DollarAsk'
 
 const base = { action: 'add_public_hearing', topic: 'data-centers', stateCode: 'AL', onDismiss: () => {} }
 
@@ -25,6 +25,12 @@ describe('DollarAsk (#4224)', () => {
   it('shows no amount other than the $1 ask and the $0 tip', () => {
     const amounts = renderToStaticMarkup(<DollarAskView {...base} />).match(/\$\d+/g) ?? []
     expect([...new Set(amounts)].sort()).toEqual(['$0', '$1'])
+  })
+
+  it('is shown only on a page about a state where we may ask (#4339)', () => {
+    const ask = (stateCode: string | null) => renderToStaticMarkup(<DollarAsk action="" topic="" stateCode={stateCode} />)
+    expect(ask('AL')).toContain('Give $1 a year')
+    for (const s of ['GA', 'CA', null]) expect(ask(s)).toBe('')
   })
 
   it('says the gift repeats', () => {

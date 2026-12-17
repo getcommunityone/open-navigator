@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Build + stage the Open Navigator web app for Databricks Apps, then validate the
+# Build + stage the CommunityOne Navigator web app for Databricks Apps, then validate the
 # bundle. Does NOT deploy unless --deploy is passed (deploy needs explicit user
 # consent). Mirrors the HuggingFace Dockerfile's build, adapted to a SINGLE
 # process with no nginx (FastAPI serves the SPA + docs directly).

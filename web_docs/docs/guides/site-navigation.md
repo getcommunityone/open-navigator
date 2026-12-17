@@ -108,18 +108,21 @@ back to page 1.
   a range is set, and the page says so (`DateFilter.tsx`, `searchDates.ts`).
 - **Nothing found** names the place and filters, and offers a wider place, each filter to take off, the town's page, topics
   and the meeting chat (`NothingFound.tsx`).
-- **Before a search** the page offers words to try and the lookups that aren't a word search: who governs an address,
+- **Before a search** the page offers words to try and the lookups that aren't a word search: who governs a home,
   community data and comparing communities (`SearchStart.tsx`).
 - **The header's Search** starts in the place the header names (`searchStartQuery` in `headerPlace.ts`): the reader's own town
   on home, the whole country where the page shows national data.
 
 ## Home's "Find my town" box
 
-A first visit to home opens with one box for an address, a city or a ZIP (`web_app/src/components/home/FindMyTown.tsx`,
-rules in `web_app/src/utils/findMyTown.ts`).
+A first visit to home opens with one box for a ZIP code (`web_app/src/components/home/FindMyTown.tsx`,
+rules in `web_app/src/utils/findMyTown.ts`). "Don't know your ZIP? Search by city or county" turns it into a name box.
 
-- It looks a place up only when the button is pressed, never while the reader types. OpenStreetMap's geocoder gets the text
-  once; we keep the town and drop the text (#4258). The line under the box says so.
+- **It never asks for a street address (owner, 2026-12-17, [#4306](https://github.com/getcommunityone/open-navigator/issues/4306)).**
+  The town is all we need. The town picker, Settings and the tax steps follow the same rule. A typed "123 Main St" is not
+  looked up: the box asks for the ZIP, city or county instead (`looksLikeStreetAddress` in `resolvePlace.ts`).
+- It looks a place up only when the button is pressed, never while the reader types. We keep the town and drop the text
+  (#4258).
 - A named city ("Tuscaloosa, AL") opens its page at once. A name that fits several places lists them.
 - A ZIP split between places asks which one is home, with each place's real share (`/api/lookup/zip`, #2927). A ZIP
   with one town opens it. A ZIP the table doesn't hold (PO boxes only) gets the geocoder's cities that we have a page for,
@@ -132,19 +135,19 @@ same records as the town's front page (`HomeYourTown.tsx`). National, a whole st
 ## What's near my home
 
 `/near-home` (`web_app/src/pages/NearHomePage.tsx`, words in `web_app/src/utils/nearHome.ts`, #4216) answers "what is
-going on near my home?". Each town's front page links to it. The reader types a street address or a 5-digit ZIP, and
+going on near my home?". Each town's front page links to it. The reader presses "Use my location" or types a 5-digit ZIP, and
 `POST /api/near-home` (`api/routes/near_home.py`) answers.
 
-- **An address** gives what we hold within a mile in a straight line: local decisions (newest first), then food, shelter,
+- **A location** gives what we hold within a mile in a straight line: local decisions (newest first), then food, shelter,
   health care, job centers and data centers (nearest first), up to five of each with the whole count. The U.S. Census
-  Geocoder places the address and names the city, town or county that governs it.
+  Geocoder names the city, town or county that governs there.
 - **A ZIP** is an area, not a point. It lists places with that ZIP in their address, under "In your ZIP code", with no
   distance and no decisions.
 - **Left out, and the page says so:** meetings (they have no location), data center sites known only by town, and
   shelters that keep their location private. Feed America rows with no page of their own are left out too (#4281).
 - **A kind that can't be read** says "We couldn't load …", never "none".
 - **A decision's headline is masked** as on its own page: private names shortened, street addresses shown as `[address]`.
-- **The address is used once.** It travels in the request body, and is in no URL, log, trace, analytics event or storage.
+- **It never asks for a street address (owner, #4340), and the location is used once.** It travels in the request body, and is in no URL, log, trace, analytics event or storage.
   `tests/test_api_near_home_4216.py` and `NearHomePage.test.tsx` check this.
 
 Following a neighborhood (its Census block group) isn't built yet.

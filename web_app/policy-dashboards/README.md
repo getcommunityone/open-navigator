@@ -245,7 +245,7 @@ For questions or issues:
 
 ## License
 
-Part of the Open Navigator project.
+Part of the CommunityOne Navigator project.
 
 ---
 

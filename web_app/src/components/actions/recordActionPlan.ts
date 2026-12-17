@@ -36,6 +36,8 @@ export interface RecordActionInput {
   ein?: string | null
   orgName?: string | null
   isCompany?: boolean
+  /** The API's word that a give link is allowed (#4319): never for a religious or political organization, or an unknown one. */
+  canGive?: boolean
   /** A meeting's own date and details, when the record gives them; the calendar shows only while the date is ahead. */
   meeting?: { date?: string | null; title?: string | null; bodyName?: string | null; url?: string | null } | null
   /** A cause's name, for the search that finds nonprofits working on it. */
@@ -128,7 +130,7 @@ export function recordActionPlan(i: RecordActionInput, today: string = localToda
   const name = (i.placeName ?? '').trim()
   const place = local && id && name ? { id, name: townNameOf(name) } : null
   const topic = (i.kind === 'topic' || i.kind === 'question' || i.kind === 'bill') && i.topic?.slug ? i.topic : null
-  const ein = i.kind === 'organization' && !i.isCompany ? validEin(i.ein) : null
+  const ein = i.kind === 'organization' && !i.isCompany && i.canGive === true ? validEin(i.ein) : null
   const donate = ein && i.orgName?.trim() ? { ein, name: i.orgName.trim(), stateCode: /^[A-Za-z]{2}$/.test(i.stateCode ?? '') ? (i.stateCode as string).toUpperCase() : null } : null
   const cause = i.kind === 'cause' ? (i.causeName ?? '').trim() : ''
   return {

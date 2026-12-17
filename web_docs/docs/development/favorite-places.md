@@ -14,7 +14,7 @@ parent's town, and then switch between them in one click instead of searching fo
 - **Save:** a star button labelled "Save" sits beside Follow on every page of the place ([Your town pages](./your-town-pages.md)). It's also
   in the header's place picker, for the place the header shows. Once the place is saved the button says "Saved". On
   hover or focus it says "Remove", and a click removes the place.
-- **Switch:** the header's place picker lists "Your saved places" first, above the address search. Choosing one rescopes
+- **Switch:** the header's place picker lists "Your saved places" first, above the town search. Choosing one rescopes
   the page the same way picking that town in the search does: the scope label, the map and the cards change together
   (`web_app/CLAUDE.md`).
 - **The limit:** 10 places. Saving an 11th is refused with "You can save up to 10 places.", and nothing already saved

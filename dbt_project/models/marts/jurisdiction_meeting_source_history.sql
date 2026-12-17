@@ -10,7 +10,7 @@ select
     h.meeting_source_id,
     h.jurisdiction_id,
     j.state_code,
-    j.state,
+    j.state_name as state,
     h.platform,
     h.url,
     h.found_on,

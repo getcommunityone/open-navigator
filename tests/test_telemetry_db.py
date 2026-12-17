@@ -99,6 +99,18 @@ def test_a_missing_instrumentation_package_warns_and_carries_on(exporter, monkey
     assert "SQLAlchemyInstrumentor" in active
 
 
+class TestTracingDoesNotLeak:
+    """#4176: tracing one test turns on, as importing ``api.main`` does, is off again when the next one starts. Left on,
+    it crashed Python in unrelated tests. The two tests run in this order."""
+
+    def test_1_leaves_tracing_on(self):
+        assert "SQLAlchemyInstrumentor" in telemetry.instrument_databases()
+
+    def test_2_starts_with_tracing_off(self):
+        for class_name in INSTRUMENTORS:
+            assert not _instrumentor(class_name).is_instrumented_by_opentelemetry, class_name
+
+
 END_TO_END = """
 import json
 from opentelemetry import trace

@@ -32,7 +32,7 @@ from .publisher import DatasetPublisher, summarize
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="on-hf",
-        description="Publish Open Navigator datasets to HuggingFace and deploy Spaces.",
+        description="Publish CommunityOne Navigator datasets to HuggingFace and deploy Spaces.",
     )
     sub = parser.add_subparsers(dest="command", required=True)
 

@@ -1,7 +1,7 @@
 ---
 sidebar_position: 35
 title: Data center items on agendas
-description: How Open Navigator finds data center items on meeting agendas so residents hear about them before the vote (DC-4.2).
+description: How CommunityOne Navigator finds data center items on meeting agendas so residents hear about them before the vote (DC-4.2).
 ---
 
 # Data center items on agendas

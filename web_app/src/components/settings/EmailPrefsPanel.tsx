@@ -1,19 +1,26 @@
 /**
  * Settings → Following: the reader's email settings (#3578). How topic alerts arrive (in the Monday email, the default,
- * or an email of their own on days with something new) and one switch for all email from CommunityOne Navigator. Only the
+ * an email of their own on days with something new, or only on the website, #4295) and one switch for all email from CommunityOne Navigator. Only the
  * server's settings are shown; nothing while they load or if they can't be loaded.
  * Design: web_docs/docs/development/weekly-email-and-alerts-design.md (Decision 5).
  */
+import { Link } from 'react-router-dom'
+import { ALERTS_PATH } from '../../lib/siteAlerts'
 import { useEmailPrefs, type AlertFrequency } from '../../lib/emailPrefs'
 import EmailSwitch from '../EmailSwitch'
 
 const CHOICES: { value: AlertFrequency; label: string }[] = [
   { value: 'weekly', label: 'In my Monday email' },
   { value: 'daily', label: 'In a separate email on days with something new' },
+  { value: 'site', label: 'Only on this website, no email' },
 ]
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const ALL_EMAIL_LABEL = 'Email from CommunityOne Navigator'
+
+/** Every alert shows on the site whatever is chosen here (#4295). */
+// eslint-disable-next-line react-refresh/only-export-components
+export const ALSO_ON_SITE = 'Your alerts always show on this website too.'
 
 export default function EmailPrefsPanel() {
   const e = useEmailPrefs()
@@ -44,6 +51,12 @@ export default function EmailPrefsPanel() {
           ))}
         </div>
       </fieldset>
+      <p className="mb-3 text-sm text-gray-600">
+        {ALSO_ON_SITE}{' '}
+        <Link to={ALERTS_PATH} className="font-medium text-teal-800 underline">
+          See your alerts
+        </Link>
+      </p>
       <EmailSwitch
         label={ALL_EMAIL_LABEL}
         on={!allOff}

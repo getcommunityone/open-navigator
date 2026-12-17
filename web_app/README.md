@@ -1,6 +1,6 @@
-# Open Navigator - Frontend
+# CommunityOne Navigator - Frontend
 
-React + TypeScript web interface for the Open Navigator application.
+React + TypeScript web interface for the CommunityOne Navigator application.
 
 ## Projects
 

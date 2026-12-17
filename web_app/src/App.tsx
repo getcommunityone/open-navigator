@@ -77,6 +77,7 @@ const TownMeetings = lazy(() => import('./pages/town/TownSections').then((m) => 
 const TownGovernment = lazy(() => import('./pages/town/TownSections').then((m) => ({ default: m.TownGovernment })))
 const TownMoney = lazy(() => import('./pages/town/TownSections').then((m) => ({ default: m.TownMoney })))
 const TownCommunity = lazy(() => import('./pages/town/TownSections').then((m) => ({ default: m.TownCommunity })))
+const AlertsPage = lazy(() => import('./pages/AlertsPage'))
 const YourTown = lazy(() => import('./pages/town/YourTown'))
 // How it works (#4239): the guides, each at its own address.
 const HowItWorks = lazy(() => import('./pages/howitworks/HowItWorks'))
@@ -263,7 +264,7 @@ function App() {
         <Route path="person/:id" element={<PersonDetail />} />
         <Route path="policy-map" element={<PolicyMap />} />
         <Route path="decisions-map" element={<DecisionsMapPage />} />
-        {/* Does the city, the town or the county govern an address (#244)? */}
+        {/* Does the city, the town or the county govern where a reader lives (#244)? */}
         <Route path="who-governs" element={<WhoGovernsPage />} />
         {/* What our records hold within a mile of a home; the address is never in the URL (#4216). */}
         <Route path="near-home" element={<NearHomePage />} />
@@ -414,6 +415,8 @@ function App() {
         <Route path="nonprofits" element={<Nonprofits />} />
         <Route path="profile" element={<Profile />} />
         <Route path="settings" element={<Settings />} />
+        {/* The signed-in reader's alerts on the website (#4295). */}
+        <Route path="alerts" element={<LazyRouteBoundary name="Your alerts"><AlertsPage /></LazyRouteBoundary>} />
         {/* Stop links in every email (#3576): what the link stops, one button, then a confirmation. No sign-in. */}
         <Route path="unsubscribe" element={<Unsubscribe />} />
         <Route path="newsletter/confirm" element={<NewsletterConfirm />} />

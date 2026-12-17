@@ -1,5 +1,5 @@
 """
-Main entry point for running the CommunityOne Open Navigator system.
+Main entry point for running the CommunityOne Navigator system.
 """
 import asyncio
 import sys
@@ -34,7 +34,7 @@ logger.add(
 
 @click.group()
 def cli():
-    """CommunityOne Open Navigator - Multi-agent policy analysis system."""
+    """CommunityOne Navigator - Multi-agent policy analysis system."""
     pass
 
 
@@ -204,7 +204,7 @@ def generate_heatmap(output: str, urgency: Optional[str]):
 @cli.command()
 def init():
     """Initialize the system (create database tables, etc.)."""
-    logger.info("Initializing CommunityOne Open Navigator system")
+    logger.info("Initializing CommunityOne Navigator system")
 
     from ingestion.delta_lake import DeltaLakePipeline
 

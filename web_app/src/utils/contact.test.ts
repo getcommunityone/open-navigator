@@ -8,8 +8,8 @@ describe('contactMailto (#860)', () => {
   })
 
   it('encodes the subject', () => {
-    expect(contactMailto('Question about Open Navigator & meetings')).toBe(
-      `mailto:${CONTACT_EMAIL}?subject=Question%20about%20Open%20Navigator%20%26%20meetings`,
+    expect(contactMailto('Question about CommunityOne Navigator & meetings')).toBe(
+      `mailto:${CONTACT_EMAIL}?subject=Question%20about%20CommunityOne%20Navigator%20%26%20meetings`,
     )
   })
 })

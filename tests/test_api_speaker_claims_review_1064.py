@@ -23,6 +23,7 @@ from api.routes import speaker_claims
 
 PUBLIC_ID = "5f2b0c1e9a7d4c3b8e6f0a1b2c3d4e5f"
 MEETING_ID = "yt-abc123:seg-0042"
+PASSAGE_ID = "mps-0001"
 
 
 class _Conn:
@@ -179,6 +180,49 @@ def test_reject_and_change_of_mind(call, db_session) -> None:
     assert call("POST", review, user_id=ADMIN, json={"decision": "reject"}).json()["status"] == "rejected"
     assert db_session.get(SpeakerClaim, cid).reviewed_at == stamped
     assert call("POST", review, user_id=ADMIN, json={"decision": "approve"}).json()["status"] == "approved"
+
+
+def test_a_passage_speaker_request_is_listed_and_reviewed(call, db_session) -> None:
+    """#4299: a self-introduction request must not 500 the moderator list or its review."""
+    row = SpeakerClaim(
+        public_comment_id=PASSAGE_ID,
+        comment_source="passage_speaker",
+        user_id=1,
+        requested_action="hide",
+        status="pending",
+        confirms_meeting=False,
+    )
+    db_session.add(row)
+    db_session.commit()
+
+    listed = call("GET", "/api/people/comments/claims", user_id=ADMIN)
+    assert listed.status_code == 200, listed.text
+    assert listed.json()[0]["comment_source"] == "passage_speaker"
+    assert listed.json()[0]["public_comment_id"] == PASSAGE_ID
+
+    reviewed = call(
+        "POST",
+        f"/api/people/comments/claims/{row.speaker_claim_id}/review",
+        user_id=ADMIN,
+        json={"decision": "approve"},
+    )
+    assert reviewed.status_code == 200, reviewed.text
+    assert reviewed.json()["comment_source"] == "passage_speaker"
+    assert reviewed.json()["status"] == "approved"
+
+
+def test_an_approved_hide_stays_once_the_account_is_gone(call, db_session) -> None:
+    """#4294: the person deleted their account and can't ask again. A request still waiting can be decided."""
+    approved, waiting = _ask(call, HIDE), _ask(call, {"requested_action": "remove"})
+    review = "/api/people/comments/claims/{}/review"
+    call("POST", review.format(approved), user_id=ADMIN, json={"decision": "approve"})
+    for cid in (approved, waiting):
+        db_session.get(SpeakerClaim, cid).user_id = None
+    db_session.commit()
+
+    assert call("POST", review.format(approved), user_id=ADMIN, json={"decision": "reject"}).status_code == 409
+    assert db_session.get(SpeakerClaim, approved).status == "approved"
+    assert call("POST", review.format(waiting), user_id=ADMIN, json={"decision": "reject"}).json()["status"] == "rejected"
 
 
 def test_unknown_request_and_bad_decision(call) -> None:

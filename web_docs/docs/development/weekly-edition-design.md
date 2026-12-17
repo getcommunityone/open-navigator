@@ -33,7 +33,7 @@ These are three projects, built in this order, each with its own design and issu
 
 ## Decisions (owner, 2026-12-13)
 
-- **Product:** Open Navigator, not Agile Navigator.
+- **Product:** CommunityOne Navigator, not Agile Navigator.
 - **Reader:** residents. Nonprofits embed the same content.
 - **Form:** a public web edition per place per week, with a permanent link and an archive. The same edition is the
   body of the weekly email and the thing partners embed.

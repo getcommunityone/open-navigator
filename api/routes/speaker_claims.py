@@ -224,7 +224,9 @@ MAX_REVIEW_PAGE = 200
 
 
 class SpeakerClaimReviewOut(SpeakerClaimOut):
-    comment_source: Literal["public_comment", "meeting_comment"]
+    # passage_speaker is a self-introduction (#1281). Leaving it off made one such
+    # request 500 the whole moderator list (#4299).
+    comment_source: Literal["public_comment", "meeting_comment", "passage_speaker"]
     confirms_meeting: bool
     gist: str | None
     display_name: str | None
@@ -282,6 +284,9 @@ def review_claim(
         if claim is None:
             raise HTTPException(status_code=404, detail="No such request")
         new_status = "approved" if body.decision == "approve" else "rejected"
+        if claim.user_id is None and claim.status == "approved" and new_status == "rejected":
+            # #4294: the person deleted their account and can't ask again, and we told them it stays hidden.
+            raise HTTPException(status_code=409, detail="This person deleted their account, so the request stays in force")
         if claim.status != new_status:
             claim.status = new_status
             claim.reviewed_at = datetime.now(UTC)

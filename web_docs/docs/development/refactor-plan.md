@@ -1,6 +1,6 @@
 ---
 title: Refactor & Tech-Debt Plan
-description: Recommended, prioritized plan to reduce tech debt, remove dead code, and improve usability across the Open Navigator monorepo.
+description: Recommended, prioritized plan to reduce tech debt, remove dead code, and improve usability across the CommunityOne Navigator monorepo.
 ---
 
 # Refactor & Tech-Debt Plan

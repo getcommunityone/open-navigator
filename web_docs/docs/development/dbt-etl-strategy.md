@@ -6,7 +6,7 @@ sidebar_position: 11
 
 ## Overview
 
-Open Navigator uses a **hybrid approach** for ETL:
+CommunityOne Navigator uses a **hybrid approach** for ETL:
 - **Python scripts** for data ingestion, API calls, AI analysis, and file generation
 - **dbt (data build tool)** for SQL-based transformations in the warehouse
 
@@ -523,7 +523,7 @@ HAVING COUNT(*) > 100
 - [dbt Documentation](https://docs.getdbt.com/)
 - [dbt Best Practices](https://docs.getdbt.com/guides/best-practices)
 - [dbt Discourse Community](https://discourse.getdbt.com/)
-- [Open Navigator Bronze Merge Strategy](./bronze-to-production-merge.md)
+- [CommunityOne Navigator Bronze Merge Strategy](./bronze-to-production-merge.md)
 
 ## Next Steps
 
