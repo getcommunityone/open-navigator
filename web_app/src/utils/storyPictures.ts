@@ -13,7 +13,7 @@ export const STORY_PICTURES = [
 
 export type StoryPictureName = (typeof STORY_PICTURES)[number]
 
-/** Every curated topic (`query_id` in dbt_project/seeds/curated_topics.csv). Close topics share a drawing. A question uses its topic's. */
+/** Every curated topic (`query_id` in dbt_project/seeds/curated_topics.csv). Close topics share a drawing. */
 export const TOPIC_PICTURES: Record<string, StoryPictureName> = {
   'access-to-health-care': 'health-care',
   'affordable-housing': 'housing',
@@ -101,6 +101,9 @@ const NAMES = [
 
 /** Words in a decision's own title, most specific first. Only the title: a summary mentions things the story isn't about. */
 const TITLE_RULES: [RegExp, StoryPictureName][] = [
+  [words('immigra(?:tion|nts?)'), 'city-hall'],
+  [words('trafficking'), 'public-safety'],
+  [words('demolitions?|demolish(?:ed|ing)?|nuisance abatement|property maintenance'), 'construction'],
   [words('data cent(?:er|re)s?'), 'data-centers'],
   [words('chickens?|hens?|poultry|roosters?'), 'chickens'],
   [words('roundabouts?|traffic circles?'), 'roundabouts'],
@@ -127,7 +130,7 @@ const TITLE_RULES: [RegExp, StoryPictureName][] = [
   [words('opioids?|naloxone|hospitals?|clinics?|health (?:care|center|clinic|department)|medical|mental health|behavioral health'), 'health-care'],
   [words('parks?|playgrounds?|trails?|greenways?'), 'parks'],
   [words('trees?|wetlands?|conservation|tree canopy|forestry|open space|watershed'), 'nature'],
-  [words('sidewalks?|crosswalks?|streets?(?:cape)?|roads?|(?:re)?paving|resurfacing|repaved?|potholes?|traffic|bridges?|intersections?|speed (?:limit|hump|bump|table)s?|highways?|street ?lights?'), 'streets-and-traffic'],
+  [words('sidewalks?|crosswalks?|streets?(?:cape)?|roads?|(?:re)?paving|resurfacing|repaved?|potholes?|traffic|bridges?|intersections?|motor vehicles?|vehicle types?|speed (?:limit|hump|bump|table)s?|highways?|street ?lights?'), 'streets-and-traffic'],
   [words('affordable housing|housing|apartments?|duplex(?:es)?|townhomes?|townhouses?|short[- ]term rentals?|accessory dwelling(?: unit)?s?|adus?|rental|dwellings?|tenants?'), 'housing'],
   [words('budget|tax|taxes|taxation|millage|levy|bonds?|audit|appropriations?|salary|salaries|pay raise|cost[- ]of[- ]living'), 'budget-and-taxes'],
   [words('rezon(?:e|ing)|zoning|subdivision|plat|variance|setbacks?|annex(?:ation)?|land use|easements?|site plan|special exception|conditional use'), 'zoning-and-land-use'],
@@ -157,6 +160,17 @@ const SUBJECT_RULES: [RegExp, StoryPictureName][] = [
   [/infrastructure|public works|facilit|construction|building|capital|development/i, 'construction'],
   [/legal|legislat|regulat|civil rights|human rights|enforcement|compliance/i, 'laws'],
 ]
+
+/** A topic's drawing. One of the older themes, which have no drawing of their own, goes by its name. */
+export const topicPicture = (t: { query_id?: string | null; name: string }): StoryPictureName =>
+  TOPIC_PICTURES[t.query_id ?? ''] ?? storyPicture({ title: t.name, source_kind: 'decision', subject: t.name })
+
+/**
+ * A question's drawing, by the same rules as a decision's. It reads the question's own words rather than its topic, because
+ * most questions have no curated topic. Themes come as "public_safety" or "Public Safety and Emergency Services".
+ */
+export const questionPicture = (q: { canonical_text?: string | null; primary_theme?: string | null }): StoryPictureName =>
+  storyPicture({ title: q.canonical_text ?? '', source_kind: 'decision', subject: (q.primary_theme ?? '').replace(/_/g, ' ') })
 
 /** A decision's drawing: its title's own words first, then its broad subject, then city hall. Anything else is a meeting. */
 export function storyPicture(line: Pick<EditionLine, 'title' | 'source_kind' | 'subject'>): StoryPictureName {

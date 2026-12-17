@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { STORY_PICTURES, storyPicture, TOPIC_PICTURES } from './storyPictures'
+import { questionPicture, STORY_PICTURES, storyPicture, TOPIC_PICTURES, topicPicture } from './storyPictures'
 
 const web = resolve(__dirname, '../..')
 const decision = (title: string, subject: string | null = null) => storyPicture({ title, subject, source_kind: 'decision' })
@@ -51,5 +51,23 @@ describe('story pictures', () => {
 
   it('shows a meeting as a meeting, whatever its title says', () => {
     expect(storyPicture({ title: 'Parks Board', subject: null, source_kind: 'meeting' })).toBe('public-meeting')
+  })
+
+  it("gives a question a drawing by its own words, then its theme (#4359)", () => {
+    const q = (canonical_text: string, primary_theme: string | null) => questionPicture({ canonical_text, primary_theme })
+    expect(q('Should we allow new data centers?', 'economic_development')).toBe('data-centers')
+    expect(q('Should we allow short-term rentals?', 'housing')).toBe('housing')
+    expect(q('Should police use automated license plate readers?', 'public_safety')).toBe('street-cameras')
+    expect(q('How should courts be staffed?', 'public_safety')).toBe('public-safety')
+    // A police badge would say something about immigration that the question doesn't.
+    expect(q('Should the jurisdiction cooperate with federal immigration enforcement?', 'public_safety')).toBe('city-hall')
+    expect(q('Demolition Ordered for 504 33rd Avenue', 'Utilities and Public Works')).toBe('construction')
+    expect(q('[No title given by state]', '__unthemed__')).toBe('city-hall')
+  })
+
+  it('gives a topic its own drawing, and an older theme one by its name', () => {
+    expect(topicPicture({ query_id: 'license-plate-readers', name: 'Flock and license plate readers' })).toBe('street-cameras')
+    expect(topicPicture({ query_id: 'boating-and-beaches', name: 'Boating and beaches' })).toBe('city-hall')
+    expect(topicPicture({ query_id: null, name: 'Parks and recreation' })).toBe('parks')
   })
 })

@@ -25,9 +25,12 @@ import {
   type QuestionInstance,
 } from '../api/policyQuestions'
 import DecisionCardList from '../components/DecisionCardList'
+import PictureTile, { TILE_GRID } from '../components/PictureTile'
 import JevQuestionReading from '../components/JevQuestionReading'
 import { highlightSnippet } from '../lib/highlight'
 import { themeLabel } from '../lib/themeLabel'
+import { NEUTRAL_LINE } from '../utils/neutralLine'
+import { questionPicture } from '../utils/storyPictures'
 import { companyMentionLabel, companyMentionLink } from '../lib/companyMention'
 import { questionSummary } from '../lib/questionSummary'
 
@@ -247,14 +250,6 @@ export default function PolicyQuestionsPage() {
     return top
   }, [questions, selectedQuestion])
 
-  // Pill styling for the question filter row — solid indigo when active.
-  const chipClass = (on: boolean) =>
-    `inline-flex max-w-full shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium transition-colors ${
-      on
-        ? 'border-indigo-600 bg-indigo-600 text-white'
-        : 'border-gray-200 bg-white text-gray-700 hover:border-indigo-300 hover:text-indigo-700'
-    }`
-
   const pickQuestionToggle = useCallback(
     (q: PolicyQuestionSummary) => {
       pickQuestion(selectedQuestion?.question_id === q.question_id ? null : q)
@@ -331,30 +326,24 @@ export default function PolicyQuestionsPage() {
               {(error as { message?: string } | undefined)?.message ?? 'Please try again.'}
             </div>
           ) : (
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <button type="button" onClick={() => pickQuestion(null)} className={chipClass(selectedQuestion === null)}>
-                All questions
-              </button>
+            <div className={`mt-3 ${TILE_GRID}`}>
+              <PictureTile picture="public-meeting" name="All questions" on={selectedQuestion === null} onClick={() => pickQuestion(null)} />
               {isLoading ? (
                 <span className="px-2 py-1.5 text-sm text-gray-500">Loading questions…</span>
               ) : (
-                topPills.map((q) => {
-                  const on = selectedQuestion?.question_id === q.question_id
-                  return (
-                    <button
-                      key={q.question_id}
-                      type="button"
-                      onClick={() => pickQuestionToggle(q)}
-                      title={q.canonical_text ?? undefined}
-                      className={chipClass(on)}
-                    >
-                      {pillLabel(q)}
-                    </button>
-                  )
-                })
+                topPills.map((q) => (
+                  <PictureTile
+                    key={q.question_id}
+                    picture={questionPicture(q)}
+                    name={pillLabel(q)}
+                    on={selectedQuestion?.question_id === q.question_id}
+                    onClick={() => pickQuestionToggle(q)}
+                  />
+                ))
               )}
             </div>
           )}
+          <p className="mt-3 text-xs text-gray-600">{NEUTRAL_LINE}</p>
         </div>
 
         {/* Selected-question detail panel — REAL stats only. Hidden on "All". */}
