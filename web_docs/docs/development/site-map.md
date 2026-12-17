@@ -35,6 +35,16 @@ set up to count each one: [Analytics events and conversions](./analytics-events.
 | **Send it to someone** | Text, copy or share an action | `share_action` | Supporting |
 | **Create an account** | Sign in for the first time | `sign_up` | Supporting |
 
+### The 30 actions behind them
+
+| Who it's for | How many | Actions |
+|---|---|---|
+| **For the reader** | 15 | Add to a calendar: a local meeting, shelter meeting, public hearing, comment deadline, state bill action, nonprofit event or conference; call an official; email an official; contact a shelter; call a health center; add the site to a phone; add our AI assistant; ask the city a question; send us the city's reply |
+| **For someone else** | 10 | Send any of those seven calendar items, an official's contact, a shelter or a health center |
+| **Joining and giving** | 5 | Donate, subscribe to the town newsletter, set an alert, follow, sign up |
+
+Last, after the reader gets something useful: ⬜ ask for $1 a year.
+
 ## Build order
 
 | Step | Work | Starting point |
@@ -576,6 +586,49 @@ For authorized users only.
 |---|---|---|
 | **Story quality** | Story, state, city | ✅ |
 | **Batch jobs** | State, group, stage, status | ✅ |
+
+## How a topic is built
+
+A topic is a problem, a question is a proposed solution, and the arguments are what people said for and against it. Design:
+[Frame analysis](./frame-analysis.md).
+
+| Step | In plain words | Example: license plate cameras | Status |
+|---|---|---|---|
+| **Topic** | The problem | Police want to solve more crimes; cameras record every car that passes | 🟡 |
+| **Harms** | Who or what gets hurt, on each side | To be written for each topic | ⬜ |
+| **Question** | The proposed solution | Should the city keep its cameras? | ✅ |
+| **Arguments** | Who argued for and against, and why | A list of reasons for each question | 🟡 Lists written; no comments sorted into them yet |
+| **Moral arguments** | The same judgment, heard across topics and towns | For example, that recording everyone who drives through town is wrong | 🟡 Designed; no comments sorted yet |
+
+## Locations for each topic
+
+| Topic | Locations on the map | Status |
+|---|---|---|
+| **Data centers** | Data center sites | ✅ |
+| **License plate readers** | Cameras | ✅ |
+| **Traffic safety** | Deadly crashes | ✅ |
+| **Homelessness** | Shelters, food, housing help | ✅ |
+| **Entertainment** | Music venues, arenas, stadiums, parks | ✅ |
+| **Jobs** | Job centers | ✅ |
+| **Access to health care** | Health centers | ✅ |
+| **Access to health care** | Hospitals | 🟡 Emergency room times held; no map layer (#2623) |
+| **Short-term rentals** | Where they are allowed | 🟡 |
+
+What a reader can do at a location:
+
+- 🟡 Call or open its website: Where we hold its number
+- 🟡 Get directions: On data center and help cards today
+- ⬜ See opening hours
+- 🟡 See emergency room times
+- ⬜ Get a ride (Uber, Lyft)
+- ⬜ Send it to someone: From every location card
+
+A shelter that keeps its address private never shows one. Crashes and cameras get no visit or contact buttons.
+
+## What's happening near my home
+
+- ⬜ Enter an address or ZIP and see what is within a mile: Locations, projects, decisions and upcoming meetings. An address is used, not saved, under today's privacy rule
+- ⬜ Then follow the town, or turn on alerts
 
 ## Every drill-down, and the action it should end in
 
