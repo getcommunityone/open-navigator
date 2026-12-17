@@ -138,6 +138,9 @@ interface Props {
    * places in the county that have meetings (from the rows already loaded), each a button that calls this, or says there are none.
    */
   onTown?: (city: string) => void
+  /** #4254: the county the address opens (5-digit FIPS), and its setter. The page owns it, so a link reopens the same county. */
+  county?: string | null
+  onCounty?: (geoid: string | null) => void
   /**
    * The story's topic in the meetings endpoint's words (`data-centers`, or a topic id; #1894). With `onTown`, a click on a county
    * also lists the county's meetings on it under the town buttons, fetched only then. None: no meetings list.
@@ -229,7 +232,7 @@ const norm = (s?: string | null) => (s ?? '').trim().toLowerCase()
  * toward the county the API names (`county_geoid`); one with none is placed in the county its coordinates fall in. The page's national -> state zoom
  * is one eased flight (utils/heroZoom). United States broadens back to the national map.
  */
-export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel, byPlace, recordedPlaces = null, onPickState, labelledBy, passages, cardSlot = null, onDrill, onDrillStart, onTown, meetingsTopic, subject, positions, unplacedMeetings = 0, chrome = true, insightExtras, positionReading = null, compareControl = null, readingNotes = null, sites = null, sitesPending = false, layer: askedLayer = null, onLayer, cameraLayer = false, healthLayer = false, crashLayer = false, venueLayer = false, rulesLayer = false, unplacedSplit = null, locationsLayer = null }: Props) {
+export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel, byPlace, recordedPlaces = null, onPickState, labelledBy, passages, cardSlot = null, onDrill, onDrillStart, onTown, county = null, onCounty, meetingsTopic, subject, positions, unplacedMeetings = 0, chrome = true, insightExtras, positionReading = null, compareControl = null, readingNotes = null, sites = null, sitesPending = false, layer: askedLayer = null, onLayer, cameraLayer = false, healthLayer = false, crashLayer = false, venueLayer = false, rulesLayer = false, unplacedSplit = null, locationsLayer = null }: Props) {
   const rules = useRuleAreas(stateCode, rulesLayer)
   const hasRules = rules.places.length > 0
   const requestedLayer = ownLayer(askedLayer, cameraLayer ? 'cameras' : healthLayer ? 'health' : crashLayer ? 'crashes' : venueLayer ? 'venues' : rulesLayer ? 'rules' : locationsLayer)
@@ -240,7 +243,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   // The card goes in the page's place for it: the home page's, else the story screen's text column (#1768).
   const slot = useMapCardSlot(cardSlot)
   const what = subject ?? 'a data center'
-  const [hover, setHover] = useState<string | null>(null)
+  const [hover, setHover] = useState<string | null>(county)
   const siteCard = useSiteCard()
   // #3979: above the loading returns. A shelter card opened on Homelessness does not stay on another topic.
   const placeSites = useTopicPlaceSites(locationTopicSlug({ shelterLayer, jobLayer, siteLayer: locationsLayer === 'sites' }), siteCard)
@@ -273,7 +276,9 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const keepOpen = chrome && !cardSlot && !onDrill
   const pinned = useRef<string | null>(null)
   // The county a click or Enter chose (#1707), whose places are listed under the map; a ring hovered or focused names itself.
-  const [picked, setPicked] = useState<string | null>(null)
+  // #4254: it is the county in the address, so a link or a refresh opens it again and Back closes it.
+  const picked = county
+  const setPicked = (id: string | null) => onCounty?.(id)
   // #2450: the town (jurisdiction_id) whose bubble was clicked, when narrower than the county; and how many times the same
   // place was clicked again, each of which moves its meeting card on one video.
   const [pickedPlace, setPickedPlace] = useState<string | null>(null)
@@ -298,7 +303,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     keepCard()
     const apply = () => {
       if (pointerLeaveKeepsPlace(keyboardKeyed.current)) return
-      setHover(pinned.current)
+      setHover(pinned.current ?? picked)
     }
     if (!slot) apply()
     else hideTimer.current = setTimeout(apply, CARD_HOLD_MS)
@@ -310,7 +315,9 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     svgRef.current?.focus({ preventScroll: true })
     setHover(null)
   }
-  const setShown = (id: string | null) => setHover(id ?? pinned.current)
+  const setShown = (id: string | null) => setHover(id ?? pinned.current ?? picked)
+  // The address changed (a link, Back, or the bar's way out): the map follows it.
+  useEffect(() => setHover(county), [county])
   useEffect(() => keepCard, [])
   const stateFips = FIPS_OF_CODE[stateCode] ?? null
   const stateName = STATE_CODE_TO_NAME[stateCode] ?? stateCode
@@ -438,8 +445,9 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   useEffect(() => {
     pinned.current = null
     setPinnedId(null)
-    setHover(null)
-    setPicked(null)
+    setHover(picked)
+    // Only on another state: `picked` is already null when its county is elsewhere.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stateCode])
   useEffect(() => {
     if (pinned.current && placed && !placed.byCounty.has(pinned.current)) {
@@ -466,7 +474,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     onActivate: !onDrill
       ? (id) => {
           if (!touchNow() && keepOpen) pinCounty(id)
-          if (onTown) pickPlace(id, null)
+          pickPlace(id, null)
           setHover(id)
         }
       : (id) => {
@@ -616,7 +624,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const clickCounty = (id: string, placeId: string | null = null) => {
     if (!onDrill) {
       if (!touchNow() && keepOpen) pinCounty(id)
-      if (onTown) pickPlace(id, placeId)
+      pickPlace(id, placeId)
       return setHover(id)
     }
     const t = countyTown(id)
