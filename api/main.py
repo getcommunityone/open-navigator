@@ -166,7 +166,8 @@ response_cache_config = ResponseCacheConfig.from_env(
         "/api/short-term-rentals",
         # #3540, audit plan 3a: every route under each prefix reads only served marts and is the same for every
         # visitor until the next publish (each checked by a second reader). A trailing slash keeps a prefix off a
-        # neighbour: "/api/decision/" not /api/decisions, "/api/jurisdiction/" not /api/jurisdiction-mapping/*.
+        # neighbour: "/api/decision/" not /api/decisions, "/api/jurisdiction/" not /api/jurisdiction-mapping/*
+        # (admins only, #4146: never cached here).
         "/api/legislation",
         "/api/benchmark/",
         "/api/editions",
@@ -188,8 +189,6 @@ response_cache_config = ResponseCacheConfig.from_env(
         "/api/alpr-cameras/counties",
         "/api/health/center-",
         "/api/openpublica/meetings/by-video/",
-        "/api/jurisdiction-mapping/unmapped",
-        "/api/jurisdiction-mapping/missing-youtube-channel",
     ),
     # #3540, audit plan 3b: exact paths, where a prefix would also catch a route that must never be cached
     # (/api/stats/search and /api/search take free text; /api/homeless-resources takes the visitor's lat/lon).
@@ -260,8 +259,13 @@ from api.routes.public_obituaries import PUBLIC_PREFIXES
 
 app.add_middleware(PublicCORSMiddleware, prefixes=PUBLIC_PREFIXES)
 
+# #4146: an admin-only data file is a 404 on every static path, even when an old copy is still on disk.
+from api.admin_only_files import AdminOnlyFilesMiddleware
+
+app.add_middleware(AdminOnlyFilesMiddleware)
+
 # Compress responses (notably the large /data JSON marts — county_metrics is
-# ~2.6MB, jurisdiction_mapping_quality ~6.6MB; both compress ~5-10x).
+# ~2.6MB; it compresses ~5-10x).
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 # Request logging middleware
@@ -346,8 +350,8 @@ if os.path.exists(static_dir):
     app.mount("/static", StaticFiles(directory=static_dir), name="static")
     # Serve the whole public /data tree the way Vite does in dev. Besides the
     # census-map marts this covers the per-state ZCTA (ZIP) tiles under
-    # /data/zctas (the lowest drilldown tier) and the jurisdiction-quality
-    # snapshot — mounting only /data/census-map left those paths 404ing.
+    # /data/zctas (the lowest drilldown tier) — mounting only /data/census-map
+    # left those paths 404ing.
     data_dir = Path(static_dir) / "data"
     if data_dir.is_dir():
         app.mount("/data", CachedStaticFiles(directory=data_dir), name="public_data")
@@ -477,6 +481,7 @@ from api.routes import jurisdiction_documents as jurisdiction_documents_routes
 from api.routes import jurisdiction_meeting_documents as jurisdiction_meeting_documents_routes
 from api.routes import governing_bodies as governing_bodies_routes
 from api.routes import community_sites as community_sites_routes
+from api.routes import community_site_claims as community_site_claims_routes
 from api.routes import event_bills as event_bills_routes
 from api.routes import meetings as meetings_routes
 from api.routes import meeting_comparison as meeting_comparison_routes
@@ -570,6 +575,7 @@ app.include_router(jurisdiction_documents_routes.router, prefix="/api")
 app.include_router(jurisdiction_meeting_documents_routes.router, prefix="/api")
 app.include_router(governing_bodies_routes.router, prefix="/api")
 app.include_router(community_sites_routes.router, prefix="/api")  # #2754
+app.include_router(community_site_claims_routes.router, prefix="/api")  # #3912
 app.include_router(documents_routes.router, prefix="/api")
 app.include_router(event_bills_routes.router, prefix="/api")
 app.include_router(meetings_routes.router, prefix="/api")

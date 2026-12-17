@@ -56,10 +56,13 @@ models:
           - accepted_values:
               values: ['approved', 'failed', 'postponed', 'referred']
       - name: yes_count
+        description: "Votes for, from a tally written in the bullet (\"(7-0)\", \"passed 5-1\"); only when the two counts add up to 2-25. Null when no tally is written."
         data_type: integer
       - name: no_count
+        description: "Votes against, from the same written tally as yes_count. Null when no tally is written."
         data_type: integer
       - name: is_unanimous
+        description: "True when the bullet says unanimous or unanimously. False does not mean the vote was split."
         data_type: boolean
       - name: members_opposed
         description: "Names written as opposed / dissenting / voting no (officials), as a JSON array."
@@ -104,6 +107,7 @@ models:
           - type: not_null
         tests: [unique, not_null]
       - name: meeting_id
+        description: "Open Publica meeting id. FK to meeting_openpublica."
         data_type: text
         constraints:
           - type: not_null
@@ -113,6 +117,7 @@ models:
               to: ref('meeting_openpublica')
               field: meeting_id
       - name: comment_index
+        description: "The bullet's order in the meeting summary's Public Comments & Testimony section (1-based). Gaps are bullets with no row."
         data_type: integer
       - name: speaker_display
         description: "Speaker as served: an official's name, or a private resident's \"First L.\". Null when the bullet names a topic, not a person."
@@ -124,6 +129,7 @@ models:
         description: "The role names a public office or government staff."
         data_type: boolean
       - name: item_key
+        description: "Normalized item or ordinance number found in the bullet (e.g. 2026-39, 25-117), read the same way as in openpublica_meeting_vote; used to link the comment to a vote. Null when none."
         data_type: text
       - name: side
         description: "for, against, concerns_only, asked_question (Jev only, #2991), no_position (Jev only) or unclear."

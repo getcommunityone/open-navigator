@@ -7,8 +7,19 @@ models:
       street addresses stripped from title, summary and each decision headline (#1846).
     columns:
       - name: video_id
+        description: "YouTube video id of the meeting (primary key; one row per video)."
         data_tests: [unique, not_null]
       - name: prompt_version
+        description: "Version of the headline prompt (prompts/meeting_headline.md) that produced the row; the latest per video is kept."
         data_tests: [not_null]
       - name: created_at
+        description: "When the headline was generated and stored in bronze."
         data_tests: [not_null]
+      - name: model
+        description: "Model id that wrote the headline (for example a Gemini model)."
+      - name: title
+        description: "Short meeting title written by the model (at most 12 words), with house-number street addresses removed."
+      - name: summary
+        description: "Short meeting summary written by the model, with house-number street addresses removed."
+      - name: decisions
+        description: "JSONB array of up to 5 decisions, each {headline, outcome}; outcome is approved, denied, tabled, continued, discussed or unclear. Street addresses are removed from each headline; an empty array when there are none."

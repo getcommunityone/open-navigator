@@ -41,7 +41,7 @@ def test_openpublica_sides_count_once_per_question_and_once_for_the_topic(seeded
                     ({TOPIC}, 'e.ballpark', 'v1', 'p1', 'S1', 'public', 'for'),
                     ({TOPIC}, 'e.ballpark', 'v1', 'p1', 'S2', 'official', 'for');
                 CREATE TEMP TABLE tmp_topic_question (topic_id integer, proposition_slug text);
-                INSERT INTO tmp_topic_question VALUES ({TOPIC}, 'e.ballpark'), ({TOPIC}, 'e.pickleball');
+                INSERT INTO tmp_topic_question VALUES ({TOPIC}, 'e.ballpark'), ({TOPIC}, 'e.pickleball'), (1, 'd.siting'), (1, 'd.incentive');
                 CREATE TEMP TABLE tmp_meeting_reading_vote (
                     topic_id integer, video_id text, prompt_version text, derived_outcome text
                 );
@@ -58,6 +58,10 @@ def test_openpublica_sides_count_once_per_question_and_once_for_the_topic(seeded
                     meeting_date date, side text
                 );
                 CREATE TEMP TABLE tmp_meeting_openpublica (meeting_id text, video_id text);
+                -- #4133: data centers. c8 is for the site and against the tax break, so #4040 gives it no side
+                INSERT INTO tmp_meeting_openpublica VALUES ('m7', NULL), ('m8', NULL);
+                INSERT INTO tmp_data_center_openpublica_comment VALUES
+                    ('c7', 'm7', 'j_dc', '2026-03-01', 'for'), ('c8', 'm8', 'j_dc', '2026-04-01', NULL);
                 CREATE TEMP TABLE tmp_openpublica_comment_question_side (
                     openpublica_meeting_comment_id text, proposition_slug text, topic_id integer, video_id text,
                     jurisdiction_id text, side text
@@ -75,7 +79,10 @@ def test_openpublica_sides_count_once_per_question_and_once_for_the_topic(seeded
                     -- read, but the meeting isn't on the topic and nobody took a side
                     ('c5', 'e.ballpark', {TOPIC}, 'openpublica:m5', 'j_town', 'none'),
                     -- no government on file: can't be placed
-                    ('c6', 'e.ballpark', {TOPIC}, 'openpublica:m6', NULL, 'for');
+                    ('c6', 'e.ballpark', {TOPIC}, 'openpublica:m6', NULL, 'for'),
+                    ('c7', 'd.siting', 1, 'openpublica:m7', 'j_dc', 'for'),
+                    ('c8', 'd.siting', 1, 'openpublica:m8', 'j_dc', 'for'),
+                    ('c8', 'd.incentive', 1, 'openpublica:m8', 'j_dc', 'against');
                 CREATE TEMP TABLE tmp_recorded_meeting_year (jurisdiction_id text, recorded_meetings integer);
                 CREATE TEMP TABLE tmp_jurisdictions (
                     jurisdiction_id text, state_code text, state_name text, name text, display_name text,
@@ -84,7 +91,8 @@ def test_openpublica_sides_count_once_per_question_and_once_for_the_topic(seeded
                 );
                 INSERT INTO tmp_jurisdictions VALUES
                     ('j_city', 'AL', 'Alabama', 'Auburn', 'Auburn', 'city', NULL, NULL, 32.6, -85.5),
-                    ('j_town', 'OH', 'Ohio', 'Hudson', 'Hudson', 'town', NULL, NULL, 41.2, -81.4);
+                    ('j_town', 'OH', 'Ohio', 'Hudson', 'Hudson', 'town', NULL, NULL, 41.2, -81.4),
+                    ('j_dc', 'VA', 'Virginia', 'Ashburn', 'Ashburn', 'town', NULL, NULL, 39.0, -77.5);
                 """
             )
             cur.execute(_render_model())
@@ -114,3 +122,8 @@ def test_openpublica_sides_count_once_per_question_and_once_for_the_topic(seeded
     # m2, m3 and m4 are on the topic and were read; m5 isn't on it. m3 isn't among the 2 the keyword linker found.
     assert (town["meetings_read"], town["meetings_discussed"]) == (3, 3)
     assert town["meetings_read"] <= town["meetings_discussed"]
+
+    # data centers (#4133): each question shows its own sides, and the topic's row keeps #4040's one side per comment
+    assert counts(("j_dc", "d.siting")) == (2, 0, 2, 0, 0, "openpublica")
+    assert counts(("j_dc", "d.incentive")) == (0, 1, 0, 1, 0, "openpublica")
+    assert counts(("j_dc", "all")) == (1, 0, 1, 0, 0, "openpublica")

@@ -1,18 +1,14 @@
 // #3978: music venues and parks on the Entertainment map.
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import LayerSwitch from './LayerSwitch'
-import VenueLayerFrame, { VENUE_COVERAGE_FALLBACK, VENUE_KEY, venueTitle } from './VenueLayerFrame'
+import { POINT_LAYERS, venueCounts } from './pointLayers'
 import { PARK_COLOR, VENUE_COLOR, venueGroup } from './venueColor'
 import { ENTERTAINMENT_SLUG, LAYER_WORDS, TRAFFIC_SLUG, ownLayer, parseLayer, resolveLayer } from './mapLayer'
 import { buildTopicMapProps, type TopicMapInput } from '../home/topicMapProps'
 import { venuePopupHtml } from '../../lib/venuePopup'
 import { STANCE_GREEN } from '../../utils/houseTheme'
 import { BOX_COLORS } from '../home/storyColors'
-
-// The frame loads its map in the background. With no browser here, Leaflet fails after the test and turns the run red.
-vi.mock('./VenueClusterMap', () => ({ default: () => null }))
 
 // Test-only place: nothing here is served by the app.
 const point = {
@@ -67,8 +63,8 @@ describe('Venues and parks layer (#3978)', () => {
       expect(c).not.toBe(BOX_COLORS.against)
     }
     // The key names each mark in the colour and shape the map draws: round venues, square parks.
-    expect(VENUE_KEY.find((k) => k.key === 'venue')).toMatchObject({ color: VENUE_COLOR, shape: 'dot' })
-    expect(VENUE_KEY.find((k) => k.key === 'park')).toMatchObject({ color: PARK_COLOR, shape: 'square' })
+    expect(POINT_LAYERS.venues.stateKey.find((k) => k.key === 'venue')).toMatchObject({ color: VENUE_COLOR, shape: 'dot' })
+    expect(POINT_LAYERS.venues.stateKey.find((k) => k.key === 'park')).toMatchObject({ color: PARK_COLOR, shape: 'square' })
   })
 
   it('the card gives name, kind, town and source, escaped, and leaves out what is missing (no meeting count yet)', () => {
@@ -84,17 +80,10 @@ describe('Venues and parks layer (#3978)', () => {
     expect(bare).not.toContain('<a ')
   })
 
-  it('the frame has a plain title, the coverage note behind the info, and the OpenStreetMap credit', () => {
-    expect(venueTitle('Georgia')).toBe('Music venues and parks · Georgia')
-    const html = renderToStaticMarkup(
-      <QueryClientProvider client={new QueryClient()}>
-        <VenueLayerFrame scopeLabel="Georgia" stateCode="GA" controls={null} />
-      </QueryClientProvider>,
-    )
-    expect(html).toContain('Music venues and parks · Georgia')
-    expect(html).toContain('https://www.openstreetmap.org/copyright')
-    expect(html).toContain('© OpenStreetMap contributors')
-    expect(html).toContain('data-layer="venues"')
-    expect(VENUE_COVERAGE_FALLBACK).toContain('volunteers')
+  it('the line over the map counts each kind on its own, and leaves out a kind with none', () => {
+    expect(venueCounts(143, 2962)).toBe('143 music venues, arenas and stadiums and 2,962 parks')
+    expect(venueCounts(1, 1)).toBe('1 music venue, arena or stadium and 1 park')
+    expect(venueCounts(0, 5)).toBe('5 parks')
+    expect(venueCounts(0, 0)).toBe('')
   })
 })

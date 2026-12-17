@@ -34,6 +34,7 @@ models:
           - type: not_null
       - name: video_id
         data_type: text
+        description: "The meeting's video id, as screened by Jev (stg_jev__transcript_screen)."
         constraints:
           - type: not_null
       - name: outcome_topic
@@ -66,23 +67,31 @@ models:
         data_type: numeric
       - name: meeting_title
         data_type: text
+        description: "The meeting's title, from event_documents; null when the meeting isn't there."
       - name: meeting_date
         data_type: date
+        description: "The meeting's date, from event_documents; null when unknown."
       - name: jurisdiction_name
         data_type: text
+        description: "Name of the government holding the meeting, from event_documents."
       - name: city
         data_type: text
+        description: "City of the meeting, from event_documents."
       - name: state_code
         data_type: text
+        description: "2-letter state code, from event_documents."
       - name: state
         data_type: text
+        description: "Full state name, from event_documents."
       - name: video_url
         data_type: text
+        description: "Link to the recording: event_documents' video_url, else the YouTube watch link built from video_id."
       - name: question_version
         description: "The Jev question set the row was screened with."
         data_type: text
       - name: screened_at
         data_type: timestamp with time zone
+        description: "When Jev screened the transcript for the reading kept here (bronze_transcript_screen_jev)."
 
 unit_tests:
   - name: mpq_jev_two_question_versions_one_row_each

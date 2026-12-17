@@ -131,7 +131,7 @@ models:
               to: ref('data_center_meeting_mention')
               field: data_center_meeting_mention_id
       - name: video_id
-        description: "Recording."
+        description: "YouTube video id of the meeting recording the passage comes from."
         data_type: text
         constraints:
           - type: not_null

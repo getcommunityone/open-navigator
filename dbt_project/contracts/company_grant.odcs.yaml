@@ -55,6 +55,7 @@ schema:
     name: company_name
     logicalType: string
     physicalType: text
+    description: The company as the company_foundation seed names it.
     required: true
   - id: master_org_id
     name: master_org_id
@@ -107,11 +108,13 @@ schema:
     name: grantee_name
     logicalType: string
     physicalType: text
+    description: Recipient organization name as the 990 Schedule I reports it (Part II col (a)), from the grant mart.
     required: true
   - id: grantee_ein
     name: grantee_ein
     logicalType: string
     physicalType: text
+    description: Recipient EIN as the 990 Schedule I reports it (col (b)); often blank in the filing, then null.
   - id: grantee_master_org_id
     name: grantee_master_org_id
     logicalType: string
@@ -124,10 +127,12 @@ schema:
     name: grantee_city
     logicalType: string
     physicalType: text
+    description: Recipient city as the 990 Schedule I reports it, from the grant mart.
   - id: grantee_state_code
     name: grantee_state_code
     logicalType: string
     physicalType: text
+    description: Recipient 2-letter state code as the 990 Schedule I reports it, from the grant mart.
   - id: amount
     name: amount
     logicalType: integer
@@ -137,10 +142,12 @@ schema:
     name: purpose
     logicalType: string
     physicalType: text
+    description: Purpose of the grant or assistance as the 990 Schedule I states it (col (h)).
   - id: tax_year
     name: tax_year
     logicalType: integer
     physicalType: integer
+    description: Tax year of the 990 filing the grant line is on (integer year).
   - id: source_url
     name: source_url
     logicalType: string

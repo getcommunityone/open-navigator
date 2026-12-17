@@ -18,10 +18,12 @@ with latest as (
 ),
 
 turns as (
-    select t.video_id, t.role,
+    -- a speaker who gave a home address is a private person, whatever the read called them (#4085)
+    select t.video_id, coalesce(ga.role, t.role) as role,
            nullif(trim(t.speaker_name), '') as speaker_name
     from {{ ref('stg_meeting_pass2_turn') }} as t
     join latest as l on l.video_id = t.video_id and l.transcript_id = t.transcript_id
+    left join {{ ref('int_meeting_turn_gave_address') }} as ga on ga.video_id = t.video_id and ga.turn_id = t.turn_id
 ),
 
 tokens as (

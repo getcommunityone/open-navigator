@@ -43,7 +43,7 @@ models:
         constraints:
           - type: not_null
       - name: org_name
-        description: "Name."
+        description: "The organization's name, from topic_organization (mdm_organization)."
         data_type: text
         constraints:
           - type: not_null
@@ -56,7 +56,7 @@ models:
         constraints:
           - type: not_null
       - name: match_method
-        description: "Strongest tie."
+        description: "The strongest tie between the organization and the topic: named_in_meeting | keyword_in_mission | keyword_in_name | ntee_code."
         data_type: text
         constraints:
           - type: not_null
@@ -142,7 +142,7 @@ models:
         constraints:
           - type: not_null
       - name: match_method
-        description: "Method."
+        description: "How the counted organizations are tied to the topic: named_in_meeting | keyword_in_mission | keyword_in_name | ntee_code (the strongest tie per organization, from topic_organization)."
         data_type: text
         constraints:
           - type: not_null

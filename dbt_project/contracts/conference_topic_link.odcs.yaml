@@ -25,6 +25,7 @@ schema:
     name: conference_id
     logicalType: string
     physicalType: text
+    description: FK -> conference.conference_id. Part of the primary key.
     required: true
     primaryKey: true
     primaryKeyPosition: 1
@@ -41,6 +42,7 @@ schema:
     name: topic_id
     logicalType: integer
     physicalType: integer
+    description: FK -> civicsearch_topic.topic_id; always 100018 (homelessness-and-shelters). Part of the primary key.
     required: true
     primaryKey: true
     primaryKeyPosition: 2
@@ -57,4 +59,5 @@ schema:
     name: match_basis
     logicalType: string
     physicalType: text
+    description: 'Why the conference links to the topic: always ''source_list'' (every conference on the CoC Alliance list is a homelessness and housing conference).'
     required: true

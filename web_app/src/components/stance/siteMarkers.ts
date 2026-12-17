@@ -279,6 +279,8 @@ export const CLUSTER_KEY: LegendItem = { key: 'site-cluster', label: 'Number: da
 export interface StateSiteBubble {
   code: string
   n: number
+  /** #3978: the hover words of a layer that isn't data center sites, shelters or job centers. */
+  title?: string
   counts: SiteCounts
   x: number
   y: number
@@ -319,7 +321,8 @@ export function stateSiteBubbles(
   return out.sort((a, b) => b.n - a.n || a.code.localeCompare(b.code))
 }
 
-export function stateBubbleTitle(name: string, b: { n: number; counts: SiteCounts }): string {
+export function stateBubbleTitle(name: string, b: { n: number; title?: string; counts: SiteCounts }): string {
+  if (b.title) return b.title
   if (b.counts.job_center) return `${name}: ${b.n.toLocaleString('en-US')} ${b.n === 1 ? 'job center' : 'job centers'}`
   if (b.counts.shelter) return `${name}: ${b.n.toLocaleString('en-US')} ${b.n === 1 ? 'shelter' : 'shelters'}`
   const parts = ORDER.filter((s) => b.counts[s] > 0).map((s) => `${b.counts[s]} ${SITE_STYLE[s].words}`)

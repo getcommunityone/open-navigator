@@ -26,6 +26,7 @@ schema:
     name: topic_id
     logicalType: integer
     physicalType: integer
+    description: FK to civicsearch_topic; the curated topic this category belongs to.
     required: true
     primaryKey: true
     primaryKeyPosition: 1
@@ -36,11 +37,13 @@ schema:
     name: topic_query_id
     logicalType: string
     physicalType: text
+    description: The topic's slug (curated_topics.query_id), e.g. 'water-fluoridation'.
     required: true
   - id: category
     name: category
     logicalType: string
     physicalType: text
+    description: Category key used by topic_legislation_bill.category, e.g. 'ban', 'restrict', 'support', 'other' (from the topic_legislation_vocabulary seed).
     required: true
     primaryKey: true
     primaryKeyPosition: 2
@@ -48,6 +51,7 @@ schema:
     name: display_order
     logicalType: integer
     physicalType: integer
+    description: Sort order of the category within its topic (1 first), from the seed.
   - id: label
     name: label
     logicalType: string
@@ -57,6 +61,7 @@ schema:
     name: description
     logicalType: string
     physicalType: text
+    description: Plain-language meaning of the category, from the topic_legislation_vocabulary seed.
   - id: is_generic
     name: is_generic
     logicalType: boolean

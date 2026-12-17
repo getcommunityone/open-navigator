@@ -45,6 +45,28 @@ describe('SavePageQueue', () => {
     expect(html).not.toContain('textarea')
   })
 
+  it('after a save, lists the places its links name, and says so when none matched (#2767)', () => {
+    const done = {
+      task_id: 4, url: 'https://boroughs.org/dir', state_code: 'ZZ', kind: 'state_directory', reason: null,
+      status: 'done', look_for: 'x', saved_path: 'data/cache/x.html', links_found: 2, submitted_at: '2026-12-16T00:00:00Z',
+    }
+    // Test-only places: nothing here is served.
+    const html = render({
+      task: done,
+      progress,
+      matched_places: [
+        { jurisdiction_id: 'testville_zz', name: 'Testville', link_url: 'https://testville.example/' },
+        { jurisdiction_id: 'bad_zz', name: 'Badtown', link_url: 'javascript:alert(1)' },
+      ],
+    })
+    expect(html).toContain('Its links name 2 places in ZZ:')
+    expect(html).toContain('href="https://testville.example/"')
+    expect(html).toContain('Badtown')
+    expect(html).not.toContain('href="javascript:')
+    expect(render({ task: done, progress, matched_places: [] })).toContain('Its links name no city, town or county in ZZ we could match.')
+    expect(render({ task: done, progress })).not.toContain('save-page-matches')
+  })
+
   it('never links a non-http URL', () => {
     const html = render({
       task: {

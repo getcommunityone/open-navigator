@@ -10,6 +10,7 @@ from typing import Optional, List, Dict, Any
 from api.routes.meeting_browse import BodyType
 from pathlib import Path
 import asyncio
+import contextvars
 import json
 from loguru import logger
 import re
@@ -21,6 +22,7 @@ from datetime import datetime, timedelta
 
 from api.errors import ErrorDetail, parse_error
 from api.telemetry import tracer
+from api import search_cache
 from opentelemetry.trace import SpanKind
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent
@@ -988,8 +990,8 @@ async def count_events(
        exact-name city scope (jurisdiction_name OR city), and the same
        body/jurisdiction/summary/city ILIKE (+ child-decision FTS) for a query.
     2. UNANALYZED — DISTINCT video_id from public.event_documents where
-       event_id IS NULL, same state/city scope, query = event_title ILIKE OR
-       to_tsvector('english', content) @@ plainto_tsquery, EXCLUDING video_ids
+       event_id IS NULL, same state/city scope, query = a match in the
+       title or the text (search_postgres.transcript_rows_sql), EXCLUDING video_ids
        already present in event_meeting (NOT EXISTS), so the dedup matches
        search_events_pg.
 
@@ -1111,11 +1113,6 @@ async def count_events(
             # on event_id IS NULL, which dropped ~99k videos linked to an event
             # but not analyzed.)
             ed_where: List[str] = []
-            if has_query:
-                ed_where.append(
-                    f"(ed.event_title ILIKE ${q_like_idx} "
-                    f"OR to_tsvector('english', ed.content) @@ plainto_tsquery('english', ${q_fts_idx}))"
-                )
             if state_idx:
                 ed_where.append(f"ed.state_code = ${state_idx}")
             if use_county:
@@ -1174,7 +1171,7 @@ async def count_events(
                 SELECT
                     (SELECT count(*) FROM event_meeting em WHERE {em_where_sql})
                   + (SELECT count(DISTINCT {ed_key})
-                       FROM event_documents ed WHERE {ed_where_k})
+                       FROM {search_postgres.transcript_rows_sql(q_like_idx, q_fts_idx)} WHERE {ed_where_k})
                   {dm_count_sql}
             """
 
@@ -1934,6 +1931,24 @@ async def count_grant_opportunities(query: Optional[str] = None) -> int:
             return 0
 
 
+async def count_jurisdictions(**filters: Any) -> int:
+    """How many jurisdictions match the Places filters (#4145), the same rows search_jurisdictions_pg lists. Cached 1h.
+
+    Raises when the query fails, so the caller leaves the total out instead of showing 0.
+    """
+    cache_key = f"count_jurisdictions_{sorted(filters.items())}"
+    now = datetime.now()
+    cached_time = _count_cache_ttl.get(cache_key)
+    if cache_key in _count_cache and cached_time and (now - cached_time).total_seconds() < 3600:
+        return _count_cache[cache_key]
+    with tracer.start_as_current_span("search.count_jurisdictions") as span:
+        count = await search_postgres.count_jurisdictions_pg(**filters)
+        span.set_attribute("search.count", count)
+        _count_cache[cache_key] = count
+        _count_cache_ttl[cache_key] = now
+        return count
+
+
 async def count_news(query: Optional[str] = None, state: Optional[str] = None, city: Optional[str] = None) -> int:
     """Count news stories in scope after the serving-time name gate (the same rows search_news_pg lists). Cached 1h."""
     cache_key = f"count_news_{query}_{state}_{city}"
@@ -2011,8 +2026,30 @@ async def _traced_subsearch(
         return outcome
 
 
+# #4141: set while unified_search re-runs a no-match query under its corrected spelling, so the retry never
+# corrects again (one retry at most, and a corrected query is never re-corrected).
+_SPELL_RETRY: contextvars.ContextVar[bool] = contextvars.ContextVar("search_spell_retry", default=False)
+
+
+def _as_typed_total(type_totals: dict[str, int], results: list[Any]) -> int:
+    """Matches for the query as typed (#4141).
+
+    The documents leg corrects its own spelling when it finds nothing; rows it found under a corrected spelling are
+    not matches for what the reader typed, so they don't count here.
+    """
+    docs_corrected = any(
+        r.result_type == 'document' and (getattr(r, 'metadata', None) or {}).get('corrected_query')
+        for r in results
+    )
+    return sum(
+        v for k, v in type_totals.items()
+        if isinstance(v, int) and not (k == 'documents' and docs_corrected)
+    )
+
+
 @router.get("/search")
 @router.get("/search/", include_in_schema=False)
+@search_cache.cached_search  # #4139: repeat searches are answered from a bounded in-process cache
 async def unified_search(
     q: Optional[str] = Query(None, description="Search query (optional - browse by filters if omitted)"),
     types: Optional[str] = Query(None, description="Comma-separated result types: leaders,persons,meetings,organizations,causes,jurisdictions,bills,topics,decisions,questions,documents,meeting_documents,grants,grant_opportunities,news. Legacy aliases accepted: 'contacts'/'officials' -> 'leaders', 'people'/'person' -> 'persons'"),
@@ -2025,6 +2062,8 @@ async def unified_search(
     jurisdiction_levels: Optional[str] = Query(None, description="Comma-separated jurisdiction levels: city,county,town,village,school_district,special_district,state"),
     district_function: Optional[str] = Query(None, description="Comma-separated Census special-district function codes (e.g. '24' fire, '91' water, '52' libraries). Narrows the jurisdictions results to special districts with those functions (#2873); see /search/special-district-functions."),
     district_county: Optional[str] = Query(None, description="A county's jurisdiction_id. Narrows the jurisdictions results to special districts listed in that county (by the county of the district's mailing address, #2927). filters.district_county_name echoes the county's name from the matched districts."),
+    min_population: Optional[int] = Query(None, ge=0, le=100_000_000, description="Keep jurisdictions with at least this many people (#4145). Places with no population on record, which include every town and special district, are left out. Jurisdictions only."),
+    has_website: bool = Query(False, description="Keep jurisdictions with a website on record (#4145). Jurisdictions only."),
     ntee_code: Optional[str] = Query(None, description="Filter organizations by NTEE code"),
     org_type: Optional[str] = Query(None, description="Comma-separated organization sub-types (OR'd), applied to the organizations type: nonprofit, foundation (private foundations, IRS foundation_code 02/03/04), church (places of worship), government, company (businesses + companies), healthcare, education, political. Omit for every searchable org type."),
     facets: Optional[str] = Query(None, description="Comma-separated facet counts to compute. 'org_type' adds org_type_totals (real per-sub-type org counts for this query/place scope) when organizations is requested."),
@@ -2062,6 +2101,8 @@ async def unified_search(
     - `/api/search?q=health&state=MA&page=2&limit=20` - Page 2 of MA health results
     - `/api/search?q=healthcare&types=bills&state=MA` - Search bills in Massachusetts
     """
+    # #4141: the call's own arguments, kept before any is rewritten, for the corrected-spelling retry below.
+    _call_args = dict(locals())
     # 🔍 DEBUG LOGGING - Log all incoming request parameters
     logger.info(f"🔍 SEARCH REQUEST: q={q!r}, types={types!r}, state={state!r}, city={city!r}, county_fips={county_fips!r}, jurisdiction_id={jurisdiction_id!r}, jurisdiction_levels={jurisdiction_levels!r}, ntee_code={ntee_code!r}, ein={ein!r}, session={session!r}, topic_id={topic_id!r}, question_id={question_id!r}, limit={limit}, offset={offset}, page={page}, enrich={enrich}, sort={sort!r}")
     
@@ -2264,7 +2305,16 @@ async def unified_search(
             search_tasks.append(('causes', search_postgres.search_causes_pg(q, limit=search_limit, offset=search_offset)))
 
         if 'jurisdictions' in requested_types:
-            search_tasks.append(('jurisdictions', search_postgres.search_jurisdictions_pg(q, state, city, jurisdiction_levels_list, geoid=geoid, limit=search_limit, offset=search_offset, district_functions=[f.strip() for f in district_function.split(',')] if district_function else None, district_county_id=district_county)))
+            place_filters = dict(
+                geoid=geoid,
+                district_functions=[f.strip() for f in district_function.split(',')] if district_function else None,
+                district_county_id=district_county,
+                min_population=min_population,
+                has_website=has_website,
+            )
+            search_tasks.append(('jurisdictions', search_postgres.search_jurisdictions_pg(
+                q, state, city, jurisdiction_levels_list, limit=search_limit, offset=search_offset, **place_filters,
+            )))
 
         is_filtered = bool(q) or bool(state) or bool(city) or bool(jurisdiction_id) or bool(county_fips and county_fips.strip())
 
@@ -2303,6 +2353,13 @@ async def unified_search(
         if is_filtered and 'persons' in requested_types:
             count_tasks.append(('persons', count_persons(
                 query=q, state=state, city=city, jurisdiction_id=jurisdiction_id
+            )))
+
+        # #4145: the Places page asks for jurisdictions alone and pages through them, so it needs the real total. A mixed
+        # search doesn't run it (one query fewer per search, #4139).
+        if requested_types == ['jurisdictions'] and not counts_only:
+            count_tasks.append(('jurisdictions', count_jurisdictions(
+                query=q, state=state, city=city, jurisdiction_levels=jurisdiction_levels_list, **place_filters,
             )))
 
         if 'meetings' in requested_types:
@@ -2471,8 +2528,10 @@ async def unified_search(
         }
 
         counted_ok: set[str] = set()
+        failed_counts = False
         for key, outcome in zip(count_keys, counted):
             if isinstance(outcome, Exception):
+                failed_counts = True
                 logger.error(f"❌ {key} count failed: {_format_exc(outcome, timeout_s=SUBSEARCH_TIMEOUT_S)}")
                 if key == '__org_type_facets':
                     type_totals.pop('organizations', None)
@@ -2502,6 +2561,9 @@ async def unified_search(
         for label in failed_searches:
             if label not in counted_ok:
                 type_totals.pop(label, None)
+        # #4139: an answer missing a leg (failed or timed out) is served but never kept in the search cache.
+        if failed_searches or any(isinstance(o, Exception) for o in counted):
+            search_cache.mark_degraded()
 
         if counts_only:
             # #1225: no rows were fetched, so a type without its own count query has no honest total: omit it.
@@ -2530,8 +2592,40 @@ async def unified_search(
         if county_fips and county_fips.strip():
             county_name = await search_postgres.resolve_county_name(county_fips)
 
+        # #4141: a query that matches nothing as typed, in any type, is almost always a misspelling ("walt madddox").
+        # Re-run the whole search once under the nearest real spelling, so every type (and the picker's counts,
+        # which make the same call with counts_only) answers for the same words. A query with any match as typed
+        # is never changed, and a search with a failed leg is not retried (its zero is "unavailable", not "none").
+        if (
+            q and q.strip()
+            and offset == 0
+            and not _SPELL_RETRY.get()
+            and not failed_searches
+            and not failed_counts
+            and _as_typed_total(type_totals, all_results) == 0
+        ):
+            suggestion = await search_postgres.suggest_corrected_query(q)
+            if suggestion and suggestion.strip().lower() != q.strip().lower():
+                logger.info(f"🔤 search spelling retry: {q!r} -> {suggestion!r}")
+                token = _SPELL_RETRY.set(True)
+                try:
+                    retry_args = {**_call_args, "q": suggestion}
+                    if auto_detected_place:
+                        # The place words were already promoted to filters; keep them, and correct only the rest.
+                        retry_args.update(state=state, city=city)
+                    retried = await unified_search(**retry_args)
+                finally:
+                    _SPELL_RETRY.reset(token)
+                if isinstance(retried, dict) and retried.get("total_results", 0) > 0:
+                    retried["corrected_query"] = retried.get("query") or suggestion
+                    retried["corrected_from"] = _call_args.get("q")
+                    return retried
+
         response_data = {
             "query": q or "",
+            # #4141: the spelling actually searched when the typed one matched nothing (null otherwise).
+            "corrected_query": None,
+            "corrected_from": None,
             "total_results": total_results,
             "type_totals": type_totals,  # Add per-type totals
             "results": grouped_results,
@@ -2559,6 +2653,9 @@ async def unified_search(
                     ),
                     None,
                 ) if district_county else None,
+                # #4145: jurisdictions only; null when the filter is off.
+                "min_population": min_population or None,
+                "has_website": has_website or None,
                 "ntee_code": ntee_code,
                 "org_type": org_types,
                 "topic_id": topic_id,

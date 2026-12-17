@@ -1,0 +1,55 @@
+version: 2
+
+models:
+  - name: serving_grant
+    description: >
+      Serving copy of the grant mart (990 Schedule I and 990-PF grant lines) for the Neon free-tier deployment.
+      One row per grant line (grant_id), the same columns as grant. A grant is kept when its grantor or its grantee
+      is an organization kept in serving_mdm_organization; a grant that touches no served organization has no served
+      page to link from, so it is dropped. Left out of the default local_warehouse selector because it is slow to
+      build; run `dbt run --select serving_grant` before a Neon publish.
+    columns:
+      - name: grant_id
+        description: "Surrogate grant-line id (deterministic hash over the natural grain), copied from grant.grant_id."
+      - name: grantor_master_org_id
+        description: "Golden org id of the grantor (the filing organization), from mdm_organization. Never null."
+      - name: grantor_ein
+        description: "9-digit EIN of the grantor (filing) organization."
+      - name: grantor_name
+        description: "Grantor (filer) organization name from the 990."
+      - name: grantor_state_code
+        description: "Grantor's golden 2-letter state code, for filtering by place."
+      - name: grantor_city_norm
+        description: "Grantor's golden normalized city, for filtering by place."
+      - name: grantee_master_org_id
+        description: "Golden org id of the grantee, from mdm_organization; null unless the grantee EIN is present and matches an organization."
+      - name: grantee_name
+        description: "Recipient organization name (Schedule I Part II column (a))."
+      - name: grantee_ein
+        description: "Recipient EIN (column (b)); often blank in the source, and always null on 990-PF lines."
+      - name: grantee_city
+        description: "Recipient city."
+      - name: grantee_state_code
+        description: "Recipient 2-letter state code."
+      - name: grantee_zip
+        description: "Recipient ZIP code."
+      - name: irc_section
+        description: "IRC section / 501(c) status of the recipient (column (c))."
+      - name: amount
+        description: "Cash grant amount in USD (Schedule I Part II column (d))."
+      - name: noncash_assistance_amount
+        description: "Non-cash assistance amount in USD (column (f))."
+      - name: valuation_method
+        description: "How the non-cash assistance was valued (column (g))."
+      - name: noncash_description
+        description: "Description of the non-cash assistance."
+      - name: purpose
+        description: "Purpose of the grant or assistance, as the filer wrote it (column (h))."
+      - name: tax_year
+        description: "Tax year of the filing (integer calendar year)."
+      - name: source_url
+        description: "URL of the underlying 990 XML in the GivingTuesday data lake."
+      - name: filing_form
+        description: "Form the line was reported on: '990' (Schedule I Part II) | '990-PF' (Part XV grants paid)."
+      - name: dbt_loaded_at
+        description: "When dbt built the grant row (copied from grant.dbt_loaded_at)."

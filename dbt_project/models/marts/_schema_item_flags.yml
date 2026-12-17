@@ -44,6 +44,7 @@ models:
         description: "What subject_ref points at: 'item' | 'financial_item' | 'official'."
         data_type: text
       - name: state_code
+        description: "2-letter state code of the flagged subject (for threshold_structuring, the financial item's state from event_financial_item)."
         data_type: text
       - name: severity
         description: "UNVERIFIED anomaly strength in [0,1]. NOT a probability of wrongdoing."

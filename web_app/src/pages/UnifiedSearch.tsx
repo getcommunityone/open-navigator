@@ -1,12 +1,16 @@
 import { useState, useRef, useEffect } from 'react'
 import { PlacesHandoff } from '../components/search/PlacesHandoff'
+import { SpellingCorrection } from '../components/search/SpellingCorrection'
 import { placesHandoffMode } from '../lib/placesBrowseUrl'
 import { Link, useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import { useQuery, keepPreviousData } from '@tanstack/react-query'
 import api from '../lib/api'
+import { fetchTabCounts, PREVIEW_TYPES } from '../lib/searchTabCounts'
 import { fetchTopics, type TopicSummary } from '../api/topics'
 import { fetchMeetingBodies } from '../api/meetings'
 import { BodyFilterView } from '../components/BodyFilter'
+import StateSelect from '../components/StateSelect'
+import { withStateFilter } from '../lib/searchStateFilter'
 import { sanitizeBody, meetingsScopeLabel } from '../lib/bodyFilter'
 import { fetchPolicyQuestions, type PolicyQuestionSummary } from '../api/policyQuestions'
 import { withSpan } from '../instrumentation'
@@ -98,6 +102,9 @@ interface SearchResult {
 
 interface SearchResponse {
   query: string
+  // #4141: the spelling searched when the typed query matched nothing (null when searched as typed).
+  corrected_query?: string | null
+  corrected_from?: string | null
   total_results: number
   type_totals?: {
     leaders?: number
@@ -708,6 +715,10 @@ function UnifiedSearchInner() {
       } catch (e) {
         setJurisdictionDetails([])
       }
+    } else {
+      // #4144: no state in the URL means All States, so the filter and the results agree.
+      setSelectedState('')
+      setEffectiveState('')
     }
     if (typesParam) {
       const types = typesParam.split(',').map(t => t.trim()).map(normalizeTypeAlias).filter(t =>
@@ -730,7 +741,8 @@ function UnifiedSearchInner() {
       
       const params: any = {
         q: debouncedQuery,
-        types: 'meetings,decisions,causes,leaders,persons,organizations,bills,topics,questions',
+        // #4139: at most four types per pause in typing (was nine), so a preview sends at most eight queries.
+        types: PREVIEW_TYPES.join(','),
         limit: 3
       }
       
@@ -814,11 +826,18 @@ function UnifiedSearchInner() {
     queryKey: ['search-tab-counts', activeQuery, [...selectedTypes].sort().join(','), selectedState, selectedCity, sortBy, nteeCategory, orgTypesKey, selectedTopicId, selectedCauseId, selectedQuestionId, selectedDocType, selectedEin, includeFullText, selectedBody],
     queryFn: async () => {
       if (!searchEnabled) return null
-      const params: Record<string, unknown> = { ...buildSearchParams(), types: selectedTypes.join(','), limit: 1, page: 1 }
+      // #4139: counts only (no row searches or snippets); fetchTabCounts asks for the few types the API can't count
+      // that way with the old limit=1 call, so the tabs and their real totals are unchanged.
       // Real per-sub-type org counts for the Filters' organization-type list (#1221).
-      if (selectedTypes.includes('organizations')) params.facets = 'org_type'
-      const response = await api.get('/search/', { params })
-      return response.data
+      const extra: Record<string, unknown> = selectedTypes.includes('organizations') ? { facets: 'org_type' } : {}
+      const data = await fetchTabCounts(
+        async (params) => (await api.get('/search/', { params })).data,
+        buildSearchParams(),
+        selectedTypes,
+        extra,
+      )
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- same untyped response the old api.get returned
+      return data as any
     },
     enabled: !!searchEnabled,
     placeholderData: keepPreviousData,
@@ -997,6 +1016,21 @@ function UnifiedSearchInner() {
       if (placeChanged) setCurrentPage(1)
     }
   }, [placeKey, placeBodies, searchParams, selectedState, selectedCity, setSearchParams])
+
+  /**
+   * Choose a state (#4144): runs the search from page 1. The new state is written to the URL here, because a deferred
+   * handleSearch() would still hold the state from before the change and put that one back.
+   */
+  const changeState = (next: string) => {
+    setSelectedState(next)
+    setEffectiveState(next)
+    setJurisdictionDetails([]) // the old state's city, county and districts
+    setActiveQuery(query)
+    setShowSuggestions(false)
+    setCurrentPage(1)
+    setActiveTab('')
+    setSearchParams((prev) => withStateFilter(prev, next, query))
+  }
 
   /** Choose a body: writes ?body=, back to page 1. */
   const changeBody = (next: string) => {
@@ -2266,7 +2300,7 @@ function UnifiedSearchInner() {
                     onClick={() => handleSearch()}
                     className="text-sm text-primary-600 hover:text-primary-700 font-medium"
                   >
-                    See all {previewResults.total_results} results →
+                    See all results →
                   </button>
                 </div>
                   </>
@@ -2312,10 +2346,8 @@ function UnifiedSearchInner() {
                 <span className="inline-flex items-center gap-1 px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-sm">
                   State: {selectedState}
                   <button
-                    onClick={() => {
-                      setSelectedState('')
-                      setTimeout(() => handleSearch(), 0)
-                    }}
+                    onClick={() => changeState('')}
+                    aria-label="Remove the state filter"
                     className="hover:bg-blue-200 rounded-full p-0.5"
                   >
                     <XMarkIcon className="h-3 w-3" />
@@ -2559,25 +2591,15 @@ function UnifiedSearchInner() {
 
                 {/* State Filter */}
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label htmlFor="search-state-filter" className="block text-sm font-medium text-gray-700 mb-2">
                     State
                   </label>
-                  <select
+                  <StateSelect
+                    id="search-state-filter"
                     value={selectedState}
-                    onChange={(e) => {
-                      setSelectedState(e.target.value)
-                      setCurrentPage(1)
-                      setTimeout(() => handleSearch(), 0)
-                    }}
+                    onChange={changeState}
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 text-gray-900 bg-white"
-                  >
-                    <option value="" className="text-gray-900">All States</option>
-                    <option value="AL" className="text-gray-900">Alabama</option>
-                    <option value="GA" className="text-gray-900">Georgia</option>
-                    <option value="MA" className="text-gray-900">Massachusetts</option>
-                    <option value="WA" className="text-gray-900">Washington</option>
-                    <option value="WI" className="text-gray-900">Wisconsin</option>
-                  </select>
+                  />
                 </div>
 
                 {/* Body filter: appears once a state and city are chosen (#2823) */}
@@ -2841,7 +2863,12 @@ function UnifiedSearchInner() {
                       setSelectedDocType('')
                       setIncludeFullText(false)
                       setSelectedTypes([...DEFAULT_RESULT_TYPES])
-                      setTimeout(() => handleSearch(), 0)
+                      setJurisdictionDetails([])
+                      setActiveQuery(query)
+                      setCurrentPage(1)
+                      setActiveTab('')
+                      // #4144: only the search text stays. A deferred handleSearch() would put the old filters back.
+                      setSearchParams(query.trim() ? { q: query } : {})
                     }}
                     className="w-full px-4 py-2.5 bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300 transition-colors font-medium"
                   >
@@ -2900,10 +2927,16 @@ function UnifiedSearchInner() {
                     active tab's current page (pagination is per-tab). */}
                 <div className="mb-6">
                   <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+                  <div>
                   <h2 className="text-xl font-semibold text-gray-900">
                     {(tabCountsData?.total_results ?? searchResults.total_results).toLocaleString()} results
                     {searchResults.query ? ` for "${searchResults.query}"` : ''}
                   </h2>
+                  <SpellingCorrection
+                    correctedQuery={searchResults.corrected_query}
+                    correctedFrom={searchResults.corrected_from}
+                  />
+                  </div>
                   {/* Visible sort (#1009): the Filters panel's select is the same state. */}
                   <label className="inline-flex items-center gap-2 text-sm text-gray-700">
                     <span>Sort</span>

@@ -15,11 +15,12 @@ def reply(side: str, evidence: str | None, kind: str = "resident") -> dict:
     return {"speaker_kind": kind, "answers": [{"question": s, "side": side, "evidence": evidence} for s in SLUGS]}
 
 
-def test_data_centers_is_a_question_side_topic_for_the_free_reading():
+def test_data_centers_is_a_question_side_topic():
     assert SLUGS and all(s.startswith("data-centers.") for s in SLUGS)
     assert "data-centers" in qs.COMMENT_PATTERNS
-    # The paid prompt is still written only for its hand-checked topics: data centers go through --export/--answers.
-    assert "data-centers" not in qs.PROMPTED_TOPICS
+    # Its paid prompt (#4133) says a yes on a ban is against data centers.
+    assert "data-centers" in qs.PROMPTED_TOPICS
+    assert 'Backing a ban, a moratorium, a pause' in qs.system_for("data-centers", QUESTIONS)
 
 
 @pytest.mark.parametrize(

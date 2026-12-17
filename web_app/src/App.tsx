@@ -27,6 +27,8 @@ import Settings from './pages/Settings'
 import PeopleFinder from './pages/PeopleFinder'
 import PersonDetail from './pages/PersonDetail'
 import DebateFinder from './pages/DebateGrader'
+import KeepQueryRedirect from './components/KeepQueryRedirect'
+import { ADMIN_JURISDICTION_QUALITY, ADMIN_STORY_QUALITY } from './utils/adminPaths'
 import Profile from './pages/Profile'
 import FeedSetup from './pages/FeedSetup'
 import Explore from './pages/Explore'
@@ -337,9 +339,10 @@ function App() {
               </LazyRouteBoundary>
             }
           />
-          <Route path="jurisdiction-quality" element={<JurisdictionMappingQualityPage />} />
-          <Route path="story-quality" element={<StoryQualityPage />} />
-          {/* Lighthouse report + batch jobs moved to the Admin area; keep old URLs working. */}
+          {/* Data quality and Story quality are for admins only (#4146). Lighthouse report + batch jobs moved to the
+              Admin area before them; keep old URLs working. */}
+          <Route path="jurisdiction-quality" element={<KeepQueryRedirect to={ADMIN_JURISDICTION_QUALITY} />} />
+          <Route path="story-quality" element={<KeepQueryRedirect to={ADMIN_STORY_QUALITY} />} />
           <Route path="lighthouse-report" element={<Navigate to="/admin/lighthouse-report" replace />} />
           <Route path="batch-jobs" element={<Navigate to="/admin/batch-jobs" replace />} />
           <Route path="map/us/:vintage/:metric" element={<CensusDrilldownMapPage />} />
@@ -366,6 +369,8 @@ function App() {
           <Route path="website-lookup" element={<WebsiteLookupAdminPage />} />
           <Route path="facebook-meetings" element={<FacebookMeetingsAdminPage />} />
           <Route path="news-refresh" element={<NewsRefreshAdminPage />} />
+          <Route path="jurisdiction-quality" element={<JurisdictionMappingQualityPage />} />
+          <Route path="story-quality" element={<StoryQualityPage />} />
         </Route>
         <Route path="bill/:billId" element={<BillDetail />} />
         <Route path="ordinances/:ordinanceUid" element={<OrdinanceDetail />} />
@@ -415,7 +420,7 @@ function App() {
         <Route path="support" element={<Support />} />
         <Route
           path="build/jurisdiction-mapping-quality"
-          element={<Navigate to="/data-explorer/jurisdiction-quality" replace />}
+          element={<KeepQueryRedirect to={ADMIN_JURISDICTION_QUALITY} />}
         />
         <Route path="hackathons" element={<Hackathons />} />
         <Route path="opensource" element={<OpenSource />} />

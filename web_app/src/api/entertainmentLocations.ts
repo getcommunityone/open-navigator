@@ -46,3 +46,17 @@ export async function fetchEntertainmentLocations(params: { bbox: readonly [numb
   })
   return res.data
 }
+
+/** How many music venues, arenas and parks are mapped in each state (`GET /api/entertainment/location-states`). */
+export interface EntertainmentLocationStates {
+  available: boolean
+  attribution: string
+  attribution_url: string
+  coverage_note: string
+  states: { state_code: string; total: number; music_venues: number; arenas_or_stadiums: number; parks: number }[]
+}
+
+export async function fetchEntertainmentLocationStates(): Promise<EntertainmentLocationStates> {
+  const res = await api.get<EntertainmentLocationStates>('/entertainment/location-states')
+  return res.data
+}

@@ -12,6 +12,9 @@ in the [`Makefile`](https://github.com/getcommunityone/open-navigator/blob/main/
 [quickstart](../quickstart.md#database-backups) covers the one-time Drive setup. Tracking issue:
 [#1775](https://github.com/getcommunityone/open-navigator/issues/1775).
 
+How big everything is, and where each kind of data should live:
+[Data size and storage](../development/data-size-and-storage.md).
+
 ## What each command copies
 
 | Command | Copies | Personal data in the file? | Where it goes |
@@ -88,12 +91,33 @@ dropdb -h localhost -p 5433 runtime_restore_check   # when done: it holds person
 
 The views over these tables (`follow_daily_count`, `email_subscription_daily_count`) are restored with them.
 
+### Copying it to Google Drive (owner's choice, 16 December 2026)
+
+The owner chose their own Google Drive for the private files, and said a daily job may read the live database for
+this, read-only, as long as each dump fits Google Drive's daily upload limit (750 GB per account).
+
+```bash
+# Once, in the .env of the machine that runs the job: a folder Google Drive for Desktop syncs, outside the repository
+RUNTIME_BACKUP_DRIVE_DIR="/mnt/i/My Drive/open-navigator-private"
+
+python -m hosting.backup.runtime_tables --target prod --out /path/to/private/folder --upload-drive
+```
+
+- `--upload-drive` copies the finished dump into `RUNTIME_BACKUP_DRIVE_DIR` (through a `.partial` file), then deletes
+  this command's own files there older than `--keep-days` (30). Drive for Desktop syncs the folder off the machine,
+  the same way `make backup` works. The Drive sign-in stays in the Drive app; the command reads only the folder path,
+  never a credential.
+- It checks the folder before dumping: if the setting is missing, the folder doesn't exist (the drive isn't mounted),
+  or it is inside the repository, it stops and nothing is dumped.
+- If a dump is over the daily upload limit (`--drive-daily-limit-bytes`, default 750 GB), it is not copied. The
+  command logs a warning and still exits 0; the local dump stays and nothing on Drive is deleted.
+- Use a folder only the owner can open. The file holds names, emails and phone numbers.
+
 ## Still open on #1775
 
-Each needs the owner's choice or the live database:
+Each needs the owner's machine or the live database:
 
-- **Where the private files are kept** (the owner's Drive or cloud storage), and that a job may read the production
-  database every day.
-- **The daily schedule** that runs the command above on the owner's machine.
+- **The daily schedule** that runs the command above with `--upload-drive` on the owner's machine, with
+  `RUNTIME_BACKUP_DRIVE_DIR` set.
 - **One restore of a real day's file** into an empty database, following the steps above, with the date and result
   added to this page. The steps have not been run on a real file yet.

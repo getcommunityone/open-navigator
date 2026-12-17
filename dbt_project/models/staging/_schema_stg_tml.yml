@@ -9,15 +9,39 @@ models:
       hall phone (city hall number only), profile URL, state_code + state. Feeds contact_official.
     columns:
       - name: tml_individual_id
+        description: "TML directory id of the individual official."
         tests: [not_null]
       - name: full_name
+        description: "The official's name as the TML directory lists it (a public officeholder)."
         tests: [not_null]
       - name: office
+        description: "Always 'government' (the kind of office, for contact_official)."
         tests:
           - accepted_values:
               values: ['government']
       - name: state_code
+        description: "Always 'TX'."
         tests: [not_null]
+      - name: tml_city_id
+        description: "TML directory id of the city; FK to bronze.bronze_tml_city."
+      - name: title
+        description: "The official's title as listed, e.g. 'Mayor' or 'City Secretary'."
+      - name: jurisdiction_name
+        description: "City name from the TML city profile."
+      - name: county
+        description: "County named on the TML city profile."
+      - name: website_url
+        description: "City website from the TML city profile."
+      - name: phone
+        description: "City hall phone number: kept only when the official's listed phone has the same digits as the city profile's phone, else null (privacy, #2520)."
+      - name: source_url
+        description: "The individual's TML directory profile URL."
+      - name: state
+        description: "Always 'Texas'."
+      - name: is_current
+        description: "Always true: the directory lists current officeholders."
+      - name: fetched_at
+        description: "When the loader fetched the official's listing."
     tests:
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [tml_city_id, tml_individual_id, title]

@@ -162,8 +162,8 @@ describe('the notify call and GA', () => {
     }
     reportSubscribe(state, 'AL')
     expect(ga.events).toEqual([
-      { name: 'subscribe', params: { content_type: 'place', item_id: 'test_place_al', state_code: 'AL' } },
-      { name: 'subscribe', params: { content_type: 'weekly_email' } },
+      { name: 'follow', params: { content_type: 'place', item_id: 'test_place_al', state_code: 'AL' } },
+      { name: 'subscribe_town_newsletter' },
     ])
   })
 
@@ -179,7 +179,7 @@ describe('the notify call and GA', () => {
     }
     reportSubscribe(base)
     reportSubscribe({ ...base, created: false, weekly_email: true })
-    expect(ga.events).toEqual([{ name: 'subscribe', params: { content_type: 'place', item_id: 'test_place_al' } }])
+    expect(ga.events).toEqual([{ name: 'follow', params: { content_type: 'place', item_id: 'test_place_al' } }])
   })
 
   it('turning it on is subscribe, off is unsubscribe, a repeat is nothing', () => {
@@ -188,9 +188,9 @@ describe('the notify call and GA', () => {
     reportNotify({ target_type: 'place', target_uid: 'test_place_al', on: false, changed: false })
     reportNotify({ target_type: 'topic', target_uid: 'data-centers', on: true, changed: true })
     expect(ga.events).toEqual([
-      { name: 'subscribe', params: { content_type: 'weekly_email' } },
+      { name: 'subscribe_town_newsletter' },
       { name: 'unsubscribe', params: { content_type: 'weekly_email' } },
-      { name: 'subscribe', params: { content_type: 'topic_alert' } },
+      { name: 'set_alert', params: { content_type: 'topic' } },
     ])
   })
 })

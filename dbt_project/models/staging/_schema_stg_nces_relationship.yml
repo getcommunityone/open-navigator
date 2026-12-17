@@ -26,3 +26,9 @@ models:
                 max_value: 1
       - name: vintage_year
         description: "The file's school year vintage, as an integer (the first 4-digit year in the raw text)."
+      - name: land_area_m2
+        description: "Land area of this district part inside the county, in square metres, as the NCES file gives it; null when the file gives no area."
+      - name: district_land_area_m2
+        description: "The district's total land area across all its counties, in square metres, as the NCES file gives it."
+      - name: source_url
+        description: "URL of the NCES EDGE file the row was loaded from."

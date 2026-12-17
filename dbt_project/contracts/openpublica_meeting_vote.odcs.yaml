@@ -93,14 +93,17 @@ schema:
     name: yes_count
     logicalType: integer
     physicalType: integer
+    description: Votes for, from a tally written in the bullet ("(7-0)", "passed 5-1"); only when the two counts add up to 2-25. Null when no tally is written.
   - id: no_count
     name: no_count
     logicalType: integer
     physicalType: integer
+    description: Votes against, from the same written tally as yes_count. Null when no tally is written.
   - id: is_unanimous
     name: is_unanimous
     logicalType: boolean
     physicalType: boolean
+    description: True when the bullet says unanimous or unanimously. False does not mean the vote was split.
   - id: members_opposed
     name: members_opposed
     logicalType: object

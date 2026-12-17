@@ -31,9 +31,11 @@ models:
           - unique
           - not_null
       - name: source_event_id
+        description: "Event id of the analyzed video (bronze_event_youtube.event_id), as written by the text policy pipeline."
         tests:
           - not_null
       - name: decision_id
+        description: "Id of the contested decision within its analysis (sequential D001, D002, ...)."
         tests:
           - not_null
       - name: video_id
@@ -55,3 +57,27 @@ models:
               field: jurisdiction_id
               config:
                 where: "jurisdiction_id is not null"
+      - name: extraction_key
+        description: "Text key source_event_id|decision_id|source_ai_model; event_policy_decision_id is its md5."
+      - name: subject_id
+        description: "Slug of the subject the decision is about, as the AI wrote it."
+      - name: jurisdiction_name
+        description: "Resolved jurisdiction name, from event_youtube_with_jurisdiction by video_id. Null when the video is not in that view."
+      - name: state_code
+        description: "Two-letter state code, from event_youtube_with_jurisdiction by video_id."
+      - name: state
+        description: "Full state name, from event_youtube_with_jurisdiction by video_id."
+      - name: event_date
+        description: "Meeting date, from event_youtube_with_jurisdiction by video_id."
+      - name: headline
+        description: "Short headline for the decision written by the AI."
+      - name: outcome
+        description: "Outcome of the decision as the AI read it (for example Approved or Adopted). Free text."
+      - name: legislation_refs
+        description: "JSON array of leg_id slugs (see event_policy_bill.leg_id) this decision refers to."
+      - name: vote_tally
+        description: "JSON object with the recorded vote (yes and no counts), as the AI wrote it."
+      - name: source_ai_model
+        description: "Name of the AI model that wrote the analysis."
+      - name: extracted_at
+        description: "When the row was written to bronze.bronze_policy_decisions (the persist time of the analysis)."

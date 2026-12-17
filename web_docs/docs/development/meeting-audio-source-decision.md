@@ -82,6 +82,9 @@ does not widen the rule anywhere else.
   YouTube session. Since 2026-12-13 a person may refresh it when it goes stale, under the rule in
   AGENTS.md ("YouTube sign-in cookies", [#3483](https://github.com/getcommunityone/open-navigator/issues/3483));
   this replaces the earlier limit of "the existing cookies file only, no new cookies".
+  The cookies file is sent only when YouTube answers "sign in", once per video, and never after a 403 or 429
+  ([#4149](https://github.com/getcommunityone/open-navigator/issues/4149)). Until 2026-12-16 it went out with
+  every request, and YouTube refused every sound file with a 403.
   yt-dlp sends its default browser-style headers; the EJS solver is fetched from GitHub at run time. YouTube is reached only through the VPN guard
   ([#488](https://github.com/getcommunityone/open-navigator/issues/488)).
 - **Audio only,** re-encoded to mono Opus at 24 kbps (10.9 MB an hour, measured) on every scope (#3898).
@@ -91,6 +94,18 @@ does not widen the rule anywhere else.
 
 When a government portal (SuiteOne, Granicus) hosts the same meeting, the portal is the better source:
 its terms allow access. Preferring it is [#1256](https://github.com/getcommunityone/open-navigator/issues/1256).
+
+### archive.org before YouTube (December 16, 2026)
+
+Open Publica keeps a copy of most of its recordings on archive.org, usually with a small MP3 beside the video. The
+downloader reads those from archive.org, including the copy of a video that is also on YouTube, so they cost YouTube no
+request ([#4127](https://github.com/getcommunityone/open-navigator/issues/4127)). On that date
+`public.meeting_openpublica` had 32,631 archive.org meetings from 2026, about 54,662 hours.
+
+- `--fetch-from archive` downloads only what archive.org holds. `--fetch-from youtube` downloads only the rest.
+- `--scope openpublica` covers every Open Publica meeting of the year.
+- Requests go one at a time as `open-navigator`. A 403 or a second 429 counts as a block, as it does for YouTube.
+- Recordings on any other host are counted and left out until #1256.
 
 ## How to run it
 

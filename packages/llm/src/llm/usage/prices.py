@@ -13,6 +13,9 @@ from typing import Any
 
 PRICES_FILE = Path(__file__).with_name("prices.yaml")
 _RATE_KEYS = ("input_usd_per_1m", "output_usd_per_1m")
+#: Stages that send a recording, so their input is priced at the model's audio rate when it has one (#4088). The log
+#: holds one input count, not the split, so the few prompt tokens are priced as audio too: an upper bound.
+AUDIO_STAGES = ("audio_extract", "audio_transcribe")
 _WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
 
@@ -103,7 +106,8 @@ def model_price(
 
 
 def call_cost_usd(row: dict[str, Any], prices: dict[str, Any]) -> float | None:
-    """One call's cost: uncached input at the input rate, cached input at the
+    """One call's cost: uncached input at the input rate (the audio rate for a call in
+    :data:`AUDIO_STAGES`, when the price has one), cached input at the
     cached rate, output plus thinking at the output rate. ``None`` when a price or
     a token count needed for it is missing."""
     rates = model_price(
@@ -116,8 +120,11 @@ def call_cost_usd(row: dict[str, Any], prices: dict[str, Any]) -> float | None:
     thinking = row.get("thinking_token_count") or 0
     if cached and not _positive(rates.get("cached_input_usd_per_1m")):
         return None
+    input_rate = rates["input_usd_per_1m"]
+    if row.get("stage") in AUDIO_STAGES and _positive(rates.get("audio_input_usd_per_1m")):
+        input_rate = rates["audio_input_usd_per_1m"]
     cost = (
-        max(input_tokens - cached, 0) * rates["input_usd_per_1m"]
+        max(input_tokens - cached, 0) * input_rate
         + cached * (rates.get("cached_input_usd_per_1m") or 0)
         + (output_tokens + thinking) * rates["output_usd_per_1m"]
     ) / 1_000_000

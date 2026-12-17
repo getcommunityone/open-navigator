@@ -1,9 +1,17 @@
-{# work_mem 128MB (SET LOCAL, so only this model's transaction): the row_number() dedupe sorts ~10M lines, which spilled
+{# work_mem 128MB (SET LOCAL, so only this model's transaction): a full build's dedupe sorts ~10M lines, which spilled
    ~3.5 GB of temp files at the 4 MB server default (#3663). #}
 {{ config(
-    materialized='table',
+    materialized='incremental',
+    incremental_strategy='append',
+    on_schema_change='append_new_columns',
+    indexes=[{'columns': ['filing_key'], 'type': 'btree'}],
     tags=['intermediate', 'money'],
-    pre_hook=["set local work_mem = '128MB'"]
+    pre_hook=[
+      "set local work_mem = '128MB'",
+      "set local max_parallel_workers_per_gather = 4",
+      "set local enable_mergejoin = off",
+      "{{ drop_stale_grant_filings() }}"
+    ]
 ) }}
 
 /*
@@ -26,81 +34,35 @@
         filing still collapse on grant_id, as before. The bronze rows stay.
 
     A cheap keyword prefilter keeps the regex patterns off the ~10M lines that cannot match.
+
+    INCREMENTAL by filing (#4054): a full build reads and sorts ~10M lines and took 27 minutes when nothing had changed.
+    int_grants__filing lists every filing in bronze with a hash of its lines. A run first deletes the lines of filings that
+    are gone, amended, changed or classified by older rules (drop_stale_grant_filings), then reads only the latest filings
+    that have no lines here. Load times can't be used: the loaders reload whole files, so every row gets a new one.
+    line_rule_version covers the patterns seed and the `line_rules` number in macros/incremental_grants.sql.
 */
 
 with
 
--- Read twice (the filing list, then the lines), so never materialized: a copy of ~10M wide lines passes the 5 GB
--- temp_file_limit.
-lines as not materialized (
-    select
-        {{ dbt_utils.generate_surrogate_key([
-            'grantor_ein', 'grantor_name', 'tax_year',
-            'grantee_name', 'grantee_ein', 'grantee_city',
-            'grantee_state_code', 'grantee_zip', 'irc_section',
-            'cash_grant_amount', 'noncash_assistance_amount',
-            'valuation_method', 'noncash_description', 'purpose', 'source_url'
-        ]) }}                                          as grant_id,
-        grantor_ein, grantor_name, tax_year,
-        grantee_name, grantee_ein, grantee_city,
-        grantee_state_code, grantee_zip, irc_section,
-        cash_grant_amount, noncash_assistance_amount,
-        valuation_method, noncash_description, purpose, source_url,
-        filing_form, is_same_charity_transfer,
-        substring(source_url from '([0-9]{8,32})[^/]*$')  as filing_object_id
-    from (
-        select
-            grantor_ein, grantor_name, tax_year,
-            grantee_name, grantee_ein, grantee_city,
-            grantee_state_code, grantee_zip, irc_section,
-            cash_grant_amount, noncash_assistance_amount,
-            valuation_method, noncash_description, purpose, source_url,
-            '990'::text as filing_form, is_same_charity_transfer
-        from {{ ref('stg_grants_gt990__schedule_i') }}
-        union all
-        select
-            grantor_ein, grantor_name, tax_year,
-            grantee_name, grantee_ein, grantee_city,
-            grantee_state_code, grantee_zip, irc_section,
-            cash_grant_amount, noncash_assistance_amount,
-            valuation_method, noncash_description, purpose, source_url,
-            '990-PF'::text as filing_form, is_same_charity_transfer
-        from {{ ref('stg_grants_gt990pf__grants') }}
-    ) u
-),
-
--- #3791: keep only the latest filing per grantor, tax year and form (an amended return replaces the original).
--- Object ids are digit strings: compare by length first, then text, so a longer id never loses to a shorter one.
--- It sorts the short list of filings and joins back: a window over all ~10M wide lines spilled past temp_file_limit.
--- The keys are coalesced so the join can hash (a missing value matches a missing value, as a window partition does).
-best_filing as (
-    select distinct on (grantor_key, year_key, filing_form)
-        grantor_key, year_key, filing_form, object_key
-    from (
-        select distinct
-            coalesce(grantor_ein::text, '')  as grantor_key,
-            coalesce(tax_year::text, '')     as year_key,
-            filing_form,
-            coalesce(filing_object_id, '')   as object_key
-        from lines
-    ) f
-    order by grantor_key, year_key, filing_form, length(object_key) desc, object_key desc
-),
-
-latest_filing as (
-    select l.*
-    from lines l
-    inner join best_filing b
-        on b.grantor_key = coalesce(l.grantor_ein::text, '')
-       and b.year_key = coalesce(l.tax_year::text, '')
-       and b.filing_form = l.filing_form
-       and b.object_key = coalesce(l.filing_object_id, '')
-),
-
--- Drop ONLY fully-identical duplicate lines (same grant_id = identical across every grain column).
+-- The lines of the latest filing per grantor, tax year and form (#3791) that has no lines here (the stale ones were just
+-- deleted), without the ONLY fully-identical duplicates (same grant_id = identical across every grain column).
+-- #4129: the filings are a semi-join on the table itself, not a CTE, so the parallel workers share the one big sort (by
+-- grant_id) and each keeps its part of it in its own temp files. The filing's hash and rule version are joined after the
+-- sort, so they don't widen it.
 deduped as (
     select *
-    from (select *, row_number() over (partition by grant_id) as _dupe_rn from latest_filing) d
+    from (
+        select l.*, row_number() over (partition by l.grant_id) as _dupe_rn
+        from {{ ref('int_grants__source_line') }} l
+        where exists (
+            select 1 from {{ ref('int_grants__filing') }} f
+            where f.filing_key = l.filing_key
+              and f.is_latest
+              {% if is_incremental() %}
+              and not exists (select 1 from {{ this }} t where t.filing_key = f.filing_key)
+              {% endif %}
+        )
+    ) d
     where _dupe_rn = 1
 ),
 
@@ -132,5 +94,10 @@ select
     valuation_method, noncash_description, purpose, source_url,
     filing_form, is_same_charity_transfer,
     (is_same_charity_transfer and filing_form = '990-PF') as is_left_out_transfer,
-    patient_assistance_rule_id
-from classified
+    patient_assistance_rule_id,
+    filing_key, filing_hash, line_rule_version
+from classified c
+inner join (
+    select filing_key as key, content_hash as filing_hash, {{ grant_line_rule_version() }} as line_rule_version
+    from {{ ref('int_grants__filing') }}
+) f on f.key = c.filing_key

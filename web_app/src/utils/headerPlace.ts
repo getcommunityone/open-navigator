@@ -236,3 +236,12 @@ export function thisWeekHref(state: HeaderPlaceState): string | null {
   if (!place?.city) return null
   return `/this-week?${new URLSearchParams({ state: place.stateCode, city: place.city }).toString()}`
 }
+
+/** Where the weekly email and the topic alerts are switched on or off: Settings → Following (#4130). */
+export const SUBSCRIPTIONS_PATH = '/settings?section=account&tab=following'
+
+/** The past newsletters of the header's place (#4130). With no town named, the page asks for one. */
+export function newsletterArchiveHref(state: HeaderPlaceState): string {
+  const week = thisWeekHref(state)
+  return week ? `${week}&view=archive` : '/this-week?view=archive'
+}

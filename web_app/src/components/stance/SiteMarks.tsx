@@ -79,6 +79,11 @@ export default function SiteMarks({ marks, unit, near, onPick, onHover, onCluste
   )
 }
 
+/** A state circle's number: exact under 1,000, else "1.3k" or "13k", so it fits the circle; the hover says it exactly (#3978). */
+export function bubbleLabel(n: number): string {
+  return n < 1000 ? String(n) : n < 9950 ? `${(n / 1000).toFixed(1)}k` : `${Math.round(n / 1000)}k`
+}
+
 /**
  * The national sites map (#2253): one circle per state, drawn like a drilled map's cluster circle (#2801), sized by its count with the count in white, like the Data
  * explorer's Bubbles view. `onEnter` / `onPick` take the state code, so hover and click act as on the state's shape.
@@ -109,8 +114,8 @@ export function StateSiteBubbles({
           <circle cx={b.x} cy={b.y} r={b.r} fill={STATE_BUBBLE_FILL} stroke="#ffffff" strokeWidth={unit * 0.35} filter={`url(#${shadowId})`}>
             <title>{stateBubbleTitle(nameOf(b.code), b)}</title>
           </circle>
-          <text x={b.x} y={b.y} textAnchor="middle" dominantBaseline="central" fill="#ffffff" pointerEvents="none" style={{ fontSize: Math.min(b.r * 0.95, unit * 2.2), fontWeight: 700, fontFamily: "'Source Sans 3', system-ui, sans-serif" }}>
-            {b.n.toLocaleString('en-US')}
+          <text x={b.x} y={b.y} textAnchor="middle" dominantBaseline="central" fill="#ffffff" pointerEvents="none" style={{ fontSize: Math.min(b.r * 0.95, unit * 2.2, (b.r * 1.7) / (0.52 * bubbleLabel(b.n).length)), fontWeight: 700, fontFamily: "'Source Sans 3', system-ui, sans-serif" }}>
+            {bubbleLabel(b.n)}
           </text>
         </g>
       ))}

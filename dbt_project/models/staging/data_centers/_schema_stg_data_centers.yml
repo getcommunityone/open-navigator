@@ -136,23 +136,93 @@ models:
     description: "The nearest street address of a data center site with no address of its own (#3482); one row per site, found addresses only."
     columns:
       - name: data_center_site_id
+        description: "The data center site (data_center_site) the address belongs to. Primary key."
         tests: [unique, not_null]
       - name: address_source
+        description: "Where the address came from: usa_structures_building (the matched building's address in USA Structures) or nominatim_reverse (OpenStreetMap Nominatim reverse lookup at the point)."
         tests:
           - accepted_values:
               values: ['usa_structures_building', 'nominatim_reverse']
+      - name: address
+        description: "Nearest street address found for the site's point, trimmed."
+      - name: fetched_at
+        description: "When the loader looked the address up."
   - name: stg_usa_structure
     description: "USA Structures building outlines near data center sites (#2557), typed; one row per building UUID."
     columns:
       - name: structure_uuid
+        description: "The building's UUID in USA Structures. Primary key."
         tests: [unique, not_null]
       - name: geom
+        description: "Building outline as PostGIS geometry (WGS 84), used to match a site to its building."
         tests: [not_null]
+      - name: build_id
+        description: "USA Structures BUILD_ID of the building."
+      - name: occupancy_class
+        description: "USA Structures occupancy class (OCC_CLS), for example Commercial or Industrial."
+      - name: primary_occupancy
+        description: "USA Structures primary occupancy (PRIM_OCC)."
+      - name: secondary_occupancy
+        description: "USA Structures secondary occupancy (SEC_OCC)."
+      - name: square_feet
+        description: "Building footprint area in square feet (SQFEET)."
+      - name: height_m
+        description: "Building height in metres (HEIGHT)."
+      - name: state_code
+        description: "2-letter state of the building's address (PROP_ST)."
+      - name: image_date
+        description: "Date of the imagery the outline was drawn from (IMAGE_DATE)."
+      - name: last_seen_at
+        description: "When the loader last fetched the building."
   - name: stg_data_center_structure_candidate
     description: "Every (data center site, nearby building) pair the loader found (#2557)."
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [data_center_site_id, structure_uuid]
+    columns:
+      - name: data_center_site_id
+        description: "The data center site (data_center_site) the building was found near."
+      - name: structure_uuid
+        description: "The building's UUID (stg_usa_structure)."
+      - name: radius_m
+        description: "Search radius in metres the loader used around the site's point."
+      - name: fetched_at
+        description: "When the loader found the pair."
+
+  - name: stg_data_center_news_item
+    description: >
+      News and company-announcement items about data centers (#532), from bronze_data_center_news_item (python -m
+      ingestion.data_centers.community_events). One row per item. Empty when the bronze table has not been created
+      yet, so dbt still builds.
+    columns:
+      - name: news_item_id
+        description: "Item id: md5 of source and URL."
+      - name: source
+        description: "Search or feed the item came from (for example youtube_search for a YouTube video)."
+      - name: url
+        description: "Link to the item."
+      - name: title
+        description: "Item title, trimmed."
+      - name: publisher
+        description: "Publisher, or the channel name for a YouTube video; null when blank."
+      - name: published_at
+        description: "When the item was published."
+      - name: published_on
+        description: "Publication date (UTC)."
+      - name: snippet
+        description: "Verbatim snippet the search returned; null when blank."
+      - name: company_key
+        description: "Key of the data center company (mdm_organization_data_center) whose press feed the item came from; null for other sources."
+      - name: body
+        description: "Title, plus ' — ' and the snippet when the snippet differs from the title: all the text the item carries."
+      - name: kinds
+        description: "Meeting words the item names: town_hall, community_meeting, open_house, information_session, public_meeting. For a YouTube video only the title is read."
+      - name: says_data_center
+        description: "True when the title or snippet says 'data center' (data_center_regex)."
+      - name: source_role
+        description: "article for news, press releases and web pages; for a YouTube video, news_coverage when the channel is a TV or radio news outlet, otherwise recording (#549)."
+      - name: first_seen_at
+        description: "When the loader first saw the item."
 
 unit_tests:
   # #2695: event_meeting_id is the meeting the analysis video names. An analysis with
