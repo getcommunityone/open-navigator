@@ -24,6 +24,7 @@ is the short form. The logo keeps its two lines, "CommunityOne" over "Navigator"
 | Chart sources ("CommunityOne Navigator, local meeting recordings …") | `web_app/src/utils/stanceGame.ts` |
 | Installed app (PWA manifest) | CommunityOne Navigator |
 | JSON-LD `Organization` and `WebSite` `name` | CommunityOne |
+| Copyright line (`LICENSE`), `CITATION.cff` and the credit we ask for | CommunityOne Navigator, linked to `https://www.communityone.com` (#4301) |
 | JSON-LD `alternateName` | "CommunityOne Navigator", "Open Navigator" |
 
 ## Where the old name stays
