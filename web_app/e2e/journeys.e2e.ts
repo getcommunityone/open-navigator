@@ -128,10 +128,14 @@ journey('03 resident adds a meeting to their calendar', async (page) => {
   await settle(page)
   const add = page.getByRole('button', { name: /add to (my )?calendar/i }).or(page.getByRole('link', { name: /add to (my )?calendar/i }))
   await expect(add.first()).toBeVisible({ timeout: 15_000 })
-  const download = page.waitForEvent('download', { timeout: 10_000 }).catch(() => null)
   await add.first().click()
-  const d = await download
-  if (d) expect(d.suggestedFilename()).toMatch(/\.ics$/)
+  // The button opens the choice: Google Calendar, or a calendar file for Apple or Outlook.
+  const download = page.waitForEvent('download', { timeout: 15_000 })
+  await page.getByRole('button', { name: /Apple or Outlook/ }).first().click()
+  expect((await download).suggestedFilename()).toMatch(/\.ics$/)
+  const events = await eventsFired(page)
+  expect(events, 'the calendar counts as an action').toContain('take_action')
+  expect(events).toContain('add_to_calendar')
 })
 
 // 4. A resident finds and contacts their representative.
@@ -143,8 +147,16 @@ journey('04 resident finds and contacts their representative', async (page) => {
   const email = page.getByRole('button', { name: /Email/ }).first()
   await email.scrollIntoViewIfNeeded()
   await email.click()
-  // Email opens the reader's own mail program (a mailto: link or a draft to copy); nothing is sent by us.
-  await expect(page.getByText(/@|copy|subject/i).first()).toBeVisible({ timeout: 10_000 })
+  // Email opens a panel; "Write the email" opens the reader's own mail program. Nothing is sent by us, and the test
+  // stops the mail program from opening.
+  const write = page.getByRole('link', { name: 'Write the email' }).first()
+  await expect(write).toBeVisible({ timeout: 10_000 })
+  expect(await write.getAttribute('href')).toMatch(/^mailto:/)
+  await write.evaluate((a) => a.addEventListener('click', (e) => e.preventDefault()))
+  await write.click()
+  const events = await eventsFired(page)
+  expect(events, 'the email counts as an action').toContain('take_action')
+  expect(events).toContain('email_official')
   expect(sent, 'the site itself sent a message').toEqual([])
   await noSidewaysScroll(page)
 })
@@ -165,7 +177,7 @@ journey('05 visitor discovers a local data center proposal', async (page) => {
 journey('06 visitor follows an issue', async (page) => {
   await page.goto(TOWN)
   await settle(page)
-  await page.getByRole('button', { name: /^Follow Tuscaloosa/ }).click()
+  await page.getByTestId('town-actions').getByRole('button', { name: /^Follow Tuscaloosa/ }).click()
   await expect(page.getByRole('button', { name: /Google|Sign in|Continue with/i }).or(page.getByRole('link', { name: /Google|Sign in|Continue with/i })).first()).toBeVisible({
     timeout: 10_000,
   })
@@ -187,7 +199,8 @@ journey('07 visitor subscribes to Our Town Weekly without an account', async (pa
   await box.fill('journey-test@example.invalid')
   await page.getByTestId('newsletter-signup').getByRole('button', { name: /^Get Our Town Weekly/ }).click()
   await expect(page.getByText(/check your (email|inbox)|confirm|almost|sent you|on its way/i).first()).toBeVisible({ timeout: 15_000 })
-  await expect(page.getByTestId('newsletter-signup').or(page.getByRole('form')).first()).toBeInViewport()
+  // The answer shows where the reader is, not off screen.
+  await expect(page.getByText(/check your (email|inbox)|confirm|almost|sent you|on its way/i).first()).toBeInViewport()
   expect(sent.length, 'the sign-up request was made').toBeGreaterThan(0)
   return `request answered here, nothing sent: ${sent[0]?.slice(0, 120)}`
 })
@@ -317,7 +330,7 @@ journey('16 phone visitor reaches each main action from the town page', async (p
     const box = await l.boundingBox()
     expect(box!.height, `${name} is big enough to tap`).toBeGreaterThanOrEqual(24)
   }
-  await expect(page.getByRole('button', { name: /^Follow Tuscaloosa/ })).toBeVisible()
+  await expect(page.getByTestId('town-actions').getByRole('button', { name: /^Follow Tuscaloosa/ })).toBeVisible()
   await page.goto(`${TOWN}/money`)
   await settle(page)
   await expect(page.getByRole('link', { name: /Give \$1 a year/ })).toBeVisible()
