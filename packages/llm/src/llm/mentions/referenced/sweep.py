@@ -56,23 +56,26 @@ class Known:
             if len(words) == 1 and not BRAND_RE.search(spelled[best].most_common(1)[0][0]) and (not letters or not where):
                 continue  # one everyday word is a name only for a listed brand, or as letters within one state
             self.phrases[(where, words)] = (spelled[best].most_common(1)[0][0], kinds[best].most_common(1)[0][0])
-        self.longest = max((len(words) for _, words in self.phrases), default=0)
+        self.longest: dict[str, int] = {}  # first word -> the longest phrase it starts; most words start none
+        for _, words in self.phrases:
+            self.longest[words[0]] = max(len(words), self.longest.get(words[0], 0))
 
     def find(self, text: str, state: str) -> list[tuple[str, str, str]]:
         """``(heard, name, type)`` for each phrase in ``text``, the longest first at each word."""
         spots = [m for m in _WORD.finditer(text) if m[0].strip(".'’-")]
         words = [m[0].strip(".'’-").lower() for m in spots]
-        out, i = [], 0
-        while i < len(words):
-            for n in range(min(self.longest, len(words) - i), 0, -1):
+        out, after = [], 0
+        for i, word in enumerate(words):
+            if i < after or word not in self.longest or not text[spots[i].start()].isupper():
+                continue
+            for n in range(min(self.longest[word], len(words) - i), 0, -1):
                 part = tuple(words[i : i + n])
                 hit = self.phrases.get((state, part)) or self.phrases.get(("", part))
                 heard = text[spots[i].start() : spots[i + n - 1].end()].strip(".'’-")
-                if hit and heard[0].isupper() and heard.split()[-1][0].isupper() and (n > 1 or self._one_word(heard, hit[0], text)):
+                if hit and heard.split()[-1][0].isupper() and (n > 1 or self._one_word(heard, hit[0], text)):
                     out.append((heard, *hit))
-                    i += n - 1
+                    after = i + n
                     break
-            i += 1
         return out
 
     @staticmethod

@@ -1,8 +1,11 @@
 """Organizations and leaders a meeting mentions (#4321). Names here are made up, apart from public figures."""
 
+from types import SimpleNamespace
+
 import pytest
 
-from llm.mentions.referenced import check, lines, officials, prompt, sweep
+from llm.mentions.referenced import check, lines, officials, prompt, run, sweep
+from llm.mentions.referenced.check import Reference
 
 
 def seg(text, start=0, speaker=1):
@@ -264,3 +267,39 @@ def test_the_sweep_leaves_out_this_place_and_names_already_found():
     assert len(sweep.sweep([line], _known(), "AL", "Testville")) == 1
     assert sweep.sweep([line], _known(), "AL", "Testville", {"home depot"}) == []
     assert sweep.sweep([line], _known(), "AL", "Home Depot") == []
+
+
+def _request(meeting: str, part: int, chars: int = 400) -> dict:
+    return {"custom_id": f"{meeting}_{part}", "params": {"system": "", "messages": [{"content": "x" * chars}]}}
+
+
+def test_a_meeting_is_bought_whole_or_not_at_all():
+    rates = {"input_usd_per_1m": 1.0, "output_usd_per_1m": 1.0}
+    groups = [[_request("a", 0), _request("a", 1)], [_request("b", 0), _request("b", 1)]]
+    one = run.estimate_usd(groups[0][0], rates)
+    picked, usd = run.fit(groups, 3.5 * one, rates)
+    assert [r["custom_id"] for r in picked] == ["a_0", "a_1"]
+    assert usd == pytest.approx(2 * one)
+
+
+def test_a_request_id_gives_back_its_meeting_and_part():
+    assert run.split_id("0b1-2c_13") == ("0b1-2c", 13)
+
+
+def test_a_swept_reference_says_where_it_came_from():
+    found = Reference("organization", "home depot", "Home Depot", "Home Depot", "company", None, None, "mention", "At Home Depot.", 7, "known")
+    row = run.reference_row("m1", found, "v3")
+    assert row[0] == "openpublica:m1"
+    assert row[-3:] == ("sweep", "high", "v3")
+
+
+def test_an_answer_that_is_not_json_is_not_ok():
+    def result(text: str, stop: str) -> SimpleNamespace:
+        message = SimpleNamespace(
+            usage=SimpleNamespace(input_tokens=5, output_tokens=2), content=[SimpleNamespace(type="text", text=text)], stop_reason=stop
+        )
+        return SimpleNamespace(custom_id="m1_2", result=SimpleNamespace(type="succeeded", message=message))
+
+    assert run.answer_row(result("[]", "end_turn"))["status"] == "ok"
+    cut = run.answer_row(result('[{"k":"org"', "max_tokens"))
+    assert (cut["meeting_id"], cut["part"], cut["status"], cut["answer"]) == ("m1", 2, "max_tokens", None)
