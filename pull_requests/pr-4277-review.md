@@ -4,51 +4,35 @@ branch: fix/4273-shared-link-place
 title: "fix(web_app): a shared link keeps its own place after a town is picked"
 author: jcbowyer
 reviewed_at: 2026-12-17
-reviewer: github-actions
-head_sha: d5ddb92110d3f8b8e57dbac6c17894ba49e7c692
-verdict: approve
+reviewer: claude (agent, same session that wrote the change)
+verdict: approve-with-nits
 ---
 
-# PR Review: fix(web_app): a shared link keeps its own place after a town is picked
+# PR Review: a shared link keeps its own place
 
 ## Summary
 
-Automated review (#648) for PR #4277 on `fix/4273-shared-link-place`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+`useStickyPlace` (#2426) mistook a freshly opened link for a page from before the reader's pick, because React Router
+names the first entry of every page load `default`. `entrySeenAt` counts the first entry of a page load as new when the
+browser says the load was a navigation.
 
-## Scope of Change
+## What was checked
 
-- `web_app/src/hooks/stickyRewrite.test.ts`
-- `web_app/src/hooks/useStickyPlace.ts`
-- `web_docs/docs/guides/data-stories.md`
-
-## CI Status
-
-See the PR checks on `d5ddb92110d3`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+- **The bug, before and after, in a browser.** Production builds with and without the change, the same steps, picking
+  35401 from the header. Without it, `/search?q=zoning&state=GA` and `/stories?state=GA` open on Tuscaloosa. With it,
+  both keep Georgia, on open and on reload.
+- **#2426 still holds.** Back to the first page of the visit shows the picked town in both builds.
+- **Once per page load.** `firstEntry` is turned off after the first look, so a later Back to that entry isn't taken
+  for a new link.
+- **Tests:** three new cases; the hook tests and the type check pass.
 
 ## Findings
 
-### 🔴 Blocking (Critical)
+### Blocking
 
 None.
 
-### 🟡 Should fix (Important)
+### Nits
 
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+- A link opened with the browser's own Back from another site (`back_forward`) keeps the #2426 behaviour. That is the
+  same rule as before, and is what the issue asks for.
