@@ -1,0 +1,14 @@
+/* #4218: each district's number sits on it, small and quiet, so the streets stay readable. */
+.leaflet-tooltip.council-district-label {
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid #0f766e;
+  border-radius: 9999px;
+  box-shadow: none;
+  color: #134e4a;
+  font-weight: 700;
+  font-size: 12px;
+  padding: 0 6px;
+}
+.leaflet-tooltip.council-district-label::before {
+  display: none;
+}

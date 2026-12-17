@@ -20,7 +20,7 @@ seeds:
           - not_null
           - accepted_values:
               arguments:
-                values: [historic_district, historic_overlay, tourist_overlay, city_limits]
+                values: [historic_district, historic_overlay, tourist_overlay, city_limits, council_district]
   - name: place_law_area_rule
     config:
       column_types: {jurisdiction_id: text, topic_slug: text, area_kind: text, area_label: text, rule_type: text, rule_text: text, limit_text: text, license_cap: integer, license_cap_scope: text, section_cite: text, law_url: text, law_effective_on: date, checked_on: date, decided_by: text, sort_order: integer}

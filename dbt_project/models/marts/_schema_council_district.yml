@@ -1,0 +1,112 @@
+version: 2
+
+# #4218: a city's council districts from its own published map. Published to public by publish_public_serving.
+# Docs: web_docs/docs/development/council-districts.md
+
+models:
+  - name: council_district
+    description: >
+      One row per council district of a city, from the city's own published map layer (the law_area_boundary_layer
+      seed, boundary_kind = council_district). The town map finds the reader's district in the browser from a tap or
+      the device's location, so the point is never sent to us. Member, contact and polling place are as the city's
+      layer lists them; a vacant seat has no member, and an unmatched member has no person_id.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+      tags: ['marts', 'serving']
+    constraints:
+      - type: primary_key
+        columns: [council_district_id]
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    data_tests:
+      - dbt_utils.expression_is_true:
+          name: council_district_vacant_seat_has_no_member
+          arguments:
+            expression: "not is_vacant or (member_name is null and person_id is null)"
+    columns:
+      - name: council_district_id
+        description: "'<jurisdiction_id>:<district number, or the layer's feature id>'. Primary key."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [unique, not_null]
+      - name: jurisdiction_id
+        description: "The city (FK to jurisdictions)."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: jurisdiction_name
+        description: "The city as jurisdictions names it."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: state_code
+        description: "2-letter state code."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: state
+        description: "Full state name."
+        data_type: text
+      - name: district_number
+        description: "The district's number, when the city numbers them."
+        data_type: integer
+      - name: district_label
+        description: "Plain words for the district, such as 'District 3'."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: is_vacant
+        description: "True when the city's layer lists the seat as vacant or names no one."
+        data_type: boolean
+        constraints:
+          - type: not_null
+      - name: member_name
+        description: "The council member as the city's layer names them; null for a vacant seat."
+        data_type: text
+      - name: person_id
+        description: "The member on our roster (body_membership, the place's main body, current seat), matched by name; null when no match."
+        data_type: text
+      - name: contact_email
+        description: "The district's official email as the city lists it (for a vacant seat, the office the city names)."
+        data_type: text
+      - name: contact_phone
+        description: "The district's official phone as the city lists it."
+        data_type: text
+      - name: district_url
+        description: "The city's own page for the district."
+        data_type: text
+      - name: polling_place
+        description: "Where the district votes in council elections, as the city's layer lists it."
+        data_type: text
+      - name: polling_note
+        description: "The city's own note on the next council election in the district, as written."
+        data_type: text
+      - name: geometry
+        description: "The district's shape as GeoJSON (WGS84), simplified to about 5 m at the edges."
+        data_type: jsonb
+        constraints:
+          - type: not_null
+      - name: label_lat
+        description: "Latitude of a point inside the district, where the map puts its number."
+        data_type: double precision
+        constraints:
+          - type: not_null
+      - name: label_lon
+        description: "Longitude of that point."
+        data_type: double precision
+        constraints:
+          - type: not_null
+      - name: source_map_url
+        description: "The city's own map of the districts, for people."
+        data_type: text
+      - name: read_at
+        description: "When we last read the city's layer."
+        data_type: timestamptz
+        constraints:
+          - type: not_null
