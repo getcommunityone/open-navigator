@@ -203,3 +203,29 @@ def test_a_towns_nonprofit_lens_never_falls_back_to_the_state() -> None:
         money_flow._economy(_Never(), state_code="AL", city=None, scope_label="Test County, AL", own_grain_only=True)
     )
     assert lens.placeholder and lens.links == []
+
+
+class _NickConn(_Conn):
+    """#4212: answers the nickname query with an approved nickname, or with nothing."""
+
+    def __init__(self, nickname: dict[str, Any] | None) -> None:
+        super().__init__(CITY)
+        self.nickname = nickname
+
+    async def fetchrow(self, sql: str, *params: Any) -> Any:
+        if sql == places.NICKNAME_SQL:
+            self.calls.append((sql, params))
+            return self.nickname
+        return await super().fetchrow(sql, *params)
+
+
+def test_lookup_carries_the_approved_nickname_and_its_source(get) -> None:
+    conn = _NickConn({"nickname": "T-Town", "source_url": "https://www.wikidata.org/wiki/Q1"})
+    body = get(places, conn, "/api/places/lookup", {"jurisdiction_id": "testville_0100001"}).json()
+    assert (body["nickname"], body["nickname_source_url"]) == ("T-Town", "https://www.wikidata.org/wiki/Q1")
+    assert (places.NICKNAME_SQL, ("testville_0100001",)) in conn.calls
+
+
+def test_lookup_has_no_nickname_when_none_is_approved(get) -> None:
+    body = get(places, _NickConn(None), "/api/places/lookup", {"jurisdiction_id": "testville_0100001"}).json()
+    assert body["nickname"] is None and body["nickname_source_url"] is None

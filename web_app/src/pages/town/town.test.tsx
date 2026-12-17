@@ -157,6 +157,15 @@ describe('the masthead', () => {
     expect(html).toContain('aria-label="Follow Testville"')
   })
 
+  it('says "Around" the approved nickname, linked to its source, and nothing without one (#4212)', () => {
+    const html = draw(
+      <TownMasthead place={{ ...town, nickname: 'T-Town', nickname_source_url: 'https://www.wikidata.org/wiki/Q1' }} photo={null} front today={at} />,
+      '/jurisdiction/testville_0100001',
+    )
+    expect(html).toMatch(/Around <a [^>]*href="https:\/\/www.wikidata.org\/wiki\/Q1"[^>]*>T-Town<\/a>/)
+    expect(draw(<TownMasthead place={town} photo={null} front today={at} />, '/jurisdiction/testville_0100001')).not.toContain('Around')
+  })
+
   it('links to no weekly edition when the town has none', () => {
     const html = draw(<TownMasthead place={town} photo={null} front weekly={false} today={at} />, '/jurisdiction/testville_0100001')
     expect(html).not.toContain('/this-week/')

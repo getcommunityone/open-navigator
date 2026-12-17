@@ -525,6 +525,7 @@ LAKEBASE_SERVING = frozenset(
         "jurisdiction_contact",
         "place_topic_contact",
         "place_photo",
+        "place_nickname",  # the approved Wikidata nickname, "Around [nickname]" (#4212)
         "special_districts",
         # map layers and nearby help: care, jobs, venues, deadly crashes, data center buildings and comments
         "care_location",
