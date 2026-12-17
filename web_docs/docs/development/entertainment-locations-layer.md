@@ -95,8 +95,9 @@ API reads one served table (`public_venue` isn't published to `public`). It is n
 the matched venue is named in no meeting (a curated seed venue): never 0.
 dbt tests: `venue_id` is unique (no venue matches two places) and points to a real `public_venue` row.
 
-How many places matched: not counted yet. The first warehouse rebuild with this model fills it in here. On 2026-12-15
-`public_venue` had 431 venues, all in Alabama, so expect a few hundred matches at most, all in Alabama.
+How many places matched: 80 of 146,738 after the first build (local warehouse, December 16, 2026), and 76 of them have a
+meeting count. The number is small because `public_venue` holds only 431 venues, all in Alabama, and 360
+of them are named in a meeting.
 
 ## API
 
@@ -166,8 +167,7 @@ map's controls consistent.
 
 ## Still to build
 
-1. How many places matched `public_venue`, recorded above after the first rebuild with the venue match ([#4135](https://github.com/getcommunityone/open-navigator/issues/4135)).
-2. The live site: the layer says "not available yet" there until the owner next publishes the warehouse.
+1. The live site: the layer says "not available yet" there until the owner next publishes the warehouse.
 
 ## Refresh
 
