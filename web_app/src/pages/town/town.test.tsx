@@ -7,6 +7,8 @@ import type { EditionDetail, EditionLine } from '../../api/editions'
 import type { NewsItem, NewsResponse } from '../../api/news'
 import type { PlaceIdentity } from '../../api/places'
 import { placeTabs } from '../../components/FollowTheMoney'
+import { MoneyAndTalkChart, moneyTalkTitle } from '../../components/place/PlaceMoneyAndTalk'
+import type { PlaceMoneyTalk } from '../../api/moneyTalk'
 import TownFollow from '../../components/place/TownFollow'
 import { cardTitle, comingUp, frontWeeks, storyLink, topStories } from '../../utils/townFront'
 import { townCrumbs, townDateline, townPath, townTabs } from '../../utils/townPaths'
@@ -106,6 +108,41 @@ describe('addresses and tabs', () => {
     expect(yourTownTarget(new URLSearchParams('state=AL'), saved)).toEqual({ state: 'AL', city: 'Testville' })
     expect(yourTownTarget(new URLSearchParams(), { state: 'AL' })).toBeNull()
     expect(yourTownTarget(new URLSearchParams(), null)).toBeNull()
+  })
+})
+
+describe('money and talk on the Government tab (#4226)', () => {
+  const cat = (category: string, budget: number, decisions: number) => ({
+    category, budget_amount: budget * 1000, budget_share_pct: budget, decision_count: decisions, decision_share_pct: decisions,
+  })
+  const data = (over: Partial<PlaceMoneyTalk> = {}): PlaceMoneyTalk => ({
+    jurisdiction_id: town.jurisdiction_id, available: true, fiscal_year: '2023', total_decisions: 100,
+    first_month: '2024-06', last_month: '2026-12', source: 'Census; meetings',
+    categories: [cat('Public Safety', 30, 6), cat('Infrastructure & Highways', 10, 19)], ...over,
+  })
+
+  it('says where the money goes and where the decisions are, from the figures', () => {
+    expect(moneyTalkTitle(data(), 'Testville')).toBe(
+      'Testville spends the most on public safety, but its meetings decide most often on infrastructure and highways',
+    )
+    expect(moneyTalkTitle(data({ categories: [cat('Education', 40, 20), cat('Utilities', 5, 2)] }), 'Testville')).toBe(
+      'Testville spends the most on education, and its meetings decide on it most too',
+    )
+  })
+
+  it('draws both shares for each category, with the key, the year and the span', () => {
+    const html = draw(<MoneyAndTalkChart data={data()} placeName="Testville" />)
+    expect(html).toContain('data-chart-legend')
+    expect(html).toContain('Share of spending')
+    expect(html).toContain('Share of decisions')
+    expect(html).toContain('fiscal year 2023')
+    expect(html).toContain('100 decisions its meetings made from June 2024 to December 2026')
+    expect(html).toContain('30%')
+    expect(html).toContain('19%')
+  })
+
+  it('draws nothing when the town lacks either side', () => {
+    expect(draw(<MoneyAndTalkChart data={data({ available: false, categories: [] })} placeName="Testville" />)).toBe('')
   })
 })
 

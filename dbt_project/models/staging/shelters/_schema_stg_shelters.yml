@@ -152,6 +152,9 @@ models:
         description: "WGS 84 latitude; null when missing, 0,0 or out of range."
       - name: longitude
         description: "WGS 84 longitude; null when missing, 0,0 or out of range."
+      - name: is_shared_point
+        description: "Another listing of the feed with a different street number sits on exactly this point, so it is the middle of an area (the ZIP code), not the address (#4281)."
+        tests: [not_null]
       - name: location_id
         description: "The feed's location id for the service (the first service_at_location link)."
       - name: name

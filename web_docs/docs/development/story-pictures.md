@@ -36,9 +36,14 @@ The small subject label is shown in capitals, at the owner's request; its text s
 
 On a phone they stack. The lead story no longer shows its video still or summary; both are on the story's own page.
 
-White words must stay readable on every picture, at least 4.5 to 1. The shade is the mock-up's, plus a second one rising from the
-bottom on cards under 600 pixels wide, where the words reach the bright middle of the picture. Measured over all 35 pictures on
-December 17, 2026, the lowest was 4.8 to 1. With reduced motion set, nothing fades or zooms.
+The pictures are kept light enough to see into (#4384, after the owner found them "awfully dark"). When a picture is made,
+one darker than 100 on a 0 to 255 scale is lifted in its midtones until it reaches 100; black and white stay where they are,
+so lamps don't burn out. A light shade runs across the whole card, and a stronger one sits behind the words only, as tall as
+they are. White words must stay readable on every picture, at least 4.5 to 1: measured with the real styles over all 35
+pictures, at card widths of 315, 358, 544 and 1104 pixels, on December 17, 2026, the lowest was 5.8 to 1.
+
+Pointing at a card brings its picture a little closer and eases the shade off, and both go back when the pointer leaves. The
+town banner does the same. With reduced motion set, nothing fades or zooms.
 
 ## How a story gets its picture
 
@@ -86,7 +91,8 @@ Since [#4359](https://github.com/getcommunityone/open-navigator/issues/4359) the
        --originals data/cache/story_pictures/gemini --out web_app/public/story-photos
    ```
 
-   It writes two files: `<name>.webp` (1344 pixels wide) for cards and `<name>-400.webp` for tiles. The bought original stays in
+   It writes two files, lifted as described in "The card": `<name>.webp` (1344 pixels wide) for cards and `<name>-400.webp`
+   for tiles. The bought original stays in
    `data/cache/`, so running it again costs nothing. Delete the original to have it made again.
 3. Look at it: no people, words or symbols, nothing bent out of shape, and dark enough at the lower left for the words.
 4. The `.webp` files are in Git LFS, because the site deploy drops other binary files. Run `git lfs push origin <branch>` before

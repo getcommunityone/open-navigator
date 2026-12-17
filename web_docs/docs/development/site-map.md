@@ -10,7 +10,7 @@ The proposed future site, checked against the code on December 17, 2026. Issue:
 
 | Mark | Meaning | Items |
 |---|---|---|
-| ✅ | On the site: built, in the current code | 234 |
+| ✅ | On the site: built, in the current code | 235 |
 | 🟡 | Partly there: some of it is built | 40 |
 | ⬜ | New: not built | 32 |
 
@@ -181,6 +181,7 @@ Local news, government and community.
   - ✅ Officials heard most recently *(added)*
   - ✅ Decisions and votes *(added)*
   - 🟡 Local laws `/ordinances/…` *(added)*: detail page built; no list in Your town
+  - ✅ Money and talk *(added)*: what the town spends on each subject beside how often its meetings decide on it, where both are on record (#4226)
   - ✅ Does the city or county govern where I live? By ZIP or location, never a street address (#4340). `/who-governs` *(added)*: linked from each town's front page and its Government section (#4255)
 - 🟡 **Schools**: school districts have place pages and weekly editions, but no section
 - ⬜ **Public safety**
@@ -701,7 +702,7 @@ Each old address gets a home in the new map, or a redirect. Decided December 16,
 | `/policy-map`, `/opportunities`, `/advocacy-topics` | State policy and advocacy pages | ✅ `/opportunities` opens the state bills map; the other two stay |
 | `/documents` | Older minutes search | ✅ Opens Search with Meeting documents chosen |
 | `/fact-checking`, `/debate-grader` | Early tools | ✅ Open Explore, which is Take action |
-| `/money-and-talk` | Budgets beside what meetings discuss | Keep under Your town, Government |
+| `/money-and-talk` | Budgets beside what meetings discuss | ✅ Opens the town's Government tab, which shows Money and talk (#4226) |
 | `/feed-setup` | Choose what your feed shows | ✅ Opens Settings, Following, which has places, topics and email alerts. The feed it set up was on no page any more; saved choices stay in the database |
 | `/support` | Contact page | ✅ Opens Chat and contact |
 

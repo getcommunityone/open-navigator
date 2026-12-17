@@ -79,6 +79,14 @@ describe('the banner (#4326)', () => {
     for (const part of ['__scrim', '__text', '__eyebrow::before']) expect(still).toContain(`.place-banner${part}`)
     expect(still).toContain('animation: none')
   })
+
+  it('answers the pointer the way a story card does (#4384)', () => {
+    const card = readFileSync(new URL('./place/StoryCard.css', import.meta.url), 'utf8')
+    expect(css).toMatch(/\.place-banner:hover \.place-banner__photo \{ transform: scale\(1\.03\)/)
+    expect(card).toMatch(/\.story-card:hover \.story-card__picture \{ transform: scale\(1\.03\)/)
+    expect(css).toMatch(/\.place-banner:hover \.place-banner__scrim \{ opacity: 0\.45/)
+    expect(card).toMatch(/\.story-card:hover \.story-card__scrim \{ opacity: 0\.45/)
+  })
 })
 
 describe('fetchPlacePhoto', () => {

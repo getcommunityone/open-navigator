@@ -168,12 +168,12 @@ models:
         description: "The city when the site is inside one, else the county. Without coordinates, the city of that name in the state when only one has it; else null."
         data_type: text
       - name: placed_by
-        description: "point (point-in-polygon), city_name (no coordinates; the only city of that name in the state), or null (not placed)."
+        description: "point (point-in-polygon), zip_center (the source gave the middle of the ZIP code, so no coordinates are served, #4281), city_name (no coordinates; the only city of that name in the state), or null (not placed)."
         data_type: text
         data_tests:
           - accepted_values:
               arguments:
-                values: ['point', 'city_name']
+                values: ['point', 'zip_center', 'city_name']
       - name: source_url
         description: "The record at its source (the listing page, or HRSA's download)."
         data_type: text

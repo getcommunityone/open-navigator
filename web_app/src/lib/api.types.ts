@@ -4597,6 +4597,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/money-and-talk/place": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Place Money And Talk
+         * @description One government's budget by category beside the share of its meetings' decisions on each (#4226).
+         *
+         *     Read from ``place_money_and_talk``, which holds a government only when it has its own budget for fiscal year 2020 or
+         *     later and at least 20 themed decisions since 2020; anything else answers ``available: false``.
+         */
+        get: operations["get_place_money_and_talk_api_money_and_talk_place_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/money-flow": {
         parameters: {
             query?: never;
@@ -16241,6 +16264,34 @@ export interface components {
             /** Last Digits */
             last_digits?: string | null;
         };
+        /** PlaceCategory */
+        PlaceCategory: {
+            /**
+             * Budget Amount
+             * @description Whole dollars spent on it in the fiscal year.
+             */
+            budget_amount?: number | null;
+            /**
+             * Budget Share Pct
+             * @description Its percent of the government's direct spending.
+             */
+            budget_share_pct?: number | null;
+            /**
+             * Category
+             * @description The budget category, as the Census finance survey groups it.
+             */
+            category: string;
+            /**
+             * Decision Count
+             * @description Decisions on its subjects since 2020.
+             */
+            decision_count: number;
+            /**
+             * Decision Share Pct
+             * @description Those decisions as a percent of all themed decisions.
+             */
+            decision_share_pct?: number | null;
+        };
         /**
          * PlaceHit
          * @description One real geocoder hit for the place typeahead.
@@ -16345,6 +16396,46 @@ export interface components {
         PlaceMapResponse: {
             /** Levels */
             levels: components["schemas"]["PlaceMapLevel"][];
+        };
+        /** PlaceMoneyAndTalkResponse */
+        PlaceMoneyAndTalkResponse: {
+            /**
+             * Available
+             * @description False when the government lacks its own budget or 20 decisions since 2020.
+             */
+            available: boolean;
+            /**
+             * Categories
+             * @default []
+             */
+            categories: components["schemas"]["PlaceCategory"][];
+            /**
+             * First Month
+             * @description 'YYYY-MM' of the first decision counted.
+             */
+            first_month?: string | null;
+            /**
+             * Fiscal Year
+             * @description The budget's fiscal year, as a string.
+             */
+            fiscal_year?: string | null;
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /**
+             * Last Month
+             * @description 'YYYY-MM' of the last decision counted.
+             */
+            last_month?: string | null;
+            /**
+             * Source
+             * @default Budget: U.S. Census Bureau, Annual Survey of State and Local Government Finances. Decisions: CommunityOne's reading of the government's recorded meetings.
+             */
+            source: string;
+            /**
+             * Total Decisions
+             * @default 0
+             */
+            total_decisions: number;
         };
         /** PlacePhoto */
         PlacePhoto: {
@@ -30608,6 +30699,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MoneyAndTalkResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_place_money_and_talk_api_money_and_talk_place_get: {
+        parameters: {
+            query: {
+                /** @description One government exactly, by its id. */
+                jurisdiction_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceMoneyAndTalkResponse"];
                 };
             };
             /** @description Validation Error */

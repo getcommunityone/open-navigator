@@ -1,0 +1,52 @@
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it } from 'vitest'
+import type { LocalEvent } from '../../api/localEvents'
+import LocalEventList from './LocalEventList'
+
+const ev = (id: string, over: Partial<LocalEvent> = {}): LocalEvent => ({
+  local_event_id: id,
+  host_kind: 'venue',
+  host_name: 'Mercedes-Benz Amphitheater',
+  title: 'Chicago',
+  event_date: '2027-04-01',
+  date_inferred: false,
+  start_time: '19:00',
+  location: 'Mercedes-Benz Amphitheater',
+  ticket_url: null,
+  source_url: 'https://venue.example.org/events',
+  fetched_at: '2026-12-12T10:00:00Z',
+  jurisdiction_id: 'tuscaloosa_0177256',
+  place_name: 'Tuscaloosa',
+  state_code: 'AL',
+  ...over,
+})
+
+describe('LocalEventList as calendar rows (#4387)', () => {
+  it('shows the date block, the kind, the time, and Tickets only with a ticket link', () => {
+    const h = renderToStaticMarkup(
+      <LocalEventList events={[ev('a', { ticket_url: 'https://t.example.org/1' }), ev('b', { title: 'Second show' })]} />,
+    )
+    expect(h).toContain('Thursday, April 1, 2027')
+    expect(h).toContain('>Apr<')
+    expect(h).toContain('>01<')
+    expect(h).toContain('>Thu<')
+    expect(h).toContain('Concert')
+    expect(h).toContain('7:00 PM')
+    expect(h.match(/Tickets ↗/g)).toHaveLength(1)
+    expect(h).toContain('href="https://t.example.org/1" target="_blank" rel="noopener noreferrer"')
+    expect(h.match(/\+ Calendar/g)).toHaveLength(2)
+  })
+
+  it('draws pills only for the kinds present, and none when there is only one kind', () => {
+    const mixed = renderToStaticMarkup(
+      <LocalEventList filters events={[ev('a'), ev('b', { host_kind: 'nonprofit', host_name: 'Humane Society', title: 'Pet Story Time' })]} />,
+    )
+    expect(mixed).toContain('All events')
+    expect(mixed).toContain('Concerts')
+    expect(mixed).toContain('Community')
+    expect(mixed).not.toContain('Festivals')
+    expect(mixed).not.toContain('Civic')
+    expect(mixed).toContain('Showing 2 events')
+    expect(renderToStaticMarkup(<LocalEventList filters events={[ev('a'), ev('b')]} />)).not.toContain('All events')
+  })
+})

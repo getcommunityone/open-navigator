@@ -138,3 +138,24 @@ def test_a_dropped_connection_counts_towards_the_cap(run):
 
     assert run.go(drop, "--only", "parks", "--max-usd", "0.2") == 2
     assert len(tries) == 2
+
+
+def _mean(im: Image.Image) -> float:
+    return sum(im.convert("L").getdata()) / (im.width * im.height)
+
+
+def test_a_dark_picture_is_lifted_and_a_bright_one_left_alone_4384():
+    dark = Image.new("RGB", (64, 36), (30, 40, 50))
+    bright = Image.new("RGB", (64, 36), (170, 180, 190))
+    assert abs(_mean(sp._lift(dark)) - _mean(dark)) > 20
+    assert _mean(sp._lift(dark)) <= sp.TARGET_BRIGHTNESS + 1
+    assert sp._lift(bright).tobytes() == bright.tobytes()
+
+
+def test_black_and_white_stay_put_so_lamps_dont_burn_out_4384():
+    im = Image.new("RGB", (2, 1))
+    im.putpixel((0, 0), (0, 0, 0))
+    im.putpixel((1, 0), (255, 255, 255))
+    out = sp._lift(im)
+    assert out.getpixel((0, 0)) == (0, 0, 0)
+    assert out.getpixel((1, 0)) == (255, 255, 255)
