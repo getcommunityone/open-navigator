@@ -145,6 +145,9 @@ class StageReportRow(BaseModel):
     done: int = 0
     total: int = 0
     failed: int = 0
+    # Discover only (#4228): ``failed`` split into places searched with nothing found and places not searched yet.
+    searched_none: int = 0
+    not_searched: int = 0
     last_at: str = ""
     # Optional per-entity split (only populated for the discover stage today).
     breakdown: List[StageBreakdownEntry] = Field(default_factory=list)
@@ -935,8 +938,8 @@ def _latest_launch_log(step: str) -> Optional[Path]:
 _OUTSIDE_NOTE = "started outside this page"
 
 
-def _logs_with_live_writer(paths: List[Path]) -> set[Path]:
-    """Which of ``paths`` a live process holds open for writing (#3902).
+def _log_writer_pids(paths: List[Path]) -> Dict[Path, set[int]]:
+    """The live processes holding each of ``paths`` open for writing; a path no process writes is left out (#3902).
 
     ``launch.json`` only knows jobs started from the page. A job started in a terminal still writes its log, so an open
     write handle is the evidence that it runs. Read handles (``tail -f``, this API) don't count. Without ``/proc`` the
@@ -948,7 +951,7 @@ def _logs_with_live_writer(paths: List[Path]) -> set[Path]:
             wanted[str(path.resolve())] = path
         except OSError:
             continue
-    found: set[Path] = set()
+    found: Dict[Path, set[int]] = {}
     if not wanted:
         return found
     try:
@@ -965,16 +968,19 @@ def _logs_with_live_writer(paths: List[Path]) -> set[Path]:
             try:
                 hit = wanted.get(os.readlink(link))
                 if hit is not None and os.lstat(link).st_mode & 0o200:
-                    found.add(hit)
+                    found.setdefault(hit, set()).add(int(pid))
             except OSError:
                 continue
-        if len(found) == len(wanted):
-            break
     return found
 
 
-def _steps_running_outside() -> set[str]:
-    """Steps whose newest log a live process is writing though no live ``launch.json`` row covers them (#3902)."""
+def _logs_with_live_writer(paths: List[Path]) -> set[Path]:
+    """Which of ``paths`` a live process holds open for writing (#3902)."""
+    return set(_log_writer_pids(paths))
+
+
+def _outside_logs() -> Dict[str, Path]:
+    """Each step's newest log that no live ``launch.json`` row covers and that has no exit code."""
     tracked = {str(m.get("step") or "") for m in _read_launches() if _pid_alive(m.get("pid"))}
     logs: Dict[str, Path] = {}
     for step in _LAUNCH_STEPS:
@@ -984,8 +990,84 @@ def _steps_running_outside() -> set[str]:
         exit_path = log.with_suffix(".exit")
         if not exit_path.is_file() or _exit_file_is_vanished(exit_path):
             logs[step] = log
+    return logs
+
+
+def _steps_running_outside() -> set[str]:
+    """Steps whose newest log a live process is writing though no live ``launch.json`` row covers them (#3902)."""
+    logs = _outside_logs()
     live = _logs_with_live_writer(list(logs.values()))
     return {step for step, log in logs.items() if log in live}
+
+
+_OUTSIDE_STOP_WAIT_SECONDS = 10.0
+
+
+def _stop_outside_step(step: str, sig: int) -> "tuple[List[int], bool]":
+    """Stop a step started outside the page: ``(pids signalled, whether they all ended)`` (#4228).
+
+    Only the processes writing the step's newest log are signalled, one by one: a job started in a terminal can share
+    its process group with other work. This API is never one of them. The exit record is written once every writer is
+    gone, so the page says it was stopped here and not that it vanished.
+    """
+    log = _outside_logs().get(step)
+    if log is None:
+        return [], True
+    own = {os.getpid(), os.getppid()}
+
+    def writers() -> set[int]:
+        return _log_writer_pids([log]).get(log, set()) - own
+
+    # Lowest pid first, so a driver script usually ends before the child it waits on and can't start the next one. A
+    # child that still slips in is signalled on a later pass.
+    signalled: List[int] = []
+    deadline = time.monotonic() + _OUTSIDE_STOP_WAIT_SECONDS
+    while live := writers():
+        for pid in sorted(live - set(signalled)):
+            logger.info("signalling outside job step={} pid={} sig={}", step, pid, signal.Signals(sig).name)
+            signalled.append(pid)
+            try:
+                os.kill(pid, sig)
+            except OSError as exc:
+                logger.warning("could not signal outside job step={} pid={}: {}", step, pid, exc)
+        if time.monotonic() >= deadline:
+            return signalled, False
+        time.sleep(0.25)
+    if not signalled:
+        return [], True
+    try:
+        log.with_suffix(".exit").write_text("143\nstopped from this page\n", encoding="utf-8")
+    except OSError as exc:
+        logger.warning("could not write the exit record for step={}: {}", step, exc)
+    return signalled, True
+
+
+_SEARCH_STOPPED_RE = re.compile(r"YouTube API search stopped until (.+?): every key is out")
+_SEARCH_SKIPPED_RE = re.compile(r"YouTube API search was skipped \(quota\)")
+_SEARCH_RESUMED_RE = re.compile(r"YouTube API search resumes")
+_SEARCHES_USED_UP_NOTE = (
+    "Today's YouTube searches are used up. It keeps reading government websites, and searches start again after"
+    " midnight Pacific time."
+)
+
+
+def _discover_search_note(lines: List[str]) -> str:
+    """Why a running Discover finds less: its YouTube searches are used up until the daily reset (#4228)."""
+    for line in reversed(lines):
+        if _SEARCH_RESUMED_RE.search(line):
+            return ""
+        if _SEARCH_SKIPPED_RE.search(line):
+            return _SEARCHES_USED_UP_NOTE
+        m = _SEARCH_STOPPED_RE.search(line)
+        if m:
+            try:
+                until = datetime.fromisoformat(m.group(1))
+            except ValueError:
+                return _SEARCHES_USED_UP_NOTE
+            if until.tzinfo is None:
+                until = until.replace(tzinfo=timezone.utc)
+            return _SEARCHES_USED_UP_NOTE if until > datetime.now(timezone.utc) else ""
+    return ""
 
 
 def _launch_log_signals(step: str, *, lines: int = 80) -> Dict[str, Any]:
@@ -1095,6 +1177,8 @@ class LaunchStepStatus(BaseModel):
     ended_reason: str = ""
     last_line: str = ""
     last_at: str = ""
+    # What the owner should know about a running step, in plain words (#4228): today, YouTube searches used up.
+    note: str = ""
 
 
 class LaunchStatusResponse(BaseModel):
@@ -1645,6 +1729,7 @@ def _launch_step_statuses() -> List[LaunchStepStatus]:
         if not item:
             continue
         last_line, last_at = _log_last_line_and_at(step)
+        log = _latest_launch_log(step) if step == "discover" and item["state"] == "running" else None
         rows.append(
             LaunchStepStatus(
                 step=step,
@@ -1652,6 +1737,7 @@ def _launch_step_statuses() -> List[LaunchStepStatus]:
                 ended_reason=item["ended_reason"],
                 last_line=last_line,
                 last_at=last_at,
+                note=_discover_search_note(_tail_lines(log, 2000)) if log else "",
             )
         )
     return rows
@@ -1990,7 +2076,8 @@ class StopResponse(BaseModel):
 )
 async def stop_pipeline(req: StopRequest) -> StopResponse:
     """Stop running pipeline launch(es). Signals the detached process group so the
-    whole subtree exits. ``step`` targets one step; omit it to stop everything."""
+    whole subtree exits. ``step`` targets one step; omit it to stop everything the page started. A step started
+    outside the page stops only when it is named (#4228)."""
     if not _launch_enabled():
         raise HTTPException(
             status_code=403, detail="Job control disabled (set BATCH_JOBS_ALLOW_LAUNCH=1)."
@@ -2039,7 +2126,21 @@ async def stop_pipeline(req: StopRequest) -> StopResponse:
         return stopped_steps, stopped_pids
 
     stopped_steps, stopped_pids = await asyncio.to_thread(_do_stop)
+    ended = True
+    if step and not stopped_pids:
+        outside_pids, ended = await asyncio.to_thread(_stop_outside_step, step, sig)
+        if outside_pids:
+            stopped_pids = outside_pids
+            stopped_steps = [*stopped_steps, step]
     steps = sorted(set(s for s in stopped_steps if s))
+    if not ended:
+        return StopResponse(
+            stopped=0,
+            steps=steps,
+            pids=stopped_pids,
+            detail=f"Asked the {step} job to stop. It is still finishing its current work; press Stop again if it "
+            "is still running in a minute.",
+        )
 
     # Also clear orphan ``running`` batch rows so Run all re-enables (#742).
     # Stop may find no live PIDs (launch.json already empty) while

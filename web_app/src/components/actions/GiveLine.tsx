@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { fetchDonationConfig, type DonationConfig } from '../../api/donations'
 import { gaClientId, track } from '../../lib/analytics'
-import { everyOrgDonateUrl, newPartnerDonationId, type Recipient } from '../../utils/donateLink'
+import { everyOrgDonateUrl, newPartnerDonationId } from '../../utils/donateLink'
+import DollarAsk from './DollarAsk'
 
 /** The organization an action is about, as served with its verified EIN or Every.org slug (#2364). */
 export interface GiveNonprofit {
@@ -11,12 +12,14 @@ export interface GiveNonprofit {
 }
 
 interface Props {
-  /** The conversion event that just fired, e.g. `add_public_hearing`. */
+  /** The conversion event that just fired, e.g. `add_public_hearing`; empty when the ask ends a page instead. */
   action: string
   topic: string
   stateCode: string | null
   /** The action's nonprofit; "Give to <name>" shows only when it has an EIN or an Every.org slug (#2364). */
   nonprofit?: GiveNonprofit | null
+  /** The question before the $1 ask. The default follows an action; a page that ends with it gives its own. */
+  lead?: string
 }
 
 /**
@@ -33,35 +36,45 @@ export function nonprofitIdentifier(n: GiveNonprofit | null | undefined): string
 }
 
 /**
- * "Support CommunityOne" after an action (#2348), through Every.org: we never touch card data or hold funds. Hidden until
- * the owner sets CommunityOne's Every.org page. The link is built at click time, so each click gets its own
- * `partner_donation_id`. Opening it is `donate_start` (engagement); the completed donation is reported by the server.
- * "Give to <organization>" joins it when the action's nonprofit has a verified EIN or Every.org slug (#2364); it waits
- * for the same switch, so nothing about giving shows before the owner turns it on.
+ * Giving after an action (#2348): CommunityOne's $1 a year ask (#4224, through Zeffy), and a link to the action's own
+ * nonprofit when it has a verified EIN or Every.org slug (#2364). The nonprofit link goes through Every.org and waits for
+ * the owner's Every.org switch. It is built at click time, so each click gets its own `partner_donation_id`. Opening
+ * either is `donate_start` (engagement). We never touch card data or hold funds.
  */
-export default function GiveLine({ action, topic, stateCode, nonprofit }: Props) {
-  const q = useQuery({ queryKey: ['donations', 'config'], queryFn: fetchDonationConfig, staleTime: 60 * 60_000, retry: 0 })
-  return <GiveLineView config={q.data} action={action} topic={topic} stateCode={stateCode} nonprofit={nonprofit} />
+export default function GiveLine({ action, topic, stateCode, nonprofit, lead }: Props) {
+  const giveTo = nonprofitIdentifier(nonprofit)
+  const q = useQuery({
+    queryKey: ['donations', 'config'],
+    queryFn: fetchDonationConfig,
+    staleTime: 60 * 60_000,
+    retry: 0,
+    enabled: giveTo != null,
+  })
+  return (
+    <>
+      <GiveNonprofitLine config={q.data} action={action} topic={topic} stateCode={stateCode} nonprofit={nonprofit} />
+      <DollarAsk action={action} topic={topic} stateCode={stateCode} lead={lead} />
+    </>
+  )
 }
 
-export function GiveLineView({
+export function GiveNonprofitLine({
   config,
   action,
   topic,
   stateCode,
   nonprofit,
-}: Props & { config: DonationConfig | undefined }) {
-  const slug = config?.enabled ? config.communityone_slug : null
-  if (!slug) return null
+}: Omit<Props, 'lead'> & { config: DonationConfig | undefined }) {
   const giveTo = nonprofitIdentifier(nonprofit)
-  const open = (identifier: string, recipient: Recipient) => (e: React.MouseEvent<HTMLAnchorElement>) => {
+  if (!config?.enabled || !giveTo || !nonprofit) return null
+  const open = (e: React.MouseEvent<HTMLAnchorElement>) => {
     const url = everyOrgDonateUrl({
-      identifier,
+      identifier: giveTo,
       action,
       topic,
       stateCode,
-      recipient,
-      webhookToken: config?.webhook_token ?? null,
+      recipient: 'nonprofit',
+      webhookToken: config.webhook_token ?? null,
       gaClientId: gaClientId(),
       partnerDonationId: newPartnerDonationId(),
     })
@@ -70,28 +83,26 @@ export function GiveLineView({
       return
     }
     e.currentTarget.href = url
-    track('donate_start', { content_type: action, method: recipient, topic, state_code: stateCode ?? undefined })
+    track('donate_start', {
+      content_type: action || undefined,
+      method: 'nonprofit',
+      topic: topic || undefined,
+      state_code: stateCode ?? undefined,
+    })
   }
-  const link = (identifier: string, recipient: Recipient, label: string) => (
-    <a
-      href={`https://www.every.org/${encodeURIComponent(identifier)}#donate`}
-      target="_blank"
-      rel="noopener noreferrer"
-      onClick={open(identifier, recipient)}
-      data-give={recipient}
-    >
-      {label} ↗
-    </a>
-  )
   return (
     <p className="ma-note ma-give" data-testid="give-line">
-      Done. If this helped, you can{' '}
-      {giveTo && nonprofit ? (
-        <>
-          {link(giveTo, 'nonprofit', `give to ${nonprofit.name.trim()}`)} or{' '}
-        </>
-      ) : null}
-      {link(slug, 'communityone', 'support CommunityOne')} through Every.org, which handles the payment.
+      You can also{' '}
+      <a
+        href={`https://www.every.org/${encodeURIComponent(giveTo)}#donate`}
+        target="_blank"
+        rel="noopener noreferrer"
+        onClick={open}
+        data-give="nonprofit"
+      >
+        give to {nonprofit.name.trim()} ↗
+      </a>{' '}
+      through Every.org, which handles the payment.
     </p>
   )
 }

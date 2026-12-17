@@ -18,6 +18,7 @@ from zoneinfo import ZoneInfo
 from psycopg2.extras import Json, RealDictCursor
 
 from api.batch_jobs.batch_job_status import BatchJob, BatchJobStore, list_batches
+from api.batch_jobs.held_places import held_places_sql
 
 logger = logging.getLogger(__name__)
 
@@ -1141,11 +1142,15 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
     # includes public.jurisdictions rows where is_government is true, or the place
     # has a website_url or a known YouTube channel (leaving out non-government CDPs
     # and statistical townships). Per-entity rows sum back to the combined total.
+    # A place is done when it has a known channel or we hold a meeting video for it (#4228): a Discover run loads
+    # videos without writing the channel on the scraped row, so counting channels alone never moved. The rest is
+    # split by channel_checked_at, the stamp a finished search leaves: searched with nothing found, or still to search.
     DISCOVER_ENTITIES = ("counties", "cities", "townships", "school_districts")
     discover_by_state: Dict[str, Dict[str, Any]] = {}
     # Last activity: when a channel was found, or when a Discover run last tried the
     # jurisdiction, whichever is later (#770). ``activity`` is SQL from discover_last_at_sql.
     activity = discover_last_at_sql(conn)
+    checked = "channel_checked_at" if "channel_checked_at" in activity else "NULL::timestamptz"
     try:
         with conn.cursor() as cur:
             # Check which columns exist on optional scraped tables so pre-#3072 DBs still work.
@@ -1166,13 +1171,13 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
                 f"""
                 SELECT 'county'::text AS jtype, usps, geoid,
                        (COALESCE(NULLIF(youtube_channel_id, ''), NULLIF(youtube_channel_url, '')) IS NOT NULL) AS has_ch,
-                       {activity} AS activity_at
+                       {checked} AS checked_at, {activity} AS activity_at
                   FROM bronze.bronze_jurisdictions_counties_scraped
                 """,
                 f"""
                 SELECT 'city'::text AS jtype, usps, geoid,
                        (COALESCE(NULLIF(youtube_channel_id, ''), NULLIF(youtube_channel_url, '')) IS NOT NULL) AS has_ch,
-                       {activity} AS activity_at
+                       {checked} AS checked_at, {activity} AS activity_at
                   FROM bronze.bronze_jurisdictions_municipalities_scraped
                 """,
             ]
@@ -1187,11 +1192,14 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
                         if "channel_checked_at" in cols_present
                         else "discovered_at"
                     )
+                    leg_checked = (
+                        "channel_checked_at" if "channel_checked_at" in cols_present else "NULL::timestamptz"
+                    )
                     scraped_legs.append(
                         f"""
                         SELECT '{jtype_lit}'::text AS jtype, usps, geoid,
                                (COALESCE(NULLIF(youtube_channel_id, ''), NULLIF(youtube_channel_url, '')) IS NOT NULL) AS has_ch,
-                               {leg_activity} AS activity_at
+                               {leg_checked} AS checked_at, {leg_activity} AS activity_at
                           FROM bronze.{tbl_name}
                         """
                     )
@@ -1207,6 +1215,9 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
                     SELECT DISTINCT jurisdiction_id
                     FROM intermediate.int_events_channels
                     WHERE jurisdiction_id IS NOT NULL
+                ),
+                held AS (
+                    {held_places_sql(conn)}
                 )
                 SELECT
                     j.state_code AS st,
@@ -1219,7 +1230,13 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
                     COUNT(*)::int AS total,
                     COUNT(*) FILTER (
                         WHERE COALESCE(s.has_ch, false) OR c.jurisdiction_id IS NOT NULL
+                           OR h.jurisdiction_id IS NOT NULL
                     )::int AS done,
+                    COUNT(*) FILTER (
+                        WHERE NOT (COALESCE(s.has_ch, false) OR c.jurisdiction_id IS NOT NULL
+                                   OR h.jurisdiction_id IS NOT NULL)
+                          AND s.checked_at IS NOT NULL
+                    )::int AS searched_none,
                     MAX(s.activity_at) AS last_at
                 FROM public.jurisdictions j
                 LEFT JOIN scraped s
@@ -1228,6 +1245,8 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
                  AND s.geoid = j.geoid
                 LEFT JOIN known_ch c
                   ON c.jurisdiction_id = j.jurisdiction_id
+                LEFT JOIN held h
+                  ON h.jurisdiction_id = j.jurisdiction_id
                 WHERE j.jurisdiction_type IN ('county', 'city', 'town', 'school_district')
                   AND COALESCE(j.state_code, '') <> ''
                   AND (
@@ -1235,6 +1254,7 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
                       OR NULLIF(j.website_url, '') IS NOT NULL
                       OR COALESCE(s.has_ch, false)
                       OR c.jurisdiction_id IS NOT NULL
+                      OR h.jurisdiction_id IS NOT NULL
                   )
                   AND (%s::text[] IS NULL OR j.jurisdiction_id = ANY(%s))
                   AND (%s::text[] IS NULL OR j.state_code = ANY(%s))
@@ -1242,12 +1262,13 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
                 """,
                 (jf_a, jf_b, sf_a, sf_b),
             )
-            for st, entity, total, done, last_at in cur.fetchall():
+            for st, entity, total, done, searched_none, last_at in cur.fetchall():
                 rec = discover_by_state.setdefault(
-                    str(st), {"total": 0, "done": 0, "last_at": "", "breakdown": {}}
+                    str(st), {"total": 0, "done": 0, "searched_none": 0, "last_at": "", "breakdown": {}}
                 )
                 rec["total"] += int(total)
                 rec["done"] += int(done)
+                rec["searched_none"] += int(searched_none)
                 rec["last_at"] = _max_iso(rec["last_at"], _iso(last_at))
                 rec["breakdown"][str(entity)] = {
                     "entity": str(entity), "total": int(total), "done": int(done),
@@ -1266,14 +1287,19 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
                                 WHERE COALESCE(NULLIF(s.youtube_channel_id, ''),
                                                NULLIF(s.youtube_channel_url, '')) IS NOT NULL
                             )::int AS done,
+                            COUNT(*) FILTER (
+                                WHERE COALESCE(NULLIF(s.youtube_channel_id, ''),
+                                               NULLIF(s.youtube_channel_url, '')) IS NULL
+                                  AND s.checked_at IS NOT NULL
+                            )::int AS searched_none,
                             MAX(s.activity_at) AS last_at
                         FROM (
                             SELECT usps, geoid, youtube_channel_id, youtube_channel_url,
-                                   {activity} AS activity_at, 'counties' AS entity
+                                   {checked} AS checked_at, {activity} AS activity_at, 'counties' AS entity
                               FROM bronze.bronze_jurisdictions_counties_scraped
                             UNION ALL
                             SELECT usps, geoid, youtube_channel_id, youtube_channel_url,
-                                   {activity} AS activity_at, 'municipalities' AS entity
+                                   {checked} AS checked_at, {activity} AS activity_at, 'municipalities' AS entity
                               FROM bronze.bronze_jurisdictions_municipalities_scraped
                         ) s
                         JOIN intermediate.int_jurisdictions j
@@ -1294,14 +1320,19 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
                                 WHERE COALESCE(NULLIF(s.youtube_channel_id, ''),
                                                NULLIF(s.youtube_channel_url, '')) IS NOT NULL
                             )::int AS done,
+                            COUNT(*) FILTER (
+                                WHERE COALESCE(NULLIF(s.youtube_channel_id, ''),
+                                               NULLIF(s.youtube_channel_url, '')) IS NULL
+                                  AND s.checked_at IS NOT NULL
+                            )::int AS searched_none,
                             MAX(activity_at) AS last_at
                         FROM (
                             SELECT usps, geoid, youtube_channel_id, youtube_channel_url,
-                                   {activity} AS activity_at, 'counties' AS entity
+                                   {checked} AS checked_at, {activity} AS activity_at, 'counties' AS entity
                               FROM bronze.bronze_jurisdictions_counties_scraped
                             UNION ALL
                             SELECT usps, geoid, youtube_channel_id, youtube_channel_url,
-                                   {activity} AS activity_at, 'municipalities' AS entity
+                                   {checked} AS checked_at, {activity} AS activity_at, 'municipalities' AS entity
                               FROM bronze.bronze_jurisdictions_municipalities_scraped
                         ) s
                         WHERE COALESCE(s.usps, '') <> ''
@@ -1310,12 +1341,13 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
                         """,
                         (sf_a, sf_b),
                     )
-                for st, entity, total, done, last_at in cur.fetchall():
+                for st, entity, total, done, searched_none, last_at in cur.fetchall():
                     rec = discover_by_state.setdefault(
-                        str(st), {"total": 0, "done": 0, "last_at": "", "breakdown": {}}
+                        str(st), {"total": 0, "done": 0, "searched_none": 0, "last_at": "", "breakdown": {}}
                     )
                     rec["total"] += int(total)
                     rec["done"] += int(done)
+                    rec["searched_none"] += int(searched_none)
                     rec["last_at"] = _max_iso(rec["last_at"], _iso(last_at))
                     rec["breakdown"][str(entity)] = {
                         "entity": str(entity), "total": int(total), "done": int(done),
@@ -1389,9 +1421,13 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
             for e in (*DISCOVER_ENTITIES, "municipalities", "openpublica")
             if e in bd
         ]
+        failed = max(0, d["total"] - d["done"])
+        searched_none = min(failed, int(d.get("searched_none") or 0))
         return {
             "scope": scope, "stage": "discover", "done": d["done"], "total": d["total"],
-            "failed": max(0, d["total"] - d["done"]), "last_at": d["last_at"],
+            "failed": failed, "last_at": d["last_at"],
+            # #4228: the two halves of failed. A place whose search was skipped for quota is not searched yet.
+            "searched_none": searched_none, "not_searched": failed - searched_none,
             "breakdown": breakdown,
         }
 
@@ -1586,12 +1622,13 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
             )
         )
 
-    disc_all: Dict[str, Any] = {"total": 0, "done": 0, "last_at": "", "breakdown": {}}
+    disc_all: Dict[str, Any] = {"total": 0, "done": 0, "searched_none": 0, "last_at": "", "breakdown": {}}
     for st in states:
         d = discover_by_state.get(st)
         if d:
             disc_all["total"] += d["total"]
             disc_all["done"] += d["done"]
+            disc_all["searched_none"] += int(d.get("searched_none") or 0)
             disc_all["last_at"] = _max_iso(disc_all["last_at"], d["last_at"])
             for e, b in (d.get("breakdown") or {}).items():
                 agg = disc_all["breakdown"].setdefault(
