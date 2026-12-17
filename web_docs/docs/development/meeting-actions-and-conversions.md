@@ -23,6 +23,13 @@ the server never send, call or submit anything for them (AGENTS.md, "Contact").
 | Make a call | The official office phone and a three-line script (who they are, which item, what they ask) | Call |
 | Attend the meeting | Date and time with time zone, the place, a directions link to the venue, how to give public comment and the sign-up deadline when the source gives them, and an `.ics` file plus Google and Outlook "add to calendar" links | Go, or add it to their calendar |
 
+**A town's next meetings (#4400).** The Meetings tab of every town (`/jurisdiction/<id>/meetings`) starts with "Coming up
+in [town]": up to 10 posted meetings and hearings from `public.topic_upcoming`, soonest first, one line per meeting
+(`GET /api/places/{jurisdiction_id}/upcoming-meetings`). Two sources posting the same body's meeting on the same day
+count as one. Each has Add to calendar and Send to someone (the same buttons as a topic card, firing the same
+`add_to_calendar` events) and a link to the notice. A meeting whose title says "Canceled" is marked and has no calendar
+button. A town with none on record says "No upcoming meetings on our records for [town]."
+
 A meeting with no known place, time or contact says so in plain words and offers only the actions that remain
 possible. For example, with no official contact there is no Write or Call. Only Attend shows, with "We don't have an
 official contact for this body yet." Nothing is filled in (CLAUDE.md, "No Fabricated Data").

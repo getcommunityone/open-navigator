@@ -5198,6 +5198,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/places/{jurisdiction_id}/upcoming-meetings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Place Upcoming Meetings
+         * @description One place's next public meetings and hearings, soonest first.
+         *
+         *     Example:
+         *         GET /api/places/roseville_0662938/upcoming-meetings?limit=10
+         */
+        get: operations["place_upcoming_meetings_api_places__jurisdiction_id__upcoming_meetings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/policy-question/": {
         parameters: {
             query?: never;
@@ -22593,6 +22616,66 @@ export interface components {
             /** Upcoming Id */
             upcoming_id: string;
         };
+        /** UpcomingMeeting */
+        UpcomingMeeting: {
+            /**
+             * Body Name
+             * @description The board or council that meets.
+             */
+            body_name?: string | null;
+            /**
+             * Canceled
+             * @description The notice says the meeting is canceled.
+             * @default false
+             */
+            canceled: boolean;
+            /**
+             * Date
+             * @description ISO date, in the place's own time zone.
+             */
+            date: string;
+            /** Location */
+            location?: string | null;
+            /**
+             * Source Url
+             * @description The notice or calendar page the meeting was read from.
+             */
+            source_url?: string | null;
+            /**
+             * Tentative
+             * @description The date is expected but not yet posted.
+             * @default false
+             */
+            tentative: boolean;
+            /**
+             * Time
+             * @description The start time the notice gives, as written; null when it gives none.
+             */
+            time?: string | null;
+            /** Title */
+            title: string;
+            /**
+             * Topic Upcoming Id
+             * @description Pass to GET /api/meetings/{id}/calendar.ics for a calendar entry.
+             */
+            topic_upcoming_id: string;
+        };
+        /** UpcomingMeetings */
+        UpcomingMeetings: {
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["UpcomingMeeting"][];
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /**
+             * Total
+             * @description Upcoming meetings on record for the place, before the limit.
+             * @default 0
+             */
+            total: number;
+        };
         /** UserResponse */
         UserResponse: {
             /** Avatar Url */
@@ -31755,6 +31838,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LocalEvents"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    place_upcoming_meetings_api_places__jurisdiction_id__upcoming_meetings_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description A jurisdiction_id, or a census geoid. */
+                jurisdiction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpcomingMeetings"];
                 };
             };
             /** @description Validation Error */
