@@ -6,7 +6,7 @@ Routes (prefix ``/api/me``), sign-in required (401 without it):
   defaults: ``weekly`` (alerts in the Monday email) and ``all_off: false``. Reading never writes a row.
 * ``PUT /api/me/email-prefs`` with ``{alert_frequency?, all_off?}`` (at least one) changes them and answers
   ``{alert_frequency, all_off, changed}``. ``daily`` means one alert email on any day with a new match and none on
-  other days (design Decision 5). ``all_off: true`` stops every email, the same as the "Stop all email" link, and is
+  other days (design Decision 5). ``site`` means no alert email: they show on the website only (#4295). ``all_off: true`` stops every email, the same as the "Stop all email" link, and is
   recorded in ``email_unsubscribe_event`` (scope ``all``, ``via='settings'``) only when it changed something;
   ``all_off: false`` turns email back on with each place's and topic's own setting as it was.
 
@@ -39,7 +39,8 @@ router = APIRouter(prefix="/me", tags=["email"])
 tracer = trace.get_tracer(__name__)
 
 NO_STORE = "no-store"
-AlertFrequency = Literal["weekly", "daily"]
+#: ``site`` (#4295): topic alerts show on the website only, and no email carries them.
+AlertFrequency = Literal["weekly", "daily", "site"]
 DEFAULT_FREQUENCY: AlertFrequency = "weekly"
 
 

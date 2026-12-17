@@ -4226,6 +4226,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Alerts
+         * @description The reader's alerts still to come, soonest first.
+         */
+        get: operations["get_alerts_api_me_alerts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/alerts/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read Alerts
+         * @description Mark the reader's alerts read.
+         */
+        post: operations["read_alerts_api_me_alerts_read_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/email-prefs": {
         parameters: {
             query?: never;
@@ -7374,6 +7414,85 @@ export interface components {
              * @description Links in the list (after the stale filter).
              */
             total: number;
+        };
+        /** Alert */
+        Alert: {
+            /** Alert Match Id */
+            alert_match_id: number;
+            /**
+             * Body
+             * @description The board, when the source names one.
+             */
+            body?: string | null;
+            /**
+             * Date
+             * @description YYYY-MM-DD.
+             */
+            date: string;
+            /** Is New */
+            is_new: boolean;
+            /** Jurisdiction Name */
+            jurisdiction_name?: string | null;
+            /**
+             * Kind
+             * @description meeting or hearing, as the source has it.
+             */
+            kind: string;
+            /**
+             * Source Label
+             * @description What the link is: 'Agenda', 'Official notice'.
+             */
+            source_label: string;
+            /** State Code */
+            state_code: string;
+            /**
+             * Tentative
+             * @default false
+             */
+            tentative: boolean;
+            /**
+             * Time
+             * @description The time as the source wrote it.
+             */
+            time?: string | null;
+            /** Title */
+            title: string;
+            /** Topic Name */
+            topic_name: string;
+            /** Topic Slug */
+            topic_slug: string;
+            /**
+             * Url
+             * @description The agenda or the official notice.
+             */
+            url: string;
+            /**
+             * Where
+             * @description The government's place: 'Tuscaloosa, AL'.
+             */
+            where: string;
+        };
+        /** Alerts */
+        Alerts: {
+            /**
+             * Follows Place
+             * @description Follows at least one place. An alert needs both.
+             */
+            follows_place: boolean;
+            /**
+             * Follows Topic
+             * @description Follows at least one topic with its alerts on.
+             */
+            follows_topic: boolean;
+            /** Items */
+            items: components["schemas"]["Alert"][];
+            /**
+             * Total
+             * @description How many are coming up; items holds the soonest.
+             */
+            total: number;
+            /** Unread */
+            unread: number;
         };
         /**
          * ApplicationLink
@@ -11554,7 +11673,7 @@ export interface components {
              * @default weekly
              * @enum {string}
              */
-            alert_frequency: "weekly" | "daily";
+            alert_frequency: "weekly" | "daily" | "site";
             /**
              * All Off
              * @default false
@@ -11568,7 +11687,7 @@ export interface components {
              * @default weekly
              * @enum {string}
              */
-            alert_frequency: "weekly" | "daily";
+            alert_frequency: "weekly" | "daily" | "site";
             /**
              * All Off
              * @default false
@@ -11583,7 +11702,7 @@ export interface components {
         /** EmailPrefsUpdate */
         EmailPrefsUpdate: {
             /** Alert Frequency */
-            alert_frequency?: ("weekly" | "daily") | null;
+            alert_frequency?: ("weekly" | "daily" | "site") | null;
             /** All Off */
             all_off?: boolean | null;
         };
@@ -14160,6 +14279,11 @@ export interface components {
              * @default 0
              */
             verified: number;
+        };
+        /** MarkedRead */
+        MarkedRead: {
+            /** Marked */
+            marked: number;
         };
         /** MatchedPlaceOut */
         MatchedPlaceOut: {
@@ -29835,6 +29959,46 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    get_alerts_api_me_alerts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Alerts"];
+                };
+            };
+        };
+    };
+    read_alerts_api_me_alerts_read_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarkedRead"];
+                };
             };
         };
     };

@@ -21,6 +21,8 @@ import { LIVE_STORIES, type LiveStory } from '../utils/storyNav'
 import { SOUND_EVENT, readSoundSetting, writeSoundSetting } from '../utils/stanceSound'
 import LocationPickerDialog from './LocationPickerDialog'
 import PhoneNav from './PhoneNav'
+import AlertBell from './AlertBell'
+import { ALERTS_PATH } from '../lib/siteAlerts'
 import { OPEN_FIND_TOWN_EVENT } from '../utils/nextSteps'
 import { storyHref } from '../utils/storyPath'
 import { PLAIN_NAMES } from '../utils/plainNames'
@@ -89,6 +91,9 @@ const HEADER_CSS = `
 .site-header .sh-profile:hover { background: ${TEAL_TINT}; }
 .site-header .sh-profile-name { max-width: 10em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .site-header .sh-profile-avatar { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border: 2px solid ${TEAL}; border-radius: 50%; object-fit: cover; background: ${TEAL_DARK}; color: #fff; font-weight: 700; }
+.site-header .sh-bell { position: relative; display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 8px; color: #44403c; }
+.site-header .sh-bell:hover { background: ${TEAL_TINT}; }
+.site-header .sh-bell-count { position: absolute; top: 3px; right: 2px; min-width: 18px; height: 18px; padding: 0 4px; box-sizing: border-box; border-radius: 9px; background: #b91c1c; color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
 .site-header .sh-trend { display: flex; align-items: center; gap: 10px; max-width: 1280px; margin: 0 auto; padding: 8px 20px 10px; border-top: 1px solid ${HEADER_LINE}; overflow: hidden; }
 .site-header .sh-trend-icon { flex: none; color: ${TEAL_DARK}; font-size: 14px; line-height: 1; }
 .site-header .sh-trend-scroll { flex: 1; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; min-width: 0; padding-bottom: 2px; scroll-snap-type: x proximity; }
@@ -363,6 +368,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
   const stayInformedSection = (style: CSSProperties, done: () => void) => (
     <>
       <div style={menuSectionLabel}>Stay informed</div>
+      <button type="button" style={style} onClick={() => { done(); navigate(ALERTS_PATH) }}>Your alerts</button>
       <button type="button" style={style} onClick={() => { done(); navigate(newsletterArchiveHref(placeState)) }}>Past newsletters</button>
       <button type="button" style={style} onClick={() => { done(); navigate(SUBSCRIPTIONS_PATH) }}>Newsletter and alerts</button>
     </>
@@ -468,6 +474,8 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
           {authLoading ? (
             <div style={{ width: 34, height: 34, borderRadius: '50%', border: `3px solid #e7e5e4`, borderTopColor: TEAL, animation: 'spin 0.8s linear infinite' }} />
           ) : isAuthenticated && user ? (
+            <>
+            <AlertBell userId={user.id} />
             <div style={{ position: 'relative' }}>
               <button
                 type="button"
@@ -491,6 +499,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
                 </div>
               )}
             </div>
+            </>
           ) : (
             <div style={{ position: 'relative' }}>
               <button
