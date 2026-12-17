@@ -78,7 +78,7 @@ chosen, the Filters panel shows a **Body** select, after State. It lists the bod
 - Choosing one sets `?body=<body_type>`, sends `body_type` to `/api/search`, and goes back to page 1. The Meetings
   results and the tab count narrow together.
 - The results line names the body ("Showing 1–20 of 71 Planning and zoning meetings · State: AL · City:
-  Tuscaloosa"), and the Active filters row gets a removable "Body" chip.
+  Tuscaloosa"), and a removable "Held by" chip sits under the search box.
 - Changing the state or city clears `body`. A `body` that isn't one of the place's bodies is dropped from the URL.
 - Each meeting card shows its body label in small grey text.
 - Each option shows its meeting count ("Planning and zoning (71)"). It is the count search gives for that body, so

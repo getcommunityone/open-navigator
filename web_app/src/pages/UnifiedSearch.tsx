@@ -3,6 +3,7 @@ import FilterChips from '../components/search/FilterChips'
 import NothingFound from '../components/search/NothingFound'
 import SearchBrowse from '../components/search/SearchBrowse'
 import SearchStart from '../components/search/SearchStart'
+import TickBox from '../components/search/TickBox'
 import { PlacesHandoff } from '../components/search/PlacesHandoff'
 import { SpellingCorrection } from '../components/search/SpellingCorrection'
 import { placesHandoffMode } from '../lib/placesBrowseUrl'
@@ -53,7 +54,7 @@ import { StoryCard, CONTESTED_LENS, TRANSCRIPT_LENS, NEWS_LENS, type RenderCard 
 import { parseSpeaker } from '../lib/speakers'
 import { DocumentViewerProvider, useDocumentViewer } from '../components/DocumentViewerContext'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
-import { ORG_SUBTYPES, orgTypesLabel, parseOrgTypes } from '../lib/searchCategories'
+import { ORG_SUBTYPES, orgTypesLabel, parseOrgTypes, type OrgSubtype } from '../lib/searchCategories'
 import {
   fetchLegislation,
   fetchLegislationFacets,
@@ -560,8 +561,11 @@ function UnifiedSearchInner() {
 
   // The address is the only place a filter lives (#4267): every value below is read from it, and every control changes it
   // through `change`. Only the text being typed is the page's own, until it is searched for.
+  //
+  // It starts from the address bar, not from this render: two quick taps would otherwise both start from the same
+  // address, and the second would undo the first.
   const change = (patch: SearchPatch, options?: { replace?: boolean }) =>
-    setSearchParams((prev) => patchSearch(prev, patch), options)
+    setSearchParams(patchSearch(new URLSearchParams(window.location.search), patch), options)
   const activeQuery = searchParams.get('q') || ''
   const [query, setQuery] = useState(activeQuery)
   useEffect(() => setQuery(activeQuery), [activeQuery])
@@ -594,6 +598,10 @@ function UnifiedSearchInner() {
   const orgTypes = selectedTypes.includes('organizations') ? orgTypesInUrl : []
   const orgTypesKey = orgTypes.join(',')
   const setOrgTypes = (next: string[]) => change({ org_type: next.join(',') })
+  const toggleOrgType = (id: OrgSubtype) => {
+    const now = parseOrgTypes(new URLSearchParams(window.location.search).get('org_type'))
+    setOrgTypes(now.includes(id) ? now.filter((o) => o !== id) : [...now, id])
+  }
 
   // Legislation-tab filters: type and subtype (#2894).  Stored in the URL so
   // the view survives reload / back-button.  Only meaningful when
@@ -985,8 +993,10 @@ function UnifiedSearchInner() {
     change({ q: query.trim(), types: category, tab: null })
   }
 
-  const toggleType = (type: string) =>
-    changeTypes(selectedTypes.includes(type) ? selectedTypes.filter((t) => t !== type) : [...selectedTypes, type])
+  const toggleType = (type: string) => {
+    const now = typesFromUrl(new URLSearchParams(window.location.search), ALL_RESULT_TYPE_KEYS)
+    changeTypes(now.includes(type) ? now.filter((t) => t !== type) : [...now, type])
+  }
 
   /** Only the words stay. */
   const clearAllFilters = () => setSearchParams(query.trim() ? { q: query.trim() } : {})
@@ -2233,12 +2243,7 @@ function UnifiedSearchInner() {
                         key={type}
                         className="flex items-center gap-2 cursor-pointer group py-1"
                       >
-                        <input
-                          type="checkbox"
-                          checked={selectedTypes.includes(type)}
-                          onChange={() => toggleType(type)}
-                          className="h-4 w-4 text-primary-600 border-gray-300 rounded focus:ring-2 focus:ring-primary-500 cursor-pointer"
-                        />
+                        <TickBox checked={selectedTypes.includes(type)} onToggle={() => toggleType(type)} />
                         <span className="text-gray-500 group-hover:text-gray-700">
                           {getTypeIcon(type)}
                         </span>
@@ -2312,16 +2317,7 @@ function UnifiedSearchInner() {
                       const n = tabCountsData?.org_type_totals?.[id]
                       return (
                         <label key={id} className="flex items-center gap-2 cursor-pointer group py-1">
-                          <input
-                            type="checkbox"
-                            checked={orgTypes.includes(id)}
-                            onChange={() =>
-                              setOrgTypes(
-                                orgTypes.includes(id) ? orgTypes.filter((o) => o !== id) : [...orgTypes, id],
-                              )
-                            }
-                            className="h-4 w-4 text-primary-600 border-gray-300 rounded focus:ring-2 focus:ring-primary-500 cursor-pointer"
-                          />
+                          <TickBox checked={orgTypes.includes(id)} onToggle={() => toggleOrgType(id)} />
                           <span className="text-sm text-gray-700 group-hover:text-gray-900 flex-1">{label}</span>
                           {n != null && (
                             <span className="text-xs text-gray-500 tabular-nums">{n.toLocaleString('en-US')}</span>
@@ -2443,12 +2439,7 @@ function UnifiedSearchInner() {
                   {/* Full Text Search Checkbox */}
                   <div className="pt-4 border-t border-gray-200">
                     <label className="flex items-center gap-2 cursor-pointer group">
-                      <input
-                        type="checkbox"
-                        checked={includeFullText}
-                        onChange={(e) => change({ full_text: e.target.checked ? 'true' : null })}
-                        className="h-4 w-4 text-primary-600 border-gray-300 rounded focus:ring-2 focus:ring-primary-500 cursor-pointer"
-                      />
+                      <TickBox checked={includeFullText} onToggle={() => change({ full_text: includeFullText ? null : 'true' })} />
                       <div className="flex-1">
                         <span className="text-sm font-medium text-gray-700 group-hover:text-gray-900 block">
                           Include full text
