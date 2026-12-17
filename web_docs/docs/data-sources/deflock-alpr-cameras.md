@@ -1,7 +1,7 @@
 ---
 title: DeFlock license plate reader cameras
 sidebar_label: DeFlock ALPR cameras
-description: How Open Navigator loads DeFlock's map of license plate readers (Flock Safety and other brands), and how to credit it.
+description: How CommunityOne Navigator loads DeFlock's map of license plate readers (Flock Safety and other brands), and how to credit it.
 ---
 
 # DeFlock license plate reader cameras

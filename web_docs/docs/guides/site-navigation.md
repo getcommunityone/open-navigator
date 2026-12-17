@@ -70,7 +70,7 @@ The dialog traps Tab and locks the page's scroll while open.
 Below 640px the place selector sits in the header row beside the C1 mark; from 640 to 1023px it takes its own row under the brand, links and account controls, on every page
 ([#1566](https://github.com/getcommunityone/open-navigator/issues/1566); first asked in [#1301](https://github.com/getcommunityone/open-navigator/issues/1301); owner, 27 Nov 2026: *"the location
 selector should always be in the header on mobile … the simple pin + ZIP version … a way to quickly toggle national"*).
-On a phone narrower than 520px the "Open Navigator" name is hidden; the C1 mark stays.
+On a phone narrower than 520px the "CommunityOne Navigator" name is hidden; the C1 mark stays.
 
 | State | Selector |
 | --- | --- |
@@ -110,16 +110,16 @@ If Google sign-in takes too long or the browser opens a used sign-in link, Commu
 
 ## Page titles
 
-`useDocumentTitle(page)` (`web_app/src/utils/useDocumentTitle.ts`) sets `document.title` to `"<page> | Open Navigator"`
+`useDocumentTitle(page)` (`web_app/src/utils/useDocumentTitle.ts`) sets `document.title` to `"<page> | CommunityOne Navigator"`
 and puts the default title back when the page unmounts. Home keeps the default title.
 
 | Page | Title |
 | --- | --- |
-| `/` | `CommunityOne Open Navigator \| Local government decisions` |
-| `/stories` | `Data stories \| Open Navigator` (or `Data stories · Tuscaloosa, AL \| …` with a place) |
-| `/stories/:id` | `<Topic> — Data story \| Open Navigator`, e.g. `Guns — Data story \| Open Navigator` |
-| `/search?q=fluoride` | `Search: fluoride \| Open Navigator` |
-| `/jurisdictions` | `Places \| Open Navigator` |
+| `/` | `CommunityOne Navigator \| Local government decisions` |
+| `/stories` | `Data stories \| CommunityOne Navigator` (or `Data stories · Tuscaloosa, AL \| …` with a place) |
+| `/stories/:id` | `<Topic> — Data story \| CommunityOne Navigator`, e.g. `Guns — Data story \| CommunityOne Navigator` |
+| `/search?q=fluoride` | `Search: fluoride \| CommunityOne Navigator` |
+| `/jurisdictions` | `Places \| CommunityOne Navigator` |
 | `/jurisdiction/:id` | `Our Town: <Place, State> \| CommunityOne` |
 | `/jurisdiction/:id/meetings` (and `government`, `money`, `community`) | `Meetings: <Place, State> \| CommunityOne` |
 

@@ -1,4 +1,4 @@
-# robots.txt for Open Navigator
+# robots.txt for CommunityOne Navigator
 # This file controls search engine crawler access
 
 # Allow all search engines to crawl the site

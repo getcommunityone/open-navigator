@@ -11,7 +11,7 @@ displayed_sidebar: gettingStartedSidebar
 >
 > CommunityOne changes that. One platform connects residents, leaders, and funders to what's really happening on the ground — so no community has to fight just to be seen.
 
-**Open Navigator** is the open-source engine powering CommunityOne — an AI platform that analyzes municipal meeting minutes, budgets, and nonprofit data to surface opportunities for advocacy and community impact.
+**CommunityOne Navigator** is the open-source engine powering CommunityOne — an AI platform that analyzes municipal meeting minutes, budgets, and nonprofit data to surface opportunities for advocacy and community impact.
 
 :::note[ Developers — start here]
 Want to run the platform locally? Head straight to the **[Developer Quick Start Guide](/docs/quickstart)**. It walks you through cloning the repo, installing the three services (app, docs, API), configuring `.env`, and restoring a warehouse snapshot so the app shows real data.
@@ -70,7 +70,7 @@ All data is **100% free and public** - no subscriptions or API fees required.
 
 ## Top 5 Use Cases
 
-These are the most useful ways to use Open Navigator. Each one says what you would look at and where it is in the app;
+These are the most useful ways to use CommunityOne Navigator. Each one says what you would look at and where it is in the app;
 the figures come from the record you open, never from this page.
 
 ### 1. Hold Governments Accountable
@@ -122,7 +122,7 @@ These use cases are powered by a comprehensive data model with 40+ entities incl
 
 ## What Data We Integrate
 
-Open Navigator combines multiple free, public data sources:
+CommunityOne Navigator combines multiple free, public data sources:
 
 - ** Meeting Minutes**: transcripts and videos from municipal meetings
 - ** Video Channels**: state legislature and local government YouTube channels

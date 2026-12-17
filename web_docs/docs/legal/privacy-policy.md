@@ -9,12 +9,12 @@ sidebar_label: Privacy Policy
 **Last Updated:** November 22, 2026
 
 :::info[Your Privacy Matters]
-Open Navigator is committed to protecting your privacy. This Privacy Policy explains how we collect, use, and protect your information when you use our Service.
+CommunityOne Navigator is committed to protecting your privacy. This Privacy Policy explains how we collect, use, and protect your information when you use our Service.
 :::
 
 ## 1. Introduction
 
-This Privacy Policy describes how CommunityOne ("we," "us," or "our") collects, uses, and discloses information through Open Navigator ("the Service"). By using the Service, you agree to the practices described in this Privacy Policy.
+This Privacy Policy describes how CommunityOne ("we," "us," or "our") collects, uses, and discloses information through CommunityOne Navigator ("the Service"). By using the Service, you agree to the practices described in this Privacy Policy.
 
 ## 2. Information We Collect
 

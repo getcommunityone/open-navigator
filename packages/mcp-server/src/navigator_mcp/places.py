@@ -1,6 +1,6 @@
 """Places: our jurisdiction_id first, and Open Publica's government_id understood.
 
-Open Navigator identifies a place by ``jurisdiction_id`` (``<name-slug>_<Census GEOID>``, e.g. ``tuscaloosa_0177256``),
+CommunityOne Navigator identifies a place by ``jurisdiction_id`` (``<name-slug>_<Census GEOID>``, e.g. ``tuscaloosa_0177256``),
 so the GEOID ties it to the Census standard. Every tool that takes a ``government_id`` (Open Publica's argument name)
 accepts any of:
 

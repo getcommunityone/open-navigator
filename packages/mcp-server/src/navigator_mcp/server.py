@@ -1,10 +1,10 @@
-"""Open Navigator MCP server entry point.
+"""CommunityOne Navigator MCP server entry point.
 
     python -m navigator_mcp.server                       # stdio, for desktop clients that launch it
     python -m navigator_mcp.server --transport http      # Streamable HTTP at http://127.0.0.1:8765/mcp
 
 Tool names and arguments match the Open Publica MCP server (``com.openpublica/civic-meetings``); see ``tools``.
-Every tool is read-only and reads only the public Open Navigator API (``OPEN_NAVIGATOR_API_BASE``).
+Every tool is read-only and reads only the public CommunityOne Navigator API (``OPEN_NAVIGATOR_API_BASE``).
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ from navigator_mcp import help as help_tools
 from navigator_mcp.api import NavigatorAPI
 from navigator_mcp.places import PlaceResolver
 
-INSTRUCTIONS = """Open Navigator (CommunityOne) makes US local-government records searchable: which bodies govern a place
+INSTRUCTIONS = """CommunityOne Navigator makes US local-government records searchable: which bodies govern a place
 (council, planning commission, committees), their meetings, AI meeting summaries and decisions, transcripts, and the
 agenda and minutes documents.
 
@@ -68,8 +68,8 @@ def build_server(api: NavigatorAPI | None = None) -> MCPServer:
     api = api or NavigatorAPI()
     ctx = tools.Ctx(api=api, places=PlaceResolver(api))
     mcp = MCPServer(
-        name="Open Navigator",
-        title="Open Navigator: local government meetings, bodies and documents",
+        name="CommunityOne Navigator",
+        title="CommunityOne Navigator: local government meetings, bodies and documents",
         instructions=INSTRUCTIONS,
         website_url="https://www.communityone.com",
         version=__version__,

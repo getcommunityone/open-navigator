@@ -23,7 +23,7 @@ GB-month (Neon Launch: $0.106 and $0.35).
 |---|---|
 | Azure workspace | `dbw-opennav-prod-eastus-001` (resource group `rg-opennav-prod-eastus-001`, East US), pricing tier **Premium** (not the trial, not Free Edition) |
 | CLI profile | `opennav-prod` |
-| Lakebase project | `opennav-prod` ("Open Navigator production"), branch `production`, endpoint `primary` |
+| Lakebase project | `opennav-prod` ("CommunityOne Navigator production"), branch `production`, endpoint `primary` |
 | Postgres | 17, database `open_navigator`, schemas `public` (served data and the API's account tables) and `bronze` |
 | Compute | 0.5 to 2 CU, scales to zero after 5 minutes idle. The first request after idle takes a few seconds. |
 | API login | `opennav_api`, a native Postgres password role. It can read and write `public`, read `bronze`, and create tables (the API's `create_all` at startup). |

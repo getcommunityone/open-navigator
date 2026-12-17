@@ -42,8 +42,8 @@ export default function StructuredData(): JSX.Element {
   const websiteSchema = {
     "@context": "https://schema.org",
     "@type": "WebSite",
-    "name": "Open Navigator",
-    "alternateName": "CommunityOne Open Navigator",
+    "name": "CommunityOne Navigator",
+    "alternateName": "Open Navigator",
     "url": "https://www.communityone.com",
     "description": "AI-powered civic engagement platform tracking jurisdictions, nonprofits, and government meetings",
     "potentialAction": {
@@ -59,7 +59,7 @@ export default function StructuredData(): JSX.Element {
   const softwareSchema = {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
-    "name": "Open Navigator",
+    "name": "CommunityOne Navigator",
     "applicationCategory": "BusinessApplication",
     "operatingSystem": "Web",
     "offers": {

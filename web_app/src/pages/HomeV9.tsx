@@ -1,4 +1,4 @@
-// Open Navigator — Homepage (v9 prototype design), single-column.
+// CommunityOne Navigator — Homepage (v9 prototype design), single-column.
 //
 // This is a faithful port of the "OpenNavigatorHome (9)" design prototype, but
 // EVERY figure is wired to REAL data (CLAUDE.md: No Fabricated Data). The

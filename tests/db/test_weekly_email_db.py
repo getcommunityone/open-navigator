@@ -293,8 +293,8 @@ def test_one_email_covers_every_place_and_copies_only_served_lines(dbs):
             f"Stop Our Town Weekly for {name}: https://site.example.test/unsubscribe?token="
             in text
         )
-    assert "Stop all email from Open Navigator" in text
-    assert "You follow 3 places on Open Navigator" in text
+    assert "Stop all email from CommunityOne Navigator" in text
+    assert "You follow 3 places on CommunityOne Navigator" in text
     assert mime["List-Unsubscribe"].startswith(
         "<https://site.example.test/api/unsubscribe?token="
     )
@@ -475,7 +475,7 @@ def test_only_user_sends_to_that_reader_alone(dbs):
         fake.sent[0]["Subject"]
         == "Our Town Weekly · Testville, Alabama · 7–13 December 2026"
     )
-    assert "You follow Testville, Alabama on Open Navigator" in _text(fake.sent[0])
+    assert "You follow Testville, Alabama on CommunityOne Navigator" in _text(fake.sent[0])
     assert [s[0] for s in _sends(dbs[0])] == [6]
 
 

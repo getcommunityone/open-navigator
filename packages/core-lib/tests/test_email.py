@@ -54,7 +54,7 @@ def _message(**overrides) -> OutgoingEmail:
         subject="Our Town Weekly for Testville",
         text="Decisions made\n- One decision",
         html="<html><body><h1>Our Town Weekly for Testville</h1></body></html>",
-        reason="You follow Testville on Open Navigator",
+        reason="You follow Testville on CommunityOne Navigator",
         stop_links=(
             StopLink(
                 "Our Town Weekly for Testville", unsubscribe_page_url(SITE, place)
@@ -94,7 +94,7 @@ def test_the_fake_transport_gets_every_header_and_the_footer():
     text, html = _parts(mime)
     for body in (text, html):
         assert POSTAL in body
-        assert "You follow Testville on Open Navigator." in body
+        assert "You follow Testville on CommunityOne Navigator." in body
         assert "Stop Our Town Weekly for Testville" in body
         assert STOP_ALL_LABEL in body
         assert f"{SITE}/unsubscribe?token=" in body

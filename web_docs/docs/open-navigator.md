@@ -1,12 +1,12 @@
 ---
-title: Open Navigator
+title: CommunityOne Navigator
 sidebar_position: 2
 displayed_sidebar: gettingStartedSidebar
 ---
 
-# Open Navigator
+# CommunityOne Navigator
 
-**Open Navigator** is the main application interface providing search, analysis, and visualization tools for advocacy opportunities across the United States.
+**CommunityOne Navigator** is the main application interface providing search, analysis, and visualization tools for advocacy opportunities across the United States.
 
 ## What's Inside
 
@@ -27,7 +27,7 @@ The interactive platform provides real-time access to:
 - **Nonprofit Solutions** - Search nonprofit organizations by location and service
 - **Settings** - Configure alerts and preferences
 
-## Accessing Open Navigator
+## Accessing CommunityOne Navigator
 
 ### Development Mode
 
@@ -60,7 +60,7 @@ export OPENAI_API_KEY=sk-...
 
 ```bash
 docker-compose up -d
-# Open Navigator available at http://localhost:8001
+# CommunityOne Navigator available at http://localhost:8001
 ```
 
 ## Features
@@ -101,7 +101,7 @@ Find local organizations:
 
 ## API Integration
 
-Open Navigator communicates with the FastAPI backend:
+CommunityOne Navigator communicates with the FastAPI backend:
 
 **Base URL:** `http://localhost:8001/api`
 
@@ -124,7 +124,7 @@ See the API Reference for complete documentation.
 <div class="alert alert--success">
  <strong>Quick Links</strong>
  <ul>
- <li><a href="http://localhost:3000" target="_blank">Open Navigator (Dev)</a></li>
+ <li><a href="http://localhost:3000" target="_blank">CommunityOne Navigator (Dev)</a></li>
  <li><a href="http://localhost:8001/docs" target="_blank">API Docs (Dev)</a></li>
  <li><a href="/intro">Project Documentation</a></li>
  </ul>
