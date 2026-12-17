@@ -12,7 +12,7 @@ from urllib.parse import urlsplit, urlunsplit
 
 import asyncpg
 import pytest
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, make_url, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -52,7 +52,7 @@ def _rows(engine) -> dict[str, tuple[int | None, str | None]]:
 def test_migration_132_lets_a_hidden_name_outlive_the_account(seeded_db) -> None:
     asyncio.run(_run(seeded_db, f"CREATE DATABASE {DB_NAME}"))
     dsn = urlunsplit(urlsplit(seeded_db)._replace(path=f"/{DB_NAME}"))
-    engine = create_engine(dsn)
+    engine = create_engine(make_url(dsn).set(drivername="postgresql+psycopg2"))
     try:
         Base.metadata.create_all(engine)
         asyncio.run(_run(dsn, BEFORE_132))

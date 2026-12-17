@@ -42,7 +42,8 @@ def _missing_table(err: Exception) -> bool:
     """Postgres's undefined_table code, or SQLite's words. Not a missing column: Postgres words that almost the same, and
     skipping it would let the account go without clearing (or keeping) what it should."""
     orig = getattr(err, "orig", None)
-    return getattr(orig, "pgcode", None) == "42P01" or "no such table" in str(orig).lower()
+    code = getattr(orig, "pgcode", None) or getattr(orig, "sqlstate", None)
+    return code == "42P01" or "no such table" in str(orig).lower()
 
 
 def _if_table_exists(db: Session, step: Callable[[], Any]) -> None:
