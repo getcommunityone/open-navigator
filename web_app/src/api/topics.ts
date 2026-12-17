@@ -623,6 +623,8 @@ export interface TopicCaptionFacts {
   topic_id: number
   scope: { level: string; state_code: string | null; state: string | null; city: string | null }
   meetings: number | null
+  /** #1292: true when `meetings` is the nation's or a state's topic_meeting_year count, which `/counted-meetings` lists. */
+  meetings_listed?: boolean
   /** #1776: the phrases a transcript must use for its meeting to count (curated topics, not data centers); else null. */
   phrases?: string[] | null
   /** Meetings per state for the whole country, largest first (never narrowed by the scope). */

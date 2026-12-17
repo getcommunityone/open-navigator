@@ -83,6 +83,8 @@ interface Props {
    * count in the row is this, so the headline, the row and the map title are one number; null/absent keeps the older count.
    */
   readMeetings?: number | null
+  /** #1292: the topic whose meetings the meetings tile opens (`meetingsDrillTopic`); null keeps the tile plain. */
+  meetingsTopic?: string | null
 }
 
 /**
@@ -364,7 +366,7 @@ export default function StoryScreenView(p: Props) {
                     ) : (
                       <DumbbellChart topic="data-centers" stateCode={scope.stateCode} scopeLabel={storyScopeLabel(scope)} subject="data centers" idBase={`story-${screen.id}`} />
                     )}
-                    <StatRow stats={stats} label={`What the records cover: ${storyScopeLabel(scope)}`} roll={p.active} screenId={screen.id} scope={scope} />
+                    <StatRow stats={stats} label={`What the records cover: ${storyScopeLabel(scope)}`} roll={p.active} screenId={screen.id} scope={scope} meetingsTopic={p.meetingsTopic ?? null} />
                     <p className="stance-note">{statsScopeNote(stats, scope, p.readMeetings)}</p>
                     </>)}
                   </div>

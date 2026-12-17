@@ -39,6 +39,7 @@ from api.routes.search_postgres import get_db_pool
 from api.routes.topics import (
     _fetch_topic_places,
     _fetch_topic_state_counts,
+    _from_topic_meeting_year,
     _parse_keywords,
 )
 from api.topic_readings import TopicSide
@@ -193,6 +194,14 @@ class TopicCaptionFacts(BaseModel):
     topic_id: int
     scope: CaptionScope
     meetings: int | None = Field(None, description="Distinct meetings in scope; null when the count could not be read.")
+    meetings_listed: bool = Field(
+        False,
+        description=(
+            "#1292: true when `meetings` is the nation's or a state's sum of topic_meeting_year, so "
+            "GET /api/topics/{topic}/counted-meetings lists exactly those meetings. False under a city, for data "
+            "centers without v4 readings, and when the count fell back to another source."
+        ),
+    )
     phrases: list[str] | None = Field(
         None,
         description=(
@@ -779,6 +788,15 @@ async def topic_top_concern(
     )
 
 
+def meetings_listed(city: str | None, meetings: int | None, map_count: bool, state_rows: list[Any]) -> bool:
+    """#1292: whether ``meetings`` is ``sum(topic_meeting_year.meetings)`` for the nation or a state, the count
+    ``/counted-meetings`` lists. Not under a city (another source), not for data centers without v4 readings (the
+    mention set), and not when ``_fetch_topic_state_counts`` fell back to the transcript links or the browse marts."""
+    if city or meetings is None or not map_count or not state_rows:
+        return False
+    return _from_topic_meeting_year(state_rows[0])
+
+
 @router.get("/{topic}/caption-facts", response_model=TopicCaptionFacts, response_model_by_alias=True)
 async def topic_caption_facts(
     topic: str = Path(..., description="Topic query slug (e.g. short-term-rentals) or topic id."),
@@ -1041,6 +1059,7 @@ async def topic_caption_facts(
             city=city_clean,
         ),
         meetings=meetings,
+        meetings_listed=meetings_listed(city_clean, meetings, choice is not None or not is_dc, state_rows),
         phrases=phrases,
         states=states,
         top_state=top_state,
