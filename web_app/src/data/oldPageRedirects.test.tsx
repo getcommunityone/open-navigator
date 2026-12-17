@@ -42,6 +42,7 @@ describe('old pages (#4211)', () => {
     '/opportunities': '/policy-map',
     '/fact-checking': '/explore',
     '/debate-grader': '/explore',
+    '/feed-setup': '/settings',
   }
 
   for (const [from, to] of Object.entries(expected)) {
@@ -54,6 +55,12 @@ describe('old pages (#4211)', () => {
       expect(url.searchParams.get('q')).toBe('fluoride')
     })
   }
+
+  it('/feed-setup opens Settings on Following, where places, topics and email alerts are', () => {
+    const url = new URL(open('/feed-setup'), 'http://x')
+    expect(url.searchParams.get('section')).toBe('account')
+    expect(url.searchParams.get('tab')).toBe('following')
+  })
 
   it('/documents also chooses meeting documents, next to the kept query', () => {
     const url = new URL(open(`/documents?${QUERY}`), 'http://x')

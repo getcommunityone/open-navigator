@@ -146,7 +146,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   };
 
   // Re-fetch the current user from /auth/me using the stored token. Lets pages
-  // that mutate the profile (e.g. FeedSetup) refresh `profile_completed` and the
+  // that mutate the profile (e.g. Settings) refresh the
   // synced city/state without a full page reload.
   const refreshUser = async () => {
     const authToken = token || localStorage.getItem('auth_token');
