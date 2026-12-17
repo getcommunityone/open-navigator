@@ -5,7 +5,7 @@ title: "feat(near-home): follow my neighborhood by its Census block group"
 author: jcbowyer
 reviewed_at: 2026-12-17
 reviewer: github-actions
-head_sha: c731ced6fc828e80c66d3eb429ea508be70f58a0
+head_sha: 4630db1116aa6b8dfaba669a225312e9e07fc0fc
 verdict: approve
 ---
 
@@ -18,6 +18,7 @@ Automated review (#648) for PR #4322 on `feat/4216-follow-neighborhood`. Heurist
 
 ## Scope of Change
 
+- `Makefile`
 - `api/data_version.py`
 - `api/main.py`
 - `api/models.py`
@@ -35,6 +36,7 @@ Automated review (#648) for PR #4322 on `feat/4216-follow-neighborhood`. Heurist
 - `packages/hosting/src/hosting/neon/sync_public_to_neon.py`
 - `packages/ingestion/src/ingestion/census/block_groups.py`
 - `packages/ingestion/tests/test_census_block_groups_4216.py`
+- `pull_requests/pr-4322-review.md`
 - `tests/db/test_user_neighborhood_db_4216.py`
 - `tests/test_api_my_neighborhood_4216.py`
 - `tests/test_response_cache_allowlist_3540.py`
@@ -54,7 +56,7 @@ Automated review (#648) for PR #4322 on `feat/4216-follow-neighborhood`. Heurist
 
 ## CI Status
 
-See the PR checks on `c731ced6fc82`.
+See the PR checks on `4630db1116aa`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
