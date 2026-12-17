@@ -4,76 +4,44 @@ branch: feat/4295-site-alerts
 title: "feat(alerts): see topic alerts on the website"
 author: jcbowyer
 reviewed_at: 2026-12-17
-reviewer: github-actions
-head_sha: e0fd2c2cff5167797c988b365f171723d92e8bd1
-verdict: approve
+reviewer: claude (agent, same session that wrote the change)
+verdict: approve-with-nits
 ---
 
-# PR Review: feat(alerts): see topic alerts on the website
+# PR Review: alerts on the website
 
 ## Summary
 
-Automated review (#648) for PR #4303 on `feat/4295-site-alerts`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+A signed-in reader gets a bell, an `/alerts` page and one message a visit, from the same confirmed agenda items the emails
+use, and can keep topic alerts on the website only.
 
-## Scope of Change
+## What was checked
 
-- `api/main.py`
-- `api/models.py`
-- `api/routes/email_prefs.py`
-- `api/routes/site_alerts.py`
-- `packages/core-lib/src/core_lib/notify/site_alerts.py`
-- `packages/hosting/scripts/neon/migrations/132_site_alerts.sql`
-- `tests/db/test_email_and_alerts_db.py`
-- `tests/db/test_site_alerts_db.py`
-- `tests/test_email_prefs_routes.py`
-- `tests/test_response_cache_allowlist_3540.py`
-- `web_app/src/App.tsx`
-- `web_app/src/components/AlertBell.css`
-- `web_app/src/components/AlertBell.tsx`
-- `web_app/src/components/FollowTargetButton.tsx`
-- `web_app/src/components/SiteHeader.profileMenu.test.ts`
-- `web_app/src/components/SiteHeader.tsx`
-- `web_app/src/components/TopicAlertSwitch.test.tsx`
-- `web_app/src/components/TopicAlertSwitch.tsx`
-- `web_app/src/components/settings/EmailPrefsPanel.tsx`
-- `web_app/src/data/seo/routes.json`
-- `web_app/src/lib/api.types.ts`
-- `web_app/src/lib/emailPrefs.ts`
-- `web_app/src/lib/follows.ts`
-- `web_app/src/lib/siteAlerts.ts`
-- `web_app/src/pages/AlertsPage.test.tsx`
-- `web_app/src/pages/AlertsPage.tsx`
-- `web_docs/docs/development/follows-and-subscriptions.md`
-- `web_docs/docs/development/weekly-email-and-alerts-design.md`
-
-## CI Status
-
-See the PR checks on `e0fd2c2cff51`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+- **One rule for what alerts.** `site_alerts` calls `topic_alerts.match`, `load_details` and `alert_item`; only the choice of
+  reader differs. A guessed or past item never shows, and an item the mart stops confirming leaves the list.
+- **Privacy.** Both routes need sign-in, read only the signed-in reader's rows, are `no-store` and are on the never-cache
+  list. The browser's copy is keyed by reader. Logs and spans hold counts; an error logs its class only. No passage of
+  matched text is sent.
+- **Email.** A reader who chose `site` gets no topic alert from the weekly or daily job, and still gets a followed place's
+  weekly email. Seeing alerts on the site never causes an email to a reader who stopped them or isn't verified.
+- **Migration 132** runs twice, keeps the CHECK and the constraint's name, and matches `api/models.py`. No page or job reads
+  the `AlertMatch` model, so an API deployed before the migration loses only this feature (503, no bell).
+- **Real Postgres.** The database tests ran on a throwaway cluster on this machine, not only in CI.
+- **Accessibility.** The bell's name says how many are new; the message is in a status region that exists before it fills; it
+  waits while hovered or focused; its targets are 44 px; each source link names its meeting.
+- **Browser:** 320, 390 and 1,280 px with test answers. Found and fixed there: the message's close button fell onto its own
+  line. Nothing scrolls sideways and the message sits above the phone's bar.
+- **No invented data.** The count and every line come from the server; nothing shows until it answers.
 
 ## Findings
 
-### 🔴 Blocking (Critical)
+### Blocking
 
 None.
 
-### 🟡 Should fix (Important)
+### Nits
 
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+- `GET /api/me/alerts` writes (it records new matches). It writes each match once, and only for the reader asking.
+- Opening the page marks every alert read, including any past the first 100 it lists.
+- Not checked with a real signed-in account: that needs migration 132 on the database the site uses.
+- The message covers the bottom corner of the home map for up to ten seconds, once a visit. The owner asked for a toast.
