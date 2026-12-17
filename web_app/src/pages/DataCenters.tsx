@@ -38,6 +38,8 @@ import {
   siteStatusLabel,
   verifiedLabel,
 } from '../lib/dataCenterJobs'
+import { fetchTopicUpcoming, type UpcomingItem } from '../api/topicUpcoming'
+import { onAgenda, sentencePlace } from '../utils/dataCenterComingUp'
 import { recordName, RECORD_NAMES } from '../utils/recordNames'
 import { expandStateName } from '../utils/formatters'
 import { highlightSnippet } from '../lib/highlight'
@@ -138,7 +140,7 @@ export default function DataCenters() {
 
           {isLoading ? (
             <div role="status" className="rounded-lg border border-gray-200 bg-white p-6 text-sm text-gray-500">
-              Loading jobs claims for {scope.label}…
+              Loading jobs claims for {sentencePlace(scope.label)}…
             </div>
           ) : isError ? (
             <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
@@ -150,7 +152,7 @@ export default function DataCenters() {
             </div>
           ) : items.length === 0 ? (
             <div className="rounded-lg border border-gray-200 bg-white p-6 text-sm text-gray-600">
-              No jobs claims found in meetings for {scope.label} yet.
+              No jobs claims found in meetings for {sentencePlace(scope.label)} yet.
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -171,7 +173,7 @@ export default function DataCenters() {
         </section>
 
         <HearingsSection rawState={rawState} cityName={cityName} scopeLabel={scope.label} />
-        <AgendaSection rawState={rawState} cityName={cityName} scopeLabel={scope.label} />
+        <AgendaSection rawState={rawState} stateCode={stateCode} cityName={cityName} scopeLabel={scope.label} />
 
         <MeetingMentionsSection rawState={rawState} cityName={cityName} scopeLabel={scope.label} />
 
@@ -207,7 +209,7 @@ function HearingsSection({ rawState, cityName, scopeLabel }: { rawState?: string
         {recordName('upcoming')}{data?.counts?.upcoming != null ? ` (${data.counts.upcoming})` : ''}
       </h2>
       <p className="mb-3 text-sm text-gray-600">
-        Upcoming data center hearings in {scopeLabel}, each listed on the government&apos;s own page, which is quoted and
+        Upcoming data center hearings in {sentencePlace(scopeLabel)}, each listed on the government&apos;s own page, which is quoted and
         linked. Dates can change; check the notice before you go.
       </p>
       {isError ? (
@@ -270,7 +272,7 @@ function HearingCard({ hearing }: { hearing: DataCenterHearing }) {
  * matched words highlighted (the site-wide match-evidence rule), from the server's
  * ts_headline excerpt rendered by highlightSnippet (React-escaped, no innerHTML).
  */
-function AgendaSection({ rawState, cityName, scopeLabel }: { rawState?: string; cityName?: string; scopeLabel: string }) {
+function AgendaSection({ rawState, stateCode, cityName, scopeLabel }: { rawState?: string; stateCode?: string | null; cityName?: string; scopeLabel: string }) {
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['data-centers', 'agenda-items', rawState ?? null, cityName ?? null],
     queryFn: () => fetchDataCenterAgendaItems({ state: rawState, city: cityName }),
@@ -279,8 +281,13 @@ function AgendaSection({ rawState, cityName, scopeLabel }: { rawState?: string; 
     queryKey: ['data-centers', 'concerns', rawState ?? null, cityName ?? null],
     queryFn: () => fetchAreaConcerns({ state: rawState, city: cityName }),
   })
+  // The same list the home page and the story show (#4355): the page's own agenda list stops at its last load.
+  const ahead = useQuery({
+    queryKey: ['topic-upcoming', 'data-centers', stateCode ?? null, cityName ?? null, 50],
+    queryFn: () => fetchTopicUpcoming('data-centers', stateCode, cityName, 50),
+  })
   const items = data?.items ?? []
-  const upcoming = items.filter((i) => i.is_upcoming)
+  const upcoming = onAgenda(ahead.data)
   const past = items.filter((i) => !i.is_upcoming)
   return (
     <section aria-labelledby="agenda-heading" className="mt-6">
@@ -288,7 +295,7 @@ function AgendaSection({ rawState, cityName, scopeLabel }: { rawState?: string; 
         {recordName('agendas')}
       </h2>
       <p className="mb-3 text-sm text-gray-600">
-        Meeting agendas in {scopeLabel} that mention a data center, quoted from the agenda. Upcoming meetings come first,
+        Meeting agendas in {sentencePlace(scopeLabel)} that mention a data center, quoted from the agenda. Upcoming meetings come first,
         so you can attend before the vote.
       </p>
       <ConcernLine
@@ -298,9 +305,37 @@ function AgendaSection({ rawState, cityName, scopeLabel }: { rawState?: string; 
         national={concerns.data?.national ?? []}
         loaded={concerns.isSuccess}
       />
+      <h3 className="mb-2 text-sm font-semibold text-gray-700">
+        Coming up{ahead.data?.available ? ` (${ahead.data.total})` : ''}
+      </h3>
+      {ahead.isLoading ? (
+        <p role="status" className="mb-4 rounded-lg border border-gray-200 bg-white p-4 text-sm text-gray-600">
+          Loading what is coming up for {sentencePlace(scopeLabel)}…
+        </p>
+      ) : ahead.isError || !ahead.data?.available ? (
+        <div role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          Couldn&apos;t load what is coming up.{' '}
+          <button type="button" onClick={() => ahead.refetch()} className="font-medium underline">
+            Retry
+          </button>
+        </div>
+      ) : upcoming.length === 0 ? (
+        <p className="mb-4 rounded-lg border border-gray-200 bg-white p-4 text-sm text-gray-600">
+          No upcoming agenda or notice on record mentions a data center for {sentencePlace(scopeLabel)}.
+        </p>
+      ) : (
+        <ul className="mb-4 space-y-3">
+          {upcoming.map((item) => (
+            <UpcomingCard key={item.upcoming_id} item={item} />
+          ))}
+        </ul>
+      )}
+      <h3 className="mb-2 text-sm font-semibold text-gray-700">
+        Earlier meetings{data?.counts ? ` (${data.counts.past})` : ''}
+      </h3>
       {isLoading ? (
         <div role="status" className="rounded-lg border border-gray-200 bg-white p-6 text-sm text-gray-500">
-          Loading agendas for {scopeLabel}…
+          Loading agendas for {sentencePlace(scopeLabel)}…
         </div>
       ) : isError ? (
         <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
@@ -309,39 +344,16 @@ function AgendaSection({ rawState, cityName, scopeLabel }: { rawState?: string; 
             Retry
           </button>
         </div>
-      ) : items.length === 0 ? (
+      ) : past.length === 0 ? (
         <div className="rounded-lg border border-gray-200 bg-white p-6 text-sm text-gray-600">
-          No agendas mentioning a data center for {scopeLabel} yet.
+          No earlier agendas mentioning a data center for {sentencePlace(scopeLabel)} yet.
         </div>
       ) : (
-        <>
-          <h3 className="mb-2 text-sm font-semibold text-gray-700">
-            Coming up{data?.counts ? ` (${data.counts.upcoming})` : ''}
-          </h3>
-          {upcoming.length === 0 ? (
-            <p className="mb-4 rounded-lg border border-gray-200 bg-white p-4 text-sm text-gray-600">
-              No upcoming agendas mention a data center for {scopeLabel}.
-            </p>
-          ) : (
-            <ul className="mb-4 space-y-3">
-              {upcoming.map((item) => (
-                <AgendaCard key={item.data_center_agenda_item_id} item={item} />
-              ))}
-            </ul>
-          )}
-          {past.length > 0 && (
-            <>
-              <h3 className="mb-2 text-sm font-semibold text-gray-700">
-                Earlier meetings{data?.counts ? ` (${data.counts.past})` : ''}
-              </h3>
-              <ul className="space-y-3">
-                {past.map((item) => (
-                  <AgendaCard key={item.data_center_agenda_item_id} item={item} />
-                ))}
-              </ul>
-            </>
-          )}
-        </>
+        <ul className="space-y-3">
+          {past.map((item) => (
+            <AgendaCard key={item.data_center_agenda_item_id} item={item} />
+          ))}
+        </ul>
       )}
     </section>
   )
@@ -377,17 +389,44 @@ function ConcernLine({
         <>Across all recorded meeting objections, the top concern is {nat}.</>
       ) : local ? (
         <>
-          What residents{top?.jurisdiction_name ? ` of ${top.jurisdiction_name}` : ` in ${scopeLabel}`} raise most in
+          What residents{top?.jurisdiction_name ? ` of ${top.jurisdiction_name}` : ` in ${sentencePlace(scopeLabel)}`} raise most in
           their meetings: {local}. Items that touch it are listed first.
           {nat && <> Nationally: {nat}.</>}
         </>
       ) : (
         <>
-          Not enough recorded objections in {scopeLabel} to rank by local concern, so items are listed by date.
+          Not enough recorded objections in {sentencePlace(scopeLabel)} to rank by local concern, so items are listed by date.
           {nat && <> Nationally, the top concern is {nat}.</>}
         </>
       )}
     </p>
+  )
+}
+
+/** One meeting or hearing still ahead, with the words that tie it to data centers and where to take part. */
+function UpcomingCard({ item }: { item: UpcomingItem }) {
+  const where = item.jurisdiction_name ? `${item.jurisdiction_name}, ${item.state_code}` : item.state || item.state_code
+  return (
+    <li className="rounded-lg border border-primary-200 bg-white p-4 shadow-sm">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <p className="font-semibold text-gray-900">
+          {item.title || (item.kind === 'hearing' ? 'Hearing' : 'Meeting')}
+          <span className="font-normal text-gray-600"> · {where}</span>
+        </p>
+        <p className="text-sm font-semibold text-primary-700">
+          {formatIsoDate(item.date) ?? 'Date not listed'}
+          {item.tentative && ' · tentative'}
+        </p>
+      </div>
+      {item.matched_text && (
+        <blockquote className="mt-2 line-clamp-4 border-l-4 border-primary-300 pl-3 text-sm text-gray-800">
+          {highlightSnippet(item.matched_text)}
+        </blockquote>
+      )}
+      <a href={item.source_url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-xs font-medium text-primary-700 hover:underline">
+        {item.source_label || 'Read the notice'}
+      </a>
+    </li>
   )
 }
 
@@ -456,7 +495,7 @@ function MeetingMentionsSection({ rawState, cityName, scopeLabel }: { rawState?:
         {recordName('meetings')}
       </h2>
       <p className="mb-3 text-sm text-gray-600">
-        Where data centers came up in recorded meetings in {scopeLabel}, quoted from the meeting transcript.
+        Where data centers came up in recorded meetings in {sentencePlace(scopeLabel)}, quoted from the meeting transcript.
         {counts && counts.passages > 0 && (
           <>
             {' '}
@@ -468,7 +507,7 @@ function MeetingMentionsSection({ rawState, cityName, scopeLabel }: { rawState?:
       </p>
       {isLoading ? (
         <div role="status" className="rounded-lg border border-gray-200 bg-white p-6 text-sm text-gray-500">
-          Loading meeting transcripts for {scopeLabel}…
+          Loading meeting transcripts for {sentencePlace(scopeLabel)}…
         </div>
       ) : isError ? (
         <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
@@ -479,7 +518,7 @@ function MeetingMentionsSection({ rawState, cityName, scopeLabel }: { rawState?:
         </div>
       ) : meetings.length === 0 ? (
         <div className="rounded-lg border border-gray-200 bg-white p-6 text-sm text-gray-600">
-          No meeting transcripts mentioning a data center for {scopeLabel} yet.
+          No meeting transcripts mentioning a data center for {sentencePlace(scopeLabel)} yet.
         </div>
       ) : (
         <ul className="space-y-3">
@@ -670,7 +709,7 @@ function ApplySection({ rawState, cityName, scopeLabel }: { rawState?: string; c
       </p>
       {isLoading ? (
         <div role="status" className="rounded-lg border border-gray-200 bg-white p-6 text-sm text-gray-500">
-          Loading application links for {scopeLabel}…
+          Loading application links for {sentencePlace(scopeLabel)}…
         </div>
       ) : isError ? (
         <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
@@ -681,7 +720,7 @@ function ApplySection({ rawState, cityName, scopeLabel }: { rawState?: string; c
         </div>
       ) : links.length === 0 ? (
         <div className="rounded-lg border border-gray-200 bg-white p-6 text-sm text-gray-600">
-          No application links for {scopeLabel} yet.
+          No application links for {sentencePlace(scopeLabel)} yet.
         </div>
       ) : (
         <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -787,7 +826,7 @@ function PhaseColumn({ phase, claims, total, scopeLabel }: PhaseColumnProps) {
       </h3>
       {claims.length === 0 ? (
         <p className="text-sm text-gray-500">
-          No {phase} jobs claims found in meetings for {scopeLabel} yet.
+          No {phase} jobs claims found in meetings for {sentencePlace(scopeLabel)} yet.
         </p>
       ) : (
         <ul className="space-y-4">
@@ -873,7 +912,7 @@ function CommunityEventsSection({ rawState, cityName, scopeLabel }: { rawState?:
       </p>
       {isLoading ? (
         <div role="status" className="rounded-lg border border-gray-200 bg-white p-6 text-sm text-gray-500">
-          Loading company meetings for {scopeLabel}…
+          Loading company meetings for {sentencePlace(scopeLabel)}…
         </div>
       ) : isError ? (
         <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
@@ -884,7 +923,7 @@ function CommunityEventsSection({ rawState, cityName, scopeLabel }: { rawState?:
         </div>
       ) : events.length === 0 ? (
         <div className="rounded-lg border border-gray-200 bg-white p-6 text-sm text-gray-600">
-          No company-hosted data center meetings found for {scopeLabel} yet.
+          No company-hosted data center meetings found for {sentencePlace(scopeLabel)} yet.
         </div>
       ) : (
         <ul className="space-y-3">
@@ -981,7 +1020,7 @@ function ProjectsSection({ rawState, cityName, scopeLabel }: { rawState?: string
       </p>
       {isLoading ? (
         <div role="status" className="rounded-lg border border-gray-200 bg-white p-6 text-sm text-gray-500">
-          Loading projects for {scopeLabel}…
+          Loading projects for {sentencePlace(scopeLabel)}…
         </div>
       ) : isError ? (
         <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
@@ -992,7 +1031,7 @@ function ProjectsSection({ rawState, cityName, scopeLabel }: { rawState?: string
         </div>
       ) : projects.length === 0 ? (
         <div className="rounded-lg border border-gray-200 bg-white p-6 text-sm text-gray-600">
-          No announced data center projects found for {scopeLabel} yet.
+          No announced data center projects found for {sentencePlace(scopeLabel)} yet.
         </div>
       ) : (
         <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
