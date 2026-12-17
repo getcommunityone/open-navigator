@@ -352,6 +352,15 @@ cd dbt_project && .venv_dbt/bin/dbt run-operation recut_start_seconds
 Report how many links got a start time. If it fails on a lock, report it and go on: the next night picks them up as
 long as the gap is under 36 hours (`--args '{since_hours: 72}'` catches up after a missed night).
 
+Then copy the dbt descriptions onto the rebuilt tables as database comments (#4205, #4240). A rebuild replaces the
+tables, which drops their comments. It writes only comments, never data, and builds no model:
+
+```bash
+cd dbt_project && .venv_dbt/bin/dbt run-operation apply_column_comments
+```
+
+Report its last line (the comments set and skipped). If it fails, report it and go on: it doesn't block publishing.
+
 Then check freshness (see `web_docs/docs/development/data-freshness.md`):
 
 ```bash
