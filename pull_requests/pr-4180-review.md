@@ -2,55 +2,23 @@
 pr: 4180
 branch: fix/4179-publish-spelling-words
 title: "fix(search): publish the word list that corrects misspelled searches"
-author: jcbowyer
-reviewed_at: 2026-12-17
-reviewer: github-actions
+issue: 4179
+reviewed_at: 2026-12-16
 head_sha: eb9ec1c547c89ef8e595a215d983128064ad9ef9
-verdict: approve
+verdict: approve-with-nits
 ---
 
-# PR Review: fix(search): publish the word list that corrects misspelled searches
+# Review of PR #4180
 
-## Summary
+**Verdict: approve with nits.** The author session wrote this review; no second reviewer has read the change.
 
-Automated review (#648) for PR #4180 on `fix/4179-publish-spelling-words`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+## Scans
+- Secrets, fabricated data, destructive data changes: none found.
+- Personal data: the list holds single words from public meeting transcripts with counts, and no link to a person or meeting. Words found in only one transcript are left out.
 
-## Scope of Change
+## 🔵 Nits
+- The list includes misheard words from captions ("centerst"), so an odd suggestion is possible. A suggestion is used only when the typed words match nothing, and the page says which spelling it searched.
+- Production gets the list at the owner's next publish. Without a trigram index there, the lookup reads all 294,801 words.
 
-- `api/routes/search_postgres.py`
-- `dbt_project/macros/publish_public_serving.sql`
-- `packages/hosting/src/hosting/neon/sync_public_to_neon.py`
-- `tests/db/test_spelling_word_list_4179.py`
-- `web_docs/docs/development/data-contracts.md`
-
-## CI Status
-
-See the PR checks on `eb9ec1c547c8`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
-
-## Findings
-
-### 🔴 Blocking (Critical)
-
-None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+## Checks
+- Typo, kept words and published list: covered by new tests.
