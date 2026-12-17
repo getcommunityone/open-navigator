@@ -63,7 +63,7 @@ are sent.
 
 Each of these ends in one "What you can do" block, from the record's own fields, with the main action first:
 
-- **Decision, meeting, governing body:** contact the officials of a city or town (never a county's or a school board's), then, on the board page, follow the place for its weekly email. The decision and meeting responses carry no place id, so they cannot offer the follow yet.
+- **Decision, meeting, governing body:** contact the officials of a city or town (never a county's or a school board's), then follow the place for its weekly email. A decision or meeting names its city but not its place id, so the page asks `GET /api/places/lookup` for it and offers the follow only when the place is a city or town of the record's own type.
 - **Question and topic browse:** follow the topic for alerts, when it is a curated topic.
 - **Organization:** give to the nonprofit through Every.org, with a valid 9-digit EIN and only while giving is switched on.
 - **State bill:** nothing yet; a bill has no curated topic to follow, and local officials are the wrong contact for it.

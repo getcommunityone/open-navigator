@@ -83,6 +83,28 @@ export function withGiving(p: RecordActionPlan, config: { enabled: boolean; comm
   return p.donate && !(config?.enabled && config.communityone_slug) ? { ...p, donate: null } : p
 }
 
+/**
+ * The place to look up for the follow control: a decision or meeting names its city but carries no place id. Null when
+ * the record has an id already, or shows no city.
+ */
+export const placeToLookUp = (p: RecordActionPlan): { state: string; city: string } | null =>
+  p.officials && !p.place ? { state: p.officials.stateCode, city: p.officials.city } : null
+
+/**
+ * The plan with the looked-up place to follow. A name can match a different government (a town beside a city of the same
+ * name, or a county), so the place is used only when it is a city or town, and of the record's own type when it has one.
+ */
+export function withPlace(
+  p: RecordActionPlan,
+  found: { jurisdiction_id: string; name: string; jurisdiction_type: string } | null | undefined,
+  recordType?: string | null,
+): RecordActionPlan {
+  if (!placeToLookUp(p) || !found) return p
+  const type = (recordType ?? '').trim().toLowerCase()
+  const ok = type === 'city' || type === 'town' ? found.jurisdiction_type === type : ['city', 'town'].includes(found.jurisdiction_type)
+  return ok ? { ...p, place: { id: found.jurisdiction_id, name: townNameOf(found.name) } } : p
+}
+
 export const hasAnyAction = (p: RecordActionPlan): boolean => Boolean(p.officials || p.place || p.topic || p.donate)
 
 /** What the email draft and call script say when the record has no curated topic (a decision, meeting or board). */
