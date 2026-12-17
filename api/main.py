@@ -160,7 +160,6 @@ response_cache_config = ResponseCacheConfig.from_env(
         "/api/trending",
         "/api/trends",
         "/api/rankings",
-        "/api/news",
         "/api/lenses",
         "/api/money-flow",
         "/api/short-term-rentals",
@@ -194,6 +193,9 @@ response_cache_config = ResponseCacheConfig.from_env(
     # #3540, audit plan 3b: exact paths, where a prefix would also catch a route that must never be cached
     # (/api/stats/search and /api/search take free text; /api/homeless-resources takes the visitor's lat/lon).
     exact=(
+        # Exact, not a prefix (#4251): "/api/news" as a prefix also caught /api/newsletter, whose status depends on
+        # this server's email settings.
+        "/api/news",
         "/api/policy-question/",
         "/api/stats",
         "/api/homeless-resources/shelter-points",
