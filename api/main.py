@@ -479,6 +479,7 @@ from api.routes import follows as follows_routes
 from api.routes import unsubscribe as unsubscribe_routes
 from api.routes import email_prefs as email_prefs_routes
 from api.routes import phone as phone_routes
+from api.routes import account as account_routes
 from api.routes import favorite_places as favorite_places_routes
 from api.routes import search as search_routes
 from api.routes import people as people_routes
@@ -570,6 +571,7 @@ app.include_router(unsubscribe_routes.router, prefix="/api")
 # #3578: the signed-in reader's email settings (alert frequency, stop all); never cached (no-store, not on the allowlist).
 app.include_router(email_prefs_routes.router, prefix="/api")
 app.include_router(phone_routes.router, prefix="/api")
+app.include_router(account_routes.router, prefix="/api")  # #4294: a reader deletes their own account
 # #4251: Our Town Weekly with only an email address (double opt-in); public, never cached (no-store).
 from api.routes import newsletter as newsletter_routes
 

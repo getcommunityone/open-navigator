@@ -16,16 +16,20 @@ You have the right to request deletion of your personal data from CommunityOne N
 If you have a CommunityOne Navigator account, you can delete it yourself:
 
 1. **Log in** to your account at [www.communityone.com](https://www.communityone.com)
-2. Navigate to **Settings** → **Account**
-3. Click **"Delete Account"** button
-4. Confirm deletion
+2. Open **Settings** → **My account** → **Profile**
+3. Choose **Delete account**
+4. Choose **Yes, delete my account**
 
 **What gets deleted:**
 - Yes Your email address and profile information
-- Yes OAuth authentication tokens
-- Yes Saved searches and preferences
-- Yes Comments and contributions
-- Yes All personal account data
+- Yes Places, topics, organizations and people you follow, and your saved places
+- Yes Email settings, alerts, and the record of emails and texts we sent you
+- Yes Your mobile number, if you gave us one for text alerts
+- Yes Requests and claims you made about a quote, an official's page or a community page, except as below
+- Yes Your email address on any message you sent through our contact form
+
+**What stays:** if you asked us to hide your name or remove a quote, it stays hidden or removed. We keep only which quote
+it was, with nothing that says who asked.
 
 **Processing time:** Immediate (within seconds)
 
@@ -65,10 +69,11 @@ When you request account deletion, we permanently delete:
 | Data Type | What Happens |
 |-----------|-------------|
 | **Email address** | Permanently deleted |
-| **OAuth tokens** | Revoked and deleted |
-| **Saved searches** | Permanently deleted |
-| **User preferences** | Permanently deleted |
-| **Comments/contributions** | Deleted or anonymized |
+| **Sign-in with Google, Facebook, GitHub or Hugging Face** | We don't keep their tokens. To disconnect our app as well, use that company's settings, linked below |
+| **Places, topics and people you follow** | Permanently deleted |
+| **Email and text settings, and your mobile number** | Permanently deleted |
+| **Requests about a quote or page** | Deleted, except that a request to hide your name or remove a quote stays in force without your details |
+| **Contact form messages** | Your email address is removed. The message may also be a public GitHub issue; email us to have that removed |
 | **Profile information** | Permanently deleted |
 
 ## What Data is NOT Deleted
@@ -177,8 +182,7 @@ After account deletion:
 
 | Timeframe | What Happens |
 |-----------|-------------|
-| **Immediate** | Account disabled, login no longer works |
-| **24 hours** | Personal data removed from active systems |
+| **Immediate** | Account and the data tied to it deleted, and you are signed out. Signing in again starts a new, empty account |
 | **30 days** | Backups purged, data permanently deleted |
 | **90 days** | Logs and audit trails expired |
 
