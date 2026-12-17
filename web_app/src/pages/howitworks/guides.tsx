@@ -105,13 +105,13 @@ export const GUIDES: Guide[] = [
               <strong>Government:</strong> who governs the place, its officials and its local laws.
             </li>
             <li>
-              <strong>Meetings:</strong> what's new, what was contested, and agendas and minutes by year.
+              <strong>Meetings:</strong> the latest decisions, the disputed ones, and agendas and minutes by year.
             </li>
             <li>
               <strong>Community:</strong> shelter, food and health care nearby.
             </li>
             <li>
-              <strong>Show me my money:</strong> what you pay in local taxes and who gets it, where we have the figures.
+              <strong>Where your taxes go:</strong> what you pay in local taxes and who gets it, where we have the figures.
             </li>
           </ul>
         ),

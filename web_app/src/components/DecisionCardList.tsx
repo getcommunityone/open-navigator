@@ -25,7 +25,7 @@ import StateSelect from './StateSelect'
 const PAGE_SIZE = 24
 
 const SORTS: { id: DecisionSort; label: string }[] = [
-  { id: 'contested', label: 'Most contested' },
+  { id: 'contested', label: 'Most disputed' },
   { id: 'recent', label: 'Most recent' },
   { id: 'interesting', label: 'Most interesting' },
 ]

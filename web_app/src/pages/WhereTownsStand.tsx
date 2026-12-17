@@ -15,6 +15,7 @@ import { STATE_CODES } from '../lib/usStates'
 import { STATE_CODE_TO_NAME } from '../utils/stateMapping'
 import { BANDS, BAND_LABEL, BAND_SHORT, sided, summarize } from '../utils/rankings'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
+import { PLAIN_NAMES } from '../utils/plainNames'
 
 const chip = (on: boolean) =>
   `rounded-full border px-3 py-1.5 text-sm ${on ? 'border-teal-800 bg-teal-800 text-white' : 'border-gray-300 bg-white text-gray-800 hover:bg-gray-50'}`
@@ -80,7 +81,7 @@ function TopicBlock({ data, band, state, detail, headingLevel }: { data: Ranking
 }
 
 export default function WhereTownsStand() {
-  useDocumentTitle('Where towns stand')
+  useDocumentTitle(PLAIN_NAMES.compare)
   const [sp, setSp] = useSearchParams()
   const topic = (sp.get('topic') || '').trim() || undefined
   const band = parseBand(sp.get('band'))
@@ -108,8 +109,8 @@ export default function WhereTownsStand() {
 
   return (
     <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6">
-      <p className="m-0 text-sm font-medium text-gray-600">Where towns stand · {scopeLabel}</p>
-      <h1 className="mb-2 mt-1 text-2xl font-bold">Where towns stand on contested local questions</h1>
+      <p className="m-0 text-sm font-medium text-gray-600">{PLAIN_NAMES.compare} · {scopeLabel}</p>
+      <h1 className="mb-2 mt-1 text-2xl font-bold">Compare communities on disputed local questions</h1>
       <p className="mb-4 max-w-2xl text-sm text-gray-700">
         Each dot is a place. It shows how the public speakers at that place's meetings leaned on a question, from "All against" on the left to "All for" on the right.
       </p>

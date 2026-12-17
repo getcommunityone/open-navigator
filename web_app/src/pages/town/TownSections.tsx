@@ -20,6 +20,7 @@ import { useMeetingHighlights } from '../../hooks/useMeetingHighlights'
 import { useDocumentTitle } from '../../utils/useDocumentTitle'
 import MeetingDocumentsByYear from '../MeetingDocuments'
 import { townLabel, useTown } from './TownLayout'
+import { PLAIN_NAMES } from '../../utils/plainNames'
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
   return <h1 className="text-3xl font-bold text-gray-900">{children}</h1>
@@ -189,13 +190,13 @@ export function TownGovernment() {
 
 export function TownMoney() {
   const place = useTown()
-  useDocumentTitle(`Show me my money: ${townLabel(place)}`)
+  useDocumentTitle(`${PLAIN_NAMES.taxes}: ${townLabel(place)}`)
   const isCounty = place.jurisdiction_type === 'county'
   // Tax rates are looked up by name. Under a name a city also has, the steps start by asking where home is.
   const isCity = contactLevel(place) === 'city'
   return (
     <div data-testid="town-money">
-      <SectionTitle>Show me my money</SectionTitle>
+      <SectionTitle>{PLAIN_NAMES.taxes}</SectionTitle>
       <p className="mb-5 mt-2 text-gray-700">See what you pay, where it goes and what it means for your grandkids.</p>
       <MoneyGameModal
         key={place.jurisdiction_id}
@@ -209,7 +210,7 @@ export function TownMoney() {
       />
       <section className="mt-12" aria-labelledby="money-moves">
         <h2 id="money-moves" className="mb-3 text-2xl font-bold text-gray-900">
-          Money Moves
+          {PLAIN_NAMES.spending}
         </h2>
         <FollowTheMoney embedded jurisdictionId={place.jurisdiction_id} placeName={place.name} />
       </section>

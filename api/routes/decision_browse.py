@@ -352,7 +352,7 @@ async def list_decisions(
             logger.error("Decisions list query failed: {}", e)
             raise HTTPException(status_code=500, detail="Failed to load decisions")
 
-        items = [build_card(r, "Contested", stats_contested(r)) for r in rows]
+        items = [build_card(r, "Disputed", stats_contested(r)) for r in rows]
         span.set_attribute("decisions.card_count", len(items))
         logger.info(
             "🗂️ Decisions list -> {}/{} cards (sort={}, state={}, city={})",

@@ -404,7 +404,7 @@ def _build_flag_card(row: Any) -> LensCard:
         stats=stats[:3],
         jurisdiction=row["jurisdiction_name"] or row["state_code"] or "Unknown",
         date=None,
-        badge="Raised Eyebrows",
+        badge="Worth a closer look",
         url=url,
         state_code=row["state_code"],
         state=row["state"],
@@ -449,7 +449,7 @@ def _build_gap_flag_card(row: Any) -> LensCard:
         stats=stats[:3],
         jurisdiction=row["jurisdiction_name"] or row["state_code"] or "Unknown",
         date=_iso_date(row["doc_date"] or row["meeting_date"]),
-        badge="Raised Eyebrows",
+        badge="Worth a closer look",
         url=url,
         state_code=row["state_code"],
         state=row["state"],
@@ -461,10 +461,10 @@ def _build_gap_flag_card(row: Any) -> LensCard:
 # handled out of band (item_flags empty; buried always 0 today) so they are not in
 # this list.
 _LENS_QUERY_DEFS = [
-    ("contested", "Contested",
+    ("contested", "Disputed decisions",
      "conflict > 0",
      "conflict DESC, interestingness_score DESC"),
-    ("money", "Money Moves",
+    ("money", "Government spending",
      "(money > 0 OR net_dollar_impact > 0)",
      "money DESC, interestingness_score DESC"),
     ("next", "Watch Next",
@@ -851,7 +851,7 @@ async def get_lenses(
                     flag_cards += [_build_gap_flag_card(r) for r in gap_rows]
                     flags_lens = Lens(
                         id="flags",
-                        label="Raised Eyebrows",
+                        label="Meetings worth a closer look",
                         placeholder=len(flag_cards) == 0,
                         cards=flag_cards,
                     )
@@ -882,7 +882,7 @@ async def get_lenses(
             ActivityCount(
                 icon="\U0001F525",  # 🔥
                 value=str(int(agg["contested_count"])),
-                label="contested decisions",
+                label="disputed decisions",
                 query="contested",
             ),
             ActivityCount(

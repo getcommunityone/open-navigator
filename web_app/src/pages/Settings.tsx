@@ -469,12 +469,12 @@ export default function Settings() {
                   </p>
                   <StorySoundSetting />
                   {linkCard(
-                    'Data explorer — map',
+                    'Community data: map',
                     'ACS choropleth and drill-downs',
                     DATA_EXPLORER_ENTRY,
                   )}
                   {linkCard(
-                    'Data explorer — scorecard',
+                    'Community data: scorecard',
                     'Trends and benchmarks',
                     DATA_EXPLORER_SCORECARD,
                   )}

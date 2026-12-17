@@ -17,7 +17,7 @@ const base = arg('base', 'http://localhost:5173')
 const settleSeconds = Number(arg('settle', '90'))
 
 // The visible lens names and the ids /api/lenses uses for them.
-const LENS_IDS = { Contested: 'contested', 'Raised Eyebrows': 'flags', 'Money Moves': 'money' }
+const LENS_IDS = { 'Disputed decisions': 'contested', 'Meetings worth a closer look': 'flags', 'Government spending': 'money' }
 
 let failures = 0
 const fail = (m) => {
@@ -64,7 +64,7 @@ for (const line of lines) {
 }
 for (const line of lines) {
   const m = line.match(/^No (.+?) activity\b/)
-  const lensName = m ? m[1] : /^No money flows traced/.test(line) ? 'Money Moves' : null
+  const lensName = m ? m[1] : /^No money flows traced/.test(line) ? 'Government spending' : null
   if (!lensName) continue
   const id = LENS_IDS[lensName]
   if (!id) continue
