@@ -5,7 +5,6 @@ import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import type { EditionDetail, EditionLine } from '../../api/editions'
 import type { PlaceIdentity } from '../../api/places'
-import { GiveLineView } from '../../components/actions/GiveLine'
 import { placeTabs } from '../../components/FollowTheMoney'
 import TownFollow from '../../components/place/TownFollow'
 import { comingUp, frontWeeks, storyLink, topStories } from '../../utils/townFront'
@@ -13,11 +12,18 @@ import { townCrumbs, townPath, townTabs } from '../../utils/townPaths'
 import { DocumentYears } from '../MeetingDocuments'
 import { ComingUp, TopStories } from './TownFrontPage'
 import { isFrontPage, TownMasthead } from './TownLayout'
-import { ContactOfficials, contactLevel, LocalLaws, TownMeetings } from './TownSections'
+import { ContactOfficials, contactLevel, LocalLaws, TownCommunity, TownMeetings } from './TownSections'
 import { yourTownTarget } from './YourTown'
 
 vi.mock('../../contexts/AuthContext', () => ({
   useAuth: () => ({ isAuthenticated: false, isLoading: false, login: () => undefined }),
+}))
+
+// The PDF viewer needs Promise.withResolvers, which CI's Node 20 doesn't have; these tests don't open a document.
+vi.mock('../../components/DocumentViewer', () => ({ default: () => null }))
+// The control's own tests cover what it says; here it only has to be where the page ends.
+vi.mock('../../components/actions/GiveLine', () => ({
+  default: ({ action, stateCode }: { action: string; stateCode: string | null }) => <i data-give-line={stateCode} data-action={action} />,
 }))
 
 const town: PlaceIdentity = {
@@ -29,6 +35,7 @@ const town: PlaceIdentity = {
   county_name: 'Test County',
   county_geoid: '01001',
   geoid: '0100001',
+  shares_city_name: false,
 }
 
 const draw = (node: React.ReactNode, at = '/') =>
@@ -194,16 +201,22 @@ describe('what each tab ends in', () => {
   })
 
   it('asks only the list that covers the place: a county its officers, a town its own', () => {
-    expect([contactLevel('county'), contactLevel('city'), contactLevel('town'), contactLevel('school_district')]).toEqual(['county', 'city', 'city', null])
+    const level = (jurisdiction_type: string, shares_city_name = false) => contactLevel({ jurisdiction_type, shares_city_name })
+    expect([level('county'), level('city'), level('town'), level('school_district')]).toEqual(['county', 'city', 'city', null])
+    expect(level('town', true)).toBeNull()
   })
 
-  it('Community: giving, once the owner turns it on', () => {
-    const give = (enabled: boolean) =>
-      draw(<GiveLineView config={{ enabled, communityone_slug: 'communityone', webhook_token: null }} action="" topic="" stateCode="AL" lead="If this page helped, you can" />)
-    expect(give(true)).toContain('If this page helped, you can')
-    expect(give(true)).toContain('data-give="communityone"')
-    expect(give(true)).not.toContain('Done.')
-    expect(give(false)).toBe('')
+  it('Community: the site’s give control, in this state, tied to no earlier action', () => {
+    const html = draw(
+      <Routes>
+        <Route path="/jurisdiction/:jurisdictionId" element={<Outlet context={town} />}>
+          <Route path="community" element={<TownCommunity />} />
+        </Route>
+      </Routes>,
+      '/jurisdiction/testville_0100001/community',
+    )
+    expect(html).toContain('Community in Testville')
+    expect(html).toMatch(/<i data-give-line="AL" data-action=""><\/i><\/div>$/)
   })
 })
 

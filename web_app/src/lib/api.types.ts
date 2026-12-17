@@ -15803,6 +15803,12 @@ export interface components {
              * @description The government's name, e.g. 'Tuscaloosa' or 'Tuscaloosa County'.
              */
             name: string;
+            /**
+             * Shares City Name
+             * @description A town with a city of the same name in its state: records kept by name alone (officials, tax rates) are the city's, so the town's page leaves them out.
+             * @default false
+             */
+            shares_city_name: boolean;
             /** State */
             state?: string | null;
             /** State Code */

@@ -25,11 +25,12 @@ from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel
 
-from api.place_scope import COUNTY_OF_SQL, clean_place_id, place_by_id, place_meeting_ids_sql
+from api.place_scope import COUNTY_OF_SQL, clean_place_id, place_by_id, place_meeting_ids_sql, shares_city_name
 from api.routes.search_postgres import get_db_pool, normalize_state_input
 from api.routes.local_finance import (
     _CITY_SQL,
     _COUNTY_SQL,
+    _FINANCE_COLS,
     _SCHOOL_SQL,
     _STATE_SQL,
     _fetch_categories,
@@ -491,18 +492,36 @@ def _whole_dollars(value: float) -> str:
     return f"${round(value):,}"
 
 
+_OWN_BUDGET_SQL = f"""
+    SELECT {_FINANCE_COLS}
+    FROM jurisdiction_finance
+    WHERE jurisdiction_id = $1 AND gov_type IN ('city', 'county')
+    ORDER BY fiscal_year DESC
+    LIMIT 1
+"""
+
+
 async def _government(
-    conn, *, state_code: Optional[str], city: Optional[str], county: Optional[str], own_layer_only: bool = False
+    conn, *, state_code: Optional[str], city: Optional[str], county: Optional[str], own_place_id: Optional[str] = None
 ) -> FlowLens:
-    """``own_layer_only`` (a page about one government, #4204) shows nothing unless that government has its own budget."""
+    """
+    ``own_place_id`` (a page about one government, #4204): its budget is matched by id, since the name match would take a
+    city's for a town of the same name, and nothing is shown unless that government has its own.
+    """
     lens = FlowLens(accent=_GOV_ACCENT)
     if not state_code:
         return lens
 
     try:
         # The shared local_finance queries take a fiscal year last; None is the newest year on file (#4204).
-        city_row = await conn.fetchrow(_CITY_SQL, state_code, city, None) if city else None
-        county_row = (
+        own = await conn.fetchrow(_OWN_BUDGET_SQL, own_place_id) if own_place_id else None
+        if own_place_id and own is None:
+            return lens
+        if own and city:
+            city_row = own
+        else:
+            city_row = await conn.fetchrow(_CITY_SQL, state_code, city, None) if city else None
+        county_row = own if own and not city else (
             await conn.fetchrow(_COUNTY_SQL, state_code, _strip_county(county), None)
             if county
             else None
@@ -536,8 +555,6 @@ async def _government(
         logger.warning("money-flow government failed: {}", exc)
         return lens
 
-    if own_layer_only and (city_row if city else county_row) is None:
-        return lens
     if not layers:
         return lens
 
@@ -651,6 +668,8 @@ async def get_money_flow(
                 place_id, state_code = place["jurisdiction_id"], place["state_code"]
                 is_county = place["jurisdiction_type"] == "county"
                 is_city = place["jurisdiction_type"] in ("city", "town")
+                # Nonprofits are kept by city name: under a shared name they are the city's, not the town's.
+                nonprofit_city = None if await shares_city_name(conn, place) else place["name"]
                 city = place["name"] if is_city else None
                 county = place["name"] if is_county else None
                 if is_city:
@@ -673,13 +692,17 @@ async def get_money_flow(
             # A grant row names a state, never a town: nothing to show for one place (#4204).
             grants = FlowLens(accent=_ACCENT["grants"]) if place_id else await _grants(conn, state_code=state_code, q=q)
             economy = await _economy(
-                conn, state_code=state_code, city=city, scope_label=scope_label, own_grain_only=bool(place_id)
+                conn,
+                state_code=state_code,
+                city=nonprofit_city if place_id and is_city else city,
+                scope_label=scope_label,
+                own_grain_only=bool(place_id),
             )
             if place_id and not (is_city or is_county):
                 government = FlowLens(accent=_GOV_ACCENT)
             else:
                 government = await _government(
-                    conn, state_code=state_code, city=city, county=county, own_layer_only=bool(place_id)
+                    conn, state_code=state_code, city=city, county=county, own_place_id=place_id
                 )
 
     return MoneyFlowResponse(

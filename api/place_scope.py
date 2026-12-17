@@ -44,6 +44,12 @@ COUNTY_OF_SQL = (
 )
 
 
+SHARES_CITY_NAME_SQL = (
+    "SELECT EXISTS (SELECT 1 FROM jurisdictions j WHERE j.state_code = $1 AND lower(j.name) = lower($2) "
+    "AND j.jurisdiction_type = 'city')"
+)
+
+
 def place_meeting_ids_sql(param: str) -> str:
     """A subquery of the ``event_meeting_id``s held by the place whose id is bound to ``param`` (for example ``$1``)."""
     return (
@@ -64,6 +70,18 @@ def clean_place_id(value: str | None) -> str | None:
     if not PLACE_ID_RE.match(text):
         raise ValueError("Invalid jurisdiction_id")
     return text
+
+
+async def shares_city_name(conn: Any, row: Any) -> bool:
+    """
+    Whether a town has a city of the same name in its state (Dunkirk, NY has both).
+
+    Some records name a place and carry no id: officials, nonprofits, tax rates. Under a shared name they are the city's,
+    so a page about the town leaves them out.
+    """
+    if row["jurisdiction_type"] != "town" or not row["state_code"]:
+        return False
+    return bool(await conn.fetchval(SHARES_CITY_NAME_SQL, row["state_code"], row["name"]))
 
 
 async def place_by_id(conn: Any, place_id: str) -> Any | None:

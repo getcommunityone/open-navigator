@@ -25,6 +25,7 @@ class _Conn:
     def __init__(self, place: dict[str, Any] | None = None, counties: list[dict[str, Any]] | None = None) -> None:
         self.place = place
         self.counties = counties or []
+        self.city_of_same_name = False
         self.calls: list[tuple[str, tuple[Any, ...]]] = []
 
     async def fetchrow(self, sql: str, *params: Any) -> Any:
@@ -34,6 +35,10 @@ class _Conn:
     async def fetch(self, sql: str, *params: Any) -> Any:
         self.calls.append((sql, params))
         return self.counties
+
+    async def fetchval(self, sql: str, *params: Any) -> Any:
+        self.calls.append((sql, params))
+        return self.city_of_same_name
 
 
 class _Pool:
@@ -90,6 +95,14 @@ def test_lookup_names_no_county_for_a_city_in_two(get) -> None:
     assert body["county_name"] is None and body["county_geoid"] is None
 
 
+def test_lookup_says_when_a_town_shares_its_name_with_a_city(get) -> None:
+    for kind, city_exists, expected in (("town", True, True), ("town", False, False), ("city", True, False)):
+        conn = _Conn({**CITY, "jurisdiction_type": kind})
+        conn.city_of_same_name = city_exists
+        body = get(places, conn, "/api/places/lookup", {"jurisdiction_id": "testville_0100001"}).json()
+        assert body["shares_city_name"] is expected, (kind, city_exists)
+
+
 def test_lookup_404_when_nothing_matches(get) -> None:
     assert get(places, _Conn(None), "/api/places/lookup", {"jurisdiction_id": "nope"}).status_code == 404
 
@@ -126,16 +139,19 @@ def test_meeting_scope_by_id_replaces_the_name_match() -> None:
 class _BudgetConn:
     """Answers the shared local_finance queries only when they get all the arguments their SQL names."""
 
-    def __init__(self, city: bool = True) -> None:
-        self.city = city
+    def __init__(self, own: bool = True) -> None:
+        self.own = own
 
     async def fetchrow(self, sql: str, *params: Any) -> Any:
         wanted = max(n for n in range(1, 6) if f"${n}" in sql)
         if len(params) != wanted:
             raise TypeError(f"the server expects {wanted} arguments for this query, {len(params)} were passed")
         row = {"population": 100, "direct_expenditure": 1, "state": "Alabama"}
+        if sql == money_flow._OWN_BUDGET_SQL:
+            assert params == ("testville_0100001",)
+            return {**row, "jurisdiction_name": "Testville", "jurisdiction_finance_id": "own"} if self.own else None
         if sql == money_flow._CITY_SQL:
-            return {**row, "jurisdiction_name": "Testville", "jurisdiction_finance_id": "city"} if self.city else None
+            return {**row, "jurisdiction_name": "Testville", "jurisdiction_finance_id": "city"}
         if sql == money_flow._STATE_SQL:
             return {**row, "jurisdiction_name": "Alabama", "jurisdiction_finance_id": "state"}
         return None
@@ -145,6 +161,7 @@ class _BudgetConn:
 def budget(monkeypatch):
     async def cats(_conn: Any, finance_id: str) -> list[dict[str, Any]]:
         return {
+            "own": [{"category": "Education", "amount": 900}],
             "city": [{"category": "Education", "amount": 1800}, {"category": "Parks", "amount": 500}],
             "state": [{"category": "Education", "amount": 200000}],
         }[finance_id]
@@ -152,22 +169,29 @@ def budget(monkeypatch):
     monkeypatch.setattr(money_flow, "_fetch_categories", cats)
 
 
+def _budget_lens(conn: Any, **over: Any) -> Any:
+    args = {"state_code": "AL", "city": "Testville", "county": None, **over}
+    return asyncio.run(money_flow._government(conn, **args))
+
+
 def test_budget_queries_get_every_argument_they_take(budget) -> None:
     """#3910 added a fiscal year to these queries and the lens went blank."""
-    lens = asyncio.run(money_flow._government(_BudgetConn(), state_code="AL", city="Testville", county=None))
+    lens = _budget_lens(_BudgetConn())
     assert not lens.placeholder and lens.count_label == "2 layers of government"
 
 
 def test_a_budget_category_is_labelled_with_every_governments_share(budget) -> None:
-    lens = asyncio.run(money_flow._government(_BudgetConn(), state_code="AL", city="Testville", county=None))
-    labels = {n.name: n.value_label for n in lens.nodes if n.value_label}
+    labels = {n.name: n.value_label for n in _budget_lens(_BudgetConn()).nodes if n.value_label}
     assert labels == {"Education": "$2,018/yr", "Parks": "$5/yr"}
 
 
-def test_a_towns_page_shows_no_budget_unless_the_town_has_one(budget) -> None:
-    conn = _BudgetConn(city=False)
-    assert not asyncio.run(money_flow._government(conn, state_code="AL", city="X", county=None)).placeholder
-    assert asyncio.run(money_flow._government(conn, state_code="AL", city="X", county=None, own_layer_only=True)).placeholder
+def test_a_places_own_budget_is_matched_by_id_not_by_name(budget) -> None:
+    lens = _budget_lens(_BudgetConn(), own_place_id="testville_0100001")
+    assert [n.value_label for n in lens.nodes if n.value_label] == ["$2,009/yr"]
+    county = _budget_lens(_BudgetConn(), city=None, county="Testville", own_place_id="testville_0100001")
+    assert [n.value_label for n in county.nodes if n.value_label] == ["$2,009/yr"]
+    # A city of the same name has a budget; this place does not, so nothing is shown for it.
+    assert _budget_lens(_BudgetConn(own=False), own_place_id="testville_0100001").placeholder
 
 
 def test_a_towns_nonprofit_lens_never_falls_back_to_the_state() -> None:

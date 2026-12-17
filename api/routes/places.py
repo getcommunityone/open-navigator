@@ -18,6 +18,7 @@ from api.place_scope import (
     PLACE_BY_NAME_SQL,
     clean_place_id,
     place_by_id,
+    shares_city_name,
 )
 from api.routes.search_postgres import get_db_pool
 
@@ -36,6 +37,11 @@ class PlaceIdentity(BaseModel):
     )
     county_geoid: str | None = Field(None, description="That county's 5-digit geoid; its own page is /jurisdiction/{county_geoid}.")
     geoid: str | None = None
+    shares_city_name: bool = Field(
+        False,
+        description="A town with a city of the same name in its state: records kept by name alone (officials, tax rates) "
+        "are the city's, so the town's page leaves them out.",
+    )
 
 
 @router.get("/lookup", response_model=PlaceIdentity)
@@ -68,7 +74,7 @@ async def lookup_place(
                 row = await place_by_id(conn, jid) if jid else await conn.fetchrow(PLACE_BY_NAME_SQL, st, name)
                 if row is None:
                     raise HTTPException(status_code=404, detail="No place matches")
-                out = PlaceIdentity(**dict(row))
+                out = PlaceIdentity(**dict(row), shares_city_name=await shares_city_name(conn, row))
                 if out.jurisdiction_type == "county":
                     out.county_name, out.county_geoid = out.name, out.geoid
                 elif out.jurisdiction_type in ("city", "town") and out.geoid:

@@ -64,11 +64,15 @@ exact match (`api/place_scope.py`). `meeting_browse` has no place id of its own,
 recording does (`meeting_body_type`) or a decision read from it does (`item_interestingness`). A meeting whose place isn't known
 by id is left out, not guessed.
 
+Officials, tax rates and nonprofits are kept by place name, with no id. When a town has a city of the same name in its state
+(Dunkirk, New York, has both), those records are the city's. The lookup says so (`shares_city_name`), and the town's pages
+leave out its officials and nonprofits, and start Show me my money by asking where home is.
+
 Money Moves follows the same rule:
 
 - **Grants** carry a state, not a town, so they are left out.
 - **Nonprofit economy** shows only when the city has its own figure, never the state's.
-- **Government budget** shows only when the town or county has its own budget on file. Each category's label is what all the
+- **Government budget** shows only when the town or county has its own budget on file, matched by id. Each category's label is what all the
   resident's governments spend on it together.
 - **Public spending** is left out, because its total counts projects that were denied and private ones
   ([#4217](https://github.com/getcommunityone/open-navigator/issues/4217)).
@@ -82,7 +86,7 @@ event it already sends ([Analytics events](./analytics-events.md)).
 |---|---|
 | Front Page | Follow the town for Our Town Weekly, sent on Mondays |
 | Government | Call or email an official at their official address; the reader's own phone or mail app opens it |
-| Community | Give, through Every.org. Hidden until giving is turned on for the site |
+| Community | Give, with the site's one give control ([Donations](./donations.md)) |
 | Meetings, Show me my money | Follow the town |
 
 ## Tabs that wait for records

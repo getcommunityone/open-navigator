@@ -116,11 +116,15 @@ export function LocalLaws({ items, total, placeName }: { items: LegislationItem[
   )
 }
 
-/** Who the contact lists cover: a county by its officers, a city or town by its name. Any other kind of place has none. */
+/**
+ * Who the contact lists cover: a county by its officers, a city or town by its name. A town that shares its name with a city
+ * has none here: the names on file are the city's. Nor has any other kind of place.
+ */
 // eslint-disable-next-line react-refresh/only-export-components
-export function contactLevel(type: string): 'city' | 'county' | null {
-  if (type === 'county') return 'county'
-  return type === 'city' || type === 'town' ? 'city' : null
+export function contactLevel(place: Pick<PlaceIdentity, 'jurisdiction_type' | 'shares_city_name'>): 'city' | 'county' | null {
+  if (place.jurisdiction_type === 'county') return 'county'
+  const named = place.jurisdiction_type === 'city' || place.jurisdiction_type === 'town'
+  return named && !place.shares_city_name ? 'city' : null
 }
 
 /**
@@ -157,7 +161,7 @@ export function TownGovernment() {
     staleTime: 10 * 60_000,
     retry: 1,
   })
-  const level = contactLevel(place.jurisdiction_type)
+  const level = contactLevel(place)
   const contacts = useQuery({
     queryKey: ['officials', 'contacts', level, place.state_code, place.name],
     queryFn: () => (level === 'county' ? fetchCountyOfficialContacts : fetchOfficialContacts)(place.state_code!, place.name),
@@ -187,7 +191,8 @@ export function TownMoney() {
   const place = useTown()
   useDocumentTitle(`Show me my money: ${townLabel(place)}`)
   const isCounty = place.jurisdiction_type === 'county'
-  const isCity = place.jurisdiction_type === 'city' || place.jurisdiction_type === 'town'
+  // Tax rates are looked up by name. Under a name a city also has, the steps start by asking where home is.
+  const isCity = contactLevel(place) === 'city'
   return (
     <div data-testid="town-money">
       <SectionTitle>Show me my money</SectionTitle>
@@ -213,8 +218,6 @@ export function TownMoney() {
   )
 }
 
-const GIVE_LEAD = 'If this page helped, you can'
-
 export function TownCommunity() {
   const place = useTown()
   useDocumentTitle(`Community: ${townLabel(place)}`)
@@ -224,7 +227,7 @@ export function TownCommunity() {
         <SectionTitle>Community in {place.name}</SectionTitle>
       </div>
       <GetHelpHere jurisdictionId={place.jurisdiction_id} placeName={place.name} />
-      <GiveLine action="" topic="" stateCode={place.state_code ?? null} lead={GIVE_LEAD} />
+      <GiveLine action="" topic="" stateCode={place.state_code ?? null} />
     </div>
   )
 }

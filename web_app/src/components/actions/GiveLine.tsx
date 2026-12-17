@@ -11,14 +11,12 @@ export interface GiveNonprofit {
 }
 
 interface Props {
-  /** The conversion event that just fired, e.g. `add_public_hearing`; empty when the line doesn't follow one. */
+  /** The conversion event that just fired, e.g. `add_public_hearing`. */
   action: string
   topic: string
   stateCode: string | null
   /** The action's nonprofit; "Give to <name>" shows only when it has an EIN or an Every.org slug (#2364). */
   nonprofit?: GiveNonprofit | null
-  /** The words before the link. The default follows an action; a page that ends with the line gives its own (#4204). */
-  lead?: string
 }
 
 /**
@@ -41,9 +39,9 @@ export function nonprofitIdentifier(n: GiveNonprofit | null | undefined): string
  * "Give to <organization>" joins it when the action's nonprofit has a verified EIN or Every.org slug (#2364); it waits
  * for the same switch, so nothing about giving shows before the owner turns it on.
  */
-export default function GiveLine({ action, topic, stateCode, nonprofit, lead }: Props) {
+export default function GiveLine({ action, topic, stateCode, nonprofit }: Props) {
   const q = useQuery({ queryKey: ['donations', 'config'], queryFn: fetchDonationConfig, staleTime: 60 * 60_000, retry: 0 })
-  return <GiveLineView config={q.data} action={action} topic={topic} stateCode={stateCode} nonprofit={nonprofit} lead={lead} />
+  return <GiveLineView config={q.data} action={action} topic={topic} stateCode={stateCode} nonprofit={nonprofit} />
 }
 
 export function GiveLineView({
@@ -52,7 +50,6 @@ export function GiveLineView({
   topic,
   stateCode,
   nonprofit,
-  lead = 'Done. If this helped, you can',
 }: Props & { config: DonationConfig | undefined }) {
   const slug = config?.enabled ? config.communityone_slug : null
   if (!slug) return null
@@ -88,7 +85,7 @@ export function GiveLineView({
   )
   return (
     <p className="ma-note ma-give" data-testid="give-line">
-      {lead}{' '}
+      Done. If this helped, you can{' '}
       {giveTo && nonprofit ? (
         <>
           {link(giveTo, 'nonprofit', `give to ${nonprofit.name.trim()}`)} or{' '}
