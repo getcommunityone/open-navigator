@@ -264,7 +264,7 @@ export default function PolicyQuestionsPage() {
 
   const listTitle = selectedQuestion
     ? `${outcomeParam ? `${OUTCOME_LABEL[outcomeParam]} decisions` : 'Decisions'} on this question · ${scopeLabel}`
-    : `Most contested decisions${placeLabel ? ` in ${placeLabel}` : ''}`
+    : `Most disputed decisions${placeLabel ? ` in ${placeLabel}` : ''}`
 
   // Empty scoped list → one click to the same question (and outcome) nationwide.
   const broadenLink = (noun: string, n: number): ReactNode =>

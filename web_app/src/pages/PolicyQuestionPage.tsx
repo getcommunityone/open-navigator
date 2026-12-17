@@ -128,9 +128,9 @@ export default function PolicyQuestionPage() {
     return (
       <div className="min-h-screen page-bg py-12">
         <div className="max-w-3xl mx-auto px-4 text-center">
-          <p className="text-red-700">Unable to load this policy question.</p>
+          <p className="text-red-700">We couldn’t load this question.</p>
           <Link to="/policy-questions" className="text-blue-600 underline">
-            Back to policy questions
+            Back to issues being decided
           </Link>
         </div>
       </div>

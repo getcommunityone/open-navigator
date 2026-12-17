@@ -42,6 +42,7 @@ import {
 } from '../api/grandkidOutlook'
 import { useLocation as useLocationContext, type LocationData } from '../contexts/LocationContext'
 import { resolveCoordsToLocation, resolveQueryToChoices, resolveZipToChoices } from '../utils/resolvePlace'
+import { PLAIN_NAMES } from '../utils/plainNames'
 
 // Match the design prototype's typography (loaded globally by HomeV9): Playfair
 // Display for headlines, Source Sans for body, IBM Plex Mono for mono labels.
@@ -1762,7 +1763,7 @@ function WhereIsHome({
             cursor: inputValid && !needsChoice && !busy ? 'pointer' : 'default',
           }}
         >
-          {busy ? 'Finding…' : needsChoice ? 'Pick your area' : 'Show me my money'}
+          {busy ? 'Finding…' : needsChoice ? 'Pick your area' : PLAIN_NAMES.taxes}
         </button>
       </div>
 

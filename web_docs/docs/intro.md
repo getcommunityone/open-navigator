@@ -85,7 +85,7 @@ meeting and the passage it came from.
 
 **The Problem:** Advocates miss the moments when a government is about to decide.
 
-**The Solution:** The **Watch Next** lens on the home page lists upcoming votes, and **Policy questions**
+**The Solution:** The **Watch Next** lens on the home page lists upcoming votes, and **Issues being decided**
 (`/policy-questions`) shows where the same question has come up in other places and how it was decided there.
 
 ### 3. Understand Nonprofits in Your Area
@@ -102,13 +102,13 @@ shows any meeting where the organization was named, with the passage.
 
 **The Solution:** Each decision page lists the speakers and, where they were extracted, the arguments made, quoted
 from the transcript, and the
-**Contested** lens finds split votes and heated debate.
+**Disputed decisions** lens finds split votes and heated debate.
 
 ### 5. Compare Spending Across Places
 
 **The Problem:** Residents can't easily tell how their government's spending compares with similar places.
 
-**The Solution:** **Show me my money** (on the home page) breaks down what your layers of government spend per
+**The Solution:** **Where your taxes go** (on the home page) breaks down what your layers of government spend per
 resident, from Census finance data, and the **Census map** (`/census-map`) compares places on Census figures, so you can
 ask why yours differs.
 

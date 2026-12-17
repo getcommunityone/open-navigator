@@ -16,6 +16,7 @@ import { townPath } from '../../utils/townPaths'
 import { useDocumentTitle } from '../../utils/useDocumentTitle'
 import { dayLabel, weekLabel } from '../ThisWeek'
 import { townLabel, useTown } from './TownLayout'
+import { PLAIN_NAMES } from '../../utils/plainNames'
 
 /**
  * A town's front page (#4204), in the order of the owner's site map (4.1): top stories with what's coming up beside them,
@@ -124,7 +125,7 @@ function MoneyBanner({ place }: { place: PlaceIdentity }) {
           to={townPath(place.jurisdiction_id, 'money')}
           className="shrink-0 rounded-full bg-[#0f766e] px-6 py-3 text-center font-bold text-white hover:bg-[#115e59]"
         >
-          Show me my money →
+          {PLAIN_NAMES.taxes} →
         </Link>
       </div>
     </section>

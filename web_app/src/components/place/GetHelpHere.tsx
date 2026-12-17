@@ -20,6 +20,7 @@ import { track } from '../../lib/analytics'
 import { asOfDate, helpEvents } from '../../utils/helpScripts'
 
 import CareLinks from './CareLinks'
+import { PLAIN_NAMES } from '../../utils/plainNames'
 
 const HelpMap = lazy(() => import('./HelpMap'))
 
@@ -120,8 +121,8 @@ export function GetHelpView({ placeName, tag, onTag, data, loading, failed, chil
   const items = data?.items ?? []
   const pins = items.filter(pinnable)
   return (
-    <section className="mb-8" data-help-section="" data-help-tag={tag} aria-label="Get help here">
-      <h2 className="mb-3 text-xl font-bold text-gray-900">Get help here · {scope}</h2>
+    <section className="mb-8" data-help-section="" data-help-tag={tag} aria-label={PLAIN_NAMES.help}>
+      <h2 className="mb-3 text-xl font-bold text-gray-900">{PLAIN_NAMES.help} · {scope}</h2>
       <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Kind of help">
         {HELP_TAGS.map((t) => (
           <button

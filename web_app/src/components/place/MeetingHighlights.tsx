@@ -12,6 +12,7 @@ import { highlightSnippet } from '../../lib/highlight'
 import { cardState, widenedNote } from '../../utils/homeWindow'
 import { lensRuleLine } from '../../utils/lensRule'
 import { WHEN, type LensCard, type MeetingHighlightsData } from '../../hooks/useMeetingHighlights'
+import { PLAIN_NAMES } from '../../utils/plainNames'
 
 const TEAL = '#0f766e'
 const TEAL_DARK = '#115e59'
@@ -31,9 +32,9 @@ const SIGNAL_META: Record<
   string,
   { name: string; icon: string; color: string; bg: string; desc: string }
 > = {
-  contested: { name: 'Contested', icon: '🔥', color: '#c2410c', bg: '#fff7ed', desc: 'Split votes and heated debate among officials or residents' },
-  money: { name: 'Money Moves', icon: '💵', color: '#047857', bg: '#ecfdf5', desc: 'Contracts, grants, and budget changes pulled from the record' },
-  flags: { name: 'Raised Eyebrows', icon: '🤨', color: '#7c3aed', bg: '#f5f3ff', desc: 'Unusual patterns — sole-source contracts, reversals, late additions. Manual human review recommended.' },
+  contested: { name: PLAIN_NAMES.disputed, icon: '🔥', color: '#c2410c', bg: '#fff7ed', desc: 'Split votes and heated debate among officials or residents' },
+  money: { name: PLAIN_NAMES.spending, icon: '💵', color: '#047857', bg: '#ecfdf5', desc: 'Contracts, grants, and budget changes pulled from the record' },
+  flags: { name: PLAIN_NAMES.closerLook, icon: '🔎', color: '#7c3aed', bg: '#f5f3ff', desc: 'Unusual patterns — sole-source contracts, reversals, late additions. Manual human review recommended.' },
   soon: { name: 'Moving Fast', icon: '⚡', color: '#b45309', bg: '#fffbeb', desc: 'Items moving quicker than the usual process' },
   next: { name: 'Watch Next', icon: '👀', color: '#1d4ed8', bg: '#eff6ff', desc: 'Upcoming votes worth keeping on your radar' },
 }
@@ -268,7 +269,7 @@ function lensCards(data: MeetingHighlightsData, id: 'contested' | 'flags'): Lens
 }
 
 /** "What's New": the most recent meetings in the place, whether or not a meeting produced a decision. */
-export function WhatsNewSection({ meetings, placeLabel, national = false, title = 'What’s New', moreHref, bare = false }: {
+export function WhatsNewSection({ meetings, placeLabel, national = false, title = PLAIN_NAMES.latest, moreHref, bare = false }: {
   meetings: MeetingCard[]
   placeLabel: string
   national?: boolean
@@ -307,7 +308,7 @@ export function WhatsNewSection({ meetings, placeLabel, national = false, title 
         <div style={{ marginTop: 16 }}>
           <LensCarousel
             cards={whatsNewCards}
-            lens={{ id: 'whats-new', em: '🗓️', label: "What's New", clr: '#2563eb' }}
+            lens={{ id: 'whats-new', em: '🗓️', label: PLAIN_NAMES.latest, clr: '#2563eb' }}
             unscoped={national}
           />
         </div>
@@ -367,8 +368,8 @@ export function MeetingHighlightsTabs({ data, placeLabel, national = false }: {
   const has = (id: 'contested' | 'flags') => data.lensesPending || lensCards(data, id).length > 0
   const tabs: { id: HighlightTab; label: string }[] = [
     { id: 'latest', label: 'Latest meetings' },
-    ...(has('contested') ? [{ id: 'contested' as const, label: 'Disputed decisions' }] : []),
-    ...(has('flags') ? [{ id: 'flags' as const, label: 'Meetings worth a closer look' }] : []),
+    ...(has('contested') ? [{ id: 'contested' as const, label: PLAIN_NAMES.disputed }] : []),
+    ...(has('flags') ? [{ id: 'flags' as const, label: PLAIN_NAMES.closerLook }] : []),
   ]
   const shown = tabs.some((t) => t.id === picked) ? picked : 'latest'
   const latest =

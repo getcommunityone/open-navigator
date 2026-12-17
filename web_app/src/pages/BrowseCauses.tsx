@@ -118,7 +118,7 @@ export default function BrowseCauses() {
 
   const listTitle = selectedCause
     ? `Decisions on ${selectedCause.name}${placeLabel ? ` in ${placeLabel}` : ''}`
-    : `Most contested decisions${placeLabel ? ` in ${placeLabel}` : ''}`
+    : `Most disputed decisions${placeLabel ? ` in ${placeLabel}` : ''}`
 
   return (
     <div className="min-h-screen page-bg py-5">
