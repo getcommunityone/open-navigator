@@ -1,0 +1,535 @@
+---
+title: Site map
+description: The proposed future site map, with every page, section, filter and drill-down marked as on the site today, partly built or new.
+---
+
+# Site map
+
+The proposed future site, checked against the code on December 16, 2026. Issue:
+[#4208](https://github.com/getcommunityone/open-navigator/issues/4208).
+
+| Mark | Meaning | Items |
+|---|---|---|
+| ✅ | On the site: built, in the current code | 222 |
+| 🟡 | Partly there: some of it is built | 49 |
+| ⬜ | New: not built | 33 |
+
+*(added)* marks 107 items that were missing from the original proposal. "On the site" was read from the code; each page was
+not clicked through. communityone.com runs an older build than the code: see [Which site has what](#which-site-has-what).
+
+How the header works today: [Site navigation](../guides/site-navigation.md). Why it has three items:
+[Top navigation decision](./top-navigation-decision.md).
+
+## Build order
+
+| Step | Work | Starting point |
+|---|---|---|
+| **1. Clean up** | Quality reports admin only, made-up events removed, every state in search, working Places filters | Done in the code December 16, 2026; not on communityone.com yet |
+| **2. Three doors** | Data stories opens /stories; Your town gets its own page; home introduces all three | Header, home page and story pages exist |
+| **3. Your town front page** | Photo banner, masthead, place paper, meetings, government and Get help here on one page | Nearly every part exists, on separate pages |
+| **4. Money and meetings move in** | Show me my money and Money Moves get addresses under Your town | Both work today |
+| **5. Newsletters and alerts** | Weekly newsletter with signup and an archive page, alert settings, and Profile menu links. No newsletter customization yet | Planned in #4130; email and editions are built |
+| **6. Publish five more stories** | Traffic safety, homelessness, entertainment, jobs, health care | Built; needs a data check and release |
+| **7. How it works** | Guides, editorial standards and FAQ | Corrections and About exist |
+| **8. News, events, notices** | Collect the records, then add sections, filters and result types | News is started, events has one venue, notices has nothing |
+| **9. Admin** | Newsletter, editorial and geographic management | New, mostly in agile-navigator |
+| **10. Old pages** | Redirect or retire | See the list of old pages |
+
+## Pages and sections
+
+### Data stories
+
+Explore the issues shaping communities.
+
+- ✅ **All data stories** `/stories`: one card per topic, for the chosen place
+- 🟡 **Topics**: 3 on staging; all 8 are active in the local database
+  - ✅ Data centers
+  - ✅ Short-term rentals
+  - ✅ Flock and license plate readers
+  - 🟡 Traffic safety: built, not on staging
+  - 🟡 Homelessness and shelters: built, not on staging
+  - 🟡 Entertainment: built, not on staging
+  - 🟡 Jobs and workforce: built, not on staging
+  - 🟡 Access to health care: built, not on staging
+- ✅ **Story controls**
+  - ✅ Headline that changes with the place
+  - ✅ Place and topic pickers, in the headline
+  - ✅ Screen-by-screen navigation
+  - ✅ Follow and alerts
+  - ✅ Share
+  - ✅ How we counted
+  - ✅ Story sound, on or off *(added)*
+  - ✅ Next story, and Close back to home *(added)*
+- ✅ **Data centers: 16 screens** `/stories/data-centers`
+  - ✅ Overview
+  - ✅ Coming up
+  - ✅ Nonprofits
+  - ✅ What happened
+  - ✅ Who spoke up
+  - ✅ Sites
+  - ✅ Over time
+  - ✅ Projects
+  - ✅ Jobs promised
+  - ✅ Concerns
+  - ✅ Said in meetings
+  - ✅ On the agenda
+  - ✅ Decisions
+  - ✅ Company meetings
+  - ✅ What you can do
+  - ✅ Your answer
+- ✅ **Other topics: their own 17 screens** `/stories/short-term-rentals` *(added)*: a screen with no data drops out
+  - ✅ Overview *(added)*
+  - ✅ Where it's moving *(added)*
+  - ✅ Coming up *(added)*
+  - ✅ Conferences *(added)*
+  - ✅ Nonprofits *(added)*
+  - ✅ Local groups *(added)*: license plate readers only
+  - ✅ What happened *(added)*
+  - ✅ Over time *(added)*
+  - ✅ Who spoke *(added)*
+  - ✅ State bills *(added)*
+  - ✅ Voters decided *(added)*
+  - ✅ Votes *(added)*
+  - ✅ Companies *(added)*
+  - ✅ What was said *(added)*
+  - ✅ Decisions *(added)*
+  - ✅ What you can do *(added)*
+  - ✅ Recap *(added)*
+- ✅ **Geography**
+  - ✅ National story
+  - ✅ State story `/stories/data-centers/alabama`
+  - ✅ City story `?city=Tuscaloosa` *(added)*: a filter on the state story
+  - ✅ County map and local activity: on the map, with no address of its own
+  - ✅ Meetings, decisions and records
+- ✅ **What you can do, in detail** *(added)*
+  - ✅ Add a meeting to your calendar *(added)*
+  - ✅ Send it to someone, or get a call script *(added)*
+  - ✅ Contact an official *(added)*
+  - ✅ Ask your city a question *(added)*
+- ✅ **Data center jobs and records** `/data-centers` *(added)*
+
+### Your town
+
+Local news, government and community.
+
+- 🟡 **Place page** `/jurisdiction/…/meetings`: exists as a meetings page; it becomes the front page
+  - ⬜ State / County / City breadcrumbs
+  - 🟡 Wikimedia city banner: header and photo credit built, not placed on any page (#2327)
+  - ⬜ AI illustration fallback: conflicts with a project rule
+  - 🟡 Our Town masthead: the place paper has "[Place] · week of…"
+  - ⬜ Nickname, such as Around T-Town
+  - ⬜ Date and weather
+  - ✅ Follow this community
+  - ✅ Save this place *(added)*
+- 🟡 **Front page**
+  - 🟡 Top stories: the place paper leads with the week's top decision
+  - 🟡 Latest local news: saved news stories appear in search and data stories
+  - ✅ Latest meetings
+  - ⬜ Around T-Town
+  - 🟡 Upcoming events: one venue is collected so far (#3362)
+  - ✅ Upcoming public meetings: "Coming up" in the place paper
+  - ✅ Show me my money: on the home page today
+  - 🟡 Related data stories: on home, not on the place page
+  - 🟡 Our Town Weekly signup: comes with following a place; needs an account
+- 🟡 **Local news**: headlines and links, not our own reporting
+- 🟡 **Government**
+  - ✅ Who governs this place *(added)*
+  - ✅ Boards and councils `/bodies/…` *(added)*
+  - ✅ Officials heard most recently *(added)*
+  - ✅ Decisions and votes *(added)*
+  - 🟡 Local laws `/ordinances/…` *(added)*: detail page built; no list in Your town
+  - ✅ Does the city or county govern my address? `/who-governs` *(added)*: nothing links to it
+- 🟡 **Schools**: school districts have place pages and weekly editions, but no section
+- ⬜ **Public safety**
+- 🟡 **Community**
+  - ✅ Get help here *(added)*: shelter, food, health care, women, pets allowed
+  - 🟡 Obituaries `/obituaries/submit` *(added)*: families can submit one; no page to read them
+  - ✅ Page for a community with no website `/community/…` *(added)*: nothing links to it
+- 🟡 **Events** `/events`: no events calendar yet; links to places and topics with real meetings
+- ⬜ **Public notices**
+- ✅ **Meetings**
+  - ✅ What's New
+  - ✅ Contested
+  - ✅ Raised Eyebrows: keeps "Manual human review recommended"
+  - ✅ Agendas and minutes, by year *(added)*
+  - ✅ AI summary beside the official minutes *(added)*
+  - ✅ Meetings from Open Publica *(added)*
+  - 🟡 Moving Fast and Watch Next *(added)*: in the old home page's code
+- ✅ **Money Moves** *(added)*
+  - ✅ Government budget *(added)*
+  - ✅ Public spending *(added)*
+  - ✅ Grants *(added)*
+  - ✅ Nonprofit economy *(added)*
+- ✅ **Show me my money**: opens as a pop-up; it has no address to share
+  - ✅ Where's home?
+  - ✅ Your bill
+  - ✅ The guessing game
+  - ✅ The grandkids forecast
+- 🟡 **Our Town Weekly** `/this-week/…`: built as "This week in [place]"
+  - ✅ Subscribe: turned on by following a place
+  - ✅ Latest edition
+  - ✅ Previous editions, by year
+  - ✅ Manage alerts
+
+### Search
+
+Search and browse the records.
+
+- ✅ **Search box** `/search`
+  - ✅ Search in: result type
+  - ✅ Location level
+  - ✅ Trending questions
+  - ✅ Advanced filters
+  - ✅ Reads a place typed in the search, such as "budget Tuscaloosa" *(added)*
+- ✅ **Browse**
+  - ✅ Topics `/browse-topics`
+  - ✅ All topics, this year against last `/browse-topics/all` *(added)*
+  - ✅ Where towns stand `/where-towns-stand` *(added)*
+  - ✅ Causes `/browse-causes`
+  - ✅ Questions `/policy-questions`
+  - ✅ Places `/jurisdictions`
+  - ✅ Decisions map `/decisions-map` *(added)*
+  - ✅ Public comment by decision `/decision-stance` *(added)*
+  - ✅ Nonprofits `/nonprofits` *(added)*
+  - ✅ People `/people` *(added)*
+- ✅ **Result types**
+  - ✅ Meetings
+  - ✅ Videos
+  - ✅ Meeting documents
+  - ✅ Decisions
+  - ✅ Bills
+  - ✅ Legislation *(added)*
+  - ✅ Topics
+  - ✅ Questions
+  - ✅ Causes
+  - ✅ Leaders
+  - ✅ People *(added)*
+  - ✅ Organizations
+  - ✅ Places
+  - ✅ Grants
+  - ✅ Grant opportunities
+  - 🟡 Local news articles: "News" is already a result type
+  - ⬜ Community events
+  - ⬜ Public notices
+  - ⬜ Archived newsletters: the editions exist but aren't searchable
+- ✅ **Record pages**
+  - ✅ Meeting `/meetings/…`
+  - ✅ Recording not yet analyzed `/meetings/video/…` *(added)*
+  - ✅ Decision `/decisions/…`
+  - ✅ Organization `/organizations/…`
+  - ✅ Individual `/person/…`
+  - ✅ Board or council `/bodies/…` *(added)*
+  - ✅ Jurisdiction `/jurisdiction/…/meetings`
+  - ✅ Document
+  - ✅ Legislative record `/bill/…`
+  - ✅ Local legislation `/bills/…` *(added)*
+  - ✅ Ordinance `/ordinances/…` *(added)*
+  - ✅ Policy question `/policy-question/…` *(added)*
+  - ✅ Grant `/grants/…` *(added)*
+  - ✅ Nonprofit tax return (990) `/efile990/…` *(added)*
+  - ⬜ Local news article, event and public notice *(added)*: needed if they become results
+
+### Header and home
+
+On every page, and the front door.
+
+- ✅ **Header**
+  - ✅ Open Navigator by CommunityOne: home, keeping the chosen place
+  - ✅ Place or National
+    - ✅ Find your town, by address, ZIP or city *(added)*
+    - ✅ Saved places *(added)*
+    - ✅ A question when a ZIP is split between towns *(added)*
+  - 🟡 Data stories: scrolls down the home page; should open /stories
+  - 🟡 Your town: scrolls down the home page; has no page of its own
+  - 🟡 How it works: scrolls down the home page
+  - ✅ Search and filters icons
+  - ✅ Register/Login or profile
+  - ✅ Row of topics under the header *(added)*
+  - ✅ Phone menu *(added)*
+- 🟡 **Home** `/`: one long page today; becomes three clear doors
+  - ✅ Data stories
+    - ✅ Topic map: nation, state, county *(added)*
+    - ✅ Numbers card *(added)*: Coming up, Votes, State bills, Ballot measures, News, Data center sites
+    - ✅ Meeting pop-up *(added)*: Summary, Transcript, Watch video
+    - ✅ Nonprofit grants for the topic *(added)*
+  - ✅ Search your community
+  - ✅ Show me my money banner
+  - ✅ Your town: What's New, Contested, Raised Eyebrows
+  - ✅ Money Moves *(added)*
+  - ✅ How it works
+  - ✅ Our impact *(added)*
+- ✅ **Footer** *(added)*
+  - ✅ Explore links *(added)*
+  - ✅ Chat, About, Corrections, Our impact *(added)*
+  - ✅ Privacy, terms and data provider terms *(added)*
+  - ✅ Social links *(added)*
+
+### Profile
+
+Account, newsletters and alerts.
+
+- ✅ **My account**
+  - ✅ Personal information
+  - ✅ My locations
+  - 🟡 Saved content: saved places, and meetings pinned in the Data Explorer
+  - ✅ Followed topics
+  - ✅ Followed places, leaders, charities and tags *(added)*
+  - ✅ Claim your own profile *(added)*: from a person's page
+- 🟡 **Newsletters and alerts**: settings exist; menu links are planned (#4130)
+  - ✅ Weekly newsletter, on or off: one edition a week, the same for every reader of a place
+  - ⬜ Newsletter customization *(added)*: later, not in the first release
+  - 🟡 Newsletter archive: on each edition's page; no page of its own
+    - 🟡 Choose a community
+    - ✅ By year
+    - ⬜ By month
+    - ✅ Read a past edition
+  - 🟡 Alert subscriptions: the part readers can customize at launch
+    - ⬜ Breaking news
+    - ⬜ Local news sections
+    - 🟡 Government meetings: in the weekly email
+    - ⬜ Public notices
+    - ✅ Data story topics
+    - ⬜ Policy questions
+  - ✅ Alert delivery: in the weekly email, or daily
+  - 🟡 Text alerts *(added)*: built; appears once texting is switched on
+  - ✅ Unsubscribe without signing in `/unsubscribe` *(added)*
+- ✅ **Data Explorer**
+- ✅ **Chat and contact** `/chat`
+- ✅ **Documentation** *(added)*
+- ✅ **Account settings** `/settings`
+- ✅ **Sign-in choices** *(added)*
+- ✅ **Sign out**
+
+### Data Explorer
+
+Census maps and comparisons.
+
+- ✅ **Map view** `/data-explorer/map/us/2024/median_household_income`
+  - ✅ Address search *(added)*
+  - ✅ Pinned meetings *(added)*
+- ✅ **Analysis** `/data-explorer/matrix`
+  - ✅ Where things stand *(added)*
+  - ✅ What changed *(added)*
+  - ✅ What goes with it *(added)*
+  - ✅ Over time *(added)*
+  - ✅ Go further *(added)*
+- ✅ **Scorecard** `/data-explorer/scorecard`
+
+### How it works
+
+Explain, earn trust and invite people in.
+
+- 🟡 **About Open Navigator**: a section of the home page
+- ✅ **About CommunityOne** `/about`
+  - ✅ Sponsors *(added)*
+- ⬜ **How to use Data stories**
+- ⬜ **How to use Your town**
+- ⬜ **How to search public records**
+- 🟡 **Where our information comes from**: in the documentation site
+- 🟡 **How we count and classify decisions**: behind the ⓘ beside each claim
+- 🟡 **How we use AI**: in the documentation site
+- ⬜ **Editorial standards**
+- 🟡 **Data coverage and limitations**: in the documentation site
+- ✅ **Corrections and feedback** `/corrections`: not on staging yet
+- ⬜ **Frequently asked questions**
+- ✅ **Contact us** `/chat`
+- ✅ **Take action** `/explore` *(added)*
+- ✅ **Our impact** *(added)*
+- ✅ **Developers** `/developers` *(added)*
+- ✅ **Open source** `/opensource` *(added)*
+
+### Admin
+
+For authorized users only.
+
+- ✅ **Existing tools** `/admin`
+  - ✅ Batch jobs and their failures *(added)*
+  - ✅ Meeting reads *(added)*
+  - ✅ Meeting kinds *(added)*
+  - ✅ Websites *(added)*
+  - ✅ Facebook meetings *(added)*
+  - ✅ News *(added)*
+  - ✅ Job links *(added)*
+  - ✅ Website scores *(added)*
+  - ✅ Data requests *(added)*
+- ✅ **Data quality**: admin only
+  - ✅ Jurisdiction coverage
+  - ✅ Missing records
+  - 🟡 Data completeness
+  - ⬜ Source monitoring
+- ✅ **Story quality**: admin only
+  - ✅ Select story
+  - ✅ Select geography
+  - ✅ Omitted screens
+  - ✅ Reasons for omission
+- ⬜ **Geographic management**
+  - ⬜ States, counties and cities
+  - ⬜ Nicknames and taglines
+  - 🟡 Wikimedia banners: photos have a data feed, no admin page
+  - ⬜ AI fallback illustrations
+  - 🟡 Image attribution: credit line built
+- 🟡 **Editorial management**
+  - 🟡 Local news: paste and save news results
+  - ⬜ Community submissions
+  - ⬜ Events
+  - ⬜ Public notices
+  - 🟡 Human review queue: meeting reads only
+- 🟡 **Newsletter management**
+  - 🟡 Generate weekly edition: built without an admin page
+  - ⬜ Review and approve
+  - ⬜ Schedule delivery
+  - ✅ Archive editions
+  - ⬜ Manage subscriptions
+
+## Every filter
+
+"Not saved" means the choice is lost on refresh. Otherwise the last column is the name in the page address, so a filtered
+view can be shared.
+
+### On every page
+
+| Filter | Choices | Status | In the address |
+|---|---|---|---|
+| **Place** | National, state, or city, by address, ZIP or name | ✅ | state, city |
+
+### Home page filters
+
+| Filter | Choices | Status | In the address |
+|---|---|---|---|
+| **Search in** | All, each result type, 8 kinds of organization | ✅ | types, org_type |
+| **Location level** | City, state, national | ✅ | not saved |
+| **Time, for Your town** | Past month, past 3 months, past year, all time | ✅ | not saved |
+
+### Topic maps, on home and in stories filters
+
+| Filter | Choices | Status | In the address |
+|---|---|---|---|
+| **Question** | All questions, or one of the topic's questions | ✅ | proposition |
+| **Compare** | Public comments, official votes, officials vs. public, survey | ✅ | compare |
+| **Neutral comments** | Leave out or include | ✅ | neutral |
+| **Map layer** | Comments, or the topic's one place layer: data centers, cameras, shelters, job centers, health centers, deadly crashes, venues and parks, where it's allowed | ✅ | layer |
+| **Story screen** | Any screen in the story | ✅ | screen |
+
+### Search page filters
+
+| Filter | Choices | Status | In the address |
+|---|---|---|---|
+| **Result types** | Any mix of 14 types, with Select all and Clear | ✅ | types |
+| **State** | All 50 states and DC | ✅ | state |
+| **City and board or council** | Boards listed once a place is chosen | ✅ | city, body |
+| **Sort** | Relevance; newest; oldest; theme; outcome; name; revenue; assets | ✅ | sort |
+| **Organization type** | Nonprofits, foundations, places of worship, government bodies, companies, healthcare, schools, political groups | ✅ | org_type |
+| **Nonprofit category** | 25 IRS categories, arts to mutual benefit | ✅ | ntee |
+| **Document type** | Agenda, notes (minutes), attachments | ✅ | document_type |
+| **Topic** | Type to find a topic | ✅ | topic_id |
+| **Cause** | 17 causes, animals to youth | ✅ | cause_id |
+| **Question** | Any policy question | ✅ | question_id |
+| **Full text** | Include bills, transcripts and summaries | ✅ | full_text |
+| **Legislation type and subtype** | Lists come from the data | ✅ | type, subtype |
+| **Date range** | From and to. Today results can only be sorted by date | ⬜ | proposed |
+| **News section, event date and venue, notice type** | For the new result types | ⬜ | proposed |
+
+### Browse pages filters
+
+| Filter | Choices | Status | In the address |
+|---|---|---|---|
+| **Places: level** | City, county, state, school district, special district, town, village | ✅ | levels |
+| **Places: what the district does** | List of district functions | ✅ | function |
+| **Places: state, county, city** | Any | ✅ | state, county, city |
+| **Places: has a website** | Yes or any. The map is not narrowed by it yet | ✅ | has_website |
+| **Places: minimum population** | 10,000 up to 1,000,000. Towns have no population on record, and the map is not narrowed by it yet | ✅ | min_population |
+| **All topics: show** | All major topics, not yet a story, live stories | ✅ | show |
+| **All topics: measure** | Share of meetings, meeting count | ✅ | not saved |
+| **All topics: sort** | Biggest rise, most discussed, most heated | ✅ | sort |
+| **Questions: outcome** | Approved, denied, moratorium, deferred, other | ✅ | outcome |
+| **Where towns stand** | Place size (large, mid-size, small), state, topic | ✅ | band, state, topic |
+| **Decisions map** | State (saved in the address) and theme (not saved) | ✅ | state |
+| **Public comment by decision** | State; sort by net support or most speakers | ✅ | state, order |
+| **Nonprofits** | City, keyword, category | ✅ | not saved |
+| **People** | Keyword, city | ✅ | not saved |
+
+### Your town filters
+
+| Filter | Choices | Status | In the address |
+|---|---|---|---|
+| **Get help here** | Shelter, food, health care, women, pets allowed | ✅ | help |
+| **Past newsletters** | Year and week today; month is new | 🟡 | week in the address |
+| **Alerts** | Followed topics; in the weekly email or a daily one; each can be turned off | ✅ | saved to the account |
+| **Money: your bill** | Own or rent, home value, spending, fees | ✅ | not saved |
+| **Money: guessing game** | Combined, city, county, state, school | ✅ | not saved |
+| **Money: grandkids** | Parent income, child race, child gender | ✅ | not saved |
+| **Local news** | Section and date | ⬜ | proposed |
+| **Events** | Date, kind, venue, free or paid | ⬜ | proposed |
+| **Public notices** | Kind, government, deadline | ⬜ | proposed |
+
+### Data Explorer filters
+
+| Filter | Choices | Status | In the address |
+|---|---|---|---|
+| **Map** | Measure (22), year, filled map or bubbles, color scale, actual value or % change or % vs. nation, ZIP outlines | ✅ | viz, scale, valueMode, zipOutline |
+| **Analysis** | Theme, measure, year, sort, region, minimum %, columns | ✅ | theme, metric, vintage, sort, region, min, cols |
+| **Scorecard** | State; county or city; compare with country, region or state; 1, 3 or 5 year trend | ✅ | state, county, place, bench, trend |
+
+### Admin filters
+
+| Filter | Choices | Status | In the address |
+|---|---|---|---|
+| **Story quality** | Story, state, city | ✅ | story, state, city |
+| **Batch jobs** | State, group, stage, status | ✅ | state, cohort, stage, status |
+
+## Every drill-down
+
+| From | Path | Status | Note |
+|---|---|---|---|
+| **Topic map** | U.S. map → State → County → Meeting pop-up → Summary, transcript or video | ✅ | The state is in the address. The county is not, so a county view can't be shared. |
+| **Story** | National story → State story → City filter → Number on a screen → Records behind it → Meeting | ✅ | The available screens change with the place. |
+| **Question** | All questions → One question → Outcome → Decision → Moment in the meeting | ✅ | — |
+| **Topic** | All topics → One topic → Its meetings → Decision | ✅ | — |
+| **Cause** | All causes → One cause → Its meetings | ✅ | — |
+| **Place** | All places → State → Place page → Board or council → Official | ✅ | — |
+| **Search** | Search → Result type → Filters → Record | ✅ | — |
+| **Where towns stand** | Topic → Place size → Place → What was said there | ✅ | — |
+| **Money** | Home location → Your bill → Guess by government → Grandkids forecast | ✅ | A pop-up, so no step can be linked to. Give it an address when it moves. |
+| **Newsletter** | Place → Year → Week → Decision → Moment in the meeting | ✅ | — |
+| **Data Explorer map** | United States → State → County → ZIP codes, or cities and towns → Address | ✅ | — |
+| **Your town news** | Place → Section → Story → Meeting or decision it reports | ⬜ | Linking news to meetings is planned (#3038). |
+| **Your town events** | Place → Date → Event → Venue | ⬜ | — |
+
+## Decisions
+
+- **Decided: one weekly newsletter.** Decided December 16: every reader of a place gets the same weekly edition. Readers can customize alerts only; newsletter customization comes later. The email is already built for Mondays, so this plan uses Monday instead of the proposal's Friday.
+- **AI city illustrations when there is no photo.** The photo header was built on the rule that an invented image is never used. **Recommend a plain colored banner** with the place name, not an AI picture.
+- **Where the new admin pages live.** The repository rules put new admin pages in the private agile-navigator repository, except ones that work on the data warehouse. **Recommend** newsletter, editorial and geographic management go there.
+- **Data quality and Story quality.** **Done in the code:** both are admin only, with the data they load. communityone.com changes at its next update.
+- **Eight empty sections, or only the full ones?.** Public safety and Public notices have nothing behind them yet, and Events has one venue. **Recommend showing a section only when the place has records for it**, the way story screens already work.
+- **One name for the newsletter.** The site calls it "This week in [place]" and "place paper"; the proposal says "Our Town Weekly". **Recommend Our Town Weekly** everywhere, keeping the /this-week addresses.
+
+## Old pages the proposal doesn't mention
+
+These addresses still work. Each needs a home in the new map, or a redirect.
+
+| Page | What it is now | Recommendation |
+|---|---|---|
+| `/events` | Says there is no events calendar yet and links to real meetings. The made-up events are gone | Replace with Your town events |
+| `/services` | "Coming soon" page | Redirect to Get help here |
+| `/hackathons` | "Coming soon" page | Fold into Open source |
+| `/home-original` | The previous home page | Retire |
+| `/design-lab` | Design experiments | Retire from the public site |
+| `/nonprofits-hf` | Second nonprofit list | Redirect to Nonprofits |
+| `/dashboard`, `/analytics`, `/heatmap` | Early overview pages | Review, then redirect to Data Explorer or Data stories |
+| `/policy-map`, `/opportunities`, `/advocacy-topics` | State policy and advocacy pages | Review; keep anything useful under State bills or Take action |
+| `/documents` | Older minutes search | Redirect to Search, with Meeting documents chosen |
+| `/fact-checking`, `/debate-grader` | Early tools | Review, then keep under Take action or retire |
+| `/money-and-talk` | Budgets beside what meetings discuss | Keep under Your town, Government |
+| `/feed-setup` | Choose what your feed shows | Merge into Profile, Newsletters and alerts |
+| `/support` | Contact page | Redirect to Chat and contact |
+
+## Which site has what
+
+Checked December 16, 2026, by comparing the page addresses in each build.
+
+| Site | Topic stories | Not there yet |
+|---|---|---|
+| **Current code** | 8 active in the local database | — |
+| **Staging** | Data centers, license plate readers, short-term rentals | Corrections page and obituary form |
+| **communityone.com** | Those three, plus guns, pickleball and water fluoridation | Weekly editions, community pages, ordinance pages, unsubscribe, public comment by decision, state names in story addresses, and "Your town" in the header |

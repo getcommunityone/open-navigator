@@ -7,7 +7,8 @@ description: The shared header on every page — its links, the place control, t
 
 Every page, home included, renders one header: `web_app/src/components/SiteHeader.tsx`. Change it there and it changes
 everywhere. Issue: [#1191](https://github.com/getcommunityone/open-navigator/issues/1191). Why the tabs scroll to home
-sections: [Site look and navigation](../development/site-look-and-navigation.md).
+sections: [Site look and navigation](../development/site-look-and-navigation.md). The whole proposed site, page by page:
+[Site map](../development/site-map.md).
 
 ## Links
 
