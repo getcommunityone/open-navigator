@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import type { LocationData } from '../../contexts/LocationContext'
 import { usePlacePick } from '../../hooks/usePlacePick'
 import { track } from '../../lib/analytics'
-import { answeredTown, findTown, typedZip, type TownAnswer } from '../../utils/findMyTown'
+import { answeredTown, findTown, typedZip, type TownAnswer, type TownChoice } from '../../utils/findMyTown'
 import ZipSplitQuestions from '../ZipSplitQuestions'
 
 /** Where a found place opens: the town's own page, or the list of a state's places when only a state was typed. */
@@ -14,6 +14,14 @@ export function townDoor(loc: LocationData): string {
   if (!name) return `/jurisdictions?${q}`
   q.set('city', name)
   return `/your-town?${q}`
+}
+
+/** The question over the choices. A ZIP with no city we know is asked about honestly: many of its homes may be in one. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function whichPlace(choices: TownChoice[], zip?: string): string {
+  if (!zip) return 'Which one is yours?'
+  if (choices.some((c) => c.loc.city)) return `ZIP code ${zip} can cover more than one place. Which one is home?`
+  return `We don’t know which city ZIP code ${zip} is in. Type your city and state instead, or pick the county if you live outside a city.`
 }
 
 type Phase = { step: 'idle' } | { step: 'looking' } | { step: 'failed' } | { step: 'answer'; answer: Exclude<TownAnswer, { kind: 'found' }> }
@@ -112,7 +120,7 @@ export default function FindMyTown() {
       {answer?.kind === 'choose' && (
         <div className="mt-4" role="group" aria-labelledby={`${id}-which`}>
           <p id={`${id}-which`} className="font-semibold text-gray-900" role="status">
-            Which one is yours?
+            {whichPlace(answer.choices, answer.zip)}
           </p>
           <ul className="mt-2 flex flex-wrap gap-2">
             {answer.choices.map((c) => (
@@ -127,6 +135,9 @@ export default function FindMyTown() {
               </li>
             ))}
           </ul>
+          {answer.zip && answer.choices.some((c) => c.loc.city) && (
+            <p className="mt-2 text-base text-gray-700">Not listed? Type your city or street address instead.</p>
+          )}
         </div>
       )}
       {answer?.kind === 'ask' && (

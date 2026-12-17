@@ -6,25 +6,28 @@ description: The shared header on every page — its links, the place control, t
 # Site navigation
 
 Every page, home included, renders one header: `web_app/src/components/SiteHeader.tsx`. Change it there and it changes
-everywhere. Issue: [#1191](https://github.com/getcommunityone/open-navigator/issues/1191). Why the tabs scroll to home
-sections: [Site look and navigation](../development/site-look-and-navigation.md). The whole proposed site, page by page:
+everywhere. Issue: [#1191](https://github.com/getcommunityone/open-navigator/issues/1191). The look of
+the site: [Site look and navigation](../development/site-look-and-navigation.md). The whole proposed site, page by page:
 [Site map](../development/site-map.md).
 
 ## Links
 
 | Link | Goes to | Lit on |
 | --- | --- | --- |
-| Data Stories | home `#data-stories` | the section in view on home; `/stories*`, `/challenge*` |
-| Places | `/jurisdictions` | `/jurisdictions*`, `/jurisdiction/*` |
-| Search | home `#search` | the section in view on home; `/search` |
-| How It Works | home `#how-it-works` | the section in view on home |
+| Your Town | `/your-town` | `/your-town`, `/jurisdiction/*`, `/this-week/*` |
+| Data Stories | `/stories` | `/stories*`, `/challenge*` |
+| Search | `/search` | `/search` |
 
-- **Impact** is in the footer's Site links (next to Chat & Contact). It scrolls to the home page's Impact section.
+- Each link opens its own page, from home too ([#4138](https://github.com/getcommunityone/open-navigator/issues/4138)). Why:
+  [Top navigation decision](../development/top-navigation-decision.md).
+- **How it works** and **Impact** are in the footer. Impact opens `/about#impact`.
+- Old links to sections that left home still work: `/#search`, `/#how-it-works` and `/#impact` open the new pages
+  (`movedHomeSection` in `web_app/src/utils/homeSections.ts`). `/#data-stories` and `/#places` are still on home.
 - **Data explorer** lives in its own separated **Explore** section inside the profile/account dropdown (signed in or out, opening `/data-explorer/map/us/2024/median_household_income` and highlighting with `aria-current="page"` under `/data-explorer`), rather than in the main header nav ([#672](https://github.com/getcommunityone/open-navigator/issues/672)).
 - Every link carries the place in the address (`?state=&city=`), so the destination keeps the reader's scope
   (CLAUDE.md, scope label rule).
 - Which link is lit is governed by pure functions in `web_app/src/utils/navActive.ts`, tested in `navActive.test.ts`:
-  `activeNavKey(pathname, homeSection)` for the main nav and `isDataExplorerPath(pathname)` for Data explorer in the
+  `activeNavKey(pathname)` for the main nav and `isDataExplorerPath(pathname)` for Data explorer in the
   profile/account menu. The lit item has `aria-current="page"`.
 
 ## Place control
@@ -50,7 +53,7 @@ location, else **Find your town**. Nothing is hard-coded. The rule is one pure f
 search, saved)` in `web_app/src/utils/headerPlace.ts`, tested in `headerPlace.test.ts`.
 
 The picker is `LocationPickerDialog` (`web_app/src/components/LocationPickerDialog.tsx`), the same dialog as the home page's
-**Find your town** button. The dialog wraps the real geocoder (`AddressLookup` → `/api/geocode/search`). It closes on
+**Find your town** button. The dialog wraps the real geocoder (`AddressLookup` → `/api/geocode/search`). (Home's first-visit box is `FindMyTown`, below.) It closes on
 Escape, the ✕ or a tap outside, and gives focus back to the control that opened it.
 
 A pick goes through `usePlacePick()` (`web_app/src/hooks/usePlacePick.ts`):
@@ -64,6 +67,22 @@ A pick goes through `usePlacePick()` (`web_app/src/hooks/usePlacePick.ts`):
 4. It fires `open-navigator:place-picked`; the home page resets its City / State / National level to the new place's.
 
 The dialog traps Tab and locks the page's scroll while open.
+
+## Home's "Find my town" box
+
+A first visit to home opens with one box for an address, a city or a ZIP (`web_app/src/components/home/FindMyTown.tsx`,
+rules in `web_app/src/utils/findMyTown.ts`).
+
+- It looks a place up only when the button is pressed, never while the reader types. OpenStreetMap's geocoder gets the text
+  once; we keep the town and drop the text (#4258). The line under the box says so.
+- A named city ("Tuscaloosa, AL") opens its page at once. A name that fits several places lists them.
+- A ZIP split between places asks which one is home, with each place's real share (`/api/lookup/zip`, #2927). Until that
+  table is built, it offers the geocoder's cities that we have a page for, and the county. When it knows
+  no city, it says so and asks for the city's name.
+- A state alone opens the list of that state's places.
+
+A reader with a saved town sees "What's happening in [town]" in its place: the top stories and what is coming up, from the
+same records as the town's front page (`HomeYourTown.tsx`). National, a whole state, or a drilled map never count as a town.
 
 ## Phone header place selector
 
@@ -91,15 +110,16 @@ There is no ☰ menu at any width ([#1566](https://github.com/getcommunityone/op
 2026: *"we don't want the left hand hamburger menu ever even on mobile put those menu items on the right hand like it
 used to be and make sure the local national toggle display on mobile"*). Everything stays in the header:
 
-- **Phones (below 640px):** one row: the C1 mark, the State/National toggle, and the profile button on the right.
-  Data Stories, How It Works and Search are at the top of the profile menu, followed by Chat & Contact and the sign-in
-  providers (or the account links when signed in). The owner, 29 Nov 2026: *"these should be on profile / right menu in
-  mobile and state /national in header"*. On Search, the in-page **Filters** button opens the filters.
-- **Tablets (640–1023px):** the top row has the brand, Data Stories and How It Works, search, and the account control on
+- **Phones (below 640px):** one row at the top: the C1 mark, the State/National toggle, and the profile button on the right.
+  **Home, Your Town, Data Stories and Search** are in a bar at the bottom of the screen (`PhoneNav.tsx`, #4138), and the
+  three links are also at the top of the profile menu. The bar's height is `--phone-nav-height` on `<html>` (`0px` on wider
+  screens): anything else pinned to the bottom sits above it with `bottom: var(--phone-nav-height)`. A story hides the bar,
+  because it has its own.
+- **Tablets (640–1023px):** the top row has the brand, the three links and the account control on
   the right. The place toggle takes a second row under it.
-- **Desktop (1024px and up):** a single row: brand, place toggle, links, search, account.
-- The header publishes its real height as `--site-header-h` on `<html>`. The home page's in-page jumps (Data Stories,
-  Search, How It Works, Impact) use it for `scroll-margin-top`, so a section lands just under the header whatever its height (the tablet header has two rows).
+- **Desktop (1024px and up):** a single row: brand, place toggle, links, account.
+- The header publishes its real height as `--site-header-h` on `<html>`. The home page's in-page jumps (the story map and the
+  meetings) use it for `scroll-margin-top`, so a section lands just under the header whatever its height (the tablet header has two rows).
 - On a story, the account dropdown has a **Story sound: On/Off** switch at every width, signed in or out. It used to be in the phone menu. Settings has the same switch.
 
 Check it with `node web_app/e2e/home-link.check.mjs` (360, 412 and 1440px) and `node web_app/e2e/phone-place-header.check.mjs`.

@@ -25,7 +25,7 @@ const CSS = `
   }
   .search-browse .v9-browse-pill-label { font-size: 15px !important; }
   .search-browse .v9-browse-pill-main { padding: 8px 4px 8px 10px !important; gap: 8px !important; }
-  .search-browse .v9-browse-pill-badge-word { display: none; }
+  
   .search-browse .v9-browse-pill-chev { padding: 0 10px !important; }
 }
 `
@@ -152,7 +152,7 @@ export default function SearchBrowse({ stateCode, city }: { stateCode?: string; 
   })
 
   return (
-    <div className="search-browse" data-testid="search-browse">
+    <div className="search-browse mb-6" data-testid="search-browse">
       <style>{CSS}</style>
       {/* ── Trending questions (#151): the concrete, named policy questions
           lead the page — reviewers found them a stronger hook than the money
@@ -440,11 +440,11 @@ export default function SearchBrowse({ stateCode, city }: { stateCode?: string; 
                             0 (no transcript linkage), an honest real value. */}
                         <span
                           className="font-mono-x"
-                          title={`${it.transcripts.toLocaleString('en-US')} transcripts`}
+                          title={`${it.transcripts.toLocaleString('en-US')} meetings`}
                           style={{ flexShrink: 0, display: 'inline-flex', alignItems: 'baseline', gap: 3, fontSize: 11, fontWeight: 600, color: '#78716c' }}
                         >
                           {it.transcripts.toLocaleString('en-US')}
-                          <span style={{ fontSize: 9, fontWeight: 600, letterSpacing: '0.01em' }}>tx</span>
+                          <span style={{ fontSize: 9, fontWeight: 600, letterSpacing: '0.01em' }}>meetings</span>
                         </span>
                       </button>
                     ))}

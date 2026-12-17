@@ -1,9 +1,6 @@
-import { lazy, Suspense } from 'react'
 import { Link } from 'react-router-dom'
 import FindMyTown from './FindMyTown'
-import PanelSkeleton from '../loading/PanelSkeleton'
-
-const HomeYourTown = lazy(() => import('./HomeYourTown'))
+import HomeYourTown from './HomeYourTown'
 
 export interface HomeTown {
   stateCode: string
@@ -45,18 +42,7 @@ export default function HomeHero({ town, query }: { town: HomeTown | null; query
     <section className="border-b border-gray-200 bg-white" aria-labelledby="home-hero-h" data-testid="home-hero">
       <div className="mx-auto max-w-5xl px-4 pb-6 pt-5 sm:px-6 sm:pb-8 sm:pt-12">
         {town ? (
-          <Suspense
-            fallback={
-              <>
-                <h1 id="home-hero-h" className="font-display text-3xl font-bold text-gray-900 sm:text-4xl">
-                  What’s happening in {town.name}
-                </h1>
-                <PanelSkeleton what={`the latest from ${town.name}`} minHeight={260} />
-              </>
-            }
-          >
-            <HomeYourTown key={`${town.stateCode}|${town.name}`} town={town} />
-          </Suspense>
+          <HomeYourTown key={`${town.stateCode}|${town.name}`} town={town} />
         ) : (
           <div className="max-w-3xl">
             <h1 id="home-hero-h" className="font-display text-balance text-3xl font-bold leading-tight text-gray-900 sm:text-5xl">

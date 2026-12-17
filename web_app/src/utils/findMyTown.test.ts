@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { answeredTown, distinctTowns, namedCity, townLabelOf, typedState, typedZip } from './findMyTown'
+import { answeredTown, distinctTowns, knownZipTowns, namedCity, townLabelOf, typedState, typedZip } from './findMyTown'
 import { homeTown } from '../components/home/HomeHero'
-import { townDoor } from '../components/home/FindMyTown'
+import { townDoor, whichPlace } from '../components/home/FindMyTown'
 
 const loc = (city: string, county: string, state = 'AL') => ({ state, county, city })
 
@@ -36,6 +36,20 @@ describe('the places offered', () => {
     const springfields = ['IL', 'MA'].map((st) => ({ label: st, loc: loc('Springfield', 'A County', st) }))
     expect(namedCity('Springfield', springfields)).toBeNull()
     expect(namedCity('Springfield', [springfields[0]!, { label: 'x', loc: loc('Other', 'B County', 'MA') }])).toBeNull()
+  })
+  it('leaves a ZIP\u2019s neighbourhoods out, keeps a city when the check fails, and offers the county', async () => {
+    const locs = ['Testville', 'Nowhere Place', 'Slowtown', ''].map((c) => loc(c, 'Test County'))
+    const lookup = async (by: { city?: string }) => {
+      if (by.city === 'Slowtown') throw new Error('down')
+      return by.city === 'Testville' ? ({ name: 'Testville' } as never) : null
+    }
+    expect((await knownZipTowns(locs, lookup as never)).map((t) => t.label)).toEqual(['Testville, AL', 'Slowtown, AL', 'Outside a city, in Test County'])
+  })
+  it('says so when it only knows a ZIP\u2019s county, rather than asking which one of one', () => {
+    const county = { label: 'Outside a city, in Test County', loc: loc('', 'Test County') }
+    expect(whichPlace([county], '00000')).toContain('We don\u2019t know which city ZIP code 00000 is in')
+    expect(whichPlace([county, { label: 'Testville, AL', loc: loc('Testville', '') }], '00000')).toContain('Which one is home?')
+    expect(whichPlace([county])).toBe('Which one is yours?')
   })
   it('waits for every answer of a split ZIP', () => {
     const lookup = {

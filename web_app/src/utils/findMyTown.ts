@@ -2,6 +2,7 @@
 import type { LocationData } from '../contexts/LocationContext'
 import { stateNameToCode, STATE_CODE_TO_NAME } from './stateMapping'
 import { resolveQueryToChoices, resolveZipToChoices } from './resolvePlace'
+import { fetchPlace } from '../api/places'
 import { fetchZipLookup, locationFromAnswer, planZipLookup, type ZipLookup } from './zipLookup'
 
 export interface TownChoice {
@@ -11,7 +12,8 @@ export interface TownChoice {
 
 export type TownAnswer =
   | { kind: 'found'; loc: LocationData }
-  | { kind: 'choose'; choices: TownChoice[] }
+  /** `zip`: the ZIP these are possible answers for; its own town may not be among them. */
+  | { kind: 'choose'; choices: TownChoice[]; zip?: string }
   /** The ZIP is split between cities or at the city limits, and only the reader knows which side is home. */
   | { kind: 'ask'; zip: string; lookup: ZipLookup; base: LocationData }
   | { kind: 'none' }
@@ -77,7 +79,20 @@ export async function findTown(text: string): Promise<TownAnswer> {
   const plan = lookup ? planZipLookup(lookup) : 'fallback'
   if (lookup && plan === 'ask') return { kind: 'ask', zip, lookup, base }
   if (lookup && plan === 'resolve') return { kind: 'found', loc: answeredTown(base, lookup, {})! }
-  return choices.length === 1 ? { kind: 'found', loc: base } : { kind: 'choose', choices }
+  return { kind: 'choose', zip, choices: await knownZipTowns(choices.map((c) => c.loc)) }
+}
+
+/**
+ * A ZIP's possible towns from the geocoder, which also names neighbourhoods and crossroads ("Murphy Place" for 35405): only
+ * the cities we have a page for, then the county for a home outside them. A failed check keeps the city.
+ */
+export async function knownZipTowns(locs: LocationData[], lookup: typeof fetchPlace = fetchPlace): Promise<TownChoice[]> {
+  const cities = locs.filter((l) => l.city)
+  const known = await Promise.all(cities.map((l) => lookup({ state: l.state, city: l.city }).then((p) => p !== null, () => true)))
+  return [
+    ...cities.filter((_, i) => known[i]).map((loc) => ({ label: `${loc.city}, ${loc.state}`, loc })),
+    ...locs.filter((l) => !l.city && l.county).map((loc) => ({ label: `Outside a city, in ${loc.county}`, loc })),
+  ]
 }
 
 /** The place once every question of a split ZIP is answered; null while one is still open. */
