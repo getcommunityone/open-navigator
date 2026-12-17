@@ -139,7 +139,7 @@ def test_lists_without_changing_then_adds_only_what_is_missing() -> None:
     )
     assert [
         b["parameterName"] for p, b in ga.posts if p.endswith("customDimensions")
-    ] == ["content_type", "state_code", "level", "method"]
+    ] == ["content_type", "state_code", "level", "method", "record_type", "action_type"]
 
 
 def test_adds_nothing_when_the_result_would_pass_the_limit() -> None:

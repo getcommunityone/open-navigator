@@ -185,7 +185,17 @@ def ga_event(row: DonationRow) -> dict[str, Any] | None:
         params["topic"] = row.topic
     if row.state_code:
         params["state_code"] = row.state_code
-    return {"client_id": row.ga_client_id, "events": [{"name": "donation_completed", "params": params}]}
+    # #4253: who received it, under its own name. Not a key event: donation_completed is the one conversion, and only it
+    # carries the amount, so a report that sums `value` never counts a gift twice.
+    to_us = row.recipient_kind == "communityone"
+    detail = {k: v for k, v in params.items() if k not in ("value", "currency")}
+    return {
+        "client_id": row.ga_client_id,
+        "events": [
+            {"name": "donation_completed", "params": params},
+            {"name": "donation_to_communityone" if to_us else "donation_to_nonprofit", "params": detail},
+        ],
+    }
 
 
 async def report_to_ga(row: DonationRow) -> bool:
