@@ -95,6 +95,18 @@ with the same `content_type`. The `content_type` breakdown starts only when the 
 | `donate_start` | Opening an Every.org donate link after an action (#2348). | `content_type` (the action event), `method` (`communityone` or `nonprofit`), `topic`, `state_code` |
 | `unsubscribe` | A reader stopped email from a stop link on `/unsubscribe`, after the API confirmed it (#3576), or turned a place's weekly email off with the switch on the place page or in Settings → Following, after the API said it changed (#3577), or turned a topic's alerts off with its switch, or stopped all email in Settings → Following (`all_email`), after the API said it changed (#3578). The page sends no automatic page view (the link's address carries a token), and it moves the token out of the address bar before anything is sent. | `content_type` (`weekly_email`, `topic_alert` or `all_email`); never an id, a token or an address |
 
+**Record pages (#4210).** The decision, meeting, governing-body, question, topic-browse and organization pages end in one "What you can do" block, built from `RecordActions`. It reuses the controls that already count, so it adds no event and no name:
+
+| Page | Offers | Events (sent by the reused control) |
+| --- | --- | --- |
+| Decision, meeting | Contact your officials, for a city or town | `call_representative`, `email_representative`, `share_representative` |
+| Governing body | Contact your officials, then follow the place | the above, and `subscribe` (follow) after the server confirms |
+| Meeting by recording | The same, only when Open Publica's record names the place | the same |
+| Question, topic browse | Follow the topic, for a curated topic | `subscribe`, `set_alert` |
+| Organization | "Give to [name]" through Every.org, for a nonprofit with a 9-digit EIN, once giving is on | `donate_start` on the click |
+
+The block loads its data only when it is near the screen. A record with no matching action shows no block at all.
+
 Page views come from GA's enhanced measurement ("Page changes based on browser history events"). It must stay on in
 **Admin → Data streams → Web → Enhanced measurement**, because the app changes pages without reloading.
 
