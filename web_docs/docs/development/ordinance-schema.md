@@ -105,3 +105,23 @@ amend once `local_legislation` carries that link; the ordinance text, once a sou
 - When the ingest (CORE-1.1.2) lands the pilot councils' ordinances. Add their status labels to the seed, deciding
   "adopted" and "passed" per jurisdiction.
 - If a source publishes a status the five words can't express.
+
+## Retired (2026-12-16, #237)
+
+The owner decided that `local_legislation` (#2829) replaces `ordinances` and `ordinance_amendments`. Neither was ever
+filled or published. This change removes from the dbt project:
+
+- the marts `ordinances` and `ordinance_amendments` (`dbt_project/models/marts/`), with their schema file;
+- the staging models `stg_ordinances` and `stg_ordinance_amendments`;
+- the bronze sources `bronze_ordinances` and `bronze_ordinance_amendments` (never created: their loader was not
+  built), and the `ordinance_status_map` seed (the shared status list in `legislative_item_status_map` replaces it);
+- their `protected_after_drop` tags. The 2026-11-30 plan's list of 315 stays as it was written, and the tag test leaves
+  these four out by name.
+
+It also adds `local_legislation_action` to `publish_public_serving` (filtered to the published states through
+`local_legislation`), so the detail page can show what happened to an ordinance; until then the API reports
+`actions_available: false`.
+
+No other model refers to them. The relations already built in a warehouse (`gold.ordinances`,
+`gold.ordinance_amendments`, the two staging views and the seed table) are not dropped by removing the models. The owner
+drops them by hand when convenient; they are empty. The CORE-1.1.1 contract above is kept for the record.
