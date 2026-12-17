@@ -46,6 +46,7 @@ schema:
     name: local_legislation_id
     logicalType: string
     physicalType: text
+    description: The item this action belongs to (FK to local_legislation).
     required: true
     relationships:
     - type: foreignKey
@@ -54,6 +55,7 @@ schema:
     name: source
     logicalType: string
     physicalType: text
+    description: openpublica (an Open Publica vote item) or event_bill (our own meeting analysis).
     required: true
     quality:
     - type: library
@@ -91,10 +93,12 @@ schema:
     name: meeting_date
     logicalType: date
     physicalType: date
+    description: Date of the meeting where the item came up; null when the source gives no parsable date.
   - id: action
     name: action
     logicalType: string
     physicalType: text
+    description: 'What happened, mapped from the source''s words: introduced, first_reading, second_reading, adopted, failed, postponed, referred, or other.'
     required: true
     quality:
     - type: library
@@ -120,10 +124,12 @@ schema:
     name: yes_count
     logicalType: integer
     physicalType: integer
+    description: Yes votes from the Open Publica tally when the total is between 2 and 25; null otherwise and for event_bill rows.
   - id: no_count
     name: no_count
     logicalType: integer
     physicalType: integer
+    description: No votes from the Open Publica tally when the total is between 2 and 25; null otherwise and for event_bill rows.
   - id: action_text
     name: action_text
     logicalType: string
