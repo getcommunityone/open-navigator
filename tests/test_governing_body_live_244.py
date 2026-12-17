@@ -1,6 +1,6 @@
-"""#244: the city-or-county answer, checked against the live Census Geocoder at addresses near city limits.
+"""#244: the city-or-county answer, checked against the live Census Geocoder at points near city limits.
 
-Marked ``live``: it runs only with ``RUN_LIVE_TESTS=1`` (conftest.py), because it calls the Census Geocoder. Every address
+Marked ``live``: it runs only with ``RUN_LIVE_TESTS=1`` (conftest.py), because it calls the Census Geocoder. Every point
 is a public building (a city hall, a township office, a casino, a mall), never a home. The expected answers are what
 Census returned on 2026-12-16; a failure means Census boundaries moved or our layer rule broke, so read the message.
 
@@ -17,32 +17,32 @@ from api.routes import governing_body as gb
 
 pytestmark = pytest.mark.live
 
-# (address, basis, governing body's Census name, its GEOID, county GEOID)
+# (latitude, longitude, basis, governing body's Census name, its GEOID, county GEOID)
 CASES = [
     # Tuscaloosa and Northport face each other across the Black Warrior River: two cities, one county.
-    ("2201 University Blvd, Tuscaloosa, AL 35401", "incorporated_place", "Tuscaloosa city", "0177256", "01125"),
-    ("3500 McFarland Blvd, Northport, AL 35476", "incorporated_place", "Northport city", "0155200", "01125"),
+    (33.2105, -87.5656, "incorporated_place", "Tuscaloosa city", "0177256", "01125"),
+    (33.2401, -87.5925, "incorporated_place", "Northport city", "0155200", "01125"),
     # The Strip has a Las Vegas address but sits outside the city's limits: Clark County governs it.
-    ("495 S Main St, Las Vegas, NV 89101", "incorporated_place", "Las Vegas city", "3240000", "32003"),
-    ("3600 S Las Vegas Blvd, Las Vegas, NV 89109", "county", "Clark County", "32003", "32003"),
+    (36.1671, -115.1493, "incorporated_place", "Las Vegas city", "3240000", "32003"),
+    (36.1137, -115.1729, "county", "Clark County", "32003", "32003"),
     # Township governments, outside every incorporated place. Okemos is a census-designated place, not a government,
     # so the township governs, never "Okemos".
-    ("2525 Rochester Rd, Cranberry Township, PA 16066", "town_or_township", "Cranberry township", "4201916920", "42019"),
-    ("5151 Marsh Rd, Okemos, MI 48864", "town_or_township", "Meridian charter township", "2606553140", "26065"),
+    (40.6988, -80.1097, "town_or_township", "Cranberry township", "4201916920", "42019"),
+    (42.7291, -84.4132, "town_or_township", "Meridian charter township", "2606553140", "26065"),
     # Cities in the two other states checked.
-    ("124 Halsey St, Newark, NJ 07102", "incorporated_place", "Newark city", "3451000", "34013"),
-    ("6600 France Ave S, Edina, MN 55435", "incorporated_place", "Edina city", "2718188", "27053"),
+    (40.7382, -74.1724, "incorporated_place", "Newark city", "3451000", "34013"),
+    (44.8835, -93.3292, "incorporated_place", "Edina city", "2718188", "27053"),
 ]
 
 
-def _answers() -> dict[str, tuple]:
-    async def go() -> dict[str, tuple]:
-        out: dict[str, tuple] = {}
-        for address, *_ in CASES:
-            match = await gb.census_match(address)
-            assert match, f"Census found no match for {address!r}"
-            basis, governing, county = gb.pick_bodies(match.get("geographies") or {})
-            out[address] = (
+def _answers() -> dict[tuple[float, float], tuple]:
+    async def go() -> dict[tuple[float, float], tuple]:
+        out: dict[tuple[float, float], tuple] = {}
+        for latitude, longitude, *_ in CASES:
+            areas = await gb.census_point(latitude, longitude)
+            assert areas, f"Census found no area at {latitude}, {longitude}"
+            basis, governing, county = gb.pick_bodies(areas)
+            out[(latitude, longitude)] = (
                 basis,
                 governing and governing.get("NAME"),
                 governing and governing.get("GEOID"),
@@ -55,10 +55,10 @@ def _answers() -> dict[str, tuple]:
 
 
 @pytest.fixture(scope="module")
-def answers() -> dict[str, tuple]:
+def answers() -> dict[tuple[float, float], tuple]:
     return _answers()
 
 
-@pytest.mark.parametrize(("address", "basis", "name", "geoid", "county_geoid"), CASES, ids=[c[0] for c in CASES])
-def test_governing_body_near_city_limits(answers, address, basis, name, geoid, county_geoid) -> None:
-    assert answers[address] == (basis, name, geoid, county_geoid)
+@pytest.mark.parametrize(("latitude", "longitude", "basis", "name", "geoid", "county_geoid"), CASES, ids=[c[3] for c in CASES])
+def test_governing_body_near_city_limits(answers, latitude, longitude, basis, name, geoid, county_geoid) -> None:
+    assert answers[(latitude, longitude)] == (basis, name, geoid, county_geoid)

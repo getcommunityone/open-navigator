@@ -1,0 +1,55 @@
+---
+title: Local events
+sidebar_label: Local events
+description: The table behind the Events tab and the events page, where its events come from, and what it leaves out.
+---
+
+# Local events
+
+Issue [#4223](https://github.com/getcommunityone/open-navigator/issues/4223); the sources still to come are in
+[#4329](https://github.com/getcommunityone/open-navigator/issues/4329). A town's Events tab, the Events block on its front
+page and `/events` all read one table, `local_event`.
+
+## The table
+
+`local_event` (dbt, `gold`, published to `public`) has one row per host, date and title.
+
+| Column | Meaning |
+|---|---|
+| `local_event_id` | Primary key: an md5 of the host kind and the source table's own key. |
+| `host_kind`, `host_name` | `venue` or `nonprofit`, and its name. |
+| `master_org_id` | The nonprofit, a foreign key to `mdm_organization`. Null for a venue. |
+| `jurisdiction_id`, `state_code`, `state` | The city or town, a foreign key to `jurisdictions`. Null when a nonprofit's city matches none we know. |
+| `title`, `event_date`, `start_time`, `location` | As the host prints them. A missing time or place stays empty. |
+| `date_inferred` | True when the host printed no year and the loader worked it out. The page says so. |
+| `ticket_url`, `source_url`, `fetched_at` | The ticket link (stored, never fetched), the host's own page, and when it was last read. |
+
+Today it combines two tables:
+
+- `venue_event`: shows at public venues ([Venue event calendars](./venue-event-calendars.md)). A show that dropped off the
+  venue's calendar is left out.
+- `organization_event`: events nonprofits publish on their own sites
+  ([Upcoming events of nonprofits](./organization-events.md)).
+
+To add a source, add a block to `dbt_project/models/marts/local_event.sql` and its `host_kind` to the accepted values. The
+API and the pages need no change beyond the new kind.
+
+## What it leaves out
+
+- **Public meetings.** They stay under Meetings.
+- **Religious hosts** (NTEE codes starting with X). The site lists no worship services, classes or fundraisers, and a title
+  alone can't rule those out ([Nonprofit law and neutrality](./nonprofit-law-and-neutrality.md)).
+- **Anything we'd have to guess.** With no events for a place, the page says we have none yet. It shows no example.
+
+## The API
+
+| Address | Returns |
+|---|---|
+| `GET /api/places/{jurisdiction_id}/events` | One place's events dated today or later, soonest first |
+| `GET /api/events?state=&city=&kind=` | The same for a town, a state or everywhere. An unknown city returns nothing; it never falls back to the state |
+
+## Build it
+
+```bash
+~/projects/open-navigator/.venv/bin/python -m hosting.dbt_guard -- build --select local_event
+```

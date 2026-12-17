@@ -81,21 +81,31 @@ export const mergesByColour = (slugs: readonly string[] | null | undefined): boo
   Boolean(slugs?.length) && slugs!.every((s) => s in PROPOSITION_DIRECTION)
 
 /**
- * Which of the topic's own sides the teal colour stands for in the All questions reading (#2839). There the API's `for` is
- * the teal side and `against` the red side (#2592). The headline's words (`TOPIC_POSITIONS[...].forMeans`) say `for` is
- * for the topic itself ("for the cameras"), so where teal is the topic's `against` side the counts are swapped back before a
- * title is chosen. Set by hand from each topic's propositions above and its `forMeans`; a test checks that every topic
- * that merges by colour is listed.
+ * For each topic that merges by colour, the question whose "for" means the same as the topic's own "for"
+ * (`TOPIC_POSITIONS[...].forMeans`): "For = buying, keeping or expanding the cameras" is the procure question's "for". Set by
+ * hand; the side teal stands for is then worked out from that question's direction above, so the two can't disagree (#4365).
  */
-export const ALL_QUESTIONS_TEAL_SIDE: Readonly<Record<string, 'for' | 'against'>> = {
-  'data-centers': 'for', // teal = approving the project or site = for the data center
-  'homelessness-and-shelters': 'for', // teal = shelter and services = for opening or funding them
-  'homeless-encampments': 'against', // teal = protecting people; the topic's for = clearing camps or a camping ban
-  'license-plate-readers': 'against', // teal = limits and removal; the topic's for = buying or keeping the cameras
-  flock: 'against', // the home Flock card shares the plate-reader topic
-  'short-term-rentals': 'against', // teal = rules, caps and moratoriums; the topic's for = allowing rentals
-  'traffic-safety': 'for', // teal = installing a safety measure = for it
+const TOPIC_FOR_QUESTION: Readonly<Record<string, string>> = {
+  'data-centers': 'data-centers.p1-approve-project',
+  'homelessness-and-shelters': 'homelessness-and-shelters.p5-site',
+  'homeless-encampments': 'homeless-encampments.p2-clear-encampment',
+  'license-plate-readers': 'license-plate-readers.p1-procure',
+  flock: 'license-plate-readers.p1-procure', // the home Flock card shares the plate-reader topic
+  'short-term-rentals': 'short-term-rentals.p1-permit',
+  'traffic-safety': 'traffic-safety.p1-install-measure',
 }
+
+/**
+ * Which of the topic's own sides the teal colour stands for in the All questions reading (#2839). There the API's `for` is
+ * the teal side and `against` the red side (#2592). The headline's words say `for` is for the topic itself ("for the
+ * cameras"), so where teal is the topic's `against` side the counts are swapped back before a title is chosen.
+ *
+ * Never a second hand-set table: when #3534 made "against the cameras" red, one was left behind, and the headline said
+ * America loves the cameras while 70 of 90 meetings were against them (#4365).
+ */
+export const ALL_QUESTIONS_TEAL_SIDE: Readonly<Record<string, 'for' | 'against'>> = Object.fromEntries(
+  Object.entries(TOPIC_FOR_QUESTION).map(([topic, question]) => [topic, restrictsTopic(question) ? 'against' : 'for'] as const),
+)
 
 /** The lean fields an All questions answer reports by colour (teal = `for`, red = `against`). */
 interface ColourSided {

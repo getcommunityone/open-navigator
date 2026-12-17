@@ -133,6 +133,7 @@ Three columns on `homeless_resource` carry it:
 |---|---|
 | `is_faith_based` | `true` when any of the three bases below matches the organization; `null` when unknown. Never `false`: an unmatched listing tells us nothing. |
 | `faith_affiliation` | The named network the name matched (Catholic Charities, The Salvation Army, Society of St. Vincent de Paul, Jewish Family Services ...); `null` when none is named. Preserved even when a stronger basis sets `faith_basis`. |
+| `is_place_of_worship` | `true` when the name has a word for a place of worship of any faith (seed `place_of_worship_rule`, #4319), such as church, synagogue, mosque or gurdwara; `null` when unknown, and for schools and HRSA health centers named after one. An agency such as Catholic Charities is faith-based but not a place of worship. It never says which faith. `GET /api/homeless-resources?place_of_worship=true` returns only these, A to Z, without withheld locations. |
 | `faith_basis` | How we know, in precedence order: `source_category`, `irs_church_or_religious`, or `name_match` (`owner_reviewed` is reserved for a reviewed list). Null when `is_faith_based` is null. |
 
 ### Precedence order

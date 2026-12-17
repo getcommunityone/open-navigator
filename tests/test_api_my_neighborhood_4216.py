@@ -84,7 +84,7 @@ def test_follow_then_see_it_then_stop(monkeypatch) -> None:
     seen = call(monkeypatch, conn, "GET")
     near = seen.json()["near"]
     assert seen.headers["cache-control"] == "no-store"
-    assert near["scope"] == "neighborhood" and near["radius_miles"] == 1.0 and near["matched_address"] is None
+    assert near["scope"] == "neighborhood" and near["radius_miles"] == 1.0
     assert near["governing"]["name"] == "Testville" and near["county"]["name"] == "Test County"
     assert "middle of your neighborhood" in near["left_out"]
     assert len(conn.near_args) == 6 and all(a[:2] == (33.1, -87.6) and a[-1] == 1.0 for a in conn.near_args)

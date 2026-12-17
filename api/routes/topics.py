@@ -236,6 +236,7 @@ _DETAIL_SQL = """
     SELECT t.topic_id, t.name, t.query_id, to_jsonb(t) ->> 'source' AS source
     FROM civicsearch_topic t
     WHERE t.query_id = $1::text OR t.topic_id::text = $1::text
+    ORDER BY t.topic_id DESC  -- a curated topic (id >= 100000) before the old theme that shares its slug (#4361)
     LIMIT 1
 """
 

@@ -1,7 +1,8 @@
-// #4216 (MAP-5.1): type a home address or ZIP, see what our records hold within a mile. The address goes in the body of
-// `POST /api/near-home` and nowhere else: not the URL, not analytics, not storage.
+// #4216 (MAP-5.1): what our records hold within a mile of the device's location, or in a ZIP code. Never a street address
+// (owner, #4340). Both go in the body of `POST /api/near-home` and nowhere else: not the URL, not analytics, not storage.
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { MapPinIcon } from '@heroicons/react/24/outline'
 import { useQuery } from '@tanstack/react-query'
 import { fetchEditionList } from '../api/editions'
 import { HomeWeekly } from '../components/home/HomeYourTown'
@@ -12,17 +13,18 @@ import api from '../lib/api'
 import { track } from '../lib/analytics'
 import { formatDay } from '../lib/governingBodies'
 import { useMyNeighborhood } from '../lib/myNeighborhood'
+import { askDevicePoint, LOCATION_FAILED, LOCATION_ROUGH, type DevicePoint } from '../utils/devicePoint'
 import { directionsUrl, distanceLabel, nearGroups, noneLine, phoneHref, unavailableLine, withinMiles, type NearHome, type NearItem } from '../utils/nearHome'
 import { townPath } from '../utils/townPaths'
 
 type State = { kind: 'idle' } | { kind: 'loading' } | { kind: 'done'; data: NearHome } | { kind: 'error'; message: string }
 
-export const UNMATCHED_ADDRESS = 'We couldn’t match that address. Check the street number, the city and the ZIP code.'
-export const UNMATCHED_ZIP = 'We don’t have that ZIP code. Check it, or enter your street address.'
-export const NEIGHBORHOOD_UNAVAILABLE = 'We can’t show the neighborhood you follow right now. You can still enter your address.'
-export const UNAVAILABLE = 'The address lookup is unavailable right now. Please try again in a few minutes.'
+export const NEIGHBORHOOD_UNAVAILABLE = 'We can’t show the neighborhood you follow right now. You can still use your location or your ZIP code.'
+export const UNMATCHED_POINT = 'We couldn’t tell which city or county you are in. Use your ZIP code instead.'
+export const UNMATCHED_ZIP = 'We don’t have that ZIP code. Check it, or use your location.'
+export const UNAVAILABLE = 'The lookup is unavailable right now. Please try again in a few minutes.'
 
-const HEADING = { mile: 'Within a mile of your home', zip: 'In your ZIP code', neighborhood: 'Your neighborhood' }
+const HEADING = { mile: 'Within a mile of you', zip: 'In your ZIP code', neighborhood: 'Your neighborhood' }
 
 const linkStyle = 'inline-flex min-h-[44px] items-center font-semibold text-teal-800 underline underline-offset-4'
 
@@ -78,7 +80,7 @@ export function NearHomeResult({ data }: { data: NearHome }) {
   if (!data.matched) {
     return (
       <p className="text-gray-700" role="status" data-unmatched>
-        {data.scope === 'zip' ? UNMATCHED_ZIP : UNMATCHED_ADDRESS}
+        {data.scope === 'zip' ? UNMATCHED_ZIP : UNMATCHED_POINT}
       </p>
     )
   }
@@ -95,7 +97,6 @@ export function NearHomeResult({ data }: { data: NearHome }) {
             What our records hold {withinMiles(data.radius_miles)} of the middle of the neighborhood you follow.
           </p>
         )}
-        {data.matched_address && <p className="mt-1 text-sm text-gray-600">Matched as: {data.matched_address}</p>}
         {town && (
           <p className="mt-2 text-gray-700">
             {town.name} makes the local decisions here.{' '}
@@ -165,54 +166,76 @@ function SavedNeighborhood() {
 }
 
 export default function NearHomePage() {
-  const [address, setAddress] = useState('')
+  const [zip, setZip] = useState('')
   const [state, setState] = useState<State>({ kind: 'idle' })
-  const ready = address.trim().length >= 5
+  const loading = state.kind === 'loading'
+  const ready = zip.length === 5 && !loading
 
-  const onSubmit = async (e: FormEvent) => {
-    e.preventDefault()
-    if (!ready || state.kind === 'loading') return
-    setState({ kind: 'loading' })
+  const ask = async (where: { zip: string } | DevicePoint) => {
     try {
-      const res = await withSpan('near_home.lookup', () => api.post<NearHome>('/near-home', { address: address.trim() }))
+      const res = await withSpan('near_home.lookup', () => api.post<NearHome>('/near-home', where))
       setState({ kind: 'done', data: res.data })
     } catch {
       setState({ kind: 'error', message: UNAVAILABLE })
     }
   }
 
+  const onSubmit = (e: FormEvent) => {
+    e.preventDefault()
+    if (!ready) return
+    setState({ kind: 'loading' })
+    void ask({ zip })
+  }
+
+  const answerMyLocation = async () => {
+    if (loading) return
+    setState({ kind: 'loading' })
+    const point = await askDevicePoint()
+    if (typeof point === 'string') return setState({ kind: 'error', message: point === 'rough' ? LOCATION_ROUGH : LOCATION_FAILED })
+    await ask(point)
+  }
+
   return (
     <div className="mx-auto max-w-2xl space-y-6 px-4 py-6">
       <div>
         <h1 className="text-3xl font-bold text-gray-900">What’s near my home?</h1>
-        <p className="mt-1 text-gray-700">See the local decisions, food, shelter and health care within a mile of your address.</p>
+        <p className="mt-1 text-gray-700">See the local decisions, food, shelter and health care within a mile of you, or what is in your ZIP code.</p>
       </div>
-      <form onSubmit={onSubmit} className="space-y-2">
-        <label htmlFor="near-home-address" className="block font-medium text-gray-900">
-          Street address or ZIP code
+      <form onSubmit={onSubmit} className="space-y-3">
+        <button
+          type="button"
+          onClick={() => void answerMyLocation()}
+          disabled={loading}
+          aria-describedby="near-home-privacy"
+          className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#0f766e] px-6 text-base font-bold text-white hover:bg-[#115e59] disabled:bg-gray-600"
+        >
+          <MapPinIcon className="h-5 w-5" aria-hidden="true" />
+          {loading ? 'Looking…' : 'Use my location'}
+        </button>
+        <label htmlFor="near-home-zip" className="block font-medium text-gray-900">
+          Or enter your ZIP code
         </label>
-        <div className="flex flex-col gap-3 sm:flex-row">
+        <div className="flex gap-3">
           <input
-            id="near-home-address"
+            id="near-home-zip"
             type="text"
-            autoComplete="street-address"
-            value={address}
-            onChange={(e) => setAddress(e.target.value)}
-            placeholder="Street, city, state and ZIP"
+            inputMode="numeric"
+            autoComplete="postal-code"
+            value={zip}
+            onChange={(e) => setZip(e.target.value.replace(/\D/g, '').slice(0, 5))}
             aria-describedby="near-home-privacy"
-            maxLength={200}
-            className="min-h-[44px] w-full flex-1 rounded-md border border-gray-400 px-3 text-base text-gray-900"
+            className="min-h-[44px] w-32 rounded-md border border-gray-500 bg-white px-3 text-base text-gray-900"
           />
           <button
             type="submit"
-            disabled={!ready || state.kind === 'loading'}
-            className="min-h-[44px] rounded-xl bg-[#0f766e] px-6 text-base font-bold text-white hover:bg-[#115e59] disabled:bg-gray-600"
+            disabled={!ready}
+            className="min-h-[44px] rounded-xl border-2 border-teal-800 bg-white px-6 text-base font-bold text-teal-800 hover:bg-teal-50 disabled:border-gray-400 disabled:text-gray-600"
           >
-            {state.kind === 'loading' ? 'Looking…' : 'Show what’s near'}
+            Look up
           </button>
         </div>
-        <p id="near-home-privacy" className="text-sm text-gray-600">
-          We send your address to the U.S. Census Bureau to find it on the map, use it for this one answer and don’t keep it.
+        <p id="near-home-privacy" className="text-sm text-gray-700">
+          No street address needed. Your location goes to the U.S. Census Bureau for this one answer. We don’t store it.
         </p>
       </form>
       {state.kind === 'idle' && <SavedNeighborhood />}

@@ -22,9 +22,51 @@ prove we meet every law. The last section lists what a lawyer should confirm.
 | Legislation | Some lobbying is allowed, but too much can cost the exemption. Urging the public to contact lawmakers about a bill, or calling for a bill to pass or fail, is lobbying. Educational material is not ([IRS](https://www.irs.gov/charities-non-profits/lobbying)). | **Stricter than the law:** we don't take a side at all. |
 | Ballot measures | They count as legislation, and the voters count as the legislature ([26 CFR 56.4911-2(b)(1)(iii)](https://www.ecfr.gov/current/title-26/section-56.4911-2)). | Same as legislation. |
 | Places of worship | Churches that meet the 501(c)(3) tests are exempt without applying, and don't have to file a yearly return ([IRS](https://www.irs.gov/charities-non-profits/churches-integrated-auxiliaries-and-conventions-or-associations-of-churches)). "Church" here covers every faith. | A missing IRS listing or return is never shown as a fault. |
-| Asking for gifts | Many states require registration before asking their residents for money ([IRS](https://www.irs.gov/charities-non-profits/charitable-organizations/charitable-solicitation-state-requirements)). | A new way to give waits for the owner's yes and a written check. |
+| Asking for gifts | Many states require registration before asking their residents for money ([IRS](https://www.irs.gov/charities-non-profits/charitable-organizations/charitable-solicitation-state-requirements)). | We ask only in the states listed under [Where we may ask for gifts](#where-we-may-ask-for-gifts). A new way to give waits for the owner's yes and a written check. |
 | Helping others raise money | California requires charitable fundraising platforms to register, and to raise money only for charities in good standing ([California Attorney General](https://oag.ca.gov/charities/pl)). | We link to a payment service and never hold another organization's money. Whether our give links make us a platform is an open question below. |
 | Receipts | A donor needs a written acknowledgment for a gift of $250 or more ([IRS](https://www.irs.gov/charities-non-profits/charitable-organizations/charitable-contributions-written-acknowledgments)). | The organization that receives the gift, or its payment service, sends it. For gifts to CommunityOne, that is us. |
+
+## Where we may ask for gifts
+
+**Decision (owner, 17 December 2026, [#4339](https://github.com/getcommunityone/open-navigator/issues/4339)):** CommunityOne
+asks for its own $1 a year only in Alabama, or in a state we are sure about. The list is `ASK_STATES` in
+`web_app/src/utils/givingStates.ts`. Each source below was read on 17 December 2026.
+
+| State | What the state says | What we must do |
+| --- | --- | --- |
+| Alabama | A charity located in Alabama, or asking in or from Alabama, files with the Attorney General "prior to any solicitation" unless it has an exemption ([Code of Alabama 13A-9-71](https://www.alabamaag.gov/wp-content/uploads/2026/05/File-Consumer-Alabama-Charitable-Code.pdf)). | **File the exemption form before the ask goes live.** See the steps below. |
+| Missouri | "Any organization recognized as exempt from taxation under §§ 501(c)(3), (c)(7) or (c)(8) of Internal Revenue Code is not required to register" ([Attorney General](https://ago.mo.gov/get-help/programs-services-from-a-z/charity/for-nonprofits/registration-faqs/)). | Nothing to file. |
+| South Dakota | "South Dakota does not have licensing or registration requirements for non-profit or charitable organizations" ([Consumer Protection](https://consumer.sd.gov/fastfacts/charity.aspx)). | Nothing to file. |
+| Texas | "Most charities or nonprofit organizations are not required to register with the State." The exceptions are some law enforcement, public safety and veterans groups ([Attorney General](https://www.texasattorneygeneral.gov/divisions/charitable-trusts/registration-and-filings)). | Nothing to file. |
+
+Alabama's law covers asking **from** Alabama as well as in it. CommunityOne was formed there, so the Alabama filing comes
+first for all four states.
+
+### Alabama: the steps
+
+1. Fill in the [Charitable Organization Registration Exemption](https://www.alabamaag.gov/wp-content/uploads/2026/05/File-Consumer-AL-Charitable-Organization-Exemption.pdf)
+   form. It asks for the fiscal year-end, legal name, addresses, state and date of incorporation, and EIN.
+2. Tick **box G**. It covers a charity that takes in no more than $25,000 in a fiscal year and pays nobody to raise money. In
+   the space for why we qualify, say both of those things, if they are true.
+3. Sign it in front of a notary.
+4. Send it to the Attorney General's Consumer Protection office, 501 Washington Avenue, PO Box 300152, Montgomery, AL
+   36130-0152. Questions: (334) 242-7335. Ask whether the exemption has to be renewed and when asking may begin; the form
+   says neither.
+5. Keep the reply, and add its date here.
+
+**If gifts pass $25,000 in a fiscal year**, register within 30 days. If anyone is paid to raise money, box G no longer
+applies.
+
+**Filed:** not yet recorded.
+
+### Adding a state
+
+1. Find the state's own page that says whether a 501(c)(3) must register before asking for gifts. The state regulators'
+   [survey map](https://www.nasconet.org/survey-map) is a good place to start.
+2. If it must register, the owner files first.
+3. Add a row to the table with the state's words and the link, and the state's code to `ASK_STATES`, in one pull request.
+
+A state whose own page we haven't read stays off the list.
 
 ## No church or political giving
 
@@ -85,7 +127,8 @@ we choose: show both sides where both spoke.
 > religion.
 
 New and changed pages about legislation, ballot measures, candidates, places of worship or giving to others show it where a
-reader will see it. The line doesn't excuse slanted words on the same page.
+reader will see it. The line doesn't excuse slanted words on the same page. The Flock groups screen says its list covers
+groups against the cameras only, that we have no list of groups in favor on record, and shows this line (#4313).
 
 ## To confirm with a lawyer
 
@@ -93,7 +136,8 @@ Agents don't answer these. Until each one is answered, the cautious choice stand
 
 1. Do give links to other organizations make CommunityOne a charitable fundraising platform in California or in another
    state, or does that fall only on Every.org?
-2. In which states must CommunityOne register before its own $1 a year request is shown there?
+2. Is the Alabama exemption (box G) the right filing for CommunityOne, and is it enough for the four states under
+   [Where we may ask for gifts](#where-we-may-ask-for-gifts)?
 3. Should CommunityOne make the 501(h) election, which measures lobbying by spending?
 4. May we ever offer a give link to a place of worship, and under what conditions?
 5. Does listing local groups on one side of an issue need more than the "not an endorsement" wording?

@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { MagnifyingGlassIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import { nominatimUsStateCode } from '../utils/stateMapping'
 import { tracedFetch } from '../lib/api'
+import { looksLikeStreetAddress, NO_STREET_ADDRESS } from '../utils/resolvePlace'
 
 /** Smallest geographic unit the search result actually identifies. */
-export type MapAddressGranularity = 'state' | 'county' | 'place' | 'address'
+export type MapPlaceGranularity = 'state' | 'county' | 'place'
 
-export interface MapAddressResult {
+export interface MapPlaceResult {
   displayName: string
   shortLabel: string
   lat: number
@@ -15,11 +16,11 @@ export interface MapAddressResult {
   county: string
   city: string
   /** Classifies the Nominatim hit so callers can route to the right map tier. */
-  granularity: MapAddressGranularity
+  granularity: MapPlaceGranularity
 }
 
-interface MapAddressSearchProps {
-  onPick: (result: MapAddressResult) => void
+interface MapPlaceSearchProps {
+  onPick: (result: MapPlaceResult) => void
   onClear?: () => void
   initialValue?: string
   className?: string
@@ -46,20 +47,21 @@ interface NominatimSuggestion {
  *
  * - `state`   when the result IS a state (e.g. "Georgia")
  * - `county`  when the result IS a county (e.g. "Tuscaloosa County")
- * - `place`   when the result is a city/town/village/CDP (e.g. "Tuscaloosa")
- * - `address` when there's a house number, road, or anything finer-grained
+ * - `place`   when the result is a city/town/village/CDP or a ZIP code (e.g. "Tuscaloosa")
+ * - null      for a house, a street or a building: the map never looks up an address (owner, #4340)
  *
  * Nominatim's `addresstype` is the primary signal; we fall back to inspecting
  * the parsed `address` object for ambiguous cases (e.g. a hit on a city named
  * the same as its county).
  */
-function classifyGranularity(s: NominatimSuggestion): MapAddressGranularity {
+// eslint-disable-next-line react-refresh/only-export-components
+export function classifyGranularity(s: NominatimSuggestion): MapPlaceGranularity | null {
   const at = (s.addresstype ?? '').toLowerCase()
   const cls = (s.class ?? '').toLowerCase()
   const typ = (s.type ?? '').toLowerCase()
   if (at === 'state') return 'state'
   if (at === 'county') return 'county'
-  if (at === 'city' || at === 'town' || at === 'village' || at === 'hamlet' || at === 'municipality') {
+  if (at === 'city' || at === 'town' || at === 'village' || at === 'hamlet' || at === 'municipality' || at === 'postcode') {
     return 'place'
   }
   // Boundary-class results without an addresstype: lean on type for state/county.
@@ -68,38 +70,30 @@ function classifyGranularity(s: NominatimSuggestion): MapAddressGranularity {
     if ((addr as Record<string, unknown>).state && !(addr as Record<string, unknown>).county) return 'state'
     if ((addr as Record<string, unknown>).county) return 'county'
   }
-  // Anything with a house number or road is definitely an address.
+  // Anything with a house number or road is an address.
   const a = (s.address ?? {}) as Record<string, unknown>
-  if (a.house_number || a.road || a.building || a.amenity) return 'address'
+  if (a.house_number || a.road || a.building || a.amenity) return null
   // Place-class hits (neighborhood, suburb…) collapse to the parent place.
   if (cls === 'place') return 'place'
-  return 'address'
+  return null
 }
 
-function shortLabelFromAddress(addr: Record<string, unknown> | undefined, fallback: string): string {
-  if (!addr) return fallback
-  const road = (addr.road as string) || ''
-  const houseNumber = (addr.house_number as string) || ''
-  const city =
-    (addr.city as string) ||
-    (addr.town as string) ||
-    (addr.village as string) ||
-    (addr.hamlet as string) ||
-    (addr.municipality as string) ||
-    ''
-  const state = (addr.state as string) || ''
-  const street = [houseNumber, road].filter(Boolean).join(' ').trim()
-  const parts = [street, city, state].filter(Boolean)
-  return parts.length ? parts.join(', ') : fallback
+function placeLabel(s: NominatimSuggestion): string {
+  const addr = (s.address ?? {}) as Record<string, string | undefined>
+  const zip = s.addresstype === 'postcode' ? addr.postcode : ''
+  const city = addr.city || addr.town || addr.village || addr.hamlet || addr.municipality || ''
+  const county = s.addresstype === 'county' || !city ? addr.county : ''
+  const parts = [zip, county || city, addr.state].filter(Boolean)
+  return parts.length ? parts.join(', ') : s.display_name
 }
 
-export default function MapAddressSearch({
+export default function MapPlaceSearch({
   onPick,
   onClear,
   initialValue = '',
   className = '',
-  placeholder = 'Search address, city, or place',
-}: MapAddressSearchProps) {
+  placeholder = 'Search a city, county or ZIP',
+}: MapPlaceSearchProps) {
   const [value, setValue] = useState(initialValue)
   const [suggestions, setSuggestions] = useState<NominatimSuggestion[]>([])
   const [open, setOpen] = useState(false)
@@ -118,7 +112,7 @@ export default function MapAddressSearch({
   }, [])
 
   const fetchSuggestions = async (query: string) => {
-    if (query.trim().length < 3) {
+    if (query.trim().length < 3 || looksLikeStreetAddress(query)) {
       setSuggestions([])
       setOpen(false)
       return
@@ -134,6 +128,7 @@ export default function MapAddressSearch({
       const raw: NominatimSuggestion[] = await r.json()
       const seen = new Set<string>()
       const deduped = raw.filter((s) => {
+        if (!classifyGranularity(s)) return false
         const k = `${s.osm_type}_${s.osm_id}`
         if (seen.has(k)) return false
         seen.add(k)
@@ -168,8 +163,9 @@ export default function MapAddressSearch({
         (s.address?.hamlet as string) ||
         (s.address?.municipality as string) ||
         '').trim()
-    const shortLabel = shortLabelFromAddress(s.address, s.display_name)
+    const shortLabel = placeLabel(s)
     const granularity = classifyGranularity(s)
+    if (!granularity) return
     setValue(shortLabel)
     setOpen(false)
     setSuggestions([])
@@ -224,7 +220,7 @@ export default function MapAddressSearch({
         <MagnifyingGlassIcon className="h-4 w-4 shrink-0 text-slate-500" aria-hidden />
         <input
           type="text"
-          aria-label="Search address"
+          aria-label="Search a city, county or ZIP code"
           value={value}
           placeholder={placeholder}
           className="min-w-0 flex-1 bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
@@ -245,13 +241,17 @@ export default function MapAddressSearch({
           </button>
         ) : null}
       </div>
+      {/* Says why nothing is found: an address is never looked up (owner, #4340). */}
+      <p role="status" className={looksLikeStreetAddress(value) ? 'mt-1 px-3 text-xs text-slate-700' : 'sr-only'}>
+        {looksLikeStreetAddress(value) ? NO_STREET_ADDRESS : ''}
+      </p>
       {open && suggestions.length > 0 ? (
         <ul
           role="listbox"
           className="absolute left-0 right-0 top-[110%] z-40 max-h-72 overflow-auto rounded-xl border border-slate-200 bg-white py-1 shadow-xl"
         >
           {suggestions.map((s, i) => {
-            const short = shortLabelFromAddress(s.address, s.display_name)
+            const short = placeLabel(s)
             const active = i === activeIdx
             return (
               <li key={`${s.osm_type}_${s.osm_id}`}>

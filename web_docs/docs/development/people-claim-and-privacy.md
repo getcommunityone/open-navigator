@@ -144,8 +144,9 @@ with `is_admin` whose email is in `ADMIN_EMAILS`; 401 signed out, 403 otherwise)
 
 - `GET /api/people/comments/claims?status=pending&limit=50` lists requests in one status (`pending`, `approved`,
   `rejected`), oldest first, with what the person typed (`gist`, `display_name`, `note`), `confirms_meeting`,
-  `comment_source`, `created_at` and `reviewed_at`. The moderator needs what was typed to check it against the
-  recording. The person's account (user id, email) is never returned.
+  `comment_source`, `created_at` and `reviewed_at`. `comment_source` is `public_comment`, `meeting_comment`, or
+  `passage_speaker`. A self-introduction request is listed and reviewed with the others (#4299). The moderator needs
+  what was typed to check it against the recording. The person's account (user id, email) is never returned.
 - `POST /api/people/comments/claims/{speaker_claim_id}/review` with `{"decision": "approve" | "reject"}` sets `status`
   and stamps `reviewed_at`, and answers the updated request. A moderator may change an earlier decision; the same
   decision again changes nothing. An approved hide or remove shows on the next page load (serving above). Unknown id:

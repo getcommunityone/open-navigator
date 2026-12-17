@@ -2,7 +2,7 @@
 
 Routes (prefix ``/api/me/neighborhood``), sign-in required (401 without it), never cached:
 
-* ``GET /api/me/neighborhood`` is the area the reader follows and what is near its middle, with no address typed again.
+* ``GET /api/me/neighborhood`` is the area the reader follows and what is near its middle, with no location shared again.
 * ``PUT /api/me/neighborhood`` follows one Census block group, the ``block_group_geoid`` ``POST /api/near-home`` gave back.
 * ``POST /api/me/neighborhood/stop`` stops following and clears the saved area.
 

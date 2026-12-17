@@ -1,11 +1,11 @@
 // #244: plain words for the governing-body lookup. Test-only responses: nothing here is served.
 import { describe, expect, it } from 'vitest'
-import { bodyHref, describeGoverningBody, pointToSend, type GoverningBodyResponse } from './governingBody'
+import { pointToSend } from './devicePoint'
+import { bodyHref, describeGoverningBody, type GoverningBodyResponse } from './governingBody'
 
 const city = { jurisdiction_id: 'muni_0177256', name: 'Tuscaloosa city', jurisdiction_type: 'municipality', geoid: '0177256', state_code: 'AL' }
 const county = { jurisdiction_id: 'county_01125', name: 'Tuscaloosa County', jurisdiction_type: 'county', geoid: '01125', state_code: 'AL' }
 const base: GoverningBodyResponse = {
-  matched_address: '2201 UNIVERSITY BLVD, TUSCALOOSA, AL, 35401',
   governing: city,
   county,
   unincorporated: false,
@@ -16,7 +16,7 @@ const base: GoverningBodyResponse = {
 describe('describeGoverningBody', () => {
   it('inside city limits: the city governs, the county keeps county matters', () => {
     const a = describeGoverningBody(base)!
-    expect(a.headline).toBe('Tuscaloosa city governs this address')
+    expect(a.headline).toBe('Tuscaloosa city governs where you are')
     expect(a.why).toContain('inside the limits of Tuscaloosa city')
     expect(a.countyLine).toContain('Tuscaloosa County governs county matters')
     expect(a.href).toBe('/jurisdiction/muni_0177256/meetings')
@@ -25,7 +25,7 @@ describe('describeGoverningBody', () => {
 
   it('unincorporated land: the county governs, with no second county line', () => {
     const a = describeGoverningBody({ ...base, governing: county, unincorporated: true, basis: 'county' })!
-    expect(a.headline).toBe('Tuscaloosa County governs this address')
+    expect(a.headline).toBe('Tuscaloosa County governs where you are')
     expect(a.why).toContain('unincorporated')
     expect(a.countyLine).toBeNull()
     expect(a.countyHref).toBeNull()
@@ -39,12 +39,12 @@ describe('describeGoverningBody', () => {
   })
 
   it('no match is null, never a guess', () => {
-    expect(describeGoverningBody({ ...base, governing: null, county: null, basis: null, unincorporated: null, matched_address: null })).toBeNull()
+    expect(describeGoverningBody({ ...base, governing: null, county: null, basis: null, unincorporated: null })).toBeNull()
     expect(describeGoverningBody(null)).toBeNull()
   })
 
-  it('a point has no address, so the words say where you are (#4312)', () => {
-    const a = describeGoverningBody({ ...base, matched_address: null })!
+  it('never speaks of an address (#4340)', () => {
+    const a = describeGoverningBody(base)!
     expect(a.headline).toBe('Tuscaloosa city governs where you are')
     expect(a.why).toContain('You are inside the limits')
     expect(`${a.headline} ${a.why}`).not.toContain('address')

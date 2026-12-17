@@ -46,6 +46,16 @@ def test_resolve_slug() -> None:
     assert reg.resolve_slug("data-centers") == ("data-centers", reg.TopicStatus("active"))
 
 
+def test_a_topic_never_redirects_to_itself() -> None:
+    # #4361: 27 curated topics share their slug with the old theme they replaced, and their pages were blank.
+    shared = reg.CURATED_SLUGS & set(reg.THEME_SLUGS.values())
+    assert "affordable-housing" in shared
+    for slug in reg.CURATED_SLUGS:
+        assert reg.resolve_slug(slug) == (slug, reg.TopicStatus("active"))  # then read from the curated topic's own row
+    assert reg.resolve_slug("83") == ("affordable-housing", reg.TopicStatus("merged", "affordable-housing"))
+    assert "ORDER BY t.topic_id DESC" in topics._DETAIL_SQL  # the curated row (id >= 100000), not the old theme's
+
+
 def test_activation_listed_true_false_and_unlisted(tmp_path, monkeypatch) -> None:
     f = tmp_path / "act.csv"
     f.write_text("query_id,active,decided_on,note\ndata-centers,true,2026-12-06,x\nguns,false,2026-12-06,x\n")

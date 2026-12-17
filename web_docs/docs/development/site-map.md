@@ -169,7 +169,7 @@ Local news, government and community.
   - 🟡 Latest local news: saved news stories appear in search and data stories
   - ✅ Latest meetings
   - ⬜ Around T-Town
-  - 🟡 Upcoming events: one venue is collected so far (#3362)
+  - 🟡 Upcoming events: a tab and a front page block, shown when a town has some (#4223); few calendars are read so far (#4329)
   - ✅ Upcoming public meetings: "Coming up" in the place paper
   - ✅ Where your taxes go: on the home page today
   - 🟡 Related data stories: on home, not on the place page
@@ -181,14 +181,14 @@ Local news, government and community.
   - ✅ Officials heard most recently *(added)*
   - ✅ Decisions and votes *(added)*
   - 🟡 Local laws `/ordinances/…` *(added)*: detail page built; no list in Your town
-  - ✅ Does the city or county govern my address? `/who-governs` *(added)*: linked from each town's front page and its Government section (#4255)
+  - ✅ Does the city or county govern where I live? By ZIP or location, never a street address (#4340). `/who-governs` *(added)*: linked from each town's front page and its Government section (#4255)
 - 🟡 **Schools**: school districts have place pages and weekly editions, but no section
 - ⬜ **Public safety**
 - 🟡 **Community**
   - ✅ Find local help *(added)*: shelter, food, health care, women, pets allowed
   - ⬜ Obituaries `/obituaries/submit` *(added)*: the form is built but closed, and the page says so, until there is a page to read them (#3244)
   - ✅ Page for a community with no website `/community/…` *(added)*: linked from the front page and Government section of a place with no website on record (#4255)
-- 🟡 **Events** `/events`: no events calendar yet; links to places and topics with real meetings
+- 🟡 **Events** `/events`: upcoming events from the calendars we read (#4223), then topics with real public meetings
 - ⬜ **Public notices**
 - ✅ **Meetings**
   - ✅ Latest meetings
@@ -279,8 +279,8 @@ Search and browse the records.
   - ✅ Places `/jurisdictions`
   - ✅ Decisions map `/decisions-map` *(added)*
   - ✅ Public comment by decision `/decision-stance` *(added)*
-  - ✅ Nonprofits `/nonprofits` *(added)*
-  - ✅ People `/people` *(added)*
+  - ✅ Nonprofits `/nonprofits` *(added)*: a search by city or state (`?state=GA&city=Athens`), first 25 results, no keyword or category (#4353)
+  - ✅ People `/people` *(added)*: officials only, each with the government they serve (#4353)
 - ✅ **Result types**
   - ✅ Meetings
   - ✅ Videos
@@ -629,7 +629,7 @@ A shelter that keeps its address private never shows one. Crashes and cameras ge
 
 ## What's happening near my home
 
-- 🟡 Enter an address or ZIP and see what is within a mile `/near-home`: decisions, food, shelter, health care, job centers and data centers (#4216). Meetings and most projects have no exact location yet, and the page says so. The address is used, not saved. A signed-in reader can follow the neighborhood: only its Census block group is saved
+- 🟡 Use your location to see what is within a mile, or enter a ZIP `/near-home`: decisions, food, shelter, health care, job centers and data centers (#4216). Meetings and most projects have no exact location yet, and the page says so. The address is used, not saved. A signed-in reader can follow the neighborhood: only its Census block group is saved
 - ⬜ Follow my neighborhood: A Census block group, an area of about 600 to 3,000 people
 - ⬜ Your council district and its member
 - ⬜ Fire and police stations on the map
@@ -690,7 +690,7 @@ Each old address gets a home in the new map, or a redirect. Decided December 16,
 
 | Page | What it is now | Recommendation |
 |---|---|---|
-| `/events` | Says there is no events calendar yet and links to real meetings. The made-up events are gone | Replace with Your town events |
+| `/events` | Lists the upcoming events we hold for a town, a state or everywhere (#4223) | Read more calendars (#4329) |
 | `/services` | "Coming soon" page | ✅ Opens Find help on Explore, until Find local help has an address without a place |
 | `/hackathons` | "Coming soon" page | Move to the docs in agile-navigator |
 | `/home-original` | The previous home page | ✅ Retired; opens the home page |

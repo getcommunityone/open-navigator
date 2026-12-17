@@ -1,7 +1,7 @@
 /**
  * The neighborhood a signed-in reader follows (#4216): `/me/neighborhood` (`api/routes/my_neighborhood.py`).
  *
- * The only thing sent or saved is the Census block group `POST /near-home` gave back. The address is never sent here.
+ * The only thing sent or saved is the Census block group `POST /near-home` gave back. The location is never sent here.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { track } from './analytics'

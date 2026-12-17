@@ -8,7 +8,7 @@ import type { PlaceIdentity } from '../../api/places'
 import { placeTabs } from '../../components/FollowTheMoney'
 import TownFollow from '../../components/place/TownFollow'
 import { comingUp, frontWeeks, storyLink, topStories } from '../../utils/townFront'
-import { townCrumbs, townPath, townTabs } from '../../utils/townPaths'
+import { townCrumbs, townDateline, townPath, townTabs } from '../../utils/townPaths'
 import { DocumentYears } from '../MeetingDocuments'
 import { ComingUp, TopStories } from './TownFrontPage'
 import { isFrontPage, TownMasthead } from './TownLayout'
@@ -73,7 +73,10 @@ describe('addresses and tabs', () => {
     const tabs = townTabs('testville_0100001')
     expect(tabs.map((t) => t.label)).toEqual(['Front Page', 'Government', 'Community', 'Meetings', 'Where your taxes go', 'Our Town Weekly'])
     expect(new Set(tabs.map((t) => t.to)).size).toBe(tabs.length)
-    expect(townTabs('testville_0100001', false).map((t) => t.label)).not.toContain('Our Town Weekly')
+    expect(townTabs('testville_0100001', { weekly: false }).map((t) => t.label)).not.toContain('Our Town Weekly')
+    // #4223: the Events tab is there only when the town has upcoming events.
+    expect(tabs.map((t) => t.label)).not.toContain('Events')
+    expect(townTabs('testville_0100001', { events: true }).map((t) => t.label).slice(2, 5)).toEqual(['Community', 'Events', 'Meetings'])
     expect(townPath('testville_0100001', 'meetings')).toBe('/jurisdiction/testville_0100001/meetings')
   })
 
@@ -102,11 +105,21 @@ describe('addresses and tabs', () => {
   })
 })
 
+describe('the dateline (#4326)', () => {
+  const at = new Date(2026, 11, 17)
+  it('names the county and state only as far as the record goes', () => {
+    expect(townDateline(town, at)).toBe('Thursday, December 17 • Test County, AL')
+    expect(townDateline({ ...town, county_name: null }, at)).toBe('Thursday, December 17 • Alabama')
+    expect(townDateline({ ...town, jurisdiction_type: 'county' }, at)).toBe('Thursday, December 17 • Alabama')
+    expect(townDateline({ ...town, jurisdiction_type: 'state' }, at)).toBe('Thursday, December 17')
+  })
+})
+
 describe('the masthead', () => {
   const at = new Date(2026, 11, 16)
   it('has the date, the name as the heading, a link per tab, alerts and follow', () => {
     const html = draw(<TownMasthead place={town} photo={null} front today={at} />, '/jurisdiction/testville_0100001')
-    expect(html).toContain('Wednesday, December 16')
+    expect(html).toContain('Wednesday, December 16 • Test County, AL')
     expect(html).toMatch(/<h1[^>]*>Testville<\/h1>/)
     for (const t of townTabs(town.jurisdiction_id)) expect(html).toContain(`href="${t.to}"`)
     expect(html.match(/aria-current="page"/g)).toHaveLength(2) // the crumb and the open tab
@@ -137,6 +150,16 @@ describe('the front page', () => {
     expect(topStories(e).map((l) => l.title)).toEqual(['First', 'Second', 'Other meeting'])
     expect(topStories(null)).toEqual([])
     expect(draw(<TopStories edition={edition({})} place={town} />)).toBe('')
+  })
+
+  it('gives every story a drawing, and keeps the real video still for the lead where there is one', () => {
+    const e = edition({
+      decisions: [line({ title: 'Brewery permit', source_kind: 'decision', source_url: video }), line({ title: 'Agreement 12', source_kind: 'decision', subject: 'Public Works', rank_in_section: 2 })],
+      meetings: [line({ title: 'Briefing', rank_in_section: 1 })],
+    })
+    const pictures = (html: string) => [...html.matchAll(/data-story-picture="([^"]+)"/g)].map((m) => m[1])
+    expect(pictures(draw(<TopStories edition={e} place={town} video={false} />))).toEqual(['bars-and-restaurants', 'construction', 'public-meeting'])
+    expect(pictures(draw(<TopStories edition={e} place={town} />))).toEqual(['construction', 'public-meeting'])
   })
 
   it("says a county's stories come from the places in it", () => {

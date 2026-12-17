@@ -62,9 +62,11 @@ Usage::
 from __future__ import annotations
 
 import argparse
+import hashlib
 import io
 import json
 import os
+import re
 import socket
 import sys
 import tempfile
@@ -150,6 +152,10 @@ RUNTIME_OWNED = frozenset(
         "community_site_claim",
         # a government's own links and description on its page, written under a verified claim (#3912: by the app)
         "community_site_statement",
+        # takedown requests for a hosted community page (#3912), and requests to remove an obituary (#3239): sent by people,
+        # written by the app
+        "community_site_takedown",
+        "obituary_removal_request",
         # views over those personal tables (no identities in them, but they can't be restored without their tables)
         "follow_daily_count",
         "email_subscription_daily_count",
@@ -191,6 +197,14 @@ NON_SERVING = frozenset(
         "meeting_reading_vote",
         "topic_place_reading",
         "topic_question",
+        # built from those reads, so held back with them (#4337)
+        "data_center_place_reading",
+        "meeting_reading_side_reason",
+        "topic_meeting_reading",
+        "topic_place_reason",
+        "topic_place_reason_person",
+        "topic_question_contest",
+        "topic_question_reason",
         "grant",
         "mdm_organization",
         "mdm_organization_nonprofit",
@@ -230,6 +244,14 @@ NON_SERVING = frozenset(
         "ballot_measure_data_center",
         "data_center_community_action",
         "data_center_community_action_source",
+        # --- classified in #4337 (2026-12-17): no API route reads these yet ---
+        "hospital_ed_time",
+        "jurisdiction_meeting_source",
+        "jurisdiction_meeting_source_history",
+        "organization_meeting_mention",
+        # groups on one side of the license-plate camera debate (#2235): held until the story is checked against the
+        # neutrality rule in AGENTS.md (#4310). /api/topics reads it, and the live site has never had it.
+        "alpr_local_group",
     }
 )
 
@@ -453,6 +475,7 @@ LAKEBASE_SERVING = frozenset(
         "topic_place_meeting",
         "topic_place_ranking",
         "topic_upcoming",
+        "local_event",  # the Events tab and /events (#4223)
         "topic_organization_serving",
         "topic_organization_count",
         "topic_legislation_bill",
@@ -480,6 +503,41 @@ LAKEBASE_SERVING = frozenset(
         "alpr_camera",
         # search: the words of every transcript (295k rows, 27 MB), so a typo can be corrected (#4179)
         "event_document_lexicon",
+        # --- classified in #4337 (2026-12-17): read by the API since the 2026-12-07 copy, sizes measured that day ---
+        # meetings: the body that held each one (/api/meetings fails without it) and which recordings are the same meeting
+        "meeting_body_type",  # ~74 MB
+        "meeting_source_map",  # ~89 MB
+        "openpublica_meeting_vote",  # ~68 MB
+        # topics: every counted meeting, outcomes, comments by place and the Open Publica summary links
+        "topic_meeting",  # ~486 MB
+        "topic_outcome_count",
+        "topic_place_comment",
+        "topic_summary_link",
+        # Our Town Weekly: the editions and their items (#3576)
+        "weekly_edition",  # ~61 MB
+        "weekly_edition_item",  # ~1.1 GB, the largest table served
+        # bills, ballot measures and local laws in one list, local laws with their actions, and areas a local law covers
+        "legislative_item",  # ~607 MB
+        "local_legislation",
+        "local_legislation_action",
+        "place_law_area",
+        # offices' own contact details (never a private person's), the town photo and special districts
+        "jurisdiction_contact",
+        "place_topic_contact",
+        "place_photo",
+        "special_districts",
+        # map layers and nearby help: care, jobs, venues, deadly crashes, data center buildings and comments
+        "care_location",
+        "facility_care_link",
+        "job_resource",
+        "entertainment_location",
+        "fatal_crash",
+        "data_center_site_structure",
+        "data_center_openpublica_comment",
+        # published survey estimates per area, and grants that help patients pay
+        "survey_area_estimate",
+        "survey_measure",
+        "patient_assistance_grant",
     }
 )
 
@@ -716,6 +774,95 @@ def _target_keys(cur, name: str) -> List[str]:
     cur.execute(_INDEXES_SQL, {"t": t})
     index_defs = [r[0] for r in cur.fetchall()]
     return restore_statements(name, constraints, index_defs)
+
+
+# --- The warehouse's keys and indexes on a served copy (#4337) -------------------
+#
+# `_target_keys` keeps what the target already had, so a table published for the first time
+# arrived with no primary key and no index, and every request scanned it. The warehouse table
+# (``gold.<name>``) has both, so after the swap the ones the target lacks are built from it.
+
+_GOLD_PRIMARY_KEY_SQL = """
+    SELECT pg_get_constraintdef(c.oid)
+    FROM pg_constraint c
+    WHERE c.conrelid = to_regclass(%(t)s) AND c.contype = 'p'
+"""
+_GOLD_INDEXES_SQL = """
+    SELECT pg_get_indexdef(i.indexrelid)
+    FROM pg_index i
+    WHERE i.indrelid = to_regclass(%(t)s) AND i.indisvalid AND NOT i.indisprimary
+    ORDER BY 1
+"""
+_INDEX_DEF = re.compile(r"^CREATE (?P<unique>UNIQUE )?INDEX .+? ON (?:ONLY )?\S+ (?P<body>USING .+)$", re.DOTALL)
+
+
+def warehouse_key_statements(
+    name: str,
+    gold_primary_key: str | None,
+    gold_index_defs: list[str],
+    target_has_primary_key: bool,
+    target_index_defs: list[str],
+) -> list[str]:
+    """DDL for the warehouse's primary key and indexes that ``public.<name>`` lacks on the target.
+
+    Two indexes are the same when everything after the table name matches, whatever they are called: dbt names
+    an index by a hash, or after its temporary table. The name given here comes from the definition, so it is the
+    same on every publish.
+    """
+
+    def body(index_def: str) -> str | None:
+        m = _INDEX_DEF.match(index_def)
+        return f"{m['unique'] or ''}{m['body']}" if m else None
+
+    table = f"public.{quote_ident(name)}"
+    stmts = []
+    if gold_primary_key and not target_has_primary_key:
+        stmts.append(f"ALTER TABLE {table} ADD {gold_primary_key}")
+    have = {body(d) for d in target_index_defs}
+    for index_def in gold_index_defs:
+        key = body(index_def)
+        if key is None or key in have:
+            continue
+        have.add(key)
+        unique = "UNIQUE " if key.startswith("UNIQUE ") else ""
+        digest = hashlib.sha256(key.encode()).hexdigest()[:10]
+        index_name = quote_ident(f"{name[:46]}_{digest}_idx")
+        stmts.append(f"CREATE {unique}INDEX IF NOT EXISTS {index_name} ON {table} {key.removeprefix('UNIQUE ')}")
+    return stmts
+
+
+def add_warehouse_keys(local_conn, target_conn, name: str) -> int:
+    """Build ``gold.<name>``'s primary key and indexes on the target's ``public.<name>``. Returns how many were built.
+
+    Each runs in its own transaction. One that can't be built (a column the served copy leaves out, an extension the
+    target doesn't have) is a warning, never a failed publish: the table is already swapped in and right.
+    """
+    gold = {"t": f"gold.{quote_ident(name)}"}
+    with local_conn.cursor() as cur:
+        cur.execute(_GOLD_PRIMARY_KEY_SQL, gold)
+        row = cur.fetchone()
+        cur.execute(_GOLD_INDEXES_SQL, gold)
+        gold_indexes = [r[0] for r in cur.fetchall()]
+    target = {"t": f"public.{quote_ident(name)}"}
+    with target_conn.cursor() as cur:
+        cur.execute(_GOLD_PRIMARY_KEY_SQL, target)
+        has_primary_key = cur.fetchone() is not None
+        cur.execute(_GOLD_INDEXES_SQL, target)
+        target_indexes = [r[0] for r in cur.fetchall()]
+    target_conn.commit()
+    built = 0
+    for ddl in warehouse_key_statements(name, row[0] if row else None, gold_indexes, has_primary_key, target_indexes):
+        try:
+            with target_conn.cursor() as cur:
+                cur.execute(ddl)
+            target_conn.commit()
+            built += 1
+        except psycopg2.Error as exc:
+            if getattr(target_conn, "closed", 0):
+                raise  # the connection is gone: main() says so and stops
+            target_conn.rollback()
+            logger.warning("⚠️  {} — not built: {} ({})", name, ddl, str(exc).strip().splitlines()[0])
+    return built
 
 
 def _same_database(url_a: str, url_b: str) -> bool:
@@ -1265,6 +1412,10 @@ def main(argv: Optional[List[str]] = None) -> int:
             t0 = time.perf_counter()
             try:
                 rows = _copy_one(local_conn, neon_conn, name, args.max_shrink, args.allow_shrink, docs)
+                if args.target not in NEON_TARGETS:  # Neon's size budget has no room for them
+                    built = add_warehouse_keys(local_conn, neon_conn, name)
+                    if built:
+                        logger.info("   🔑 {} — {} warehouse key(s) and index(es) built", name, built)
                 logger.success(
                     "✅ [{}/{}] {} — {:,} rows in {:.1f}s",
                     i, len(objects), name, rows, time.perf_counter() - t0,

@@ -2,15 +2,20 @@ import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { fetchEdition, fetchEditionList, type EditionDetail, type EditionLine } from '../../api/editions'
 import { fetchMeetings } from '../../api/meetings'
+import type { LocalEvents } from '../../api/localEvents'
 import type { PlaceIdentity } from '../../api/places'
 import LoadError from '../../components/loading/LoadError'
 import PanelSkeleton from '../../components/loading/PanelSkeleton'
 import MeetingThumbnail from '../../components/MeetingThumbnail'
+import StoryPicture from '../../components/StoryPicture'
+import LocalEventList from '../../components/place/LocalEventList'
 import CommunityPageLink from '../../components/place/CommunityPageLink'
 import TownFollow from '../../components/place/TownFollow'
 import { WhatsNewSection } from '../../components/place/MeetingHighlights'
+import { usePlaceEvents } from '../../hooks/usePlaceEvents'
 import { useTopicStories } from '../../hooks/useTopicStories'
 import { storyHref } from '../../utils/storyPath'
+import { storyPicture } from '../../utils/storyPictures'
 import { comingUp, frontWeeks, localIsoDate, storyLink, topStories, videoIdOf } from '../../utils/townFront'
 import { townPath } from '../../utils/townPaths'
 import { useDocumentTitle } from '../../utils/useDocumentTitle'
@@ -47,7 +52,7 @@ function byline(line: EditionLine, rollup: boolean): string {
 export function TopStories({ edition, place, video = true }: {
   edition: EditionDetail
   place: Pick<PlaceIdentity, 'name'>
-  /** Draw the lead story's video picture; home leaves it out to stay short (#4138). */
+  /** Draw the lead story's video still across the top; home puts its drawing beside it instead, to stay short (#4138). */
   video?: boolean
 }) {
   const [lead, ...rest] = topStories(edition)
@@ -67,19 +72,27 @@ export function TopStories({ edition, place, video = true }: {
           <MeetingThumbnail videoId={leadVideo} alt={lead.title ?? undefined} place={lead.from_name ?? place.name} date={lead.occurred_on} />
         </div>
       )}
-      <h3 className="text-2xl font-bold leading-snug text-gray-900 sm:text-3xl">
-        <StoryTitle line={lead} className="hover:underline" />
-      </h3>
-      {lead.summary && <p className="mt-2 text-gray-800">{lead.summary.replace(/<\/?mark>/g, '')}</p>}
-      <p className="mt-2 text-sm text-gray-600">{byline(lead, rollup)}</p>
+      <div className={leadVideo ? '' : 'gap-6 sm:flex sm:items-start'}>
+        {!leadVideo && <StoryPicture name={storyPicture(lead)} className="mb-3 w-full rounded-lg sm:mb-0 sm:w-2/5 sm:max-w-[400px] sm:shrink-0" />}
+        <div className="min-w-0">
+          <h3 className="text-2xl font-bold leading-snug text-gray-900 sm:text-3xl">
+            <StoryTitle line={lead} className="hover:underline" />
+          </h3>
+          {lead.summary && <p className="mt-2 text-gray-800">{lead.summary.replace(/<\/?mark>/g, '')}</p>}
+          <p className="mt-2 text-sm text-gray-600">{byline(lead, rollup)}</p>
+        </div>
+      </div>
       {rest.length > 0 && (
         <ul className="mt-5 grid gap-5 border-t border-gray-300 pt-4 sm:grid-cols-2">
           {rest.map((l) => (
-            <li key={l.weekly_edition_item_id}>
-              <h3 className="text-lg font-bold leading-snug text-gray-900">
-                <StoryTitle line={l} className="hover:underline" />
-              </h3>
-              <p className="mt-1 text-sm text-gray-600">{byline(l, rollup)}</p>
+            <li key={l.weekly_edition_item_id} className="flex items-start gap-3">
+              <StoryPicture name={storyPicture(l)} className="w-28 shrink-0 rounded" />
+              <div className="min-w-0">
+                <h3 className="text-lg font-bold leading-snug text-gray-900">
+                  <StoryTitle line={l} className="hover:underline" />
+                </h3>
+                <p className="mt-1 text-sm text-gray-600">{byline(l, rollup)}</p>
+              </div>
             </li>
           ))}
         </ul>
@@ -111,6 +124,24 @@ export function ComingUp({ lines, today, place, rollup }: { lines: EditionLine[]
   )
 }
 
+/** The next few things to go to (#4223). Public meetings are in Coming up, never here. */
+export function NextEvents({ data, place }: { data: LocalEvents | undefined; place: Pick<PlaceIdentity, 'jurisdiction_id' | 'name'> }) {
+  if (!data || data.events.length === 0) return null
+  return (
+    <section className={rule} aria-labelledby="town-events">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="town-events" className="text-xl font-bold text-gray-900">
+          Events in {place.name}
+        </h2>
+        <Link to={townPath(place.jurisdiction_id, 'events')} className="font-semibold text-teal-800 hover:underline">
+          {data.total > 1 ? `All ${data.total.toLocaleString()} events →` : 'See the event →'}
+        </Link>
+      </div>
+      <LocalEventList events={data.events.slice(0, 4)} heading="h3" />
+    </section>
+  )
+}
+
 function MoneyBanner({ place }: { place: PlaceIdentity }) {
   return (
     <section className={rule} aria-labelledby="town-money">
@@ -136,8 +167,8 @@ export function SectionTeasers({ place }: { place: Pick<PlaceIdentity, 'jurisdic
   const teasers = [
     { to: townPath(place.jurisdiction_id, 'government'), title: 'Government', line: 'Who governs, who was heard from lately, and the local laws on file.' },
     { to: townPath(place.jurisdiction_id, 'community'), title: 'Community', line: 'Shelter, food, health care and other help nearby.' },
-    { to: '/near-home', title: 'Near my home', line: 'Decisions, food, shelter and health care within a mile of your address.' },
-    { to: '/who-governs', title: 'Who governs my address', line: 'Whether the city or the county makes the decisions where you live.' },
+    { to: '/near-home', title: 'Near my home', line: 'Decisions, food, shelter and health care near you, or in your ZIP code.' },
+    { to: '/who-governs', title: 'Who governs where I live', line: 'Whether the city or the county makes the decisions where you live.' },
   ]
   return (
     <section className={rule} aria-label="More from this town">
@@ -214,6 +245,8 @@ export default function TownFrontPage() {
     staleTime: 5 * 60_000,
   })
 
+  const events = usePlaceEvents(id)
+
   const loading = list.isPending || (Boolean(lead) && leadEdition.isPending)
   const failed = list.isError || leadEdition.isError
   const edition = leadEdition.data ?? null
@@ -255,6 +288,7 @@ export default function TownFrontPage() {
           </div>
         </div>
       )}
+      <NextEvents data={events.data} place={place} />
       <MoneyBanner place={place} />
       <SectionTeasers place={place} />
       <DataStories place={place} />

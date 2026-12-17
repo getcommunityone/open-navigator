@@ -1,12 +1,12 @@
 // Home-page sections introduced by the new design prototype, all wired to REAL
 // APIs with honest empty states (CLAUDE.md: No Fabricated Data). Three exports:
 //
-//   <MoneyHook>          "How much of your money is on the line?" — an address
+//   <MoneyHook>          "How much of your money is on the line?" — a
 //                        card that opens the interactive guess-and-reveal money
 //                        game in a popup modal (<MoneyGameModal>), wired to REAL
 //                        government-finance figures (/api/local-finance). With no
 //                        location set the "Show me my money" button instead opens
-//                        the Find-My-Community address modal so the user picks a
+//                        the Find-My-Community modal so the user picks a
 //                        place first (never an empty game).
 //   <CityAtAGlance>      "[City] at a glance" — 4 stat cards from /api/money-flow
 //                        (tracked spending) and /api/lenses (contested / analyzed
@@ -286,14 +286,11 @@ export function MoneyHook({
   locationLabel,
   onSetLocation,
 }: HomeScopeProps & { onSetLocation: () => void }) {
-  // Local-only address text; passing it onward is optional — the real
-  // "Find My Community" AddressLookup modal (opened via onSetLocation) does the
-  // geocoding. We never fabricate a result from this string.
-  const [address, setAddress] = useState('')
+  // Never asks for an address (owner, #4340): onSetLocation opens the town picker.
   const [modalOpen, setModalOpen] = useState(false)
 
   // The game needs a real state to scope /api/local-finance. The national view
-  // has no single state, so there it always falls back to the address modal.
+  // has no single state, so there it always falls back to the town picker.
   const canPlay = !national && !!stateCode
 
   const handleSubmit = () => {
@@ -318,39 +315,14 @@ export function MoneyHook({
             How much of <span className="text-[#1a6b6b]">your money</span> is on the line?
           </h2>
           <p className="mx-auto mt-3 max-w-xl text-[15px] md:text-[17px] leading-relaxed text-[#4f6f6f]" style={FONT}>
-            Enter your address and discover how local decisions affect your wallet — and your
+            Discover how local decisions affect your wallet — and your
             grandkids&apos; future.
           </p>
         </div>
 
-        {/* Centered white address card (reuses the real location flow) */}
+        {/* Centered white card (reuses the real location flow) */}
         <div className="mx-auto mt-7 w-full max-w-[640px] rounded-2xl border border-[#e2eaea] bg-white p-5 md:p-6 shadow-[0_8px_30px_rgba(26,107,107,0.08)]">
-          <label
-            htmlFor="moneyhook-address"
-            className="mb-2 block text-[11px] font-semibold text-[#4f6f6f]"
-            style={{ fontFamily: "'DM Mono', ui-monospace, monospace" }}
-          >
-            Address or ZIP
-          </label>
-          <div className="flex flex-col gap-2.5 sm:flex-row">
-            <div className="relative flex-1">
-              <MapPinIcon className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-[#4f6f6f]" aria-hidden />
-              <input
-                id="moneyhook-address"
-                type="text"
-                value={address}
-                onChange={(e) => setAddress(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault()
-                    handleSubmit()
-                  }
-                }}
-                placeholder="Enter your address or ZIP code"
-                className="w-full rounded-xl border border-[#d4e8e8] bg-white py-3 pl-10 pr-3 text-[15px] text-[#0f2b2b] placeholder-[#4f6f6f] outline-none transition-colors focus:border-[#1a6b6b] focus:ring-2 focus:ring-[#1a6b6b]/20"
-                style={FONT}
-              />
-            </div>
+          <div className="flex flex-col">
             <button
               type="button"
               onClick={handleSubmit}

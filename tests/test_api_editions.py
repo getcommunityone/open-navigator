@@ -42,7 +42,7 @@ def _line(section, kind, rank, source_id, *, frm="sherborn_2501761380", frm_name
         "start_seconds": kw.get("start_seconds"), "occurred_on": kw.get("occurred_on", date(2026, 12, 1)),
         "body_name": kw.get("body_name"), "outcome": kw.get("outcome"), "votes_yes": kw.get("votes_yes"),
         "votes_no": kw.get("votes_no"), "decision_count": kw.get("decision_count"),
-        "meeting_count": kw.get("meeting_count"),
+        "meeting_count": kw.get("meeting_count"), "subject": kw.get("subject"),
     }
     return row
 
@@ -135,7 +135,8 @@ def test_list_needs_a_place(monkeypatch) -> None:
 
 def test_full_week_groups_lines_by_section(monkeypatch) -> None:
     lines = [
-        _line("decisions", "decision", 1, "d1", outcome="approved", votes_yes=5, votes_no=0, body_name="Select Board"),
+        _line("decisions", "decision", 1, "d1", outcome="approved", votes_yes=5, votes_no=0, body_name="Select Board",
+              subject="Zoning and Land Use"),
         _line("meetings", "meeting", 1, "m1", decision_count=3),
         _line("meetings", "meeting", 2, "m2", decision_count=None),
         _line("topics", "topic", 1, "t1", meeting_count=2, summary="the <mark>housing</mark> plan", start_seconds=95),
@@ -151,6 +152,7 @@ def test_full_week_groups_lines_by_section(monkeypatch) -> None:
     assert [l["source_id"] for l in s["meetings"]] == ["m1", "m2"]
     assert s["meetings"][1]["decision_count"] is None
     assert s["decisions"][0]["votes_yes"] == 5 and s["decisions"][0]["outcome"] == "approved"
+    assert s["decisions"][0]["subject"] == "Zoning and Land Use" and s["meetings"][0]["subject"] is None
     assert s["topics"][0]["meeting_count"] == 2 and s["next_week"][0]["occurred_on"] == "2026-12-08"
     assert s["analysed_since"] == []
     assert conn.calls[0][1] == ("sherborn_2501761380", date(2026, 11, 30))

@@ -14,7 +14,7 @@ vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ user: auth.user, i
 
 const GEOID = '990010001001'
 const near: NearHome = {
-  matched: true, scope: 'neighborhood', radius_miles: 3.4, matched_address: null, block_group_geoid: GEOID,
+  matched: true, scope: 'neighborhood', radius_miles: 3.4, block_group_geoid: GEOID,
   governing: { jurisdiction_id: 'testville_1', name: 'Testville', geoid: '9900100' }, county: null,
   counts: { food: 1, jobs: 0 },
   items: [{ kind: 'food', id: 'f1', name: 'Test Pantry', detail: null, phone: null, day: null, distance_miles: 0.4, source_url: null }],

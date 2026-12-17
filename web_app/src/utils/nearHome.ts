@@ -1,4 +1,4 @@
-// #4216: plain words for `POST /api/near-home`, what our records hold within a mile of a home. Every name, count and
+// #4216: plain words for `POST /api/near-home`, what our records hold within a mile of a reader or in their ZIP code. Every name, count and
 // distance comes from the response. A kind that couldn't be read says so; it is never shown as none.
 import type { components } from '../lib/api.types'
 
@@ -64,7 +64,7 @@ export function distanceLabel(miles: number | null | undefined, scope: NearHome[
   return `${miles.toFixed(1)} ${miles === 1 ? 'mile' : 'miles'} ${middle ? 'from the middle' : 'away'}`
 }
 
-/** Directions to a listing's own street address. The reader's address is never in the link. */
+/** Directions to a listing's own street address. The reader's location is never in the link. */
 export function directionsUrl(item: NearItem): string | null {
   if (item.kind === 'decision' || item.kind === 'data_center' || !item.detail || !/\d/.test(item.detail)) return null
   return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(item.detail)}`

@@ -107,6 +107,7 @@ def build_query(
     radius_miles: float,
     tags: list[str],
     limit: int,
+    place_of_worship: bool = False,
 ) -> tuple[str, list]:
     """SQL and parameters for one search. Exactly one of jurisdiction / point / state must be given."""
     params: list = []
@@ -136,6 +137,10 @@ def build_query(
     if tags:
         params.append(tags)
         where.append(f"service_tags @> ${len(params)}::text[]")
+    if place_of_worship:
+        # #4319: A to Z, every faith alike. A withheld location (a domestic violence shelter) is never tied to one.
+        where.append("is_place_of_worship AND NOT location_withheld")
+        order = "lower(name), resource_id"
     params.append(limit)
     sql = (
         f"SELECT {_COLS}, {dist_col}, count(*) OVER () AS total FROM homeless_resource "
@@ -212,6 +217,11 @@ async def homeless_resources(
         list[str] | None,
         Query(description="Service tag(s) every result must have, e.g. food_pantry."),
     ] = None,
+    place_of_worship: bool = Query(
+        False,
+        description="Only listings at a place of worship of any faith, A to Z (#4319). `available` is false on a "
+        "served copy built before the flag.",
+    ),
     limit: int = Query(50, ge=1, le=MAX_LIMIT),
 ) -> Resources:
     state_code = _state_code(state)
@@ -234,6 +244,7 @@ async def homeless_resources(
         radius_miles=radius_miles,
         tags=tags,
         limit=limit,
+        place_of_worship=place_of_worship,
     )
     with tracer.start_as_current_span("homeless-resources.search") as span:
         # The filter kind only: never the coordinates (AGENTS.md, "Our users' data").

@@ -1,5 +1,5 @@
-// #4216: "Follow my neighborhood", after an address answer. It says what is saved before the reader presses it: the Census
-// block group, never the address.
+// #4216: "Follow my neighborhood", after a location answer. It says what is saved before the reader presses it: the Census
+// block group, never the location.
 import { useState } from 'react'
 import { useAuth } from '../contexts/AuthContext'
 import { useOfferedProviders } from '../hooks/useOfferedProviders'
@@ -7,9 +7,9 @@ import { useFollowNeighborhood, useMyNeighborhood, useStopNeighborhood } from '.
 import { SIGN_IN_PROVIDERS, SignInToFollow } from './FollowTargetButton'
 
 export const WHAT_WE_SAVE =
-  'We save only your Census block group, an area of about 600 to 3,000 people. We never save your address.'
-export const TYPE_AGAIN = 'You’ll type your address again after you sign in, because we don’t keep it.'
-export const FOLLOWING = 'You follow this neighborhood. Come back to this page to see it without typing your address.'
+  'We save only your Census block group, an area of about 600 to 3,000 people. We never save your location.'
+export const SHARE_AGAIN = 'You’ll share your location again after you sign in, because we don’t keep it.'
+export const FOLLOWING = 'You follow this neighborhood. Come back to this page to see it without sharing your location.'
 export const CANT_SAVE = 'That didn’t work. Please try again in a few minutes.'
 
 const button = 'min-h-[44px] rounded-xl border-2 border-[#0f766e] bg-white px-5 text-base font-bold text-[#0f766e] hover:bg-teal-50 disabled:opacity-60'
@@ -62,7 +62,7 @@ export default function NeighborhoodFollow({ geoid }: { geoid: string }) {
       {!user && asking && (
         <div className="mt-3">
           <SignInToFollow who=" your neighborhood" login={login} returnTo={window.location.href} providers={providers} />
-          <p className="mt-2 text-sm text-gray-600">{TYPE_AGAIN}</p>
+          <p className="mt-2 text-sm text-gray-600">{SHARE_AGAIN}</p>
         </div>
       )}
       {follow.isError && (

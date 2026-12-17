@@ -65,7 +65,7 @@ describe('pickCaption (p) position, in the topic words (#1200)', () => {
   })
 
   it('"hates" only for its topics, and only for a majority against', () => {
-    expect(text('pickleball', facts({ against: 40, for: 5, split: 5, silent: 0 }), nat, 'pickleball')).toBe(
+    expect(text('pickleball', facts({ against: 46, for: 2, split: 2, silent: 0 }), nat, 'pickleball')).toBe(
       'America hates pickleball.',
     )
     // 191 of 206 for (93%): the strong lean the other way (#1711).
@@ -129,9 +129,9 @@ describe('pickCaption (p) position, in the topic words (#1200)', () => {
   const NATIONAL_DC = { level: 'national' as const, state_code: null, state: null, lean_meetings: 900, public_against_meetings: 300, public_against_states: 30, public_for_meetings: 20, public_split_meetings: 20, public_silent_meetings: 560, disagreement_meetings: 0 }
 
   it('titles are the short conclusion only (#1222, owner 2026-11-26): no counts, no "AI reading", nothing appended', () => {
-    const n = pickCaption('data-centers', facts({ against: 283, for: 30, split: 28, silent: 1487 }), nat)
+    const n = pickCaption('data-centers', facts({ against: 310, for: 20, split: 11, silent: 1487 }), nat)
     expect(captionText(n, 'data centers')).toBe('America hates data centers.')
-    expect(n.basis).toMatch(/^The public was against data centers in 283 of 341 meetings where it spoke\. /)
+    expect(n.basis).toMatch(/^The public was against data centers in 310 of 341 meetings where it spoke\. /)
     // A place too thin of its own never borrows America's conclusion (#1316): it keeps its own count title.
     const t = pickCaption('data-centers', facts({ against: 0, for: 1, split: 0, silent: 1 }, tus, { meetings: 2, wider: [NATIONAL_DC] }), tus)
     expect(captionText(t, 'data centers')).toBe('Tuscaloosa, Alabama talked about data centers in 2 meetings.')
