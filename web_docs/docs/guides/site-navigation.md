@@ -120,7 +120,8 @@ and puts the default title back when the page unmounts. Home keeps the default t
 | `/stories/:id` | `<Topic> — Data story \| Open Navigator`, e.g. `Guns — Data story \| Open Navigator` |
 | `/search?q=fluoride` | `Search: fluoride \| Open Navigator` |
 | `/jurisdictions` | `Places \| Open Navigator` |
-| `/jurisdiction/:id/meetings` | `<Jurisdiction name> — Meetings \| Open Navigator` |
+| `/jurisdiction/:id` | `Our Town: <Place, State> \| CommunityOne` |
+| `/jurisdiction/:id/meetings` (and `government`, `money`, `community`) | `Meetings: <Place, State> \| CommunityOne` |
 
 The story route takes the topic's name from the story registry or the topic catalog. It does not use the story's
 conclusion headline, because that is computed inside the story page.
