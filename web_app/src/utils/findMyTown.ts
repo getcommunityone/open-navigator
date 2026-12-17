@@ -3,7 +3,7 @@ import type { LocationData } from '../contexts/LocationContext'
 import { stateNameToCode, STATE_CODE_TO_NAME } from './stateMapping'
 import { resolveQueryToChoices, resolveZipToChoices } from './resolvePlace'
 import { fetchPlace } from '../api/places'
-import { fetchZipLookup, locationFromAnswer, planZipLookup, type ZipLookup } from './zipLookup'
+import { fetchZipLookup, locationFromAnswer, type ZipLookup } from './zipLookup'
 
 export interface TownChoice {
   label: string
@@ -15,7 +15,7 @@ export type TownAnswer =
   /** `zip`: the ZIP these are possible answers for; its own town may not be among them. */
   | { kind: 'choose'; choices: TownChoice[]; zip?: string }
   /** The ZIP is split between cities or at the city limits, and only the reader knows which side is home. */
-  | { kind: 'ask'; zip: string; lookup: ZipLookup; base: LocationData }
+  | { kind: 'ask'; zip: string; lookup: ZipLookup }
   | { kind: 'none' }
 
 /** The five digits of a ZIP, or null. A ZIP+4 is cut to its first five: the last four narrow it to a street. */
@@ -73,13 +73,21 @@ export async function findTown(text: string): Promise<TownAnswer> {
     const town = towns.length === 1 ? towns[0]! : namedCity(text, towns)
     return town ? { kind: 'found', loc: town.loc } : { kind: 'choose', choices: towns }
   }
-  const [choices, lookup] = await Promise.all([resolveZipToChoices(zip), fetchZipLookup(zip).catch(() => null)])
+  // Our own table first (#2927), so a ZIP we know is never sent to the geocoder. Only the town is asked about here.
+  const lookup = placeOnly(await fetchZipLookup(zip).catch(() => null))
+  if (lookup?.questions.length) return { kind: 'ask', zip, lookup }
+  const loc = lookup && answeredTown(lookup, {})
+  if (loc) return { kind: 'found', loc }
+  const choices = await resolveZipToChoices(zip)
   if (choices.length === 0) return { kind: 'none' }
-  const base = choices[0]!.loc
-  const plan = lookup ? planZipLookup(lookup) : 'fallback'
-  if (lookup && plan === 'ask') return { kind: 'ask', zip, lookup, base }
-  if (lookup && plan === 'resolve') return { kind: 'found', loc: answeredTown(base, lookup, {})! }
   return { kind: 'choose', zip, choices: await knownZipTowns(choices.map((c) => c.loc)) }
+}
+
+/** The lookup with only its question about the town, or null when it has no town for this ZIP. */
+export function placeOnly(lookup: ZipLookup | null): ZipLookup | null {
+  if (!lookup?.available) return null
+  const questions = lookup.questions.filter((q) => q.layer === 'place')
+  return questions.length || lookup.resolved.some((r) => r.layer === 'place') ? { ...lookup, questions } : null
 }
 
 /**
@@ -96,12 +104,13 @@ export async function knownZipTowns(locs: LocationData[], lookup: typeof fetchPl
 }
 
 /** The place once every question of a split ZIP is answered; null while one is still open. */
-export function answeredTown(base: LocationData, lookup: ZipLookup, answers: Record<string, string>): LocationData | null {
+export function answeredTown(lookup: ZipLookup, answers: Record<string, string>): LocationData | null {
   if (!lookup.questions.every((q) => answers[q.layer])) return null
-  const nameOf = (layer: string): string | null => {
-    const picked = lookup.questions.find((q) => q.layer === layer)?.choices.find((c) => c.jurisdiction_id === answers[layer])
-    return picked?.name ?? lookup.resolved.find((r) => r.layer === layer)?.name ?? null
-  }
-  return locationFromAnswer(base, nameOf('place'), nameOf('school_district'))
+  const answerFor = (layer: string) =>
+    lookup.questions.find((q) => q.layer === layer)?.choices.find((c) => c.jurisdiction_id === answers[layer]) ??
+    lookup.resolved.find((r) => r.layer === layer)
+  const place = answerFor('place')
+  if (!place?.state_code) return null
+  const base = { state: place.state_code, county: answerFor('county')?.name ?? '', city: '' }
+  return locationFromAnswer(base, place, answerFor('school_district')?.name ?? null)
 }
-

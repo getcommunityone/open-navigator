@@ -1,4 +1,7 @@
 import { Link } from 'react-router-dom'
+import type { LocationData } from '../../contexts/LocationContext'
+import { savedPlaceId } from '../../contexts/savedPlace'
+import { townPath } from '../../utils/townPaths'
 import FindMyTown from './FindMyTown'
 import HomeYourTown from './HomeYourTown'
 
@@ -6,6 +9,13 @@ export interface HomeTown {
   stateCode: string
   /** A city, or a county for a reader outside any city. */
   name: string
+  /** Its record, when the reader's saved place has one: the name alone can fit two towns. */
+  id?: string
+}
+
+function withId(town: HomeTown, saved: Partial<LocationData> | null): HomeTown {
+  const id = savedPlaceId(saved, town.stateCode, town.name)
+  return id ? { ...town, id } : town
 }
 
 /**
@@ -15,17 +25,17 @@ export interface HomeTown {
 // eslint-disable-next-line react-refresh/only-export-components
 export function homeTown(
   params: URLSearchParams,
-  saved: { state?: string; city?: string; county?: string } | null,
+  saved: Partial<LocationData> | null,
 ): HomeTown | null {
   if (params.get('scope') === 'national') return null
   const urlState = (params.get('state') ?? '').trim().toUpperCase()
   if (urlState.length === 2) {
     const city = (params.get('city') ?? '').trim()
-    return city ? { stateCode: urlState, name: city } : null
+    return city ? withId({ stateCode: urlState, name: city }, saved) : null
   }
   const stateCode = (saved?.state ?? '').trim().toUpperCase()
   const name = (saved?.city ?? '').trim() || (saved?.county ?? '').trim()
-  return stateCode.length === 2 && name ? { stateCode, name } : null
+  return stateCode.length === 2 && name ? withId({ stateCode, name }, saved) : null
 }
 
 const DOORS = [
@@ -57,7 +67,7 @@ export default function HomeHero({ town, query }: { town: HomeTown | null; query
         <ul className="mt-6 grid gap-x-8 border-t border-gray-300 sm:grid-cols-3" aria-label="Main sections" data-testid="home-doors">
           {DOORS.map((d) => (
             <li key={d.key} className="border-b border-gray-200 sm:border-b-0">
-              <Link to={`${d.path}${d.key === 'town' ? townQuery : query}`} className="group block py-3 text-gray-900 sm:py-4 no-underline">
+              <Link to={d.key === 'town' && town?.id ? townPath(town.id) : `${d.path}${d.key === 'town' ? townQuery : query}`} className="group block py-3 text-gray-900 sm:py-4 no-underline">
                 <span className="text-xl font-bold text-teal-800 group-hover:underline">
                   {d.title} <span aria-hidden="true">→</span>
                 </span>

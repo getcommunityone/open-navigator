@@ -67,7 +67,12 @@ def resolve_zip(zip_code: str, rows: Iterable[Mapping[str, Any]]) -> dict[str, A
         top = ranked[0]
         if float(top["population_share"]) >= RESOLVE_SHARE:
             resolved.append(
-                {"layer": layer, "jurisdiction_id": str(top["jurisdiction_id"]), "name": str(top["name"])}
+                {
+                    "layer": layer,
+                    "jurisdiction_id": str(top["jurisdiction_id"]),
+                    "name": str(top["name"]),
+                    "state_code": top.get("state_code"),
+                }
             )
             continue
         kept = [r for r in ranked if float(r["population_share"]) >= MIN_CHOICE_SHARE]
@@ -81,6 +86,7 @@ def resolve_zip(zip_code: str, rows: Iterable[Mapping[str, Any]]) -> dict[str, A
                         "jurisdiction_id": str(r["jurisdiction_id"]),
                         "name": str(r["name"]),
                         "label": str(r.get("label") or r["name"]),
+                        "state_code": r.get("state_code"),
                         "population_share": round(float(r["population_share"]), 4),
                     }
                     for r in kept

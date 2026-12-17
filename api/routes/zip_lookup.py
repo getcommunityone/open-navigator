@@ -65,11 +65,13 @@ class ResolvedPlace(BaseModel):
     layer: str
     jurisdiction_id: str
     name: str
+    state_code: str | None = None
 
 
 class ZipChoice(BaseModel):
     jurisdiction_id: str
     name: str
+    state_code: str | None = None
     label: str  # the name as a button shows it: "Ypsilanti charter township", "Monroe (town)"
     population_share: float
 

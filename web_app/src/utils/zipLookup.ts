@@ -8,11 +8,15 @@ export interface ZipResolved {
   layer: string
   jurisdiction_id: string
   name: string
+  state_code?: string | null
 }
 
 export interface ZipChoice {
   jurisdiction_id: string
   name: string
+  /** The name as a button shows it, when the name alone is unclear: "Monroe (town)". */
+  label?: string
+  state_code?: string | null
   population_share: number
 }
 
@@ -100,36 +104,45 @@ export function questionText(q: ZipQuestion): string {
     if (cities.length === 1 && q.choices.length === 2) {
       return `Is your home inside ${cities[0].name} city limits?`
     }
-    return 'Which city is your home in?'
+    return 'Which city or town is your home in?'
   }
   if (q.layer.startsWith('special_district')) return 'Which special district is your home in?'
   return `Which ${LAYER_NOUN[q.layer] ?? q.layer.replace(/_/g, ' ')} is your home in?`
 }
 
-/** A choice's button text, e.g. "Tuscaloosa city limits" or "Tuscaloosa County (unincorporated)". */
+/** The county behind "Tuscaloosa County (unincorporated)". */
+export function countyOf(name: string): string {
+  return name.replace(UNINCORPORATED, '')
+}
+
+/** A choice's button text: "Yes, Tuscaloosa", or "Outside a city, in Tuscaloosa County" for the unincorporated part. */
 export function choiceLabel(layer: string, c: ZipChoice, all: ZipChoice[]): string {
-  if (layer === 'place' && all.length === 2 && !isUnincorporated(c.name)) return `Yes, ${c.name}`
-  if (layer === 'place' && all.length === 2 && isUnincorporated(c.name)) return `No, ${c.name}`
-  return c.name
+  if (layer !== 'place') return c.name
+  const yesNo = all.length === 2 && all.some((x) => isUnincorporated(x.name)) && !all.every((x) => isUnincorporated(x.name))
+  if (isUnincorporated(c.name)) return `${yesNo ? 'No, outside' : 'Outside'} a city, in ${countyOf(c.name)}`
+  return yesNo ? `Yes, ${c.name}` : c.label || c.name
 }
 
 /**
  * Build the place to save from the geocoder's base location (state, county, coordinates) and the place the
- * reader chose or the API resolved. An "(unincorporated)" place is county-only. Returns the base unchanged
- * when no place answer exists.
+ * reader chose or the API resolved. An "(unincorporated)" place is county-only, and names its own county: a ZIP can
+ * cross a county line. Returns the base unchanged when no place answer exists.
  */
 export function locationFromAnswer(
   base: LocationData,
-  placeName: string | null,
+  place: { name: string; jurisdiction_id: string } | null,
   schoolDistrict: string | null,
 ): LocationData {
   const loc: LocationData = { ...base }
-  if (placeName) {
-    if (isUnincorporated(placeName)) {
+  if (place) {
+    loc.jurisdiction_id = place.jurisdiction_id
+    if (isUnincorporated(place.name)) {
       loc.city = ''
+      loc.county = countyOf(place.name)
       loc.granularity = 'county'
     } else {
-      loc.city = placeName
+      loc.city = place.name
+      delete loc.granularity
     }
   }
   if (schoolDistrict) loc.school_board = schoolDistrict
