@@ -14,7 +14,7 @@ _VOTES = re.compile(r"^\W*(?:(?:yes|aye|yea|yeah|no|nay|here|present)\b\W*){2,}$
 def name_words(n):
     return [
         x
-        for x in re.findall("[a-z'\\-]+", (n or "").lower())
+        for x in re.findall(r"(?:[^\W\d_]|['\-])+", (n or "").lower())
         if x
         not in {
             "mr",

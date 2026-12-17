@@ -94,7 +94,7 @@ def person_words(name: str | None) -> list[str]:
         "",
         re.sub(r"\(.*?\)|,.*", "", name or ""),
     )
-    return [re.sub(r"[^A-Za-z'\-]", "", w) for w in plain.split() if re.sub(r"[^A-Za-z]", "", w)]
+    return [re.sub(r"[^\w'\-]|[\d_]", "", w) for w in plain.split() if re.sub(r"[\W\d_]", "", w)]
 
 
 def build_lists(

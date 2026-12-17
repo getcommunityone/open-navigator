@@ -249,3 +249,29 @@ def test_several_votes_heard_as_one_voice_name_nobody():
     turns = [turn(1, "Moved and second. Voting, Mr. Adler."), turn(3, "Yes. Yes. Yes. Yes.")]
     assert checks.evidence(turns, 3, "Adler") is None
     assert checks.evidence([turns[0], turn(3, "Yes.")], 3, "Adler") == "called on"
+
+
+@pytest.mark.parametrize(
+    ("said", "want"),
+    [
+        ("My name is Major General Anna Torvald and I serve here.", ["Anna", "Torvald"]),
+        ("Hello, my name is Nils Ranström and I live on Elm.", ["Nils", "Ranström"]),
+        ("My name is José Muñoz-Peña, resident.", ["José", "Muñoz-Peña"]),
+    ],
+)
+def test_ranks_are_dropped_and_accents_kept(said, want):
+    assert clues.clues([turn(1, said)])[0][1] == want
+
+
+def test_a_bare_rank_is_not_a_name():
+    assert not [c for c in clues.clues([turn(1, "I am Major General and proud of it.")]) if c[3] == "i_am"]
+
+
+def test_an_accented_name_is_found_in_the_words():
+    assert checks.evidence([turn(1, "My name is Nils Ranström.")], 1, "Nils Ranström") == "says own name"
+
+
+def test_a_child_introduced_by_a_parent_is_a_minor():
+    said = [turn(1, "I live on Elm Street and this is my daughter Sarah."), turn(2, "Hi, I am Sarah Adler."), turn(1, "Thank you.")]
+    does = clues.func(said)
+    assert does[2]["kid"] == 1 and does[1]["kid"] == 0

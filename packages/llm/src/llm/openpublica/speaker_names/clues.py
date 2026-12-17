@@ -2,7 +2,14 @@
 
 import re
 
-W = "(?:[A-Z][a-z]+(?:['’\\-][A-Z]?[a-z]+)*|Mc[A-Z][a-z]+|Mac[A-Z][a-z]+|O['’][A-Z][a-z]+|De[A-Z][a-z]+|La[A-Z][a-z]+|D['’][A-Z][a-z]+)"
+_UP, _LOW = "A-ZÀ-ÖØ-Þ", "a-zß-öø-ÿĀ-ſ"  # names keep their accents: Ranström, Muñoz, Đỗ
+_B = f"(?<![{_UP}{_LOW}])"
+W = (
+    f"(?:{_B}[{_UP}Đ][{_LOW}]+(?:['’\\-][{_UP}]?[{_LOW}]+)*|Mc[A-Z][{_LOW}]+|Mac[A-Z][{_LOW}]+|O['’][A-Z][{_LOW}]+|"
+    f"De[A-Z][{_LOW}]+|La[A-Z][{_LOW}]+|D['’][A-Z][{_LOW}]+)"
+)
+RANKS = frozenset(("Major", "General", "Colonel", "Brigadier", "Corporal", "Admiral", "Commander", "Sergeant", "Lieutenant", "Captain"))
+_RK = "(?:(?:" + "|".join(sorted(RANKS)) + ")\\s+){0,2}"
 FULL = f"{W}(?:\\s+[A-Z]\\.?)?(?:\\s+(?:van|von|de|del|la|der|den|st\\.|St\\.))*(?:\\s+{W}){{1,2}}"
 MEM = "(?:vice[\\s-]+mayor|mayor\\s+pro[\\s-]+t[ei]m(?:ple)?|deputy\\s+mayor|mayor|vice[\\s-]+chair(?:man|woman|person)?|chair(?:man|woman|person)?|council\\s?(?:member|man|woman|person|or|lor)|councill?or|counsell?or|alder(?:man|woman|person|member)?|commissioner|supervisor|trustee|select(?:man|woman|person)|board\\s?member|legislator|freeholder|council\\s+president|president|member)"
 STF = "(?:city\\s+attorney|county\\s+attorney|town\\s+attorney|attorney|city\\s+manager|county\\s+manager|town\\s+manager|town\\s+administrator|city\\s+administrator|administrator|manager|clerk|director|chief|sheriff|superintendent|engineer|planner|treasurer|judge|captain|lieutenant|sergeant|officer)"
@@ -337,6 +344,8 @@ BAD = {
 def names(s):
     p = [x for x in re.split("\\s+", s.replace("’", "'").strip()) if x]
     p = [re.sub("'s$", "", x.strip(".,?!")) for x in p]
+    while p and p[0] in RANKS:  # "Major General" is a rank, not a name
+        p.pop(0)
     return p
 
 
@@ -345,10 +354,10 @@ def ok(p):
 
 
 I_NAME = re.compile(
-    f"\\b(?i:my name is|my name's|(?<!her )(?<!his )(?<!their )(?<!whose )(?<!company )(?<!street )name is|my name,)\\s+(?:uh,?\\s+|um,?\\s+)?(?:(?i:{HON}|{MEM}|{STF})\\.?\\s+)?(?P<n>{FULL}|{W})(?P<r>[^.?!]{{0,110}})"
+    f"\\b(?i:my name is|my name's|(?<!her )(?<!his )(?<!their )(?<!whose )(?<!company )(?<!street )name is|my name,)\\s+(?:uh,?\\s+|um,?\\s+)?(?:(?i:{HON}|{MEM}|{STF})\\.?\\s+)?{_RK}(?P<n>{FULL}|{W})(?P<r>[^.?!]{{0,110}})"
 )
 I_AM = re.compile(
-    f"\\b(?i:i'm|i am|this is|it's)\\s+(?:uh,?\\s+|um,?\\s+)?(?:(?P<t>(?i:{HON}|{MEM}|{STF}))\\.?\\s+)?(?P<n>{FULL}|{W})(?P<r>[^.?!]{{0,110}})"
+    f"\\b(?i:i'm|i am|this is|it's)\\s+(?:uh,?\\s+|um,?\\s+)?(?:(?P<t>(?i:{HON}|{MEM}|{STF}))\\.?\\s+)?{_RK}(?P<n>{FULL}|{W})(?P<r>[^.?!]{{0,110}})"
 )
 I_GREET = re.compile(
     f"^\\W*(?:(?i:hi|hello|good (?:morning|evening|afternoon)|thank you|yes|yeah|okay|sure)[^.?!]{{0,40}}[.,!]\\s*)?(?P<n>{FULL}),?\\s+(?P<r>(?i:here|with|from|representing|for the record|on behalf|city|county|town|director|chief|attorney|planning|public works|\\d{{2,5}})\\b[^.?!]{{0,90}})"
@@ -376,6 +385,9 @@ RES = re.compile(
 )
 KID = re.compile(
     "(?i)\\b(i am|i'm) (?:a )?(?:\\d|1\\d|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen)(?: years? old)?\\b|\\b(?:grader|(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth) grade|i'm a (?:student|junior|senior|sophomore|freshman)|student at)\\b"
+)
+CHILD = re.compile(  # "this is my daughter Sarah", then a new voice: a child, so never named
+    "(?i)\\b(?:my|our|her|his|their) (?:\\w+ ){0,2}(?:son|daughter|child|children|kids?|grandson|granddaughter|grandchild|niece|nephew)\\b"
 )
 ANS = re.compile("^\\W*(?i:here|present|aye|yes|yea|yay|no|nay|i vote (?:yes|no)|abstain)\\b")
 
@@ -532,7 +544,8 @@ PRESP = re.compile(
 def func(tr):
     """what each voice does in the meeting: counts of chair, clerk, member and presenter phrases, residence and minor flags"""
     f = {}
-    for t in tr:
+    for k, t in enumerate(tr):
+        new = t[1] not in f
         d = f.setdefault(
             t[1],
             {
@@ -559,4 +572,6 @@ def func(tr):
                 d["res"] += 1
             if KID.search(x[:420]):
                 d["kid"] += 1
+        if new and k and tr[k - 1][1] != t[1] and CHILD.search(tr[k - 1][-1][-160:]):
+            d["kid"] += 1
     return f
