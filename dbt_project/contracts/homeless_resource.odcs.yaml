@@ -206,7 +206,7 @@ schema:
     name: is_place_of_worship
     logicalType: boolean
     physicalType: boolean
-    description: 'True when the name has a word for a place of worship of any faith (seed place_of_worship_rule, #4319); null when unknown, never false. It never says which faith, never describes a person, and nothing is ranked by it.'
+    description: 'True when the name has a word for a place of worship of any faith (seed place_of_worship_rule, #4319); null when unknown and for every HRSA health center, never false. It never says which faith, never describes a person, and nothing is ranked by it.'
   - id: service_tags
     name: service_tags
     logicalType: array

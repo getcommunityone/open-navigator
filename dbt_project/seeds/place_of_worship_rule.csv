@@ -27,3 +27,4 @@ ex_cathedral_city,exclude,\mcathedral (city|street|avenue|road)\M,,"Cathedral Ci
 ex_la_parish,exclude,\mparish\M,LA,In Louisiana a parish is a county
 ex_parish_government,exclude,\mparish (government|council|sheriff|school|schools|health unit|library|housing authority|council on aging|coroner|clerk|hospital|jail|human services)\M,,"A Louisiana-style parish office named outside LA"
 ex_worship_housing,exclude,\m(cathedral|monastery|chapel|church|parish) (townhouses?|manor|apartments|towers?)\M,,Housing named after a place of worship
+ex_school,exclude,^.*\m(elementary|middle school|high school|schools?)\M.*$,,"The whole name: a school named after a chapel or a church, or one we can't tell apart"

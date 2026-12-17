@@ -374,7 +374,8 @@ select
     fb.is_faith_based::boolean                                 as is_faith_based,
     fb.faith_affiliation::text                                 as faith_affiliation,
     fb.faith_basis::text                                       as faith_basis,
-    pw.is_place_of_worship::boolean                            as is_place_of_worship,
+    -- #4319: a health center site (HRSA) is run by the health center, whatever building or street it is named for.
+    case when p.source <> 'hrsa' then pw.is_place_of_worship end::boolean as is_place_of_worship,
     array_remove(array[
         case when p.is_shelter then 'shelter' end,
         case when p.is_food_pantry then 'food_pantry' end,

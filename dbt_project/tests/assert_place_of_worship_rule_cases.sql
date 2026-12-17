@@ -20,7 +20,9 @@ with cases (resource_id, name, state_code, expect_flag) as (
         ('n6', 'Catholic Charities of Central Texas', 'TX', null),
         ('n7', 'Associated Churches Council', 'IN', null),
         ('n8', 'Cathedral Townhouse', 'TX', null),
-        ('n9', 'Hope House', 'AL', null)
+        ('n9', 'Hope House', 'AL', null),
+        ('n10', 'CHS Catons Chapel Elementary School Clinic', 'TN', null),
+        ('n11', 'Langston Chapel Schools', 'GA', null)
 ),
 
 flagged as (
