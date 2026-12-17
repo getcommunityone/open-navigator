@@ -177,3 +177,18 @@ async def test_a_bad_body_is_422(session, body) -> None:
         r = await client.put("/api/me/email-prefs", json=body)
     assert r.status_code == 422
     assert _prefs(session) == []
+
+
+@pytest.mark.asyncio
+async def test_alerts_on_the_website_only_is_a_choice_and_an_unknown_one_is_refused(
+    session,
+) -> None:
+    """#4295: ``site`` keeps topic alerts on the website; a place's weekly email is a separate setting."""
+    async with _client(_app(session)) as client:
+        put = await client.put("/api/me/email-prefs", json={"alert_frequency": "site"})
+        bad = await client.put(
+            "/api/me/email-prefs", json={"alert_frequency": "hourly"}
+        )
+    assert put.json() == {"alert_frequency": "site", "all_off": False, "changed": True}
+    assert bad.status_code == 422
+    assert _prefs(session) == [(1, "site", False)]

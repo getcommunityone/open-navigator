@@ -111,6 +111,8 @@ def email_db(seeded_db):
             _migration("122"),
             # alert_match.text_send_id (#3783), which the AlertMatch model maps.
             _migration("124"),
+            # alert_match.read_at (#4295), the same.
+            _migration("132"),
         )
     )
     try:

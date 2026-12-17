@@ -10,7 +10,7 @@ import { useOfferedProviders } from '../hooks/useOfferedProviders'
  * - GA `subscribe` fires from `useFollow` only after the server confirms a new follow.
  * - A place (#3577): before the click the button says the follow brings the weekly email ("Follow · you'll get This
  *   week in [place] by email on Mondays"); once followed, the weekly email switch shows beside it (`emailSwitch`).
- * - A topic (#3578): the same, for its alerts ("Follow · you'll get an email when [topic] is on an agenda in a place you
+ * - A topic (#3578): the same, for its alerts ("Follow · you'll get an alert when [topic] is on an agenda in a place you
  *   follow"); once followed, the alerts switch, and "Follow a place…" when the reader follows no place.
  */
 import { useState } from 'react'
@@ -61,7 +61,7 @@ export function weeklyEmailPromise(name?: string | null): string {
 /** What a topic's follow button says before the click (#3578): following it brings alerts, from the places you follow. */
 // eslint-disable-next-line react-refresh/only-export-components
 export function topicAlertPromise(name?: string | null): string {
-  return `you'll get an email when ${name || 'this topic'} is on an agenda in a place you follow`
+  return `you'll get an alert when ${name || 'this topic'} is on an agenda in a place you follow`
 }
 
 /** What a click does: signed out opens the sign-in prompt; signed in follows or unfollows. */
@@ -82,8 +82,8 @@ export function SignInToFollow({
   who: string
   login: (provider: string, returnTo?: string) => void
   returnTo: string
-  /** What signing in lets the reader do: follow (the default) or save a favorite place (#2895). */
-  verb?: 'follow' | 'save'
+  /** What signing in lets the reader do: follow (the default), save a favorite place (#2895) or see alerts (#4295). */
+  verb?: 'follow' | 'save' | 'see'
   /** #4086: the sign-in methods set up on this site, from the caller's `useOfferedProviders` (a plain function stays
    *  hook-free so it can be rendered on its own). */
   providers?: readonly { id: string; name: string }[]

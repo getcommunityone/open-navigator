@@ -110,7 +110,7 @@ One migration, `packages/hosting/scripts/neon/migrations/120_email_and_alerts.sq
 | Table or column | What it holds |
 | --- | --- |
 | `social_follows.notify boolean NOT NULL DEFAULT false` and `notify_changed_at timestamptz` | For a place, it is in the weekly email. For a topic, it alerts. `CHECK (notify = false OR target_type IN ('place','topic'))`. |
-| `user_email_pref` | PK and FK `user_id` (ON DELETE CASCADE); `alert_frequency text NOT NULL DEFAULT 'weekly' CHECK (alert_frequency IN ('weekly','daily'))`; `all_off_at timestamptz` (stop all email); `updated_at`. |
+| `user_email_pref` | PK and FK `user_id` (ON DELETE CASCADE); `alert_frequency text NOT NULL DEFAULT 'weekly' CHECK (alert_frequency IN ('weekly','daily','site'))` (`site` since #4295); `all_off_at timestamptz` (stop all email); `updated_at`. |
 | `email_send` | PK `email_send_id`; FK `user_id` (CASCADE); `kind CHECK (kind IN ('weekly','alert_daily'))`; `period_key date` (the week's Monday, or the day); `status CHECK (status IN ('sent','failed'))`; `provider_message_id text`; `sent_at timestamptz`. `UNIQUE (user_id, kind, period_key)`. |
 | `alert_match` | PK `alert_match_id`; FK `user_id` (CASCADE); `topic_slug text`; `topic_upcoming_id text`; `jurisdiction_id text`; `item_date date`; `matched_at timestamptz`; FK `email_send_id` (nullable, SET NULL). `UNIQUE (user_id, topic_upcoming_id)`. |
 | `email_unsubscribe_event` | PK `email_unsubscribe_event_id`; FK `user_id` (CASCADE); `scope CHECK (scope IN ('place','topic','all'))`; `target_uid text`; `via CHECK (via IN ('link','one_click','settings'))`; `created_at`. |
@@ -131,6 +131,7 @@ All signed-in routes use `require_auth` and send `Cache-Control: no-store`; none
 - `PUT /api/follows/notify` `{target_type, target_uid, on}`: turns one place's weekly email, or one topic's alerts, on
   or off.
 - `GET` and `PUT /api/me/email-prefs` `{alert_frequency, all_off}`.
+- `GET /api/me/alerts` and `POST /api/me/alerts/read` (#4295): the reader's alerts on the website, and marking them read.
 - `GET` and `POST /api/unsubscribe` (public, above).
 
 GA gets `subscribe_town_newsletter` or `set_alert` (`content_type=topic`) after the server confirms, and `unsubscribe` with
@@ -238,8 +239,8 @@ Both run on GitHub Actions (free), never on paid compute.
   `email_subscription_daily_count` already counts `topic_alert` (topic follows with alerts on), with no identities.
 - **A topic follow turns its alerts on.** `POST /api/follows` for a topic stores `notify = true` and answers
   `topic_alerts`, read back from the row, as places do with `weekly_email`. A topic followed before this shipped stays
-  off. The button says so before the click: "Follow · you'll get an email when [topic] is on an agenda in a place you
-  follow". Once followed, the switch "Alerts for [topic] by email: on/off" (`TopicAlertSwitch.tsx`) shows under it; if
+  off. The button says so before the click: "Follow · you'll get an alert when [topic] is on an agenda in a place you
+  follow". Once followed, the switch "Alerts for [topic]: on/off" (`TopicAlertSwitch.tsx`) shows under it; if
   the reader follows no place, "Follow a place to get alerts for this topic" links to the places list. The button sits
   in the Overview of every story page (`TopicStory.tsx`, `DataStory.tsx`), without a count.
 - **API.** One topic's alerts go on or off with `PUT /api/follows/notify` (built in #3577). The issue's
@@ -292,6 +293,29 @@ Both run on GitHub Actions (free), never on paid compute.
 - **`POST /api/alerts/proximity`** is left as it is (Decision 7); its module now says why.
 - **Owner steps added by this build:** none beyond the ones above for the weekly email. Approve the daily schedule
   for `topic-alerts.yml` when the Monday one is approved.
+
+## Alerts on the website (#4295)
+
+A signed-in reader sees their topic alerts on the site, whatever they chose about email. The owner asked for alerts "just on
+the alerts in website" and "some sort of toast thing" (2026-12-16).
+
+- **What shows.** The same confirmed items as the emails, with the same rules (`core_lib.notify.site_alerts` calls
+  `topic_alerts.match`). One difference: a reader who stopped all email, or whose address isn't verified, still sees their
+  alerts here, because nothing is sent to anyone.
+- **No waiting for a job.** `GET /api/me/alerts` records the reader's new matches in `alert_match`, then lists every one
+  still to come, soonest first, with how many are new. Today is Hawaii's date, so tonight's meeting never drops off early.
+- **Read.** `alert_match.read_at` (migration 132) is set by `POST /api/me/alerts/read`, which the page calls when it shows
+  them. An item already emailed still counts as new on the site until the page is opened.
+- **`site` as a frequency.** "Only on this website, no email" in Settings → Following. The weekly and daily jobs pick
+  readers by their own frequency, so they skip `site`. A place's weekly email is a separate switch and keeps coming. The
+  view `email_subscription_daily_count` leaves these topic alerts out.
+- **On the page.** The header's bell (`AlertBell.tsx`) links to `/alerts` and shows how many are new. One message a visit
+  says so at the bottom of the screen. It leaves after ten seconds, or stays while the reader is on it, and never shows on a
+  story or on `/alerts`. Each alert has its agenda or notice, Add to calendar and Send to someone (`MeetingActions`).
+- **If the API can't answer** (migration 132 not applied, or the database is down) it says 503, the bell stays away, and
+  `/alerts` offers Try again. **Apply migration 132 before deploying this**, or no reader has alerts on the site.
+- **An email's stop link** for a topic turns that topic's alerts off everywhere, the website included.
+- **Not yet:** alerts on people, elections and single meetings (#2896).
 
 ## Texts (#3783, in progress)
 

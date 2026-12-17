@@ -2,7 +2,7 @@
  * The signed-in reader's email settings (#3578): `GET` and `PUT /me/email-prefs` (`api/routes/email_prefs.py`).
  *
  * - `alert_frequency`: `weekly` (the default) puts topic alerts in the Monday email; `daily` sends them in an email of
- *   their own on any day with something new, and none on other days.
+ *   their own on any day with something new, and none on other days; `site` (#4295) keeps them on the website only.
  * - `all_off`: the reader stopped all email (the same as an email's "Stop all email" link).
  *
  * The settings come only from the server: while they load, or if they can't be loaded, the controls aren't shown. GA
@@ -13,7 +13,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import api from './api'
 import { track } from './analytics'
 
-export type AlertFrequency = 'weekly' | 'daily'
+export type AlertFrequency = 'weekly' | 'daily' | 'site'
 
 export interface EmailPrefs {
   alert_frequency: AlertFrequency
