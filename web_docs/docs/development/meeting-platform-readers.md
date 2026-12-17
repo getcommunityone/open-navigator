@@ -30,6 +30,7 @@ python -m scrapers.platforms.run --export-whisper-queue data/cache/platform_meet
 | `scrapers.platforms.legistar` | `webapi.legistar.com/v1/<client>/events`, then `/events/<id>/eventitems` for the agenda items and minutes notes |
 | `scrapers.platforms.granicus` | `<host>/ViewPublisher.php?view_id=N`, its RSS, and the caption track a `MediaPlayer.php` page links |
 | `scrapers.platforms.public_portals` | CivicClerk, CivicPlus Agenda Center, eScribe, Swagit, CivicWeb, IQM2, PrimeGov, Cablecast, Municode. NovusAGENDA's listing parser remains for a saved page; the crawl does not open those hosts (#3237, 2026-12-15) |
+| `scrapers.platforms.powerdms` | a government's PowerDMS public library (#538): the dated agendas and minutes in it, and nothing else |
 | `scrapers.platforms.public_video` | a government's Vimeo user, showcase, channel, or video, from Vimeo's public JSON list. A single clip whose `/api/v2/video/<id>.json` answers HTTP 404 is empty (the clip is not public), not an error (#3237) |
 | `scrapers.platforms.discover` | portals from `bronze_jurisdiction_meeting_source` (#460), then Legistar client slugs by URL pattern |
 | `scrapers.platforms.store` | idempotent upserts into the bronze tables below |
@@ -139,3 +140,45 @@ downloads a video, it must check the video host's robots.txt.
 API must serve the slug, and the slug's calendar page must name the government and its
 state. Granicus and the other vendors are not guessed by URL pattern. Only a portal the
 government's own site linked is read.
+
+## PowerDMS (#538)
+
+PowerDMS is a document store, not a meeting vendor. Tuscaloosa County, Alabama keeps its Commission agendas and minutes
+there, back to 2005.
+
+```bash
+# one library, by key or URL
+python -m scrapers.platforms.run --powerdms-site TuscaloosaAL --jurisdiction-id tuscaloosa_01125 --state-code AL \
+  --since 2005-01-01 --apply
+# every known library: the registered one, and those the survey found
+python -m scrapers.platforms.run --known-sources --platform powerdms --apply
+# then the documents' text
+python -m scrapers.platforms.doctext --platform powerdms --min-interval 2
+```
+
+- **What is kept.** A document counts only when its name has one meeting date and its name or folder says agenda or minutes.
+  Policies, forms and undated papers are dropped, and never fetched or stored. A dated paper that says neither is dropped too.
+- **One meeting per body and date.** The body comes from the folder ("Commission Agendas and Minutes" gives "Commission").
+  A second agenda or set of minutes on the same date, such as an amendment, gets its own row.
+- **Where libraries come from.** The survey's `meeting_documents` links, once #4371 is merged and the survey has run
+  again. Tuscaloosa County is registered by hand in
+  `discover.REGISTERED_PORTALS`, because its website refuses the survey.
+- **Whose library it is.** A library the survey found is read only when its own name is this government's, in the same state
+  and of the same kind (county or city), since a city can link another agency's library.
+- **Cost to PowerDMS.** One list request per library (two when the survey found it), then one request per document.
+
+**Decision (owner, 2026-12-17).** PowerDMS's API terms say not to use undocumented APIs or keep permanent copies "unless
+expressly permitted by the content owner or by applicable law". The owner decided that agendas and minutes of public
+meetings, posted without a login, are plainly public records, and approved this read. Written approval is tracked in #4374.
+Any answer is recorded here.
+
+## Governments that post meetings only on Facebook (#538)
+
+Tuscaloosa County's only meeting video is on its own Facebook page, and Brookwood, Alabama has no meetings page at all, only
+Facebook and Instagram.
+
+- **No crawler reads Facebook.** Posts aren't collected.
+- A government's own Facebook page is an official source of its meeting video. A person can save one public video at a time
+  with `ingestion.manual_recording.facebook` (`AGENTS.md`, #3465, #3510).
+- A private group, and a resident's, campaign or news post, is never a source, even when it shows the meeting.
+- Where Facebook is all there is, the site shows no recording rather than a guess.
