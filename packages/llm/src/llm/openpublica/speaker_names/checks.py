@@ -203,3 +203,33 @@ def with_saint(tr, last):
             if m := says.search(text):
                 return f"{m[1]} {last}"
     return last
+
+
+_STREET = frozenset(
+    [
+        "street",
+        "avenue",
+        "road",
+        "drive",
+        "lane",
+        "court",
+        "circle",
+        "boulevard",
+        "path",
+        "way",
+        "place",
+        "terrace",
+        "trail",
+        "parkway",
+        "highway",
+        "square",
+    ]
+)
+
+
+def is_street(tr, last):
+    """True when ``last`` is the end of an address: "Anna Kelly Path 84060" lives on Kelly Path."""
+    if last.lower() not in _STREET:
+        return False
+    address = re.compile(rf"\b{re.escape(last)}\W+(?:(?:in|apartment|unit|north|south|east|west)\W+)?\d", re.IGNORECASE)
+    return any(address.search(text) for turn in tr for text in turn[3:])

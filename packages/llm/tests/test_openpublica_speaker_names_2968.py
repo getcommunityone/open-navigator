@@ -387,3 +387,10 @@ def test_a_saint_in_a_surname_is_kept():
         {2: rule("Rachel", "Fleurine")},
     )
     assert (out[2].first, out[2].last) == ("Rachel", "St. Fleurine")
+
+
+def test_a_street_is_not_a_surname():
+    turns = [turn(2, "Anna Kelly Path 84060. Actually, I wasn't planning to speak tonight.")]
+    out, refused = pick(turns, {2: rule("Anna", "Path", kind="greet")})
+    assert out == {} and refused == {"a street, not a surname": 1}
+    assert pick([turn(2, "My name is Anna Lane and I live here.")], {2: rule("Anna", "Lane")})[0][2].last == "Lane"

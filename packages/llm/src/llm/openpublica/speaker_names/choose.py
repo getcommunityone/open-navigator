@@ -71,6 +71,8 @@ def choose(
             return no("may be a student")
         if last and checks.only_shared_roll_answers(turns, s, last, people.same):
             return no("answers the roll for several people")
+        if last and checks.is_street(turns, last):
+            return no("a street, not a surname")
         introduced = source == "rule" and basis in ("my_name", "i_am", "greet", "this_is")
         if introduced and not checks.surname_heard(turns, s, last, people.same):
             return no("surname never said")
