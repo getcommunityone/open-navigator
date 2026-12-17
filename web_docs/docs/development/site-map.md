@@ -173,7 +173,7 @@ Local news, government and community.
   - ✅ Upcoming public meetings: "Coming up" in the place paper
   - ✅ Show me my money: on the home page today
   - 🟡 Related data stories: on home, not on the place page
-  - 🟡 Our Town Weekly signup: comes with following a place; needs an account
+  - ✅ Our Town Weekly signup: an email address and one press, no account (#4251). It shows once email is set up on the server; until then it comes with following the place
 - 🟡 **Local news**: headlines and links, not our own reporting
 - 🟡 **Government**
   - ✅ Who governs this place *(added)*
@@ -457,7 +457,7 @@ Account, newsletters and alerts.
 - 🟡 **Newsletters and alerts**: settings exist; menu links are planned (#4130)
   - ✅ Weekly newsletter, on or off: one edition a week, the same for every reader of a place
   - ⬜ Newsletter customization *(added)*: later, not in the first release
-  - 🟡 Newsletter archive: on each edition's page; no page of its own
+  - ✅ Newsletter archive: `/this-week/…/archive`
     - 🟡 Choose a community
     - ✅ By year
     - ⬜ By month
@@ -650,7 +650,7 @@ Today most paths stop at a record. "Has it today" says whether the action is the
 | **Search** ✅ | Search → Result type → Filters → Record | The action that fits the record | ✅ Each record page ends in its action, where the record has what it needs (#4252) |
 | **Where towns stand** ✅ | Topic → Place size → Place → What was said there | Ask the city, contact a leader | ⬜ No action |
 | **Money** ✅ | Home location → Your bill → Guess by government → Grandkids forecast. A pop-up, so no step can be linked to. Give it an address when it moves. | Contact a leader, subscribe | ⬜ No action |
-| **Newsletter** ✅ | Place → Year → Week → Decision → Moment in the meeting | Subscribe | 🟡 "Get it by email" opens another page first |
+| **Newsletter** ✅ | Place → Year → Week → Decision → Moment in the meeting | Subscribe | ✅ An address box on the edition and the archive (#4251) |
 | **Data Explorer map** ✅ | United States → State → County → ZIP codes, or cities and towns → Address | Subscribe to the place's newsletter | ⬜ No action |
 | **Your town news** ⬜ | Place → Section → Story → Meeting or decision it reports. Linking news to meetings is planned (#3038). | Subscribe, contact a leader | ⬜ Not built |
 | **Your town events** 🟡 | Place → Date → Event → Venue. Arts and entertainment events sit under Entertainment, public meetings under Meetings and school events under Education. Where the rest go is still open. | Add to calendar, subscribe | ⬜ No page yet; one venue is collected |

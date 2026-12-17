@@ -801,6 +801,10 @@ from api.routes import version as version_routes
 app.include_router(version_routes.router, prefix="/api")
 app.include_router(places_routes.router, prefix="/api")  # #4204
 app.include_router(editions_routes.router, prefix="/api")
+# #4251: Our Town Weekly with only an email address (double opt-in); public, never cached (no-store).
+from api.routes import newsletter as newsletter_routes
+
+app.include_router(newsletter_routes.router, prefix="/api")
 # Data-center job-application links (#248): public list + admin screen.
 from api.routes import application_links as application_links_routes
 

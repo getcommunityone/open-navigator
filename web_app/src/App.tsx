@@ -80,6 +80,7 @@ const HowItWorks = lazy(() => import('./pages/howitworks/HowItWorks'))
 const HowItWorksGuide = lazy(() => import('./pages/howitworks/HowItWorksGuide'))
 import ThisWeek from './pages/ThisWeek'
 import Unsubscribe from './pages/Unsubscribe'
+import NewsletterConfirm from './pages/NewsletterConfirm'
 import MeetingCompare from './pages/MeetingCompare'
 import EventBillDetail from './pages/EventBillDetail'
 import NotFound from './pages/NotFound'
@@ -410,6 +411,7 @@ function App() {
         <Route path="settings" element={<Settings />} />
         {/* Stop links in every email (#3576): what the link stops, one button, then a confirmation. No sign-in. */}
         <Route path="unsubscribe" element={<Unsubscribe />} />
+        <Route path="newsletter/confirm" element={<NewsletterConfirm />} />
         <Route path="events" element={<Events />} />
         <Route path="developers" element={<Developers />} />
         <Route

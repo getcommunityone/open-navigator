@@ -160,7 +160,6 @@ response_cache_config = ResponseCacheConfig.from_env(
         "/api/trending",
         "/api/trends",
         "/api/rankings",
-        "/api/news",
         "/api/lenses",
         "/api/money-flow",
         "/api/short-term-rentals",
@@ -194,6 +193,9 @@ response_cache_config = ResponseCacheConfig.from_env(
     # #3540, audit plan 3b: exact paths, where a prefix would also catch a route that must never be cached
     # (/api/stats/search and /api/search take free text; /api/homeless-resources takes the visitor's lat/lon).
     exact=(
+        # Exact, not a prefix (#4251): "/api/news" as a prefix also caught /api/newsletter, whose status depends on
+        # this server's email settings.
+        "/api/news",
         "/api/policy-question/",
         "/api/stats",
         "/api/homeless-resources/shelter-points",
@@ -561,6 +563,10 @@ app.include_router(unsubscribe_routes.router, prefix="/api")
 # #3578: the signed-in reader's email settings (alert frequency, stop all); never cached (no-store, not on the allowlist).
 app.include_router(email_prefs_routes.router, prefix="/api")
 app.include_router(phone_routes.router, prefix="/api")
+# #4251: Our Town Weekly with only an email address (double opt-in); public, never cached (no-store).
+from api.routes import newsletter as newsletter_routes
+
+app.include_router(newsletter_routes.router, prefix="/api")
 from api.routes import twilio_incoming as twilio_incoming_routes
 
 app.include_router(twilio_incoming_routes.router, prefix="/api")

@@ -110,6 +110,8 @@ export type AnalyticsEvent =
   | 'donate_start'
   | 'login'
   | 'unsubscribe'
+  /** #4251: the reader asked for a town's weekly email by address. `subscribe_town_newsletter` follows once they confirm. */
+  | 'newsletter_signup_started'
 
 /**
  * #2595: the sign-in the API's OAuth callback just finished, from its redirect (`auth=sign_up|login`, `auth_method=<provider>`).

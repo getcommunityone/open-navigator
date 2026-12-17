@@ -1,25 +1,50 @@
-import { Link } from 'react-router-dom'
-import FollowTargetButton from '../FollowTargetButton'
+import { useEffect, useRef } from 'react'
+import { Link, useLocation } from 'react-router-dom'
+import NewsletterSignup from '../NewsletterSignup'
+import { GET_WEEKLY_HASH } from './townWeekly'
 import type { PlaceIdentity } from '../../api/places'
 
 /**
- * What a town page ends in when its action is to follow the town (#4204): the Our Town Weekly signup on the front page, and
- * the follow on Meetings and Show me my money. Both are the existing follow. Following a place is what brings its weekly
- * email, on Mondays, so there is no second list to join and no address box of its own.
+ * What a town page ends in when its action is to get the town's weekly email (#4204, #4251): one field and one press for a
+ * signed-out reader, the one-press follow for a signed-in one. `weekly` (a town with an edition) also links to the latest
+ * and past editions.
  */
 export default function TownFollow({ place, kind }: { place: PlaceIdentity; kind: 'weekly' | 'follow' }) {
   const weekly = `/this-week/${encodeURIComponent(place.jurisdiction_id)}`
+  const { hash, key } = useLocation()
+  const ref = useRef<HTMLElement | null>(null)
+  // Arriving from "Get Our Town Weekly" (on any town page) brings the box into view, each time it is pressed.
+  useEffect(() => {
+    const el = ref.current
+    if (hash !== GET_WEEKLY_HASH || !el) return
+    const show = () => el.scrollIntoView({ block: 'center' })
+    show()
+    el.focus({ preventScroll: true })
+    if (typeof ResizeObserver === 'undefined') return
+    // The stories above load after this and push the box down, so it is kept in view for a moment, until the reader moves.
+    const ro = new ResizeObserver(show)
+    const stop = () => ro.disconnect()
+    ro.observe(document.body)
+    const timer = window.setTimeout(stop, 8000)
+    const moves = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const
+    moves.forEach((m) => window.addEventListener(m, stop, { passive: true, once: true }))
+    return () => {
+      stop()
+      window.clearTimeout(timer)
+      moves.forEach((m) => window.removeEventListener(m, stop))
+    }
+  }, [hash, key])
   return (
-    <section className="mt-12 border-t-2 border-gray-900 pt-6" aria-labelledby="town-follow-heading" data-testid={`town-${kind}`}>
-      <h2 id="town-follow-heading" className="mb-3 text-2xl font-bold text-gray-900">
-        {kind === 'weekly' ? 'Our Town Weekly' : `Keep up with ${place.name}`}
+    <section ref={ref} tabIndex={-1} className="mt-12 scroll-mt-24 border-t-2 border-gray-900 pt-6 focus:outline-none" aria-labelledby="town-follow-heading" data-testid={`town-${kind}`}>
+      <h2 id="town-follow-heading" className="mb-1 text-2xl font-bold text-gray-900">
+        What&apos;s happening in {place.name}?
       </h2>
-      {kind === 'weekly' && <p className="-mt-2 mb-4 text-gray-700">Get {place.name} in your inbox every Monday. Follow the town to sign up.</p>}
-      <FollowTargetButton targetType="place" targetId={place.jurisdiction_id} name={place.name} showCount={false} />
+      <p className="mb-4 text-gray-700">Get the week&apos;s most important local decisions, upcoming meetings and community news every Monday.</p>
+      <NewsletterSignup jurisdictionId={place.jurisdiction_id} placeName={place.name} showEditionLink={false} />
       {kind === 'weekly' && (
         <p className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm font-semibold">
           <Link to={weekly} className="text-teal-800 underline">
-            Read the latest edition
+            View this week&apos;s edition
           </Link>
           <Link to={`${weekly}/archive`} className="text-teal-800 underline">
             View previous editions
