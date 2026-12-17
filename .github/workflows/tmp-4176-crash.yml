@@ -12,12 +12,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {name: base, args: 'tests'}
-          - {name: debugmalloc, args: 'tests', malloc: debug}
-          - {name: only-oauth, args: 'tests/test_oauth_account_link.py tests/test_oauth_auth_outcome.py tests/test_oauth_log_redaction.py tests/test_oauth_state_retry.py'}
-          - {name: sqlalchemy20, args: 'tests', pin: 'sqlalchemy<2.1'}
-          - {name: greenlet-old, args: 'tests', pin: 'greenlet==3.5.1'}
-          - {name: asyncpg-new, args: 'tests', pin: 'asyncpg==0.31.0'}
+          - {name: full-1}
+          - {name: full-2}
+          - {name: full-3}
+          - {name: full-debugmalloc, malloc: debug}
+          - {name: full-sqlalchemy20, pin: 'sqlalchemy<2.1'}
+          - {name: full-greenlet-old, pin: 'greenlet==3.5.1'}
+          - {name: full-verbose, args: '-v'}
     name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v4
@@ -39,11 +40,11 @@ jobs:
           ulimit -c unlimited
           sudo sysctl -w kernel.core_pattern=/tmp/core.%p
           set +e
-          python -m pytest -v -p no:cacheprovider ${{ matrix.args }} > /tmp/out.txt 2>&1
+          python -m pytest -q -p no:cacheprovider ${{ matrix.args }} > /tmp/out.txt 2>&1
           rc=$?
           echo "EXIT $rc"; df -h /tmp /dev/shm | cat
-          echo ==== LAST TESTS; grep -nE "PASSED|FAILED|ERROR|SKIPPED|::" /tmp/out.txt | tail -12
-          echo ==== FATAL; grep -nA25 -E "Fatal Python|Debug memory block" /tmp/out.txt | head -70
+          echo ==== LAST; grep -E "%\]| passed|PASSED|FAILED" /tmp/out.txt | tail -5
+          echo ==== FATAL; grep -nA25 -E "Fatal Python|Debug memory block" /tmp/out.txt | head -110
           echo ==== FAILURES; grep -E "FAILED" /tmp/out.txt | head -20
-          for c in /tmp/core.*; do [ -f "$c" ] && gdb -batch -ex "bt 40" -ex "info registers rip rsp" -ex "x/6i \$rip" "$(which python)" "$c" 2>/dev/null | tail -60; done
-          exit $rc
+          for c in /tmp/core.*; do [ -f "$c" ] && gdb -batch -ex "bt 45" -ex "info sharedlibrary" -ex "info registers rip rsp" -ex "x/6i \$rip" "$(which python)" "$c" 2>/dev/null | tail -60; done
+          echo ==== END; exit $rc
