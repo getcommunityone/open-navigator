@@ -5,7 +5,7 @@ title: "feat(web_app): report a mistake on a summary, transcript, decision, page
 author: jcbowyer
 reviewed_at: 2026-12-17
 reviewer: github-actions
-head_sha: 79afbfec6c835af5dc0d9f2a727cf93d9f277b6b
+head_sha: b3a1ad0773d89e61fc3f9b7dbda6a009442c5ff9
 verdict: approve
 ---
 
@@ -51,7 +51,7 @@ Automated review (#648) for PR #4293 on `feat/4284-report-a-mistake`. Heuristic 
 
 ## CI Status
 
-See the PR checks on `79afbfec6c83`.
+See the PR checks on `b3a1ad0773d8`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
