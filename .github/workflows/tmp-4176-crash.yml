@@ -12,13 +12,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {name: full-1}
-          - {name: full-2}
-          - {name: full-3}
-          - {name: full-debugmalloc, malloc: debug}
-          - {name: full-sqlalchemy20, pin: 'sqlalchemy<2.1'}
-          - {name: full-greenlet-old, pin: 'greenlet==3.5.1'}
-          - {name: full-verbose, args: '-v'}
+          - {name: pre-1}
+          - {name: pre-2}
+          - {name: pre-3}
+          - {name: pre-4}
+          - {name: pre-debugmalloc, malloc: debug}
+          - {name: pre-fresh-pyc, pyc: /tmp/fresh-pyc}
+          - {name: pre-sqlalchemy20, pin: 'sqlalchemy<2.1'}
     name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v4
@@ -32,6 +32,14 @@ jobs:
           pip install -q aiolimiter aiosqlite h2 zipfile-deflate64 google-genai
           if [ -n "${{ matrix.pin }}" ]; then pip install -q "${{ matrix.pin }}"; fi
           (sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends gdb) >/dev/null || echo "no gdb"
+      - name: the real job's earlier steps
+        run: |
+          python -m py_compile main.py
+          find api -name "*.py" -exec python -m py_compile {} \;
+          python -c "import main; print('ok')"
+          python -c "from api.app import app; print('ok')"
+          python -m models.odcs --check
+          python -m pytest -q -p no:cacheprovider packages/datamodels/tests
       - name: run
         env:
           REQUIRE_DB_TESTS: '1'
@@ -39,9 +47,10 @@ jobs:
         run: |
           ulimit -c unlimited
           sudo sysctl -w kernel.core_pattern=/tmp/core.%p
+          if [ -n "${{ matrix.pyc }}" ]; then export PYTHONPYCACHEPREFIX="${{ matrix.pyc }}"; fi
           set +e
-          python -m pytest -q -p no:cacheprovider ${{ matrix.args }} > /tmp/out.txt 2>&1
-          rc=$?
+          python -m pytest -q -p no:cacheprovider ${{ matrix.args }} 2>&1 | tee /tmp/out.txt | tail -2
+          rc=${PIPESTATUS[0]}
           echo "EXIT $rc"; df -h /tmp /dev/shm | cat
           echo ==== LAST; grep -E "%\]| passed|PASSED|FAILED" /tmp/out.txt | tail -5
           echo ==== FATAL; grep -nA25 -E "Fatal Python|Debug memory block" /tmp/out.txt | head -110
