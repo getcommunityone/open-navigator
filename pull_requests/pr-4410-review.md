@@ -4,55 +4,58 @@ branch: fix/4409-nonprofit-page-links
 title: "fix(nonprofits): link each nonprofit found to its page here, where giving starts"
 author: jcbowyer
 reviewed_at: 2026-12-17
-reviewer: github-actions
-head_sha: f4cc820bfa38f61a4469fa38103992b565833d58
-verdict: approve
+reviewer: claude-opus-5-5 (/pr-review)
+head_sha: ace80ad9de1a0c4654afa04d1e2be1dc1178e9d8
+verdict: approve-with-nits
 ---
 
-# PR Review: fix(nonprofits): link each nonprofit found to its page here, where giving starts
+# PR Review: link each nonprofit found to its page here (#4409)
 
 ## Summary
 
-Automated review (#648) for PR #4410 on `fix/4409-nonprofit-page-links`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+The Nonprofits search listed organizations with no way through to their page on our site, so the give flow could not
+be reached from a search (found by the visitor journey tests, #4392). The API now adds `master_org_id` to each result
+that has one of our organization pages, and the name links to `/organizations/<id>` only then.
 
-## Scope of Change
+## Scope of change
 
-- `api/app.py`
-- `api/main.py`
-- `api/routes/organizations.py`
-- `tests/test_nonprofit_org_pages_4409.py`
-- `web_app/src/pages/Nonprofits.test.tsx`
-- `web_app/src/pages/Nonprofits.tsx`
-- `web_docs/docs/development/site-map.md`
+- `api/routes/organizations.py`: `pages_for_eins()` and `with_org_pages()`. One query per search, by
+  `master_org_id = ANY($1)` (indexed). The `ein` column took 4.5 s locally, so it is not used.
+- `api/main.py`, `api/app.py`: both nonprofit search handlers call `with_org_pages`.
+- `web_app/src/pages/Nonprofits.tsx`: `NonprofitName` links only when a page exists; otherwise plain text.
+- Tests: `tests/test_nonprofit_org_pages_4409.py` (3), `Nonprofits.test.tsx` (5). Doc: `site-map.md`.
 
-## CI Status
+## Checks
 
-See the PR checks on `f4cc820bfa38`.
+- Local: 3 Python tests and 5 web tests passed. In the browser (production build, local API), 24 of the 25
+  Tuscaloosa results link to a page, and the link opens the organization page at 390 and 1280 px wide.
+- CI: see the PR's checks on `ace80ad9de1a`.
 
-## Scans (secrets, fabricated data, personal data, destructive data changes)
+## Rules
 
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+- Neutrality (#4310): a link is not a give link. Giving still depends on the organization page's own check, which
+  shows a give link only for an organization matched to its own EIN on the IRS list. Nothing here adds a give link
+  for a place of worship or a political group.
+- No invented data: a result without a page has no link; nothing is guessed.
+- Privacy: organizations only, no personal data.
 
 ## Findings
 
-### 🔴 Blocking (Critical)
+### 🔴 Blocking
 
 None.
 
-### 🟡 Should fix (Important)
+### 🟡 Should fix
 
-None from automated heuristics.
+None.
 
-### 🔵 Nit (Minor)
+### 🔵 Nits
 
-None from automated heuristics.
+- `organizations.py` already fails 51 ruff rules; the 6 new lines follow the file's existing style. A cleanup of the
+  whole file is separate.
+- Locally the give button doesn't show because `/api/donations/config` is off on this machine. The journey test
+  stands in for that answer and says so.
 
 ## Verdict
 
-**approve**
+**approve-with-nits**
