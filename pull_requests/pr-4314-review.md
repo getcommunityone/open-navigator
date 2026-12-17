@@ -4,9 +4,9 @@ branch: docs/4310-nonprofit-neutrality
 title: "docs(agents): nonprofit law and neutrality rules: information and research only, no positions"
 author: jcbowyer
 reviewed_at: 2026-12-17
-reviewer: github-actions, coordinator
-head_sha: 9e96a8fee183374f39f7c3587d7c3db5771138ba
-verdict: approve-with-nits
+reviewer: github-actions
+head_sha: 1ca081f8a5cfb417729f47f2d94d1ba879e970e0
+verdict: approve
 ---
 
 # PR Review: docs(agents): nonprofit law and neutrality rules: information and research only, no positions
@@ -20,11 +20,12 @@ Automated review (#648) for PR #4314 on `docs/4310-nonprofit-neutrality`. Heuris
 
 - `.claude/review-rubric.md`
 - `AGENTS.md`
+- `pull_requests/pr-4314-review.md`
 - `web_docs/docs/development/nonprofit-law-and-neutrality.md`
 
 ## CI Status
 
-See the PR checks on `9e96a8fee183`.
+See the PR checks on `1ca081f8a5cf`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
@@ -34,9 +35,6 @@ See the PR checks on `9e96a8fee183`.
 ## Strengths
 
 - Automated scans found no secret/credential patterns in added lines.
-- Coordinator read: the lobbying rules match 26 CFR 56.4911-2 as of 2026-12-15, and the other rows match the linked IRS and
-  California pages. The page says it is not legal advice and lists five questions for a lawyer.
-- The rule is stricter than the law on legislation (no position at all), and the page says so.
 
 ## Findings
 
@@ -50,8 +48,8 @@ None from automated heuristics.
 
 ### 🔵 Nit (Minor)
 
-- The notice line is required on new and changed pages only. Existing pages are not audited here; the one gap found is #4313.
+None from automated heuristics.
 
 ## Verdict
 
-**approve-with-nits**
+**approve**
