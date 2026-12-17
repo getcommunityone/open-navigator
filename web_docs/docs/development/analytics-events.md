@@ -33,11 +33,28 @@ phone number or email.
 
 ### Conversions (key events)
 
-One event name per action (owner, 2026-12-07). Each action the reader takes for themselves has an on-behalf version,
-because many readers act for a parent, a partner or a friend. The on-behalf events carry `method`: `text` (a prefilled
-text message), `voice_script` (a script to read or leave as a voicemail), `copy` or `native` (the device's share sheet).
+**Decision (owner, 2026-12-16, [#4121](https://github.com/getcommunityone/open-navigator/issues/4121)):** one key event per kind of conversion, with the details as parameters. The main ones are
+donations and the town newsletter. It replaces one name per action (2026-12-07), because Google allows only 30 key events
+per property and that list had filled them.
 
-| For yourself | On behalf of someone | When | Parameters |
+| Key event | When | Parameters |
+| --- | --- | --- |
+| `donation_completed` | A donation made through Every.org after an action (#2348). Sent by the server from Every.org's webhook, through the Measurement Protocol, on the session whose action prompted it. Needs `GA_MEASUREMENT_API_SECRET`. | `value`, `currency`, `content_type` (the action event), `method` (`communityone` or `nonprofit`), `topic`, `state_code` |
+| `subscribe_town_newsletter` | The server says a place's weekly email was turned on (#3577): on a new place follow (alongside `follow`), or from the email switch on the place page or in Settings → Following. Check it against `public.email_subscription_daily_count`. | none |
+| `set_alert` | The server says an alert was turned on. Today only a topic's (#3578): on a new topic follow (alongside `follow`), or from the alerts switch. Counted in the same view. | `content_type` (`topic`; `place` and `person` once those alerts exist) |
+| `follow` | A signed-in reader follows a place, a local leader or a topic (#3569). Only after the API confirms a new follow (`created: true`), never on the click. Check it against `public.follow_daily_count` ([Follows and subscriptions](./follows-and-subscriptions.md)). | `content_type` (`place`, `leader`, `topic`), `item_id` (the place's `jurisdiction_id` or topic slug; an official's id has a `/` and is dropped by `cleanParams`), `state_code` |
+| `sign_up` | A reader signs in for the first time, creating an account (#2595). The API's OAuth callback says so in its redirect (`auth=sign_up`), and the app sends the event once, then removes the parameter. | `method` (the sign-in provider, such as `google`) |
+| `take_action` | A reader does something for themselves. | `content_type` (the action's code, below), and that action's own parameters |
+| `share_action` | A reader sends an action to someone they're helping: a parent, a partner or a friend. | `content_type` (the action's code, below), `method`: `text` (a prefilled text message), `voice_script` (a script to read or leave as a voicemail), `copy` or `native` (the device's share sheet) |
+
+That is 7 key events. With GA's own `purchase`, 8 of 30 places are used.
+
+#### Action codes
+
+`track()` takes the code (`ConversionAction` in `analytics.ts`) and sends `take_action` or `share_action` with the code as
+`content_type`. `donation_completed` uses the same codes for the action that prompted it. A new action needs nothing in GA.
+
+| For yourself (`take_action`) | On behalf of someone (`share_action`) | When | Parameters |
 | --- | --- | --- | --- |
 | `add_local_gov_meeting` | `share_local_gov_meeting` | A city, county or school board meeting (upcoming `kind=meeting`), added to a calendar or sent to someone with its date, place and how to speak. | `topic`, `state_code`, `method` |
 | `add_local_shelter_meeting` | `share_local_shelter_meeting` | A nonprofit event held by an organization in the served shelter and housing resources (#2285). | `topic`, `state_code`, `method` |
@@ -51,21 +68,21 @@ text message), `voice_script` (a script to read or leave as a voicemail), `copy`
 | `call_health_center` | `share_health_center` | Calling a health center to book a visit, or sending its number and a booking script. | `state_code`, `method` |
 | `add_to_home_screen` | n/a | Adding the site to a phone (the browser's `appinstalled` event). | none |
 | `add_ai_assistant` | — | Copying the steps to add the MCP server to an AI assistant (#2307). Shown only once the hosted address is live. | `method` (the app: `claude`, `chatgpt`, `claude_code`, `codex`, `other`) |
-| `sign_up` | n/a | A reader signs in for the first time, creating an account (#2595). The API's OAuth callback says so in its redirect (`auth=sign_up`), and the app sends the event once, then removes the parameter. | `method` (the sign-in provider, such as `google`) |
-| `subscribe` | n/a | A signed-in reader follows a place, a local leader or a topic (#3569). Fired only after the API confirms a new follow (its answer says `created: true`), never on the click and never for a follow that was already there. One key event for every kind of subscription; later kinds (`topic_alert`, `place_alert`, `weekly_email`, `meeting_reminder`) reuse it with their own `content_type`. Check it against `public.follow_daily_count` ([Follows and subscriptions](./follows-and-subscriptions.md)). `weekly_email` (#3577) fires when the server says a place's weekly email was turned on: on a new place follow (alongside `place`, so one follow sends two) and from the email switch on the place page or in Settings → Following. Check it against `public.email_subscription_daily_count`. `topic_alert` (#3578) fires when the server says a topic's alerts were turned on: on a new topic follow (alongside `topic`) and from the alerts switch on a story page or in Settings → Following; it is counted in the same view. There is no `place_alert`: a followed place has its weekly email. | `content_type` (`place`, `leader`, `topic`, `weekly_email`, `topic_alert`), `item_id` (the place's `jurisdiction_id` or topic slug; an official's id has a `/` and is dropped by `cleanParams`; none for `weekly_email` or `topic_alert`), `state_code` |
-| `send_text` | n/a | Every text message sent from an action, whatever it was about. `content_type` says what was sent (the meeting kind, such as `local_gov_meeting`, or `representative`, `shelter`, `health_center`). | `content_type`, `topic`, `state_code` |
-| `donation_completed` | n/a | A donation made through Every.org after an action (#2348). Sent by the server from Every.org's webhook, through the Measurement Protocol, on the session whose action prompted it. Needs `GA_MEASUREMENT_API_SECRET`. | `value`, `currency`, `content_type` (the action event), `method` (`communityone` or `nonprofit`), `topic`, `state_code` |
+| `ask_city` | n/a | A reader opens a question to a city in their email, phone or clipboard (#4059, [Ask the city](./ask-the-city.md)). We can't see whether it was sent. | `topic`, `state_code`, `method` (`email`, `call`, `copy`) |
+| `city_reply_sent` | n/a | A reader sends us the city's reply. Fired only after the API confirms it is stored. | `topic`, `state_code` |
 
-`send_text` overlaps the `share_*` events: a text about a council meeting fires both `share_local_gov_meeting`
-(`method=text`) and `send_text` (`content_type=local_gov_meeting`). Use `send_text` to count texts across every action, and the `share_*` events
-to count on-behalf actions by kind. Never add the two together.
+A text also sends `send_text`, with its own `content_type` (the meeting kind, such as `local_gov_meeting`, or
+`representative`, `shelter`, `health_center`). It is not a key event: the same text is already a `share_action` with
+`method=text`. Never add the two together.
 
-The meeting actions fire now: Add to calendar and Send to someone on every upcoming item (#2353, [Take action](./take-action.md)).
-Contact your officials fires `call_representative`, `email_representative` and `share_representative` (#2360). Shelters come with the rest of #2305, health centers with #2306, and conferences with their list.
 Funnel step 3 is `select_content` with `content_type=action_open` and `item_id` = the action family (`meeting`, `representative`).
+The meeting code is picked by `meetingConversion(kind, isShelter)` in `analytics.ts`.
 
-The kind is picked by `meetingConversion(kind, isShelter)` in `analytics.ts`. In all, 26 key events (the 25 actions, `subscribe` among them, and `donation_completed`), under GA4's limit
-of 30 per property; a new kind of meeting adds two.
+#### Reports across the change
+
+Until the first deploy with #4121, the live site sent each action under its own name, and `subscribe` for follows, weekly
+emails and alerts. That data stays in GA under the old names. To compare periods, add the old event name to the new event
+with the same `content_type`. The `content_type` breakdown starts only when the dimension was registered (2026-12-16).
 
 ### Engagement (not conversions)
 
@@ -81,14 +98,47 @@ of 30 per property; a new kind of meeting adds two.
 Page views come from GA's enhanced measurement ("Page changes based on browser history events"). It must stay on in
 **Admin → Data streams → Web → Enhanced measurement**, because the app changes pages without reloading.
 
-## Marking key events in GA (owner)
+## Marking key events in GA (automatic)
 
-In GA, go to **Admin → Events** and mark every event in the conversions table above as a key event. They appear in that list
-after their first hit from the live site. To report on them by action, register `content_type`, `topic`,
-`state_code`, `level` and `method` under **Admin → Custom definitions → Custom dimensions** (scope: Event).
+[#4101](https://github.com/getcommunityone/open-navigator/issues/4101). `hosting.analytics.key_events` reads `KeyEvent` in `analytics.ts`, compares it with Google Analytics, and adds the key
+events that are missing. It also adds the custom dimensions reports use (`content_type`, `topic`, `state_code`, `level`,
+`method`). An event can be added before its first hit. It unmarks only the names in its own `RETIRED_EVENTS` list, and GA
+keeps the data already collected for them. It leaves every other key event alone.
+
+```bash
+python -m hosting.analytics.key_events           # list what is missing
+python -m hosting.analytics.key_events --apply   # add it
+```
+
+The deploy script runs it with `--apply` after each push. A failure there is a warning and never fails the deploy.
+
+**Set up once (owner).** It acts as a Google service account through your own `gcloud` sign-in, so there is no key file:
+
+```bash
+P=<google-cloud-project>; SA=ga-key-events@$P.iam.gserviceaccount.com
+gcloud services enable analyticsadmin.googleapis.com iamcredentials.googleapis.com --project $P
+gcloud iam service-accounts create ga-key-events --project $P --display-name "GA key events sync"
+gcloud iam service-accounts add-iam-policy-binding $SA --project $P \
+  --member "user:<your-google-account>" --role roles/iam.serviceAccountTokenCreator
+```
+
+Then in GA, go to **Admin → Property access management**, add the service account's email with the **Editor** role, and set
+`GA_ADMIN_SERVICE_ACCOUNT` to that email in `.env`.
+
+If GA answers "This email doesn't match a Google Account", it is refusing a new service account. On December 16, 2026 it refused
+`ga-key-events` and accepted one created in April, `communityone-api`, which the sync uses now. For an older account, skip the
+`create` line and run the last command with its email.
+
+Run `--apply` with a deploy, not before one: until the new site is live, it still sends the old names. In the 10 to 15
+minutes the Space takes to build, those few hits are collected but not counted as key events.
+
+**Google allows 30 key events per property.** The sync changes nothing when the result would pass 30, and a test fails when
+the site's list would.
 
 ## Adding an event
 
-1. Add the name to `AnalyticsEvent`, and any new parameter key to `AnalyticsParams` and `KEYS`, in `analytics.ts`.
+1. For something a reader does, add its code to `ConversionAction` and `ACTIONS`; it is counted under `take_action` or
+   `share_action` with no change in GA. For anything else, add the name to `AnalyticsEvent`. Add any new parameter key to `AnalyticsParams` and `KEYS`, in `analytics.ts`.
 2. Call `track()` where the reader acts, after the action succeeds (for example after the share sheet resolves).
-3. Add a row to the table above, and say whether it is a key event.
+3. Add a row to the tables above. A new key event goes in `KeyEvent`, and the next deploy marks it in GA. Add one only for a
+   new kind of conversion; a new variety of an existing kind is a `content_type`.

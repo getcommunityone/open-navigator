@@ -21,11 +21,20 @@ export interface ZipQuestion {
   choices: ZipChoice[]
 }
 
+/** Districts listed in one of the ZIP's counties (by mailing address), sent only when no district boundaries exist. */
+export interface SpecialDistrictCount {
+  county_jurisdiction_id: string
+  county_name: string
+  state_code: string
+  count: number
+}
+
 export interface ZipLookup {
   zip: string
   available: boolean
   resolved: ZipResolved[]
   questions: ZipQuestion[]
+  special_districts: SpecialDistrictCount[]
 }
 
 export async function fetchZipLookup(zip: string): Promise<ZipLookup> {
@@ -36,7 +45,31 @@ export async function fetchZipLookup(zip: string): Promise<ZipLookup> {
     available: d.available === true,
     resolved: Array.isArray(d.resolved) ? d.resolved : [],
     questions: Array.isArray(d.questions) ? d.questions : [],
+    special_districts: Array.isArray(d.special_districts)
+      ? d.special_districts.filter(
+          (c: Partial<SpecialDistrictCount>) =>
+            !!c && !!c.county_jurisdiction_id && !!c.county_name && !!c.state_code && Number(c.count) > 0,
+        )
+      : [],
   }
+}
+
+/**
+ * "Special districts in <County> (N)" (#2927). The districts are listed in that county, not the reader's own:
+ * without district boundaries we can't say which ones serve their home.
+ */
+export function specialDistrictsLabel(c: SpecialDistrictCount): string {
+  return `Special districts in ${c.county_name} (${Number(c.count).toLocaleString()})`
+}
+
+/** The Places list narrowed to that county's special districts; the page names the county in its headline. */
+export function specialDistrictsHref(c: SpecialDistrictCount): string {
+  const q = new URLSearchParams({
+    levels: 'special_district',
+    state: c.state_code,
+    district_county: c.county_jurisdiction_id,
+  })
+  return `/jurisdictions?${q.toString()}`
 }
 
 /** "62%" from a 0..1 share; never rounds a real share up to 100% or down to 0%. */

@@ -19,6 +19,7 @@ import {
   type DrillSite,
   type DrillProject,
   type DrillPassage,
+  type DrillReadingMeeting,
 } from '../../api/storyDrill'
 import { internalMeetingUrl, meetingPageHref } from '../../lib/meetingHref'
 import { hasQuoteText, highlightSnippet } from '../../lib/highlight'
@@ -207,6 +208,29 @@ function DisagreementRow({ m }: { m: DrillDisagreementMeeting }) {
   )
 }
 
+/** #1292: a meeting behind a "Who spoke" bar: its title (when on record), place and date, and a link to it. The reading
+ *  is of the whole meeting, so the link opens the meeting, not a moment. */
+function ReadingRow({ m }: { m: DrillReadingMeeting }) {
+  const href = meetingPageHref({ videoId: m.video_id })
+  const where = place(m.jurisdiction_name, m.state_code)
+  // The title line is the meeting's title, else its place; the meta line says what the title didn't.
+  const meta = [m.title ? where : '', m.date ?? ''].filter(Boolean).join(' · ')
+  return (
+    <li className="kpi-drill-row">
+      <p className="kpi-drill-title">{m.title ?? (where || 'Meeting')}</p>
+      <p className="kpi-drill-meta">
+        {meta}
+        {href && (
+          <>
+            {meta ? ' · ' : ''}
+            <Link to={href}>Open the meeting</Link>
+          </>
+        )}
+      </p>
+    </li>
+  )
+}
+
 /** #1292: a quoted meeting passage: its verbatim words (matched words marked), the meeting and a link to the moment. */
 function PassageRow({ m }: { m: DrillPassage }) {
   const href = internalMeetingUrl(m.jump_url) ?? internalMeetingUrl(m.video_url)
@@ -345,6 +369,7 @@ function rowsOf(pages: DrillPage[]): ReactNode[] {
     if (p.kind === 'claims') return p.items.map((c) => <ClaimRow key={c.job_claim_id} c={c} />)
     if (p.kind === 'sites') return p.items.map((s) => <SiteRow key={s.data_center_site_id} s={s} />)
     if (p.kind === 'projects') return p.items.map((x) => <ProjectRow key={x.project_id} p={x} />)
+    if (p.kind === 'readings') return p.items.map((m) => <ReadingRow key={m.video_id} m={m} />)
     if (p.kind === 'passages') return p.items.map((m) => <PassageRow key={m.data_center_meeting_mention_id} m={m} />)
     return p.items.map((c) => <CommentRow key={c.data_center_comment_id} c={c} />)
   })
@@ -360,6 +385,8 @@ export function drillSummary(d: DrillKind, first: DrillPage | undefined, scopeLa
   }
   if (first.kind === 'speakers') return `${fmt(n)} ${n === 1 ? 'speaker' : 'speakers'} · ${scopeLabel}`
   // #1676: a meeting's reading carries no time, so the list says its links open the whole recording.
+  if (first.kind === 'readings')
+    return `${fmt(n)} ${n === 1 ? 'meeting' : 'meetings'} · ${scopeLabel} · each link opens the whole meeting the AI read`
   if (first.kind === 'disagreement')
     return `${fmt(n)} ${n === 1 ? 'meeting' : 'meetings'} · ${scopeLabel} · each link opens the whole meeting; the moment is not on record`
   if (first.kind in RECORD_NOUN) {

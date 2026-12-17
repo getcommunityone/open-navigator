@@ -23,22 +23,31 @@ models:
         description: "External id; NCES id for school_district rows."
         data_type: varchar
       - name: org_name
+        description: "Organization name from public.organization_location, trimmed."
         data_type: varchar
       - name: organization_type
+        description: "Organization type as the source table gives it (for example school_district)."
         data_type: varchar
       - name: city
+        description: "City of the organization's location."
         data_type: varchar
       - name: state_code
+        description: "Two-letter state code, upper case (from the source's state column)."
         data_type: varchar(2)
       - name: county
+        description: "County of the organization's location, as given."
         data_type: varchar
       - name: telephone
+        description: "Phone number as given (unformatted text)."
         data_type: varchar
       - name: website
+        description: "Website as given in the source."
         data_type: text
       - name: latitude
+        description: "Latitude in decimal degrees."
         data_type: double precision
       - name: longitude
+        description: "Longitude in decimal degrees."
         data_type: double precision
       - name: domain
         description: "Normalized domain from website (extract_domain equivalent)."
@@ -47,6 +56,7 @@ models:
         description: "Phone reduced to digits only; matching uses >= 10 digits."
         data_type: varchar
       - name: dbt_loaded_at
+        description: "When dbt built this row (current_timestamp at run time)."
         data_type: timestamp with time zone
         constraints:
           - type: not_null
@@ -69,27 +79,37 @@ models:
           - unique
           - not_null
       - name: jurisdiction_name
+        description: "Jurisdiction name from public.jurisdictions_wikidata, trimmed."
         data_type: varchar
       - name: jurisdiction_type
+        description: "Jurisdiction type as the source table gives it (for example county, municipality or school district)."
         data_type: varchar
       - name: state_code
+        description: "Two-letter state code, upper case."
         data_type: varchar(2)
       - name: official_website
+        description: "Official website from Wikidata, as given."
         data_type: text
       - name: nces_id
+        description: "NCES school district id from Wikidata, when the jurisdiction is a school district."
         data_type: varchar
       - name: geoid
+        description: "Census GEOID from Wikidata, as given (text)."
         data_type: varchar
       - name: fips_code
+        description: "FIPS code from Wikidata, as given (text)."
         data_type: varchar
       - name: latitude
+        description: "Latitude in decimal degrees."
         data_type: double precision
       - name: longitude
+        description: "Longitude in decimal degrees."
         data_type: double precision
       - name: domain
         description: "Normalized domain from official_website."
         data_type: varchar
       - name: dbt_loaded_at
+        description: "When dbt built this row (current_timestamp at run time)."
         data_type: timestamp with time zone
         constraints:
           - type: not_null
@@ -114,20 +134,28 @@ models:
           - unique
           - not_null
       - name: jurisdiction_name
+        description: "Jurisdiction name from public.jurisdiction (its name column), trimmed."
         data_type: text
       - name: jurisdiction_type
+        description: "Jurisdiction type (the source's type column)."
         data_type: varchar
       - name: state_code
+        description: "Two-letter state code, upper case."
         data_type: varchar(2)
       - name: state_name
+        description: "Full state name (the source's state column)."
         data_type: varchar
       - name: county
+        description: "County name as given."
         data_type: varchar
       - name: geoid
+        description: "Census GEOID (text)."
         data_type: varchar
       - name: fips_code
+        description: "FIPS code (text)."
         data_type: varchar
       - name: website_url
+        description: "The jurisdiction's website as given."
         data_type: text
       - name: gov_domains
         description: "JSONB of associated .gov domains."
@@ -136,6 +164,7 @@ models:
         description: "Normalized domain from website_url."
         data_type: varchar
       - name: dbt_loaded_at
+        description: "When dbt built this row (current_timestamp at run time)."
         data_type: timestamp with time zone
         constraints:
           - type: not_null

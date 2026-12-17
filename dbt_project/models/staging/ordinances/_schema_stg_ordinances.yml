@@ -37,6 +37,20 @@ models:
           - not_null:
               config:
                 severity: warn
+      - name: platform_code
+        description: "Code of the source platform the ordinance was read from."
+      - name: platform_ordinance_id
+        description: "The ordinance's id on that platform."
+      - name: title
+        description: "Ordinance title, trimmed; null when blank."
+      - name: full_text
+        description: "Full text of the ordinance, when the source gives it."
+      - name: introduced_date
+        description: "Date the ordinance was introduced."
+      - name: final_action_date
+        description: "Date of the final action on the ordinance (for example adoption)."
+      - name: loaded_at
+        description: "When the loader landed the row."
 
   - name: stg_ordinance_amendments
     description: >
@@ -59,3 +73,11 @@ models:
           - not_null:
               config:
                 severity: warn
+      - name: identifier
+        description: "Amendment number as the source writes it; null when blank."
+      - name: description
+        description: "What the amendment changes, as the source describes it."
+      - name: amended_date
+        description: "Date of the amendment."
+      - name: loaded_at
+        description: "When the loader landed the row."

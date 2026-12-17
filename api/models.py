@@ -379,6 +379,77 @@ class PersonClaim(Base):
         return f"<PersonClaim {self.person_claim_id} {self.person_id} {self.status}>"
 
 
+class CommunitySiteClaim(Base):
+    """A signed-in user's claim on a government's hosted community page (#3912).
+
+    Grain: one row per (jurisdiction_id, user_id). ``jurisdiction_id`` is carried as text, not a FK, because
+    ``public.jurisdictions`` is a view in the default serving mode (the same reason as ``community_site_takedown``).
+    App-owned like ``person_claim``: created by ``Base.metadata.create_all``. ``status`` is 'verified' only when the
+    user's sign-in email hashes to the ``email_sha256`` of a current official of that government
+    (``verified_via='official_email'``, ``person_id`` that official); otherwise 'pending' for manual review.
+    Neither the email nor any hash is stored here.
+    """
+
+    __tablename__ = "community_site_claim"
+    __table_args__ = (
+        UniqueConstraint("jurisdiction_id", "user_id", name="uq_community_site_claim_place_user"),
+        CheckConstraint(
+            "status IN ('pending', 'verified', 'rejected')", name="ck_community_site_claim_status"
+        ),
+    )
+
+    community_site_claim_id = Column(Integer, primary_key=True)
+    jurisdiction_id = Column(Text, nullable=False, index=True)
+    user_id = Column(
+        Integer,
+        ForeignKey("user.user_id", ondelete="CASCADE", name="fk_community_site_claim_user"),
+        nullable=False,
+        index=True,
+    )
+    status = Column(String(10), nullable=False, default="pending")
+    verified_via = Column(String(32), nullable=True)
+    # The matching official (``person_government.person_id``), text with no FK: dbt rebuilds that relation.
+    person_id = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    updated_at = Column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False)
+
+    def __repr__(self):
+        return f"<CommunitySiteClaim {self.community_site_claim_id} {self.jurisdiction_id} {self.status}>"
+
+
+class CommunitySiteStatement(Base):
+    """A government's own links and short description on its hosted community page (#3912).
+
+    Grain: one row per ``jurisdiction_id`` (the government). Written only by a user whose ``community_site_claim`` for
+    that place is 'verified'; shown on the page as "From [government]", apart from the record, never over it. The GET
+    route shows it only while the claim it was written under is still verified, so rejecting a claim hides it.
+    ``jurisdiction_id`` is text with no FK, as on the claim and takedown tables (``public.jurisdictions`` is a view).
+    ``links`` is a JSON list of ``{"label", "url"}`` (at most 5, https only). No email or name is stored.
+    """
+
+    __tablename__ = "community_site_statement"
+
+    community_site_statement_id = Column(Integer, primary_key=True)
+    jurisdiction_id = Column(Text, nullable=False, unique=True)
+    community_site_claim_id = Column(
+        Integer,
+        ForeignKey(
+            "community_site_claim.community_site_claim_id",
+            ondelete="CASCADE",
+            name="fk_community_site_statement_claim",
+        ),
+        nullable=False,
+        index=True,
+    )
+    description = Column(Text, nullable=True)
+    links = Column(JSON, nullable=False, default=list)
+    created_at = Column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    updated_at = Column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False)
+
+    def __repr__(self):
+        return f"<CommunitySiteStatement {self.community_site_statement_id} {self.jurisdiction_id}>"
+
+
 class PersonProfileEdit(Base):
     """A proposed profile edit or feedback note from a claimant (#1062).
 
@@ -765,3 +836,52 @@ class ObituaryRemovalRequest(Base):
 
     def __repr__(self):
         return f"<ObituaryRemovalRequest {self.request_id} {self.status}>"
+
+
+# ============================================================================
+# ASK THE CITY (#4059)
+# ============================================================================
+# App-owned like contact_submission: created by Base.metadata.create_all, never copied by the serving sync. Neither table
+# holds who asked or who replied. Design: web_docs/docs/development/ask-the-city.md.
+
+
+class CityQuestionAsk(Base):
+    """When readers last opened a question for a place, so one city isn't asked again and again.
+
+    Grain: one row per place, topic and question. A date and a count only.
+    """
+
+    __tablename__ = "city_question_ask"
+
+    jurisdiction_id = Column(Text, primary_key=True)
+    topic_slug = Column(Text, primary_key=True)
+    question_key = Column(Text, primary_key=True)
+    last_asked_on = Column(Date, nullable=False)
+    ask_count = Column(Integer, nullable=False, default=1, server_default=text("1"))
+
+
+class CityQuestionReply(Base):
+    """A reply a reader got from a government, kept for the review queue (#4060) and never served.
+
+    Grain: one row per reply sent in. Emails and phone numbers are removed from ``reply_text`` before it is stored.
+    """
+
+    __tablename__ = "city_question_reply"
+    __table_args__ = (
+        CheckConstraint("status IN ('pending', 'owner', 'confirmed', 'rejected')", name="ck_city_question_reply_status"),
+        Index("ix_city_question_reply_place", "jurisdiction_id", "topic_slug", "status"),
+    )
+
+    city_question_reply_id = Column(Uuid, primary_key=True, default=uuid.uuid4)
+    jurisdiction_id = Column(Text, nullable=False)
+    topic_slug = Column(Text, nullable=False)
+    question_key = Column(Text, nullable=False)
+    reply_text = Column(Text, nullable=False)
+    source_url = Column(Text, nullable=True)
+    replied_on = Column(Date, nullable=True)
+    status = Column(Text, nullable=False, default="pending", server_default=text("'pending'"))
+    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc), server_default=func.now())
+    # Set by the review queue (#4060): who decided ("page_check", "agent" or "owner"), why, and when.
+    reviewed_by = Column(Text, nullable=True)
+    review_reason = Column(Text, nullable=True)
+    reviewed_at = Column(DateTime(timezone=True), nullable=True)

@@ -45,6 +45,7 @@ schema:
     name: meeting_comment_id
     logicalType: string
     physicalType: text
+    description: The comment in meeting_comment (FK); same value as data_center_comment_id.
     required: true
     relationships:
     - type: foreignKey
@@ -53,15 +54,18 @@ schema:
     name: video_id
     logicalType: string
     physicalType: text
+    description: The meeting recording's video ID (as in segmented_meeting and meeting_comment).
     required: true
   - id: meeting_date
     name: meeting_date
     logicalType: date
     physicalType: date
+    description: Date of the meeting the comment was made at, from segmented_meeting.
   - id: jurisdiction_id
     name: jurisdiction_id
     logicalType: string
     physicalType: text
+    description: The government whose meeting it was (FK to jurisdictions).
     relationships:
     - type: foreignKey
       to: jurisdictions.odcs.yaml#/schema/jurisdictions/properties/jurisdiction_id
@@ -69,34 +73,42 @@ schema:
     name: jurisdiction_name
     logicalType: string
     physicalType: text
+    description: Name of that government (city, county, etc.), copied from meeting_comment.
   - id: state_code
     name: state_code
     logicalType: string
     physicalType: text
+    description: 2-letter state code of the meeting's jurisdiction.
   - id: state
     name: state
     logicalType: string
     physicalType: text
+    description: Full state name of the meeting's jurisdiction.
   - id: start_seconds
     name: start_seconds
     logicalType: number
     physicalType: numeric(12, 3)
+    description: Seconds into the recording where the comment starts.
   - id: end_seconds
     name: end_seconds
     logicalType: number
     physicalType: numeric(12, 3)
+    description: Seconds into the recording where the comment ends.
   - id: word_count
     name: word_count
     logicalType: integer
     physicalType: int
+    description: Words in the comment's caption text (meeting_comment keeps only comments of 30 words or more).
   - id: speaker_display_name
     name: speaker_display_name
     logicalType: string
     physicalType: text
+    description: The speaker as "First L." from their self-introduction (never a full name); null when unknown or for a possible minor.
   - id: match_basis
     name: match_basis
     logicalType: string
     physicalType: text
+    description: 'Why the comment counts as about a data center: ''own_words'' (its own words name the Data centers topic) or ''same_block'' (it raises a data-center concern inside a comment period where enough other public comments name data centers; see the model header).'
     required: true
     quality:
     - type: library
@@ -117,6 +129,7 @@ schema:
     name: concern_count
     logicalType: integer
     physicalType: int
+    description: Number of data-center concerns the comment raises (cardinality of concern_keys).
   - id: reference_concern_count
     name: reference_concern_count
     logicalType: integer
@@ -126,22 +139,27 @@ schema:
     name: company_keys
     logicalType: array
     physicalType: text[]
+    description: Companies the comment names (comment_entity_terms keys), copied from meeting_comment.
   - id: person_keys
     name: person_keys
     logicalType: array
     physicalType: text[]
+    description: Public figures the comment names (comment_entity_terms keys), copied from meeting_comment.
   - id: mentions_ai
     name: mentions_ai
     logicalType: boolean
     physicalType: boolean
+    description: True when the comment says AI, artificial intelligence, ChatGPT, machine learning or similar (meeting_comment).
   - id: role_keys
     name: role_keys
     logicalType: array
     physicalType: text[]
+    description: Roles the speaker gave in their introduction (comment_role_terms keys, e.g. resident, property_owner, farmer, business), copied from meeting_comment.
   - id: possible_minor
     name: possible_minor
     logicalType: boolean
     physicalType: boolean
+    description: True when the introduction gives a child's age, grade or school year. Then no name, question or cue text is served for the comment.
   - id: meeting_speaker_id
     name: meeting_speaker_id
     logicalType: string

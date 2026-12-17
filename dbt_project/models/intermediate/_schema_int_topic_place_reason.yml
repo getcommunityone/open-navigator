@@ -17,8 +17,61 @@ models:
           combination_of_columns: [meeting_reading_side_id, reason_rank, place_level]
     columns:
       - name: meeting_reading_side_id
+        description: "The side tag (FK to meeting_reading_side). With reason_rank and place_level, the key."
         tests: [not_null]
-      - name: place_level
-        tests: [{accepted_values: {values: ['national', 'state', 'county']}}]
+      - name: video_id
+        description: "The meeting's recording, from meeting_reading_side."
+      - name: speaker_label
+        description: "Local speaker label in the meeting (never a name), from meeting_reading_side."
+      - name: speaker_display
+        description: "Roster-confirmed official name, else First L., else null (from meeting_reading_side)."
+      - name: video_url
+        description: "Link to the source recording, from meeting_reading_side."
+      - name: proposition_slug
+        description: "The question (sub-question of a topic_question topic), as <topic slug>.<p-number>-<name>."
+      - name: side
+        description: "The speaker's side on the question: 'for' or 'against'. Asked-question sides are left out."
+      - name: state_code
+        description: "2-letter state code of the meeting's government, from meeting_reading_side."
+      - name: jurisdiction_name
+        description: "Name of the government the recording is attached to, from topic_place_reading; null when none."
+      - name: county_key
+        description: >
+          5-digit county geoid the side is placed in: the government's own geoid for a county, the county from
+          jurisdiction_county_crosswalk for a city, town or municipality; null otherwise.
+      - name: reason_rank
+        description: "1 is the main reason, 2 an optional second (from meeting_reading_side_reason)."
+      - name: reason_kind
+        description: "reason, other or no_reason_given (off_topic tags are left out), from meeting_reading_side_reason."
+      - name: reason_id
+        description: "The listed reason (FK to topic_question_reason); null unless reason_kind = reason."
+      - name: evidence_quote_served
+        description: >
+          The classifier's evidence quote when it is word for word in the served turn text and holds no [name]; else
+          null (from meeting_reading_side_reason).
+      - name: evidence_start_seconds
+        description: "Second the evidence turn starts at in the recording."
+      - name: list_version
+        description: "The reason list version the tag used."
+      - name: cause
+        description: >
+          What the speaker says causes the problem, or what the policy will cause, in one short plain sentence (#3595).
+          Null when the speaker gave none or the main evidence quote is not served.
+      - name: moral_evaluation
+        description: "The speaker's judgment in one short plain sentence (#3595); null on the same terms as cause."
       - name: voice
+        description: >
+          'applicant' when the classifier's speaker_check is applicant_or_agent (the applicant, developer or someone
+          speaking for them); otherwise 'resident' (resident or unclear). Official or staff tags are left out.
         tests: [{accepted_values: {values: ['resident', 'applicant']}}]
+      - name: reason_key
+        description: >
+          The reason_id for a listed reason, else the reason_kind ('other' or 'no_reason_given'). No reason given
+          appears only when none of the speaker's tagged sides on that question and side in the meeting gave a reason.
+      - name: place_level
+        description: "Map level of this row: 'national', 'state' or 'county'. Each tag appears once per level it can be placed at."
+        tests: [{accepted_values: {values: ['national', 'state', 'county']}}]
+      - name: place_key
+        description: "The place at that level: 'US' for national, the state_code for state, the 5-digit county geoid for county."
+      - name: place_state
+        description: "2-letter state code of the place; null on the national row."

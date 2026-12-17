@@ -74,6 +74,7 @@ schema:
     name: publisher
     logicalType: string
     physicalType: text
+    description: 'Who published the story: news_item.publisher for feed rows (the outlet''s domain or name), the outlet line the person pasted for pasted rows. Null when not given.'
   - id: story_at
     name: story_at
     logicalType: timestamp

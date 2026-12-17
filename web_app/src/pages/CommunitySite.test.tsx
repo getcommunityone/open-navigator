@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
-import { CommunitySiteView } from './CommunitySite'
+import { CommunitySiteTakenDownView, CommunitySiteView, TAKEN_DOWN_FALLBACK, takenDownFromError } from './CommunitySite'
 import { NOT_OFFICIAL, governedLine, ineligibleLine, type CommunitySite } from '../lib/communitySites'
 
 const community: CommunitySite = {
@@ -89,5 +89,74 @@ describe('hosted community site (#2754)', () => {
     expect(ineligibleLine({ ...community, ineligible_reason: 'not_a_census_place' })).toContain('Census places, towns, townships and counties')
     expect(ineligibleLine({ ...community, ineligible_reason: 'consolidated_city' })).toContain('merged city and county')
     expect(ineligibleLine({ ...community, ineligible_reason: 'inactive_census_place' })).toContain('inactive or as a placeholder')
+  })
+})
+
+describe('a taken-down community page (#3912)', () => {
+  const gone = (detail: unknown) => ({ response: { status: 410, data: { detail } } })
+
+  it('reads a 410 as taken down, with the API message', () => {
+    expect(takenDownFromError(gone({ hidden: true, message: 'This community page was taken down at a request.' }))).toEqual({
+      taken_down: true,
+      message: 'This community page was taken down at a request.',
+    })
+  })
+
+  it('falls back to a plain message when the 410 carries none', () => {
+    expect(takenDownFromError(gone(undefined))?.message).toBe(TAKEN_DOWN_FALLBACK)
+    expect(takenDownFromError(gone({ hidden: true, message: '  ' }))?.message).toBe(TAKEN_DOWN_FALLBACK)
+  })
+
+  it('any other failure is not a takedown', () => {
+    expect(takenDownFromError({ response: { status: 404, data: { detail: 'Not found' } } })).toBeNull()
+    expect(takenDownFromError({ response: { status: 500 } })).toBeNull()
+    expect(takenDownFromError(new Error('network'))).toBeNull()
+    expect(takenDownFromError(undefined)).toBeNull()
+  })
+
+  it('shows only the message and a way home: no place name, no banner, no page content', () => {
+    const html = renderToStaticMarkup(
+      <MemoryRouter>
+        <CommunitySiteTakenDownView data={{ taken_down: true, message: TAKEN_DOWN_FALLBACK }} />
+      </MemoryRouter>,
+    )
+    expect(html).toContain('data-testid="community-taken-down"')
+    expect(html).toContain('Page taken down')
+    expect(html).toContain(TAKEN_DOWN_FALLBACK)
+    expect(html).toContain('href="/"')
+    expect(html).not.toContain(NOT_OFFICIAL)
+    expect(html).not.toContain('Who represents you')
+  })
+})
+
+describe('From [government] (#3912)', () => {
+  const government: CommunitySite = {
+    ...community,
+    kind: 'government',
+    place: { ...community.place, is_government: true },
+    from_government: {
+      government_name: 'Lakeview',
+      description: 'Town Hall is open weekdays 9 to 4.',
+      links: [{ label: 'Agendas', url: 'https://lakeview.example.org/agendas' }],
+      updated_at: '2026-12-16T12:00:00Z',
+    },
+  }
+
+  it("shows the government's own words, labelled as theirs, after the page heading", () => {
+    const html = render(government)
+    expect(html).toContain('data-testid="from-government"')
+    expect(html).toContain('From Lakeview')
+    expect(html).toContain('Written by Lakeview, not by CommunityOne.')
+    expect(html).toContain('Town Hall is open weekdays 9 to 4.')
+    expect(html).toContain('href="https://lakeview.example.org/agendas"')
+    expect(html.indexOf('<h1')).toBeLessThan(html.indexOf('From Lakeview'))
+    // The record stays: the not-official banner and the sections are all still there.
+    expect(html).toContain(NOT_OFFICIAL)
+    expect(html).toContain('Board of Supervisors')
+  })
+
+  it('shows nothing when no verified claimant wrote a statement', () => {
+    expect(render(community)).not.toContain('data-testid="from-government"')
+    expect(render({ ...government, from_government: null })).not.toContain('From Lakeview')
   })
 })

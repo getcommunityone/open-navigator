@@ -47,3 +47,17 @@ models:
           - accepted_values:
               arguments:
                 values: ['search']
+      - name: publisher
+        description: "Outlet name as pasted, trimmed; null when blank."
+      - name: title_key
+        description: "De-duplication key from the headline: lowercase letters and digits, single-spaced."
+      - name: publisher_key
+        description: "De-duplication key from the publisher: lowercase letters and digits, single-spaced; empty when no publisher."
+      - name: snippet
+        description: "The snippet Google News showed under the headline, trimmed; null when blank. Not served downstream."
+      - name: url
+        description: "A Google News search link for the headline (see url_kind)."
+      - name: pasted_at
+        description: "When the person saved the paste, from bronze.bronze_news_paste."
+      - name: saved_at
+        description: "When this story row was written to bronze."

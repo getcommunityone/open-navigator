@@ -33,3 +33,28 @@ models:
       - name: geom
         description: The area (WGS84 polygons, made valid).
         tests: [not_null]
+  - name: stg_place_license_count
+    description: >
+      The numbers a government itself gave for licenses in use, one row per (jurisdiction_id, topic_slug, area_kind,
+      counted_on): the place_license_count seed and the replies confirmed in the review queue (#4050, #4060).
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [jurisdiction_id, topic_slug, area_kind, counted_on]
+    columns:
+      - name: license_count
+        description: The number the government gave.
+        data_tests: [not_null]
+      - name: source_url
+        description: Where the number comes from.
+        data_tests: [not_null]
+      - name: jurisdiction_id
+        description: "The government (jurisdiction) that gave the number."
+      - name: topic_slug
+        description: "Topic the licenses are for (for example short-term rentals), as a slug."
+      - name: area_kind
+        description: "Kind of area counted; 'everywhere' means the whole place."
+      - name: counted_on
+        description: "Date the count is as of."
+      - name: what_counted
+        description: "What the number counts, in plain words."

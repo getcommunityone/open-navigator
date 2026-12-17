@@ -105,7 +105,8 @@ code inside each town's geoid. `place_county` is built in dbt from those:
 | Town or township | first 5 digits of its 10-digit geoid | `cousub_code` | 36,421 of 36,421 |
 | City | place polygon over county polygons; every county with at least 1% of the area, and always the largest | `place_boundary_overlay` | 32,312 (1,167 in two or more counties) |
 | City with no polygon | `jurisdiction_county_crosswalk` | `county_fips_enrichment` | 21 |
-| School district | the county holding the district's point | `district_point` | 10,856 of 10,893 |
+| School district | every county the NCES school district to county file gives it (#3513) | `nces_relationship_file` | not measured yet: waits for the file to be loaded and `place_county` rebuilt |
+| School district the NCES file lacks | the county holding the district's point | `district_point` | 10,856 of 10,893 before #3513 |
 
 `land_share` is the overlap share for cities, 1 for towns, and null where we have no area. What remains missing: a
 school district that crosses a county line shows in one county's roll-up only, because the warehouse has no school
@@ -125,9 +126,20 @@ line without writing. Still to do: download the file and run the loader (local m
 `nces_relationship_file` source in `place_county` (keeping `district_point` only for districts the file lacks), the
 dbt test that every school district with recorded meetings has a county, and the new coverage in the table above.
 
+**`place_county` reads the NCES file (#3513, second slice, 2026-12-16; held for the owner's dbt rebuild).**
+`stg_nces__school_district_county` shapes the bronze table: one row per (`district_geoid`, `county_geoid`),
+`land_share` = the district's land in that county / all its land, `vintage_year` as an integer. A part with no land
+(water only) is dropped unless it is the district's only part. `place_county` links each school district to every
+county the file gives it (`nces_relationship_file`, with `land_share`). `district_point` is kept only for districts
+the file lacks. The test `assert_place_county_school_district_with_meetings_has_county` lists school districts with
+recorded meetings (`recorded_meeting_year`) and no county. It warns on any and fails past 37, the gap before the
+file, so coverage can only get better. Still to do: load the file locally, rebuild `place_county` and its three
+downstream edition models, fill in the coverage row above, and lower the test's bound.
+
 
 **`place_county`**: one row per (jurisdiction_id, county_jurisdiction_id). PK on both columns; both are FKs to
-`jurisdictions`. Columns: `relationship_source` (`cousub_code` or `census_relationship_file`) and
+`jurisdictions`. Columns: `relationship_source` (`cousub_code`, `place_boundary_overlay`, `county_fips_enrichment`,
+`nces_relationship_file` or `district_point`) and
 `land_share` (the share of the place's land in that county, where the file gives it).
 
 **`weekly_edition`**: one row per place per week.
@@ -252,7 +264,11 @@ recent earlier week with a meeting.
 
 - `/this-week/<jurisdiction_id>` shows the latest edition.
 - `/this-week/<jurisdiction_id>/<week_start>` shows a given week, with previous and next links and the archive.
+- `/this-week/<jurisdiction_id>/archive` lists every past week, newest first (#4130).
 - The place page and the header's place picker link to "This week".
+- The account menu, signed in or out, links to "Past newsletters" (the archive of the reader's place) and to
+  "Newsletter and alerts" (Settings → Following, where the weekly email and topic alerts are switched on or off; signed
+  out, that page offers the sign-in buttons and returns the reader to it) (#4130, owner, December 16, 2026).
 
 As built (#3514, 2026-12-13): `web_app/src/pages/ThisWeek.tsx` (tests in `ThisWeek.test.tsx`), data calls in
 `web_app/src/api/editions.ts`. `/this-week?state=&city=` resolves the header's place and redirects to

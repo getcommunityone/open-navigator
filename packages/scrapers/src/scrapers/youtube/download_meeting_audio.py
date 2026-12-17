@@ -25,13 +25,20 @@ Then, for each video left, one at a time: download audio-only Opus with yt-dlp i
 WSL disk, upload it (``rclone copyto``), check the remote size, delete the temp copy, stamp the
 tracking columns, and sleep. A 403, a 429 or a YouTube bot check doubles the pause; ``--max-blocks``
 of them in a row stop the run (exit code 3) instead of retrying harder. No proxies and no custom user
-agent; the repo's existing cookies file is used if present. YouTube is reached only through the VPN
+agent; the repo's cookies file is sent only when YouTube asks for a sign-in. YouTube is reached only through the VPN
 (``vpn_guard``, #488).
+
+Open Publica meetings (#4127): a ``video_id`` of ``openpublica:<meeting_id>`` is not a YouTube id, so the recording is
+read from its own link in ``public.meeting_openpublica``. archive.org holds most of them, and some YouTube videos too;
+those come from archive.org (``llm.gemini.openpublica_audio.download_audio``: the small MP3 it lists, else the video,
+whose audio is extracted and the video deleted), one request at a time as ``open-navigator``, with no YouTube request.
+``--fetch-from archive|youtube`` runs one host only. Any other host is counted and left out (#1256).
 
 Examples::
 
     python -m scrapers.youtube.download_meeting_audio --data-centers-2026 --dry-run
     python -m scrapers.youtube.download_meeting_audio --data-centers-2026 --limit 3
+    python -m scrapers.youtube.download_meeting_audio --scope openpublica --year 2026 --fetch-from archive
     python -m scrapers.youtube.download_meeting_audio --scope data-centers --year 2026 \\
         --target local --output-dir /tmp/audio --limit 5
 """
@@ -83,14 +90,11 @@ SOURCE_FOLDERS: dict[str, str] = {
 AUDIO_EXTENSIONS = (".opus", ".m4a", ".mp3", ".webm", ".ogg", ".wav", ".aac", ".flac")
 EXIT_BLOCKED = 3
 
-_BLOCK_MARKERS = (
-    "http error 403",
-    "http error 429",
-    "too many requests",
-    "sign in to confirm",
-    "not a bot",
-    "403: forbidden",
-)
+#: The host refused the request: stop, never "try again signed in".
+_REFUSED_MARKERS = ("http error 403", "http error 429", "too many requests", "403: forbidden")
+#: YouTube's "Please sign in" answer.
+_SIGN_IN_MARKERS = ("sign in", "not a bot")
+_BLOCK_MARKERS = (*_REFUSED_MARKERS, "sign in to confirm", "not a bot")
 
 
 def repo_root() -> Path:
@@ -110,6 +114,12 @@ def is_block_error(message: str) -> bool:
     """True when a yt-dlp error means YouTube refused us (403, 429 or a bot check)."""
     low = (message or "").lower()
     return any(marker in low for marker in _BLOCK_MARKERS)
+
+
+def is_sign_in_error(message: str) -> bool:
+    """True when YouTube asked us to sign in, the one case the cookies file is for (AGENTS.md, #3483)."""
+    low = (message or "").lower()
+    return any(m in low for m in _SIGN_IN_MARKERS) and not any(m in low for m in _REFUSED_MARKERS)
 
 
 def is_audio_file(name: str) -> bool:
@@ -197,11 +207,20 @@ _SCOPE_VIDEOS: dict[str, str] = {
               AND jurisdiction_id IS NOT NULL
               AND event_date >= %(start)s AND event_date < %(end)s
             GROUP BY video_id""",
+    # Every Open Publica meeting of the year (#4127); archive.org keeps most of the recordings.
+    "openpublica": """
+            SELECT 'openpublica:' || meeting_id AS video_id, meeting_date::date AS meeting_date
+            FROM public.meeting_openpublica
+            WHERE meeting_date >= %(start)s AND meeting_date < %(end)s""",
 }
 SCOPES = tuple(_SCOPE_VIDEOS)
 #: Default Opus bitrate per scope. All meetings is about 300,000 hours, so it uses the owner's low-bitrate mono range
 #: (16-24 kbps, #2970; measured 10.9 MB an hour at 24 kbps, 29.4 MB at 64, #3898). Every scope uses it now.
-SCOPE_DEFAULT_KBPS: dict[str, int] = {"data-centers": DEFAULT_OPUS_KBPS, "all-meetings": DEFAULT_OPUS_KBPS}
+SCOPE_DEFAULT_KBPS: dict[str, int] = {
+    "data-centers": DEFAULT_OPUS_KBPS,
+    "all-meetings": DEFAULT_OPUS_KBPS,
+    "openpublica": DEFAULT_OPUS_KBPS,
+}
 
 
 def scope_sql(scope: str) -> str:
@@ -230,31 +249,76 @@ def scope_sql(scope: str) -> str:
             WHERE video_id IN (SELECT video_id FROM s)
             GROUP BY video_id
         ),
-        y AS (SELECT * FROM y0 JOIN t USING (video_id))
+        y AS (SELECT * FROM y0 JOIN t USING (video_id)),
+        -- Open Publica's own link for its meetings, and its archive.org copy of a YouTube video (#4127).
+        op AS (
+            SELECT
+                'openpublica:' || meeting_id AS op_id,
+                video_id AS youtube_id,
+                COALESCE(video_url, source_url) AS link,
+                COALESCE(video_url, source_url) ~ '^https?://(www[.])?archive[.]org/' AS on_archive,
+                COALESCE(video_url, source_url) ~ '^https?://([a-z]+[.])?(youtube[.]com|youtu[.]be)/' AS on_youtube,
+                title, jurisdiction_id, jurisdiction_name, state_code, duration_seconds
+            FROM public.meeting_openpublica
+        ),
+        copy AS (
+            SELECT DISTINCT ON (youtube_id) youtube_id, link
+            FROM op
+            WHERE on_archive AND youtube_id IN (SELECT video_id FROM s)
+            ORDER BY youtube_id, op_id
+        )
         SELECT
             s.video_id,
-            COALESCE(y.video_url, 'https://www.youtube.com/watch?v=' || s.video_id) AS video_url,
-            y.title,
+            COALESCE(
+                y.video_url,
+                CASE WHEN op.on_youtube THEN op.link END,
+                CASE WHEN s.video_id NOT LIKE 'openpublica:%%'
+                    THEN 'https://www.youtube.com/watch?v=' || s.video_id END
+            ) AS video_url,
+            CASE WHEN op.on_archive THEN op.link ELSE copy.link END AS media_url,
+            s.video_id LIKE 'openpublica:%%'
+                AND NOT COALESCE(op.on_archive OR op.on_youtube, false) AS other_host,
+            COALESCE(y.title, op.title) AS title,
             s.meeting_date,
             y.event_date,
             y.channel_id,
-            y.jurisdiction_id,
-            y.jurisdiction_name,
-            y.state_code,
-            COALESCE(NULLIF(BTRIM(c.channel_title), ''), y.jurisdiction_name) AS channel_title,
-            y.duration_minutes,
+            COALESCE(y.jurisdiction_id, op.jurisdiction_id) AS jurisdiction_id,
+            COALESCE(y.jurisdiction_name, op.jurisdiction_name) AS jurisdiction_name,
+            COALESCE(y.state_code, op.state_code) AS state_code,
+            COALESCE(NULLIF(BTRIM(c.channel_title), ''), y.jurisdiction_name, op.jurisdiction_name) AS channel_title,
+            COALESCE(y.duration_minutes, op.duration_seconds / 60.0)::float AS duration_minutes,
             y.audio_file_path,
             y.audio_downloaded_at
         FROM s
         LEFT JOIN y USING (video_id)
+        LEFT JOIN op ON op.op_id = s.video_id
+        LEFT JOIN copy ON copy.youtube_id = s.video_id
         LEFT JOIN public.meeting_video_kind k USING (video_id)
         LEFT JOIN LATERAL (
             SELECT channel_title FROM bronze.bronze_events_channels ch
             WHERE ch.channel_id = y.channel_id LIMIT 1
         ) c ON true
         WHERE COALESCE(k.is_public_meeting, true)
+          -- The same recording under its YouTube id is in scope already: store it once.
+          AND NOT EXISTS (SELECT 1 FROM s AS s2 WHERE s2.video_id = op.youtube_id)
         ORDER BY s.meeting_date, s.video_id
     """
+
+
+#: Which host a run downloads from (``--fetch-from``, #4127).
+FETCH_FROM = ("all", "archive", "youtube")
+
+
+def pick_host(rows: Iterable[dict[str, Any]], fetch_from: str) -> tuple[list[dict[str, Any]], int]:
+    """The rows this run downloads from ``fetch_from``, and how many sit on a host we don't download from yet."""
+    rows = list(rows)
+    usable = [r for r in rows if not r.get("other_host")]
+    other = len(rows) - len(usable)
+    if fetch_from == "archive":
+        usable = [r for r in usable if r.get("media_url")]
+    elif fetch_from == "youtube":
+        usable = [r for r in usable if not r.get("media_url")]
+    return usable, other
 
 
 def estimate(
@@ -579,20 +643,39 @@ def ydl_options(out_stem: Path, kbps: int, cookies: Path | None) -> dict[str, An
 
 
 def download_audio(
-    url: str, out_stem: Path, kbps: int, cookies: Path | None, *, transcode: bool = True
+    url: str, out_stem: Path, kbps: int, cookies: Path | None, *, transcode: bool = True, max_mb: int | None = None
 ) -> Path:
-    """Download one video's audio to ``<out_stem>.opus``; raise ``Blocked`` on a 403/429/bot check."""
+    """Download one recording's audio to ``<out_stem>.opus``; raise ``Blocked`` on a 403/429/bot check.
+
+    YouTube is asked without cookies. Only when it answers "sign in" is the cookies file sent, once. Sending a stale
+    file with every request got every sound file refused with a 403.
+
+    An archive.org link is read from archive.org (:func:`download_archive_audio`); anything else goes to yt-dlp.
+    """
+    from llm.gemini.openpublica_audio import archive_identifier
+
+    if archive_identifier(url):
+        return download_archive_audio(url, out_stem, kbps, max_mb)
+
     import yt_dlp
 
     from scrapers.youtube.vpn_guard import require_vpn
 
     require_vpn()
-    try:
-        with yt_dlp.YoutubeDL(ydl_options(out_stem, kbps, cookies)) as ydl:
+
+    def fetch(with_cookies: Path | None) -> None:
+        with yt_dlp.YoutubeDL(ydl_options(out_stem, kbps, with_cookies)) as ydl:
             ydl.download([url])
-    except (
-        Exception
-    ) as exc:  # yt-dlp raises DownloadError with the HTTP status in the text
+
+    try:
+        try:
+            fetch(None)
+        except Exception as exc:  # yt-dlp raises DownloadError with the answer in the text
+            if not (cookies and cookies.is_file() and is_sign_in_error(str(exc))):
+                raise
+            logger.info("  YouTube asks for a sign-in; trying once with the cookies file")
+            fetch(cookies)
+    except Exception as exc:
         if is_block_error(str(exc)):
             raise Blocked(str(exc)) from exc
         raise
@@ -600,6 +683,30 @@ def download_audio(
     if not out.is_file():
         raise RuntimeError(f"yt-dlp finished but {out.name} is missing")
     return transcode_if_needed(out, kbps) if transcode else out
+
+
+def download_archive_audio(url: str, out_stem: Path, kbps: int, max_mb: int | None = None) -> Path:
+    """One archive.org recording's audio as mono Opus at ``<out_stem>.opus`` (#4127).
+
+    A recording with no MP3 on archive.org comes as video, up to 13 GB; over ``max_mb`` it raises ``TooLarge``."""
+    from llm.gemini.openpublica_audio import DownloadRefused
+    from llm.gemini.openpublica_audio import download_audio as fetch
+
+    out = out_stem.with_name(out_stem.name + ".opus")
+
+    def straight_to_opus(src: Path, _mp3: Path) -> Path:
+        encode_opus(src, out, kbps)
+        return out
+
+    max_bytes = None if max_mb is None else max_mb * 1_000_000
+    try:
+        src = fetch(url, out_stem.parent, extract=straight_to_opus, max_bytes=max_bytes)
+    except DownloadRefused as exc:
+        raise Blocked(str(exc)) from exc
+    if src != out:  # the MP3 archive.org lists
+        encode_opus(src, out, kbps)
+        src.unlink()
+    return out
 
 
 def audio_bitrate_kbps(path: Path) -> float | None:
@@ -626,34 +733,24 @@ def audio_bitrate_kbps(path: Path) -> float | None:
     return path.stat().st_size * 8 / 1000 / seconds if seconds > 0 else None
 
 
+def encode_opus(src: Path, dest: Path, kbps: int) -> None:
+    """``src``'s audio as ``kbps`` mono Opus (voip profile: speech, for diarization, #2970).
+
+    16 kHz is the rate the diarization models read. With complexity 3 it costs less than half the CPU of ffmpeg's
+    defaults at the same size (#4127)."""
+    cmd = ["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(src), "-vn", "-ac", "1", "-ar", "16000"]
+    cmd += ["-c:a", "libopus", "-b:a", f"{kbps}k", "-application", "voip"]
+    cmd += ["-compression_level", "3", str(dest)]
+    subprocess.run(cmd, check=True)
+
+
 def transcode_if_needed(path: Path, kbps: int) -> Path:
     """Re-encode to ``kbps`` mono Opus (voip profile) when the copied stream is larger."""
     rate = audio_bitrate_kbps(path)
     if rate is None or rate <= kbps * TRANSCODE_SLACK:
         return path
     tmp = path.with_name(path.stem + ".enc.opus")
-    subprocess.run(
-        [
-            "ffmpeg",
-            "-nostdin",
-            "-v",
-            "error",
-            "-y",
-            "-i",
-            str(path),
-            "-vn",
-            "-ac",
-            "1",  # mono: speech for diarization (#2970)
-            "-c:a",
-            "libopus",
-            "-b:a",
-            f"{kbps}k",
-            "-application",
-            "voip",
-            str(tmp),
-        ],
-        check=True,
-    )
+    encode_opus(path, tmp, kbps)
     tmp.replace(path)
     logger.debug("  re-encoded {:.0f} → {} kbps", rate, kbps)
     return path
@@ -693,7 +790,10 @@ def fetch_scope(conn, scope: str, year: int) -> list[dict[str, Any]]:
         cur.execute(
             scope_sql(scope), {"start": date(year, 1, 1), "end": date(year + 1, 1, 1)}
         )
-        return [dict(r) for r in cur.fetchall()]
+        rows = [dict(r) for r in cur.fetchall()]
+    # End the read: a run lasts days, and an open transaction keeps dbt from swapping the tables it read (#4127).
+    conn.rollback()
+    return rows
 
 
 def record(conn, video_id: str, path: str, size_bytes: int) -> None:
@@ -777,6 +877,7 @@ def save_inventory(conn, p: Plan) -> None:
 class RunStats:
     done: int = 0
     failed: int = 0
+    too_large: int = 0
     uploaded_existing: int = 0
     not_recorded: int = 0
     bytes_uploaded: int = 0
@@ -829,6 +930,8 @@ def run(
     downloader: Callable[..., Path] = download_audio,
     sleeper: Callable[[float], None] = time.sleep,
 ) -> RunStats:
+    from llm.gemini.openpublica_audio import TooLarge
+
     stats = RunStats()
     for row, loc in p.on_target:
         path = target.display(loc.relpath)
@@ -867,7 +970,7 @@ def run(
         workdir = Path(tempfile.mkdtemp(prefix="audio_", dir=temp_root))
         try:
             local = downloader(
-                row["video_url"], workdir / row["video_id"], kbps, cookies
+                row.get("media_url") or row["video_url"], workdir / row["video_id"], kbps, cookies
             )
             stored = store_verified(target, local, relpath, move=True)
             stats.done += 1
@@ -885,11 +988,15 @@ def run(
         except RecordError as exc:
             stats.not_recorded += 1
             logger.error("  {}", str(exc)[:300])
+        except TooLarge as exc:
+            stats.too_large += 1
+            blocks_in_row = 0
+            logger.info("  left for later: {}", exc)
         except Blocked as exc:
             stats.failed += 1
             blocks_in_row += 1
             logger.warning(
-                "  blocked by YouTube ({}/{} in a row): {}",
+                "  blocked by the host ({}/{} in a row): {}",
                 blocks_in_row,
                 max_blocks,
                 str(exc)[:200],
@@ -994,6 +1101,18 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Temp dir on the WSL disk (default: system temp)",
     )
     p.add_argument("--dry-run", action="store_true")
+    p.add_argument(
+        "--fetch-from",
+        choices=FETCH_FROM,
+        default="all",
+        help="archive: only recordings archive.org holds (no YouTube request); youtube: only the rest (#4127)",
+    )
+    p.add_argument(
+        "--max-download-mb",
+        type=int,
+        default=2000,
+        help="Leave an archive.org file larger than this for later (default 2000; the MP3s are under 300)",
+    )
     p.add_argument("--limit", type=int, help="Download at most this many new videos")
     p.add_argument(
         "--opus-bitrate",
@@ -1031,7 +1150,9 @@ def main(argv: list[str] | None = None) -> int:
 
     args = parse_args(argv)
     conn = psycopg2.connect(database_url())
-    rows = fetch_scope(conn, args.scope, args.year)
+    rows, other_host = pick_host(fetch_scope(conn, args.scope, args.year), args.fetch_from)
+    if other_host:
+        logger.warning("{:,} recordings are on a host we don't download from yet (#1256): left out", other_host)
     est = estimate(rows, args.opus_bitrate)
     logger.info(
         "Scope {} {}: {videos:,} videos ({with_duration:,} with a duration, avg {avg_minutes} min) · "
@@ -1109,14 +1230,15 @@ def main(argv: list[str] | None = None) -> int:
         sleep_seconds=args.sleep_seconds,
         max_blocks=args.max_blocks,
         temp_root=temp_root,
-        downloader=functools.partial(download_audio, transcode=not args.no_transcode),
+        downloader=functools.partial(download_audio, transcode=not args.no_transcode, max_mb=args.max_download_mb),
     )
     logger.success(
-        "Finished: downloaded {} · uploaded existing {} · failed {} · stored but not recorded {} · "
+        "Finished: downloaded {} · uploaded existing {} · failed {} · too large {} · stored but not recorded {} · "
         "{:.2f} GB uploaded",
         stats.done,
         stats.uploaded_existing,
         stats.failed,
+        stats.too_large,
         stats.not_recorded,
         stats.bytes_uploaded / 1e9,
     )

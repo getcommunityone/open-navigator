@@ -37,8 +37,18 @@ _CONTEXT: ContextVar[dict[str, Any] | None] = ContextVar("llm_call_context", def
 # Labels a caller may set; anything else passed to llm_call_context is dropped,
 # so a transcript or prompt can never end up in the usage log by accident.
 CONTEXT_LABELS = (
-    "stage", "video_id", "jurisdiction_id", "api_mode", "api_key_name", "api_key_tier",
+    "stage", "step", "video_id", "jurisdiction_id", "api_mode", "api_key_name", "api_key_tier",
 )  # fmt: skip
+
+STEP_ENV = "LLM_USAGE_STEP"
+
+
+def current_step(context: dict[str, Any] | None = None) -> str | None:
+    """The batch step a call belongs to (#3031): a ``step`` label in the context, else ``LLM_USAGE_STEP``, which a
+    launcher sets for the worker it starts (``analyze-light``). ``None`` outside a launched step. The prompt
+    ``stage`` (``part1``, ``part2``, ``report``) stays separate, so a step's own spend can be told apart."""
+    step = (context or {}).get("step") or (os.environ.get(STEP_ENV) or "").strip()
+    return str(step) if step else None
 
 TOKEN_COLUMNS = (
     "input_token_count",
@@ -230,14 +240,15 @@ def append_row(prefix: str, row: dict[str, Any], *, when: datetime | None = None
 
 
 def _list_usd(
-    provider: str, model: str, api_mode: str | None, used: LLMCallUsage, when: datetime
+    provider: str, model: str, api_mode: str | None, used: LLMCallUsage, when: datetime, stage: str | None = None
 ) -> float | None:
     """The call's list price from ``prices.yaml``, or ``None`` when there is no sourced price or token count."""
     try:
         from llm.usage.prices import call_cost_usd, load_prices
 
         return call_cost_usd(
-            {"model": model, "api_mode": api_mode or "interactive", "called_at": when.isoformat(), **asdict(used)},
+            {"model": model, "api_mode": api_mode or "interactive", "called_at": when.isoformat(),
+             "stage": stage, **asdict(used)},
             load_prices(),
         )
     except Exception:  # noqa: BLE001 - a missing price file must never break usage logging
@@ -268,7 +279,7 @@ def record_llm_call(
     used = usage or LLMCallUsage()
     tier = context.get("api_key_tier")
     if list_usd is None and is_ok:
-        list_usd = _list_usd(provider, model, api_mode or context.get("api_mode"), used, when)
+        list_usd = _list_usd(provider, model, api_mode or context.get("api_mode"), used, when, context.get("stage"))
     if billed_usd is None and list_usd is not None:
         billed_usd = 0.0 if provider == "gemini" and tier == "free" else list_usd
     row: dict[str, Any] = {
@@ -278,6 +289,7 @@ def record_llm_call(
         "model": model,
         "api_mode": api_mode or context.get("api_mode") or "interactive",
         "stage": context.get("stage"),
+        "step": current_step(context),
         "video_id": context.get("video_id"),
         "jurisdiction_id": context.get("jurisdiction_id"),
         "run_id": run_id(),

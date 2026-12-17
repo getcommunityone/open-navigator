@@ -105,7 +105,7 @@ schema:
     name: jurisdiction_name
     logicalType: string
     physicalType: text
-    description: Where.
+    description: Name of the place (city, county or other government) where the meeting or decision happened, as the upstream meeting or decision row gives it.
   - id: state_code
     name: state_code
     logicalType: string

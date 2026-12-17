@@ -14,8 +14,24 @@ models:
         tests:
           - unique
           - not_null
+      - name: bronze_person_id
+        description: "Id of the surviving (most complete) row in bronze.bronze_persons_scraped."
+      - name: scrape_batch_id
+        description: "UUID of the scrape batch that produced the surviving row."
       - name: jurisdiction_id
         description: "Canonical {slug}_{geoid} jurisdiction id."
+      - name: state_code
+        description: "2-letter state code, from the scraped row."
+      - name: ocd_id
+        description: "OpenCivicData division id, when the scraper resolved one; NULL otherwise."
+      - name: source_page_url
+        description: "URL of the page the contact was scraped from (NULL when blank)."
+      - name: page_classification
+        description: "Scraper's label for the kind of page the contact came from (NULL when blank). Copied from bronze; values not documented upstream."
+      - name: extraction_method
+        description: "How the contact was extracted from the page (e.g. mailto_anchor); NULL when blank."
+      - name: contact_source
+        description: "Scraper's label for the contact's source (NULL when blank). Copied from bronze; meaning not documented upstream."
       - name: name
         description: "Cleaned/recovered person name (never null or junk — staging already filtered)."
         tests:
@@ -24,12 +40,30 @@ models:
         description: "Normalized name used for the dedup partition."
         tests:
           - not_null
+      - name: role
+        description: "Role or title text from the page (NULL when blank)."
+      - name: organization
+        description: "Organization or department text from the page (NULL when blank)."
+      - name: email
+        description: "Official contact email from the surviving row (NULL when blank)."
+      - name: phone
+        description: "Contact phone from the surviving row (NULL when blank)."
+      - name: mailing_address
+        description: "Mailing address from the surviving row (NULL when blank)."
+      - name: profile_url
+        description: "Link to the person's profile page on the source site (NULL when blank)."
       - name: has_email
         description: "TRUE when the surviving row carries an email."
+      - name: contact_details
+        description: "Extra contact details as captured by the scraper, passed through unchanged from bronze."
       - name: source_row_count
         description: "How many raw usable rows collapsed into this person (>=1)."
         tests:
           - not_null
+      - name: scraped_at
+        description: "Timestamp when the surviving row was scraped."
+      - name: loaded_at
+        description: "Timestamp when the surviving row was loaded into bronze."
 
   - name: int_jurisdictions
     description: >
@@ -147,7 +181,9 @@ models:
           - unique
           - not_null
       - name: website_source
-        description: "Upstream lineage: gsa, uscm, league, nces_directory, naco, wikidata, or override (seed)"
+        description: >
+          Upstream lineage: gsa, uscm, league (state municipal league directories, including the Texas league city
+          list), nces_directory, naco, wikidata, override (seed), state_directory, wikipedia, owner_lookup or census_cog
         tests:
           - not_null
           - accepted_values:
@@ -175,8 +211,9 @@ models:
         description: "Full state name"
       - name: jurisdiction_id
         description: >
-          int_jurisdictions GEOID key when matched. Non-GSA rows use name/GEOID joins from bronze.
+          int_jurisdictions jurisdiction_id ({slug}_{geoid}) when matched. Non-GSA rows use name/GEOID joins from bronze.
           GSA: URL origin match to USCM / NCES directory / NACo website first, else former name+city match.
+          A census-designated place id is replaced by the single active town/township of the same name nearby (#2577).
       - name: ingestion_date
         description: "When the bronze record was loaded"
       - name: transformed_at
@@ -204,12 +241,21 @@ models:
               arguments:
                 values: ['state', 'municipality', 'county', 'school_district']
       - name: discovered_at
+        description: "Timestamp (with time zone) when the discovery pipeline wrote this row."
       - name: homepage_url
+        description: "Homepage URL the discovery found for the jurisdiction (NULL when none)."
       - name: homepage_final_url
+        description: "Homepage URL after following redirects (NULL when none)."
       - name: gsa_matched_domain
+        description: "Hostname of the website that came from a GSA / int_jurisdiction_websites match, when one did; NULL otherwise."
       - name: discovery_source
+        description: "How the row was produced, e.g. deep_scrape (per-site crawl) or int_jurisdiction_websites_bulk (bulk GSA load)."
       - name: status
+        description: "Discovery outcome reported by the pipeline (e.g. success, partial, active, complete, unknown)."
       - name: completeness_score
+        description: >
+          0–1 score of how much the discovery found: weighted share of six categories (websites, YouTube channels,
+          meeting platforms, social media, other video, agenda portals).
       - name: payload
         description: "Full discovery JSON (websites, YouTube, platforms, social, etc.)"
       - name: jurisdiction_id
@@ -217,11 +263,16 @@ models:
       - name: census_or_payload_name
         description: "Best-effort display name from int_jurisdictions, state gazetteer, or payload"
       - name: transformed_at
+        description: "Timestamp when this model was built (current_timestamp at build time)."
 
   - name: int_trending_causes_by_jurisdiction
     description: |
-      Aggregates trending causes by jurisdiction based on decisions in the last 90 days.
-      Ranks causes by decision count and recency. Used to populate trending_causes JSON.
+      Aggregates policy decisions by cause and jurisdiction. Grain: one row per
+      (state_code, jurisdiction_name, cause), top 10 causes per jurisdiction. Built from the
+      event_policy_decision mart (decisions with a primary_theme and a jurisdiction_id; there is
+      no date window) and the policy_theme_cofog seed. Ranks causes by decision count, then
+      recency. Used to populate the trending_causes JSON in jurisdiction_state_aggregate.
+      Empty until decisions carry a primary_theme.
     columns:
       - name: state_code
         description: "Two-letter state code"
@@ -234,27 +285,27 @@ models:
         tests:
           - not_null
       - name: jurisdiction_type
-        description: "Type of jurisdiction (city, county, township)"
+        description: "Type of jurisdiction from event_policy_decision; 'city' when the source has none"
       - name: cause_category
-        description: "Cause category (NTEE major group or primary theme)"
+        description: "Cause label: the decision's primary_theme from the COFOG-based civic-theme vocabulary"
         tests:
           - not_null
       - name: cause_code
-        description: "Cause code (NTEE code or COFOG code)"
+        description: "COFOG code mapped from the theme via the policy_theme_cofog seed; NULL when the theme is not in the seed"
       - name: decision_count
-        description: "Number of decisions related to this cause in last 90 days"
+        description: "Number of decisions with this cause in the jurisdiction (all dates)"
         tests:
           - not_null
       - name: unique_topics
-        description: "Number of unique topics under this cause"
+        description: "Number of distinct decision headlines under this cause"
       - name: most_recent_decision
-        description: "Date of most recent decision for this cause"
+        description: "Meeting date (ISO date) of the most recent decision for this cause"
       - name: avg_days_old
-        description: "Average age (in days) of decisions for this cause"
+        description: "Average age in days (today minus meeting date) of decisions for this cause"
       - name: sample_headlines
-        description: "Array of up to 3 recent decision headlines"
+        description: "Array of up to 3 most recent decision headlines"
       - name: cause_rank
-        description: "Rank of this cause within the jurisdiction (1-10)"
+        description: "Rank of this cause within the jurisdiction (1-10; by decision count, then most recent decision)"
         tests:
           - not_null
   
@@ -284,6 +335,69 @@ models:
       classifier reports `is_junk = TRUE` / `is_government = FALSE`; `flag_reason`
       coalesces the heuristic reason with the classifier's `flag_reason`.
       Unclassified (NULL) channels are never auto-flagged.
+      Grain: one row per YouTube channel_id.
+    columns:
+      - name: id
+        description: "Same value as channel_id (kept for loaders that expect an id column)."
+      - name: channel_id
+        description: "YouTube channel id, from int_events_localview or int_jurisdiction_homepage_youtube_channels."
+      - name: channel_url
+        description: "Channel URL from bronze_event_youtube; when blank, https://www.youtube.com/channel/ plus channel_id."
+      - name: channel_title
+        description: "Channel title from bronze_events_channels; NULL when not scraped."
+      - name: channel_type
+        description: "Channel type from bronze_event_youtube (e.g. municipal, county, state, school, unknown); NULL when the channel has no YouTube row."
+      - name: subscriber_count
+        description: "Channel subscriber count from bronze_events_channels; NULL when not scraped."
+      - name: video_count
+        description: "Number of videos on the channel, from bronze_events_channels; NULL when not scraped."
+      - name: view_count
+        description: "Lifetime channel views from the About-tab scrape (bronze_events_channels); NULL when not scraped."
+      - name: channel_description
+        description: "Channel description text from bronze_events_channels; NULL when not scraped."
+      - name: channel_external_links
+        description: "JSONB of the links listed on the channel's About tab (bronze_events_channels); NULL when not scraped."
+      - name: in_localview
+        description: "TRUE when the channel appears in LocalView events (int_events_localview); FALSE when only homepage-discovered."
+      - name: in_jurisdictions_details
+        description: "TRUE when any matching path (LocalView geography, homepage link, event name, title, fuzzy homepage) tied the channel to a jurisdiction."
+      - name: on_public_website
+        description: "TRUE when a jurisdiction's own homepage links to the channel (exact or fuzzy homepage match)."
+      - name: in_wikidata
+        description: "Always FALSE here; Wikidata validation is not modeled yet."
+      - name: discovery_method
+        description: >
+          Which path tied the channel to its jurisdiction, in priority order: derived_from_localview,
+          derived_from_homepage_youtube_link, derived_from_localview_event_name, derived_from_title_match,
+          derived_from_fuzzy_homepage_youtube_link. Defaults to derived_from_localview when none matched.
+      - name: discovery_date
+        description: "Always NULL (date type); kept for loader compatibility."
+      - name: confidence_score
+        description: >
+          0–1 confidence of the jurisdiction match: 0.85 for LocalView geography, the match's own score for homepage,
+          event-name and title matches, the fuzzy homepage score minus 0.25, or 0.5 when nothing matched.
+      - name: jurisdictions
+        description: "JSONB array of matched int_jurisdictions rows (jurisdiction_id, jurisdiction_name, state_code, state, jurisdiction_type, geoid); NULL when none."
+      - name: jurisdiction_ids
+        description: "Array of matched jurisdiction ids, sorted; NULL when none."
+      - name: jurisdiction_id
+        description: "Scalar jurisdiction id: first sorted LocalView-geography match, else the best match from the other paths; NULL when none."
+      - name: state_code
+        description: "2-letter state code of the matched jurisdiction (first sorted for LocalView geography); NULL when none."
+      - name: state
+        description: "Full state name of the matched jurisdiction; NULL when none."
+      - name: is_verified
+        description: "TRUE when the classifier says the channel is government; NULL otherwise (no separate verification signal yet)."
+      - name: is_government
+        description: "Government classification from bronze_youtube_channel_classification; NULL when the channel is unclassified."
+      - name: flagged_as_junk
+        description: "TRUE when the title heuristic flags the channel, or the classifier says is_junk or not government."
+      - name: flag_reason
+        description: "Reason for the junk flag: the title-heuristic bucket (e.g. major news network, topic channel), else the classifier's flag_reason."
+      - name: loaded_at
+        description: "Latest LocalView loaded_at timestamp for the channel; NULL for homepage-only channels."
+      - name: last_updated
+        description: "Latest bronze_event_youtube last_updated for the channel, else loaded_at."
 
   - name: int_youtube__events
     description: >
@@ -301,8 +415,58 @@ models:
         tests:
           - unique
           - not_null
+      - name: event_id
+        description: "Stable SHA-derived integer id from the YouTube loader (legacy compat), from stg_youtube__event."
+      - name: title
+        description: "Video/meeting title (trimmed)."
+      - name: description
+        description: "Video description (trimmed)."
+      - name: event_date
+        description: "Meeting date (ISO date) derived from the title, else the upload day."
+      - name: published_at
+        description: "Timestamp when YouTube published the video."
+      - name: jurisdiction_id
+        description: "Jurisdiction id as landed on the YouTube row (not re-resolved here)."
+      - name: jurisdiction_name
+        description: "Jurisdiction name: LocalView's value when present, else the YouTube row's."
+      - name: jurisdiction_type
+        description: "Jurisdiction type: LocalView's value when present, else the YouTube row's."
+      - name: city
+        description: "City: LocalView city_name when present, else the YouTube row's."
+      - name: state_code
+        description: "2-letter state code (uppercase): LocalView's when present, else the YouTube row's."
+      - name: state
+        description: "State: LocalView's value when present, else the YouTube row's (full name or code as landed)."
+      - name: channel_id
+        description: "YouTube channel id: from int_localview_youtube_video_channels when mapped, else the YouTube row's."
+      - name: channel_url
+        description: "Channel URL from the YouTube row; when blank, https://www.youtube.com/channel/ plus channel_id."
+      - name: channel_type
+        description: "Derived channel classification from staging: municipal, county, state, school or unknown."
+      - name: meeting_type
+        description: "Meeting type label: LocalView's when present, else the YouTube row's."
+      - name: video_url
+        description: "Canonical YouTube watch URL."
+      - name: location_description
+        description: "Free-text location from the source video."
+      - name: view_count
+        description: "YouTube view count at load time."
+      - name: duration_minutes
+        description: "Video duration in minutes."
+      - name: like_count
+        description: "YouTube like count at load time."
+      - name: language
+        description: "Caption/video language code (defaults to 'en')."
+      - name: datasource
+        description: "Always 'youtube'."
+      - name: datasource_id
+        description: "Original source id (the YouTube video id)."
       - name: localview_enriched
         description: "TRUE when a LocalView row matched this video and contributed geography."
+      - name: source_ingested_at
+        description: "Timestamp the row was last updated/loaded in the bronze landing table."
+      - name: dbt_loaded_at
+        description: "Timestamp when this model was built."
 
   - name: int_jurisdiction_homepage_youtube_channels
     description: >
@@ -316,12 +480,56 @@ models:
         tests:
           - unique
           - not_null
+      - name: channel_url
+        description: "YouTube URL as found on the homepage (from payload youtube_channels or the youtube_channel_url column)."
       - name: jurisdiction_id
         description: "Canonical jurisdiction id for the homepage-discovered YouTube URL"
         tests:
           - not_null
+      - name: jurisdiction_name
+        description: "Jurisdiction name from int_jurisdictions."
+      - name: state_code
+        description: "2-letter state code from int_jurisdictions."
+      - name: state
+        description: "Full state name from int_jurisdictions."
+      - name: jurisdiction_type
+        description: "Jurisdiction type from int_jurisdictions (municipality, county, school_district, ...)."
+      - name: geoid
+        description: "Census GEOID of the jurisdiction."
+      - name: jurisdiction_class
+        description: "Which scraped table the row came from: state, municipality, county or school_district."
+      - name: homepage_url
+        description: "Homepage URL the discovery scraped."
+      - name: homepage_final_url
+        description: "Homepage URL after redirects."
+      - name: discovery_source
+        description: "How the discovery row was produced (e.g. deep_scrape), from the bronze scraped table."
+      - name: status
+        description: "Discovery outcome reported by the pipeline, from the bronze scraped table."
+      - name: completeness_score
+        description: "0–1 discovery completeness score from the bronze scraped table."
+      - name: channel_id
+        description: >
+          YouTube channel id: from the payload when present, else looked up in bronze_event_youtube by normalized URL,
+          then by @handle (only when the lookup gives exactly one id); NULL otherwise.
+      - name: channel_title
+        description: "Channel title from the discovery payload; NULL when absent."
+      - name: confidence_score
+        description: "Discovery confidence for the link (payload confidence or selection confidence); 0 when absent."
+      - name: video_count
+        description: "Channel video count from the discovery payload; 0 when absent."
+      - name: subscriber_count
+        description: "Channel subscriber count from the discovery payload; 0 when absent."
+      - name: view_count
+        description: "Channel view count from the discovery payload; 0 when absent."
+      - name: candidate_count
+        description: "How many jurisdiction candidates shared this normalized URL before the best one was kept (>=1)."
       - name: discovery_method
-        description: "Always derived_from_homepage_youtube_link for this model"
+        description: >
+          Discovery method from the payload or the scraped table's selection method; derived_from_homepage_youtube_link
+          when neither gives one
+      - name: transformed_at
+        description: "Timestamp when this model was built."
 
   - name: int_jurisdiction_meetings_scrape_youtube_channels
     description: >
@@ -331,47 +539,151 @@ models:
       ``sync_bronze_jurisdiction_youtube_from_meetings_scrape.py``.
     columns:
       - name: jurisdiction_id
+        description: "Canonical jurisdiction id from int_jurisdictions (matched on GEOID, state and type)."
         tests:
           - not_null
+      - name: jurisdiction_name
+        description: "Jurisdiction name from int_jurisdictions."
+      - name: state_code
+        description: "2-letter state code from int_jurisdictions."
+      - name: state
+        description: "Full state name from int_jurisdictions."
+      - name: jurisdiction_type
+        description: "county, municipality or school_district (from int_jurisdictions)."
+      - name: geoid
+        description: "Census GEOID of the jurisdiction."
+      - name: homepage_url
+        description: "Homepage URL the meetings crawl started from."
+      - name: manifest_scraped_at
+        description: "Timestamp when the crawl manifest was scraped (latest wins among duplicates)."
+      - name: manifest_relative_path
+        description: "Relative path of the crawl manifest file the link came from, as stored in bronze."
+      - name: channel_url
+        description: "YouTube channel URL as found by the crawl (video, embed, live and shorts links are excluded)."
       - name: channel_url_norm
+        description: "Lowercased URL with https, no www and no trailing slash; join key with channel_url sources."
         tests:
           - not_null
+      - name: channel_id
+        description: "YouTube channel id (UC + 22 characters) parsed from a /channel/ URL; NULL for @handle, /c/ and /user/ URLs."
+      - name: link_type
+        description: "link_type from the crawl's raw resource (e.g. channel); empty string when absent."
+      - name: discovered_on
+        description: "Page the link was found on, from the raw resource; NULL when absent."
+      - name: found_via
+        description: "How the crawler found the link, from the raw resource; NULL when absent."
+      - name: meeting_relevance
+        description: "meeting_relevance value from the raw resource, as text; meaning set by the crawler, not documented upstream."
+      - name: is_likely_meeting
+        description: "Crawler's flag that the resource looks meeting-related, from bronze."
+      - name: confidence_score
+        description: >
+          0–1 confidence: 0.85 channel link found on a meeting page, 0.80 other channel link, 0.78 @handle URL,
+          0.75 otherwise.
       - name: discovery_method
         description: "website_scrape for rows from meetings manifest YouTube links"
+      - name: raw_resource
+        description: "Full JSONB resource record from the crawl manifest."
+      - name: transformed_at
+        description: "Timestamp when this model was built."
 
   - name: int_events_channels_enriched
     description: |
       Enriched YouTube channels with event statistics and quality scoring.
       Adds event counts, activity status, quality scores based on validation sources.
       Used by events_channels_search mart.
+      Grain: one row per YouTube channel_id. All int_events_channels_registry columns pass through
+      unchanged; event statistics come from int_events_localview.
     columns:
       - name: channel_id
         description: "YouTube channel ID (unique)"
         tests:
           - unique
           - not_null
+      - name: id
+        description: "Same value as channel_id (from int_events_channels_registry)."
+      - name: channel_url
+        description: "Channel URL from int_events_channels_registry (canonical /channel/ URL when the source had none)."
+      - name: channel_title
+        description: "Channel title from int_events_channels_registry; NULL when not scraped."
+      - name: channel_type
+        description: "Channel type from int_events_channels_registry (e.g. municipal, county, state, school, unknown)."
+      - name: subscriber_count
+        description: "Channel subscriber count from int_events_channels_registry; NULL when not scraped."
+      - name: video_count
+        description: "Number of videos on the channel, from int_events_channels_registry; NULL when not scraped."
+      - name: view_count
+        description: "Lifetime channel views from int_events_channels_registry; NULL when not scraped."
+      - name: channel_description
+        description: "Channel description text from int_events_channels_registry; NULL when not scraped."
+      - name: channel_external_links
+        description: "JSONB of the channel's About-tab links, from int_events_channels_registry."
+      - name: in_localview
+        description: "TRUE when the channel appears in LocalView events."
+      - name: in_jurisdictions_details
+        description: "TRUE when any matching path tied the channel to a jurisdiction."
+      - name: on_public_website
+        description: "TRUE when a jurisdiction's own homepage links to the channel."
+      - name: in_wikidata
+        description: "Always FALSE upstream; Wikidata validation is not modeled yet."
+      - name: discovery_method
+        description: "Which path tied the channel to its jurisdiction (see int_events_channels_registry.discovery_method)."
+      - name: discovery_date
+        description: "Always NULL (date type); kept for loader compatibility."
+      - name: confidence_score
+        description: "0–1 confidence of the jurisdiction match, from int_events_channels_registry."
+      - name: jurisdictions
+        description: "JSONB array of matched jurisdictions, from int_events_channels_registry; NULL when none."
+      - name: jurisdiction_ids
+        description: "Array of matched jurisdiction ids, from int_events_channels_registry; NULL when none."
+      - name: jurisdiction_id
+        description: "Scalar matched jurisdiction id, from int_events_channels_registry; NULL when none."
+      - name: state_code
+        description: "2-letter state code of the matched jurisdiction; NULL when none."
+      - name: state
+        description: "Full state name of the matched jurisdiction; NULL when none."
+      - name: is_verified
+        description: "TRUE when the classifier says government; NULL otherwise."
+      - name: is_government
+        description: "Classifier's government flag; NULL when the channel is unclassified."
+      - name: flagged_as_junk
+        description: "TRUE when the title heuristic or the classifier flags the channel as non-government junk."
+      - name: flag_reason
+        description: "Reason for the junk flag; NULL when not flagged."
+      - name: loaded_at
+        description: "Latest LocalView loaded_at timestamp for the channel."
+      - name: last_updated
+        description: "Latest bronze_event_youtube last_updated for the channel, else loaded_at."
       - name: quality_score
-        description: "Quality score (0-1) based on validation sources"
+        description: >
+          Quality score (0-1) based on validation sources: 1.0 in Wikidata, 0.9 LocalView plus jurisdiction match,
+          0.85 LocalView only, 0.7 jurisdiction match only, 0.5 otherwise
         tests:
           - not_null
       - name: is_likely_government
-        description: "Boolean indicating if channel is likely a government channel"
+        description: >
+          Boolean indicating if channel is likely a government channel: the classifier's is_government when set, else
+          TRUE for Wikidata or unflagged LocalView channels, NULL for unflagged jurisdiction matches, FALSE otherwise
+      - name: jurisdiction_association_count
+        description: "Number of entries in the jurisdictions JSONB array (0 when NULL)."
       - name: event_count
-        description: "Number of events/videos associated with this channel"
+        description: "Number of distinct LocalView events (int_events_localview) on this channel; 0 when none"
       - name: event_jurisdiction_count
-        description: "Number of unique jurisdictions in channel's events"
+        description: "Number of distinct jurisdiction names in the channel's LocalView events; 0 when none"
       - name: activity_status
-        description: "Channel activity: active, recent, stale, inactive, no_videos"
+        description: >
+          Channel activity by days since the latest event: active (30 or fewer), recent (31-90), stale (91-365),
+          inactive (over 365), no_videos (no events)
         tests:
           - not_null
           - accepted_values:
               values: ['active', 'recent', 'stale', 'inactive', 'no_videos']
       - name: days_since_last_video
-        description: "Days since most recent video"
+        description: "Days since most recent video (today minus latest_video_date); NULL when no events"
       - name: first_video_date
-        description: "Date of first video"
+        description: "Date of the channel's earliest LocalView event; NULL when none"
       - name: latest_video_date
-        description: "Date of most recent video"
+        description: "Date of the channel's most recent LocalView event; NULL when none"
         tests:
           - not_null
       - name: full_name_normalized
@@ -389,21 +701,109 @@ models:
       Maps LocalView-derived YouTube channels to jurisdiction geography by linking
       LocalView events (jurisdiction_name/state) to Census place/school district GEOIDs
       and then to counties via the place→county crosswalk.
-  
+      Grain: one row per (channel_id, state_code, LocalView place name), built from the distinct
+      channel/place pairs in int_events_localview (datasource 'localview') left-joined to
+      int_localview_jurisdiction_geography. Geography columns are NULL when the place has no match.
+    columns:
+      - name: channel_id
+        description: "YouTube channel id derived for the LocalView events (from int_events_localview)."
+      - name: state_code
+        description: "2-letter state code of the LocalView event."
+      - name: place_name_raw
+        description: "LocalView jurisdiction_name as recorded; NULL when no geography row joined."
+      - name: place_name_clean
+        description: "Lowercased place name with government-body phrases stripped, used for matching to Census names."
+      - name: matched_type
+        description: "Which Census tier matched: municipality, school_district, county or township; NULL when unmatched."
+      - name: place_geoid
+        description: "7-digit Census place GEOID when matched as a municipality; NULL otherwise."
+      - name: school_district_geoid
+        description: "7-digit Census school district GEOID when matched as a school district; NULL otherwise."
+      - name: township_geoid
+        description: "10-digit Census county-subdivision GEOID when matched as a township; NULL otherwise."
+      - name: primary_county_geoid
+        description: >
+          5-digit county GEOID flagged primary: from the place→county crosswalk for municipalities, or the county itself
+          (direct match or township GEOID prefix). NULL when none.
+      - name: county_geoids
+        description: "Array of all 5-digit county GEOIDs the place overlaps, largest overlap first; NULL when none."
+
   - name: int_nonprofits_irs_with_zcta
     description: |
       IRS nonprofits enriched with 5-digit ZCTA (ZIP Code Tabulation Area).
       ZCTAs are Census geographic approximations of ZIP codes that provide
       statistical boundaries for geographic analysis. Includes ZCTA centroid
       coordinates and land/water area.
+      Grain: one row per IRS EIN (all bronze_organizations_nonprofits_irs columns, plus ZCTA, place and
+      county lookups by 5-digit ZIP). Disabled by default (enabled=false) because of cross-database references.
     columns:
+      - name: id
+        description: "Surrogate row id from bronze_organizations_nonprofits_irs."
       - name: ein
         description: "Employer Identification Number (primary key)"
         tests:
           - unique
           - not_null
+      - name: name
+        description: "Organization name from the IRS Business Master File."
+      - name: ico
+        description: "IRS BMF 'in care of' name line."
+      - name: street
+        description: "Street address from the IRS BMF."
+      - name: city
+        description: "City from the IRS BMF."
+      - name: state_code
+        description: "2-letter state code from the IRS BMF."
       - name: zip_code
         description: "Original ZIP code (may include ZIP+4)"
+      - name: group_exemption
+        description: "IRS group exemption number (as text)."
+      - name: subsection
+        description: "IRS 501(c) subsection code (as text)."
+      - name: affiliation
+        description: "IRS affiliation code (as text)."
+      - name: classification
+        description: "IRS classification code(s) (as text)."
+      - name: ruling
+        description: "IRS ruling date as text (year and month)."
+      - name: deductibility
+        description: "IRS deductibility code (as text)."
+      - name: foundation
+        description: "IRS foundation code (as text)."
+      - name: activity
+        description: "IRS activity codes (as text)."
+      - name: organization
+        description: "IRS organization type code (as text)."
+      - name: status
+        description: "IRS exempt-organization status code (as text)."
+      - name: tax_period
+        description: "Tax period of the latest return as text (year and month)."
+      - name: asset_cd
+        description: "IRS asset range code (as text)."
+      - name: income_cd
+        description: "IRS income range code (as text)."
+      - name: filing_req_cd
+        description: "IRS Form 990 filing requirement code (as text)."
+      - name: pf_filing_req_cd
+        description: "IRS private foundation filing requirement code (as text)."
+      - name: acct_pd
+        description: "Accounting period end month (as text)."
+      - name: asset_amt
+        description: "Total assets reported to the IRS, US dollars."
+      - name: income_amt
+        description: "Income amount reported to the IRS, US dollars."
+      - name: revenue_amt
+        description: "Revenue amount reported to the IRS, US dollars."
+      - name: ntee_cd
+        description: "NTEE classification code from the IRS BMF."
+      - name: sort_name
+        description: "IRS BMF sort name (secondary name line)."
+      - name: country
+        description: "Country from the IRS BMF (as text)."
+      - name: loaded_at
+        description: "Timestamp when the row was loaded into bronze."
+      - name: irs_list_date
+        description: "Date of the newest IRS list the organization appeared in; NULL when only older undated loads had it."
       - name: zip_code_5
         description: "Normalized 5-digit ZIP code"
       - name: zcta_5
@@ -416,6 +816,14 @@ models:
         description: "ZCTA land area in square miles"
       - name: zcta_water_area_sqmi
         description: "ZCTA water area in square miles"
+      - name: place_geoid
+        description: "7-digit Census place GEOID covering most of the ZCTA's land (bronze_jurisdictions_zip_place); NULL when none."
+      - name: zcta_place_name
+        description: "Name of that place; NULL when none."
+      - name: county_fips
+        description: "5-digit county GEOID covering most of the ZCTA's land (bronze_jurisdictions_zip_county); NULL when none."
+      - name: zcta_county_name
+        description: "Name of that county; NULL when none."
       - name: has_zcta_match
         description: "True if ZIP code matched to a ZCTA (expect ~95%)"
         tests:
@@ -427,14 +835,55 @@ models:
       ZCTAs are Census geographic approximations of ZIP codes that provide
       statistical boundaries for geographic analysis. Includes ZCTA centroid
       coordinates as fallback for organizations without geocoding.
+      Grain: one row per EIN (newest org_year_last per 9-digit EIN from
+      bronze_organizations_nonprofits_nccs_history, via the nccs_latest_per_ein macro), plus ZCTA, place and
+      county lookups by 5-digit ZIP. Disabled by default (enabled=false).
     columns:
+      - name: id
+        description: "Surrogate row id of the chosen row in bronze_organizations_nonprofits_nccs_history."
       - name: ein
         description: "Employer Identification Number (primary key)"
         tests:
           - unique
           - not_null
+      - name: ein2
+        description: "NCCS's alternate EIN field, as provided by NCCS (text)."
+      - name: ntee_irs
+        description: "NTEE code as assigned by the IRS."
+      - name: ntee_nccs
+        description: "NTEE code as assigned or corrected by NCCS."
+      - name: nteev2
+        description: "NTEE version 2 code from NCCS."
+      - name: nccs_level_1
+        description: "NCCS organization classification, level 1 (broadest)."
+      - name: nccs_level_2
+        description: "NCCS organization classification, level 2."
+      - name: nccs_level_3
+        description: "NCCS organization classification, level 3 (most detailed)."
+      - name: f990_org_addr_city
+        description: "Organization city from its Form 990 address."
+      - name: f990_org_addr_state
+        description: "2-letter state from its Form 990 address."
       - name: f990_org_addr_zip
         description: "Original ZIP code from 990 filing (may include ZIP+4)"
+      - name: f990_org_addr_street
+        description: "Street line from its Form 990 address."
+      - name: census_cbsa_fips
+        description: "Census Core-Based Statistical Area code of the geocoded address."
+      - name: census_cbsa_name
+        description: "Census Core-Based Statistical Area name."
+      - name: census_block_fips
+        description: "Census block FIPS code of the geocoded address."
+      - name: census_urban_area
+        description: "Census urban area of the geocoded address."
+      - name: census_state_abbr
+        description: "2-letter state from NCCS's Census geocoding."
+      - name: census_county_name
+        description: "County name from NCCS's Census geocoding."
+      - name: org_addr_full
+        description: "Full address string NCCS geocoded."
+      - name: org_addr_match
+        description: "Address the geocoder matched."
       - name: zip_code_5
         description: "Normalized 5-digit ZIP code"
       - name: zcta_5
@@ -443,6 +892,64 @@ models:
         description: "NCCS geocoded latitude (from address geocoding)"
       - name: longitude
         description: "NCCS geocoded longitude (from address geocoding)"
+      - name: geocoder_score
+        description: "NCCS geocoder match score for the address."
+      - name: geocoder_match
+        description: "NCCS geocoder match type label."
+      - name: bmf_subsection_code
+        description: "IRS 501(c) subsection code, from the BMF via NCCS."
+      - name: bmf_status_code
+        description: "IRS exempt-organization status code."
+      - name: bmf_pf_filing_req_code
+        description: "IRS private foundation filing requirement code."
+      - name: bmf_organization_code
+        description: "IRS organization type code."
+      - name: bmf_income_code
+        description: "IRS income range code."
+      - name: bmf_group_exempt_num
+        description: "IRS group exemption number."
+      - name: bmf_foundation_code
+        description: "IRS foundation code."
+      - name: bmf_filing_req_code
+        description: "IRS Form 990 filing requirement code."
+      - name: bmf_deductibility_code
+        description: "IRS deductibility code."
+      - name: bmf_classification_code
+        description: "IRS classification code."
+      - name: bmf_asset_code
+        description: "IRS asset range code."
+      - name: bmf_affiliation_code
+        description: "IRS affiliation code."
+      - name: org_ruling_date
+        description: "IRS ruling date as text, as provided by NCCS."
+      - name: org_fiscal_year
+        description: "Fiscal year, calendar year as 4-character text (bronze-native type)."
+      - name: org_ruling_year
+        description: "Year of the IRS ruling, calendar year as 4-character text (bronze-native type)."
+      - name: org_year_first
+        description: "First year the organization appears in the NCCS BMF history, calendar year as 4-character text."
+      - name: org_year_last
+        description: "Last (newest) year the organization appears, calendar year as 4-character text; picks the row kept per EIN."
+      - name: org_year_count
+        description: "Number of years the organization appears in the NCCS BMF history (integer)."
+      - name: org_pers_ico
+        description: "'In care of' name line from the BMF."
+      - name: org_name_sec
+        description: "Secondary organization name line."
+      - name: org_name_current
+        description: "Current organization name."
+      - name: org_fiscal_period
+        description: "Fiscal period code as text, as provided by NCCS."
+      - name: f990_total_revenue_recent
+        description: "Total revenue from the most recent Form 990, US dollars."
+      - name: f990_total_income_recent
+        description: "Total income from the most recent Form 990, US dollars."
+      - name: f990_total_assets_recent
+        description: "Total assets from the most recent Form 990, US dollars."
+      - name: f990_total_expenses_recent
+        description: "Total expenses from the most recent Form 990, US dollars."
+      - name: loaded_at
+        description: "Timestamp when the row was loaded into bronze."
       - name: zcta_latitude
         description: "Latitude of ZCTA centroid (fallback)"
       - name: zcta_longitude
@@ -455,6 +962,14 @@ models:
         description: "ZCTA land area in square miles"
       - name: zcta_water_area_sqmi
         description: "ZCTA water area in square miles"
+      - name: place_geoid
+        description: "7-digit Census place GEOID covering most of the ZCTA's land (bronze_jurisdictions_zip_place); NULL when none."
+      - name: zcta_place_name
+        description: "Name of that place; NULL when none."
+      - name: county_fips
+        description: "5-digit county GEOID covering most of the ZCTA's land (bronze_jurisdictions_zip_county); NULL when none."
+      - name: zcta_county_name
+        description: "Name of that county; NULL when none."
       - name: has_zcta_match
         description: "True if ZIP code matched to a ZCTA (expect ~95%)"
         tests:
@@ -472,20 +987,34 @@ models:
       census_county_name, ...) so the two consumers — jurisdiction_state_aggregate
       and int_nonprofits_with_county_fips — keep identical count/revenue/asset
       semantics. Replaces the un-built source('bronze','bronze_organizations_nonprofits').
+      Only organizations on the newest IRS list are kept (#3789); NCCS comes from its
+      history table, newest year per 9-digit EIN (#3827).
     columns:
       - name: ein
         description: "Employer Identification Number — primary key (unique per IRS EIN)."
         tests:
           - unique
           - not_null
+      - name: irs_id
+        description: "Surrogate row id from bronze_organizations_nonprofits_irs."
+      - name: org_name
+        description: "Organization name from the IRS BMF."
+      - name: city
+        description: "Org address city, from IRS BMF."
       - name: state_code
         description: "Org address state (2-letter), from IRS BMF."
-      - name: census_county_name
-        description: "NCCS census-geocoded county name (nullable; may be cross-state mis-geocoded — scrubbed downstream)."
-      - name: irs_revenue_amt
-        description: "IRS BMF revenue amount."
+      - name: zip_code
+        description: "Org address ZIP code from IRS BMF (may include ZIP+4)."
+      - name: ntee_cd
+        description: "NTEE classification code from IRS BMF."
       - name: irs_asset_amt
         description: "IRS BMF asset amount."
+      - name: irs_income_amt
+        description: "IRS BMF income amount, US dollars."
+      - name: irs_revenue_amt
+        description: "IRS BMF revenue amount."
+      - name: census_county_name
+        description: "NCCS census-geocoded county name (nullable; may be cross-state mis-geocoded — scrubbed downstream)."
 
   - name: int_nonprofits_with_county_fips
     description: |
@@ -506,10 +1035,11 @@ models:
       - Total matched: 1.6M nonprofits (82% of all nonprofits)
       - Unmatched: 348K (18%) - typically missing both county name and valid ZIP
       
-      **Actual enrichment:**
-      This is a documentation model. Actual enrichment is done via SQL script:
-      `pipeline/census/enrich_nonprofits_with_county_fips.sql`
-      
+      **Build:**
+      A dbt view (schema `public`) over int_nonprofits_unified, bronze_jurisdictions (counties) and
+      bronze_jurisdictions_zip_county. Grain: one row per EIN that matched a county by either method;
+      unmatched nonprofits are not in the view (both methods are inner joins).
+
       Used to:
       - Add county_fips column to bronze_organizations_nonprofits
       - Enable county-level nonprofit analysis and aggregation
@@ -522,7 +1052,23 @@ models:
           - not_null
       - name: org_name
         description: "Organization name"
-  
+      - name: city
+        description: "Org address city, from int_nonprofits_unified (IRS BMF)."
+      - name: state_code
+        description: "Org address state (2-letter), from int_nonprofits_unified (IRS BMF)."
+      - name: census_county_name
+        description: "NCCS census-geocoded county name from int_nonprofits_unified; NULL when NCCS had none."
+      - name: zip_code
+        description: "Org address ZIP code (may include ZIP+4), from int_nonprofits_unified."
+      - name: county_fips
+        description: "5-digit county FIPS code matched by county name (bronze_jurisdictions) or by single-county ZCTA."
+      - name: matched_county_name
+        description: "Name of the matched county, from bronze_jurisdictions or bronze_jurisdictions_zip_county."
+      - name: match_method
+        description: "How the county was matched: census_county_name (method 1) or zcta_single_county (method 2)."
+      - name: has_county_fips
+        description: "TRUE when county_fips is not null (always TRUE for rows in this view unless the source FIPS is null)."
+
   - name: int_jurisdictions_clean
     description: >
       Cleaned and standardized jurisdictions from Census Bureau data.
@@ -530,18 +1076,16 @@ models:
       FIPS code standardization, and data quality flags.
       
       Replaces: scripts/datasources/census/fix_geoid_format.py
+
+      Grain: one row per bronze.bronze_jurisdictions row (id). Built by select * from that source.
     columns:
       - name: id
         description: Primary key from bronze layer
         tests:
           - unique
           - not_null
-      - name: geoid_clean
-        description: Cleaned GEOID padded to correct length (2, 5, 7, or 10 digits)
-        tests:
-          - not_null
-      - name: fips_code_clean
-        description: Cleaned FIPS code padded to correct length
+      - name: name
+        description: "Jurisdiction name as stored in bronze_jurisdictions."
       - name: type
         description: Jurisdiction type (state, county, city, town, etc.)
         tests:
@@ -550,42 +1094,148 @@ models:
         description: 2-letter state abbreviation
         tests:
           - not_null
+      - name: state
+        description: "Full state name as stored in bronze_jurisdictions."
+      - name: county
+        description: "County name as stored in bronze_jurisdictions (meaning per row type not documented upstream)."
+      - name: geoid_clean
+        description: Cleaned GEOID padded to correct length (2, 5, 7, or 10 digits)
+        tests:
+          - not_null
+      - name: geoid_raw
+        description: "GEOID exactly as stored in bronze, before padding."
+      - name: fips_code_clean
+        description: Cleaned FIPS code padded to correct length
+      - name: fips_code_raw
+        description: "FIPS code exactly as stored in bronze, before padding."
+      - name: ansicode
+        description: "8-digit ANSI code, as stored in bronze."
+      - name: ncsid
+        description: "Legacy ncsid column copied from bronze; meaning not documented upstream."
+      - name: population
+        description: "Population as stored in bronze_jurisdictions (source and year not documented upstream)."
+      - name: area_sq_miles
+        description: "Land area in square miles, as stored in bronze."
+      - name: latitude
+        description: "Latitude, as stored in bronze."
+      - name: longitude
+        description: "Longitude, as stored in bronze."
+      - name: website_url
+        description: "Jurisdiction website URL, as stored in bronze."
+      - name: source
+        description: "Source label of the bronze row, as stored in bronze."
+      - name: created_at
+        description: "Timestamp the bronze row was created."
+      - name: updated_at
+        description: "Timestamp the bronze row was last updated."
       - name: jurisdiction_category
         description: High-level categorization of jurisdiction type
         tests:
           - accepted_values:
               values: ['municipality', 'census_designated_place', 'county', 'state', 'township', 'school_district', 'other']
-  
+      - name: state_fips_from_geoid
+        description: "First 2 characters of the raw GEOID (state FIPS); NULL when the GEOID is shorter than 2."
+      - name: transformed_at
+        description: "Timestamp when this model was built."
+      - name: missing_geoid
+        description: "TRUE when geoid_clean is NULL."
+      - name: missing_state_code
+        description: "TRUE when state_code is NULL."
+      - name: missing_name
+        description: "TRUE when name is NULL or blank."
+      - name: invalid_geoid_length
+        description: "TRUE when the padded GEOID has the wrong length for a state (2), county (5) or place type (7)."
+
   - name: int_jurisdictions_linked
     description: >
       Jurisdictions with normalized names and linking metadata.
       Prepares data for matching with external databases and building gold layer.
       
       Replaces: pipeline/census/link_cities_counties_to_search.py
+
+      Grain: one row per int_jurisdictions_clean row (id). No other tables are joined; the model adds
+      normalized names, search text and a name-length confidence score.
     columns:
       - name: id
         description: Primary key
         tests:
           - unique
           - not_null
-      - name: name_normalized
-        description: Normalized name with suffixes removed for fuzzy matching
+      - name: name
+        description: "Jurisdiction name from int_jurisdictions_clean."
       - name: name_clean
         description: Cleaned name with "City of" patterns standardized
+      - name: name_normalized
+        description: Normalized name with suffixes removed for fuzzy matching
+      - name: type
+        description: "Jurisdiction type from bronze (state, county, city, town, ...)."
+      - name: jurisdiction_category
+        description: "municipality, census_designated_place, county, state, township, school_district or other."
+      - name: state_code
+        description: "2-letter state abbreviation."
+      - name: state
+        description: "Full state name."
+      - name: county
+        description: "County name as stored in bronze_jurisdictions."
+      - name: geoid_clean
+        description: "GEOID padded to its standard length (2, 5, 7 or 10 digits)."
+      - name: geoid_raw
+        description: "GEOID as stored in bronze, before padding."
+      - name: fips_code_clean
+        description: "FIPS code padded for states and counties."
+      - name: fips_code_raw
+        description: "FIPS code as stored in bronze."
+      - name: ansicode
+        description: "8-digit ANSI code, as stored in bronze."
+      - name: ncsid
+        description: "Legacy ncsid column copied from bronze; meaning not documented upstream."
+      - name: population
+        description: "Population as stored in bronze_jurisdictions (source and year not documented upstream)."
+      - name: area_sq_miles
+        description: "Land area in square miles."
+      - name: latitude
+        description: "Latitude, as stored in bronze."
+      - name: longitude
+        description: "Longitude, as stored in bronze."
+      - name: website_url
+        description: "Jurisdiction website URL, as stored in bronze."
+      - name: source
+        description: "Source label of the bronze row."
+      - name: state_fips_from_geoid
+        description: "First 2 characters of the raw GEOID (state FIPS)."
       - name: search_text
         description: Concatenated searchable text (name + state + type)
       - name: match_confidence
         description: Confidence score for matching (0.5 to 1.0)
-  
+      - name: missing_geoid
+        description: "TRUE when geoid_clean is NULL."
+      - name: missing_state_code
+        description: "TRUE when state_code is NULL."
+      - name: missing_name
+        description: "TRUE when name is NULL or blank."
+      - name: invalid_geoid_length
+        description: "TRUE when the padded GEOID has the wrong length for its type."
+      - name: created_at
+        description: "Timestamp the bronze row was created."
+      - name: updated_at
+        description: "Timestamp the bronze row was last updated."
+      - name: transformed_at
+        description: "Timestamp when int_jurisdictions_clean was built."
+      - name: linked_at
+        description: "Timestamp when this model was built."
+
   - name: int_nonprofits_combined
     description: >
       Combined nonprofit data from IRS BMF and NCCS sources, deduplicated by EIN.
       Merges financial data, geographic data, and classifications.
-      Priority: NCCS for detailed financials, IRS for base organization info.
-      
+      Priority: NCCS wins for name, address, NTEE code and status; the IRS BMF supplies the other
+      BMF codes and the asset / income / revenue amounts. Each org also gets its latest GivingTuesday
+      990 filing and mission as gt990_* columns. Grain: one row per EIN (rows with no name or an EIN
+      shorter than 9 characters are dropped).
+
       Source Tables:
       - bronze_organizations_nonprofits_irs (1.95M orgs)
-      - bronze_organizations_nonprofits_nccs (1.8M orgs)
+      - bronze_organizations_nonprofits_nccs_history, newest year per EIN (nccs_latest_per_ein, #3969)
       
       Deduplication: Full outer join on EIN, COALESCE to prefer NCCS data
     columns:
@@ -599,13 +1249,19 @@ models:
         tests:
           - not_null
       - name: city
-        description: Organization city
+        description: Organization city. Null when the IRS or NCCS record has no address (2,808 on 16 Dec 2026).
         tests:
-          - not_null
+          - not_null:
+              config:
+                error_if: ">10000"
+                warn_if: ">10000"
       - name: state_code_clean
-        description: 2-letter state code (uppercase, cleaned)
+        description: 2-letter state code (uppercase, cleaned). Null with no address or a foreign one (4,292 on 16 Dec 2026).
         tests:
-          - not_null
+          - not_null:
+              config:
+                error_if: ">10000"
+                warn_if: ">10000"
       - name: ntee_code
         description: National Taxonomy of Exempt Entities classification code
       - name: datasource
@@ -614,24 +1270,74 @@ models:
           - not_null
           - accepted_values:
               values: ['irs_bmf', 'nccs', 'irs_bmf,nccs']
-      - name: city
-        description: "City from nonprofit address"
       - name: state_code
         description: "2-letter state code"
-      - name: census_county_name
-        description: "County name from NCCS geocoding (NULL for ZCTA-only matches)"
       - name: zip_code
-        description: "ZIP code (used for ZCTA matching when census_county_name is NULL)"
-      - name: county_fips
-        description: "5-digit county FIPS code from bronze_jurisdictions"
-      - name: matched_county_name
-        description: "County name that matched (from census or ZCTA lookup)"
-      - name: match_method
-        description: "How the match was made: 'census_county_name' or 'zcta_single_county'"
-      - name: has_county_fips
-        description: "True if county FIPS was successfully matched"
-        tests:
-          - not_null
+        description: "ZIP code"
+      - name: county
+        description: "County name from NCCS geocoding; null without one"
+      - name: street_address
+        description: "Street address (NCCS Form 990 address, else IRS BMF street); empty string when the source has none."
+      - name: subsection
+        description: "IRS 501(c) subsection code from the IRS BMF (as text)."
+      - name: affiliation
+        description: "IRS affiliation code from the IRS BMF (as text)."
+      - name: classification
+        description: "IRS classification code(s) from the IRS BMF (as text)."
+      - name: ruling
+        description: "IRS ruling date from the IRS BMF, as text (year and month)."
+      - name: foundation
+        description: "IRS foundation code from the IRS BMF (as text)."
+      - name: deductibility
+        description: "IRS deductibility code from the IRS BMF (as text)."
+      - name: status
+        description: "IRS exempt-organization status code: NCCS bmf_status_code when present, else the IRS BMF value."
+      - name: tax_period
+        description: "Tax period of the latest IRS return, as text (year and month)."
+      - name: assets
+        description: "Total assets from the IRS BMF, US dollars; NULL for NCCS-only orgs."
+      - name: income
+        description: "Income amount from the IRS BMF, US dollars; NULL for NCCS-only orgs."
+      - name: revenue
+        description: "Revenue amount from the IRS BMF, US dollars; NULL for NCCS-only orgs."
+      - name: accounting_period
+        description: "Accounting period end month from the IRS BMF (as text)."
+      - name: asset_code
+        description: "IRS asset range code (as text)."
+      - name: income_code
+        description: "IRS income range code (as text)."
+      - name: filing_requirement_code
+        description: "IRS Form 990 filing requirement code (as text)."
+      - name: pf_filing_requirement_code
+        description: "IRS private foundation filing requirement code (as text)."
+      - name: datasource_id
+        description: "Source id of the org: its EIN."
+      - name: last_updated
+        description: "Latest bronze loaded_at timestamp across the IRS and NCCS rows (1970-01-01 when both are null)."
+      - name: transformed_at
+        description: "Timestamp when this model was built."
+      - name: gt990_tax_year
+        description: "Tax year of the org's latest GivingTuesday 990 financial filing; NULL when none."
+      - name: gt990_total_revenue
+        description: "Form 990 total revenue (Part I line 12) from that filing, US dollars."
+      - name: gt990_total_expenses
+        description: "Form 990 total expenses (Part I line 18) from that filing, US dollars."
+      - name: gt990_total_assets
+        description: "Form 990 total assets at end of year from that filing, US dollars."
+      - name: gt990_total_liabilities
+        description: "Form 990 total liabilities from that filing, US dollars."
+      - name: gt990_net_assets
+        description: "Form 990 net assets from that filing, US dollars."
+      - name: gt990_total_contributions
+        description: "Form 990 total contributions from that filing, US dollars."
+      - name: gt990_program_service_revenue
+        description: "Form 990 program service revenue from that filing, US dollars."
+      - name: gt990_source_url
+        description: "URL of the underlying 990 XML in the GivingTuesday data lake."
+      - name: gt990_mission
+        description: "Mission statement (Form 990 Part I line 1) from the org's latest GivingTuesday mission filing; NULL when none."
+      - name: has_gt990_data
+        description: "TRUE when the org has a GivingTuesday financial or mission filing."
 
   - name: int_wikidata__jurisdictions_enriched
     description: |
@@ -662,10 +1368,50 @@ models:
           - not_null
           - accepted_values:
               values: ['county', 'city', 'school_district']
+      - name: jurisdiction_name
+        description: "Jurisdiction name from the seeded Wikidata base rows (Census name)."
       - name: wikidata_id
         description: "Matched Wikidata Q-item id (NULL when unmatched)."
+      - name: wikidata_label
+        description: "Wikidata item label of the matched item (NULL when unmatched)."
       - name: official_website
         description: "P856 official website (NULL when unmatched)."
+      - name: official_image_url
+        description: "Official image URL from Wikidata (NULL when unmatched or absent)."
+      - name: page_banner_image
+        description: "Page banner image from Wikidata (NULL when unmatched or absent)."
+      - name: locator_map_image
+        description: "Locator map image from Wikidata (NULL when unmatched or absent)."
+      - name: youtube_channel_id
+        description: "YouTube channel id listed on the Wikidata item (NULL when absent)."
+      - name: youtube_channel_url
+        description: "https://www.youtube.com/channel/ plus youtube_channel_id; NULL when no id."
+      - name: facebook_username
+        description: "Facebook username listed on the Wikidata item (NULL when absent)."
+      - name: facebook_url
+        description: "https://www.facebook.com/ plus facebook_username; NULL when no username."
+      - name: twitter_username
+        description: "Twitter/X username listed on the Wikidata item (NULL when absent)."
+      - name: twitter_url
+        description: "https://twitter.com/ plus twitter_username; NULL when no username."
+      - name: population
+        description: "Population from Wikidata (bigint; NULL when unmatched or absent). Not Census data."
+      - name: area_sq_km
+        description: "Area in square kilometres from Wikidata (NULL when unmatched or absent)."
+      - name: per_capita_income
+        description: "Per capita income from Wikidata (bigint; currency not checked here; NULL when absent)."
+      - name: number_of_households
+        description: "Number of households from Wikidata (NULL when absent)."
+      - name: median_age
+        description: "Median age in years from Wikidata (NULL when absent)."
+      - name: latitude
+        description: "Wikidata latitude when matched, else the Census internal-point latitude from the base row."
+      - name: longitude
+        description: "Wikidata longitude when matched, else the Census internal-point longitude from the base row."
+      - name: wikidata_fetched_at
+        description: "Timestamp the Wikidata enrichment was fetched (NULL when unmatched)."
+      - name: source_ingested_at
+        description: "ingestion_date of the seeded base row."
       - name: dbt_loaded_at
         description: "When this model was materialized."
         tests:
@@ -721,6 +1467,18 @@ models:
           Canonical event_id for event-mart rows (CDP/LocalView); for
           bronze_event_youtube rows (CivicSearch/API) it is that table's
           SHA-derived integer id.
+      - name: event_date
+        description: "Meeting date (ISO date) from the event mart or bronze_event_youtube."
+      - name: event_title
+        description: "Meeting or video title (event mart event_title, or bronze_event_youtube title)."
+      - name: jurisdiction_id
+        description: "Canonical jurisdiction id carried by the source row; NULL when the source has none."
+      - name: jurisdiction_name
+        description: "Jurisdiction name carried by the source row."
+      - name: state_code
+        description: "2-letter state code carried by the source row."
+      - name: state
+        description: "Full state name carried by the source row."
 
   - name: int_events_civicsearch__localview_xref
     description: >
@@ -737,6 +1495,8 @@ models:
         tests:
           - unique
           - not_null
+      - name: civicsearch_title
+        description: "Meeting/video title from CivicSearch (trimmed)."
       - name: is_in_event_union
         description: "TRUE when this vid_id matches a row in int_events_union."
         tests:
@@ -745,10 +1505,34 @@ models:
         description: "Canonical event_id from int_events_union; NULL when unmatched."
       - name: meeting_date
         description: "CivicSearch-reported meeting date."
+      - name: civicsearch_location
+        description: "CivicSearch's human-readable place name for the meeting (e.g. a school district and state)."
+      - name: location_query_id
+        description: "CivicSearch slug for the meeting's place."
+      - name: youtube_url
+        description: "Canonical YouTube watch URL for the meeting video."
       - name: num_snippets
         description: "Count of CivicSearch transcript snippets on this meeting."
       - name: num_topics
         description: "Count of distinct CivicSearch topic ids on this meeting."
+      - name: topic_ids
+        description: "JSONB array of distinct non-negative CivicSearch topic ids."
+      - name: event_date
+        description: "Meeting date (ISO date) from int_events_union; NULL when unmatched."
+      - name: event_title
+        description: "Meeting title from int_events_union; NULL when unmatched."
+      - name: jurisdiction_id
+        description: "Canonical jurisdiction id from int_events_union; NULL when unmatched or not geocoded."
+      - name: jurisdiction_name
+        description: "Jurisdiction name from int_events_union; NULL when unmatched."
+      - name: state_code
+        description: "2-letter state code from int_events_union; NULL when unmatched."
+      - name: state
+        description: "Full state name from int_events_union; NULL when unmatched."
+      - name: event_source
+        description: "int_events_union.source of the matched row (civicsearch, civicsearch_school, youtube_api or localview); NULL when unmatched."
+      - name: dbt_loaded_at
+        description: "Timestamp when the view was queried (current_timestamp at read time)."
 
   - name: int_jurisdiction_website_check_latest
     description: >
@@ -757,7 +1541,18 @@ models:
       check (null when none worked). Built from stg_jurisdiction_url_check.
     columns:
       - name: jurisdiction_id
-        description: "PK (tested unique and not null)."
+        description: "PK (tested unique and not null). Canonical jurisdiction id the checked URLs belong to."
         tests: [not_null, unique]
       - name: website_checked_at
+        description: "Timestamp (with time zone) of the jurisdiction's latest real website check."
         tests: [not_null]
+      - name: website_status
+        description: "HTTP status code (integer) returned by that latest check; NULL when it got no response (e.g. a timeout)."
+      - name: checked_url
+        description: "The URL the latest check requested."
+      - name: latest_working_url
+        description: >
+          Final URL (after redirects, else the requested URL) of the most recent working check (2xx/3xx with no
+          error); NULL when no check ever worked.
+      - name: latest_working_at
+        description: "Timestamp (with time zone) of that most recent working check; NULL when none worked."

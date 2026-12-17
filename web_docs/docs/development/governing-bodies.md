@@ -284,7 +284,18 @@ county governs an address, so a resident doesn't lobby a body with no say over i
   county's line for county matters. Each body we hold links to its meetings page (`/jurisdiction/<id>/meetings`); a
   body with a null `jurisdiction_id` gets no link. No match says to check the street number, city and ZIP; a 503 says
   the lookup is unavailable. The address is sent only to the lookup: it is not put in the page's URL.
-- Still to do under #244: a check on a set of known addresses near city limits (needs the network).
+- **Rate limit, no cache** (16 Dec 2026, cloud worker 1): `/api/governing-body` and `/api/governing-body/officials` share
+  a rule of 20 lookups a minute per client, bursts of 5 (`rate_limit_config` in `api/main.py`), because each lookup
+  calls the Census Geocoder once. Answers are deliberately not cached, in the response cache or in memory: a cache
+  would keep the address, which the privacy rule forbids. A test holds both.
+- **Live check near city limits** (16 Dec 2026, cloud worker 3): `tests/test_governing_body_live_244.py` runs the
+  Census match and `pick_bodies` on eight public buildings in six states and pins the answer Census gave that day:
+  Tuscaloosa and Northport (two cities across the river, one county), Las Vegas City Hall (`incorporated_place`) and
+  the Strip (`county`: a Las Vegas address outside the city's limits, governed by Clark County), Cranberry Township, PA
+  and Meridian charter township, MI (`town_or_township`; Okemos is a census-designated place, so it never governs),
+  Newark, NJ and Edina, MN. Every address is a public building, never a home. It is marked `live`, so CI skips it; run it
+  with `RUN_LIVE_TESTS=1 python -m pytest -q tests/test_governing_body_live_244.py`. A failure means Census boundaries
+  moved or the layer rule broke. All eight passed on 2026-12-16.
 
 ## The officials of the body that governs an address (#245, first part)
 

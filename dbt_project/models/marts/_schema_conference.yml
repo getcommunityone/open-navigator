@@ -25,23 +25,29 @@ models:
           - type: primary_key
         data_tests: [unique, not_null]
       - name: conference_name
+        description: "The conference title as CoC Alliance lists it (the event's name)."
         data_type: text
         constraints:
           - type: not_null
       - name: organizer_name
+        description: "The organizer as CoC Alliance lists it; null when none is given."
         data_type: text
       - name: start_date
+        description: "First day of the conference edition, as listed."
         data_type: date
         constraints:
           - type: not_null
       - name: end_date
+        description: "Last day of the conference edition; the start date when the listing gives no end date."
         data_type: date
       - name: venue_name
+        description: "Venue part of the listed location (the text before the city in \"Venue, City, ST\"); null when the location has no venue or no state code."
         data_type: text
       - name: city
         description: "City from the listed location; null while the page says the city is not posted."
         data_type: text
       - name: state_code
+        description: "2-letter state code: the trailing code of the listed location; null when the location has none (e.g. a city not posted yet)."
         data_type: text
       - name: state
         description: "Full state name for state_code."
@@ -59,10 +65,12 @@ models:
         description: "The organizer's page for the conference."
         data_type: text
       - name: source_url
+        description: "The CoC Alliance page the listing was read from; credited on every row."
         data_type: text
         constraints:
           - type: not_null
       - name: source_name
+        description: "Always 'CoC Alliance', the list this row comes from."
         data_type: text
         constraints:
           - type: not_null
@@ -81,10 +89,13 @@ models:
               config:
                 severity: warn
       - name: latitude
+        description: "Latitude (WGS84 decimal degrees) of the matched city in our jurisdictions mart, not of the venue; null when jurisdiction_id is null."
         data_type: double precision
       - name: longitude
+        description: "Longitude (WGS84 decimal degrees) of the matched city in our jurisdictions mart, not of the venue; null when jurisdiction_id is null."
         data_type: double precision
       - name: scraped_at
+        description: "When the CoC Alliance page copy used for this row was scraped (newest scrape batch only)."
         data_type: timestamp with time zone
 
   - name: conference_topic_link
@@ -101,6 +112,7 @@ models:
         columns: [conference_id, topic_id]
     columns:
       - name: conference_id
+        description: "FK -> conference.conference_id. Part of the primary key."
         data_type: text
         constraints:
           - type: not_null
@@ -109,6 +121,7 @@ models:
             to_columns: [conference_id]
         data_tests: [not_null]
       - name: topic_id
+        description: "FK -> civicsearch_topic.topic_id; always 100018 (homelessness-and-shelters). Part of the primary key."
         data_type: integer
         constraints:
           - type: not_null
@@ -117,6 +130,7 @@ models:
             to_columns: [topic_id]
         data_tests: [not_null]
       - name: match_basis
+        description: "Why the conference links to the topic: always 'source_list' (every conference on the CoC Alliance list is a homelessness and housing conference)."
         data_type: text
         constraints:
           - type: not_null

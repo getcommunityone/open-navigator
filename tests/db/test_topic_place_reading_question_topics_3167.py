@@ -46,7 +46,7 @@ def test_vote_under_a_topic_with_no_question_makes_no_row(seeded_db: str) -> Non
                     ('v2', 'p1', 'j_city', '2026-12-10', true);
                 CREATE TEMP TABLE tmp_meeting_reading_side (
                     topic_id integer, proposition_slug text, video_id text, prompt_version text,
-                    speaker_label text, speaker_group text, side text
+                    speaker_label text, speaker_group text, side text, speaker_meeting_label text
                 );
                 CREATE TEMP TABLE tmp_topic_question (topic_id integer, proposition_slug text);
                 INSERT INTO tmp_topic_question VALUES ({ASKED}, 'asked.q1');

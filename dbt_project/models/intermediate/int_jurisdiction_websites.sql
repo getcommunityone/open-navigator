@@ -266,8 +266,7 @@ jurisdiction_match AS (
          OR (
                 -- Mailing city, or a longer body whose name merely starts with the place,
                 -- and only when the domain itself names the place.
-                sn.domain_names_place
-            AND (
+                (
                     j.name_norm = c.city_normalized
                  OR (
                         c.city_normalized IS NOT NULL
@@ -285,6 +284,9 @@ jurisdiction_match AS (
                     AND c.agency_normalized LIKE j.name_norm || ' %'
                     )
                 )
+            -- Last on purpose: it splits the name into words, so it must run only for names that already match.
+            -- Written first, it ran for 16.6 million pairs and took 230 of this model's 277 seconds (#4056).
+            AND sn.domain_names_place
             )
          OR rest.agency_rest IN (
                 'commission', 'commissioners', 'council', 'board', 'government', 'supervisors',

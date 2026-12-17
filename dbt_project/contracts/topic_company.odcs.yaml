@@ -67,6 +67,7 @@ schema:
     name: company_name
     logicalType: string
     physicalType: text
+    description: The company's display name, from the organization master satellite, the data_center_operators seed or the topic_companies seed.
     required: true
   - id: aliases
     name: aliases

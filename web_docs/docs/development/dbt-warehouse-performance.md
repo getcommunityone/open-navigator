@@ -62,7 +62,9 @@ Each SQL fix is its own pull request. It must produce identical output, checked 
 | Build on `int_recorded_meeting`; a cheap non-blank test | `recorded_meeting_year`, transcript staging | 8–16 min to under 1 |
 | Hash self-join in place of a correlated `min()` | `meeting_comment` | up to 8.6 min to about 1 |
 | Precomputed name join, materialized base CTEs | `int_jurisdiction_websites` | 4–9 min to 1–2 |
+| Split names into words only for names that already match (#4056) | `int_jurisdiction_websites` | query alone: 4.6 min to about 35 s; it took 20 min in the 2026-12-16 rebuild, beside other work |
 | Materialized filter CTEs | `meeting_reading_side`, `meeting_reading_turn` | 2–9 min to under 1 |
+| Cut transcripts into words on parallel workers; join one phrase table, not two (#4055) | `int_transcript_keyword_topic_mentions` | 180 s to 90 s for 5,000 meetings, measured |
 | Reuse `grant_id`; drop duplicate PK indexes | `grant`, `int_grants__line`, `weekly_edition*` | small |
 
 Gains are estimates from samples and plan costs; each PR records its measured before and after.
@@ -179,6 +181,59 @@ Run every `build`, `run`, `seed` and `snapshot` on the local warehouse through t
 - A checkout without this hook can still build directly, so merge `main` into old branches.
 - A killed dbt can leave its query running in Postgres after the lock is released. Check `pg_stat_activity` before you
   start the next build.
+
+## Grant tables: only new and changed filings (#4054)
+
+`int_grants__line` and `grant` used to rebuild all 10 million grant lines every time. On 2026-12-16 that took 78 minutes,
+including one failed try, although no filing had been loaded since December 9. Both are now incremental:
+
+1. `int_grants__filing` (a small table, rebuilt each run) has one row per tax filing with a hash of its grant lines. Load
+   times can't show what is new, because the loaders reload whole files and every row gets a new one. Its query reads all
+   10.3 million lines in 5.7 minutes on five processes (664,156 filings, local warehouse, 2026-12-16). On one it took 11.5:
+   the two forms had different amount types, and Postgres doesn't split the work after such a union.
+2. `int_grants__line` deletes the lines of filings that are gone, amended or changed, then reads only the latest filings it
+   has no lines for. A change to the `patient_assistance_pattern` seed reads every line again.
+3. `grant` writes only the grants that are missing or whose organization match, state or city changed, and keeps its
+   indexes. It updates rows in place because `company_grant` has a foreign key to them. Then it deletes the grants whose
+   line is gone or left out, or whose grantor has no organization record.
+
+**Safety stop.** A run stops and undoes everything if more than 10% of filings are gone from bronze, or if it would remove
+more than 10% of grants. Check the load first. If the drop is real, pass `--vars '{grant_max_removed_share: 0.5}'` for that run.
+
+**When you change the rules.** Raise `line_rules` in `macros/incremental_grants.sql` when you change how
+`int_grants__line`, `is_same_charity` or the staging cleaning sets a value. Otherwise old lines keep the old value.
+
+**First run after #4054.** The old `int_grants__line` has no `filing_key`, so it must be built from scratch once. The run
+stops with a message until then. `grant` needs no such step. The owner runs it, after `int_grants__filing` is built.
+
+**Reading every line (#4129).** A build from scratch, or a change of patterns or `line_rules`, sorts all 10 million lines. The
+first try on 2026-12-16 failed at the 5 GB temp limit: the join to the filings and the removal of identical lines were two big
+sorts on disk at once, in one process. Now there is one sort, shared by five processes, and the filing's hash is joined after
+it. On the local warehouse, read-only and with other jobs running, the query took 33 minutes and gave the same 10,054,923
+rows as the table it replaces.
+
+The test `packages/hosting/tests/test_incremental_grants_4054.py` runs the real models on a throwaway Postgres and
+compares each kind of change with a build from scratch.
+
+## Search (#4140)
+
+On 2026-12-16 a search for "data centers" took 47 to 50 seconds on the local site, and its Meetings tab was missing:
+`/api/search` drops any result type that takes more than 10 seconds, and the results page hides a tab with no count.
+After these fixes a full search took 3.6 to 5.3 seconds on the same busy machine. The times below are for one query.
+
+| Cause | Fix | Before | After |
+| --- | --- | --- | --- |
+| Postgres compiles a query it expects to be large (JIT) before running it | `jit=off` on the API's connections (`create_serving_pool`) | 22.9 s | 1.3 s |
+| One `OR` over the title and the transcript text re-read every transcript on the matching pages | Look the two up apart (`transcript_rows_sql`) | 28.7 s | 5.4 s |
+| The check for copies of analysed meetings ran once per transcript | Run it once per query (`not_copy_of_sql`) | about 10 s | under 0.1 s |
+| Ranking 400 transcripts parsed their full text again | Rank on the stored `content_tsv` where it exists; the production copy has none | 11.3 s | 0.3 s |
+| The public view shortened document text by looking in a second table, which no index can cover | `meeting_document_served_content_sql`, used by both the view and the index | 28 to 87 s | under 0.1 s |
+| Every matching document was ranked and up to 50 highlighted, some 3 million characters long | Rank the newest 200 on their opening text; highlight one page | 38 to 48 s | 0.7 to 1.6 s |
+
+- **Keep the view and the index on one expression.** If they differ, every search parses all 479,623 documents.
+- **Order on common words:** meeting documents are now ranked among the newest 200 matches, as transcripts already were
+  among the newest 400. The total still counts every match.
+- **The "Search in" counts** come in two calls, so the quick numbers don't wait for the transcript counts.
 
 ## Long-transcript phrase matching (#3049)
 

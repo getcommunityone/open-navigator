@@ -1,0 +1,34 @@
+version: 2
+
+models:
+  - name: stg_nces__school_district_county
+    description: >
+      NCES EDGE school district to county relationship file (#3513), one row per (district_geoid, county_geoid), with
+      land_share (the district's land in the county / all its land). Water-only parts are dropped unless they are a
+      district's only part. Feeds place_county's nces_relationship_file links.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [district_geoid, county_geoid]
+    columns:
+      - name: district_geoid
+        description: "7-digit NCES district id (LEAID), the school district's geoid in jurisdictions."
+        data_tests: [not_null]
+      - name: county_geoid
+        description: "5-digit county FIPS."
+        data_tests: [not_null]
+      - name: land_share
+        description: "The district's land in this county / all its land, 0 to 1; null when the file gives no area."
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 1
+      - name: vintage_year
+        description: "The file's school year vintage, as an integer (the first 4-digit year in the raw text)."
+      - name: land_area_m2
+        description: "Land area of this district part inside the county, in square metres, as the NCES file gives it; null when the file gives no area."
+      - name: district_land_area_m2
+        description: "The district's total land area across all its counties, in square metres, as the NCES file gives it."
+      - name: source_url
+        description: "URL of the NCES EDGE file the row was loaded from."

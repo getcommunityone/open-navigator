@@ -192,6 +192,19 @@ export default function SiteFooter() {
             >
               About
             </Link>
+            {/* #1064: how anyone shown on the site asks for a correction or removal. */}
+            <Link
+              to="/corrections"
+              style={{
+                fontSize: 13,
+                fontWeight: 600,
+                color: ICON,
+                textDecoration: 'underline',
+                textUnderlineOffset: 3,
+              }}
+            >
+              Corrections
+            </Link>
             {/* Impact moved here from the header (#1191): the home page's Impact section. */}
             <a
               href="/#impact"

@@ -166,7 +166,8 @@ response_cache_config = ResponseCacheConfig.from_env(
         "/api/short-term-rentals",
         # #3540, audit plan 3a: every route under each prefix reads only served marts and is the same for every
         # visitor until the next publish (each checked by a second reader). A trailing slash keeps a prefix off a
-        # neighbour: "/api/decision/" not /api/decisions, "/api/jurisdiction/" not /api/jurisdiction-mapping/*.
+        # neighbour: "/api/decision/" not /api/decisions, "/api/jurisdiction/" not /api/jurisdiction-mapping/*
+        # (admins only, #4146: never cached here).
         "/api/legislation",
         "/api/benchmark/",
         "/api/editions",
@@ -188,8 +189,6 @@ response_cache_config = ResponseCacheConfig.from_env(
         "/api/alpr-cameras/counties",
         "/api/health/center-",
         "/api/openpublica/meetings/by-video/",
-        "/api/jurisdiction-mapping/unmapped",
-        "/api/jurisdiction-mapping/missing-youtube-channel",
     ),
     # #3540, audit plan 3b: exact paths, where a prefix would also catch a route that must never be cached
     # (/api/stats/search and /api/search take free text; /api/homeless-resources takes the visitor's lat/lon).
@@ -229,8 +228,14 @@ rate_limit_config = RateLimitConfig.from_env(
         "/api/obituaries/submit": "5/minute burst 2",
         # #3243: a family's removal request (POST /api/obituaries/{id}/removal-request); the longer submit rule wins there.
         "/api/obituaries/": "5/minute burst 2",
+        # #244: every address lookup (and #245's officials, which runs it) calls the Census Geocoder once; a resident
+        # looks up an address or two. Answers are never cached: the address must not be kept.
+        "/api/governing-body": "20/minute burst 5",
         # #2297: identity-free action counts; a page sends a handful per visit.
         "/api/conversion-events": "30/minute burst 10",
+        # #4059: a reader asks one city and sends one reply.
+        "/api/city-questions/asked": "10/minute burst 5",
+        "/api/city-questions/replies": "5/minute burst 2",
         # #3242: the free public obituary API and its RSS feed, open to any site.
         "/api/v1/public/obituaries": "100/minute burst 100",
         "/obituaries/feed.xml": "100/minute burst 100",
@@ -254,8 +259,13 @@ from api.routes.public_obituaries import PUBLIC_PREFIXES
 
 app.add_middleware(PublicCORSMiddleware, prefixes=PUBLIC_PREFIXES)
 
+# #4146: an admin-only data file is a 404 on every static path, even when an old copy is still on disk.
+from api.admin_only_files import AdminOnlyFilesMiddleware
+
+app.add_middleware(AdminOnlyFilesMiddleware)
+
 # Compress responses (notably the large /data JSON marts — county_metrics is
-# ~2.6MB, jurisdiction_mapping_quality ~6.6MB; both compress ~5-10x).
+# ~2.6MB; it compresses ~5-10x).
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 # Request logging middleware
@@ -340,8 +350,8 @@ if os.path.exists(static_dir):
     app.mount("/static", StaticFiles(directory=static_dir), name="static")
     # Serve the whole public /data tree the way Vite does in dev. Besides the
     # census-map marts this covers the per-state ZCTA (ZIP) tiles under
-    # /data/zctas (the lowest drilldown tier) and the jurisdiction-quality
-    # snapshot — mounting only /data/census-map left those paths 404ing.
+    # /data/zctas (the lowest drilldown tier) — mounting only /data/census-map
+    # left those paths 404ing.
     data_dir = Path(static_dir) / "data"
     if data_dir.is_dir():
         app.mount("/data", CachedStaticFiles(directory=data_dir), name="public_data")
@@ -471,6 +481,7 @@ from api.routes import jurisdiction_documents as jurisdiction_documents_routes
 from api.routes import jurisdiction_meeting_documents as jurisdiction_meeting_documents_routes
 from api.routes import governing_bodies as governing_bodies_routes
 from api.routes import community_sites as community_sites_routes
+from api.routes import community_site_claims as community_site_claims_routes
 from api.routes import event_bills as event_bills_routes
 from api.routes import meetings as meetings_routes
 from api.routes import meeting_comparison as meeting_comparison_routes
@@ -519,7 +530,9 @@ from api.routes import topic_outcomes as topic_outcomes_routes
 from api.routes import meeting_bill_links as meeting_bill_links_routes
 from api.routes import meeting_calendar as meeting_calendar_routes
 from api.routes import conversion_events as conversion_events_routes  # #2297 step 3
+from api.routes import city_questions as city_questions_routes  # #4059
 from api.routes import topic_caption_facts as topic_caption_facts_routes
+from api.routes import topic_reading_meetings as topic_reading_meetings_routes
 from api.routes import organizations as organizations_routes
 from api.routes import money_and_talk as money_and_talk_routes
 from api.routes import grandkid_outlook as grandkid_outlook_routes
@@ -562,6 +575,7 @@ app.include_router(jurisdiction_documents_routes.router, prefix="/api")
 app.include_router(jurisdiction_meeting_documents_routes.router, prefix="/api")
 app.include_router(governing_bodies_routes.router, prefix="/api")
 app.include_router(community_sites_routes.router, prefix="/api")  # #2754
+app.include_router(community_site_claims_routes.router, prefix="/api")  # #3912
 app.include_router(documents_routes.router, prefix="/api")
 app.include_router(event_bills_routes.router, prefix="/api")
 app.include_router(meetings_routes.router, prefix="/api")
@@ -626,8 +640,10 @@ app.include_router(topic_outcomes_routes.router)
 app.include_router(meeting_bill_links_routes.router)
 app.include_router(meeting_calendar_routes.router)
 app.include_router(conversion_events_routes.router)
+app.include_router(city_questions_routes.router)
 # Prefix ("/api/topics") baked into the router (#1125): the facts behind a topic caption.
 app.include_router(topic_caption_facts_routes.router)
+app.include_router(topic_reading_meetings_routes.router)
 # Prefix ("/api/organizations") baked into the router (#1015): the organization page.
 app.include_router(organizations_routes.router)
 # Prefix ("/api/money-and-talk") baked into the router — include with NO extra prefix.
@@ -674,6 +690,10 @@ app.include_router(alpr_camera_points_routes.router, prefix="/api")
 from api.routes import health_center_points as health_center_points_routes
 
 app.include_router(health_center_points_routes.router, prefix="/api")
+# Venues and parks on the Entertainment map, grouped on the server (#3978).
+from api.routes import entertainment_locations as entertainment_locations_routes
+
+app.include_router(entertainment_locations_routes.router, prefix="/api")
 # Free medicine from patient assistance programs (#2945): the Access to health care story.
 from api.routes import free_medicine as free_medicine_routes
 
@@ -694,6 +714,10 @@ app.include_router(county_of_city_routes.router, prefix="/api")
 from api.routes import health_centers_nearby as health_centers_nearby_routes
 
 app.include_router(health_centers_nearby_routes.router, prefix="/api")
+# Deadly road crashes on the Traffic safety map (#4022).
+from api.routes import deadly_crash_points as deadly_crash_points_routes
+
+app.include_router(deadly_crash_points_routes.router, prefix="/api")
 # American Job Centers on the Jobs and workforce map (#2709)
 from api.routes import job_resources as job_resources_routes
 
@@ -761,6 +785,10 @@ app.include_router(read_review_routes.admin_router, prefix="/api")
 from api.routes import website_lookup as website_lookup_routes
 
 app.include_router(website_lookup_routes.admin_router, prefix="/api")
+# The "Save a page" queue on the same admin page (#2767).
+from api.routes import save_page_queue as save_page_queue_routes
+
+app.include_router(save_page_queue_routes.router, prefix="/api")
 # Save public Facebook meetings one video at a time (#3473).
 from api.routes import facebook_meetings as facebook_meetings_routes
 

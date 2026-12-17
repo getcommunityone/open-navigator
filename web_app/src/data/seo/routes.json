@@ -155,6 +155,14 @@
       "priority": "0.4"
     },
     {
+      "path": "/corrections",
+      "title": "Corrections and removals",
+      "description": "How anyone shown on CommunityOne asks us to correct, hide or remove how we show them: quoted residents, public officials and anything else.",
+      "sitemap": true,
+      "changefreq": "yearly",
+      "priority": "0.3"
+    },
+    {
       "path": "/chat",
       "title": "Chat & contact",
       "description": "Ask questions about local government meetings, or get in touch with CommunityOne.",
@@ -271,10 +279,6 @@
     {
       "prefix": "/home-original",
       "title": "Previous home page"
-    },
-    {
-      "prefix": "/data-explorer/jurisdiction-quality",
-      "title": "Jurisdiction mapping quality"
     }
   ],
   "sameAs": [

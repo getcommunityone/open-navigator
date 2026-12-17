@@ -182,7 +182,7 @@ now has 13,365 Wikidata rows, against 12,620 carried forward before. Real govern
 
 ## Website matching quality page (#2759)
 
-The Data Explorer page `/data-explorer/jurisdiction-quality` (the "Jurisdiction mapping quality" page) reports how many
+The admin page `/admin/jurisdiction-quality` ("Data quality") reports how many
 jurisdictions have a primary website and which source supplied it. Its denominator is **real governments only**.
 
 - `gold.jurisdiction_mapping_analysis` (one row per jurisdiction) carries `is_government`: Census `funcstat` A, B or C for
@@ -192,8 +192,14 @@ jurisdictions have a primary website and which source supplied it. Its denominat
   with villages and boroughs. `GET /api/jurisdiction-mapping/unmapped?entity=township` lists townships alone.
 - `has_state_directory_source` flags the state-directory source, and the page's "Primary URL by source" card credits it as
   "State directory".
-- The page reads `web_app/public/data/jurisdiction_mapping_quality.json`, written by
-  `python -m ingestion.jurisdictions.mapping.export_quality_json` (it reads the `dq_*` marts from `gold` when `public`
+- **Admins only since 16 Dec 2026 ([#4146](https://github.com/getcommunityone/open-navigator/issues/4146)).** It was a
+  public Data Explorer tab. The old address redirects. Every `/api/jurisdiction-mapping/*` route answers 401 to an
+  anonymous request and 403 to a signed-in non-admin, and none is in the shared response cache.
+- The page reads `GET /api/jurisdiction-mapping/quality-snapshot`, which serves `data/admin/jurisdiction_mapping_quality.json`
+  (404 when the server holds none, as production does: deploys don't ship it). Never write it under `web_app/public`,
+  which anyone can download. The API, the Vite dev server and nginx answer 404 for that file name on every path, and the
+  deploy scripts leave it out.
+- The file is written by `python -m ingestion.jurisdictions.mapping.export_quality_json` (it reads the `dq_*` marts from `gold` when `public`
   does not serve them). The nightly crawl (`.claude/commands/nightly-crawl.md`, step 4) rebuilds
   `int_jurisdiction_websites`, the mart and the `dq_*` rollups, then re-runs the export, so the page no longer goes weeks
   stale.

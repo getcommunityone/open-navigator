@@ -2,8 +2,6 @@
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import LayerSwitch from './LayerSwitch'
-import HealthLayerFrame, { HEALTH_KEY } from './HealthLayerFrame'
-import { HEALTH_COLOR } from './healthColor'
 import { HEALTH_SLUG, LAYER_WORDS, ownLayer, parseLayer, resolveLayer } from './mapLayer'
 import { healthCenterPopupHtml } from '../../lib/healthCenterPopup'
 
@@ -40,13 +38,5 @@ describe('Health center layer (#2960)', () => {
     const bare = healthCenterPopupHtml({ ...point, phone: null, website_url: null, address: null, city: null, state_code: null, zip: null })
     expect(bare).not.toContain('tel:')
     expect(bare).not.toContain('Website')
-  })
-
-  it('the frame is titled, keyed with the map colour, and credits HRSA with a link to its source', () => {
-    expect(HEALTH_KEY.every((k) => k.color === HEALTH_COLOR)).toBe(true)
-    const html = renderToStaticMarkup(<HealthLayerFrame scopeLabel="Alabama" controls={null} />)
-    expect(html).toContain('Health center locations · Alabama')
-    expect(html).toContain('https://data.hrsa.gov/data/download')
-    expect(html).toContain('HRSA Data Warehouse')
   })
 })

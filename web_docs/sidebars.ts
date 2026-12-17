@@ -153,6 +153,7 @@ function developersTechnicalItems() {
         'development/news-paste-refresh',
         'development/parcel-boundaries-and-tiles',
         'development/app-docs-linking-design',
+        'development/terraform-plan-review',
       ],
     },
     {

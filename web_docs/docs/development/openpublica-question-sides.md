@@ -21,8 +21,8 @@ the topic's own questions.
 ## What it does
 
 `python -m llm.claude.openpublica_question_side` sends Claude Haiku 5.5 each comment once, with every question of the
-topic. The paid prompt is written for Entertainment only. Access to health care was read in an agent session instead
-(see below). `COMMENT_PATTERNS` holds the words that pick a topic's comments.
+topic. There are two paid prompts: Entertainment's, and one for six more launch topics (#4133, see below). Access to
+health care was read in an agent session instead. `COMMENT_PATTERNS` holds the words that pick a topic's comments.
 
 For each question it answers `for`, `against`, `mixed` (the comment covers speakers on different sides) or `none`, and
 copies the words of the comment that show it.
@@ -68,6 +68,43 @@ python -m llm.claude.openpublica_question_side --topic access-to-health-care --a
 `--export` writes the same redacted comments. A person or an agent session reads them and writes one JSON object per
 line: the comment's `id` and the same fields the paid reply has. `--answers` runs the same checks against the comment in
 the warehouse, and stores the answers with `prompt_version` `op-question-side-session-v1` and the `--model` given.
+
+### Data centers: the side on data centers, not on the item (#4040)
+
+Open Publica's own side on a data center comment is the side on the agenda item. On a ban or a moratorium, "for" the
+item is against data centers. So `data-centers` is a question-side topic: its comments (those that name a data center,
+the same words as dbt's `data_center_regex()`) can be exported and read against its three questions
+(`p1-approve-project`, `p2-siting`, `q-incentive`) with `--export` and `--answers`, or with the paid prompt (#4133).
+
+One more check runs on every data center answer: **a yes on a ban, pause or limit is never `for`.** A `for` whose
+evidence backs a ban, moratorium, pause, halt, prohibition, restriction, limit, setback or freeze is dropped to `none`,
+unless the same words oppose, reject, lift, end or repeal it ("urged the council to lift the ban on data centers" stays
+`for`). Backing a ban is read as `against` by the reader, with its quoted words. Tests:
+`packages/llm/tests/test_openpublica_question_side_data_centers_4040.py`.
+
+```bash
+python -m llm.claude.openpublica_question_side --topic data-centers --export comments.jsonl
+python -m llm.claude.openpublica_question_side --topic data-centers --answers answers.jsonl --model "<who read them>"
+```
+
+**How the marts count it.** `int_openpublica_comment__data_center_side` turns a comment's stored answers on the three
+data-centers questions (newest prompt version per question) into one `side_on_centers`:
+
+- `for` when at least one answer is `for` and none is `against` or `mixed`;
+- `against` when at least one answer is `against` and none is `for` or `mixed`;
+- no side when the answers disagree, are `mixed` or all `none`, or the speaker isn't a resident.
+
+`data_center_openpublica_comment.side`, the speakers in `data_center_meeting_position` and the comment counts in
+`data_center_meeting_lean` use that side through the macro `openpublica_side_on_centers`. A comment read with no side
+keeps only an "asked a question" or "concerns only" reading of the item, never the item's for or against. A comment
+not read yet keeps the item's side, as before, so nothing changes until answers are stored. The rule is pinned by the
+dbt unit test `openpublica_data_center_side_agrees_across_questions`.
+
+**Decision (cloud worker 3, 2026-12-16):** all three questions count toward the side, because each one's "for" is for
+the data center (approve it, build it here, give it a tax break); a comment for the project but against the tax break
+has no side.
+
+The comments were read on 2026-12-16 (#4133, see below).
 
 ## The table
 
@@ -146,6 +183,66 @@ After leaving out meetings already read in full, the local map counts sides in 1
 sites, 25 on harm reduction, 8 on hospitals and 41 on crisis calls.
 
 No second reader has checked these answers.
+
+## Six more launch topics (2026-12-16, #4133)
+
+**How a comment gets its topic.** By words in the comment (`COMMENT_PATTERNS`). Nothing else we hold can do it: Open
+Publica's `topics` are broad subjects for a whole meeting ("Zoning and Land Use"), and our Jev scan of these comments
+stored only a side on the agenda item. Claude then answers "none" when the comment isn't about the question.
+
+**The prompt.** `TOPIC_NOTES` says what each question's "for" and "against" look like, which matters where "for" means
+for a limit or a ban. It has its own version, `op-question-side-v4`, so Entertainment's answers stay valid. A pilot of
+169 comments (`v3`, $0.05) came first. One more check in code: a yes on a ban or a pause is never "for" license plate
+cameras or an industrial project.
+
+**The run.** The owner approved at most $6 in total. It read 11,159 comments from 2026 meetings for $3.52, the pilot
+not included. 38 answers broke the format, and a retry of some of them is in both figures.
+
+| Question | For | Against | Both |
+|---|---|---|---|
+| Data centers: approve the named project | 30 | 393 | 10 |
+| Data centers: allow one here | 102 | 1296 | 40 |
+| Data centers: give a tax break | 2 | 68 | 0 |
+| Homelessness: approve the shelter or housing site | 166 | 60 | 9 |
+| Homelessness: clear camps or ban camping | 84 | 242 | 15 |
+| Homelessness: spend more public money | 677 | 23 | 7 |
+| Jobs: prevailing wage, local hiring or a labor agreement | 124 | 7 | 2 |
+| Jobs: allow a warehouse or plant here | 14 | 111 | 5 |
+| Jobs: approve a tax abatement | 37 | 177 | 5 |
+| License plate readers: limits on the data | 138 | 1 | 1 |
+| License plate readers: buy or keep the cameras | 135 | 1147 | 46 |
+| Short-term rentals: approve the permit | 14 | 36 | 10 |
+| Short-term rentals: restrict them | 181 | 105 | 25 |
+| Traffic safety: lower a speed limit | 110 | 9 | 1 |
+| Traffic safety: speed or red-light cameras | 48 | 29 | 1 |
+| Traffic safety: fix a dangerous road | 160 | 10 | 0 |
+| Traffic safety: take a lane or parking | 213 | 95 | 11 |
+| Traffic safety: stop signs, speed humps or a street closure | 332 | 38 | 0 |
+
+These are stored answers, after the hand corrections below. The map counts fewer: it leaves out meetings already read in
+full, and comments with no place.
+
+**Hand check.** Claude Opus 5.5 checked these in an agent session. No person has reviewed them yet.
+
+| Sample | Right | Debatable | Wrong | Wrong way round |
+|---|---|---|---|---|
+| 60 sides at random | 54 | 4 | 2 | 0 |
+| 103 sides, the same number from every side of every question | 77 | 13 | 13 | 1 |
+
+The second sample gives rare answers as much weight as common ones, so it shows where mistakes gather. All 75 answers in
+six rare groups were then read, and the clear errors found in either step were corrected: 32 comments, stored with
+`--answers` as `op-question-side-session-v1`. The main mistakes were:
+
+- opposing a *cut* to homeless services read as opposing the spending (4 comments);
+- wanting license plate cameras gone read as opposing limits on their data (7 comments);
+- a comment with many speakers read as "mixed" when they disagreed about something else.
+
+**Data centers on the topic map.** The topic's total (`'all'` in `topic_place_reading`) counts only
+`data_center_openpublica_comment.side`, so a comment whose answers disagree has no side there either (#4040). 49 comments
+are left out that way. Each question's own row still shows them.
+
+**What the counts can't say.** People who come to speak are often against something, and a summary may put many of them
+in one comment. A count of comments against is not a share of residents.
 
 ## Where it stands
 

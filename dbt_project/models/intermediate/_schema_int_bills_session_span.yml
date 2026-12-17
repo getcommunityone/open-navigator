@@ -11,9 +11,15 @@ models:
             combination_of_columns: [state_code, session_identifier]
     columns:
       - name: state_code
+        description: "2-letter state code of the bills (from stg_openstates__bill). Part of the key."
         tests: [not_null]
       - name: session_identifier
+        description: "OpenStates legislative session id as the source writes it, for example '2025' or '2023_24'. Part of the key; may be NULL."
       - name: start_year
+        description: "Earliest year a bill in the session had its first action, calendar year (integer). Years after the current year are ignored."
       - name: last_year
+        description: "Latest bill year in the session (the bill's latest action year, else first action year, else the year in the session label), calendar year (integer). Years after the current year are ignored."
       - name: is_special
+        description: "TRUE when the session identifier looks like a special session (contains 'special', or a pattern such as 2021s1, 2018S2, ss1 or x1)."
       - name: is_closed
+        description: "TRUE when the session is over in our data: the same state has a session that ends later, or a later regular session that opened after this one. Special sessions never close the regular session beside them."

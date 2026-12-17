@@ -1,18 +1,27 @@
-import { useColumnFit } from './useColumnFit'
+import { contentStillBelow, noteColumnMutation, useColumnFit } from './useColumnFit'
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
+
+/** The line's own height, plus the column's row gap, so showing it does not look like new overflow (#4084). */
+function moreBelowLineBox(el: HTMLElement): number {
+  const line = el.querySelector<HTMLElement>(':scope > .stance-more-below')
+  if (!line) return 0
+  const gap = Number.parseFloat(getComputedStyle(el).rowGap)
+  return line.offsetHeight + (Number.isFinite(gap) ? gap : 0)
+}
 
 /** A column that can still scroll says so (#1678). The line sticks to the bottom of that column. */
 function ColumnMoreBelow({ el, revision }: { el: HTMLDivElement | null; revision: string }) {
   const [on, setOn] = useState(false)
   useEffect(() => {
     if (!el) return
-    const check = () => setOn(el.scrollHeight > el.clientHeight + 8 && el.scrollTop + el.clientHeight < el.scrollHeight - 8)
+    const check = () => setOn(contentStillBelow(el.scrollHeight, el.clientHeight, el.scrollTop, moreBelowLineBox(el)))
     check()
     const frame = requestAnimationFrame(check)
     el.addEventListener('scroll', check, { passive: true })
     const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(check)
     ro?.observe(el)
-    const mo = typeof MutationObserver === 'undefined' ? null : new MutationObserver(check)
+    // The line is rendered inside this column. Its own insert or removal must not schedule another check (#4084).
+    const mo = typeof MutationObserver === 'undefined' ? null : new MutationObserver((records) => noteColumnMutation(records, check))
     mo?.observe(el, { childList: true, subtree: true })
     return () => {
       cancelAnimationFrame(frame)
@@ -144,10 +153,11 @@ export default function StoryScreenFrame(props: Props) {
                 <KineticText text={p.headline} />
               )}
             </h2>
-            {!(p.figureFirst && phone) && <p className="stance-lede">{p.context}</p>}
+            {/* #3687: while the headline loads, the figure beside it has the page's one loading line; this only holds its room. */}
+            {!(p.figureFirst && phone) && <p className="stance-lede">{p.headlineLoading ? null : p.context}</p>}
           </div>
           {/* Outside the head, the phone fit treats it as an extra: hidden until "More on this screen" (#1724). */}
-          {p.figureFirst && phone && <p className="stance-lede stance-lede--more">{p.context}</p>}
+          {p.figureFirst && phone && <p className="stance-lede stance-lede--more">{p.headlineLoading ? null : p.context}</p>}
           {p.children}
           {p.record && (
             <p className="stance-note stance-record-link">

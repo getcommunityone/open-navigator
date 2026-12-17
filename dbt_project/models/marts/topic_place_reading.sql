@@ -35,6 +35,8 @@
 
     OPENPUBLICA ON A TOPIC'S OWN QUESTIONS (#3933): `openpublica_comment_question_side` (an Open Publica resident comment
     read against the topic's questions) is counted at each question's row and, once per side, at the topic's `'all'` row.
+    Data centers are the exception at `'all'` (#4133): that row counts only `data_center_openpublica_comment.side`, where a
+    comment whose answers disagree has no side (#4040), so it matches the data center map.
     Each comment is one speaker (a 'mixed' comment has one on each side). A meeting whose comments were read that way is a
     meeting read, when it is on the topic by the same rule as any other: the keyword linker ties it, or a side was found.
 
@@ -74,7 +76,10 @@ place_read as (
 side as (
     select
         coalesce(q.topic_id, s.topic_id) as topic_id,
-        s.proposition_slug, m.jurisdiction_id, s.video_id, s.speaker_label, s.speaker_group, s.side
+        s.proposition_slug, m.jurisdiction_id, s.video_id,
+        -- #3396: one person across a meeting's 30-minute slices counts once when the speaker map joined their labels
+        coalesce(s.speaker_meeting_label, s.speaker_label) as speaker_label,
+        s.speaker_group, s.side
     from {{ ref('meeting_reading_side') }} as s
     join read_meeting as m on m.video_id = s.video_id and m.prompt_version = s.prompt_version
     left join {{ ref('topic_question') }} as q on q.proposition_slug = s.proposition_slug
@@ -189,7 +194,11 @@ openpublica_row as (
     from openpublica_question where side in ('for', 'against')
     union
     select topic_id, 'all'::text, jurisdiction_id, video_id, speaker_label, side
-    from openpublica_question where side in ('for', 'against')
+    from openpublica_question
+    where side in ('for', 'against')
+      -- #4133: data centers' 'all' side is the one #4040 decided (no side when a comment's answers disagree),
+      -- and openpublica_side above already carries it
+      and topic_id not in (select topic_id from dc_topic)
 ),
 
 openpublica_meeting as (

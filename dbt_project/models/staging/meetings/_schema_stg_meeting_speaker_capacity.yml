@@ -1,0 +1,75 @@
+version: 2
+
+models:
+  - name: stg_meeting_speaker_capacity
+    description: >
+      Speaker capacities found in meeting transcripts (#3390), typed from bronze.bronze_meeting_speaker_capacity.
+      One row per (video_id, transcript_id, speaker_label, speaker_capacity, org_key). No transcript text.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [video_id, transcript_id, speaker_label, speaker_capacity, org_key]
+    columns:
+      - name: video_id
+        description: "YouTube video id of the meeting recording."
+        tests: [not_null]
+      - name: transcript_id
+        description: "Transcript the capacity was found in."
+        tests: [not_null]
+      - name: speaker_label
+        description: "The transcript's speaker label (not a name)."
+        tests: [not_null]
+      - name: speaker_capacity
+        description: "Capacity the speaker stated: resident, neighbor, business_owner, nonprofit, advocacy_group, applicant, developer, parent, veteran or other."
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['resident', 'neighbor', 'business_owner', 'nonprofit', 'advocacy_group', 'applicant', 'developer', 'parent', 'veteran', 'other']
+      - name: evidence_turn_id
+        description: "Transcript turn (T1, T2 ...) where the speaker states the capacity."
+        tests: [not_null]
+      - name: org_key
+        description: "Lower-cased, space-collapsed name of the organization the speaker represents; '' when none. Part of the key."
+      - name: speaker_org_name
+        description: "Organization the speaker represents, as heard; null when none."
+      - name: start_seconds
+        description: "Second of the recording where that turn starts."
+      - name: rule
+        description: "The library rule (llm.mentions.capacity) that found the capacity."
+      - name: version
+        description: "Version of the capacity finder (for example capacity-v1)."
+      - name: extracted_at
+        description: "When the capacity was found."
+      - name: loaded_at
+        description: "When the row was landed."
+
+  - name: stg_meeting_mention
+    description: >
+      What each transcript turn mentions (#3264), typed from bronze.bronze_meeting_mention: places, roads and
+      addresses, named features, organizations, projects, roster officials and people, found by code
+      (llm.mentions.extract, no model call). One row per (video_id, transcript_id, turn_id, mention_kind,
+      mention_norm). Heard names are whole here; the meeting_reading_mention mart applies the privacy rules.
+    columns:
+      - name: video_id
+        description: "YouTube video id of the meeting recording."
+      - name: transcript_id
+        description: "Transcript the mention was found in."
+      - name: turn_id
+        description: "Turn number (T1, T2 ...) as in bronze_meeting_pass2_turn."
+      - name: start_seconds
+        description: "Second of the recording where the turn starts."
+      - name: mention_kind
+        description: "place, road_address, organization, project, official or person."
+      - name: mention_norm
+        description: "Normalised form of the mention text, used to dedupe within a turn. Part of the key."
+      - name: mention_text
+        description: "The mention as heard in the transcript."
+      - name: matched_id
+        description: "Id the mention matched (jurisdiction_id, project or company id, or roster person_id); null when none."
+      - name: matched_text
+        description: "The gazetteer's spelling of the match; null when none."
+      - name: match_method
+        description: "gazetteer (name list, fuzzy spelling), pattern (rules for roads, features, company suffixes, brands, projects) or ner (spaCy)."
+      - name: score
+        description: "Match score from 0 to 1; 1 for exact and pattern matches, lower for fuzzy gazetteer matches."
+      - name: loaded_at
+        description: "When the row was landed."

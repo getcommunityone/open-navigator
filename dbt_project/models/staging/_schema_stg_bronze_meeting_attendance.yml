@@ -1,0 +1,42 @@
+version: 2
+
+models:
+  - name: stg_bronze_meeting_attendance
+    description: >
+      Attendance read from meeting minutes and transcripts (#2482), typed from bronze.bronze_meeting_attendance.
+      One row per (meeting_id, member_name_key).
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [meeting_id, member_name_key]
+    columns:
+      - name: meeting_id
+        description: "Meeting the attendance was read from (trimmed from bronze). Part of the key."
+        data_tests: [not_null]
+      - name: member_name_key
+        description: "The member's name lowercased, letters and single spaces only; used to match the same member across meetings. Part of the key."
+        data_tests: [not_null]
+      - name: member_name
+        description: "The member's name as written in the minutes or said in the roll call. Only names said with an official title are kept."
+        data_tests: [not_null]
+      - name: title
+        description: "The member's official title, normalised by the extractor (for example Mayor or Council Member)."
+        data_tests: [not_null]
+      - name: source
+        description: "Where the name was found: minutes (the Present list) or transcript (a roll call answered here or present)."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['minutes', 'transcript']
+      - name: char_offset
+        description: "Character position of the match in the minutes or transcript text it was read from."
+        data_tests: [not_null]
+      - name: matched_text
+        description: "The exact text the extractor matched, kept so the parse can be checked."
+      - name: extractor_version
+        description: "Version of ingestion.meetings.attendance that produced the row."
+      - name: source_url
+        description: "Link to the minutes or transcript the name was read from; null when the run was given none."
+      - name: fetched_at
+        description: "When the row was written to bronze (timestamp with time zone)."

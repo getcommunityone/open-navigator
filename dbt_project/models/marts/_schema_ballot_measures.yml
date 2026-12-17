@@ -1,0 +1,52 @@
+version: 2
+
+models:
+  - name: ballot_measures
+    description: |
+      Public ballot measures, aligned with the NIST SP 1500-100 Election Results
+      Reporting format and its VIP companion (SP 1500-101). One row per measure
+      per (ocd_division_id, election_date, contest_identifier): when several
+      sources describe the same measure, the official VIP feed wins, then
+      Ballotpedia, then AI extraction from meeting records (latest extraction
+      breaks ties). Built from bronze_ballot_measures_nist. Joins to
+      jurisdictions on ocd_division_id. Not the same table as
+      fct_ballot_measures_civic (election scrape) or ballot_measure_result.
+    columns:
+      - name: ballot_measure_uid
+        description: "Unique measure id: '<source_system>:<source_record_id>' (NIST BallotMeasureContest.ObjectId)."
+      - name: ocd_division_id
+        description: "Open Civic Data division id of the electoral district voting on the measure. Joins to jurisdictions."
+      - name: election_date
+        description: "Election date as text, as given by the source (NIST Election.StartDate); format not normalized across sources."
+      - name: contest_identifier
+        description: "Measure number or identifier as the source gives it (e.g. a proposition number)."
+      - name: ballot_title
+        description: "Measure title (NIST BallotTitle). Same value as contest_name."
+      - name: contest_name
+        description: "Measure title as given by the source (NIST BallotMeasureContest.Name)."
+      - name: full_text
+        description: "Full text of the measure when the source provides it (NIST FullText)."
+      - name: summary_text
+        description: "Short summary of the measure when the source provides it (NIST Summary)."
+      - name: subject_areas
+        description: "Subject areas of the measure as text, as given by the source."
+      - name: ballot_measure_type
+        description: "Measure type normalized to the NIST enumeration: initiative, referendum, recall or other. Bond measures and legislative referrals count as referendum."
+      - name: ballot_measure_type_other
+        description: "The source's own type label when it did not map to initiative, referendum or recall; NULL otherwise."
+      - name: selection_choices
+        description: "Choices on the ballot. Always ['Yes', 'No'] at this layer."
+      - name: yes_votes
+        description: "Yes votes. Only Ballotpedia supplies results; NULL for VIP and AI-extracted rows."
+      - name: no_votes
+        description: "No votes. Only Ballotpedia supplies results; NULL for VIP and AI-extracted rows."
+      - name: total_votes
+        description: "yes_votes + no_votes; NULL when either is missing."
+      - name: passed
+        description: "True when the measure passed, false when it failed. Only Ballotpedia supplies it; NULL otherwise."
+      - name: source_system
+        description: "Source of the winning row: vip_cdf, ballotpedia or ai_extraction."
+      - name: source_url
+        description: "URL of the source record."
+      - name: extracted_at
+        description: "When the source record was ingested or extracted."

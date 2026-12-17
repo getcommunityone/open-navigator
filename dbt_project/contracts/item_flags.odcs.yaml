@@ -62,6 +62,7 @@ schema:
     name: state_code
     logicalType: string
     physicalType: text
+    description: 2-letter state code of the flagged subject (for threshold_structuring, the financial item's state from event_financial_item).
   - id: severity
     name: severity
     logicalType: number

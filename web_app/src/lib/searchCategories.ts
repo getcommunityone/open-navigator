@@ -93,6 +93,16 @@ export const NON_ORG_SEARCH_CATEGORY_TYPES: string[] = SEARCH_CATEGORY_TYPES.fil
   (t) => t !== 'organizations',
 )
 
+/** Types counted over whole transcripts and documents: the slowest counts (#4140). */
+export const TEXT_SEARCH_CATEGORY_TYPES: string[] = NON_ORG_SEARCH_CATEGORY_TYPES.filter((t) =>
+  ['meetings', 'documents', 'meeting_documents'].includes(t),
+)
+
+/** The rest, counted in their own call so their numbers never wait for the transcript counts (#4140). */
+export const QUICK_SEARCH_CATEGORY_TYPES: string[] = NON_ORG_SEARCH_CATEGORY_TYPES.filter(
+  (t) => !TEXT_SEARCH_CATEGORY_TYPES.includes(t),
+)
+
 /** The category matching ?types= / ?org_type= (falls back to 'All'). */
 export function categoryFromParams(types: string | null, orgType: string | null): SearchCategory {
   const orgTypes = parseOrgTypes(orgType)

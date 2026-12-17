@@ -72,11 +72,16 @@ def _patch(monkeypatch, conn):
 def test_spend_returns_totals_rows_and_nulls(app, monkeypatch):
     script = {
         "as_of": datetime(2026, 12, 5, 12, 0, tzinfo=UTC),
-        # (cost, priced, calls, unpriced)
-        "totals": {1: (None, 0, 3, 3), 7: (1.5, 10, 12, 2), 30: (4.25, 40, 45, 5)},
+        # (billed, calls, unpriced, failed, credit, paid, unrecorded)
+        "totals": {
+            1: (None, 3, 3, 0, None, None, None),
+            7: (1.5, 12, 2, 1, 1.0, None, 0.5),
+            30: (4.25, 45, 5, 4, 1.0, 2.0, 1.25),
+        },
         "rows": [
-            (date(2026, 12, 5), "analyze", "gemini-x", "batch", 10, 1.5, 0),
-            (date(2026, 12, 5), "screen", "mystery", "interactive", 2, None, 2),
+            (date(2026, 12, 5), "analyze", "gemini-x", "batch", "credit", 10, 1.5, 0, 0),
+            (date(2026, 12, 5), "screen", "mystery", "interactive", None, 2, None, 1, 1),
+            (date(2026, 12, 5), "audio", "gemini-y", "interactive", "free_tier", 4, 0, 0, 0),
         ],
     }
     _patch(monkeypatch, _Conn(script))
@@ -84,11 +89,19 @@ def test_spend_returns_totals_rows_and_nulls(app, monkeypatch):
     assert r.status_code == 200
     b = r.json()
     assert b["as_of"] == "2026-12-05T12:00:00+00:00"
-    assert b["totals"]["today"] == {"cost_usd": None, "call_count": 3, "unpriced_call_count": 3}
+    none = {"credit_usd": 0, "paid_usd": 0, "unrecorded_usd": 0}
+    assert b["totals"]["today"] == {
+        "cost_usd": None, "call_count": 3, "unpriced_call_count": 3, "failed_call_count": 0, "split": none}
+    assert b["totals"]["last_7d"]["split"] == {"credit_usd": 1.0, "paid_usd": 0, "unrecorded_usd": 0.5}
+    assert b["totals"]["last_30d"]["failed_call_count"] == 4
     assert b["totals"]["last_7d"]["cost_usd"] == 1.5
     assert b["totals"]["last_30d"]["unpriced_call_count"] == 5
     assert b["rows"][0]["usage_date"] == "2026-12-05"
-    assert b["rows"][1]["cost_usd"] is None and b["rows"][1]["unpriced_call_count"] == 2
+    assert b["rows"][1]["cost_usd"] is None and b["rows"][1]["unpriced_call_count"] == 1
+    assert b["rows"][1]["failed_call_count"] == 1
+    # Not recorded stays null, and a free-tier call costs 0, not "unknown" (#4088).
+    assert [row["paid_with"] for row in b["rows"]] == ["credit", None, "free_tier"]
+    assert b["rows"][2]["cost_usd"] == 0
 
 
 def test_spend_missing_table_is_empty_not_500(app, monkeypatch):
@@ -97,7 +110,9 @@ def test_spend_missing_table_is_empty_not_500(app, monkeypatch):
     assert r.status_code == 200
     b = r.json()
     assert b["as_of"] is None and b["rows"] == []
-    assert b["totals"]["last_30d"] == {"cost_usd": None, "call_count": 0, "unpriced_call_count": 0}
+    assert b["totals"]["last_30d"] == {
+        "cost_usd": None, "call_count": 0, "unpriced_call_count": 0, "failed_call_count": 0,
+        "split": {"credit_usd": 0, "paid_usd": 0, "unrecorded_usd": 0}}
 
 
 def test_spend_requires_admin(monkeypatch):

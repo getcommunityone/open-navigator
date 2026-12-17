@@ -47,14 +47,15 @@ export function clusterIcon(count: number, fill: string, minSize = 32): L.DivIco
  * Fit the map to `bounds`, then keep the reader from zooming out more than `slack` steps past it (#2279). The zoom is
  * computed, not read back after `fitBounds`, which animates and would still report the old zoom.
  */
-export function FitAndFloor({ bounds, maxZoom = 12, slack = 1 }: { bounds: L.LatLngBounds; maxZoom?: number; slack?: number }) {
+export function FitAndFloor({ bounds, maxZoom = 12, slack = 1, focus = null }: { bounds: L.LatLngBounds; maxZoom?: number; slack?: number; /** #3978: open here instead; the zoom-out limit still comes from `bounds`. */ focus?: { lat: number; lon: number; zoom: number } | null }) {
   const map = useMap()
   useEffect(() => {
     map.setMinZoom(MIN_ZOOM)
     const z = Math.min(maxZoom, map.getBoundsZoom(bounds, false, L.point(40, 40)))
-    map.setView(bounds.getCenter(), z, { animate: false })
+    if (focus) map.setView([focus.lat, focus.lon], focus.zoom, { animate: false })
+    else map.setView(bounds.getCenter(), z, { animate: false })
     map.setMinZoom(floorZoom(z, slack))
-  }, [map, bounds, maxZoom, slack])
+  }, [map, bounds, maxZoom, slack, focus])
   return null
 }
 

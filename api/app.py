@@ -46,8 +46,13 @@ app.add_middleware(
 )
 
 # Compress responses (notably the large /data JSON marts — county_metrics is
-# ~2.6MB, jurisdiction_mapping_quality ~6.6MB; both compress ~5-10x).
+# ~2.6MB; it compresses ~5-10x).
 app.add_middleware(GZipMiddleware, minimum_size=1000)
+
+# #4146: an admin-only data file is a 404 on every static path, even when an old copy is still on disk.
+from api.admin_only_files import AdminOnlyFilesMiddleware
+
+app.add_middleware(AdminOnlyFilesMiddleware)
 
 # Initialize components
 orchestrator = OrchestratorAgent()
@@ -743,6 +748,15 @@ app.include_router(county_of_city_routes.router, prefix="/api")
 from api.routes import health_centers_nearby as health_centers_nearby_routes
 
 app.include_router(health_centers_nearby_routes.router, prefix="/api")
+# Deadly road crashes on the Traffic safety map (#4022).
+from api.routes import deadly_crash_points as deadly_crash_points_routes
+
+app.include_router(deadly_crash_points_routes.router, prefix="/api")
+
+# Venues and parks on the Entertainment map, grouped on the server (#3978).
+from api.routes import entertainment_locations as entertainment_locations_routes
+
+app.include_router(entertainment_locations_routes.router, prefix="/api")
 # Where to check an ER or clinic's wait or open appointments: links only, with the 911 notice (#2897).
 from api.routes import care_links as care_links_routes
 
@@ -817,6 +831,10 @@ app.include_router(read_review_routes.admin_router, prefix="/api")
 from api.routes import website_lookup as website_lookup_routes
 
 app.include_router(website_lookup_routes.admin_router, prefix="/api")
+# The "Save a page" queue on the same admin page (#2767).
+from api.routes import save_page_queue as save_page_queue_routes
+
+app.include_router(save_page_queue_routes.router, prefix="/api")
 # Save public Facebook meetings one video at a time (#3473).
 from api.routes import facebook_meetings as facebook_meetings_routes
 
@@ -845,8 +863,8 @@ if static_dir.exists():
 
     # Public /data tree, served the same paths as Vite dev. Covers the ACS
     # map/scorecard marts (/data/census-map), the per-state ZCTA (ZIP) tiles
-    # (/data/zctas — the lowest drilldown tier), and the jurisdiction-quality
-    # snapshot. Mounting only /data/census-map left the others 404ing.
+    # (/data/zctas — the lowest drilldown tier). Mounting only
+    # /data/census-map left the others 404ing.
     web_app_public = Path(__file__).parent.parent / "web_app" / "public"
     data_dir = web_app_public / "data"
     if data_dir.is_dir():

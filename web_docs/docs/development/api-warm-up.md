@@ -60,3 +60,5 @@ Both `python -m hosting.neon.sync_public_to_neon --target lakebase` (when `API_B
 `API_CACHE_ADMIN_SECRET` are set) and `python -m hosting.warm_api` (before warming, when `API_CACHE_ADMIN_SECRET` is
 set) call it automatically, so no API restart is needed.
 
+
+The `/api/search` cache is cleared at the same time; see [Search cache and query budget](./search-cache-and-query-budget.md) (#4139).

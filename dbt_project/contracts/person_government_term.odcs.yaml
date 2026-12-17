@@ -61,14 +61,17 @@ schema:
     name: district
     logicalType: string
     physicalType: text
+    description: District or seat label (e.g. 'District 5'), as the source gives it; null when the seat has none or the source does not say.
   - id: jurisdiction
     name: jurisdiction
     logicalType: string
     physicalType: text
+    description: Name of the government or place the official serves, as the source gives it (e.g. 'Tuscaloosa Government'). Display only, not a key.
   - id: state_code
     name: state_code
     logicalType: string
     physicalType: text
+    description: Two-letter state code of the jurisdiction.
   - id: start_date
     name: start_date
     logicalType: date
@@ -88,6 +91,7 @@ schema:
     name: end_year
     logicalType: integer
     physicalType: integer
+    description: Term end year (from end_date, or stated alone); null while serving or when the source gives no end.
   - id: end_reason
     name: end_reason
     logicalType: string

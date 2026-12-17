@@ -144,9 +144,69 @@ python -m scrapers.state_directories.save_page_queue progress   # done / skipped
 Tests: `packages/scrapers/tests/test_save_page_queue.py` (no network) and `tests/db/test_saved_page_task_db_2767.py`
 (a throwaway Postgres). "One moment, please" is now one of the crawler's bot-check markers.
 
+### On the page (second slice)
+
+On `/admin/website-lookup`, **Save a page →** opens the queue in place of the Google batches; **← Google batches**
+goes back. It shows one task at a time:
+
+- the page link (opens in your own browser), its state, why the crawler couldn't read it, and what to look for;
+- a paste box for the page's HTML (view-source, select all, copy) or its text, with **Submit** and **Skip** (a skipped
+  task shows **Back to the queue** instead), and **Previous** and **Next to do**;
+- progress: done, skipped and to do, out of the total;
+- after a save, how many links the page had, with a link to the source page. A pasted bot-check page or an empty paste
+  is refused with the reason, and nothing is saved.
+
+The page reads and writes the queue through `/api/admin/website-lookup/save-page/...` (`api/routes/save_page_queue.py`;
+`next?after=`, `tasks/{id}`, `tasks/{id}/previous`, and POST `submit`, `skip`, `reopen`). Nothing there fetches a page,
+and the pasted page goes only to the cache file, never to the table or the log. The batch keys (g, v) don't act while
+the queue is open. Tests: `tests/test_api_save_page_queue_2767.py` and
+`web_app/src/components/websiteLookup/SavePageQueue.test.tsx`.
+
+### League directory pages (third slice, 2026-12-16)
+
+`build` now also adds a `league` task for each league-of-cities directory page that refused us, from the last run of
+`scrapers.leagueofcities.download_league_city_directories` (`data/cache/leagueofcities/<ST>/`):
+
+- the league homepage, when `cities.json` records `homepage_http_<status>` (reason "league homepage: http 403");
+- every page `pages_index.json` marks `fetch_failed` (reason "league page: http 429", or "no response" for a dropped
+  connection).
+
+A saved league page is filed as `leagueofcities/<ST>/saved_pages/<url key>.html`, with a line in
+`saved_pages/index.jsonl` (`url`, `status` 200, `fetched_at`, `file`, `source: saved_by_owner`); nothing goes to the
+state-directory cache. A URL already saved there drops out of the next build. A bot-check paste is refused, as for
+state directories. `build --kind league` (or `state_directory`) builds one kind only; the default builds both.
+Tests: `packages/scrapers/tests/test_save_page_queue_league_2767.py`.
+
+### The league downloader reads saved pages (fourth slice, 2026-12-16)
+
+`download_league_city_directories` reads a page from `leagueofcities/<ST>/saved_pages/` when a person saved that URL,
+and fetches it only when nobody did, so a saved homepage or directory page fills that state's directory on the next
+run. A saved page is read with status 200 and no request or pause. Links on it are still followed over the network
+under the usual rules, and a page that refuses us becomes a new task. The index's last line for a URL wins, and a line
+whose file is missing is ignored. (California's `my.calcities.org` grid has its own reader and doesn't use saved pages.)
+Tests: `packages/scrapers/tests/test_league_reads_saved_pages_2767.py`.
+
+### The places a saved page names (fifth slice, 2026-12-17)
+
+After a save, the queue shows the places the page's links name, under the link count: "Its links name 12 places in
+PA:", then each place's name, linked to the website the page gives for it. If no link matches, it says "Its links name
+no city, town or county in PA we could match."
+
+- **The match:** `ingestion.state_directories.saved_page_matches.match_places`, the Python mirror of
+  `int_state_directory_jurisdiction_url.sql`. It takes the page's off-site links and drops social media, document files
+  and anchors shorter than 3 or longer than 60 characters. It then matches the normalized anchor
+  (`names.normalize_name`) to a city, town or county of the task's state, read from `jurisdictions`, honouring the
+  kind word (county, city, township). A link counts only when it is unambiguous: exactly one city or county, or with
+  none, exactly one town. The portal-host rule needs the whole state, so the warehouse match applies it on the next
+  `ingestion.state_directories.links` load and dbt build. That match stays the authority.
+- **The API:** `POST .../save-page/tasks/{id}/submit` returns `matched_places: [{jurisdiction_id, name, link_url}]`.
+  It is null on every other answer, and when the match can't run (no state, or no `jurisdictions`). A failed match
+  never undoes the save.
+- **Decision (cloud worker 2, 2026-12-17):** the places are worked out for the answer to the save and not stored, so
+  `bronze_saved_page_task` keeps its contract. A later look at the task shows the link count alone.
+- **Tests:** `packages/ingestion/tests/test_state_directories_saved_page_matches_2767.py`,
+  `tests/test_api_save_page_queue_2767.py` and `SavePageQueue.test.tsx`.
+
 ### Not built yet
 
-- The "Save a page" queue on the website lookup admin screen: one task at a time with the page link, what to look for,
-  the paste box, Submit, Skip, Next and Previous, and progress.
-- League directory pages that refused us (lkm.org, omlohio.org) as `league` tasks.
-- After a save, the places the page's links matched, beside the link count.
+- Running `save_page_queue build` on the owner's machine, where the cache is, and saving the pages.
