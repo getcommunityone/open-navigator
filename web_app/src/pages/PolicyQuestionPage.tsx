@@ -7,6 +7,9 @@ import {
 } from '../api/policyQuestions'
 import { expandStateName, titleCaseCity } from '../utils/formatters'
 import { themeLabel } from '../lib/themeLabel'
+import { fetchTopics } from '../api/topics'
+import RecordActions from '../components/actions/RecordActions'
+import { curatedTopicOf } from '../components/actions/recordActionPlan'
 
 const OUTCOME_COLORS: Record<string, string> = {
   approved: 'bg-green-500',
@@ -111,6 +114,8 @@ export default function PolicyQuestionPage() {
     queryFn: () => fetchPolicyQuestion(questionId as string),
     enabled: !!questionId,
   })
+  // #4210: the question's Browse Topics topic, as a curated slug the follow API serves (none when it has no topic).
+  const topicsQ = useQuery({ queryKey: ['topics', null, null], queryFn: () => fetchTopics(), enabled: q?.topic_id != null, staleTime: 30 * 60_000 })
 
   if (isLoading) {
     return (
@@ -253,6 +258,8 @@ export default function PolicyQuestionPage() {
             </table>
           </div>
         </div>
+
+        <RecordActions kind="question" topic={curatedTopicOf(topicsQ.data, q.topic_id)} />
       </div>
     </div>
   )

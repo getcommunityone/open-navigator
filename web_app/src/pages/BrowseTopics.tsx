@@ -12,6 +12,8 @@ import { fetchTopics, type TopicSummary } from '../api/topics'
 import { topicCountTitle, topicMeetingCountLabel } from '../utils/topicCounts'
 import DecisionCardList from '../components/DecisionCardList'
 import TopicMeetingList from '../components/TopicMeetingList'
+import RecordActions from '../components/actions/RecordActions'
+import { curatedTopicOf } from '../components/actions/recordActionPlan'
 
 // How many topic pills to surface inline before the rest move to the flyout.
 // The API returns topics sorted by transcript_occurrences desc, so the first
@@ -310,6 +312,13 @@ export default function BrowseTopics() {
           }
         />
       </div>
+
+      {/* #4210: follow the picked topic (a curated one; the follow API serves no other). */}
+      {selectedTopic && (
+        <div className="max-w-7xl mx-auto px-4 pb-8">
+          <RecordActions kind="topic" topic={curatedTopicOf(topics, selectedTopic.topic_id)} />
+        </div>
+      )}
 
       {/* Filter flyout — full topic catalog + keyword search, slid in from the
           right. Drilldowns (selecting any topic) happen here too. */}
