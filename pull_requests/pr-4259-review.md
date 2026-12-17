@@ -4,42 +4,31 @@ branch: fix/4258-address-not-kept
 title: "fix(privacy): drop a typed address once it has found the place"
 author: jcbowyer
 reviewed_at: 2026-12-17
-reviewer: github-actions
-head_sha: 98c644f4e71c0e51108cb4707e537fbf24d37e19
-verdict: approve
+reviewer: coordinator (Claude Opus 5.5)
+head_sha: c1452679782640c0f05d50ad0ee8519900c704d7
+verdict: approve-with-nits
 ---
 
 # PR Review: fix(privacy): drop a typed address once it has found the place
 
 ## Summary
 
-Automated review (#648) for PR #4259 on `fix/4258-address-not-kept`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+The place picker said nothing was stored, but a typed street address and its coordinates were saved in the browser,
+printed in the console, and written to the access log and to request traces. This change keeps only the place (state,
+county, city, kind of place, school board), removes what an earlier visit saved, and masks the geocoder's query in the
+log and in spans.
 
-## Scope of Change
+## What was checked
 
-- `api/telemetry.py`
-- `packages/core-lib/src/core_lib/redact.py`
-- `packages/core-lib/tests/test_redact.py`
-- `tests/test_unsubscribe_routes.py`
-- `web_app/src/components/AddressLookup.tsx`
-- `web_app/src/contexts/LocationContext.tsx`
-- `web_app/src/contexts/savedPlace.test.ts`
-- `web_app/src/contexts/savedPlace.ts`
-- `web_docs/docs/development/privacy-and-data-ethics.md`
-
-## CI Status
-
-See the PR checks on `98c644f4e71c`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+- **Every save goes through `savedPlace`.** `setLocation` is the only writer, and the value an earlier visit left is
+  cleaned when it is loaded, then saved again without the address.
+- **Nothing reads the dropped fields.** No code reads `location.latitude`, `.longitude` or `.address` from the saved
+  place (searched `web_app/src`).
+- **Masking is limited to the geocoder.** `q=` is masked only under `/geocode/`; an ordinary search keeps its `q`
+  (tested in both the log and the span).
+- **Secrets, fabricated data, destructive changes:** none.
+- **Tests:** 99 Python tests (core-lib redaction, unsubscribe and telemetry) and 27 web tests passed locally; type check
+  and ruff clean.
 
 ## Findings
 
@@ -49,12 +38,12 @@ None.
 
 ### 🟡 Should fix (Important)
 
-None from automated heuristics.
+None.
 
 ### 🔵 Nit (Minor)
 
-None from automated heuristics.
+- The third `savedPlace` test reads source files as text. It guards the wiring but would break on a harmless rename.
 
 ## Verdict
 
-**approve**
+**approve-with-nits**
