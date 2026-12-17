@@ -69,7 +69,7 @@ schema:
     name: org_name
     logicalType: string
     physicalType: text
-    description: Name.
+    description: The organization's name, from topic_organization (mdm_organization).
     required: true
   - id: city
     name: city
@@ -86,7 +86,7 @@ schema:
     name: match_method
     logicalType: string
     physicalType: text
-    description: Strongest tie.
+    description: 'The strongest tie between the organization and the topic: named_in_meeting | keyword_in_mission | keyword_in_name | ntee_code.'
     required: true
   - id: evidence_rank
     name: evidence_rank
