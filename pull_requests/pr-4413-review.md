@@ -5,7 +5,7 @@ title: "feat(places): which council district am I in, from the city's own map, o
 author: jcbowyer
 reviewed_at: 2026-12-17
 reviewer: github-actions
-head_sha: a9545132694cc9a79863e37e60b611038c0170fb
+head_sha: 7c9dc04a63d53cc0d7f219d20e273ba8e56360a5
 verdict: approve
 ---
 
@@ -29,6 +29,7 @@ Automated review (#648) for PR #4413 on `feat/4218-council-district-lookup`. Heu
 - `dbt_project/models/staging/law/stg_law_area_boundary.sql`
 - `dbt_project/seeds/_schema_place_law_area_rule.yml`
 - `dbt_project/seeds/law_area_boundary_layer.csv`
+- `packages/hosting/src/hosting/neon/sync_public_to_neon.py`
 - `pull_requests/pr-4413-review.md`
 - `tests/test_api_council_districts_4218.py`
 - `web_app/src/components/bodies/CouncilDistrictFinder.test.tsx`
@@ -43,7 +44,7 @@ Automated review (#648) for PR #4413 on `feat/4218-council-district-lookup`. Heu
 
 ## CI Status
 
-See the PR checks on `a9545132694c`.
+See the PR checks on `7c9dc04a63d5`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
