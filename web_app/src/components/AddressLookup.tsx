@@ -967,10 +967,9 @@ export default function AddressLookup({ onLocationFound, initialAddress = '', co
               <div className="flex flex-wrap gap-3">
                 <button
                   onClick={() => {
-                    const cityQ = foundLocation.city
-                      ? `&city=${encodeURIComponent(foundLocation.city)}`
-                      : ''
-                    window.location.href = `/search?types=meeting_documents&state=${foundLocation.state}${cityQ}`
+                    const q = new URLSearchParams({ types: 'meeting_documents', state: foundLocation.state ?? '' })
+                    if (foundLocation.city) q.set('city', foundLocation.city)
+                    window.location.assign(`/search?${q.toString()}`)
                   }}
                   className="flex-1 min-w-[200px] px-4 py-2 bg-white border-2 border-primary-600 text-primary-700 rounded-lg hover:bg-primary-50 transition-colors font-medium"
                 >
