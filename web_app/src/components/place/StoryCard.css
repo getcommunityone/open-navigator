@@ -1,0 +1,107 @@
+/* A story card: the picture fills a 16:9 frame and the words sit over it, bottom left (#4369). Same type and green dash as
+   the town banner (PlacePhotoHeader.css). */
+.story-card {
+  position: relative;
+  container-type: inline-size; /* the words and the shade follow the card's own width, not the window's */
+  display: flex;
+  align-items: flex-end;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #0a141e;
+  animation: story-card-in 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(var(--i, 0) * 110ms);
+}
+.story-card__picture {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.5s ease;
+}
+.story-card:hover .story-card__picture { transform: scale(1.03); }
+.story-card__scrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(25deg, rgba(10, 20, 30, 0.72) 0%, rgba(10, 20, 30, 0.45) 42%, rgba(10, 20, 30, 0.12) 68%, rgba(10, 20, 30, 0) 100%);
+}
+/* On a small card the words reach the bright middle of the picture, so a second shade rises from the bottom. Checked on all
+   35 pictures: at least 4.5 to 1 for the white words (web_docs/docs/development/story-pictures.md). */
+@container (max-width: 599px) {
+  .story-card__scrim::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to top, rgba(10, 20, 30, 0.5) 0%, rgba(10, 20, 30, 0.46) 62%, rgba(10, 20, 30, 0) 100%);
+  }
+}
+.story-card__text {
+  z-index: 1; /* a flex item, not positioned: the link's ::after must fill the card, not this box */
+  min-width: 0;
+  max-width: 44rem;
+  padding: 1rem 1.1rem;
+  color: #fff;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.55);
+}
+.story-card__kicker {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 0 6px;
+  font-family: Inter, 'Source Sans 3', sans-serif;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.story-card__kicker::before {
+  content: '';
+  flex: none;
+  width: 22px;
+  height: 3px;
+  background: #10b981;
+}
+.story-card__title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  margin: 0;
+  font-family: Merriweather, Georgia, serif;
+  font-size: 1.15rem;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1.28;
+  color: #fff;
+}
+/* The whole card opens the story; the link itself is the headline. */
+.story-card__title a::after { content: ''; position: absolute; inset: 0; }
+.story-card__title a:focus { outline: none; }
+.story-card:focus-within:has(a:focus-visible) { outline: 3px solid #0f766e; outline-offset: 2px; }
+.story-card__meta {
+  margin: 6px 0 0;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  color: rgba(255, 255, 255, 0.94);
+}
+
+@container (min-width: 440px) {
+  .story-card__text { padding: 1.4rem 1.6rem; }
+  .story-card__title { font-size: 1.35rem; }
+}
+@container (min-width: 600px) {
+  .story-card__text { padding: 2rem 2.2rem; }
+  .story-card__title { font-size: 1.75rem; line-height: 1.2; }
+  .story-card__meta { font-size: 0.95rem; }
+}
+
+@keyframes story-card-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .story-card { animation: none; }
+  .story-card__picture { transition: none; }
+  .story-card:hover .story-card__picture { transform: none; }
+}
