@@ -17,6 +17,6 @@ describe('SiteHeader revealSelected (#1567)', () => {
   })
 
   it('re-runs revealSelected when rowPills or currentTopic changes', () => {
-    expect(src).toContain('}, [rowPills, currentTopic])')
+    expect(src).toContain('}, [rowPills, currentTopic, hasTrendPills])')
   })
 })

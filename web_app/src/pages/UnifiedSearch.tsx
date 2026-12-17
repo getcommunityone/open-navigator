@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
+import SearchBrowse from '../components/search/SearchBrowse'
 import { PlacesHandoff } from '../components/search/PlacesHandoff'
 import { SpellingCorrection } from '../components/search/SpellingCorrection'
 import { placesHandoffMode } from '../lib/placesBrowseUrl'
@@ -1924,14 +1925,15 @@ function UnifiedSearchInner() {
             </Link>
           </div>
           
-          {/* Search Bar + Filters on the same row */}
-          <div className="flex items-stretch gap-3">
-          <form onSubmit={handleSearch} className="relative flex-1" ref={searchContainerRef}>
+          {/* Search bar and Filters share a row; on a phone Filters goes under it, so the box is wide enough to type in. */}
+          <div className="flex flex-col items-stretch gap-3 sm:flex-row">
+          <form onSubmit={handleSearch} role="search" className="relative min-w-0 flex-1" ref={searchContainerRef}>
             <div className="flex items-stretch gap-3">
-            <div className="relative flex-1">
+            <div className="relative min-w-0 flex-1">
               <input
                 ref={searchInputRef}
                 type="text"
+                aria-label="Search people, meetings, organizations, bills, topics, decisions and causes"
                 value={query}
                 onChange={(e) => {
                   setQuery(e.target.value)
@@ -2317,12 +2319,12 @@ function UnifiedSearchInner() {
             )}
           </form>
 
-          {/* Keep Advanced Filters beside the search box. The header sliders open the same drawer. */}
+          {/* Keep Advanced Filters beside the search box. #4138: the header has no filters button of its own. */}
           <button
             onClick={() => setShowFilters(!showFilters)}
             aria-haspopup="dialog"
             aria-expanded={showFilters}
-            className={`flex-shrink-0 flex items-center gap-2 px-3 sm:px-4 py-3 rounded-lg border-2 transition-colors text-sm ${
+            className={`flex min-h-[44px] flex-shrink-0 items-center justify-center gap-2 px-3 sm:px-4 py-3 rounded-lg border-2 transition-colors text-sm ${
               showFilters
                 ? 'border-primary-500 bg-primary-50 text-primary-700'
                 : 'border-gray-300 text-gray-700 hover:border-gray-400 hover:bg-gray-50'
@@ -3797,6 +3799,7 @@ function UnifiedSearchInner() {
         )}
 
         {/* Initial State - Search Examples */}
+        {!activeQuery && <SearchBrowse stateCode={selectedState || undefined} city={selectedCity || undefined} />}
         {!activeQuery && (
           <div className="bg-white rounded-lg shadow-sm p-8">
             {(selectedState || selectedTypes.length < 5) && (

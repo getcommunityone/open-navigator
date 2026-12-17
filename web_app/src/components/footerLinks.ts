@@ -12,4 +12,5 @@ export const EXPLORE_LINKS: ReadonlyArray<{ label: string; href: string }> = [
   { label: 'Nonprofits', href: '/nonprofits' },
   { label: 'Data Explorer', href: '/data-explorer/map/us/2024/median_household_income' },
   { label: 'Search', href: '/search' },
+  { label: 'How it works', href: '/how-it-works' },
 ]

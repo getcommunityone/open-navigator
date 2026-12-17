@@ -1,5 +1,5 @@
 import { useOfferedProviders } from '../hooks/useOfferedProviders'
-import { ChevronDown, ChevronLeft, ChevronRight, Search, SlidersHorizontal, UserRound } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, UserRound } from 'lucide-react'
 import HeaderPlaceScope from './HeaderPlaceScope'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import { Link, useLocation, useMatch, useNavigate } from 'react-router-dom'
@@ -13,13 +13,14 @@ import { DATABRICKS_APP_URL, DATABRICKS_WORKSPACE_URL } from '../utils/adminPath
 import { DATA_EXPLORER_MAP_BASE } from '../utils/dataExplorerPaths'
 import { DOCS_INTRO } from '../utils/docsLinks'
 import { carriedPlace, headerPlaceLabel, headerPlaceState, newsletterArchiveHref, SUBSCRIPTIONS_PATH, thisWeekHref } from '../utils/headerPlace'
-import { askedStory, DEFAULT_STORY, scrollToTopForTopic, withStory } from '../utils/homeTopic'
+import { askedStory, DEFAULT_STORY, scrollToStoryForTopic, showsTopicRow, withStory } from '../utils/homeTopic'
 import { allTopicPills, headerRowPills, storyRow } from '../utils/hotTopics'
 import { useTopicStories } from '../hooks/useTopicStories'
-import { activeNavKey, isDataExplorerPath, searchFiltersTarget, type NavKey } from '../utils/navActive'
+import { activeNavKey, isDataExplorerPath, type NavKey } from '../utils/navActive'
 import { LIVE_STORIES, type LiveStory } from '../utils/storyNav'
 import { SOUND_EVENT, readSoundSetting, writeSoundSetting } from '../utils/stanceSound'
 import LocationPickerDialog from './LocationPickerDialog'
+import PhoneNav from './PhoneNav'
 import { OPEN_FIND_TOWN_EVENT } from '../utils/nextSteps'
 import { storyHref } from '../utils/storyPath'
 
@@ -76,13 +77,6 @@ const HEADER_CSS = `
 .site-header .sh-navlink:hover { color: ${TEAL_DARK}; }
 .site-header .sh-navlink.active { color: ${TEAL_DARK}; }
 .site-header .sh-navlink.active::after { width: 100%; }
-/* #2603: the Search icon is underlined like the section links while the search section is in view (or on /search). */
-.site-header .sh-search-control { position: relative; }
-.site-header .sh-search-control::after { content: ''; position: absolute; left: 6px; right: 6px; bottom: -4px; height: 3px; width: 0; margin: 0 auto; background: ${TEAL}; transition: width .2s ease; }
-.site-header .sh-search-control[aria-current="page"]::after { width: calc(100% - 12px); }
-.site-header .sh-search-controls { display: flex; align-items: center; gap: 4px; flex: none; }
-.site-header .sh-search-control { display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 8px; background: transparent; color: #57534e; cursor: pointer; }
-.site-header .sh-search-control:hover { background: ${TEAL_TINT}; color: ${TEAL_DARK}; }
 .site-header .sh-actions { display: flex; align-items: center; gap: 8px; flex: none; }
 .site-header .sh-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 16px; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap; text-decoration: none; }
 .site-header .sh-btn-solid { border: none; background: ${TEAL_DARK}; color: #fff; }
@@ -136,18 +130,21 @@ const HEADER_CSS = `
    or mistyped) has no bar, and keeps the chips. 767px is where the story's phone layout starts. */
 @media (max-width: 767px) {
   body:has([data-story-bar]) .site-header .sh-trend { display: none; }
+  /* #4138: on a phone's home page the row showed one chip; the map's own title has the topic menu. */
+  body:has(#data-stories) .site-header .sh-trend { display: none; }
 }
 @media (max-width: 760px) {
   .site-header .sh-account-login { padding: 0 10px; font-size: 13px; }
   .site-header .sh-profile-name { display: none; }
 }
-/* Phones (#1566): one row of brand · State/National · account. The links and search move into the account menu. */
+/* Phones (#1566): one row of brand · State/National · account. The links are in the bar at the bottom
+   (PhoneNav, #4138) and the account menu. */
 .site-header .sh-dd-nav, .site-header .sh-dd-sep { display: none; }
 @media (max-width: ${PHONE_BREAKPOINT - 1}px) {
   .site-header .sh-top { flex-wrap: nowrap; gap: 8px; }
   .site-header .sh-brand-text { display: none; }
   .site-header .sh-place-slot { order: 0; flex: 1 1 auto; min-width: 0; padding-bottom: 0; }
-  .site-header .sh-nav, .site-header .sh-search-controls { display: none; }
+  .site-header .sh-nav { display: none; }
   .site-header .sh-actions { margin-left: auto; }
   .site-header .sh-account-label, .site-header .sh-account-caret { display: none; }
   .site-header .sh-account-icon { display: block; }
@@ -185,9 +182,6 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
     window.addEventListener(SOUND_EVENT, on)
     return () => window.removeEventListener(SOUND_EVENT, on)
   }, [])
-  // Which in-page section is currently active, so its nav link stays highlighted
-  // after a click and as the user scrolls through it.
-  const [activeSection, setActiveSection] = useState('')
   const { user, isAuthenticated, login, logout, isLoading: authLoading } = useAuth()
   // A story's path URL (/stories/guns/alabama, #2216) reads as ?state=, so the header names the story's place.
   const searchParams = useMemo(() => queryFormLocation(location.pathname, location.search).search, [location.pathname, location.search])
@@ -214,7 +208,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
   const trendTrack = useRef<HTMLDivElement>(null)
   const [trendEdges, setTrendEdges] = useState({ back: false, next: false })
   const reducedMotion = usePrefersReducedMotion()
-  const hasTrendPills = rowPills.length > 0
+  const hasTrendPills = rowPills.length > 0 && showsTopicRow(location.pathname)
   useLayoutEffect(() => {
     const scroll = trendScroll.current
     const track = trendTrack.current
@@ -255,7 +249,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
       observer.disconnect()
       scroll.removeEventListener('scroll', updateEdges)
     }
-  }, [rowPills, currentTopic])
+  }, [rowPills, currentTopic, hasTrendPills])
   const scrollTopics = (direction: -1 | 1) => {
     const scroll = trendScroll.current
     scroll?.scrollBy({ left: direction * scroll.clientWidth * 0.8, behavior: reducedMotion ? 'auto' : 'smooth' })
@@ -292,41 +286,6 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
     return () => observer.disconnect()
   }, [])
 
-  // Scroll-spy: highlight the nav link for whichever section sits in the middle
-  // of the viewport. Only the home page hosts these sections, so clear the
-  // active section on every other route.
-  useEffect(() => {
-    if (location.pathname !== '/') {
-      setActiveSection('')
-      return
-    }
-    const ids = ['data-stories', 'search', 'places', 'how-it-works', 'impact']
-    // The section crossing the middle of the screen is active; between sections (the meetings and maps in the
-    // middle of the page) none is, so no tab stays lit over unrelated content.
-    const inView = new Set<string>()
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((e) => {
-          if (e.isIntersecting) inView.add(e.target.id)
-          else inView.delete(e.target.id)
-        })
-        setActiveSection(ids.find((id) => inView.has(id)) ?? '')
-      },
-      { rootMargin: '-50% 0px -50% 0px' },
-    )
-    // Sections may mount a frame after the header; defer the lookup so we attach.
-    const raf = requestAnimationFrame(() => {
-      ids.forEach((id) => {
-        const el = document.getElementById(id)
-        if (el) observer.observe(el)
-      })
-    })
-    return () => {
-      cancelAnimationFrame(raf)
-      observer.disconnect()
-    }
-  }, [location.pathname])
-
   // The place in the address (?state=&city=) travels with every tab (CLAUDE.md: filters carry over across navigation).
   // #2719: on home, a state the topic map is drilled into is the page's place, so it travels too.
   const carriedQuery = (): string => {
@@ -339,30 +298,10 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
     return q.toString() ? `?${q}` : ''
   }
 
-  // Data Stories, Search and How It Works are sections of the home page (#975): on home we smooth-scroll to it;
-  // elsewhere we route home with a hash so HomeV9's hash-scroll effect lands on the right section.
-  const goSection = (id: string) => {
-    setActiveSection(id) // keep the clicked link highlighted immediately
-    const query = carriedQuery()
-    if (location.pathname === '/') {
-      // Already home: keep or set the carried place (compared by value, not by encoding), then scroll. The home page
-      // doesn't remount on a same-route navigate, so the scroll can't wait for its hash effect.
-      const here = new URLSearchParams(location.search)
-      const q = new URLSearchParams(query)
-      const herePlace = carriedPlace('/', here)
-      const samePlace = (herePlace?.state ?? '') === (q.get('state') ?? '') && (herePlace?.city ?? '') === (q.get('city') ?? '')
-      if (!samePlace) navigate(`/${query}#${id}`, { replace: true })
-      requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' }))
-    } else {
-      navigate(`/${query}#${id}`)
-    }
-  }
-
   // Impact moved to the footer's Site links (#1191). Chat & Contact lives in the account menu and the footer (#952).
-  const active = activeNavKey(location.pathname, activeSection)
+  const active = activeNavKey(location.pathname)
   const goHome = () => {
     setShowLoginMenu(false)
-    setActiveSection('')
     // Home keeps the chosen place (#1341): the mark from a story or Places goes to /?state=&city= (or ?scope=national).
     const onCleanHome = location.pathname === '/' && !location.hash && !location.search
     if (location.pathname !== '/') {
@@ -383,11 +322,11 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
     const query = params.toString()
     return query ? `/search?${query}` : '/search'
   }
-  const filtersLink = searchFiltersTarget(location.pathname, location.search, location.state, carried)
   const navItems: { key: NavKey; label: string; href: string; onClick: () => void }[] = [
-    { key: 'stories', label: 'Data stories', href: `/stories${carried}`, onClick: () => goSection('data-stories') },
-    { key: 'places', label: 'Your town', href: `/${carried}#places`, onClick: () => goSection('places') },
-    { key: 'how', label: 'How it works', href: `/${carried}#how-it-works`, onClick: () => goSection('how-it-works') },
+    // The three main sections (#4138): each link opens its own page, from home too. How it works is in the footer.
+    { key: 'places', label: 'Your Town', href: `/your-town${carried}`, onClick: () => navigate(`/your-town${carried}`) },
+    { key: 'stories', label: 'Data Stories', href: `/stories${carried}`, onClick: () => navigate(`/stories${carried}`) },
+    { key: 'search', label: 'Search', href: searchHref(''), onClick: () => navigate(searchHref('')) },
   ]
   /** A plain left click runs `run` in place; a modified or middle click opens the link's href as the browser would. */
   const onNavClick = (run: () => void) => (event: MouseEvent<HTMLAnchorElement>) => {
@@ -450,13 +389,13 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
         </div>
       </>
     ) : null
-  /** On phones the account menu leads with the site links and search (#1566); hidden from 640px up by CSS. */
+  /** On phones the account menu leads with the site links (#1566); hidden from 640px up by CSS. */
   const phoneNav = (
     <>
       {navItems.map(({ key, label, href, onClick }) => (
         <a
           key={key}
-          href={href === '/?' ? '/' : href}
+          href={href}
           className="sh-dd-nav"
           aria-current={active === key ? 'page' : undefined}
           style={{ ...menuBtn, display: undefined, fontWeight: 600, color: active === key ? TEAL_DARK : menuBtn.color }}
@@ -468,18 +407,6 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
           {label}
         </a>
       ))}
-      <a
-        href={`/${carried}#search`}
-        className="sh-dd-nav"
-        aria-current={active === 'search' ? 'page' : undefined}
-        style={{ ...menuBtn, display: undefined, fontWeight: 600, color: active === 'search' ? TEAL_DARK : menuBtn.color }}
-        onClick={onNavClick(() => {
-          setShowLoginMenu(false)
-          goSection('search')
-        })}
-      >
-        Search
-      </a>
       <div className="sh-dd-sep" aria-hidden="true" />
     </>
   )
@@ -494,6 +421,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
   const providerName = (p: (typeof SIGN_IN_ORDER)[number]) => (p === 'huggingface' ? 'HuggingFace' : p)
 
   return (
+    <>
     <header ref={headerRef} className="site-header" style={{ position: 'sticky', top: 0, zIndex: 50 }}>
       <style>{HEADER_CSS}</style>
       <div className="sh-top">
@@ -525,7 +453,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
           {navItems.map(({ key, label, href, onClick }) => (
             <a
               key={key}
-              href={href === '/?' ? '/' : href}
+              href={href}
               className={'sh-navlink' + (active === key ? ' active' : '')}
               aria-current={active === key ? 'page' : undefined}
               onClick={onNavClick(onClick)}
@@ -534,46 +462,6 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
             </a>
           ))}
         </nav>
-
-        <div className="sh-search-controls">
-          <Link
-            to={{ pathname: '/', search: homeTopics ? location.search : carried, hash: '#search' }}
-            className="sh-search-control"
-            aria-label="Search meetings and stories"
-            aria-current={active === 'search' ? 'page' : undefined}
-            style={active === 'search' ? { color: TEAL_DARK, background: '#f0fdfa' } : undefined}
-            onClick={onNavClick(() => {
-              setShowLoginMenu(false)
-              goSection('search')
-            })}
-          >
-            <Search size={18} strokeWidth={1.75} aria-hidden="true" />
-          </Link>
-          <Link
-            to={filtersLink.to}
-            replace={filtersLink.replace}
-            state={filtersLink.state}
-            onClick={onNavClick(() => {
-              setShowLoginMenu(false)
-              const liveState = (window.history.state as { usr?: unknown } | null)?.usr
-              const target = searchFiltersTarget(
-                location.pathname,
-                location.search,
-                location.state,
-                carried,
-                window.location.pathname,
-                window.location.search,
-                liveState,
-              )
-              navigate(target.to, { replace: target.replace, state: target.state })
-            })}
-            className="sh-search-control sh-search-filters"
-            aria-label="Open search filters"
-            aria-haspopup="dialog"
-          >
-            <SlidersHorizontal size={18} strokeWidth={1.75} aria-hidden="true" />
-          </Link>
-        </div>
 
         <div className="sh-actions">
           {authLoading ? (
@@ -658,7 +546,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
                     className="sh-pill"
                     aria-current={currentTopic === pill.id ? true : undefined}
                     preventScrollReset
-                    onClick={homeTopics ? () => scrollToTopForTopic(window, reducedMotion) : undefined}
+                    onClick={homeTopics ? () => scrollToStoryForTopic(document, reducedMotion) : undefined}
                   >
                     {pill.title}
                     {!homeTopics && <span className="sh-pill-plus" aria-hidden="true">+</span>}
@@ -687,5 +575,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
         currentPlace={placeState.kind === 'scoped' || placeState.kind === 'town' ? placeState.place : placeState.kind === 'national-saved' ? placeState.saved : null}
       />
     </header>
+    <PhoneNav homeHref={homeHref} onHome={goHome} carried={carried} active={active} />
+    </>
   )
 }
