@@ -30678,6 +30678,8 @@ export interface operations {
                 state?: string | null;
                 /** @description Optional city; case-insensitive match on the place name. */
                 city?: string | null;
+                /** @description One government exactly, by its id (#4219). */
+                jurisdiction_id?: string | null;
                 limit?: number;
             };
             header?: never;

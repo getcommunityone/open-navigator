@@ -384,6 +384,18 @@ not seen the plan. Nothing of value was lost, but the same path could have delet
 - The owner's Claude Code guard hook blocks these commands on this machine. A block is not a puzzle to work around
   (another tool, a script, a wrapper): stop and ask.
 
+## The local docs site stays off until someone needs it
+
+The local docs site (Docusaurus, port 3000) held 6.2 GB of the owner's 23 GB machine on 2026-12-17, and backups and tests
+failed for lack of memory. So (owner, 2026-12-17, #4382):
+
+- **Off by default.** `./start-all.sh` starts the API and the web app. Port 3000 shows a small page with a **Start docs**
+  button, which starts the docs on demand.
+- **Agents don't start it to check their work.** Read the Markdown, or run `npm run build` in `web_docs` once, or let the
+  Documentation Build check in CI do it. If you do need the running site, stop it when you finish.
+
+How it works: [Starting and stopping the local app](web_docs/docs/development/start-all.md).
+
 ## Big jobs: do the arithmetic first
 
 On 2026-12-16 an agent started a download that managed about 7 meetings an hour. We list about 498,000. It could never

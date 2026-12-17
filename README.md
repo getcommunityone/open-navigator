@@ -195,7 +195,7 @@ change things.
 (`dbt_project/`: bronze → staging → intermediate → marts), shared Python libraries in `packages/` (a uv workspace).
 `scripts/` is legacy and frozen: new Python goes in `packages/`. Rules: [CLAUDE.md](CLAUDE.md) and [AGENTS.md](AGENTS.md).
 
-**Run it locally** (API on 8001, app on 5173, docs on 3000):
+**Run it locally** (API on 8001, app on 5173, docs on 3000, off until you press Start docs there):
 
 ```bash
 git clone https://github.com/getcommunityone/open-navigator.git && cd open-navigator

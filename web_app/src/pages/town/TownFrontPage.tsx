@@ -3,16 +3,19 @@ import { useQuery } from '@tanstack/react-query'
 import { fetchEdition, fetchEditionList, type EditionDetail, type EditionLine } from '../../api/editions'
 import { fetchMeetings } from '../../api/meetings'
 import type { LocalEvents } from '../../api/localEvents'
+import type { NewsResponse } from '../../api/news'
 import type { PlaceIdentity } from '../../api/places'
 import LoadError from '../../components/loading/LoadError'
 import PanelSkeleton from '../../components/loading/PanelSkeleton'
 import { PictureNote } from '../../components/StoryPicture'
 import StoryCard from '../../components/place/StoryCard'
 import LocalEventList from '../../components/place/LocalEventList'
+import PlaceNewsList from '../../components/place/PlaceNewsList'
 import CommunityPageLink from '../../components/place/CommunityPageLink'
 import TownFollow from '../../components/place/TownFollow'
 import { WhatsNewSection } from '../../components/place/MeetingHighlights'
 import { usePlaceEvents } from '../../hooks/usePlaceEvents'
+import { usePlaceNews } from '../../hooks/usePlaceNews'
 import { useTopicStories } from '../../hooks/useTopicStories'
 import { storyHref } from '../../utils/storyPath'
 import { comingUp, frontWeeks, localIsoDate, topStories } from '../../utils/townFront'
@@ -100,6 +103,26 @@ export function NextEvents({ data, place }: { data: LocalEvents | undefined; pla
         </Link>
       </div>
       <LocalEventList events={data.events.slice(0, 4)} heading="h3" />
+    </section>
+  )
+}
+
+/** The newest few headlines about the town (#4219), beside the top stories when there are some. */
+export function LatestNews({ data, place }: { data: NewsResponse | undefined; place: Pick<PlaceIdentity, 'jurisdiction_id' | 'name'> }) {
+  if (!data || data.items.length === 0) return null
+  return (
+    <section aria-labelledby="town-news" data-testid="latest-news">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="town-news" className="text-lg font-bold text-gray-900">
+          {place.name} in the news
+        </h2>
+        {data.total > 3 && (
+          <Link to={townPath(place.jurisdiction_id, 'news')} className="text-sm font-semibold text-teal-800 hover:underline">
+            All {data.total.toLocaleString()} →
+          </Link>
+        )}
+      </div>
+      <PlaceNewsList items={data.items.slice(0, 3)} heading="h3" />
     </section>
   )
 }
@@ -208,6 +231,8 @@ export default function TownFrontPage() {
   })
 
   const events = usePlaceEvents(id)
+  const news = usePlaceNews(id)
+  const hasNews = (news.data?.items.length ?? 0) > 0
 
   const loading = list.isPending || (Boolean(lead) && leadEdition.isPending)
   const failed = list.isError || leadEdition.isError
@@ -226,10 +251,13 @@ export default function TownFrontPage() {
           No meetings recorded for {place.name} yet.
         </p>
       )}
-      {(stories.length > 0 || upcoming.length > 0) && (
-        <div className={stories.length > 0 && upcoming.length > 0 ? 'grid gap-8 lg:grid-cols-[2fr_1fr]' : ''}>
+      {(stories.length > 0 || upcoming.length > 0 || hasNews) && (
+        <div className={stories.length > 0 && (upcoming.length > 0 || hasNews) ? 'grid gap-8 lg:grid-cols-[2fr_1fr]' : ''}>
           {edition && stories.length > 0 && <TopStories edition={edition} place={place} />}
-          <ComingUp lines={upcoming} today={today} place={place} rollup={rollup} />
+          <div className="space-y-8">
+            <ComingUp lines={upcoming} today={today} place={place} rollup={rollup} />
+            <LatestNews data={news.data} place={place} />
+          </div>
         </div>
       )}
       {meetings.isPending && (

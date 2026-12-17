@@ -55,9 +55,12 @@ once, with `GET /api/places/lookup`, and each page reads that place from it.
 | | Coming up | Agenda items of the newest edition, dated today or later | None are left |
 | | Latest meetings | `GET /api/meetings?jurisdiction_id=` | None recorded |
 | | Events: the next four, linked to the Events tab | `GET /api/places/{id}/events` | None are coming up |
+| | In the news: the newest three headlines, linked to the Local News tab (#4219) | `GET /api/news?jurisdiction_id=` | We hold no story about the town |
 | | Money, Government and Community teasers, data stories | Links | Never |
+| Local News | Headlines, newest first, each naming its newsroom and opening the newsroom's page. A story we hold only as a headline says "Search for this story" instead | `GET /api/news?jurisdiction_id=` | The tab isn't drawn when we hold no story; the address says so |
 | Government | Who governs, Officials heard most recently | `GET /api/jurisdictions/{id}/bodies` ([Governing bodies](./governing-bodies.md)) | Says when none is on file |
 | | Local laws | `GET /api/legislation?jurisdiction_id=` | None on file |
+| | Money and talk: each budget category's share of the town's spending beside its share of the decisions its meetings made since 2020 (#4226) | `GET /api/money-and-talk/place?jurisdiction_id=`, from `place_money_and_talk` | The town lacks its own budget for fiscal year 2020 or later, or 20 decisions since 2020 |
 | | Contact your officials | `GET /api/officials/contacts`, or `county-contacts` for a county | No official contact on record |
 | Community | Find local help | `GET /api/homeless-resources` | Says when none is found |
 | | Places of worship: the help each one lists, A to Z, all faiths alike (#4319) | `GET /api/homeless-resources?place_of_worship=true` | None on record |
@@ -73,6 +76,22 @@ held none from a place of worship.
 
 A county's front page draws on its roll-up edition, so its stories come from the cities and towns in it, and each one names
 its government.
+
+## Money and talk
+
+`place_money_and_talk` (one row per government and budget category) pairs two records of the same government:
+
+- **Money:** its own budget from the Census Bureau's Annual Survey of State and Local Government Finances, matched by id,
+  fiscal year 2020 or later. Each category's share is of the government's direct spending.
+- **Talk:** the decisions read from its recorded meetings since 2020, grouped by subject. The seed `budget_category_theme`
+  lists which subject belongs to which budget category. Subjects with no budget line of their own (zoning, housing, the
+  environment, economic development) stay out of every category, but count in the total, so the decision shares add up to
+  less than 100.
+- A government shows the chart only with both, and with at least 20 decisions, so no share comes from a handful of votes.
+
+The chart compares two shares within one government; it never ranks places. The dollar figures in decisions
+(`topic_money_and_talk.spend_amount`) are not used: they count denied and private projects, so they aren't what a
+government spends ([#4217](https://github.com/getcommunityone/open-navigator/issues/4217)).
 
 ## One place means one government
 
@@ -103,6 +122,7 @@ event it already sends ([Analytics events](./analytics-events.md)).
 | Page | Action |
 |---|---|
 | Front Page | Follow the town for Our Town Weekly, sent on Mondays |
+| Local News | Open the newsroom's story, or follow the town |
 | Government | Call or email an official at their official address; the reader's own phone or mail app opens it |
 | Community | Call a shelter, food pantry or health center, or open its page. No ask for money: the reader may need help now (#4288) |
 | Events | Open the host's page or the ticket link, or follow the town |
@@ -115,9 +135,9 @@ A tab is added when we hold records for it, so none opens an empty page.
 
 | Tab | Waiting on |
 |---|---|
-| Local News | Stories: the best-covered place had 8 on 2026-12-16 ([#4219](https://github.com/getcommunityone/open-navigator/issues/4219)) |
 | Schools | A link from a town to the school districts that serve it ([#4221](https://github.com/getcommunityone/open-navigator/issues/4221)) |
 | Public Safety, Public Notices | A source ([#4225](https://github.com/getcommunityone/open-navigator/issues/4225)) |
 
-`/money-and-talk` ([#4226](https://github.com/getcommunityone/open-navigator/issues/4226)) works as before until it moves in. To add a tab: add it to `townTabs` in `web_app/src/utils/townPaths.ts` in the site map's order, a route beside the
+`/money-and-talk?state=&city=` opens that town's Government tab, or the reader's own town, or asks which town
+([#4226](https://github.com/getcommunityone/open-navigator/issues/4226)). To add a tab: add it to `townTabs` in `web_app/src/utils/townPaths.ts` in the site map's order, a route beside the
 others in `App.tsx`, and a row in the tables on this page.

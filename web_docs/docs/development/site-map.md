@@ -10,9 +10,9 @@ The proposed future site, checked against the code on December 17, 2026. Issue:
 
 | Mark | Meaning | Items |
 |---|---|---|
-| ✅ | On the site: built, in the current code | 232 |
-| 🟡 | Partly there: some of it is built | 40 |
-| ⬜ | New: not built | 34 |
+| ✅ | On the site: built, in the current code | 235 |
+| 🟡 | Partly there: some of it is built | 39 |
+| ⬜ | New: not built | 33 |
 
 *(added)* marks 109 items that were missing from the original proposal. "On the site" was read from the code; each page was
 not clicked through. communityone.com runs an older build than the code: see [Which site has what](#which-site-has-what).
@@ -166,7 +166,7 @@ Local news, government and community.
   - ✅ Save this place *(added)*
 - 🟡 **Front page**
   - 🟡 Top stories: the place paper leads with the week's top decision
-  - 🟡 Latest local news: saved news stories appear in search and data stories
+  - ✅ Latest local news: the newest three headlines, beside the top stories, when we hold some (#4219)
   - ✅ Latest meetings
   - ⬜ Around T-Town
   - 🟡 Upcoming events: a tab and a front page block, shown when a town has some (#4223); few calendars are read so far (#4329)
@@ -174,13 +174,14 @@ Local news, government and community.
   - ✅ Where your taxes go: on the home page today
   - 🟡 Related data stories: on home, not on the place page
   - ✅ Our Town Weekly signup: an email address and one press, no account (#4251). It shows once email is set up on the server; until then it comes with following the place
-- 🟡 **Local news**: headlines and links, not our own reporting
+- ✅ **Local news** `/jurisdiction/…/news`: headlines and links, not our own reporting; the tab shows only where we hold a story (#4219)
 - 🟡 **Government**
   - ✅ Who governs this place *(added)*
   - ✅ Boards and councils `/bodies/…` *(added)*
   - ✅ Officials heard most recently *(added)*
   - ✅ Decisions and votes *(added)*
   - 🟡 Local laws `/ordinances/…` *(added)*: detail page built; no list in Your town
+  - ✅ Money and talk *(added)*: what the town spends on each subject beside how often its meetings decide on it, where both are on record (#4226)
   - ✅ Does the city or county govern where I live? By ZIP or location, never a street address (#4340). `/who-governs` *(added)*: linked from each town's front page and its Government section (#4255)
 - 🟡 **Schools**: school districts have place pages and weekly editions, but no section
 - ⬜ **Public safety**
@@ -654,7 +655,7 @@ The plan is for no path to stop at a record. "Has it today" says whether the act
 | **Money** ✅ | Home location → Your bill → Guess by government → Grandkids forecast. On home a pop-up; the town's own money page has an address to share (#4254). | Contact a leader, subscribe | 🟡 The town's money page has the town's weekly email in its header |
 | **Newsletter** ✅ | Place → Year → Week → Decision → Moment in the meeting | Subscribe | ✅ An address box on the edition and the archive (#4251) |
 | **Community data map** ✅ | United States → State → County → ZIP codes, or cities and towns → Address | Subscribe to the place's newsletter | ✅ "Get its weekly email" on a chosen place (#4252) |
-| **Your town news** ⬜ | Place → Section → Story → Meeting or decision it reports. Linking news to meetings is planned (#3038). | Subscribe, contact a leader | ⬜ Not built |
+| **Your town news** 🟡 | Place → Local News → Story (#4219) → Meeting or decision it reports. Linking news to meetings is planned (#3038). | Subscribe, contact a leader | 🟡 The tab ends in Follow |
 | **Your town events** 🟡 | Place → Date → Event → Venue. Arts and entertainment events sit under Entertainment, public meetings under Meetings and school events under Education. Where the rest go is still open. | Add to calendar, subscribe | ⬜ No page yet; one venue is collected |
 
 ### The same paths on a phone
@@ -701,7 +702,7 @@ Each old address gets a home in the new map, or a redirect. Decided December 16,
 | `/policy-map`, `/opportunities`, `/advocacy-topics` | State policy and advocacy pages | ✅ `/opportunities` opens the state bills map; the other two stay |
 | `/documents` | Older minutes search | ✅ Opens Search with Meeting documents chosen |
 | `/fact-checking`, `/debate-grader` | Early tools | ✅ Open Explore, which is Take action |
-| `/money-and-talk` | Budgets beside what meetings discuss | Keep under Your town, Government |
+| `/money-and-talk` | Budgets beside what meetings discuss | ✅ Opens the town's Government tab, which shows Money and talk (#4226) |
 | `/feed-setup` | Choose what your feed shows | ✅ Opens Settings, Following, which has places, topics and email alerts. The feed it set up was on no page any more; saved choices stay in the database |
 | `/support` | Contact page | ✅ Opens Chat and contact |
 

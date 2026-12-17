@@ -78,8 +78,8 @@ the figures come from the record you open, never from this page.
 **The Problem:** Cities and school boards name priorities in meetings that their budgets don't fund.
 
 **The Solution:** Put how often a topic is discussed next to how much money it moves. **Money and talk**
-(`/money-and-talk`) pairs the decisions on a theme with the spending tied to them, and each decision links to the
-meeting and the passage it came from.
+on a town's Government tab sets each subject's share of the town's budget beside its share of the decisions its
+meetings made.
 
 ### 2. Find Policy Windows for Advocacy
 

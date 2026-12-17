@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import type { EditionDetail, EditionLine } from '../../api/editions'
+import type { NewsItem, NewsResponse } from '../../api/news'
 import type { PlaceIdentity } from '../../api/places'
 import { placeTabs } from '../../components/FollowTheMoney'
 import { MoneyAndTalkChart, moneyTalkTitle } from '../../components/place/PlaceMoneyAndTalk'
@@ -12,7 +13,7 @@ import TownFollow from '../../components/place/TownFollow'
 import { cardTitle, comingUp, frontWeeks, storyLink, topStories } from '../../utils/townFront'
 import { townCrumbs, townDateline, townPath, townTabs } from '../../utils/townPaths'
 import { DocumentYears } from '../MeetingDocuments'
-import { ComingUp, TopStories } from './TownFrontPage'
+import { ComingUp, LatestNews, TopStories } from './TownFrontPage'
 import { isFrontPage, TownMasthead } from './TownLayout'
 import { ContactOfficials, contactLevel, LocalLaws, TownCommunity, TownMoney, TownMeetings } from './TownSections'
 import { yourTownTarget } from './YourTown'
@@ -79,6 +80,9 @@ describe('addresses and tabs', () => {
     // #4223: the Events tab is there only when the town has upcoming events.
     expect(tabs.map((t) => t.label)).not.toContain('Events')
     expect(townTabs('testville_0100001', { events: true }).map((t) => t.label).slice(2, 5)).toEqual(['Community', 'Events', 'Meetings'])
+    // #4219: Local News comes right after the Front Page, and only when we hold a story about the town.
+    expect(tabs.map((t) => t.label)).not.toContain('Local News')
+    expect(townTabs('testville_0100001', { news: true }).map((t) => t.label).slice(0, 3)).toEqual(['Front Page', 'Local News', 'Government'])
     expect(townPath('testville_0100001', 'meetings')).toBe('/jurisdiction/testville_0100001/meetings')
   })
 
@@ -139,6 +143,32 @@ describe('money and talk on the Government tab (#4226)', () => {
 
   it('draws nothing when the town lacks either side', () => {
     expect(draw(<MoneyAndTalkChart data={data({ available: false, categories: [] })} placeName="Testville" />)).toBe('')
+  })
+})
+
+describe('local news on the front page (#4219)', () => {
+  const story = (n: number, over: Partial<NewsItem> = {}) =>
+    ({ news_story_id: `s${n}`, title: `Council story ${n}`, title_marked: '', url: `https://news.example/${n}`, url_kind: 'article', publisher: 'Example Times', story_at: '2026-12-01T12:00:00Z', ...over }) as NewsItem
+  const page = (items: NewsItem[]) => ({ items, total: items.length, checked_through: null, topic_tracked: null }) as unknown as NewsResponse
+
+  it('shows the newest three with the newsroom named, and links to the rest', () => {
+    const html = draw(<LatestNews data={page([1, 2, 3, 4].map((n) => story(n)))} place={town} />)
+    expect(html).toContain('Testville in the news')
+    expect(html).toContain('href="https://news.example/1"')
+    expect(html).toContain('Example Times')
+    expect(html).not.toContain('Council story 4')
+    expect(html).toContain('href="/jurisdiction/testville_0100001/news"')
+  })
+
+  it('never shows a search as the story itself', () => {
+    const html = draw(<LatestNews data={page([story(1, { url_kind: 'search', url: 'https://search.example/?q=1' })])} place={town} />)
+    expect(html).toMatch(/<h3[^>]*>Council story 1<\/h3>/)
+    expect(html).toContain('Search for this story')
+  })
+
+  it('draws nothing when there is no story', () => {
+    expect(draw(<LatestNews data={page([])} place={town} />)).toBe('')
+    expect(draw(<LatestNews data={undefined} place={town} />)).toBe('')
   })
 })
 

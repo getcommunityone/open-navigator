@@ -36,3 +36,9 @@ export async function fetchNews(topic: string, stateCode?: string | null, city?:
   const { data } = await api.get<NewsResponse>('/news', { params })
   return data
 }
+
+/** One government's stories, by its id, newest first (#4219). */
+export async function fetchPlaceNews(jurisdictionId: string): Promise<NewsResponse> {
+  const { data } = await api.get<NewsResponse>('/news', { params: { jurisdiction_id: jurisdictionId, limit: 50 } })
+  return data
+}
