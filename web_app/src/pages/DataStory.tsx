@@ -37,6 +37,7 @@ import OutcomesChain from '../components/stance/OutcomesChain'
 import { useTopicOutcomes } from '../hooks/useTopicOutcomes'
 import { outcomesHeadline, type ChainMeetings } from '../utils/topicOutcomes'
 import { StoryBottomBar } from '../components/stance/StoryProgress'
+import StoryShortcuts, { useStoryEvents } from '../components/stance/StoryShortcuts'
 import StoryClose from '../components/stance/StoryClose'
 import { useBoxFlight } from '../components/stance/BoxFlightProvider'
 import { ActiveScreenContext, MemoPanel, createActiveScreenStore } from '../components/stance/ActiveScreen'
@@ -88,7 +89,7 @@ import { optionLabel } from '../utils/storyQuestion'
 import { useStoryScope, type StoryScopeState } from '../hooks/useStoryScope'
 import { useTopicStories } from '../hooks/useTopicStories'
 import { foldPlacePossessive, placeWithPossessive, scopePlaceName, splitCaptionAtPlace, splitTextAtPlace } from '../utils/captionPlace'
-import { MAP_STATE_PARAM } from '../utils/mapDrill'
+import { MAP_COUNTY_PARAM, MAP_STATE_PARAM } from '../utils/mapDrill'
 import FollowTargetButton from '../components/FollowTargetButton'
 
 
@@ -336,6 +337,7 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
     // Soft page-turn when the reader advances (silent until Web Audio is unlocked by a click/key) (#966).
     onMove: () => board.play('open'),
   })
+  useStoryEvents(storyId, screens[active]?.id)
   const boxFlight = useBoxFlight()
   // The screen in view, read by each panel's frame without redrawing the story (#1411); set before paint so data-live is in step.
   const activeStore = useMemo(createActiveScreenStore, [])
@@ -434,6 +436,7 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
           next.set('screen', 'overview')
           // #2332: a new story place resets the map's own drill, so the map follows the place chosen.
           next.delete(MAP_STATE_PARAM)
+          next.delete(MAP_COUNTY_PARAM)
           return next
         },
         { replace: true },
@@ -664,6 +667,7 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
         city={city}
         current={screens[active]?.eyebrow ?? ''}
         // One progress indicator per device (#1192): wide screens, these segments (a button per screen); phones, the bottom bar.
+        shortcuts={<StoryShortcuts screens={screens} active={active} onJump={goTo} stateCode={stateCode} city={city} onApply={applyPlace} onAskPlace={() => setPlaceOpen(true)} />}
         progress={wide ? <ProgressPips count={n} active={active} labels={labels} onJump={goTo} /> : undefined}
         placeOpen={placeOpen}
         onPlaceOpenChange={setPlaceOpen}

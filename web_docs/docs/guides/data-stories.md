@@ -1073,6 +1073,21 @@ Nothing is invented. The state has far fewer boxes on the national grid than on 
 
 It is drawn on a canvas over the map (`MapDrill.tsx`); the map stays in the page underneath, transparent for that second, so focus never moves, nothing extra is announced, and the map's keyboard navigation and data table work as before. A click or key press during it jumps to the end. With **prefers-reduced-motion** on there is no animation: the map swaps at once, as before. While the county counts are still loading, the state's boxes stay lifted on the national map and the flight starts when the county map is ready (it gives up after ten seconds and just shows the map). On a phone the county map is taller than the national one, so part of the flight lands below the fold. The layout math is the pure helper `web_app/src/utils/boxMorph.ts`, with tests. Design note: [State drill-down box transition](../development/story-drill-box-transition.md).
 
+### Shortcuts: what most readers came for (#4256)
+
+Every story has one row of shortcuts near the top: **Overview · Near me · Coming up · Take action · Sources**. Each opens a
+screen the story already has, at its own address (`?screen=`), so it can be shared. A shortcut shows only when the story has
+that screen for its place. No screen was removed: the segments and the phone's list of screens still reach every one.
+
+- **Near me** is not a screen. It sets the story to the town the reader saved, or opens the place control when none is saved or
+  the story already shows it. It reads no device location.
+- **Take action** opens "What you can do".
+- **Sources** opens the meetings the story is counted from: "What was said" on a topic story, "Said in meetings" on data centers.
+
+On a phone the row is 44 px tall and scrolls sideways inside itself. The open one is `aria-current="step"`. The list is
+`SHORTCUT_SCREENS` in `utils/storyShortcuts.ts`; the component is `StoryShortcuts`. It also sends `story_started` and
+`story_completed` ([Analytics events](../development/analytics-events.md)).
+
 ### Progress, and the next step
 
 A strip of segments along the lower edge of the top bar has one segment per screen. The one in view fills, the ones behind it stay filled, and the words beside it say what is left ("Seven to go", "One to go", "Last one").

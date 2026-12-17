@@ -112,6 +112,9 @@ export type AnalyticsEvent =
   | 'unsubscribe'
   /** #4251: the reader asked for a town's weekly email by address. `subscribe_town_newsletter` follows once they confirm. */
   | 'newsletter_signup_started'
+  /** #4256: a data story was opened, and its "What you can do" screen was reached. Each once per story; neither is a key event. */
+  | 'story_started'
+  | 'story_completed'
   | ActionReachEvent
 
 /**
