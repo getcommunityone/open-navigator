@@ -17,7 +17,7 @@ agent or a timer. A job needs no setup beyond writing its log there. Jobs that r
 | Alert | When |
 |---|---|
 | Stalled | No log line for an hour, and under 30 seconds of processor time since the last check |
-| Moving again | A stalled job writes or works again |
+| Moving again | A stalled job writes its log again |
 | Failed | Its `.exit` file holds an error code |
 | Crashed | A launched job (`launch_*.log`) ended without an exit code |
 | Finished, or Stopped by hand | Its `.exit` file holds 0, or 130 or 143 |
@@ -35,6 +35,8 @@ Alerts go through [ntfy](https://ntfy.sh), an outside service. An alert holds th
 it ran. The last log line, with keys, passwords and addresses masked, is written only to the local log.
 
 ## Install, check and stop
+
+The timer runs while WSL is up and you are signed in. `loginctl enable-linger` keeps it running after you sign out.
 
 Put the ntfy topic in `~/.config/open-navigator/job-watch.env` as `JOB_WATCH_NTFY_TOPIC=…`. Anyone who knows a topic can
 read it, so use a long random name and never commit it. Without it, alerts are only logged.

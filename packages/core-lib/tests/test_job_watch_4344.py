@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 import time
@@ -59,6 +60,7 @@ def test_a_quiet_job_that_is_still_computing_or_is_short_is_not_stalled(tmp_path
     [
         ("0", "Finished: discover, after 5 hours", False),
         ("130", "Stopped by hand: discover, after 5 hours", False),
+        ("143\nstopped from this page\n", "Stopped by hand: discover, after 5 hours", False),
         ("137", "Failed: discover ended with error 137, after 5 hours", True),
         ("vanished\nprocess ended", "Crashed: discover stopped without an exit code, after 5 hours", True),
         (None, "Crashed: discover stopped without an exit code, after 5 hours", True),
@@ -73,6 +75,24 @@ def test_how_a_launched_job_ended(tmp_path, code, text, urgent):
     run(tmp_path, phone, now=NOW + 900)
     run(tmp_path, phone, now=NOW + 1800)
     assert [(t, u) for _, t, u in phone.sent] == [(text, urgent)]
+
+
+def test_a_job_that_passed_an_hour_between_two_checks_is_reported(tmp_path):
+    phone, log = Phone(), tmp_path / "launch_catalog_20261216_090350.log"
+    log.write_text("boom\n")
+    started_50_minutes_ago = job(log, ran=50 * 60)
+    os.utime(log, (NOW + 1200, NOW + 1200))  # its last line came 70 minutes in
+    run(tmp_path, phone, [started_50_minutes_ago])
+    run(tmp_path, phone, now=NOW + 1500)
+    assert [t for _, t, _ in phone.sent] == ["Crashed: catalog stopped without an exit code, after 1 hour 10 minutes"]
+
+
+def test_a_hung_job_that_wakes_now_and_then_is_reported_once(tmp_path):
+    phone = Phone()
+    for i, cpu in enumerate((100, 100, 190, 190, 280)):
+        now = NOW + i * 900
+        run(tmp_path, phone, [job("/x/a.log", quiet=2 * HOUR + i * 900, cpu=cpu, now=now)], now)
+    assert [t for _, t, _ in phone.sent] == ["Stalled: a has done nothing for 2 hours 15 minutes"]
 
 
 def test_a_job_that_keeps_no_exit_code_is_not_called_a_crash(tmp_path):

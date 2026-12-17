@@ -105,12 +105,15 @@ def running_jobs(root: Path, proc: Path = Path("/proc")) -> dict[str, Job]:
 
 
 def exit_status(log: str) -> str | None:
-    """What the launcher wrote beside the log when the job ended: ``"0"``, another code or a reason; None if nothing."""
+    """The first line the launcher wrote beside the log when the job ended: ``"0"``, another code or ``vanished``.
+
+    None when there is none. A second line, such as ``stopped from this page``, only explains the first.
+    """
     path = Path(log).with_suffix(".exit")
     try:
         if path.stat().st_mtime < Path(log).stat().st_mtime - 60:
             return None  # left by an earlier run that used the same log
-        return path.read_text(encoding="utf-8").strip() or None
+        return path.read_text(encoding="utf-8").split("\n")[0].strip() or None
     except OSError:
         return None
 
@@ -147,9 +150,17 @@ def span(seconds: float) -> str:
     return " ".join(f"{n:,} {word}{'' if n == 1 else 's'}" for n, word in parts if n)
 
 
-def ended(log: str, job: Job) -> News:
+def ran_for(log: str, job: Job) -> float:
+    """How long a job that is gone ran: to its last log line, or to the last check that saw it if that is later."""
+    try:
+        return max(job.seen, os.stat(log).st_mtime) - job.started
+    except OSError:
+        return job.seen - job.started
+
+
+def ended(log: str, ran: float) -> News:
     """How a job that is no longer running ended."""
-    after, name, code = span(job.seen - job.started), job_name(log), exit_status(log)
+    after, name, code = span(ran), job_name(log), exit_status(log)
     if code == "0":
         return News(f"Finished: {name}, after {after}")
     if code in ("130", "143"):
@@ -173,15 +184,17 @@ def compare(
         idle = old is not None and 0 <= job.cpu - old.cpu < BUSY_CPU_SECONDS
         was_stalled = old is not None and old.stalled
         job.seen = now
-        job.stalled = idle and quiet >= QUIET_SECONDS and now - job.started >= LONG_JOB_SECONDS
+        # Only a new log line ends a stall, so a hung job that wakes now and then doesn't alert again and again.
+        long_quiet = quiet >= QUIET_SECONDS and now - job.started >= LONG_JOB_SECONDS
+        job.stalled = long_quiet and (idle or was_stalled)
         if job.stalled and not was_stalled:
             news.append(News(f"Stalled: {job_name(log)} has done nothing for {span(quiet)}", True, last_line(log)))
         elif was_stalled and not job.stalled:
             news.append(News(f"Moving again: {job_name(log)}"))
         after.jobs[log] = job
     for log, old in before.jobs.items():
-        if log not in now_jobs and old.seen - old.started >= LONG_JOB_SECONDS:
-            news.append(ended(log, old))
+        if log not in now_jobs and (ran := ran_for(log, old)) >= LONG_JOB_SECONDS:
+            news.append(ended(log, ran))
     for disk, free in free_gb.items():
         was_low = disk in before.low_disks
         if free < (DISK_OK_GB if was_low else DISK_LOW_GB):
