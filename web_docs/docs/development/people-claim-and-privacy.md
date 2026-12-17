@@ -99,6 +99,13 @@ button.
 **Decision (cloud worker 2, 2026-12-16):** the button shows on every quote with a comment id, not only Tuscaloosa's.
 Every request is reviewed by hand during the pilot, so a wider door changes nothing on the site by itself.
 
+**Passage-speaker names (#1281).** A hide or remove whose id is a `meeting_passage_speaker_id` or a
+`meeting_speaker_intro_id` is stored with `comment_source` `passage_speaker`. That clears `speaker_display_name` and
+`speaker_role` at once, while the request is pending or after it is approved. A rejected request does not. The quote
+stays, with no name. This covers the topic story map (`GET /api/topics/{id}/states`), the data-center mention cards
+(`GET /api/data-centers/meeting-mentions`), the meetings list for a place, and "What was said". A hide or remove on a
+quoted comment (`public_comment` or `meeting_comment`) still waits for approval.
+
 ### Built so far: an approved hide or remove is served (#1064, fourth slice)
 
 `GET /api/data-centers/positions`, which serves the quotes that carry **Is this you?**, looks up the approved `hide`
