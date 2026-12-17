@@ -41,7 +41,7 @@ out: the owner steps below come first.
    GitHub or Hugging Face, which have already checked them (`user.is_verified`), so no extra confirmation email is
    needed. A reader with no account can type only an email address on a town page, its weekly edition or the edition
    archive (see "Email-only sign-up" below). Nothing is sent until they press the link in one confirmation email.
-5. 5. **Alerts go in the weekly email by default.** A reader who follows a topic gets "Your topics this week" in the Monday
+5. **Alerts go in the weekly email by default.** A reader who follows a topic gets "Your topics this week" in the Monday
    email. They may switch alerts to daily: one email on any day with a new match, and none on other days.
 6. **An alert is a confirmed agenda item only.** A row of `public.topic_upcoming` whose `match_basis` is `agenda_text`
    or `official_notice`, in a place the reader follows. `place_discussed_before` and `hosted_by_org` are guesses or
@@ -469,8 +469,14 @@ data. A deactivated account is never turned back on (the link answers 410).
   removes the address's pending row. The weekly job needs no change: a confirmed sign-up is an ordinary `social_follows`
   row with `notify` on, which `READERS_SQL` already reads (test: `tests/test_newsletter_routes_4251.py`).
 
-Roll back. Switch it off without touching data: unset `EMAIL_TOKEN_SECRET` (or set `EMAIL_TRANSPORT=console`); the status
-route answers `available: false`, the pages show the follow button as before, and subscribe answers 503. To remove the
+Where the box shows (`web_app/src/components/NewsletterSignup.tsx`): at the end of a town's Front Page, Meetings and Show me
+my money pages (the "Get Our Town Weekly" button at the top of every town page opens it), on each weekly edition and its
+archive, and on the "What you can do" screen of a data story when the reader has picked a town. A signed-in reader gets the
+one-press follow there instead. A browser that has confirmed a place isn't asked about it again; it keeps the place id only.
+
+Roll back. Switch it off without touching data: set `NEWSLETTER_EMAIL_SIGNUP=off` on the API. The status route then answers
+`available: false`, the pages show the follow button as before, and subscribe answers 503. Never unset `EMAIL_TOKEN_SECRET`
+to do this: the stop links in emails already sent need it. To remove the
 table, drop `public.newsletter_signup` (pending sign-ups are lost; those readers sign up again). Confirmed
 subscriptions are `social_follows` rows and stay; a reader turns one off from any email or from Settings.
 

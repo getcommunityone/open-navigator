@@ -27,6 +27,7 @@ with the address. Design: ``web_docs/docs/development/weekly-email-and-alerts-de
 from __future__ import annotations
 
 import hashlib
+import os
 import re
 import secrets
 from collections.abc import Callable
@@ -98,7 +99,10 @@ def get_confirmation_sender() -> ConfirmationSender:
 
 
 def can_send(settings: EmailSettings) -> bool:
-    """True when this server can send real confirmation email."""
+    """True when this server can send real confirmation email and the sign-up isn't switched off
+    (``NEWSLETTER_EMAIL_SIGNUP=off``, which leaves every other email and its stop links working)."""
+    if os.getenv("NEWSLETTER_EMAIL_SIGNUP", "on").strip().lower() == "off":
+        return False
     if settings.transport == "console":
         return False
     try:

@@ -520,3 +520,10 @@ async def test_a_reader_who_stopped_all_email_can_sign_up_for_the_same_place_aga
     assert r.status_code == 200 and r.json()["status"] == "subscribed"
     db.expire_all()
     assert db.get(UserEmailPref, 3).all_off_at is None
+
+
+@pytest.mark.asyncio
+async def test_the_switch_turns_the_sign_up_off(db, mail, monkeypatch):
+    monkeypatch.setenv("NEWSLETTER_EMAIL_SIGNUP", "off")
+    async with client(db, mail) as c:
+        assert (await c.get("/api/newsletter/status")).json() == {"available": False}
