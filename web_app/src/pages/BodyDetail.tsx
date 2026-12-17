@@ -5,6 +5,7 @@ import { PlayCircleIcon } from '@heroicons/react/24/outline'
 import api from '../lib/api'
 import { withSpan } from '../instrumentation'
 import RecordActions from '../components/actions/RecordActions'
+import { townPath } from '../utils/townPaths'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
 import {
   BODY_MEETINGS_LIMIT,
@@ -56,7 +57,7 @@ export default function BodyDetail() {
             <header className="mb-6">
               <h1 className="text-2xl font-bold text-gray-900 sm:text-3xl">{b.body_name}</h1>
               <p className="mt-1 text-sm font-medium text-gray-700" data-testid="body-scope">
-                <Link to={`/jurisdiction/${encodeURIComponent(placeId ?? '')}/meetings`} className="underline">
+                <Link to={townPath(placeId ?? '')} className="underline">
                   {b.jurisdiction_name}
                   {b.state_code ? `, ${b.state_code}` : ''}
                 </Link>

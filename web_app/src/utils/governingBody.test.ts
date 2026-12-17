@@ -19,8 +19,8 @@ describe('describeGoverningBody', () => {
     expect(a.headline).toBe('Tuscaloosa city governs where you are')
     expect(a.why).toContain('inside the limits of Tuscaloosa city')
     expect(a.countyLine).toContain('Tuscaloosa County governs county matters')
-    expect(a.href).toBe('/jurisdiction/muni_0177256/meetings')
-    expect(a.countyHref).toBe('/jurisdiction/county_01125/meetings')
+    expect(a.href).toBe('/jurisdiction/muni_0177256')
+    expect(a.countyHref).toBe('/jurisdiction/county_01125')
   })
 
   it('unincorporated land: the county governs, with no second county line', () => {
@@ -57,6 +57,6 @@ describe('describeGoverningBody', () => {
 
   it('links only bodies we hold', () => {
     expect(bodyHref(null)).toBeNull()
-    expect(bodyHref({ ...city, jurisdiction_id: 'a/b' })).toBe('/jurisdiction/a%2Fb/meetings')
+    expect(bodyHref({ ...city, jurisdiction_id: 'a/b' })).toBe('/jurisdiction/a%2Fb')
   })
 })

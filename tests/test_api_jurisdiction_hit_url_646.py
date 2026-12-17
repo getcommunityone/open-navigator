@@ -1,4 +1,4 @@
-"""#646: a jurisdiction search hit links to the place page Places uses, never /jurisdictions/{geoid} (no route)."""
+"""#646: a jurisdiction search hit links to the place's front page (#4324), never /jurisdictions/{geoid} (no route)."""
 
 from __future__ import annotations
 
@@ -12,9 +12,9 @@ _ROW = {
 }
 
 
-def test_hit_with_geoid_links_to_place_meetings(monkeypatch):
+def test_hit_with_geoid_links_to_the_front_page(monkeypatch):
     _, out = _run(monkeypatch, rows=[_ROW], query="Tuscaloosa", limit=1)
-    assert out[0].url == "/jurisdiction/0177256/meetings"
+    assert out[0].url == "/jurisdiction/0177256"
 
 
 def test_hit_without_geoid_opens_places_search_for_its_name(monkeypatch):

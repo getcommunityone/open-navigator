@@ -3,6 +3,7 @@ import api from '../../lib/api'
 import { withSpan } from '../../instrumentation'
 import { Link } from 'react-router-dom'
 import { governedBy, type JurisdictionBodies } from '../../lib/governingBodies'
+import { townPath } from '../../utils/townPaths'
 import HowCalculated from '../stance/HowCalculated'
 import { OfficialsHeard, WhoGoverns } from './WhoGoverns'
 
@@ -16,7 +17,7 @@ export function GoverningNote({ data }: { data: JurisdictionBodies }) {
   return (
     <p className="mb-4 rounded-lg border border-teal-200 bg-teal-50 p-4 text-base text-gray-900" data-testid="governed-by">
       {g.lead}
-      <Link to={`/jurisdiction/${encodeURIComponent(g.governingId)}/meetings`} className="font-semibold text-teal-800 underline">
+      <Link to={townPath(g.governingId)} className="font-semibold text-teal-800 underline">
         {g.governingName}
       </Link>
       .{' '}
