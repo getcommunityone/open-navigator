@@ -11,6 +11,12 @@ Run after a rebuild:
 
 #3537: all API worker processes share an on-disk second-level response cache, so one pass warms every worker
 (the default ``--passes`` is 1).
+
+#4183: before warming it moves the API's data version, so answers cached before the rebuild are not warmed again. With
+``API_CACHE_ADMIN_SECRET`` set it calls ``POST /api/admin/cache-version``. Without it, against a local API (localhost,
+127.0.0.1, ::1, 0.0.0.0) it writes a new version to the stamp file the API checks on every request (``API_DATA_VERSION_FILE``, or
+``data_version.txt`` in the response cache's shared folder), and against any other API it logs a WARNING naming the
+setting, because that API keeps its old answers until ``API_RESPONSE_CACHE_VERSIONED_TTL_S`` runs out.
 """
 
 from __future__ import annotations
@@ -18,12 +24,15 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import tempfile
 import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from loguru import logger
 
@@ -140,11 +149,13 @@ def push_cache_version(
     Returns the parsed JSON response (`{"dropped": int, "version": str}`) on 200,
     or None when `API_CACHE_ADMIN_SECRET` is unset or the request fails (logged, never raises).
     """
-    token = (secret if secret is not None else os.getenv("API_CACHE_ADMIN_SECRET", "")).strip()
+    token = (
+        secret if secret is not None else os.getenv("API_CACHE_ADMIN_SECRET", "")
+    ).strip()
     if not token:
         logger.debug("API_CACHE_ADMIN_SECRET not set; skipping cache-version push")
         return None
-    ver = (version or "").strip() or datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    ver = _new_version(version)
     url = base_url.rstrip("/") + "/api/admin/cache-version"
     body = json.dumps({"version": ver}).encode("utf-8")
     req = urllib.request.Request(
@@ -173,6 +184,68 @@ def push_cache_version(
         return None
 
 
+LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1", "0.0.0.0"})
+
+
+def local_stamp_file() -> Path:
+    """The stamp file a local API reads, as ``api.data_version.version_stamp_file`` finds it (#3551, #4183)."""
+    env_path = os.getenv("API_DATA_VERSION_FILE", "").strip()
+    if env_path:
+        return Path(env_path)
+    shared = os.getenv("API_RESPONSE_CACHE_SHARED_DIR")
+    if shared is not None and shared.strip():
+        return Path(shared.strip()) / "data_version.txt"
+    return (
+        Path(tempfile.gettempdir())
+        / "open-navigator-response-cache-api"
+        / "data_version.txt"
+    )
+
+
+def _new_version(version: str | None) -> str:
+    return (version or "").strip() or datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+
+
+def move_cache_version(
+    base_url: str, version: str | None, *, timeout: float = 15.0
+) -> bool:
+    """Move the API's data version before warming (#4183); True when it moved.
+
+    With ``API_CACHE_ADMIN_SECRET``: the admin push. Without it, a local API gets the new version in its stamp file (it
+    checks the file on every request and drops its old answers); any other API gets a WARNING, never a silent skip.
+    """
+    if os.getenv("API_CACHE_ADMIN_SECRET", "").strip():
+        return push_cache_version(base_url, version, timeout=timeout) is not None
+    host = (urlsplit(base_url).hostname or "").lower()
+    if host in LOCAL_HOSTS:
+        stamp, ver = local_stamp_file(), _new_version(version)
+        try:
+            stamp.parent.mkdir(parents=True, exist_ok=True)
+            tmp = stamp.with_name(f".version-{os.getpid()}")
+            tmp.write_text(ver, encoding="utf-8")
+            os.replace(tmp, stamp)
+        except OSError as err:
+            logger.warning(
+                "API_CACHE_ADMIN_SECRET not set and the local stamp file {} could not be written ({}); "
+                "the API keeps serving answers from before the rebuild",
+                stamp,
+                err,
+            )
+            return False
+        logger.info(
+            "API_CACHE_ADMIN_SECRET not set; wrote version {!r} to the local stamp file {}",
+            ver,
+            stamp,
+        )
+        return True
+    logger.warning(
+        "API_CACHE_ADMIN_SECRET not set; the API at {} keeps serving answers from before the rebuild until "
+        "API_RESPONSE_CACHE_VERSIONED_TTL_S runs out. Set API_CACHE_ADMIN_SECRET to the API's value and run again",
+        base_url,
+    )
+    return False
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Warm the API after a rebuild (#3527).")
     ap.add_argument("--base-url", default=DEFAULT_BASE_URL)
@@ -180,7 +253,10 @@ def main(argv: list[str] | None = None) -> int:
         "--timeout", type=float, default=120.0, help="seconds to wait for one path"
     )
     ap.add_argument(
-        "--passes", type=int, default=1, help="times to call every path (1 suffices with the shared worker cache, #3537)"
+        "--passes",
+        type=int,
+        default=1,
+        help="times to call every path (1 suffices with the shared worker cache, #3537)",
     )
     ap.add_argument(
         "--version",
@@ -190,11 +266,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--skip-invalidate",
         action="store_true",
-        help="do not call POST /api/admin/cache-version before warming",
+        help="do not move the data version (admin push or local stamp file) before warming",
     )
     ns = ap.parse_args(argv)
     if not ns.skip_invalidate:
-        push_cache_version(ns.base_url, ns.version, timeout=min(ns.timeout, 30.0))
+        move_cache_version(ns.base_url, ns.version, timeout=min(ns.timeout, 30.0))
     rows = warm(ns.base_url, warm_paths(), timeout=ns.timeout)
     answered = [r for r in rows if r["status"] is not None]
     if not answered:
@@ -202,7 +278,12 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     for n in range(2, max(1, ns.passes) + 1):
         again = warm(ns.base_url, warm_paths(), timeout=ns.timeout)
-        logger.info("Pass {}: {} paths in {:.1f}s", n, len(again), sum(r["seconds"] for r in again))
+        logger.info(
+            "Pass {}: {} paths in {:.1f}s",
+            n,
+            len(again),
+            sum(r["seconds"] for r in again),
+        )
     slow = sorted(rows, key=lambda r: -r["seconds"])[:5]
     logger.success(
         "Warmed {} paths in {:.1f}s ({} ok, {} not ok); slowest: {}",

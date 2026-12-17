@@ -130,17 +130,20 @@ for a few minutes ([#2383](https://github.com/getcommunityone/open-navigator/iss
 - **Where it sits:** innermost, inside the rate limiter, so cached answers still count against a client's limit, and CORS
   and gzip are worked out per request. Each worker process keeps its own copy.
 
-- **Kept until the data changes (#3532):** a worker asks the served data's version (`api.data_version`: a hash of each
-  served table's id and write count, from Postgres's `pg_stat_user_tables`, about 20 ms; a dbt rebuild makes a new table
-  with a new id, so even a rebuild with the same row count changes it). While it answers, an answer is kept for
-  `API_RESPONSE_CACHE_VERSIONED_TTL_S` (6 hours), and every answer is dropped when the version has changed. If the
-  version can't be read, answers keep the plain five minutes. Browsers and CDNs can't see the version, so their header
-  keeps `s-maxage=300`.
-- **When the version is asked (#3538):** only on a miss, just before that request goes to the database anyway, and at
-  most once a minute per worker. A hit never asks it. Lakebase bills for every hour it is awake and sleeps after five
-  minutes with no query; when the hits asked the version, one cached page a minute kept it awake, and a hit on a
-  sleeping database waited through its cold start. Now a site whose answers are all cached makes no database call.
-- **What the version counts (#3538):** the served tables. It leaves out the tables the API writes while it runs that
+- **Kept until the data version moves (#3532, #3551):** while the API knows a data version, an answer is kept for
+  `API_RESPONSE_CACHE_VERSIONED_TTL_S` (6 hours); with no version, answers keep the plain five minutes. Browsers and
+  CDNs can't see the version, so their header keeps `s-maxage=300`. The cached answers in the shared store are filed
+  under the version, so a new version never reads the old ones.
+- **Where the version comes from (#3551, #4183):** never from the database. At boot it is `API_DATA_VERSION`, or the
+  stamp file (`API_DATA_VERSION_FILE`, else `data_version.txt` in `API_RESPONSE_CACHE_SHARED_DIR`). Every request
+  checks the stamp file (a `stat`, no query); when its text changed, the worker drops its memory answers and its inner
+  caches. The version moves only when `POST /api/admin/cache-version` is called (with `API_CACHE_ADMIN_SECRET`) or the
+  stamp file is rewritten; `python -m hosting.warm_api` does one of the two before warming (see
+  [API warm-up](api-warm-up.md#pushing-a-new-data-version-3551)). A hit makes no database call, so a sleeping Lakebase
+  (it bills for every hour it is awake) stays asleep, and a restart does not move the version: the stamp file and the
+  shared store outlive it.
+- **What the database version counts (#3538):** `api.data_version.served_data_version` is no longer on the request
+  path (#3551), but it still hashes only the served tables. It leaves out the tables the API writes while it runs that
   no cached route reads (`api.data_version.RUNTIME_WRITTEN_TABLES`: `user`, whose `last_login` changes on every
   signed-in request, stance answers, donations, contact forms, follows, claims, alerts and saved feed settings).
   Counting them dropped the whole cache on every sign-in, so each answer was read from the database again. Two tables
@@ -151,10 +154,10 @@ for a few minutes ([#2383](https://github.com/getcommunityone/open-navigator/iss
   `tests/test_data_version_3538.py` fails when an ORM model or an `INSERT INTO public.<table>` under `api/` is on
   neither list, when a cached `GET` route's module reads a left-out table, and when a stance results answer is stored.
 
-A dbt rebuild or a publish shows on a worker at its next miss after the change (a page, state or query string it hasn't
-answered yet), at most a minute after its last check; an answer that is only ever hit can stay up to the 6 hours, or
-until a miss on any key drops the cache. `python -m hosting.warm_api` after a rebuild mostly makes hits, so it doesn't
-by itself clear old answers; restart the API after a publish when a change must show at once. Measured on
+A dbt rebuild or a publish shows once the version moves: run `python -m hosting.warm_api` after it. Against a local
+API it rewrites the stamp file when `API_CACHE_ADMIN_SECRET` isn't set; against any other API without the secret it logs
+a WARNING naming `API_CACHE_ADMIN_SECRET`, and that API keeps its old answers for up to the 6 hours (#4183). Restarting
+the API does not help, because the stamp file and the shared store outlive it. Measured on
 14 Dec 2026 with 4 workers after `python -m hosting.warm_api`: 30 of 32 repeat calls to outcomes, `yoy` and timeline were
 hits in about 0.005 s, where a miss took 1.5 to 4.6 s.
 
