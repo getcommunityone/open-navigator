@@ -17,17 +17,20 @@ page and `/events` all read one table, `local_event`.
 | Column | Meaning |
 |---|---|
 | `local_event_id` | Primary key: an md5 of the host kind and the source table's own key. |
-| `host_kind`, `host_name` | `venue` or `nonprofit`, and its name. |
-| `master_org_id` | The nonprofit, a foreign key to `mdm_organization`. Null for a venue. |
+| `host_kind`, `host_name` | `venue`, `nonprofit` or `city`, and its name. |
+| `master_org_id` | The nonprofit, a foreign key to `mdm_organization`. Null for a venue or a city. |
 | `jurisdiction_id`, `state_code`, `state` | The city or town, a foreign key to `jurisdictions`. Null when a nonprofit's city matches none we know. |
 | `title`, `event_date`, `start_time`, `location` | As the host prints them. A missing time or place stays empty. |
+| `event_end_date` | The last day of a multi-day event the host prints as a range (Holidays on the Plaza, Nov 23 to Jan 3). Null for a one-day event; `event_date` is the first day. |
 | `date_inferred` | True when the host printed no year and the loader worked it out. The page says so. |
 | `ticket_url`, `source_url`, `fetched_at` | The ticket link (stored, never fetched), the host's own page, and when it was last read. |
 
-Today it combines two tables:
+Today it combines three tables:
 
 - `venue_event`: shows at public venues ([Venue event calendars](./venue-event-calendars.md)). A show that dropped off the
   venue's calendar is left out.
+- `city_event`: a city's own events page ([City event calendars](./city-event-calendars.md)), `host_kind = city`. A show
+  that card-links to a public venue and is on that venue's own calendar the same day is served once, from the venue.
 - `organization_event`: events nonprofits publish on their own sites
   ([Upcoming events of nonprofits](./organization-events.md)).
 

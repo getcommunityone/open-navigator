@@ -46,7 +46,7 @@ schema:
     name: host_kind
     logicalType: string
     physicalType: text
-    description: 'Who puts it on: venue | nonprofit.'
+    description: 'Who puts it on: venue | nonprofit | city.'
     required: true
     quality:
     - type: library
@@ -55,6 +55,7 @@ schema:
         validValues:
         - venue
         - nonprofit
+        - city
       mustBe: 0
       dimension: conformity
       severity: error
@@ -62,7 +63,7 @@ schema:
     name: host_name
     logicalType: string
     physicalType: text
-    description: The venue's or nonprofit's name.
+    description: The venue's name, the nonprofit's name or, for a city calendar, the city.
     required: true
   - id: master_org_id
     name: master_org_id
@@ -103,6 +104,11 @@ schema:
     physicalType: date
     description: The day it starts.
     required: true
+  - id: event_end_date
+    name: event_end_date
+    logicalType: date
+    physicalType: date
+    description: The last day of a multi-day event the source prints as a range (a city's 'Nov 23 through Jan 3'); null for a one-day event.
   - id: date_inferred
     name: date_inferred
     logicalType: boolean

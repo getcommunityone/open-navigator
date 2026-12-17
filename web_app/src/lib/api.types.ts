@@ -13902,6 +13902,11 @@ export interface components {
              */
             event_date: string;
             /**
+             * Event End Date
+             * @description The last day of a multi-day event the source prints as a range; event_date is the first day.
+             */
+            event_end_date?: string | null;
+            /**
              * Fetched At
              * Format: date-time
              * @description When that source was last read.
@@ -13911,10 +13916,10 @@ export interface components {
              * Host Kind
              * @enum {string}
              */
-            host_kind: "venue" | "nonprofit";
+            host_kind: "venue" | "nonprofit" | "city";
             /**
              * Host Name
-             * @description The venue or nonprofit putting it on.
+             * @description The venue, nonprofit or city putting it on.
              */
             host_name: string;
             /** Jurisdiction Id */
@@ -28164,7 +28169,7 @@ export interface operations {
                 /** @description Place name within the state. */
                 city?: string | null;
                 /** @description Only events put on by this kind of host. */
-                kind?: ("venue" | "nonprofit") | null;
+                kind?: ("venue" | "nonprofit" | "city") | null;
                 limit?: number;
             };
             header?: never;
