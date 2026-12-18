@@ -322,3 +322,19 @@ def test_legacy_said_sql_counts_by_name_for_an_older_serving_copy():
     for q in (items, counts):
         assert "speaker_key" not in q and "same_name_number" not in q
         assert "count(DISTINCT c.speaker_display_name)" in q
+
+
+def test_commenters_join_a_school_filtered_scope_built_once():
+    """#4526: the school-board filters on the scope run once, in a materialized step, not once per comment row.
+    Joined straight to the scope, the planner expected one comment and re-ran both regexes over every link per comment
+    (5 M checks, 30 s for short-term rentals)."""
+    from api.routes.topics import said_sql
+
+    for legacy in (False, True):
+        for q in said_sql(None, None, legacy):
+            com = q[q.index("    com AS ("):q.index("    said AS (")]
+            assert "com_scope AS MATERIALIZED" in q
+            assert "JOIN com_scope sc ON sc.video_id = c.video_id" in com
+            assert "sc.jurisdiction_name" not in com and "sc.event_title" not in com
+            scope = q[q.index("com_scope AS MATERIALIZED"):q.index("    com AS (")]
+            assert "sc.jurisdiction_name" in scope and "sc.event_title" in scope

@@ -463,21 +463,26 @@ _SAID_CTE_TMPL = f"""
           AND s.speaker_display_name IS NOT NULL {TIER_FILTER}
         ORDER BY s.topic_transcript_link_id, s.meeting_passage_speaker_id
     ),
+    -- The scope's meetings that aren't school-board meetings, filtered once (#4526). Joined to meeting_comment directly,
+    -- the planner expected one comment row and re-ran both regexes over every link once per comment: 5 M checks, 30 s.
+    com_scope AS MATERIALIZED (
+        SELECT sc.video_id FROM scoped sc
+        WHERE coalesce(sc.jurisdiction_name, '') !~* '{_SCHOOL_JURIS_RE}'
+          AND coalesce(sc.event_title, '') !~* '{_SCHOOL_TITLE_RE}'
+    ),
     com AS (
         SELECT c.video_id,
                count(DISTINCT c.speaker_key)::int AS commenter_count,
                (array_agg({_SPEAKER_LABEL_SQL} ORDER BY c.comment_index, c.speaker_display_name))[1:12] AS commenters
         FROM meeting_comment c
-        JOIN scoped sc ON sc.video_id = c.video_id
+        JOIN com_scope sc ON sc.video_id = c.video_id
         LEFT JOIN jurisdictions j ON j.jurisdiction_id = c.jurisdiction_id
         WHERE $1 = ANY(c.topic_ids)
           AND c.is_public_comment
           AND NOT coalesce(c.possible_minor, false)
           AND c.speaker_display_name IS NOT NULL
           AND coalesce(j.jurisdiction_type, '') <> 'school_district'
-          AND coalesce(sc.jurisdiction_name, '') !~* '{_SCHOOL_JURIS_RE}'
           AND coalesce(c.jurisdiction_name, '') !~* '{_SCHOOL_JURIS_RE}'
-          AND coalesce(sc.event_title, '') !~* '{_SCHOOL_TITLE_RE}'
         GROUP BY c.video_id
     ),
     said AS (
