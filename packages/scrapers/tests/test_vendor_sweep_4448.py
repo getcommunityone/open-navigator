@@ -76,7 +76,9 @@ def test_a_school_boards_portal_is_not_the_county():
     assert result == "ambiguous" and "school" in why
 
 
-def run_sweep(tmp_path: Path, handler, places: list[Place], dry_run: bool = True) -> dict:
+def run_sweep(
+    tmp_path: Path, handler, places: list[Place], dry_run: bool = True, vendor: str = "civicclerk", resolver=None
+) -> dict:
     class Cur:
         def __init__(self) -> None:
             self.rows: list = []
@@ -110,14 +112,14 @@ def run_sweep(tmp_path: Path, handler, places: list[Place], dry_run: bool = True
         def rollback(self) -> None:
             return None
 
-    args = argparse.Namespace(vendor="civicclerk", states=None, include_other_vendors=False, out_dir=str(tmp_path),
+    args = argparse.Namespace(vendor=vendor, states=None, include_other_vendors=False, out_dir=str(tmp_path),
                               recheck=False, limit=0, gap=0.0, dry_run=dry_run)
 
     conn = Conn()
 
     async def go() -> dict:
         async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-            return await vs.sweep(args, conn, client)
+            return await vs.sweep(args, conn, client, resolver or vs.resolve)
 
     summary = asyncio.run(go())
     summary["written"] = conn.written
@@ -178,3 +180,74 @@ def test_places_on_this_vendor_are_skipped_and_other_vendors_go_last():
     assert ids(vs.select_places([a, b, c], platforms, vs.CIVICCLERK, include_other_vendors=True)) == ["a", "b"]
     assert vs.parse_states("al, ga") == ["AL", "GA"]
 
+
+
+# ------------------------------------------------------------------------------------------------------ eScribe
+
+ORINDA = (FIXTURES / "escribe_orinda_ca.html").read_text()
+
+
+def escribe_tenants(place: Place) -> list[str]:
+    return [g.host for g in vs.escribe_guesses(place)]
+
+
+def test_escribe_guesses_follow_known_tenant_names():
+    assert escribe_tenants(Place("o", "Orinda", "CA", "city")) == ["pub-orinda", "pub-orindaca", "pub-cityoforinda"]
+    assert "pub-alamance-nc" in escribe_tenants(Place("a", "Alamance County", "NC", "county"))
+    assert escribe_tenants(Place("l", "Lane County", "OR", "county"))[0] == "pub-lanecounty"
+    assert escribe_tenants(Place("t", "Lakewood", "NJ", "town"))[-1] == "pub-townoflakewood"
+
+
+def page_judge(place: Place, tenant: str, html: str, others: list[Place] = ()) -> str:
+    text = vs.escribe_read(httpx.Response(200, text=html)) or ""
+    return vs.judge_page(place, vs.ESCRIBE, Guess(tenant, "exact"), text, name_index([place, *others]))[0]
+
+
+def test_escribe_page_must_name_the_place_and_its_state():
+    orinda = Place("o", "Orinda", "CA", "city", population=19000)
+    assert page_judge(orinda, "pub-orinda", ORINDA) == "found"
+    # A bare name is shared across states: Richmond, Virginia must not take a California page.
+    assert page_judge(Place("r", "Richmond", "VA", "city"), "pub-orinda", ORINDA.replace("Orinda", "Richmond")) == "rejected"
+    assert page_judge(Place("x", "Moraga", "CA", "city"), "pub-orinda", ORINDA) == "rejected"
+    # The address carrying another state never matches, even when the page names the place.
+    assert page_judge(orinda, "pub-orinda-nv", ORINDA) == "rejected"
+
+
+def test_escribe_school_page_is_not_the_county():
+    county = Place("g", "Gloucester County", "VA", "county", population=39000)
+    html = "<h1>Gloucester County Public Schools</h1><p>Gloucester, Virginia</p>"
+    assert page_judge(county, "pub-gloucesterva", html) == "rejected"
+
+
+def test_escribe_sweep_skips_names_with_no_dns_record(tmp_path: Path):
+    asked: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        asked.append(f"{request.url.host}{request.url.path}")
+        if request.url.path == "/robots.txt":
+            return httpx.Response(404, text="")
+        return httpx.Response(200, text=ORINDA, headers={"content-type": "text/html"})
+
+    async def resolver(host: str) -> bool:
+        return host == "pub-orinda.escribemeetings.com"
+
+    places = [Place("o", "Orinda", "CA", "city", population=19000), Place("m", "Moraga", "CA", "town")]
+    summary = run_sweep(tmp_path, handler, places, vendor="escribe", resolver=resolver)
+    assert summary["by_result"] == {"found": 1, "none": 1}
+    # Only the one name that resolved got web requests: its robots.txt and its page, once each.
+    assert asked == ["pub-orinda.escribemeetings.com/robots.txt", "pub-orinda.escribemeetings.com/"]
+
+
+def test_escribe_host_whose_robots_disallow_us_is_skipped(tmp_path: Path):
+    asked: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        asked.append(request.url.path)
+        return httpx.Response(200, text="User-agent: *\nDisallow: /\n")
+
+    async def resolver(host: str) -> bool:
+        return True
+
+    summary = run_sweep(tmp_path, handler, [Place("o", "Orinda", "CA", "city")], vendor="escribe", resolver=resolver)
+    assert summary["by_result"] == {"none": 1}
+    assert set(asked) == {"/robots.txt"}

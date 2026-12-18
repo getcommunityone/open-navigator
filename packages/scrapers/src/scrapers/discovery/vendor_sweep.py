@@ -13,20 +13,28 @@ Vendors so far:
   ``<name><st>`` (``abbevillela``) and 136 counties ``<name>co<st>`` or ``<name>county<st>`` (``adamscowa``). The
   portal page is the same for every name, but the tenant's API (``<tenant>.api.civicclerk.com/v1/Events``) answers
   404 for a tenant that doesn't exist, so one small API read settles each guess.
+- **eScribe** (``escribe``). A portal is ``pub-<tenant>.escribemeetings.com``, and the tenant is often the bare name
+  (``pub-orinda``, ``pub-richmond``), sometimes with the state (``pub-marvinnc``, ``pub-alamance-nc``) or "city of"
+  (``pub-cityofbaraboo``). A made-up name has no DNS record, so a guess costs a DNS lookup and no web request; a name
+  that resolves is read once, and its page must name the government and its state ("City of Orinda", "Orinda, CA"),
+  because a bare name is shared by places in many states.
 
 How a guess is judged:
 
 1. **The vendor says the portal exists** (an API answer with a list of events, even an empty one). A 404 is a miss.
-2. **The address is this place's.** An exact guess is the place's whole name and state, so it is the place's unless
+2. **The address is this place's** (CivicClerk). An exact guess is the place's whole name and state, so it is the place's unless
    another government in the state has the same name; then the one with a population on record owns it, as in
    #4433, and otherwise it goes to the report for a person, never to a place. A shortened guess ("Agawam Town" ->
    ``agawamma``) also needs the portal's own events to name the government ("Town of Agawam"), or it goes to the report.
    So does a portal whose events are a school board's (``hanovercova`` is Hanover County Public Schools).
+3. **The page names the place and its state** (eScribe), and the address carries no other state. A county page that is
+   its schools' ("Gloucester County Public Schools") doesn't count as naming the county.
 
 Rules (AGENTS.md "Scraping", "Public meeting platforms"): we identify as ``open-navigator``; one request at a time to
 the vendor, ``--gap`` seconds apart (2 s by default), because every tenant is one service; no login and no bot check.
-The vendor's robots.txt is one file for every tenant (checked 2026-12-18: the same file for a real and a made-up
-tenant), so it is read once at the start and the sweep stops if it disallows us. A 403, 429 or bot check stops the
+CivicClerk's robots.txt is one file for every tenant (checked 2026-12-18: the same file for a real and a made-up
+tenant), so it is read once at the start and the sweep stops if it disallows us; eScribe's is read for each portal host
+that resolves, and a host whose robots.txt disallows us is skipped. A 403, 429 or bot check stops the
 sweep, and so do 10 places in a row with no answer.
 
 A found portal is written to ``bronze.bronze_jurisdiction_meeting_source`` with ``found_on = '<vendor>_sweep'``, and
@@ -50,6 +58,7 @@ import asyncio
 import json
 import os
 import re
+import socket
 import time
 from collections import Counter, defaultdict
 from collections.abc import Callable, Sequence
@@ -74,13 +83,20 @@ from scrapers.discovery.municode_sweep import (
     core_name,
     name_index,
 )
-from scrapers.discovery.survey_meeting_sources import Government, names_government
+from scrapers.discovery.survey_meeting_sources import (
+    STATE_NAMES,
+    Government,
+    names_government,
+    names_state,
+    vendor_host_agrees_with_state,
+)
 from scrapers.platforms.http import ROBOT_NAME, USER_AGENT, parse_robots, robots_allows
 
 TABLE = "bronze.bronze_jurisdiction_meeting_source"
 DEFAULT_GAP_S = 2.0
 TIMEOUT_S = 20.0
 MAX_ERRORS_IN_A_ROW = 10
+DNS_GAP_S = 0.05  # between DNS lookups; they go to our resolver, not the vendor
 _SUFFIX = re.compile(r"\s+(city|town|village|borough|township)$", re.IGNORECASE)
 # A tenant can be the place's school board (``hanovercova`` is Hanover County Public Schools): its events say so.
 _SCHOOL = re.compile(
@@ -105,6 +121,15 @@ class Vendor:
     portal_url: Callable[[str], str]
     # The portal's own words when the answer says it exists; None when it says there is no such portal.
     read: Callable[[httpx.Response], str | None]
+    # A guess is looked up in DNS first; a name with no record is a miss and no web request is sent.
+    dns_first: bool = False
+    # Each portal host has its own robots.txt (read once per host), instead of one file for the vendor.
+    robots_per_host: bool = False
+    # The page must name the government and its state (the address alone doesn't say which place it is).
+    page_names_place: bool = False
+
+    def host(self, tenant: str) -> str:
+        return httpx.URL(self.probe_url(tenant)).host
 
     @property
     def found_on(self) -> str:
@@ -173,7 +198,50 @@ CIVICCLERK = Vendor(
     read=civicclerk_read,
 )
 
-VENDORS: dict[str, Vendor] = {v.name: v for v in (CIVICCLERK,)}
+# --------------------------------------------------------------------------------------------------------- eScribe
+
+
+def escribe_guesses(place: Place) -> list[Guess]:
+    """Tenant names to try, most likely first. All are judged by the page, so every kind is ``exact``."""
+    st = place.state_code.lower()
+    base = base_name(place)
+    if not base or not st:
+        return []
+    if place.is_county:
+        names = [f"{base}county", base, f"{base}{st}", f"{base}-{st}", f"{base}county{st}"]
+    else:
+        lead = "townof" if place.jurisdiction_type == "town" else "cityof"
+        names = [base, f"{base}{st}", f"{lead}{base}"]
+    out: list[Guess] = []
+    for n in names:
+        if all(g.host != f"pub-{n}" for g in out):
+            out.append(Guess(f"pub-{n}", "exact"))
+    return out
+
+
+def escribe_read(resp: httpx.Response) -> str | None:
+    """The page's text when it is a portal; None for a 404 or a redirect away."""
+    if resp.status_code == 404 or 300 <= resp.status_code < 400:
+        return None
+    if resp.status_code != 200:
+        raise VendorError(f"HTTP {resp.status_code}")
+    return re.sub(r"<[^>]+>", " ", resp.text)
+
+
+ESCRIBE = Vendor(
+    name="escribe",
+    platform="escribe",
+    robots_url="",
+    guesses=escribe_guesses,
+    probe_url=lambda tenant: f"https://{tenant}.escribemeetings.com/",
+    portal_url=lambda tenant: f"https://{tenant}.escribemeetings.com/",
+    read=escribe_read,
+    dns_first=True,
+    robots_per_host=True,
+    page_names_place=True,
+)
+
+VENDORS: dict[str, Vendor] = {v.name: v for v in (CIVICCLERK, ESCRIBE)}
 
 
 # --------------------------------------------------------------------------------------------------------- judging
@@ -204,8 +272,8 @@ class Outcome:
 
 
 def _government(place: Place, name: str | None = None) -> Government:
-    return Government(place.jurisdiction_id, place.geoid, name or place.name, place.state_code, "",
-                      place.jurisdiction_type)
+    return Government(place.jurisdiction_id, place.geoid, name or place.name, place.state_code,
+                      STATE_NAMES.get(place.state_code.upper(), ""), place.jurisdiction_type)
 
 
 def judge(place: Place, guess: Guess, text: str, index: dict[tuple[str, bool, str], list[Place]]) -> tuple[str, str]:
@@ -243,27 +311,117 @@ async def probe(client: httpx.AsyncClient, vendor: Vendor, tenant: str) -> str |
     return vendor.read(resp)
 
 
+_SCHOOL_NAME = re.compile(
+    r"\b(county|city|town)\s+(public\s+)?(schools?|school district|school board|board of education)\b", re.IGNORECASE
+)
+
+
+def judge_page(
+    place: Place, vendor: Vendor, guess: Guess, text: str, index: dict[tuple[str, bool, str], list[Place]],
+) -> tuple[str, str]:
+    """(result, why) for a portal page whose address alone doesn't say which place it is (eScribe)."""
+    gov = _government(place)
+    # "Gloucester County Public Schools" names the schools, not the county.
+    text = _SCHOOL_NAME.sub(" ", text)
+    named = names_government(text, gov) or names_government(text, _government(place, _SUFFIX.sub("", core_name(place))))
+    if not named:
+        return "rejected", "the page doesn't name the government"
+    host = vendor.host(guess.host)
+    if not vendor_host_agrees_with_state(host, gov):
+        return "rejected", "the address carries another state"
+    if not (names_state(text, gov) or guess.host.endswith(place.state_code.lower())):
+        return "rejected", f"the page doesn't name {place.state_code}"
+    rivals = index.get((place.state_code, place.is_county, base_name(place)), [])
+    others = {r.jurisdiction_id for r in rivals} - {place.jurisdiction_id}
+    if others and not _owner(place, rivals):
+        return "ambiguous", f"{len(others)} other government(s) in {place.state_code} share this name"
+    return "found", "the page names the government and its state"
+
+
+async def resolve(host: str) -> bool | None:
+    """Whether ``host`` has a DNS record. ``None`` when the resolver couldn't tell (a temporary failure).
+
+    The name is looked up fully qualified (a trailing dot): otherwise the resolver also tries it under the local search
+    domain (``.lan``), and a missing name then took 10 to 23 seconds instead of 0.01 (2026-12-18).
+    """
+    try:
+        await asyncio.get_running_loop().getaddrinfo(host.rstrip(".") + ".", 443, type=socket.SOCK_STREAM)
+    except socket.gaierror as exc:
+        if exc.errno in (socket.EAI_NONAME, getattr(socket, "EAI_NODATA", socket.EAI_NONAME)):
+            return False
+        return None
+    return True
+
+
+@dataclass
+class Session:
+    """What a run shares across places: the client, the paces, and each host's answer, read once."""
+
+    client: httpx.AsyncClient
+    pacer: Pacer
+    dns_pacer: Pacer
+    resolver: Callable[[str], Any] = resolve
+    resolved: dict[str, bool | None] | None = None
+    pages: dict[str, str | None] | None = None
+    robots: dict[str, bool] | None = None
+
+    def __post_init__(self) -> None:
+        self.resolved, self.pages, self.robots = {}, {}, {}
+
+
+async def host_allows(s: Session, vendor: Vendor, tenant: str) -> bool:
+    host = vendor.host(tenant)
+    if host not in s.robots:
+        await s.pacer.wait()
+        url = f"https://{host}/robots.txt"
+        try:
+            resp = await s.client.get(url)
+            parser = parse_robots(url, resp.status_code, resp.text)
+        except httpx.HTTPError as exc:
+            raise VendorError(f"robots.txt: {exc!r}"[:200]) from exc
+        s.robots[host] = robots_allows(parser, vendor.probe_url(tenant), ROBOT_NAME)
+    return s.robots[host]
+
+
 async def check_place(
-    place: Place, vendor: Vendor, client: httpx.AsyncClient, pacer: Pacer, index: dict[tuple[str, bool, str], list[Place]],
+    place: Place, vendor: Vendor, s: Session, index: dict[tuple[str, bool, str], list[Place]],
 ) -> Outcome:
     tried: list[str] = []
     last: Outcome | None = None
     for g in vendor.guesses(place):
-        await pacer.wait()
         tried.append(g.host)
+        host = vendor.host(g.host)
         try:
-            text = await probe(client, vendor, g.host)
+            if vendor.dns_first:
+                if host not in s.resolved:
+                    await s.dns_pacer.wait()
+                    s.resolved[host] = await s.resolver(host)
+                if s.resolved[host] is None:
+                    return Outcome(place.jurisdiction_id, "error", g.host, tried, "no answer from DNS")
+                if not s.resolved[host]:
+                    continue
+            if vendor.robots_per_host and not await host_allows(s, vendor, g.host):
+                logger.info("{}: robots.txt disallows us; skipped", host)
+                continue
+            if host not in s.pages:
+                await s.pacer.wait()
+                s.pages[host] = await probe(s.client, vendor, g.host)
+            text = s.pages[host]
         except VendorBlocked as exc:
             return Outcome(place.jurisdiction_id, "blocked", g.host, tried, str(exc)[:300])
         except VendorError as exc:
             return Outcome(place.jurisdiction_id, "error", g.host, tried, str(exc)[:300])
         if text is None:
             continue
-        result, why = judge(place, g, text, index)
+        if vendor.page_names_place:
+            result, why = judge_page(place, vendor, g, text, index)
+        else:
+            result, why = judge(place, g, text, index)
         logger.info("{} ({}): {} {} ({})", place.name, place.state_code, g.host, result, why)
         if result == "found":
             return Outcome(place.jurisdiction_id, result, g.host, tried, why)
-        last = Outcome(place.jurisdiction_id, result, g.host, tried, why)
+        if result == "ambiguous" or last is None:
+            last = Outcome(place.jurisdiction_id, result, g.host, tried, why)
     return last or Outcome(place.jurisdiction_id, "none", None, tried)
 
 
@@ -325,12 +483,16 @@ def write_found(conn: Any, vendor: Vendor, place: Place, tenant: str) -> None:
 
 
 async def robots_allow(client: httpx.AsyncClient, vendor: Vendor) -> bool:
+    if not vendor.robots_url:  # read for each host instead
+        return True
     resp = await client.get(vendor.robots_url)
     parser = parse_robots(vendor.robots_url, resp.status_code, resp.text)
     return robots_allows(parser, vendor.probe_url("example"), ROBOT_NAME)
 
 
-async def sweep(args: argparse.Namespace, conn: Any, client: httpx.AsyncClient | None = None) -> dict[str, Any]:
+async def sweep(
+    args: argparse.Namespace, conn: Any, client: httpx.AsyncClient | None = None, resolver: Callable[[str], Any] = resolve,
+) -> dict[str, Any]:
     vendor = VENDORS[args.vendor]
     with conn.cursor() as cur:
         every, todo = load_places(cur, vendor, parse_states(args.states), args.include_other_vendors)
@@ -343,8 +505,12 @@ async def sweep(args: argparse.Namespace, conn: Any, client: httpx.AsyncClient |
     if args.limit:
         todo = todo[: args.limit]
     requests = sum(len(vendor.guesses(p)) for p in todo)
-    logger.info("{}: {:,} places, {:,} requests at most, about {:.1f} hours at {}s apart",
-                vendor.name, len(todo), requests, requests * args.gap / 3600, args.gap)
+    if vendor.dns_first:
+        logger.info("{}: {:,} places, {:,} DNS lookups at most, about {:.1f} hours, then a web request per name found",
+                    vendor.name, len(todo), requests, requests * (DNS_GAP_S + 0.05) / 3600)
+    else:
+        logger.info("{}: {:,} places, {:,} requests at most, about {:.1f} hours at {}s apart",
+                    vendor.name, len(todo), requests, requests * args.gap / 3600, args.gap)
     tally: Counter = Counter()
     found: list[dict[str, Any]] = []
     started = time.monotonic()
@@ -354,11 +520,11 @@ async def sweep(args: argparse.Namespace, conn: Any, client: httpx.AsyncClient |
         if not await robots_allow(client, vendor):
             logger.warning("{}'s robots.txt disallows us; stopping", vendor.name)
             return {"checked": 0, "by_result": {}, "found": [], "stopped": "robots"}
-        pacer = Pacer(args.gap)
+        session = Session(client, Pacer(args.gap), Pacer(DNS_GAP_S), resolver)
         errors_in_a_row = 0
         with log_path.open("a") as log:
             for i, place in enumerate(todo, 1):
-                outcome = await check_place(place, vendor, client, pacer, index)
+                outcome = await check_place(place, vendor, session, index)
                 tally[outcome.result] += 1
                 if not args.dry_run and outcome.result not in ("blocked", "error"):
                     log.write(json.dumps(outcome.as_json()) + "\n")
@@ -370,6 +536,9 @@ async def sweep(args: argparse.Namespace, conn: Any, client: httpx.AsyncClient |
                 if outcome.result == "blocked":
                     logger.warning("{} answered with a block ({}); stopping the sweep", vendor.name, outcome.detail)
                     break
+                if outcome.result == "error":
+                    logger.warning("{} ({}): no answer from {} ({})", place.name, place.state_code, outcome.tenant,
+                                   outcome.detail)
                 errors_in_a_row = errors_in_a_row + 1 if outcome.result == "error" else 0
                 if errors_in_a_row >= MAX_ERRORS_IN_A_ROW:
                     logger.warning("{} places in a row got no answer (last: {}); stopping", errors_in_a_row, outcome.detail)
