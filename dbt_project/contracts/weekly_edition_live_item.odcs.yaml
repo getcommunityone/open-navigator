@@ -146,6 +146,16 @@ schema:
     logicalType: integer
     physicalType: integer
     description: 'Topic lines: meetings that week it came up in.'
+  - id: start_time
+    name: start_time
+    logicalType: string
+    physicalType: text
+    description: 'Upcoming lines: the posted start time, when the agenda has one; null on every other line.'
+  - id: location
+    name: location
+    logicalType: string
+    physicalType: text
+    description: 'Upcoming lines: the posted room or place, when the agenda has one; null on every other line.'
   - id: built_at
     name: built_at
     logicalType: timestamp

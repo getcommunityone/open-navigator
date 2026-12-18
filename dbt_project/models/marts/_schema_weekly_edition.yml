@@ -458,6 +458,12 @@ models:
       - name: meeting_count
         description: "Topic lines: meetings that week it came up in."
         data_type: integer
+      - name: start_time
+        description: "Upcoming lines: the posted start time, when the agenda has one; null on every other line."
+        data_type: text
+      - name: location
+        description: "Upcoming lines: the posted room or place, when the agenda has one; null on every other line."
+        data_type: text
       - name: built_at
         description: "When this run built the table: the live week is as of then."
         data_type: timestamptz

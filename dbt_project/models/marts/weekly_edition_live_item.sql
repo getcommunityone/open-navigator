@@ -61,7 +61,7 @@ line as (
         end                                         as section,
         s.jurisdiction_id as source_jurisdiction_id, s.source_kind, s.source_id, s.meeting_key, s.title, s.summary,
         s.source_url, s.start_seconds, s.occurred_on, s.body_name, s.outcome, s.votes_yes, s.votes_no,
-        s.decision_count, s.meeting_count, s.decision_rank, s.sort_score
+        s.decision_count, s.meeting_count, s.decision_rank, s.sort_score, s.start_time, s.location
     from member as m
     inner join source as s on s.jurisdiction_id = m.member_jurisdiction_id
     where s.source_kind <> 'decision' or s.decision_rank <= 10
@@ -133,5 +133,7 @@ select
     votes_no::integer                                       as votes_no,
     decision_count::integer                                 as decision_count,
     meeting_count::integer                                  as meeting_count,
+    start_time::text                                        as start_time,
+    location::text                                          as location,
     now()::timestamptz                                      as built_at
 from capped
