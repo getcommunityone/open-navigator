@@ -37,9 +37,12 @@ must never be shown as a first name. The rules and their tests are in
 
 ## Pipeline
 
-1. **Extract (Python, bronze).** `python -m ingestion.youtube.speaker_intros [--story-passages] [--video-id X]`
+1. **Extract (Python, bronze).** `python -m ingestion.youtube.speaker_intros [--story-passages] [--openpublica] [--video-id X]`
    reads `bronze.bronze_event_youtube_transcript.raw_text`. That text is `event_documents.content`, and for timed rows
-   it is exactly the `segments` joined by spaces. The extractor writes `bronze.bronze_meeting_speaker_intro`, one row
+   it is exactly the `segments` joined by spaces. With `--openpublica`, or whenever `--story-passages` is set (#3064),
+   it also reads `bronze.bronze_openpublica_transcript` and stores rows under
+   `video_id = 'openpublica:' || meeting_id`, matching home and data-center quote cards that already use that key.
+   The extractor writes `bronze.bronze_meeting_speaker_intro`, one row
    per introduction, PK `(video_id, char_offset, pattern_id)`, with:
    - the character offset of the introduction;
    - seconds, when the transcript is timed;

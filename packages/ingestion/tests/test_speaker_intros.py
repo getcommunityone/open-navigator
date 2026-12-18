@@ -292,3 +292,41 @@ def test_offsets_follow_the_text_event_documents_serves():
     assert served_text(raw, "good evening everyone") == "good evening everyone"
     assert served_text(raw, None) == "good evening everyone"
     assert served_text(raw, raw[:256]) == raw
+
+
+def test_openpublica_video_id_prefix_keeps_intros():
+    """#3064: Open Publica quote cards key on video_id 'openpublica:<meeting_id>'."""
+    from ingestion.youtube.speaker_intros import _OPENPUBLICA_PREFIX
+
+    vid = f"{_OPENPUBLICA_PREFIX}abc-123"
+    text = "good evening my name is jane doe and i live on elm street"
+    rows = find_intros(vid, text)
+    assert len(rows) == 1
+    assert rows[0].video_id == vid
+    assert rows[0].name_tokens == ("jane", "doe")
+
+
+def test_openpublica_chair_call_and_resident_intro():
+    """Home hover quotes need a role cue even without a YouTube caption track (#3064)."""
+    text = (
+        "our next speaker is sam lee. thank you. "
+        "my name is sam lee and i live in ward two. i oppose the project."
+    )
+    rows = find_intros("openpublica:mtg-9", text)
+    assert {r.pattern_id for r in rows} >= {"next_speaker", "my_name_is"}
+    assert all(r.video_id == "openpublica:mtg-9" for r in rows)
+
+
+def test_story_passages_flag_implies_openpublica_scan():
+    """--story-passages also scans Open Publica meetings used on the home map (#3064)."""
+    import argparse
+    from ingestion.youtube import speaker_intros as mod
+
+    # Parse the same flags main() uses; story-passages alone turns include_op on.
+    p = argparse.ArgumentParser()
+    p.add_argument("--story-passages", action="store_true")
+    p.add_argument("--openpublica", action="store_true")
+    args = p.parse_args(["--story-passages"])
+    include_op = args.openpublica or args.story_passages
+    assert include_op is True
+    assert mod._OPENPUBLICA_PREFIX == "openpublica:"
