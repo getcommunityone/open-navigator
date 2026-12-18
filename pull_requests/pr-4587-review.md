@@ -100,3 +100,18 @@ Local run: 72 passed (own_site, agenda_page_4379, platforms_parallel_dates_3562)
 ## Verdict
 approve-with-nits. Fix finding 1 (a single DB error should not end a worker) before a full `--apply` run; the rest can follow as an
 `action-item` or be handled in this PR.
+
+
+## Fixes applied (63568cdb9)
+
+Should-fix 1 to 4 are fixed, with tests:
+1. A write error stays inside the worker's try, so one bad write doesn't end the worker.
+2. Governments on one host fetch in turn behind a per-host lock, and the stop check sits inside the lock. `test_a_stopped_host_is_not_asked_again_by_a_government_waiting_on_it` checks it.
+3. A paper with no body never takes another paper's body, so its id is stable as papers are added. The government is now in the id (`<host>:<jurisdiction_id>:<date>:<slug>`), which also fixes the shared-host nit. A dated contract line is on #4572.
+4. Each run computes one `today` and passes it through.
+
+Nits left as they are:
+- `agenda-v2.12.2026.pdf`, a two-date link text, and the redirect `final_url` site are rare, and nothing is written until `--apply`.
+- The Big-jobs sum (8,074 pages, about 9 hours) is in the PR body and on #4572.
+
+Tests: 62 passed (own_site, agenda_page, powerdms). ruff is clean.
