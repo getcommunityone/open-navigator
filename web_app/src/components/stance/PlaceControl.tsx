@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import type { LocationData } from '../../contexts/LocationContext'
+import { useSavedLocation, type LocationData } from '../../contexts/LocationContext'
 import { STATE_CODES } from '../../lib/usStates'
 import { countyNotice, placeToScope } from '../../utils/placeScope'
 import { resolveCoordsToLocation, resolveQueryToChoices, resolveZipToChoices } from '../../utils/resolvePlace'
@@ -39,12 +39,34 @@ function suggestionText(loc: LocationData): string {
 }
 
 /**
- * "Your place": a dialog with one search box (city, county or ZIP), then one column of choices: "the United States",
+ * The button's words and what a click does (#4562). A saved town the page isn't showing is one click away under its own
+ * name ("Kingsport, TN"), so the reader is never asked again for a town the site knows; on that town the button reads
+ * "Change town", and with none saved "Choose your town". Both of those open the picker.
+ */
+export function placeButton(
+  saved: LocationData | null | undefined,
+  stateCode: string | undefined,
+  city: string | null,
+): { label: string; apply: { stateCode: string; city: string | null } | null } {
+  const scope = placeToScope(saved)
+  if (!scope) return { label: 'Choose your town', apply: null }
+  const sameCity = (scope.city ?? '').toLowerCase() === (city ?? '').toLowerCase()
+  if (scope.stateCode === stateCode && sameCity) return { label: 'Change town', apply: null }
+  const label = scope.city ? `${scope.city}, ${scope.stateCode}` : (STATE_CODE_TO_NAME[scope.stateCode] ?? scope.stateCode)
+  return { label, apply: { stateCode: scope.stateCode, city: scope.city } }
+}
+
+/**
+ * The place button: a dialog with one search box (city, county or ZIP), then one column of choices: "the United States",
  * the state list (one way to pick a whole state, #2820) and "Use my location". It reads the same geocoder helpers as the home page's location search (utils/resolvePlace) but
  * never touches the saved site-wide location; the page's `?state=&city=` stays the authority via `onApply`.
  */
 export default function PlaceControl({ stateCode, city, open, onOpenChange, onApply, variant = 'button', display, themeClassName }: Props) {
   const blank = variant === 'blank'
+  const saved = useSavedLocation()
+  const button = placeButton(saved, stateCode, city)
+  // A click on a saved town the page isn't showing applies it; every other click opens the picker.
+  const opensDialog = blank || !button.apply
   const toggleRef = useRef<HTMLButtonElement>(null)
   const dialogRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -296,17 +318,20 @@ export default function PlaceControl({ stateCode, city, open, onOpenChange, onAp
         type="button"
         ref={toggleRef}
         className={blank ? 'stance-blank' : 'folio-btn'}
-        aria-haspopup="dialog"
-        aria-expanded={open}
+        aria-haspopup={opensDialog ? 'dialog' : undefined}
+        aria-expanded={opensDialog ? open : undefined}
         aria-describedby={blank ? hintId : undefined}
-        onClick={() => onOpenChange(!open)}
+        onClick={() => {
+          if (!opensDialog && button.apply && !open) onApply(button.apply.stateCode, button.apply.city)
+          else onOpenChange(!open)
+        }}
       >
         {blank ? (
           <>
             {display} <span aria-hidden="true" className="stance-blank-caret">▾</span>
           </>
         ) : (
-          <>Your place</>
+          <>{button.label}</>
         )}
       </button>
       {blank && (
