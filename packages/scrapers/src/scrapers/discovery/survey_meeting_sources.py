@@ -514,7 +514,12 @@ class PgWarehouse:
                 "data_center_site_id", "surveyed_at",
             ]
             surveyed = sorted({r["jurisdiction_id"] for r in rows})
-            cur.execute(f"DELETE FROM {TABLE} WHERE jurisdiction_id = ANY(%s)", (surveyed,))
+            # A Municode Meetings portal the sweep found (#4433) stays: the survey can't confirm one from the page,
+            # which never names the place, so a re-survey would otherwise drop it.
+            cur.execute(
+                f"DELETE FROM {TABLE} WHERE jurisdiction_id = ANY(%s) AND found_on IS DISTINCT FROM 'municode_sweep'",
+                (surveyed,),
+            )
             if rows:
                 extras.execute_values(
                     cur,
