@@ -92,8 +92,8 @@ def test_fetch_passes_params(monkeypatch: pytest.MonkeyPatch, days: int, expecte
 
 
 def test_parse_entities_defaults_dedupes_and_rejects_unknown() -> None:
-    """#1593, #3072: --entities defaults to counties, cities, townships, and school_districts."""
-    assert mod.parse_entities(None) == ("counties", "cities", "townships", "school_districts")
+    """#1593, #3072, #4557: --entities defaults to the four types, then special_districts."""
+    assert mod.parse_entities(None) == ("counties", "cities", "townships", "school_districts", "special_districts")
     assert mod.parse_entities("counties,municipalities") == ("counties", "municipalities")
     assert mod.parse_entities("municipalities, counties, municipalities") == ("municipalities", "counties")
     assert mod.parse_entities("municipalities") == ("municipalities",)

@@ -841,7 +841,13 @@ export type DiscoverMissStatus =
   | 'searched_no_match'
 
 /** The four government types Discover counts (#3072, #3947), in the order the page shows them. */
-export const DISCOVER_MISS_ENTITIES = ['counties', 'cities', 'townships', 'school_districts'] as const
+export const DISCOVER_MISS_ENTITIES = [
+  'counties',
+  'cities',
+  'townships',
+  'school_districts',
+  'special_districts',
+] as const
 
 export type DiscoverMissEntity = (typeof DISCOVER_MISS_ENTITIES)[number]
 

@@ -122,3 +122,18 @@ Tables whose `*_id` columns match another table's key but have orphan rows keep 
 follow-up: the `civic_*` loader tables, `event_person.person_id` (102,840 orphans), `events_text_search.event_id`
 (11,424) and `localview_events.event_id` (217). `dim_jurisdictions_master` also breaks the no-`dim_` naming rule in
 `CLAUDE.md`.
+
+### Orphan causes, re-measured 2026-12-17 (#786)
+
+Local warehouse, `gold` schema. None of these get a foreign key; the reason is written here.
+
+| Child column | Candidate parent | Orphans | Cause | Action |
+|---|---|---|---|---|
+| `event_person.person_id` | `person_government.person_id` | 117,440 of 117,440 | Wrong pairing. The AI extraction's `person_id` is a slug built from the name and role (`amanda_mckini_county_commissioner`), not a person key; it matches no parent. | No key. Name collision only. |
+| `events_text_search.event_id` | `event.event_id` | 5,524 of 107,315 | Stale ids. `event_id` is renumbered nightly, and the model falls back to the id on the bronze transcript row when no event matches. | No key; `relationships` test at `warn`. |
+| `localview_events.event_id` | `event.event_id` | 217 of 153,235 | Loader table; its ids drift from the renumbered `event` mart. | No key (loader table, not a dbt model). |
+| `civic_event.jurisdiction_id` | `jurisdictions.jurisdiction_id` | 67 of 8,400 | Open Civic Data `municipality_*` ids the jurisdictions mart does not hold (upstream gap). | No key. |
+| `civic_event.channel_id` | `events_channels_search.channel_id` | 687 of 5,353 | YouTube channels not in the search channel mart (upstream gap). | No key. |
+| `civic_*.legacy_id` | other `civic_*` tables | n/a | Not a relationship: each table's `legacy_id` is its own key. | No key. |
+
+No rows were deleted or nulled. Making `events_text_search.event_id` null where no event matches would drop ids the API may still read; that needs the owner's yes.

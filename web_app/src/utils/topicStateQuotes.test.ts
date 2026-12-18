@@ -44,4 +44,17 @@ describe('Data Center Story wiring', () => {
     )
     expect(q.get('MD')![0]).toMatchObject({ videoId: '7VghnjHd_1w', url: 'https://www.openpublica.com/meetings/m1', startSeconds: 61 })
   })
+  // #3500: a recording not on YouTube carries the API's real still; none means no image box.
+  it('carries the API thumbnail for a non-YouTube recording, or null', () => {
+    const q = topicStateQuotes(
+      [
+        { state_code: 'GA', excerpt: 'a <mark>shelter</mark>', video_id: 'openpublica:m1', thumbnail_url: 'https://op.example/m1.jpg' },
+        { state_code: 'TX', excerpt: 'a <mark>shelter</mark>', video_id: 'openpublica:m2' },
+      ] as never,
+      'homelessness-and-shelters',
+      'shelters',
+    )
+    expect(q.get('GA')![0]!.thumbnailUrl).toBe('https://op.example/m1.jpg')
+    expect(q.get('TX')![0]!.thumbnailUrl).toBeNull()
+  })
 })

@@ -118,7 +118,8 @@ def test_timeline_years_are_strings_gaps_are_absent_and_share_is_real(monkeypatc
     assert list(years) == ["2023", "2024", "2025", "2026"]
     assert all(isinstance(y["year"], str) for y in body["years"])
     # 2024: recorded meetings but no data center meetings → a real 0 with its denominator, not invented passages.
-    assert years["2024"] == {"year": "2024", "meetings": 0, "passages": 0, "all_recorded_meetings": 7, "share": 0.0}
+    assert years["2024"] == {"year": "2024", "meetings": 0, "passages": 0, "all_recorded_meetings": 7, "share": 0.0,
+                              "mentions_per_meeting": None, "mentions_counted_meetings": None}
     assert years["2026"]["share"] == round(38 / 509, 6)
     assert body["undated_meetings"] == 1
     assert body["total_meetings"] == 47 and body["total_passages"] == 247
@@ -164,7 +165,8 @@ def test_other_topic_reads_topic_links_and_bills_when_present(monkeypatch) -> No
         ALL,
     )
     body = _get(monkeypatch, conn, "/api/topics/water-fluoridation/timeline", {"state": "UT"}).json()
-    assert body["years"] == [{"year": "2025", "meetings": 10, "passages": None, "all_recorded_meetings": 100, "share": 0.1}]
+    assert body["years"] == [{"year": "2025", "meetings": 10, "passages": None, "all_recorded_meetings": 100, "share": 0.1,
+                              "mentions_per_meeting": None, "mentions_counted_meetings": None}]
     assert [(m["kind"], m["source"]) for m in body["milestones"]] == [("bill_enacted", "record"), ("blocked", "ai_reading")]
     assert body["milestones"][0]["title"] == "HB 81 · Fluoride Amendments"
     assert body["milestones"][1]["url"] == "https://www.youtube.com/watch?v=f1"
@@ -398,3 +400,39 @@ def test_milestones_and_dc_timeline_exclude_student_events() -> None:
     assert not_student_event("m", "meeting_title") in dc_years_sql
     dc_period_sql, _, _ = tt.period_sql("data-centers", None, tt.build_scope(None, None), 2025, 2026)
     assert not_student_event("m", "meeting_title") in dc_period_sql
+
+
+# --- mentions per meeting (#2559) ----------------------------------------------------------------------------------
+
+
+def test_timeline_years_carry_mentions_per_meeting_only_where_comparable() -> None:
+    from api.routes import topic_timeline as tt
+
+    topic_rows = [{"y": 2024, "meetings": 30, "passages": None}, {"y": 2025, "meetings": 2, "passages": None},
+                  {"y": 2026, "meetings": 30, "passages": None}]
+    recorded = {2024: 400, 2025: 400, 2026: 10}
+    mentions = {
+        2024: {"mentions_total": 90, "counted": 30},
+        2025: {"mentions_total": 8, "counted": 2},   # 2 topic meetings: not comparable
+        2026: {"mentions_total": 90, "counted": 30}, # 10 recorded meetings: not comparable
+    }
+    years, *_ = tt.shape_years(topic_rows, recorded, mentions)
+    by = {y.year: y for y in years}
+    assert by["2024"].mentions_per_meeting == 3.0 and by["2024"].mentions_counted_meetings == 30
+    assert by["2025"].mentions_per_meeting is None
+    assert by["2026"].mentions_per_meeting is None
+    assert all(isinstance(y.year, str) for y in years)
+
+
+def test_timeline_without_mentions_data_has_no_average() -> None:
+    from api.routes import topic_timeline as tt
+
+    years, *_ = tt.shape_years([{"y": 2024, "meetings": 30, "passages": None}], {2024: 400})
+    assert years[0].mentions_per_meeting is None and years[0].mentions_counted_meetings is None
+
+
+def test_mentions_years_sql_reads_the_public_mart_per_scope() -> None:
+    from api.routes import topic_timeline as tt
+
+    sql, params = tt.mentions_years_sql(7, tt.build_scope("GA", None))
+    assert "topic_meeting_year" in sql and "mentions_total" in sql and params[0] == 7 and "GA" in params

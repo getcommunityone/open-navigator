@@ -18,6 +18,7 @@ from zoneinfo import ZoneInfo
 from psycopg2.extras import Json, RealDictCursor
 
 from api.batch_jobs.batch_job_status import BatchJob, BatchJobStore, list_batches
+from api.batch_jobs.discover_places import governments_sql
 from api.batch_jobs.held_places import held_places_sql
 
 logger = logging.getLogger(__name__)
@@ -1138,14 +1139,16 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
             return out
 
     # Stage 0 (channel discovery) counts governments of each type (#3072):
-    # Counties, Cities, Towns and townships, and School districts. Each denominator
-    # includes public.jurisdictions rows where is_government is true, or the place
+    # Counties, Cities, Towns and townships, School districts and Special districts (#4557). Each denominator
+    # includes public.jurisdictions rows (and every special district, from public.special_districts) where
+    # is_government is true, or the place
     # has a website_url or a known YouTube channel (leaving out non-government CDPs
     # and statistical townships). Per-entity rows sum back to the combined total.
     # A place is done when it has a known channel or we hold a meeting video for it (#4228): a Discover run loads
     # videos without writing the channel on the scraped row, so counting channels alone never moved. The rest is
     # split by channel_checked_at, the stamp a finished search leaves: searched with nothing found, or still to search.
-    DISCOVER_ENTITIES = ("counties", "cities", "townships", "school_districts")
+    # Special districts come last: Discover searches them after every other type (#4557).
+    DISCOVER_ENTITIES = ("counties", "cities", "townships", "school_districts", "special_districts")
     discover_by_state: Dict[str, Dict[str, Any]] = {}
     # Last activity: when a channel was found, or when a Discover run last tried the
     # jurisdiction, whichever is later (#770). ``activity`` is SQL from discover_last_at_sql.
@@ -1160,7 +1163,8 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
                 FROM information_schema.columns
                 WHERE table_schema = 'bronze'
                   AND table_name IN ('bronze_jurisdictions_townships_scraped',
-                                     'bronze_jurisdictions_school_districts_scraped')
+                                     'bronze_jurisdictions_school_districts_scraped',
+                                     'bronze_jurisdictions_special_districts_scraped')
                   AND column_name IN ('youtube_channel_id', 'youtube_channel_url', 'channel_checked_at')
                 """
             )
@@ -1184,6 +1188,7 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
             for tbl_name, jtype_lit in (
                 ("bronze_jurisdictions_townships_scraped", "town"),
                 ("bronze_jurisdictions_school_districts_scraped", "school_district"),
+                ("bronze_jurisdictions_special_districts_scraped", "special_district"),
             ):
                 cols_present = extra_cols.get(tbl_name, set())
                 if {"youtube_channel_id", "youtube_channel_url"}.issubset(cols_present):
@@ -1218,6 +1223,9 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
                 ),
                 held AS (
                     {held_places_sql(conn)}
+                ),
+                govs AS (
+                    {governments_sql(conn)}
                 )
                 SELECT
                     j.state_code AS st,
@@ -1226,6 +1234,7 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
                         WHEN 'city' THEN 'cities'
                         WHEN 'town' THEN 'townships'
                         WHEN 'school_district' THEN 'school_districts'
+                        WHEN 'special_district' THEN 'special_districts'
                     END AS entity,
                     COUNT(*)::int AS total,
                     COUNT(*) FILTER (
@@ -1238,7 +1247,7 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
                           AND s.checked_at IS NOT NULL
                     )::int AS searched_none,
                     MAX(s.activity_at) AS last_at
-                FROM public.jurisdictions j
+                FROM govs j
                 LEFT JOIN scraped s
                   ON s.jtype = j.jurisdiction_type
                  AND s.usps = j.state_code
@@ -1247,7 +1256,7 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
                   ON c.jurisdiction_id = j.jurisdiction_id
                 LEFT JOIN held h
                   ON h.jurisdiction_id = j.jurisdiction_id
-                WHERE j.jurisdiction_type IN ('county', 'city', 'town', 'school_district')
+                WHERE j.jurisdiction_type IN ('county', 'city', 'town', 'school_district', 'special_district')
                   AND COALESCE(j.state_code, '') <> ''
                   AND (
                       COALESCE(j.is_government, false)

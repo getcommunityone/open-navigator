@@ -256,6 +256,18 @@ This repo is public. Private operations records and the pages that run on them d
   or declined. Each line gives only the program, what we asked for and the month. List a request only when there is a
   record that it was sent.
 
+## Google Drive: everything under CommunityOne
+
+Every Drive folder this project makes or writes to goes inside `My Drive/CommunityOne/`, never at the top of My Drive,
+where the owner's personal folders are (owner, 2026-12-17, #622). This covers code, notebooks, `rclone` runs, one-off
+scripts, and folders an agent makes with the Drive connector (give `CommunityOne` as the parent).
+
+- **Files for the owner** (workbooks, comparisons, exports) go in `CommunityOne/open-navigator/`, and pipeline results in
+  `CommunityOne/open-navigator/crawl/`. Never the Windows Downloads folder. Scratch files stay in a temporary folder.
+- **Never share `CommunityOne` itself.** It holds private backups, and a folder passes its sharing to everything inside
+  it. Share one file or one subfolder.
+- A test checks every path in the repository (`packages/core-lib/tests/test_drive_paths_under_communityone_622.py`).
+
 ## Privacy and data ethics
 
 Citizens' privacy comes first. Every agent follows these rules, the minimum the law requires and the standard we hold

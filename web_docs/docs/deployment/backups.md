@@ -35,10 +35,10 @@ equal to `RUNTIME_OWNED` in `packages/hosting/src/hosting/neon/sync_public_to_ne
 
 ## Who can open the folder
 
-Only the owner. `open-navigator-backups` on Google Drive holds full warehouse copies, which include accounts and other app
-tables. Never turn on "Anyone with the link" for it or for a folder above it: every file inside opens with it. To give
-someone data, [share one `make backup-neon` file](../quickstart.md#share-a-snapshot-with-a-collaborator) with their email
-address.
+Only the owner. `CommunityOne/open-navigator-backups` on Google Drive holds full warehouse copies, which include
+accounts and other app tables. Never turn on "Anyone with the link" for it or for `CommunityOne` above it: every file
+inside opens with it. To give someone data,
+[share one `make backup-neon` file](../quickstart.md#share-a-snapshot-with-a-collaborator) with their email address.
 
 ## How long it is kept
 
@@ -105,7 +105,7 @@ this, read-only, as long as each dump fits Google Drive's daily upload limit (75
 
 ```bash
 # Once, in the .env of the machine that runs the job: a folder Google Drive for Desktop syncs, outside the repository
-RUNTIME_BACKUP_DRIVE_DIR="/mnt/i/My Drive/open-navigator-private"
+RUNTIME_BACKUP_DRIVE_DIR="/mnt/i/My Drive/CommunityOne/open-navigator-private"
 
 python -m hosting.backup.runtime_tables --target prod --out /path/to/private/folder --upload-drive
 ```

@@ -313,7 +313,9 @@ setup-backup-drive:
 	lc=$$(printf '%s' "$$letter" | tr '[:upper:]' '[:lower:]'); \
 	root="/mnt/$$lc"; \
 	drive="$$letter:"; \
-	target="$$root/My Drive/open-navigator-backups"; \
+	my_drive="$$root/My Drive"; \
+	target="$$my_drive/CommunityOne/open-navigator-backups"; \
+	old="$$my_drive/open-navigator-backups"; \
 	echo "📁 Setting up backup folder on $$drive ($$root)..."; \
 	sudo mkdir -p "$$root"; \
 	if ! mountpoint -q "$$root" 2>/dev/null; then \
@@ -325,6 +327,10 @@ setup-backup-drive:
 	fi; \
 	if ! grep -qE "^$$letter:[[:space:]]+$$root[[:space:]]" /etc/fstab 2>/dev/null; then \
 		echo "$$drive $$root drvfs defaults 0 0" | sudo tee -a /etc/fstab; \
+	fi; \
+	if [ -d "$$old" ] && [ ! -d "$$target" ]; then \
+		echo "❌ Your backups are still in $$old. In Google Drive, move that folder into CommunityOne, then run this again."; \
+		exit 1; \
 	fi; \
 	mkdir -p "$$target"; \
 	if [ -L open-navigator-backups ]; then \

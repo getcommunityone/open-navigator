@@ -55,6 +55,23 @@ MIN_RECORDED_MEETINGS = 20
 #: …and at least this many topic meetings across the two years, so a row shows the topic, not noise.
 MIN_TOPIC_MEETINGS = 3
 
+def mentions_per_meeting(
+    total: int | None, counted: int | None, topic_meetings: int, recorded: int | None
+) -> float | None:
+    """Average mentions per counted topic meeting (#2559), or None when it isn't comparable.
+
+    Same minimums as the share (CLAUDE.md, "Trends Are Shares"): at least ``MIN_RECORDED_MEETINGS`` recorded meetings
+    in the place and period, at least ``MIN_TOPIC_MEETINGS`` topic meetings, and at least ``MIN_TOPIC_MEETINGS`` of them
+    already counted (an average of one or two meetings is noise; an uncounted backlog is never zero). A count above its
+    denominator is a broken join and is never shown.
+    """
+    if not counted or total is None or counted < MIN_TOPIC_MEETINGS or topic_meetings < MIN_TOPIC_MEETINGS:
+        return None
+    if recorded is None or recorded < MIN_RECORDED_MEETINGS or topic_meetings > recorded or counted > topic_meetings:
+        return None
+    return round(int(total) / int(counted), 3)
+
+
 MilestoneKind = Literal["approved", "denied", "advanced", "blocked", "tabled", "moratorium", "bill_enacted"]
 
 #: dc_outcome → milestone kind (data centers). Other outcomes (discussed, no item) are not milestones.
@@ -97,6 +114,14 @@ class TimelineYear(BaseModel):
     )
     share: float | None = Field(
         None, description="meetings / all_recorded_meetings (0–1), or null when it can't be computed."
+    )
+    mentions_per_meeting: float | None = Field(
+        None,
+        description="#2559: average mentions of the topic per counted topic meeting that year. Null unless the share's "
+        "minimums hold (20 recorded meetings, 3 topic meetings, 3 of them counted): then it is not comparable.",
+    )
+    mentions_counted_meetings: int | None = Field(
+        None, description="Topic meetings that year whose mentions are counted (the denominator of mentions_per_meeting)."
     )
 
 
@@ -243,6 +268,18 @@ def topic_years_sql(slug: str, topic_id: int | None, scope: TimelineScope) -> tu
     return sql, params
 
 
+def mentions_years_sql(topic_id: int, scope: TimelineScope) -> tuple[str, list[Any]]:
+    """Per year: mentions summed and meetings counted, from ``topic_meeting_year`` (#2559; dbt does the counting)."""
+    params: list[Any] = [topic_id]
+    w = ["m.topic_id = $1", *_where(scope, "m.state_code", ("m.jurisdiction_name",), params)]
+    sql = (
+        "SELECT m.meeting_year AS y, sum(m.mentions_total)::bigint AS mentions_total, "
+        "sum(m.mentions_counted_meetings)::int AS counted FROM topic_meeting_year m "
+        f"WHERE {' AND '.join(w)} GROUP BY 1 ORDER BY 1"
+    )
+    return sql, params
+
+
 def recorded_years_sql(scope: TimelineScope) -> tuple[str, list[Any]]:
     params: list[Any] = []
     w = _where(scope, "r.state_code", ("r.jurisdiction_name",), params)
@@ -370,7 +407,7 @@ def _share(n: int, d: int | None) -> float | None:
 
 
 def shape_years(
-    topic_rows: list[dict[str, Any]], recorded: dict[int, int] | None
+    topic_rows: list[dict[str, Any]], recorded: dict[int, int] | None, mentions: dict[int, dict[str, Any]] | None = None
 ) -> tuple[list[TimelineYear], int, int, int | None]:
     """Years from the first year the topic came up to the last year on record. A year with no recorded meetings and
     no topic meetings is left out (a gap). Returns (years, undated, total meetings, total passages)."""
@@ -398,6 +435,8 @@ def shape_years(
         if t is None and not rec:
             continue  # nothing on record that year: a gap, never a zero
         m = int(t["meetings"]) if t else 0
+        mn = (mentions or {}).get(y)
+        counted = int(mn["counted"] or 0) if mn else 0
         out.append(
             TimelineYear(
                 year=str(y),
@@ -405,6 +444,8 @@ def shape_years(
                 passages=(int(t["passages"]) if t and t.get("passages") is not None else (0 if t is None and passages is not None else None)),
                 all_recorded_meetings=rec if rec else None,
                 share=_share(m, rec),
+                mentions_per_meeting=mentions_per_meeting(mn["mentions_total"], counted, m, rec) if mn else None,
+                mentions_counted_meetings=counted if mn else None,
             )
         )
     return out, undated, total_m, passages
@@ -513,6 +554,13 @@ async def topic_timeline(
                 if coverage:
                     sql, p = recorded_years_sql(scope)
                     recorded = {int(r["y"]): int(r["recorded"]) for r in await conn.fetch(sql, *p)}
+                mentions: dict[int, dict[str, Any]] | None = None
+                if topic_id is not None and coverage:
+                    sql, p = mentions_years_sql(topic_id, scope)
+                    try:
+                        mentions = {int(r["y"]): dict(r) for r in await conn.fetch(sql, *p)}
+                    except asyncpg.exceptions.PostgresError as e:  # serving copy without the columns yet: no average
+                        logger.warning("topic timeline: mentions per meeting unavailable for {} ({})", slug, e)
                 lean_rel = "data_center_meeting_lean" if slug == DATA_CENTERS else "topic_meeting_lean"
                 ms_rows: list[dict[str, Any]] = []
                 if await _exists(conn, lean_rel) and (slug == DATA_CENTERS or topic_id is not None):
@@ -536,7 +584,7 @@ async def topic_timeline(
             span.record_exception(exc)
             raise HTTPException(status_code=503, detail="This topic's timeline is unavailable right now.") from exc
 
-    years, undated, total_m, passages = shape_years(topic_rows, recorded)
+    years, undated, total_m, passages = shape_years(topic_rows, recorded, mentions)
     milestones = shape_milestones(slug, ms_rows, bill_rows)
     return TopicTimelineResponse(
         topic=slug, topic_name=name, scope=scope, years=years, undated_meetings=undated,

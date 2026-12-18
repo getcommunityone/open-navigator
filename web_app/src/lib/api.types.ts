@@ -21848,6 +21848,11 @@ export interface components {
             state?: string | null;
             /** State Code */
             state_code?: string | null;
+            /**
+             * Thumbnail Url
+             * @description A still of a recording that is not on YouTube (#3500): the https thumbnail Open Publica gives the meeting. None when the meeting has none; the map popup then shows no image box (never a stand-in).
+             */
+            thumbnail_url?: string | null;
             /** Title */
             title?: string | null;
             /** Video Id */
@@ -23817,6 +23822,13 @@ export interface components {
              * @description …in year_b, to date.
              */
             meetings_b: number;
+            /**
+             * Mentions Per Meeting A
+             * @description #2559: average mentions of the topic per counted topic meeting in year_a. Null unless the share's minimums hold in that year (20 recorded meetings, 3 topic meetings, 3 of them counted).
+             */
+            mentions_per_meeting_a?: number | null;
+            /** Mentions Per Meeting B */
+            mentions_per_meeting_b?: number | null;
             /** Name */
             name: string;
             /**
@@ -24103,6 +24115,16 @@ export interface components {
              * @description Distinct meetings in the scope that year whose transcript discussed the topic.
              */
             meetings: number;
+            /**
+             * Mentions Counted Meetings
+             * @description Topic meetings that year whose mentions are counted (the denominator of mentions_per_meeting).
+             */
+            mentions_counted_meetings?: number | null;
+            /**
+             * Mentions Per Meeting
+             * @description #2559: average mentions of the topic per counted topic meeting that year. Null unless the share's minimums hold (20 recorded meetings, 3 topic meetings, 3 of them counted): then it is not comparable.
+             */
+            mentions_per_meeting?: number | null;
             /**
              * Passages
              * @description Quoted passages behind those meetings (data centers only; null for other topics).

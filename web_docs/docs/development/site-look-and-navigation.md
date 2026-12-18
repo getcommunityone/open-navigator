@@ -280,8 +280,12 @@ capture a thumbnail from each video and intelligently indicate if there is a pla
   one frame per recording, once, as `open-navigator`, one recording at a time with a pause between, stopping the run on a
   403, 429, login wall or bot check. YouTube links and web pages (players, not media files) are skipped. Frames go to
   `data/cache/meeting_thumbnails/<meeting_id>.jpg` and `bronze.bronze_meeting_thumbnail` (meeting_id primary key,
-  source_url, frame_path, captured_at). The dbt column `thumbnail_url` on the served meeting row and the popup's use of it
-  are the next slices of #3500.
+  source_url, frame_path, captured_at). The popup's still for a non-YouTube meeting is `thumbnail_url` from
+  `meeting_openpublica` (Open Publica's own thumbnail, https only), carried by `GET /api/topics/{id}/states` on each
+  `newest` row and passed to the card as `thumbnailUrl` by `StoryStatesMap.tsx`; a YouTube recording keeps its id-built
+  still, and a meeting with neither shows no image box. Still open on #3500: serving the captured frames
+  (`bronze.bronze_meeting_thumbnail`) as a dbt column on the served meeting rows (a dbt rebuild PR), choosing which
+  recordings to feed the command, and the first run on a real host.
 - **The close button stays (#3508).** The ✕ is pinned in the popup's top-right corner while the popup scrolls
   (`position: sticky`), white with a border so it reads on any background. The first row beside it (the "Click to
   drill down" bar or the reading) keeps 36 px clear on the right; a meeting card as the first row starts below it

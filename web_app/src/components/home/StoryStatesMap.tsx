@@ -138,6 +138,8 @@ export interface StateQuote {
   url: string | null
   /** The recording's YouTube id, when known (else derived from `url`). */
   videoId?: string | null
+  /** A still of a recording that isn't on YouTube (#3500); null: no image box. */
+  thumbnailUrl?: string | null
   /** Seconds into the recording where the passage starts. */
   startSeconds?: number | null
   /** The meeting's AI summary from the record (#1124), for a meeting passage. */
@@ -931,7 +933,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
             compact
             speakerFirst
             counts={null}
-            thumbnailUrl={youtubeThumbnail(popupVideoId)}
+            thumbnailUrl={popupVideoId ? youtubeThumbnail(popupVideoId) : restedQuote.thumbnailUrl ?? null}
             playHref={popupLinks.watch}
             place={restedQuote.place}
             date={restedQuote.date}
