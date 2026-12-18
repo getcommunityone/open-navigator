@@ -96,8 +96,8 @@ leaves it out, and none is tagged `serving`, so the `tag:serving` build doesn't 
 protection is for: since the 2026-11-30 bronze drop, rebuilding them from lossy bronze could empty or shrink tables that
 are right now. The cost is that they stop moving. On 2026-12-18 `public.meeting_browse` held 5,392 meetings, the latest
 dated 2026-12-08, while `bronze.bronze_event_youtube` held 6,264 videos published after that date (not all of them
-meetings). New meetings and decisions reach these tables only when someone rebuilds them by hand. What to do about it
-is [#4523](https://github.com/getcommunityone/open-navigator/issues/4523).
+meetings). Until #4523, new meetings and decisions reached these tables only when someone rebuilt them by hand. The
+next section is the fix.
 
 The other 45 models in the gap are their protected inputs (the `*_from_ai` bronze models, `event_*`, `jurisdictions`,
 `item_interestingness`, the LocalView and YouTube attribution models and others):
@@ -170,6 +170,34 @@ dbt ls --selector nightly_safe --resource-type model --output name -q > /tmp/saf
 dbt ls --select tag:serving --resource-type model --output name -q > /tmp/serving.txt
 comm -23 /tmp/old.txt <(sort -u /tmp/safe.txt /tmp/serving.txt)
 ```
+
+
+## The meeting list is rebuilt each night, with a check (#4523)
+
+**Choice (owner, 2026-12-18):** rebuild the meeting list and the tables under it by name each night, with a check that
+refuses any night that would drop a meeting already listed. The other two options in #4523 were not picked: making the
+list incremental needs new code in a model the site depends on, and untagging the models would also open them to every
+other selection.
+
+**What runs:** `/nightly-crawl` step 4 builds `--selector nightly_meetings` after `nightly_safe`. The selector names eight
+models one by one, with no parents:
+
+| Model | Check |
+| --- | --- |
+| `events_text_search`, `event_documents` | `guard_no_lost_keys('video_id')`: no transcript it had may go |
+| `meeting_browse` | `guard_no_lost_keys('event_meeting_id')`: no meeting it had may go |
+| `recent_transcribed_meeting` | `guard_no_shrink()`: rows leave on purpose (age, or analysis done), so only the 80% floor |
+| `bronze_meetings_from_ai`, `bronze_decisions_from_ai`, `event_meeting`, `event_decision` | none needed: incremental appends; `trim_to_best_model` never empties a meeting |
+
+**How the check works:** the hooks run inside the model's own transaction (`dbt_project/macros/guard_no_lost_keys.sql`).
+For a table model the old keys are read from `<name>__dbt_backup`; for an incremental model a pre-hook copies them into a
+temp table dropped at commit. If any old key is missing after the model's own sync hook, the hook raises, the
+transaction rolls back, the table keeps its old rows, and the night stops before publishing. A deliberate removal, on
+the owner's word: `--vars '{allow_lost_rows: true}'`.
+
+**What it does not do:** a meeting reaches `meeting_browse` only once it has an AI analysis and a transcript; newer
+transcribed meetings without analysis show in `recent_transcribed_meeting`. The live site changes only after step 5,
+which still waits for the owner to say "publish".
 
 ## Still to do (#1825)
 

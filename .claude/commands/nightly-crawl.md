@@ -298,8 +298,29 @@ data obviously caused it. Warn-severity tests are fine; give their count.
 
 `nightly_safe` rebuilds only unprotected inputs of the seven end models (the ends themselves are protected). The
 `tag:serving` build later in this step refreshes the served models tagged `serving`, but not the seven ends or their
-protected inputs: `meeting_browse`, `event_decision` and the others don't change on a normal night (#4487; see
-`web_docs/docs/development/nightly-rebuild-guard.md`).
+protected inputs (#4487; see `web_docs/docs/development/nightly-rebuild-guard.md`). The meeting list is the exception:
+the `nightly_meetings` build below moves `meeting_browse`, `event_decision` and the tables under them forward (#4523).
+
+Then the meeting list and the tables under it, by name (#4523). They are tagged `protected_after_drop`, so
+`nightly_safe` skips them, and from late November the live meeting list stopped getting new meetings. The
+`nightly_meetings` selector rebuilds just these eight. Each one carries a check inside its own transaction: the meeting
+list and the two transcript tables roll back if they would lose any meeting or video they already had
+(`guard_no_lost_keys`), and `recent_transcribed_meeting` rolls back if it would fall under 80% of its rows
+(`guard_no_shrink`). Record the list's size and newest date before and after:
+
+```bash
+cd dbt_project
+.venv_dbt/bin/dbt show --inline "select count(*) as meetings, max(meeting_date) as newest from {{ ref('meeting_browse') }}" --limit 1
+../.venv/bin/python -m hosting.dbt_guard --wait-minutes 180 -- build --selector nightly_meetings
+.venv_dbt/bin/dbt show --inline "select count(*) as meetings, max(meeting_date) as newest from {{ ref('meeting_browse') }}" --limit 1
+cd ..
+```
+
+Report both lines (meetings and newest date, before and after). If a guard raises (`guard_no_lost_keys` or
+`guard_no_shrink` in the error), **stop before publishing**: the table it names kept its old rows, and the owner
+decides whether the removal is real (only then re-run with `--vars '{allow_lost_rows: true}'` or
+`--vars '{allow_shrink: true}'`). Any other failure is handled like the rebuild above. Do not add these models to
+`nightly_safe`, and do not select their parents: the other inputs are views or protected tables left as they are.
 
 Then the topic links, in this order and in one run (#3050). The selector above doesn't reach them, so until
 2026-12-10 they ran only by hand, and the served links fell 897,514 behind the topic tagger. Both are incremental
