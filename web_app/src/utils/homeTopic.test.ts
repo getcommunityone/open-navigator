@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { askedStory, scrollToStoryForTopic, showsOtherStory, showsTopicRow, tabKeyTarget, withStory } from './homeTopic'
+import { askedStory, homeDataCenterQueriesActive, scrollToStoryForTopic, showsOtherStory, showsTopicRow, tabKeyTarget, withStory } from './homeTopic'
 
 describe('home topic param (#1350)', () => {
   it('reads topic, then the legacy story, else empty', () => {
@@ -28,6 +28,15 @@ describe('showsOtherStory (#2439)', () => {
   })
   it('reads another slug as another story', () => {
     expect(showsOtherStory('traffic-safety')).toBe(true)
+  })
+})
+
+describe('homeDataCenterQueriesActive (#3479)', () => {
+  it('fetches data-centers paths only while that card is shown', () => {
+    expect(homeDataCenterQueriesActive('')).toBe(true)
+    expect(homeDataCenterQueriesActive('data-centers')).toBe(true)
+    expect(homeDataCenterQueriesActive('traffic-safety')).toBe(false)
+    expect(homeDataCenterQueriesActive('jobs-and-workforce')).toBe(false)
   })
 })
 

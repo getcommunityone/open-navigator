@@ -91,11 +91,11 @@ describe('SiteHeader brand logo (#3287)', () => {
     expect(html).not.toContain('by CommunityOne')
   })
 
-  it('home link aria-label is "CommunityOne Navigator home"', async () => {
+  it('home link aria-label starts with the visible C1 mark (#4392, WCAG 2.5.3)', async () => {
     const mod = await import('./SiteHeader')
     SiteHeaderLazy = mod.default
     const html = render()
-    expect(html).toContain('aria-label="CommunityOne Navigator home"')
+    expect(html).toContain('aria-label="C1, CommunityOne Navigator home"')
   })
 
   it('no three-line hamburger button (Bars3Icon) exists in SiteHeader', async () => {

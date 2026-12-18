@@ -408,7 +408,12 @@ async def search_nonprofits(
                     filtered_results.append(org)
             
             results = filtered_results
-        
+
+        # #4409: say which results have a page here, where the record and the give button are.
+        from api.routes.organizations import with_org_pages
+
+        results = await with_org_pages(results)
+
         return {
             "location": location,
             "keyword": keyword,
@@ -729,6 +734,10 @@ app.include_router(alpr_camera_points_routes.router, prefix="/api")
 from api.routes import health_center_points as health_center_points_routes
 
 app.include_router(health_center_points_routes.router, prefix="/api")
+# Fire, EMS and police stations on the Fire and EMS and Police staffing maps, grouped on the server (#4220).
+from api.routes import public_safety_station_points as public_safety_station_points_routes
+
+app.include_router(public_safety_station_points_routes.router, prefix="/api")
 # Free medicine from patient assistance programs (#2945): the Access to health care story.
 from api.routes import free_medicine as free_medicine_routes
 
@@ -737,6 +746,10 @@ app.include_router(free_medicine_routes.router, prefix="/api")
 from api.routes import governing_body as governing_body_routes
 
 app.include_router(governing_body_routes.router, prefix="/api")
+# State senate, state house and U.S. House district for a point; the point is used once and never kept (#4404)
+from api.routes import legislative_districts as legislative_districts_routes
+
+app.include_router(legislative_districts_routes.router, prefix="/api")
 # What our records hold within a mile of a home; the address is used once and never kept (#4216)
 from api.routes import near_home as near_home_routes
 

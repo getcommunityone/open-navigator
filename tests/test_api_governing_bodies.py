@@ -26,8 +26,9 @@ PZ = {
 }
 
 
-def member(name, role, title, district=None, pid=None, current=True, end=None, body="g-council"):
+def member(name, role, title, district=None, pid=None, current=True, end=None, body="g-council", photo=None, bio=None):
     return {
+        "photo_url": photo, "biography": bio,
         "body_membership_id": f"m-{name}-{role}", "governing_body_id": body, "person_id": pid, "member_name": name,
         "role": role, "role_title": title, "district": district, "start_date": None, "end_date": end,
         "is_current": current, "source": "officials",
@@ -35,7 +36,8 @@ def member(name, role, title, district=None, pid=None, current=True, end=None, b
 
 
 MEMBERS = [
-    member("Lee Busby", "council_member", "City Councilor", "District 4", "p-busby"),
+    member("Lee Busby", "council_member", "City Councilor", "District 4", "p-busby",
+           photo="https://city.example.gov/busby.png", bio="Councilor Busby has served District 4 since 2017."),
     member("Walt Maddox", "mayor", "Mayor", None, "p-maddox"),
     member("Raevan Howard", "council_member", "City Councilor", "District 2", "p-howard"),
     member("Raevan Howard", "president_pro_tem", "President Pro Tempore", "District 2", "p-howard"),
@@ -129,6 +131,33 @@ def test_bodies_by_geoid(client):
     assert pz["members"] == [] and pz["member_count"] == 0
     # Dates serialize as ISO strings.
     assert council["last_meeting_date"] == "2026-11-17"
+
+
+def test_members_carry_their_photo_and_biography_when_held_4398(client):
+    council = client.get("/api/jurisdictions/0177256/bodies").json()["bodies"][0]
+    by_name = {m["member_name"]: m for m in council["members"]}
+    assert by_name["Lee Busby"]["photo_url"] == "https://city.example.gov/busby.png"
+    assert by_name["Lee Busby"]["biography"].startswith("Councilor Busby")
+    assert by_name["Lee Busby"]["biography_names_family"] is False
+    # None held: null, never a stand-in.
+    assert by_name["Walt Maddox"]["photo_url"] is None and by_name["Walt Maddox"]["biography"] is None
+
+
+def test_the_member_query_joins_the_official_by_id_4398():
+    sql = " ".join(gb._MEMBERS_SQL.split())
+    assert "LEFT JOIN public.person_government AS pg ON pg.person_id = bm.person_id" in sql
+    assert "left(nullif(trim(pg.biography), ''), 600)" in sql
+
+
+def test_an_officials_own_biography_is_shown_and_family_mentions_are_flagged_4403():
+    # Owner, 2026-12-17: an official's public biography is shown as published; family mentions are flagged for review.
+    text = "Personal Profile Married to Jane D. Two sons, Tom and Bob."
+    assert gb.served_biography(text) == "Married to Jane D. Two sons, Tom and Bob."
+    assert gb.names_family(text) is True
+    # The page's own heading is dropped; the rest stays.
+    assert gb.served_biography("Personal Profile Born and raised in Montgomery.") == "Born and raised in Montgomery."
+    assert gb.names_family("Mr. Johnson has served since 2017.") is False
+    assert gb.served_biography("  ") is None and gb.served_biography(None) is None and gb.names_family(None) is False
 
 
 def test_unknown_place_is_404(monkeypatch):

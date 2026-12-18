@@ -322,3 +322,34 @@ def test_list_unsubscribe_goes_out_as_a_plain_uri_on_the_wire():
     assert f"List-Unsubscribe: <{message.one_click_url}>" in headers
     assert "List-Unsubscribe-Post: List-Unsubscribe=One-Click" in headers
     assert "=?utf-8?" not in raw.split("\r\n\r\n", 1)[0]
+
+
+def test_port_465_uses_implicit_tls(monkeypatch):
+    """Port 465 opens TLS first and skips STARTTLS (587 is blocked on some networks, #4445)."""
+    calls: list[str] = []
+
+    class FakeSMTPSSL:
+        def __init__(self, host, port, timeout=None, context=None):
+            calls.append(f"connect-ssl {host}:{port}")
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            calls.append("quit")
+
+        def login(self, user, password):
+            calls.append(f"login {user}")
+
+        def send_message(self, mime, from_addr, to_addrs):
+            calls.append(f"send {len(to_addrs)}")
+
+    def no_plain_smtp(*a, **k):
+        raise AssertionError("port 465 must not use plain SMTP + STARTTLS")
+
+    monkeypatch.setattr(smtplib, "SMTP_SSL", FakeSMTPSSL)
+    monkeypatch.setattr(smtplib, "SMTP", no_plain_smtp)
+    transport = SmtpTransport("smtp.example.org", 465, "user", "not-a-real-secret")
+    result = send(_message(), settings=SETTINGS, transport=transport)
+    assert result.ok
+    assert calls == ["connect-ssl smtp.example.org:465", "login user", "send 1", "quit"]

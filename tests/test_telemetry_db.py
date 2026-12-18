@@ -3,8 +3,11 @@
 The API reaches Postgres through asyncpg, psycopg2 and SQLAlchemy. ``instrument_databases``
 instruments all three so a slow request shows which query cost the time. The SQLAlchemy tests
 run real queries (SQLite in memory) and find their spans, one of them through the API's own
-engine after importing ``api.main``; asyncpg and psycopg2 need a live Postgres for that, so for
-them the test checks that the instrumentor is active.
+engine after importing ``api.main`` with ``OTEL_INSTRUMENT_DATABASES=1``; asyncpg and psycopg2
+need a live Postgres for that, so for them the test checks that the instrumentor is active.
+
+``setup_telemetry`` leaves database drivers uninstrumented unless that env flag is set (#4357),
+so a freed OTel context cannot take down the API process by default.
 """
 
 from __future__ import annotations
@@ -52,8 +55,8 @@ def _uninstrument_all() -> None:
 @pytest.fixture()
 def exporter():
     """A private tracer provider whose finished spans land in memory, from a clean start: another test may have
-    imported ``api.main``, whose setup_telemetry has already instrumented the drivers against the app's own
-    provider. Undone after the test."""
+    imported ``api.main`` with ``OTEL_INSTRUMENT_DATABASES=1``, which instruments the drivers against the app's
+    own provider. Undone after the test. Direct ``instrument_databases`` calls do not need the env flag."""
     _uninstrument_all()
     memory = InMemorySpanExporter()
     provider = TracerProvider()
@@ -130,23 +133,63 @@ print(json.dumps({"request": request.get_span_context().span_id, "spans": spans}
 """
 
 
-def _run_in_a_fresh_interpreter(script: str) -> dict:
+def _run_in_a_fresh_interpreter(script: str, *, extra_env: dict[str, str] | None = None) -> dict:
     """Run ``script`` in a new interpreter, with this session's import path and an in-memory database, and return
     the JSON its last line prints."""
     env = {k: v for k, v in os.environ.items() if k not in ("NEON_DATABASE_URL_DEV", "NEON_DATABASE_URL")}
     env["DATABASE_URL"] = "sqlite://"  # in memory: nothing is written
     env["PYTHONPATH"] = os.pathsep.join(p for p in sys.path if p)
+    # Drop a parent session's opt-in so each script sees a known default unless extra_env sets it.
+    env.pop("OTEL_INSTRUMENT_DATABASES", None)
+    if extra_env:
+        env.update(extra_env)
     done = subprocess.run([sys.executable, "-c", script], cwd=REPO_ROOT, env=env, capture_output=True,
                           text=True, timeout=300, check=False)
     assert done.returncode == 0, done.stderr[-3000:]
     return json.loads(done.stdout.strip().splitlines()[-1])
 
 
+def test_setup_telemetry_leaves_databases_uninstrumented_by_default(monkeypatch):
+    """#4357: setup_telemetry must not wrap DB drivers unless OTEL_INSTRUMENT_DATABASES is set."""
+    from fastapi import FastAPI
+    from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
+
+    monkeypatch.delenv("OTEL_INSTRUMENT_DATABASES", raising=False)
+    monkeypatch.setattr(telemetry, "_INSTRUMENTED", False)
+    _uninstrument_all()
+    app = FastAPI()
+    try:
+        telemetry.setup_telemetry(app)
+        assert not _instrumentor("SQLAlchemyInstrumentor").is_instrumented_by_opentelemetry
+    finally:
+        FastAPIInstrumentor.uninstrument_app(app)
+        monkeypatch.setattr(telemetry, "_INSTRUMENTED", False)
+        _uninstrument_all()
+
+
+def test_setup_telemetry_instruments_databases_when_opted_in(monkeypatch):
+    """#4357: OTEL_INSTRUMENT_DATABASES=1 restores per-query DB spans at startup."""
+    from fastapi import FastAPI
+    from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
+
+    monkeypatch.setenv("OTEL_INSTRUMENT_DATABASES", "1")
+    monkeypatch.setattr(telemetry, "_INSTRUMENTED", False)
+    _uninstrument_all()
+    app = FastAPI()
+    try:
+        telemetry.setup_telemetry(app)
+        assert _instrumentor("SQLAlchemyInstrumentor").is_instrumented_by_opentelemetry
+    finally:
+        FastAPIInstrumentor.uninstrument_app(app)
+        monkeypatch.setattr(telemetry, "_INSTRUMENTED", False)
+        _uninstrument_all()
+
+
 def test_the_apis_own_engine_is_traced_under_the_request():
     """End to end, in a fresh interpreter: import api.main, then query through api.database's engine inside a
     stand-in request span. This fails if a module that binds create_engine (api.database does) is ever imported
     before setup_telemetry runs: its engine would quietly go untraced."""
-    out = _run_in_a_fresh_interpreter(END_TO_END)
+    out = _run_in_a_fresh_interpreter(END_TO_END, extra_env={"OTEL_INSTRUMENT_DATABASES": "1"})
     queries = [s for s in out["spans"] if s["system"] == "sqlite" and s["name"] != "connect"]
     assert queries, f"no query span: {out['spans']}"
     assert all(s["parent"] == out["request"] for s in queries), "query spans aren't under the request span"
@@ -193,5 +236,5 @@ def test_an_async_engine_is_traced_once():
     create_async_engine traced each engine twice: two spans per query, one never ended, and uninstrumenting raised
     (#337)."""
     pytest.importorskip("aiosqlite")
-    out = _run_in_a_fresh_interpreter(ASYNC_ENGINE)
+    out = _run_in_a_fresh_interpreter(ASYNC_ENGINE, extra_env={"OTEL_INSTRUMENT_DATABASES": "1"})
     assert out == {"started": 1, "ended": 1, "uninstrument_error": None}

@@ -1,7 +1,7 @@
 import { Suspense, lazy, useId, type KeyboardEvent, type MouseEvent } from 'react'
 import { countLabel } from './clusterMapMath'
 import HowCalculated from './HowCalculated'
-import { POINT_LAYERS, type PointLayer, type PointMark, type PointStates, type StreetFocus } from './pointLayers'
+import { POINT_LAYERS, type PointCreditLine, type PointLayer, type PointMark, type PointStates, type StreetFocus } from './pointLayers'
 
 // Leaflet loads only when a reader opens the street map, so the page's first load stays light (#2563).
 const STREET_MAP = {
@@ -9,6 +9,8 @@ const STREET_MAP = {
   crashes: lazy(() => import('./CrashClusterMap')),
   health: lazy(() => import('./HealthClusterMap')),
   cameras: lazy(() => import('./CameraClusterMap')),
+  fire_ems: lazy(() => import('./StationClusterMap').then((m) => ({ default: m.FireEmsStationMap }))),
+  police: lazy(() => import('./StationClusterMap').then((m) => ({ default: m.PoliceStationMap }))),
 } as const
 
 /**
@@ -105,11 +107,16 @@ export function PointStatus({ layer, query, scopeLabel, drawn }: { layer: PointL
 /** Who the places come from, under the map. */
 export function PointCredit({ layer }: { layer: PointLayer }) {
   const { credit } = POINT_LAYERS[layer]
+  const lines = Array.isArray(credit) ? credit : [credit as PointCreditLine]
   return (
-    <span className="stance-note block" data-point-credit={layer}>
-      {credit.label} <a href={credit.href}>{credit.text}</a>
-      {credit.after}
-    </span>
+    <>
+      {lines.map((c) => (
+        <span key={c.href} className="stance-note block" data-point-credit={layer}>
+          {c.label} <a href={c.href}>{c.text}</a>
+          {c.after}
+        </span>
+      ))}
+    </>
   )
 }
 

@@ -255,11 +255,21 @@ outputPorts:
   contractId: open-navigator-public-topic_money_and_talk
   type: table
   description: Per (jurisdiction, canonical COFOG theme, month) rollup of the "talk" (decision_count) vs the "money" (spend_amount = SUM(ABS(net_dollar_impact))) signals, powering the topic money-vs-talk web feature.
+- name: place_money_and_talk
+  version: 1.0.0
+  contractId: open-navigator-public-place_money_and_talk
+  type: table
+  description: One government's budget by category beside how often its meetings decided on that category (#4226), for a town's Government tab.
 - name: civicsearch_topic
   version: 1.0.0
   contractId: open-navigator-public-civicsearch_topic
   type: table
   description: The CivicSearch policy-topic taxonomy CivicSearch uses to tag meeting transcript snippets.
+- name: place_nickname
+  version: 1.0.0
+  contractId: open-navigator-public-place_nickname
+  type: table
+  description: 'A place''s nicknames from Wikidata (P1449), one row per jurisdiction (#4212, #4425).'
 - name: browse_transcript_count
   version: 1.0.0
   contractId: open-navigator-public-browse_transcript_count
@@ -405,6 +415,11 @@ outputPorts:
   contractId: open-navigator-public-entertainment_location
   type: table
   description: One row per named music venue, arena or stadium, or park in OpenStreetMap that sits inside a U.S. county.
+- name: public_safety_station
+  version: 1.0.0
+  contractId: open-navigator-public-public_safety_station
+  type: table
+  description: One row per fire, EMS or police station in the USGS National Structures Dataset that sits inside a U.S. county.
 - name: facility_care_link
   version: 1.0.0
   contractId: open-navigator-public-facility_care_link
@@ -415,11 +430,31 @@ outputPorts:
   contractId: open-navigator-public-hospital_ed_time
   type: table
   description: 'One row per hospital x measure x period (PK ccn, measure_id, period_end): the median minutes patients spent in the emergency department before going home (OP_18b; OP_18c for psychiatric/mental health patients), over the 12-month period from period_start to period_end, from CMS Care Compare''s Timely and Effective Care - Hospital file (ingestion.cms.timely_care).'
+- name: hospital
+  version: 1.0.0
+  contractId: open-navigator-public-hospital
+  type: table
+  description: 'One row per Medicare-certified hospital (PK ccn, its CMS certification number), from CMS Care Compare''s Hospital General Information file (ingestion.cms.hospitals): name, address, county, phone, hospital type, ownership and whether it has emergency services, as CMS publishes them.'
 - name: place_law_area
   version: 1.0.0
   contractId: open-navigator-public-place_law_area
   type: table
   description: One row per area inside a place where the place's own law sets a rule for a topic.
+- name: council_district
+  version: 1.0.0
+  contractId: open-navigator-public-council_district
+  type: table
+  description: One row per council district of a city, from the city's own published map layer (the law_area_boundary_layer seed, boundary_kind = council_district).
+- name: legislative_district
+  version: 1.0.0
+  contractId: open-navigator-public-legislative_district
+  type: table
+  description: One row per state senate (sldu), state house (sldl) and congressional (cd) district, from the U.S. Census Bureau cartographic boundary files (public domain), newest vintage.
+- name: legislative_district_member
+  version: 1.0.0
+  contractId: open-navigator-public-legislative_district_member
+  type: table
+  description: One row per state senate or state house district and current legislator (Open States, via body_membership), matched by the district's name.
 - name: place_topic_contact
   version: 1.0.0
   contractId: open-navigator-public-place_topic_contact
@@ -445,6 +480,11 @@ outputPorts:
   contractId: open-navigator-public-zip_jurisdiction_overlap
   type: table
   description: 'One row per ZIP (2020 ZCTA) x layer x government: the people of the ZIP living inside that government, from Census 2020 blocks (public domain).'
+- name: census_block_group
+  version: 1.0.0
+  contractId: open-navigator-public-census_block_group
+  type: table
+  description: '#4216: the area a reader saves to follow their neighborhood, one row per Census block group (about 600 to 3,000 people), newest vintage, from the U.S. Census Bureau''s 1:500k boundary file (public domain).'
 - name: job_claim
   version: 1.0.0
   contractId: open-navigator-public-job_claim
@@ -625,6 +665,11 @@ outputPorts:
   contractId: open-navigator-public-topic_legislation_category
   type: table
   description: The category vocabulary each curated topic's state bills use (#1274).
+- name: public_school
+  version: 1.0.0
+  contractId: open-navigator-public-public_school
+  type: table
+  description: One row per open public school in the NCES Common Core of Data directory (#4221), with its district, the city or town in its address, and its county.
 - name: topic_upcoming
   version: 1.0.0
   contractId: open-navigator-public-topic_upcoming
@@ -660,6 +705,11 @@ outputPorts:
   contractId: open-navigator-public-organization_event
   type: table
   description: Upcoming events nonprofits publish on their own websites (schema.org Event or iCal), one row per event (#1347).
+- name: local_event
+  version: 1.0.0
+  contractId: open-navigator-public-local_event
+  type: table
+  description: 'Things to go to in a place (#4223, contract from #4329): shows at public venues and events nonprofits publish on their own sites, one row per host, date and title.'
 - name: organization_meeting_mention
   version: 1.0.0
   contractId: open-navigator-public-organization_meeting_mention
@@ -940,6 +990,11 @@ outputPorts:
   contractId: open-navigator-public-survey_area_estimate
   type: table
   description: 'One row per survey measure x area (#3112; state opinion polls #3444, where value_pct is the share opposed and the poll columns carry its wording and source): the published figure for a state or county, matched to its jurisdictions row on FIPS.'
+- name: survey_zcta_estimate
+  version: 1.0.0
+  contractId: open-navigator-public-survey_zcta_estimate
+  type: table
+  description: 'One row per survey measure x ZIP area (ZCTA) (#3117): the published CDC PLACES estimate, for the survey map''s county drill-in.'
 - name: topic_heat_year
   version: 1.0.0
   contractId: open-navigator-public-topic_heat_year

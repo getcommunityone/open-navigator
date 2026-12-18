@@ -138,6 +138,13 @@ async function capture(browser, path, name, image, screenOnly) {
     )
     // A taller window, not a full-page shot: that one draws the fixed bottom bar across the middle of the page.
     const height = screenOnly ? options.viewport.height : Math.min(Math.max(view.height, options.viewport.height), maxHeight)
+    // Keep screen-high sections at their normal height, or they stretch with the window and leave a blank gap (#4381).
+    await page.evaluate(() => {
+      for (const el of document.querySelectorAll('main, main *')) {
+        const { minHeight } = getComputedStyle(el)
+        if (parseFloat(minHeight) > 0 && minHeight.endsWith('px')) el.style.minHeight = minHeight
+      }
+    })
     await page.setViewportSize({ ...options.viewport, height })
     view.settled = await settle(page)
     await page.screenshot({ path: join(out, 'images', image), type: 'jpeg', quality: 72 })

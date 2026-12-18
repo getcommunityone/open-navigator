@@ -1,0 +1,76 @@
+version: 2
+
+models:
+  - name: place_money_and_talk
+    description: >
+      One government's budget by category beside how often its meetings decided on that category (#4226), for a town's
+      Government tab. One row per (jurisdiction_id, budget_category), only for governments with their own budget
+      (fiscal year 2020 or later) and at least 20 themed decisions since 2020. See the model's header for how each side
+      is counted.
+    config:
+      materialized: table
+      on_schema_change: fail
+      tags: ['marts', 'civic', 'money']
+      contract:
+        enforced: true
+    columns:
+      - name: place_money_and_talk_id
+        description: "Primary key: surrogate md5(jurisdiction_id || budget_category)."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: primary_key
+        data_tests:
+          - unique
+          - not_null
+      - name: jurisdiction_id
+        description: "FK -> jurisdictions.jurisdiction_id: the government."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: foreign_key
+            to: ref('jurisdictions')
+            to_columns: [jurisdiction_id]
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: state_code
+        description: "2-letter state code."
+        data_type: text
+      - name: budget_category
+        description: "The budget category, as jurisdiction_finance_category names it."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: fiscal_year
+        description: "The budget's fiscal year (Census Annual Survey of State and Local Government Finances)."
+        data_type: integer
+        constraints:
+          - type: not_null
+      - name: budget_amount
+        description: "Whole dollars spent on the category that fiscal year."
+        data_type: bigint
+      - name: budget_share_pct
+        description: "The category's percent of the government's direct spending, Other & Debt included."
+        data_type: numeric
+      - name: decision_count
+        description: "Decisions on the category's themes since 2020-01-01 (0 when none)."
+        data_type: integer
+        constraints:
+          - type: not_null
+      - name: decision_share_pct
+        description: "decision_count as a percent of total_decisions."
+        data_type: numeric
+      - name: total_decisions
+        description: "All the government's themed decisions since 2020-01-01, including themes with no budget category."
+        data_type: integer
+        constraints:
+          - type: not_null
+      - name: first_month
+        description: "First month with a themed decision since 2020."
+        data_type: date
+      - name: last_month
+        description: "Last month with a themed decision."
+        data_type: date

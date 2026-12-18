@@ -349,6 +349,23 @@ def test_detail_trend_and_dates_follow_the_scope(get) -> None:
     assert body["outcome"] is None and body["outcome_rollup"] is None
 
 
+def test_scoped_counts_use_instance_occurred_at_not_extraction_time() -> None:
+    """#4191: first/last seen come from question_instance.occurred_at (meeting/action date)."""
+    sql = policy_questions._SCOPED_COUNTS_SQL
+    assert "min(qi.occurred_at)::date" in sql
+    assert "max(qi.occurred_at)::date" in sql
+    assert "extracted_at" not in sql
+
+
+def test_detail_first_last_occurred_at_are_meeting_or_action_dates(get) -> None:
+    """#4191: API rollup dates are decision/meeting dates (warehouse supplies them)."""
+    # Meeting 2025-03-15, extracted months later — warehouse already stores meeting day.
+    counts = _counts(first_occurred_at="2025-03-15", last_occurred_at="2025-06-10")
+    body = get(_Conn(row=_detail_row(), counts=counts), f"/api/policy-question/{QID}").json()
+    assert body["rollup"]["first_occurred_at"] == "2025-03-15"
+    assert body["rollup"]["last_occurred_at"] == "2025-06-10"
+
+
 def test_detail_outcome_adds_outcome_rollup_and_keeps_all_family_rollup(get) -> None:
     outcome_counts = _counts(instances_total=5, decisions_total=5, jurisdictions_total=3, states_total=2,
                              approved_count=5, denied_count=0, moratorium_count=0)

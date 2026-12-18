@@ -1,4 +1,5 @@
 import { useTopicLocalGroups } from '../../hooks/useTopicLocalGroups'
+import { NEUTRAL_LINE } from '../../utils/neutralLine'
 import {
   groupsByState,
   linkKindLabel,
@@ -7,6 +8,19 @@ import {
   localGroupsScopeLabel,
 } from '../../utils/topicLocalGroups'
 import './LocalGroupsPanel.css'
+
+/** The list is one side only (#4313). There is no list of groups in favor on record. */
+export const LOCAL_GROUPS_SIDE_NOTE =
+  'This list covers groups against the cameras only. We have no list of groups in favor on record.'
+
+function GroupsDisclosure() {
+  return (
+    <>
+      <p className="sc-note">{LOCAL_GROUPS_SIDE_NOTE}</p>
+      <p className="sc-note" data-neutral-line="">{NEUTRAL_LINE}</p>
+    </>
+  )
+}
 
 interface Props {
   topic: string
@@ -28,6 +42,7 @@ export default function LocalGroupsPanel({ topic, stateCode, city }: Props) {
       <div className="sc-block">
         <p className="sc-h">Local groups</p>
         <p className="sc-note" role="status">Loading local groups…</p>
+        <GroupsDisclosure />
       </div>
     )
   }
@@ -36,6 +51,7 @@ export default function LocalGroupsPanel({ topic, stateCode, city }: Props) {
       <div className="sc-block">
         <p className="sc-h">Local groups</p>
         <p className="sc-note">Local groups could not be loaded right now.</p>
+        <GroupsDisclosure />
       </div>
     )
   }
@@ -79,6 +95,7 @@ export default function LocalGroupsPanel({ topic, stateCode, city }: Props) {
         </a>
         . The groups are independently run and are not affiliated with DeFlock.
       </p>
+      <GroupsDisclosure />
     </div>
   )
 }

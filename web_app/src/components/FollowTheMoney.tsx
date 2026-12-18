@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { sankey as d3Sankey, sankeyLinkHorizontal } from 'd3-sankey'
 import api from '../lib/api'
+import HowCalculated from './stance/HowCalculated'
 
 // "Follow the money" — a tabbed Sankey flow hero (Money Moves lens on the
 // homepage). Three lenses, ALL traced to the warehouse via GET /api/money-flow:
@@ -37,6 +38,8 @@ interface FlowLens {
   /** Aggregate drill-down for the headline figure (decisions / grants / nonprofits). */
   head_url?: string | null
   count_label: string
+  /** How the headline was worked out, for the ⓘ beside it (#4485). */
+  how_calculated?: string | null
   nodes: FlowNode[]
   links: FlowLink[]
   placeholder: boolean
@@ -65,13 +68,12 @@ export interface FollowTheMoneyProps {
 
 type LensKey = 'spending' | 'grants' | 'economy' | 'government'
 /**
- * The lenses a page about one government offers (#4204): those with figures of its own. Public spending is left out there.
- * It adds up every decision with a dollar amount, including ones that were denied and private projects, so as a total for
- * one town it would claim spending that never happened (#4217).
+ * The lenses a page about one government offers (#4204): those with figures of its own.
+ * Public spending is included once the API counts only approved public money (#4217).
  */
 // eslint-disable-next-line react-refresh/only-export-components
 export function placeTabs(lenses: Record<LensKey, Pick<FlowLens, 'placeholder'>>): { key: LensKey; label: string }[] {
-  return TABS.filter((t) => t.key !== 'spending' && !lenses[t.key].placeholder)
+  return TABS.filter((t) => !lenses[t.key].placeholder)
 }
 
 const TABS: { key: LensKey; label: string }[] = [
@@ -94,7 +96,10 @@ const LENS_BLURB: Record<LensKey, React.ReactNode> = {
     </>
   ),
   spending: (
-    <>Real budget decisions local government made — each flow is one vote, sized by the dollars involved. Click a flow for the decision.</>
+    <>
+      Approved public-money decisions — denied, withdrawn, only-presented, and private developer costs are left out.
+      Each flow is one vote, sized by the dollars involved. Click a flow for the decision.
+    </>
   ),
   grants: (
     <>
@@ -274,7 +279,7 @@ export default function FollowTheMoney({
 
         {/* flow header */}
         <div className="flex items-baseline justify-between gap-3 px-5 pb-1 pt-3">
-          <div className="text-[13px] text-gray-500">
+          <div className="flex items-baseline gap-1 text-[13px] text-gray-500">
             {lens && !lens.placeholder ? (
               lens.head_url ? (
                 <button
@@ -297,6 +302,7 @@ export default function FollowTheMoney({
             ) : (
               <span className="text-gray-500">—</span>
             )}
+            {lens && !lens.placeholder && lens.how_calculated && <HowCalculated caption={{ basis: lens.how_calculated }} />}
           </div>
           <div className="font-mono text-[11.5px] text-gray-500">{lens?.count_label}</div>
         </div>

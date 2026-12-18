@@ -88,6 +88,18 @@ substitute state figure. A survey value is never mixed into the meeting share me
 Data centers and license-plate readers (national polls only, #2966), short-term rentals and traffic safety (nothing
 comparable). A 2026 HTOPS cycle with a state figure for any topic does not exist.
 
+### Access to health care: CDC PLACES, ZIP areas (#3117)
+
+- Dataset: "PLACES: Local Data for Better Health, ZCTA Data, 2025 release", data.cdc.gov dataset `qnzd-25i4`
+  (https://data.cdc.gov/d/qnzd-25i4). Rows last updated 2025-12-12. Fetched 2026-12-18 with the same filter as the
+  counties: `https://data.cdc.gov/resource/qnzd-25i4.csv?measureid=ACCESS2&datavaluetypeid=CrdPrv&$limit=50000&$order=locationid`.
+  29,983 ZIP areas, each with an estimate and its 95% interval.
+- Same measure, same modelled-estimate caution, same licence as the county file. ZIP areas (ZCTAs) are the Census
+  Bureau's approximations of ZIP codes, not the ZIP codes themselves.
+- The rows carry no state. Each ZCTA takes the county that holds most of its homes in the HUD ZIP-county crosswalk
+  (`bronze_jurisdictions_zip_county`; largest residential ratio, then total ratio). 36 ZCTAs the crosswalk doesn't
+  list are not served, which leaves 29,947 in 2,952 counties.
+
 ## What serves it
 
 - Bronze: `bronze.bronze_cdc_places_county` (`python -m ingestion.cdc.places`) and `bronze.bronze_census_pulse_state`
@@ -97,7 +109,12 @@ comparable). A 2026 HTOPS cycle with a state figure for any topic does not exist
   marts `survey_measure` (PK `measure_id`) and `survey_area_estimate` (PK `measure_id, jurisdiction_id`; FK to
   `survey_measure` and `jurisdictions`), served in `public`. Areas match `jurisdictions` on `fips_code` (state 2 digits,
   county 5 digits). An area the source publishes with no jurisdiction, or with a suppressed estimate, has no row.
-- API: `GET /api/topics/{topic}/survey-map?state=` (`api/routes/topic_survey.py`) returns the topic's measure and its
+- ZIP areas (#3117): bronze `bronze.bronze_cdc_places_zcta` (`python -m ingestion.cdc.places --level zcta`), staging
+  `stg_cdc_places_zcta`, mart `survey_zcta_estimate` (PK `measure_id, zcta`; FK to `survey_measure`; columns `zcta`,
+  `county_fips`, `state_code`, `state`, `value_pct`, `ci_low`, `ci_high`), served in `public`. The API returns a
+  county's ZIP areas as `zctas` when `county_fips=<5 digits>` is given and the measure is by county; the map's county
+  drill-in that draws them is still to come.
+- API: `GET /api/topics/{topic}/survey-map?state=&county_fips=` (`api/routes/topic_survey.py`) returns the topic's measure and its
   area estimates; a topic with no measure returns `measure: null` and no areas.
 
 ## What the reader sees

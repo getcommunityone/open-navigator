@@ -337,6 +337,29 @@ def test_vendor_page_must_name_government_and_state():
     assert not sms.vendor_page_matches("<title>Invalid parameters</title>", "https://abilenetx.legistar.com/", abilene)
 
 
+def test_vendor_host_state_al_never_maps_to_another_state():
+    """#4439: a portal host that carries a state (``-al.``) never maps to another state."""
+    madison_mo = _gov("Madison", st="MO", state="Missouri")
+    madison_al = _gov("Madison", st="AL", state="Alabama")
+    al_portal = "https://madison-al.municodemeetings.com/"
+    page = "<title>City of Madison - Meetings</title>"
+
+    assert sms.vendor_host_state_code(al_portal) == "AL"
+    assert sms.vendor_host_agrees_with_state(al_portal, madison_al)
+    assert not sms.vendor_host_agrees_with_state(al_portal, madison_mo)
+
+    # Page names the city; host still wins when it encodes a different state.
+    assert sms.vendor_page_matches(page, al_portal, madison_al)
+    assert not sms.vendor_page_matches(page, al_portal, madison_mo)
+    # Probe for Missouri must not keep an Alabama final URL after a same-name redirect.
+    assert not sms.vendor_page_matches(
+        page, "https://madison-mo.municodemeetings.com/", madison_mo, portal_url=al_portal
+    )
+    assert sms.vendor_page_matches(
+        page, "https://madison-al.municodemeetings.com/", madison_al, portal_url=al_portal
+    )
+
+
 def test_bronze_rows_record_nothing_found_as_none():
     gov = _gov("Abilene")
     gov.site_ids = ["z", "a"]
@@ -922,7 +945,8 @@ def test_classify_link_negative(url, text):
 
 
 def test_every_kind_has_a_positive_example():
-    assert {k for _, _, k in _POSITIVE_LINKS} == set(pl.KINDS)
+    # these two depend on the page as well as the link; examples in test_document_hosts_4371.py and test_agenda_page_4379.py
+    assert {k for _, _, k in _POSITIVE_LINKS} == set(pl.KINDS) - {"meeting_documents", "agenda_page"}
 
 
 _CIVICPLUS_HOME = """
@@ -1006,7 +1030,8 @@ def test_link_rows_match_the_bronze_contract_and_summary_counts_them():
     }]
     summary = sms.summarize([r], [])
     assert summary["page_links_by_kind"] == {
-        "officials": 1, "directory": 0, "bodies": 0, "legislation": 0, "code": 0, "public_comment": 0}
+        "officials": 1, "directory": 0, "bodies": 0, "legislation": 0, "code": 0, "public_comment": 0,
+        "meeting_documents": 0, "agenda_page": 0}
     assert summary["governments_with_links_by_kind"]["officials"] == 1
     assert sms.link_counts_text([r]).startswith("officials 1, directory 0")
 
@@ -1069,7 +1094,8 @@ def test_write_rows_replaces_a_governments_links_in_the_same_transaction(monkeyp
     # the kind check is rebuilt from page_links.KINDS, so an older table takes a new kind (#2278)
     drop = "ALTER TABLE bronze.bronze_jurisdiction_page_link DROP CONSTRAINT IF EXISTS bronze_jurisdiction_page_link_kind_chk"
     add = ("ALTER TABLE bronze.bronze_jurisdiction_page_link ADD CONSTRAINT bronze_jurisdiction_page_link_kind_chk "
-           "CHECK (kind IN ('officials', 'directory', 'bodies', 'legislation', 'code', 'public_comment'))")
+           "CHECK (kind IN ('officials', 'directory', 'bodies', 'legislation', 'code', 'public_comment', "
+           "'meeting_documents', 'agenda_page'))")
     assert drop in sql and add in sql and sql.index(drop) < sql.index(add)
     assert [(s, p) for s, p in wh._conn.log if s.startswith(_LINK_REPLACE_SQL[:50])] == [
         (_LINK_REPLACE_SQL, (["a_1"],))]

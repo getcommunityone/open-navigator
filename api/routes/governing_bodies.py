@@ -24,13 +24,14 @@ only). Design: web_docs/docs/development/governing-bodies.md
 from __future__ import annotations
 
 from datetime import date
+import re
 from typing import Any, Optional
 
 import asyncpg
 from fastapi import APIRouter, HTTPException, Query
 from loguru import logger
 from opentelemetry import trace
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from api.routes.search_postgres import get_db_pool
 
@@ -55,6 +56,12 @@ class BodyMember(BaseModel):
     end_date: Optional[date] = None
     is_current: bool
     source: str
+    photo_url: Optional[str] = Field(None, description="The official's photo on their government's own site, when we hold one (#4398).")
+    biography: Optional[str] = Field(None, description="The start of the official's published biography (600 characters), when we hold one.")
+    biography_names_family: bool = Field(
+        False,
+        description="The biography mentions the official's family. Shown as the official published it (owner, #4403); flagged for review.",
+    )
 
 
 class RecentSpeaker(BaseModel):
@@ -155,11 +162,13 @@ _BODIES_SQL = """
 """
 
 _MEMBERS_SQL = """
-    SELECT body_membership_id, governing_body_id, person_id, member_name, role, role_title, district,
-           start_date, end_date, is_current, source
-    FROM public.body_membership
-    WHERE governing_body_id = ANY($1::text[])
-      AND (is_current OR end_date >= current_date - 365)
+    SELECT bm.body_membership_id, bm.governing_body_id, bm.person_id, bm.member_name, bm.role, bm.role_title,
+           bm.district, bm.start_date, bm.end_date, bm.is_current, bm.source,
+           pg.photo_url, left(nullif(trim(pg.biography), ''), 600) AS biography
+    FROM public.body_membership AS bm
+    LEFT JOIN public.person_government AS pg ON pg.person_id = bm.person_id
+    WHERE bm.governing_body_id = ANY($1::text[])
+      AND (bm.is_current OR bm.end_date >= current_date - 365)
 """
 
 _SPEAKERS_SQL = """
@@ -191,13 +200,38 @@ _MEETINGS_SQL = """
 """
 
 
+# Family words. An official's own published biography is shown as they published it, family mentions included (owner,
+# 2026-12-17, #4403); a biography that mentions family is flagged (biography_names_family) so it can be reviewed.
+_FAMILY = re.compile(
+    r"\b(married|wife|husband|spouse|sons?|daughters?|child|children|kids|grand\w*|parents?|mother|father|"
+    r"brothers?|sisters?|nephews?|nieces?)\b",
+    re.IGNORECASE,
+)
+
+
+def served_biography(text: Optional[str]) -> Optional[str]:
+    """The biography as a member card shows it: as published, without a leading "Personal Profile" heading."""
+    if not text:
+        return None
+    body = re.sub(r"^\s*personal profile\s*", "", text, flags=re.IGNORECASE).strip()
+    return body or None
+
+
+def names_family(text: Optional[str]) -> bool:
+    """True when the biography mentions the official's family (flagged for review, never hidden for it)."""
+    return bool(text and _FAMILY.search(text))
+
+
 def sort_members(rows: list[dict[str, Any]]) -> list[BodyMember]:
     """Current seats first, then by role (mayor, president ... member, clerk, staff), district, name."""
 
     def key(r: dict[str, Any]) -> tuple:
         return (not r["is_current"], ROLE_ORDER.get(r["role"], 7), r.get("district") or "~", r["member_name"])
 
-    return [BodyMember(**{k: r.get(k) for k in BodyMember.model_fields}) for r in sorted(rows, key=key)]
+    return [
+        BodyMember(**{**{k: r.get(k) for k in BodyMember.model_fields}, "biography": served_biography(r.get("biography")), "biography_names_family": names_family(r.get("biography"))})
+        for r in sorted(rows, key=key)
+    ]
 
 
 def member_count(rows: list[dict[str, Any]]) -> int:

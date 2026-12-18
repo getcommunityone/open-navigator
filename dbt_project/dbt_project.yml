@@ -231,6 +231,7 @@ models:
       int_topic_organization__named_in_meeting: {+tags: [protected_after_drop]}
       int_topic_organization__rule_match: {+tags: [protected_after_drop]}
       int_transcript_keyword_cause: {+tags: [protected_after_drop]}
+      int_transcript_keyword_scan: {+tags: [protected_after_drop]}
       int_transcript_keyword_topic: {+tags: [protected_after_drop]}
       int_trending_causes_by_jurisdiction: {+tags: [protected_after_drop]}
       int_usaspending_recipient__jurisdiction_match: {+tags: [protected_after_drop]}
@@ -363,7 +364,6 @@ models:
       mdm_bridge_event_source: {+tags: [protected_after_drop]}
       mdm_bridge_org_address: {+tags: [protected_after_drop]}
       mdm_bridge_org_jurisdiction: {+tags: [protected_after_drop]}
-      mdm_bridge_person_address: {+tags: [protected_after_drop]}
       mdm_bridge_person_jurisdiction: {+tags: [protected_after_drop]}
       mdm_bridge_person_organization: {+tags: [protected_after_drop]}
       mdm_organization: {+tags: [protected_after_drop]}
@@ -456,6 +456,22 @@ seeds:
         read_date: date
         valid_until: date
         audio_input_usd_per_1m: numeric(12,6)
+    place_nickname_approval:
+      # #4212, #4425: a person's pick of which Wikidata nickname a place shows; without a row, the first alphabetically.
+      +column_types:
+        wikidata_id: text
+        nickname: text
+        approved_at: timestamptz
+        approved_by: text
+        note: text
+    place_nickname_hidden:
+      # #4425: a Wikidata nickname a person took down (a joke or an insult); it never shows and search doesn't match it.
+      +column_types:
+        wikidata_id: text
+        nickname: text
+        hidden_at: timestamptz
+        hidden_by: text
+        reason: text
     llm_payment_source:
       # #4088: how each provider was paid, by date, confirmed by the owner.
       +column_types:

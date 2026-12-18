@@ -58,9 +58,10 @@ The owner (25 Nov 2026) wants every data story to lead with a compelling conclus
 conclusion is a claim, so it is **data-gated**. It shows only while the national speaker record backs it: the side it
 names must outnumber the other by at least 2:1, among at least 10 speakers on record. A basis line under it states the
 real counts. When the record stops backing it, the story's neutral title shows instead. The original `storyConclusion()`
-helper in `web_app/src/utils/dataStory.ts` was superseded by `pickCaption()` / `positionTemplate()` (`isStrongLean`,
-#1711) in `web_app/src/utils/storyCaption.ts` and removed in #1714 so `"hates"` / `"loves"` can only come through
-`positionTemplate()`.
+helper in `web_app/src/utils/dataStory.ts` was superseded by `pickCaption()` / `positionTemplate()`
+in `web_app/src/utils/storyCaption.ts` and removed in #1714. #1711's strong verbs were replaced on 17 Dec 2026 by
+[#4419](https://github.com/getcommunityone/open-navigator/issues/4419): no "hates" or "loves", and a lean title only past
+two gates. See [Story captions](./story-captions.md).
 
 | Story | Headline | Subtitle | Gate | Today (local warehouse) |
 | --- | --- | --- | --- | --- |

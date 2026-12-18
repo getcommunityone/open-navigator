@@ -40,6 +40,20 @@ export function contentStillBelow(scrollHeight: number, clientHeight: number, sc
   return height > clientHeight + 8 && scrollTop + clientHeight < height - 8
 }
 
+const HEADING = 'h1, h2, h3, h4, h5, h6'
+const shownNow = (el: HTMLElement) => !el.classList.contains(FOLDED) && el.getBoundingClientRect().height > 0
+
+/**
+ * A wrapper left with nothing showing goes too: no empty box with its padding or heading. A heading is not content, so
+ * "Across the U.S." over folded points folds with them (#4503). Lists first, then the box around them.
+ */
+export function foldEmptyWrappers(left: HTMLElement, isShown: (el: HTMLElement) => boolean = shownNow): void {
+  for (const w of [...left.querySelectorAll<HTMLElement>('.stance-title-across, ol')].reverse()) {
+    const rows = [...w.children].filter((c): c is HTMLElement => c.nodeType === 1 && !c.matches(HEADING))
+    if (rows.length > 0 && rows.every((r) => !isShown(r))) w.classList.add(FOLDED)
+  }
+}
+
 /**
  * Fit a story screen's text column to a short desktop window (#1940, owner screenshot 5 Dec 2026: the Overview's column
  * scrolled inside itself and a line was cut). The column keeps its headline; when its content is taller than the column, the
@@ -98,11 +112,7 @@ export function useColumnFit(leftRef: RefObject<HTMLElement | null>, active: boo
             any = true
           }
         }
-        // A wrapper left with nothing showing goes too: no empty box with its padding or heading.
-        for (const w of [...left.querySelectorAll<HTMLElement>('.stance-title-across, ol')].reverse()) {
-          const rows = [...w.children].filter(isEl)
-          if (rows.length > 0 && rows.every((r) => r.classList.contains(FOLDED) || r.getBoundingClientRect().height === 0)) w.classList.add(FOLDED)
-        }
+        foldEmptyWrappers(left)
       }
       btn?.style.removeProperty('display')
       setHasMore(any)

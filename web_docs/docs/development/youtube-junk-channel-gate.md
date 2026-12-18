@@ -40,9 +40,9 @@ has a unique index on `video_id`, so an anti-join is an index probe.
 - The transcript job (`scrapers.youtube.backfill_jurisdiction_transcripts`, the captions step of the batch run)
   leaves out videos of gated channels when it picks a place's videos, before the per-place cap, so a place whose
   only channel is gated gets no caption fetches (#3788: ten Spanish-language personal videos stored under Alicia,
-  Arkansas took 9 minutes of a run). `--include-gated-channels` turns it off. A channel with no verdict is still
-  fetched, so a wrong channel is stopped only once the classifier (or a reviewer) flags it. To count the places in a
-  run whose stored channels are all gated:
+  Arkansas took 9 minutes of a run; gate landed in #3803). `--include-gated-channels` turns it off. A channel with no
+  verdict is still fetched, so a wrong channel is stopped only once the classifier (or a reviewer) flags it. To count
+  the places in a run whose stored channels are all gated:
 
   ```sql
   SELECT count(DISTINCT y.jurisdiction_id)
@@ -55,6 +55,92 @@ has a unique index on `video_id`, so an anti-join is an index probe.
   ```
 - The test `assert_event_meeting_excludes_gated_youtube_channels` fails while any served meeting
   belongs to a gated channel.
+
+## Owner warehouse checks for Alicia and Benson (#3788)
+
+Cloud sessions cannot write local warehouse verdicts. On the owner's machine (`localhost:5433`, database
+`open_navigator`), check the channels behind the places named in #3788, seed a gate verdict when a channel is not
+the town's, then confirm nothing from that channel is served. **Do not delete bronze** — a verdict is enough for the
+transcript job and the served-meeting gate.
+
+Evidence resolved 2026-12-18 (YouTube oEmbed + channel page, User-Agent `open-navigator`):
+
+| Place | `jurisdiction_id` | Channel | `channel_id` | Sample videos |
+|---|---|---|---|---|
+| Alicia, Arkansas | `alicia_0500700` | Alicia City (`@aliciacity`) — Spanish-language personal/news, not the town | `UCQknS9TsXJFloZwvGQZYZHQ` | `NWmLT56ccrk`, `ceZMQnXvWDE`, `mepKrEjaDK4` |
+| Benson, Arizona | `benson_0405770` | Benson alexis (`@Bensonal`) — personal | `UCq7PHkEJTjnsk215RCDuCDA` | `VxKMJD51Ub0` |
+
+Offline fixture mirror: `packages/scrapers/tests/fixtures/youtube_wrong_channels_3788.py`.
+
+**Done on the local warehouse, 2026-12-18.**
+- Step 1 confirmed the two channels: Alicia's has 97 stored videos and Benson's has 1.
+- Step 2 wrote `manual_seed` verdicts for both, and for a third channel from the same run: Bantam, Connecticut's
+  `UCUq70k9GIfKgO34VI-IhmGw`, an orthopedic clinic's channel ("Spine Specialist Litchfield County Ortho").
+  - The insert used `ON CONFLICT DO NOTHING`; none of the three had a verdict before.
+  - Dickey County, North Dakota's `UCW61-ayRt5r98zsEqgmS0bA` (a Bible-study series) already had a `jev` verdict
+    (not a government).
+- Step 3: 62 of the 3,954 places with stored YouTube videos have only gated channels.
+- Step 4 returns 0 rows. After `meeting_video_jurisdiction` was rebuilt, it holds none of the four channels' videos.
+  - One transcript from them is still in `event_documents`, a protected table that isn't rebuilt nightly (#4523).
+
+### 1. Confirm which channel is stored under each place
+
+```sql
+SELECT jurisdiction_id, channel_id, count(*) AS videos,
+       min(title) AS sample_title
+FROM bronze.bronze_event_youtube
+WHERE jurisdiction_id IN ('alicia_0500700', 'benson_0405770')
+GROUP BY 1, 2
+ORDER BY 1, 3 DESC;
+```
+
+### 2. Write a seed verdict (no bronze delete)
+
+```sql
+INSERT INTO bronze.bronze_youtube_channel_classification AS c (
+  channel_id, is_government, is_junk, flag_reason, classification_method, confidence
+) VALUES
+  ('UCQknS9TsXJFloZwvGQZYZHQ', FALSE, TRUE,
+   'manual_seed: #3788 Alicia AR matched @aliciacity Spanish personal/news channel',
+   'manual_seed', 1.0),
+  ('UCq7PHkEJTjnsk215RCDuCDA', FALSE, TRUE,
+   'manual_seed: #3788 Benson AZ matched @Bensonal personal channel',
+   'manual_seed', 1.0)
+ON CONFLICT (channel_id) DO UPDATE SET
+  is_government = EXCLUDED.is_government,
+  is_junk = EXCLUDED.is_junk,
+  flag_reason = EXCLUDED.flag_reason,
+  classification_method = EXCLUDED.classification_method,
+  confidence = EXCLUDED.confidence,
+  classified_at = now()
+WHERE c.classification_method IS DISTINCT FROM 'manual_seed'
+   OR c.is_junk IS DISTINCT FROM TRUE
+   OR c.is_government IS DISTINCT FROM FALSE;
+```
+
+`classification_method` containing `seed` is preserved by `classify_channel_purpose` re-runs.
+
+### 3. Count places whose stored channels are all gated
+
+Run the count query in [Where it is applied](#where-it-is-applied) against the 3,275-place caption list (or the full
+`bronze_event_youtube` set) and note the number on #3788.
+
+### 4. Confirm no removed channel is served
+
+```sql
+-- Must return 0 rows once the gate views are current and any leftover gold rows are purged.
+SELECT m.event_meeting_id, m.video_id, g.channel_id
+FROM gold.event_meeting m
+JOIN intermediate.int_youtube_gated_video g ON g.video_id = m.video_id
+WHERE g.channel_id IN ('UCQknS9TsXJFloZwvGQZYZHQ', 'UCq7PHkEJTjnsk215RCDuCDA');
+```
+
+If rows remain, they are append-only leftovers: dry-run then apply
+`python -m ingestion.youtube.purge_gated_meetings` (gold only; never bronze). Then refresh the gate views:
+
+```bash
+./scripts/dbt.sh run --select int_youtube_gated_channel int_youtube_gated_video
+```
 
 ## Why a gate is not enough
 

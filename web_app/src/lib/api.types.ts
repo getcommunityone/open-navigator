@@ -2925,6 +2925,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/donations/paypal-webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Paypal Webhook */
+        post: operations["paypal_webhook_api_donations_paypal_webhook_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/donations/zeffy-webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Zeffy Webhook */
+        post: operations["zeffy_webhook_api_donations_zeffy_webhook_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/editions": {
         parameters: {
             query?: never;
@@ -3084,6 +3118,29 @@ export interface paths {
          * @description The decision or meeting page for one meeting topic; 404 when the id is unknown.
          */
         get: operations["get_event_topic_link_api_event_topic__event_topic_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Events
+         * @description Upcoming events everywhere we hold them, in a state, or in one city or town.
+         *
+         *     Example:
+         *         GET /api/events?state=AL&city=Tuscaloosa
+         */
+        get: operations["list_events_api_events_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3298,6 +3355,26 @@ export interface paths {
          * @description Whether the city, the town or the county governs here, by Census boundaries. Nothing the reader sends is kept.
          */
         post: operations["governing_body_api_governing_body_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/governing-body/districts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Legislative Districts
+         * @description The state senate, state house and U.S. House district for a point. Nothing the reader sends is kept.
+         */
+        post: operations["legislative_districts_api_governing_body_districts_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3813,6 +3890,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/jurisdictions/{jurisdiction_id}/council-districts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Council Districts
+         * @description The place's council districts with their members, or ``available: false`` when we hold no map.
+         */
+        get: operations["get_council_districts_api_jurisdictions__jurisdiction_id__council_districts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/legislation": {
         parameters: {
             query?: never;
@@ -4153,6 +4250,50 @@ export interface paths {
          */
         put: operations["put_email_prefs_api_me_email_prefs_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/neighborhood": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Neighborhood
+         * @description The area the reader follows, with what our records hold around its middle.
+         */
+        get: operations["get_neighborhood_api_me_neighborhood_get"];
+        /**
+         * Follow Neighborhood
+         * @description Follow one block group. A second save replaces the first: a reader follows one neighborhood.
+         */
+        put: operations["follow_neighborhood_api_me_neighborhood_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/neighborhood/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop Following
+         * @description Stop following. The saved area is cleared, so nothing about where the reader lives is left.
+         */
+        post: operations["stop_following_api_me_neighborhood_stop_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4522,6 +4663,29 @@ export interface paths {
          *     and no themes — the frontend renders an explicit empty state.
          */
         get: operations["get_money_and_talk_api_money_and_talk_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/money-and-talk/place": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Place Money And Talk
+         * @description One government's budget by category beside the share of its meetings' decisions on each (#4226).
+         *
+         *     Read from ``place_money_and_talk``, which holds a government only when it has its own budget for fiscal year 2020 or
+         *     later and at least 20 themed decisions since 2020; anything else answers ``available: false``.
+         */
+        get: operations["get_place_money_and_talk_api_money_and_talk_place_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5085,6 +5249,122 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/places/{jurisdiction_id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Place Events
+         * @description One place's upcoming events, soonest first.
+         *
+         *     Example:
+         *         GET /api/places/tuscaloosa_0177256/events
+         */
+        get: operations["place_events_api_places__jurisdiction_id__events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/places/{jurisdiction_id}/public-safety": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Place Public Safety
+         * @description The fire and EMS stations and police stations in a city, town or county, from the USGS National Structures Dataset.
+         *
+         *     Example:
+         *         GET /api/places/tuscaloosa_0177256/public-safety
+         */
+        get: operations["place_public_safety_api_places__jurisdiction_id__public_safety_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/places/{jurisdiction_id}/recordings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Place Recordings
+         * @description Every public meeting of one place we hold a recording of, newest first, however old.
+         *
+         *     Example:
+         *         GET /api/places/tuscaloosa_city_school_district_0103360/recordings
+         */
+        get: operations["place_recordings_api_places__jurisdiction_id__recordings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/places/{jurisdiction_id}/schools": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Place Schools
+         * @description The open public schools with an address in a city or town, in a county, or run by a school district, and the districts
+         *     that run them.
+         *
+         *     Example:
+         *         GET /api/places/tuscaloosa_0177256/schools
+         */
+        get: operations["place_schools_api_places__jurisdiction_id__schools_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/places/{jurisdiction_id}/upcoming-meetings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Place Upcoming Meetings
+         * @description One place's next public meetings and hearings, soonest first.
+         *
+         *     Example:
+         *         GET /api/places/roseville_0662938/upcoming-meetings?limit=10
+         */
+        get: operations["place_upcoming_meetings_api_places__jurisdiction_id__upcoming_meetings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/policy-question/": {
         parameters: {
             query?: never;
@@ -5186,6 +5466,40 @@ export interface paths {
          *     The scoped total is the detail endpoint's `discussion_meeting_count`.
          */
         get: operations["get_question_meetings_api_policy_question__question_id__meetings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/public-safety/station-clusters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Station Clusters */
+        get: operations["station_clusters_api_public_safety_station_clusters_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/public-safety/station-states": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Station States */
+        get: operations["station_states_api_public_safety_station_states_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7942,6 +8256,17 @@ export interface components {
         };
         /** BodyMember */
         BodyMember: {
+            /**
+             * Biography
+             * @description The start of the official's published biography (600 characters), when we hold one.
+             */
+            biography?: string | null;
+            /**
+             * Biography Names Family
+             * @description The biography mentions the official's family. Shown as the official published it (owner, #4403); flagged for review.
+             * @default false
+             */
+            biography_names_family: boolean;
             /** Body Membership Id */
             body_membership_id: string;
             /** District */
@@ -7954,6 +8279,11 @@ export interface components {
             member_name: string;
             /** Person Id */
             person_id?: string | null;
+            /**
+             * Photo Url
+             * @description The official's photo on their government's own site, when we hold one (#4398).
+             */
+            photo_url?: string | null;
             /** Role */
             role: string;
             /** Role Title */
@@ -9293,6 +9623,95 @@ export interface components {
              * @default
              */
             quote: string;
+        };
+        /** CouncilDistrict */
+        CouncilDistrict: {
+            /** Contact Email */
+            contact_email?: string | null;
+            /** Contact Phone */
+            contact_phone?: string | null;
+            /** Council District Id */
+            council_district_id: string;
+            /**
+             * District Label
+             * @description Plain words for the district, such as 'District 3'.
+             */
+            district_label: string;
+            /** District Number */
+            district_number?: number | null;
+            /**
+             * District Url
+             * @description The city's own page for the district.
+             */
+            district_url?: string | null;
+            /**
+             * Geometry
+             * @description GeoJSON (WGS84), about 5 m at the edges.
+             */
+            geometry: {
+                [key: string]: unknown;
+            };
+            /**
+             * Is Vacant
+             * @description The city's layer lists the seat as vacant.
+             * @default false
+             */
+            is_vacant: boolean;
+            /**
+             * Label Lat
+             * @description A point inside the district, where the map puts its number.
+             */
+            label_lat: number;
+            /** Label Lon */
+            label_lon: number;
+            /**
+             * Member Name
+             * @description The council member as the city lists them; null when vacant.
+             */
+            member_name?: string | null;
+            /**
+             * Person Id
+             * @description The member's page on our site, when matched to our roster.
+             */
+            person_id?: string | null;
+            /**
+             * Polling Note
+             * @description The city's own note on the next council election, as written.
+             */
+            polling_note?: string | null;
+            /**
+             * Polling Place
+             * @description Where the district votes in council elections, per the city.
+             */
+            polling_place?: string | null;
+        };
+        /** CouncilDistricts */
+        CouncilDistricts: {
+            /**
+             * Available
+             * @description False when we hold no council district map for this place.
+             * @default false
+             */
+            available: boolean;
+            /**
+             * Districts
+             * @default []
+             */
+            districts: components["schemas"]["CouncilDistrict"][];
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /** Jurisdiction Name */
+            jurisdiction_name: string;
+            /**
+             * Read At
+             * @description When we last read the city's map.
+             */
+            read_at?: string | null;
+            /**
+             * Source Map Url
+             * @description The city's own district map, for people.
+             */
+            source_map_url?: string | null;
         };
         /** CountItem */
         CountItem: {
@@ -11033,6 +11452,46 @@ export interface components {
              */
             total: number;
         };
+        /** District */
+        District: {
+            /**
+             * District Label
+             * @description The Census's words, such as 'State Senate District 21'.
+             */
+            district_label: string;
+            /** Geoid */
+            geoid: string;
+            /**
+             * Layer
+             * @enum {string}
+             */
+            layer: "sldu" | "sldl" | "cd";
+            /**
+             * Legislative District Id
+             * @description Our id, or null when we don't hold this district.
+             */
+            legislative_district_id?: string | null;
+            /**
+             * Members
+             * @description Who holds the seat today, where we hold them; empty means we don't know.
+             */
+            members?: components["schemas"]["DistrictMember"][];
+        };
+        /** DistrictMember */
+        DistrictMember: {
+            /** Name */
+            name: string;
+            /**
+             * Person Id
+             * @description Their page on our site, when we have one.
+             */
+            person_id?: string | null;
+            /**
+             * Role Title
+             * @description Such as 'Senator' or 'Representative'.
+             */
+            role_title?: string | null;
+        };
         /** DivergenceArea */
         DivergenceArea: {
             /** Area Id */
@@ -11980,6 +12439,8 @@ export interface components {
             head_label: string;
             /** Head Url */
             head_url?: string | null;
+            /** How Calculated */
+            how_calculated?: string | null;
             /**
              * Links
              * @default []
@@ -12065,6 +12526,17 @@ export interface components {
         FollowList: {
             /** Follows */
             follows: components["schemas"]["FollowItem"][];
+        };
+        /**
+         * FollowNeighborhood
+         * @description Extra fields are refused, so an address can't be sent here by mistake.
+         */
+        FollowNeighborhood: {
+            /**
+             * Block Group Geoid
+             * @description A Census block group id, 12 digits.
+             */
+            block_group_geoid: string;
         };
         /** FollowRequest */
         FollowRequest: {
@@ -12577,6 +13049,17 @@ export interface components {
              * @default []
              */
             clusters: components["schemas"]["HealthCluster"][];
+            /** Ed Attribution */
+            ed_attribution?: string | null;
+            /** Ed Source Url */
+            ed_source_url?: string | null;
+            /**
+             * Kinds
+             * @default [
+             *       "health_center"
+             *     ]
+             */
+            kinds: string[];
             /**
              * Points
              * @default []
@@ -12587,6 +13070,11 @@ export interface components {
              * @default https://data.hrsa.gov/data/download
              */
             source_url: string;
+            /**
+             * Sources
+             * @default []
+             */
+            sources: components["schemas"]["KindSource"][];
             /** State Code */
             state_code?: string | null;
             /**
@@ -12606,6 +13094,17 @@ export interface components {
             address?: string | null;
             /** City */
             city?: string | null;
+            /** Ed Median Minutes */
+            ed_median_minutes?: number | null;
+            /** Ed Period End */
+            ed_period_end?: string | null;
+            /** Ed Period Start */
+            ed_period_start?: string | null;
+            /**
+             * Kind
+             * @default health_center
+             */
+            kind: string;
             /** Lat */
             lat: number;
             /** Lon */
@@ -12616,6 +13115,8 @@ export interface components {
             phone?: string | null;
             /** Resource Id */
             resource_id: string;
+            /** Source */
+            source?: string | null;
             /** State Code */
             state_code?: string | null;
             /** Website Url */
@@ -12627,6 +13128,11 @@ export interface components {
         HealthCluster: {
             /** Count */
             count: number;
+            /**
+             * Kind
+             * @default health_center
+             */
+            kind: string;
             /** Lat */
             lat: number;
             /** Lon */
@@ -12638,6 +13144,11 @@ export interface components {
             centers: number;
             /** East */
             east: number;
+            /**
+             * Hospitals
+             * @default 0
+             */
+            hospitals: number;
             /** North */
             north: number;
             /** South */
@@ -12659,6 +13170,11 @@ export interface components {
              * @default false
              */
             available: boolean;
+            /**
+             * Hospitals Total
+             * @default 0
+             */
+            hospitals_total: number;
             /**
              * Source Url
              * @default https://data.hrsa.gov/data/download
@@ -13218,6 +13734,15 @@ export interface components {
             /** Videos */
             videos?: components["schemas"]["VideoResultModel"][];
         };
+        /** KindSource */
+        KindSource: {
+            /** Attribution */
+            attribution: string;
+            /** Kind */
+            kind: string;
+            /** Source Url */
+            source_url: string;
+        };
         /** LaunchDeploymentRequest */
         LaunchDeploymentRequest: {
             /**
@@ -13630,6 +14155,17 @@ export interface components {
             /** Year */
             year?: string | null;
         };
+        /** LegislativeDistricts */
+        LegislativeDistricts: {
+            /**
+             * Source
+             * @default U.S. Census Bureau Geocoder (current boundaries)
+             */
+            source: string;
+            state_house?: components["schemas"]["District"] | null;
+            state_senate?: components["schemas"]["District"] | null;
+            us_house?: components["schemas"]["District"] | null;
+        };
         /**
          * Lens
          * @description A named angle on civic activity; `placeholder` when it has no cards.
@@ -13786,6 +14322,93 @@ export interface components {
             child_percentile?: number | null;
             /** N */
             n?: number | null;
+        };
+        /** LocalEvent */
+        LocalEvent: {
+            /**
+             * Date Inferred
+             * @description The source printed no year; we worked it out from the weekday and the day we read it.
+             * @default false
+             */
+            date_inferred: boolean;
+            /**
+             * Event Date
+             * Format: date
+             */
+            event_date: string;
+            /**
+             * Event End Date
+             * @description The last day of a multi-day event the source prints as a range; event_date is the first day.
+             */
+            event_end_date?: string | null;
+            /**
+             * Fetched At
+             * Format: date-time
+             * @description When that source was last read.
+             */
+            fetched_at: string;
+            /**
+             * Host Kind
+             * @enum {string}
+             */
+            host_kind: "venue" | "nonprofit" | "city";
+            /**
+             * Host Name
+             * @description The venue, nonprofit or city putting it on.
+             */
+            host_name: string;
+            /** Jurisdiction Id */
+            jurisdiction_id?: string | null;
+            /** Local Event Id */
+            local_event_id: string;
+            /** Location */
+            location?: string | null;
+            /**
+             * More Dates
+             * @description Later dates of the same event, by the same host, in this scope (a weekly market, a nightly show). The list shows a repeating event once, on its next date (#4426).
+             * @default 0
+             */
+            more_dates: number;
+            /**
+             * Place Name
+             * @description The city or town it is in, when known.
+             */
+            place_name?: string | null;
+            /**
+             * Source Url
+             * @description The host's own page or feed the event was read from.
+             */
+            source_url: string;
+            /**
+             * Start Time
+             * @description HH:MM, local time, as the source prints it.
+             */
+            start_time?: string | null;
+            /** State Code */
+            state_code: string;
+            /** Ticket Url */
+            ticket_url?: string | null;
+            /** Title */
+            title: string;
+        };
+        /** LocalEvents */
+        LocalEvents: {
+            /**
+             * Events
+             * @default []
+             */
+            events: components["schemas"]["LocalEvent"][];
+            /**
+             * Jurisdiction Id
+             * @description The place the list was narrowed to, when one was asked for.
+             */
+            jurisdiction_id?: string | null;
+            /**
+             * Total
+             * @description Upcoming events in this scope, before the limit.
+             * @default 0
+             */
+            total: number;
         };
         /** LocalFinanceResponse */
         LocalFinanceResponse: {
@@ -14830,7 +15453,7 @@ export interface components {
              * @default mile
              * @enum {string}
              */
-            scope: "mile" | "zip";
+            scope: "mile" | "zip" | "neighborhood";
             /**
              * Unavailable
              * @description Kinds that couldn't be read just now. Not the same as none.
@@ -14895,6 +15518,18 @@ export interface components {
             owner?: string | null;
             /** Site Name */
             site_name?: string | null;
+        };
+        /** Neighborhood */
+        Neighborhood: {
+            /**
+             * Block Group Geoid
+             * @description The saved Census block group. The only thing we keep.
+             */
+            block_group_geoid?: string | null;
+            /** Following */
+            following: boolean;
+            /** @description What is near the middle of the area. Null on a save, and when the area isn't on record. */
+            near?: components["schemas"]["NearHome"] | null;
         };
         /**
          * NeutralMode
@@ -16052,6 +16687,34 @@ export interface components {
             /** Last Digits */
             last_digits?: string | null;
         };
+        /** PlaceCategory */
+        PlaceCategory: {
+            /**
+             * Budget Amount
+             * @description Whole dollars spent on it in the fiscal year.
+             */
+            budget_amount?: number | null;
+            /**
+             * Budget Share Pct
+             * @description Its percent of the government's direct spending.
+             */
+            budget_share_pct?: number | null;
+            /**
+             * Category
+             * @description The budget category, as the Census finance survey groups it.
+             */
+            category: string;
+            /**
+             * Decision Count
+             * @description Decisions on its subjects since 2020.
+             */
+            decision_count: number;
+            /**
+             * Decision Share Pct
+             * @description Those decisions as a percent of all themed decisions.
+             */
+            decision_share_pct?: number | null;
+        };
         /**
          * PlaceHit
          * @description One real geocoder hit for the place typeahead.
@@ -16101,6 +16764,16 @@ export interface components {
              */
             name: string;
             /**
+             * Nickname
+             * @description The place's approved Wikidata nickname, shown as 'Around [nickname]' (#4212); null when none is approved.
+             */
+            nickname?: string | null;
+            /**
+             * Nickname Source Url
+             * @description The Wikidata item the nickname comes from.
+             */
+            nickname_source_url?: string | null;
+            /**
              * Shares City Name
              * @description A town with a city of the same name in its state: records kept by name alone (officials, tax rates) are the city's, so the town's page leaves them out.
              * @default false
@@ -16147,6 +16820,46 @@ export interface components {
             /** Levels */
             levels: components["schemas"]["PlaceMapLevel"][];
         };
+        /** PlaceMoneyAndTalkResponse */
+        PlaceMoneyAndTalkResponse: {
+            /**
+             * Available
+             * @description False when the government lacks its own budget or 20 decisions since 2020.
+             */
+            available: boolean;
+            /**
+             * Categories
+             * @default []
+             */
+            categories: components["schemas"]["PlaceCategory"][];
+            /**
+             * First Month
+             * @description 'YYYY-MM' of the first decision counted.
+             */
+            first_month?: string | null;
+            /**
+             * Fiscal Year
+             * @description The budget's fiscal year, as a string.
+             */
+            fiscal_year?: string | null;
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /**
+             * Last Month
+             * @description 'YYYY-MM' of the last decision counted.
+             */
+            last_month?: string | null;
+            /**
+             * Source
+             * @default Budget: U.S. Census Bureau, Annual Survey of State and Local Government Finances. Decisions: CommunityOne's reading of the government's recorded meetings.
+             */
+            source: string;
+            /**
+             * Total Decisions
+             * @default 0
+             */
+            total_decisions: number;
+        };
         /** PlacePhoto */
         PlacePhoto: {
             /** Commons Page Url */
@@ -16176,6 +16889,79 @@ export interface components {
             /** Jurisdiction Id */
             jurisdiction_id: string;
             photo?: components["schemas"]["PlacePhoto"] | null;
+        };
+        /** PlacePublicSafety */
+        PlacePublicSafety: {
+            /**
+             * Attribution
+             * @default U.S. Geological Survey, The National Map, National Structures Dataset (public domain)
+             */
+            attribution: string;
+            /**
+             * Fire Ems
+             * @description Fire and EMS stations here.
+             * @default 0
+             */
+            fire_ems: number;
+            /**
+             * Police
+             * @description Police stations here.
+             * @default 0
+             */
+            police: number;
+            /**
+             * Source Url
+             * @default https://www.usgs.gov/programs/national-geospatial-program/national-map
+             */
+            source_url: string;
+            /**
+             * Stations
+             * @default []
+             */
+            stations: components["schemas"]["SafetyStation"][];
+            /**
+             * Total
+             * @description Stations here, of every kind.
+             * @default 0
+             */
+            total: number;
+        };
+        /** PlaceRecordings */
+        PlaceRecordings: {
+            /**
+             * Recordings
+             * @default []
+             */
+            recordings: components["schemas"]["Recording"][];
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+        };
+        /** PlaceSchools */
+        PlaceSchools: {
+            /**
+             * Districts
+             * @default []
+             */
+            districts: components["schemas"]["SchoolDistrict"][];
+            /**
+             * School Year
+             * @description The directory's school year, for example '2024-2025'.
+             */
+            school_year?: string | null;
+            /**
+             * Schools
+             * @default []
+             */
+            schools: components["schemas"]["School"][];
+            /**
+             * Total
+             * @description Open public schools here.
+             * @default 0
+             */
+            total: number;
         };
         /** PlacesResponse */
         PlacesResponse: {
@@ -17801,6 +18587,18 @@ export interface components {
              */
             name: string;
         };
+        /** Recording */
+        Recording: {
+            /** Meeting Date */
+            meeting_date?: string | null;
+            /**
+             * Title
+             * @description The meeting's title; for a school district, only the kind of meeting.
+             */
+            title: string;
+            /** Video Id */
+            video_id: string;
+        };
         /**
          * RecordingCandidate
          * @description A video a search found for the meeting: a candidate for review, never attached.
@@ -17838,7 +18636,7 @@ export interface components {
         RelatedBill: {
             /**
              * Aligns With Title
-             * @description True when the bill points the same way as the story's title (a restricting bill under "America hates data centers").
+             * @description True when the bill points the same way as the story's title (a restricting bill under a title that says residents spoke against data centers).
              */
             aligns_with_title: boolean;
             /** Bill Id */
@@ -18323,6 +19121,31 @@ export interface components {
             /** State Code */
             state_code: string;
         };
+        /** SafetyStation */
+        SafetyStation: {
+            /** Address */
+            address?: string | null;
+            /** City */
+            city?: string | null;
+            /**
+             * Kind
+             * @description fire_ems (USGS lists fire and EMS stations under one code) or police.
+             */
+            kind: string;
+            /** Lat */
+            lat?: number | null;
+            /** Lon */
+            lon?: number | null;
+            /** Name */
+            name: string;
+            /**
+             * Station Id
+             * @description public_safety_station_id.
+             */
+            station_id: string;
+            /** Zip */
+            zip?: string | null;
+        };
         /** SalesTaxRateResponse */
         SalesTaxRateResponse: {
             /** As Of Date */
@@ -18398,6 +19221,62 @@ export interface components {
             matched_places?: components["schemas"]["MatchedPlaceOut"][] | null;
             progress: components["schemas"]["SavePageProgress"];
             task?: components["schemas"]["SavePageTask"] | null;
+        };
+        /** School */
+        School: {
+            /** Address */
+            address?: string | null;
+            /** City */
+            city?: string | null;
+            /**
+             * District Name
+             * @description The district or other operator that runs it.
+             */
+            district_name?: string | null;
+            /** Is Charter */
+            is_charter?: boolean | null;
+            /** Name */
+            name: string;
+            /**
+             * Ncessch
+             * @description NCES school id.
+             */
+            ncessch: string;
+            /** Phone */
+            phone?: string | null;
+            /**
+             * School District Jurisdiction Id
+             * @description The district's page; null when it has none.
+             */
+            school_district_jurisdiction_id?: string | null;
+            /** School Type */
+            school_type?: string | null;
+            /** Website Url */
+            website_url?: string | null;
+            /** Zip */
+            zip?: string | null;
+        };
+        /** SchoolDistrict */
+        SchoolDistrict: {
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /** Last Meeting Date */
+            last_meeting_date?: string | null;
+            /**
+             * Meetings
+             * @description Its board and committee meetings we hold a recording of.
+             * @default 0
+             */
+            meetings: number;
+            /** Name */
+            name: string;
+            /**
+             * Schools
+             * @description Its open schools in this list.
+             */
+            schools: number;
+            /** Website Url */
+            website_url?: string | null;
         };
         /**
          * ScopeOut
@@ -19426,6 +20305,131 @@ export interface components {
              */
             states: string[];
         };
+        /** StationCluster */
+        StationCluster: {
+            /** Count */
+            count: number;
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+        };
+        /** StationClusters */
+        StationClusters: {
+            /**
+             * Attribution
+             * @default U.S. Geological Survey, The National Map: National Structures Dataset
+             */
+            attribution: string;
+            /**
+             * Available
+             * @default false
+             */
+            available: boolean;
+            /**
+             * Clusters
+             * @default []
+             */
+            clusters: components["schemas"]["StationCluster"][];
+            /**
+             * Kind
+             * @default fire_ems
+             * @enum {string}
+             */
+            kind: "fire_ems" | "police";
+            /**
+             * Points
+             * @default []
+             */
+            points: components["schemas"]["StationPoint"][];
+            /**
+             * Source Url
+             * @default https://www.usgs.gov/programs/national-geospatial-program/national-map
+             */
+            source_url: string;
+            /** State Code */
+            state_code?: string | null;
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+            /**
+             * Zoom
+             * @default 0
+             */
+            zoom: number;
+        };
+        /** StationPoint */
+        StationPoint: {
+            /** Address */
+            address?: string | null;
+            /** City */
+            city?: string | null;
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+            /** Name */
+            name: string;
+            /** Public Safety Station Id */
+            public_safety_station_id: string;
+            /** Source Updated On */
+            source_updated_on?: string | null;
+            /** State Code */
+            state_code?: string | null;
+            /** Zip */
+            zip?: string | null;
+        };
+        /** StationStateCount */
+        StationStateCount: {
+            /** East */
+            east: number;
+            /** North */
+            north: number;
+            /** South */
+            south: number;
+            /** State Code */
+            state_code: string;
+            /** Stations */
+            stations: number;
+            /** West */
+            west: number;
+        };
+        /** StationStateCounts */
+        StationStateCounts: {
+            /**
+             * Attribution
+             * @default U.S. Geological Survey, The National Map: National Structures Dataset
+             */
+            attribution: string;
+            /**
+             * Available
+             * @default false
+             */
+            available: boolean;
+            /**
+             * Kind
+             * @default fire_ems
+             * @enum {string}
+             */
+            kind: "fire_ems" | "police";
+            /**
+             * Source Url
+             * @default https://www.usgs.gov/programs/national-geospatial-program/national-map
+             */
+            source_url: string;
+            /**
+             * States
+             * @default []
+             */
+            states: components["schemas"]["StationStateCount"][];
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+        };
         /** Step */
         Step: {
             /**
@@ -19768,6 +20772,29 @@ export interface components {
              * @default percent
              */
             unit: string;
+        };
+        /**
+         * SurveyZcta
+         * @description One ZIP area's published estimate (#3117). ZCTAs are the Census's approximations of ZIP codes.
+         */
+        SurveyZcta: {
+            /** Ci High */
+            ci_high?: number | null;
+            /** Ci Low */
+            ci_low?: number | null;
+            /**
+             * County Fips
+             * @description The county holding most of the ZIP area's homes (HUD crosswalk).
+             */
+            county_fips: string;
+            /** State */
+            state?: string | null;
+            /** State Code */
+            state_code: string;
+            /** Value Pct */
+            value_pct?: number | null;
+            /** Zcta */
+            zcta: string;
         };
         /**
          * SystemStatus
@@ -21717,6 +22744,8 @@ export interface components {
              * @default true
              */
             available: boolean;
+            /** County Fips */
+            county_fips?: string | null;
             measure?: components["schemas"]["SurveyMeasure"] | null;
             /** State Code */
             state_code?: string | null;
@@ -21724,6 +22753,11 @@ export interface components {
             topic_id?: number | null;
             /** Topic Slug */
             topic_slug: string;
+            /**
+             * Zctas
+             * @description The county's ZIP areas, when county_fips is given and the measure is by county.
+             */
+            zctas?: components["schemas"]["SurveyZcta"][];
         };
         /** TopicTimelineResponse */
         TopicTimelineResponse: {
@@ -22287,6 +23321,66 @@ export interface components {
             title?: string | null;
             /** Upcoming Id */
             upcoming_id: string;
+        };
+        /** UpcomingMeeting */
+        UpcomingMeeting: {
+            /**
+             * Body Name
+             * @description The board or council that meets.
+             */
+            body_name?: string | null;
+            /**
+             * Canceled
+             * @description The notice says the meeting is canceled.
+             * @default false
+             */
+            canceled: boolean;
+            /**
+             * Date
+             * @description ISO date, in the place's own time zone.
+             */
+            date: string;
+            /** Location */
+            location?: string | null;
+            /**
+             * Source Url
+             * @description The notice or calendar page the meeting was read from.
+             */
+            source_url?: string | null;
+            /**
+             * Tentative
+             * @description The date is expected but not yet posted.
+             * @default false
+             */
+            tentative: boolean;
+            /**
+             * Time
+             * @description The start time the notice gives, as written; null when it gives none.
+             */
+            time?: string | null;
+            /** Title */
+            title: string;
+            /**
+             * Topic Upcoming Id
+             * @description Pass to GET /api/meetings/{id}/calendar.ics for a calendar entry.
+             */
+            topic_upcoming_id: string;
+        };
+        /** UpcomingMeetings */
+        UpcomingMeetings: {
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["UpcomingMeeting"][];
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /**
+             * Total
+             * @description Upcoming meetings on record for the place, before the limit.
+             * @default 0
+             */
+            total: number;
         };
         /** UserResponse */
         UserResponse: {
@@ -27714,6 +28808,72 @@ export interface operations {
             };
         };
     };
+    paypal_webhook_api_donations_paypal_webhook_post: {
+        parameters: {
+            query?: {
+                secret?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    zeffy_webhook_api_donations_zeffy_webhook_post: {
+        parameters: {
+            query?: {
+                secret?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_editions_api_editions_get: {
         parameters: {
             query?: {
@@ -27954,6 +29114,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EventTopicLink"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_events_api_events_get: {
+        parameters: {
+            query?: {
+                /** @description 2-letter state code. */
+                state?: string | null;
+                /** @description Place name within the state. */
+                city?: string | null;
+                /** @description Only events put on by this kind of host. */
+                kind?: ("venue" | "nonprofit" | "city") | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalEvents"];
                 };
             };
             /** @description Validation Error */
@@ -28348,6 +29545,39 @@ export interface operations {
             };
         };
     };
+    legislative_districts_api_governing_body_districts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LookupRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegislativeDistricts"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     governing_body_officials_api_governing_body_officials_post: {
         parameters: {
             query?: never;
@@ -28548,6 +29778,8 @@ export interface operations {
                 zoom: number;
                 /** @description Optional 2-letter state code. */
                 state?: string | null;
+                /** @description Comma list of care location kinds: health_center, hospital. Default health_center. */
+                kinds?: string | null;
             };
             header?: never;
             path?: never;
@@ -29169,6 +30401,37 @@ export interface operations {
             };
         };
     };
+    get_council_districts_api_jurisdictions__jurisdiction_id__council_districts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jurisdiction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouncilDistricts"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_legislation_api_legislation_get: {
         parameters: {
             query?: {
@@ -29697,6 +30960,79 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_neighborhood_api_me_neighborhood_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Neighborhood"];
+                };
+            };
+        };
+    };
+    follow_neighborhood_api_me_neighborhood_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FollowNeighborhood"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Neighborhood"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_following_api_me_neighborhood_stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Neighborhood"];
                 };
             };
         };
@@ -30312,6 +31648,38 @@ export interface operations {
             };
         };
     };
+    get_place_money_and_talk_api_money_and_talk_place_get: {
+        parameters: {
+            query: {
+                /** @description One government exactly, by its id. */
+                jurisdiction_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceMoneyAndTalkResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_money_flow_api_money_flow_get: {
         parameters: {
             query?: {
@@ -30396,6 +31764,8 @@ export interface operations {
                 state?: string | null;
                 /** @description Optional city; case-insensitive match on the place name. */
                 city?: string | null;
+                /** @description One government exactly, by its id (#4219). */
+                jurisdiction_id?: string | null;
                 limit?: number;
             };
             header?: never;
@@ -31285,6 +32655,178 @@ export interface operations {
             };
         };
     };
+    place_events_api_places__jurisdiction_id__events_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description A jurisdiction_id, or a census geoid. */
+                jurisdiction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalEvents"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    place_public_safety_api_places__jurisdiction_id__public_safety_get: {
+        parameters: {
+            query?: {
+                /** @description Only the counts, for a page deciding whether to show a Public Safety tab. */
+                summary?: boolean;
+            };
+            header?: never;
+            path: {
+                /** @description A jurisdiction_id, or a census geoid. */
+                jurisdiction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlacePublicSafety"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    place_recordings_api_places__jurisdiction_id__recordings_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description A jurisdiction_id, or a census geoid. */
+                jurisdiction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceRecordings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    place_schools_api_places__jurisdiction_id__schools_get: {
+        parameters: {
+            query?: {
+                /** @description Only the total, for a page deciding whether to show a Schools tab. */
+                summary?: boolean;
+            };
+            header?: never;
+            path: {
+                /** @description A jurisdiction_id, or a census geoid. */
+                jurisdiction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceSchools"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    place_upcoming_meetings_api_places__jurisdiction_id__upcoming_meetings_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description A jurisdiction_id, or a census geoid. */
+                jurisdiction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpcomingMeetings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_policy_questions_api_policy_question__get: {
         parameters: {
             query?: {
@@ -31482,6 +33024,76 @@ export interface operations {
             };
         };
     };
+    station_clusters_api_public_safety_station_clusters_get: {
+        parameters: {
+            query: {
+                /** @description fire_ems or police. */
+                kind: "fire_ems" | "police";
+                /** @description west,south,east,north in degrees. */
+                bbox: string;
+                /** @description The map's zoom level. */
+                zoom: number;
+                /** @description Optional 2-letter state code. */
+                state?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StationClusters"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    station_states_api_public_safety_station_states_get: {
+        parameters: {
+            query: {
+                /** @description fire_ems or police. */
+                kind: "fire_ems" | "police";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StationStateCounts"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     public_services_api_public_services_get: {
         parameters: {
             query: {
@@ -31630,7 +33242,7 @@ export interface operations {
             query?: {
                 /** @description Search query (optional - browse by filters if omitted) */
                 q?: string | null;
-                /** @description Comma-separated result types: leaders,persons,meetings,organizations,causes,jurisdictions,bills,topics,decisions,questions,documents,meeting_documents,grants,grant_opportunities,news. Legacy aliases accepted: 'contacts'/'officials' -> 'leaders', 'people'/'person' -> 'persons' */
+                /** @description Comma-separated result types: leaders,persons,meetings,organizations,causes,jurisdictions,bills,topics,decisions,questions,documents,meeting_documents,grants,grant_opportunities,news,newsletters. Legacy aliases accepted: 'contacts'/'officials' -> 'leaders', 'people'/'person' -> 'persons' */
                 types?: string | null;
                 /** @description Filter by state (2-letter code) */
                 state?: string | null;
@@ -31682,7 +33294,7 @@ export interface operations {
                 enrich?: boolean;
                 /** @description Counts only (#1225): skip every row search (and its snippets) and return type_totals holding only the types a count query actually counted. A type with no count query here (e.g. jurisdictions, or leaders/persons/grants with no query or place) is omitted, never estimated from a capped row fetch; results stay empty. For the home 'Search in' picker badges. */
                 counts_only?: boolean;
-                /** @description First day, YYYY-MM-DD, included (#4268). Keeps meetings, decisions, documents, meeting_documents, bills and news dated on or after it. While a range is set, types with no date are left out, and a record with no date never matches. */
+                /** @description First day, YYYY-MM-DD, included (#4268). Keeps meetings, decisions, documents, meeting_documents, bills, news and newsletters (by week) dated on or after it. While a range is set, types with no date are left out, and a record with no date never matches. */
                 date_from?: string | null;
                 /** @description Last day, YYYY-MM-DD, included (#4268). 422 when it is before date_from. */
                 date_to?: string | null;
@@ -33527,6 +35139,8 @@ export interface operations {
             query?: {
                 /** @description Optional 2-letter state: only its areas. */
                 state?: string | null;
+                /** @description Optional 5-digit county FIPS: adds that county's ZIP areas (#3117). */
+                county_fips?: string | null;
             };
             header?: never;
             path: {

@@ -1,0 +1,102 @@
+version: 2
+
+# #4220: the "Stations" layer on the Fire and EMS and Police staffing maps. Published to public by publish_public_serving.
+# Docs: web_docs/docs/development/public-safety-stations-layer.md
+
+models:
+  - name: public_safety_station
+    description: >
+      One row per fire, EMS or police station in the USGS National Structures Dataset that sits inside a U.S. county.
+      Public domain (U.S. Geological Survey, The National Map). USGS keeps fire and EMS stations under one code, so
+      station_kind is fire_ems or police. A count is what USGS lists, not every station that exists.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+      tags: ['marts', 'public_safety', 'serving']
+    constraints:
+      - type: primary_key
+        columns: [public_safety_station_id]
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+      - type: foreign_key
+        columns: [county_jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    columns:
+      - name: public_safety_station_id
+        description: "PK: 'usgs:' and USGS's permanent identifier for the station."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - unique
+          - not_null
+      - name: station_kind
+        description: "fire_ems (USGS Fire Stations/EMS Stations) or police (USGS Police Stations)."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - accepted_values:
+              values: ['fire_ems', 'police']
+      - name: name
+        description: "The station's name as USGS lists it."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: address
+        description: "Street address as USGS lists it; null when it has none."
+        data_type: text
+      - name: city
+        description: "City in the station's USGS address."
+        data_type: text
+      - name: zip
+        description: "ZIP code in the station's USGS address."
+        data_type: text
+      - name: latitude
+        description: "WGS84 latitude."
+        data_type: double precision
+        constraints:
+          - type: not_null
+      - name: longitude
+        description: "WGS84 longitude."
+        data_type: double precision
+        constraints:
+          - type: not_null
+      - name: jurisdiction_id
+        description: "FK -> jurisdictions: the city or town the point is in, else its county."
+        data_type: text
+        tests:
+          - relationships:
+              to: ref('jurisdictions')
+              field: jurisdiction_id
+      - name: county_jurisdiction_id
+        description: "FK -> jurisdictions: the county the point is in."
+        data_type: text
+        tests:
+          - relationships:
+              to: ref('jurisdictions')
+              field: jurisdiction_id
+      - name: state_code
+        description: "Two-letter state or territory code of the county."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: state
+        description: "State or territory name."
+        data_type: text
+      - name: source_url
+        description: "The USGS structures service the station was read from."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: source_updated_on
+        description: "When USGS last updated this record (its loaddate); some are years old."
+        data_type: date
+      - name: loaded_at
+        description: "When we read the record from USGS."
+        data_type: timestamptz

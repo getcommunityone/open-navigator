@@ -9,18 +9,23 @@ format: md
 Know your school board better than you know Python? Start with a meeting you followed. You can check a decision
 against the minutes using just a browser.
 
+**Join first on [DemocracyLab](https://www.democracylab.org/projects/1951).** We do not accept unsolicited
+pull requests from public forks — see [CONTRIBUTING.md](https://github.com/getcommunityone/open-navigator/blob/main/CONTRIBUTING.md).
+Apply for a role there; after you are accepted, pick a first task below with the maintainer.
+
 We're looking for [five volunteers](https://github.com/getcommunityone/open-navigator/issues/3790) who can give
 **2 to 4 hours a week for at least 3 months**. Pick one role and one city, county or school district to start.
 
 ## Reserve a first task
 
-1. Check the comments on [issue #3790](https://github.com/getcommunityone/open-navigator/issues/3790) for other
+1. Apply on our [DemocracyLab project](https://www.democracylab.org/projects/1951) if you have not already.
+2. Check the comments on [issue #3790](https://github.com/getcommunityone/open-navigator/issues/3790) for other
    volunteers covering your area. Tell the maintainer, @jcbowyer, which role, place and first task you want.
    GitHub comments are public. Leave out personal contact details and home addresses.
-2. Search [open issues](https://github.com/getcommunityone/open-navigator/issues) and
+3. Search [open issues](https://github.com/getcommunityone/open-navigator/issues) and
    [pull requests](https://github.com/getcommunityone/open-navigator/pulls) for the same work. Check with the
    maintainer if someone has claimed it or it has the `cloud-agent` label. Pick an available task.
-3. Follow the [contribution and privacy rules](https://github.com/getcommunityone/open-navigator/blob/main/AGENTS.md).
+4. Follow the [contribution and privacy rules](https://github.com/getcommunityone/open-navigator/blob/main/AGENTS.md).
    Before changing files, start with a work issue and comment there with your branch name. We track tasks on GitHub
    and plan them in Jira's SCRUM project.
 

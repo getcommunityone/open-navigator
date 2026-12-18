@@ -1,0 +1,26 @@
+version: 2
+
+seeds:
+  - name: budget_category_theme
+    description: >
+      Which meeting decision theme (policy_theme_cofog.primary_theme) belongs to which budget category of
+      jurisdiction_finance_category (#4226). Only the clear pairs are listed: a theme with no budget line of its own
+      (zoning, housing, the environment, economic development and the rest) is left out rather than guessed, and so is
+      the budget's "Other & Debt". After editing: dbt seed --select budget_category_theme.
+    columns:
+      - name: canonical_theme
+        description: "The decision theme, verbatim from policy_theme_cofog.primary_theme."
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('policy_theme_cofog')
+                field: primary_theme
+      - name: budget_category
+        description: "The category label, verbatim from jurisdiction_finance_category.category."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Education', 'Public Safety', 'Infrastructure & Highways', 'Parks & Recreation', 'Health & Welfare', 'Utilities', 'Administration & Government']

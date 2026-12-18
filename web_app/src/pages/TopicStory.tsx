@@ -15,7 +15,6 @@ import {
   HATES_MIN_MEETINGS,
   captionSubhead,
   pickCaption,
-  strongVerbNote,
   positionCounts,
   whoOf,
   withTopicBlank,
@@ -53,7 +52,7 @@ import SurveyMap from '../components/stance/SurveyMap'
 import { topicStateQuotes } from '../utils/topicStateQuotes'
 import StoryStatesMap from '../components/home/StoryStatesMap'
 import TopicCountyMap from '../components/stance/TopicCountyMap'
-import { ENTERTAINMENT_SLUG, HEALTH_SLUG, JOBS_SLUG, SHELTERS_SLUG, TRAFFIC_SLUG } from '../components/stance/mapLayer'
+import { ENTERTAINMENT_SLUG, HEALTH_SLUG, JOBS_SLUG, SHELTERS_SLUG, TRAFFIC_SLUG, stationKindOf } from '../components/stance/mapLayer'
 import MapDrillBar from '../components/stance/MapDrillBar'
 import { useMapDrill } from '../hooks/useMapDrill'
 import { MAP_COUNTY_PARAM, MAP_STATE_PARAM } from '../utils/mapDrill'
@@ -88,7 +87,7 @@ import BallotMeasuresPanel from '../components/stance/BallotMeasuresPanel'
 import MovingPanel from '../components/stance/MovingPanel'
 import { useTopicConferences } from '../hooks/useTopicConferences'
 import { conferencesAvailability, conferencesHeadline } from '../utils/topicConferences'
-import LocalGroupsPanel from '../components/stance/LocalGroupsPanel'
+import LocalGroupsPanel, { LOCAL_GROUPS_SIDE_NOTE } from '../components/stance/LocalGroupsPanel'
 import { useTopicLocalGroups } from '../hooks/useTopicLocalGroups'
 import { LOCAL_GROUPS_TOPIC, localGroupsAvailability } from '../utils/topicLocalGroups'
 import { useTopicMoving } from '../hooks/useTopicMoving'
@@ -550,6 +549,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
       healthLayer={def.slug === HEALTH_SLUG}
       crashLayer={def.slug === TRAFFIC_SLUG}
       venueLayer={def.slug === ENTERTAINMENT_SLUG}
+      stationKind={stationKindOf(def.slug)}
       byState={nationalCounts.data?.states ?? national.data?.states}
       quotes={quotes}
       highlight={stateCode}
@@ -567,7 +567,6 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
       stanceLoading={reading.loading}
       stanceUnit="meetings"
       positions={words}
-      strongVerbNote={strongVerbNote(def.slug)}
     />
   )
 
@@ -721,7 +720,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
       case 'groups':
         return {
           headline: 'Local groups organizing against Flock cameras',
-          context: `Independent groups that organize against Flock cameras, listed by DeFlock. Each name links to the group's own page. The groups are not affiliated with DeFlock or with us.`,
+          context: `Independent groups that organize against Flock cameras, listed by DeFlock. ${LOCAL_GROUPS_SIDE_NOTE} Each name links to the group's own page. The groups are not affiliated with DeFlock or with us.`,
           right: <LocalGroupsPanel topic={def.slug} stateCode={stateCode} city={groupsCity} />,
         }
       case 'nonprofits':

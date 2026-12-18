@@ -37,11 +37,16 @@ export function nearGroups(data: NearHome): NearGroup[] {
 
 const list = (words: string[]): string => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} or ${words[words.length - 1]}`)
 
+/** "within a mile", or "within 3.4 miles" for a neighborhood that covers more ground. */
+export function withinMiles(miles: number | null | undefined): string {
+  return miles == null || miles === 1 ? 'within a mile' : `within ${miles} miles`
+}
+
 /** "We have no job centers or data centers on record within a mile.", or null. Kinds that couldn't be read aren't in it. */
 export function noneLine(data: NearHome): string | null {
   const none = NEAR_KINDS.filter(({ kind }) => data.counts[kind] === 0).map((k) => k.none)
   if (none.length === 0) return null
-  return `We have no ${list(none)} on record ${data.scope === 'zip' ? 'in your ZIP code' : 'within a mile'}.`
+  return `We have no ${list(none)} on record ${data.scope === 'zip' ? 'in your ZIP code' : withinMiles(data.radius_miles)}.`
 }
 
 /** "We couldn’t load food pantries just now.", or null. */
@@ -50,11 +55,13 @@ export function unavailableLine(data: NearHome): string | null {
   return gone.length === 0 ? null : `We couldn’t load ${list(gone)} just now. Please try again in a few minutes.`
 }
 
-/** "0.4 miles away". Under a tenth of a mile is "very close": the tenth is as fine as we say. */
-export function distanceLabel(miles: number | null | undefined): string | null {
+/** "0.4 miles away". Under a tenth of a mile is "very close": the tenth is as fine as we say. A saved neighborhood is
+ *  measured from its middle, so its distances say so. */
+export function distanceLabel(miles: number | null | undefined, scope: NearHome['scope'] = 'mile'): string | null {
   if (miles == null) return null
-  if (miles < 0.1) return 'Very close'
-  return `${miles.toFixed(1)} ${miles === 1 ? 'mile' : 'miles'} away`
+  const middle = scope === 'neighborhood'
+  if (miles < 0.1) return middle ? 'In the middle of your neighborhood' : 'Very close'
+  return `${miles.toFixed(1)} ${miles === 1 ? 'mile' : 'miles'} ${middle ? 'from the middle' : 'away'}`
 }
 
 /** Directions to a listing's own street address. The reader's location is never in the link. */

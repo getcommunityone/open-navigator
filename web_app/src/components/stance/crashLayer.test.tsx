@@ -18,7 +18,7 @@ describe('Deadly crashes layer (#4022)', () => {
     expect(ownLayer('crashes', 'health')).toBeNull()
     expect(ownLayer('crashes', null)).toBeNull()
     const flags = (slug: string) => {
-      const p = buildTopicMapProps({ slug, subject: slug, mapState: null, highlight: null, scopeCity: null, byState: [], quotes: [], cardSlot: null, href: () => '/', strongVerbNote: null } as unknown as TopicMapInput)
+      const p = buildTopicMapProps({ slug, subject: slug, mapState: null, highlight: null, scopeCity: null, byState: [], quotes: [], cardSlot: null, href: () => '/' } as unknown as TopicMapInput)
       return [p.squares.crashLayer, p.shape.crashLayer]
     }
     expect(flags(TRAFFIC_SLUG)).toEqual([true, true])

@@ -1,11 +1,13 @@
 """Crawl each state's local-government directory site politely and cache the HTML (#2538).
 
 Seeds are the 50 ``local-governments`` links in ``bronze.bronze_usagov_directory_link`` (#2519, read-only
-SELECT). States are crawled in parallel; within one host there is exactly one request in flight and at least
+SELECT), with ``dbt_project/seeds/usagov_directory_overrides.csv`` applied on top when a USAGov link is dead or a
+state is missing (#2555). States are crawled in parallel; within one host there is exactly one request in flight and at least
 2 seconds between requests (AGENTS.md "Scraping"). robots.txt is honoured on non-government hosts; on a government
 host (.gov, .mil, a state or local .us domain) its Disallow rules are not applied (owner rule, 2026-12-09, #2736), but
 its Crawl-delay still is. The User-Agent is ``open-navigator``, and a host stops on 403/429 or a bot-check page. No headless browser. A 403 over the
-VPN gets one retry from the home line (owner rule, 2026-12-08); a 403 or 429 there stops the host.
+VPN gets one retry from the home line (owner rule, 2026-12-08); a 403 or 429 there stops the host. Minnesota uses a
+longer timeout and gap, with one timeout retry (#2555).
 
 Pages are cached at ``data/cache/state_directories/<ST>/<sha1-of-url>.html`` with an ``index.jsonl``
 (url, status, fetched_at, depth). Re-runs resume: cached pages are re-read from disk, not re-fetched.
@@ -45,12 +47,18 @@ from scrapers.state_directories.parse import (
 
 ROOT = Path(__file__).resolve().parents[5]
 CACHE_DIR = ROOT / "data" / "cache" / "state_directories"
+# #2555: hand-checked directory URLs when the USAGov local-governments seed is dead or missing.
+OVERRIDES_CSV = ROOT / "dbt_project" / "seeds" / "usagov_directory_overrides.csv"
 # #2585: the shared honest identity (open-navigator + repo URL + contact, #2701), built after .env loads.
 # Some state hosts (mass.gov) refuse the old string without a contact.
 ROBOTS_TOKEN = "open-navigator"
 MIN_INTERVAL_S = 2.0
 MAX_CRAWL_DELAY_S = 30.0
 TIMEOUT_S = 20.0
+# #2555: Minnesota's portal timed out at the default rate; one slower pass with a longer timeout.
+SLOW_STATES = frozenset({"MN"})
+SLOW_MIN_INTERVAL_S = 5.0
+SLOW_TIMEOUT_S = 60.0
 MAX_BYTES = 3_000_000
 MAX_CONCURRENT_STATES = 25
 BLOCK_STATUSES = frozenset({403, 429})
@@ -141,6 +149,8 @@ class Fetcher:
         self.direct_hosts: set[str] = set()
         self._direct_client: httpx.Client | None = None
         self._direct_tried: set[str] = set()
+        # #2555: hosts that need a longer timeout and one timeout retry (Minnesota portal).
+        self.slow_hosts: set[str] = set()
 
     def _direct(self) -> httpx.Client | None:
         if self._direct_client is None:
@@ -157,14 +167,20 @@ class Fetcher:
             )
         return self._direct_client
 
+    def _timeout_for(self, host: str) -> float | httpx.Timeout:
+        if host in self.slow_hosts:
+            return SLOW_TIMEOUT_S
+        return self.client.timeout
+
     async def _get(self, url: str) -> httpx.Response:
         host = host_of(url)
         await self.throttle.slot(host)
+        timeout = self._timeout_for(host)
         if host in self.direct_hosts:
             dc = self._direct()
             if dc is not None:
-                return await asyncio.to_thread(dc.get, url)
-        return await self.client.get(url)
+                return await asyncio.to_thread(dc.get, url, timeout=timeout)
+        return await self.client.get(url, timeout=timeout)
 
     async def _retry_off_vpn(self, url: str, resp: httpx.Response) -> httpx.Response:
         """One home-line retry for a 403 on a civic host; returns the response to act on."""
@@ -265,6 +281,15 @@ class Fetcher:
                 return "robots", None
             try:
                 resp = await self._get(url)
+            except httpx.TimeoutException as exc:
+                # #2555: Minnesota (and any other slow host) gets one longer retry after a timeout.
+                if host in self.slow_hosts:
+                    try:
+                        resp = await self._get(url)
+                    except httpx.HTTPError:
+                        return "error", f"{type(exc).__name__}"
+                else:
+                    return "error", f"{type(exc).__name__}"
             except httpx.TransportError as exc:
                 retry = await self._home_line_once(url, type(exc).__name__)
                 if retry is None:
@@ -326,6 +351,12 @@ async def crawl_state(
     state_dir.mkdir(parents=True, exist_ok=True)
     index = load_index(state_dir)
     seed = urldefrag(htmllib.unescape(seed))[0]
+    if state.upper() in SLOW_STATES:
+        # #2555: MN portal needs a longer gap and timeout; one timeout retry is in Fetcher.fetch.
+        host = host_of(seed)
+        fetcher.slow_hosts.add(host)
+        fetcher.throttle.set_delay(host, SLOW_MIN_INTERVAL_S)
+        stats.notes.append(f"slow host {host}: {SLOW_MIN_INTERVAL_S:g}s gap, {SLOW_TIMEOUT_S:g}s timeout")
     queue: deque[tuple[str, int]] = deque([(seed, 0)])
     seen = {seed}
     while queue and stats.pages < max_pages:
@@ -423,7 +454,24 @@ async def crawl_state(
     return stats
 
 
-def load_seeds(states: list[str] | None) -> dict[str, str]:
+def load_directory_overrides(path: Path = OVERRIDES_CSV) -> dict[str, str]:
+    """Hand-checked directory URLs that replace or fill USAGov local-governments seeds (#2555)."""
+    import csv
+
+    if not path.is_file():
+        return {}
+    out: dict[str, str] = {}
+    with path.open(newline="", encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            code = (row.get("state_code") or "").strip().upper()
+            url = (row.get("directory_url") or "").strip()
+            if code and url:
+                out[code] = url
+    return out
+
+
+def load_seeds(states: list[str] | None, *, overrides_path: Path = OVERRIDES_CSV) -> dict[str, str]:
+    """USAGov local-governments seeds, with ``usagov_directory_overrides.csv`` applied on top (#2555)."""
     from ingestion.pgutil import get_engine
     from sqlalchemy import text
 
@@ -433,7 +481,16 @@ def load_seeds(states: list[str] | None) -> dict[str, str]:
     )
     with get_engine().connect() as conn:
         rows = conn.execute(text(sql)).all()
-    seeds = {r[0].strip(): r[1] for r in rows}
+    seeds = {r[0].strip().upper(): r[1] for r in rows}
+    overrides = load_directory_overrides(overrides_path)
+    if overrides:
+        replaced = sorted(code for code in overrides if code in seeds and seeds[code] != overrides[code])
+        added = sorted(code for code in overrides if code not in seeds)
+        seeds.update(overrides)
+        if replaced:
+            logger.info("directory overrides replace USAGov seeds for {}", ", ".join(replaced))
+        if added:
+            logger.info("directory overrides add seeds for {}", ", ".join(added))
     if states:
         wanted = {s.upper() for s in states}
         seeds = {k: v for k, v in seeds.items() if k in wanted}

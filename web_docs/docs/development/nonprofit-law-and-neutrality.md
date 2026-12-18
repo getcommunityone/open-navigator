@@ -117,6 +117,19 @@ with the facts laid out fully and fairly. It can't be aimed only at people on on
 | "A good bill for renters" | "The bill would cap yearly rent increases. Here is who spoke for and against it." |
 | "Churches near you we recommend" | "Places of worship in Tuscaloosa, A to Z" |
 | "This church hasn't filed with the IRS" | "Not required to file a yearly return" |
+| "America hates Flock cameras" | "In 70 of the 90 meetings we've read, residents who spoke opposed the cameras." |
+| "America mostly wants limits on short-term rentals" | "What residents said about short-term rentals, from the meetings we've read" |
+| "Communities are saying no." | "Where residents spoke against a data center" |
+| "Projects are being stopped." | "Where a data center was tabled, denied or paused" |
+| "The prevailing view" (with no vote that went that way) | "One view" |
+
+**No strong or loaded words in our own voice (owner, 2026-12-17, #4493).** "Hates", "loves", "slams", "fights",
+"furious", "backlash", "saying no" and "being stopped" take a side, even when the count behind them is real. So does a
+verdict for a whole place ("America wants…"): the meetings we have read are chosen by worth, not at random, so they
+can't speak for a town or a country. Use neutral verbs (spoke for, spoke against, asked for, voted, approved, denied,
+tabled, discussed), say how many meetings or speakers the claim rests on, and keep the measure and its limits behind the
+ⓘ. The headline gates are in `web_app/src/utils/storyCaption.ts` (#4419). Four AI reviewers scored our neutrality 3 of
+10 on these words in release v1.0.0-rc.1; this rule is why.
 
 People quoted from a meeting keep their own words, strong opinions included. The rule covers our words, and which quotes
 we choose: show both sides where both spoke.
@@ -127,7 +140,8 @@ we choose: show both sides where both spoke.
 > religion.
 
 New and changed pages about legislation, ballot measures, candidates, places of worship or giving to others show it where a
-reader will see it. The line doesn't excuse slanted words on the same page.
+reader will see it. The line doesn't excuse slanted words on the same page. The Flock groups screen says its list covers
+groups against the cameras only, that we have no list of groups in favor on record, and shows this line (#4313).
 
 ## To confirm with a lawyer
 

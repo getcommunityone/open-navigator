@@ -13,6 +13,7 @@ gemini-2.5-flash,interactive,all,0.3,0.03,2.5,https://ai.google.dev/gemini-api/d
 gemini-2.5-flash,batch,all,0.15,0.03,1.25,https://ai.google.dev/gemini-api/docs/pricing,2026-11-14,,
 gemini-2.5-flash-lite,interactive,all,0.1,0.01,0.4,https://ai.google.dev/gemini-api/docs/pricing,2026-11-14,,
 gemini-2.5-flash-lite,batch,all,0.05,0.01,0.2,https://ai.google.dev/gemini-api/docs/pricing,2026-11-14,,
+gemini-3.1-flash-image,interactive,all,0.5,,60,https://aistudio.google.com/docs/pricing,2026-12-17,,
 gemini-3.1-flash-lite,interactive,all,0.25,,1.5,https://aistudio.google.com/docs/pricing,2026-12-10,,0.5
 gemini-3.1-flash-lite,batch,all,0.125,,0.75,https://aistudio.google.com/docs/pricing,2026-12-10,,0.25
 gemini-3.5-flash-lite,interactive,all,0.3,0.03,2.5,https://ai.google.dev/gemini-api/docs/pricing,2026-11-14,,

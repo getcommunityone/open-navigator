@@ -3,7 +3,7 @@
 // score DESC. Stated so a reader knows the examples are chosen by a rule, not by hand.
 export const LENS_ORDER_RULE: Record<'contested' | 'flags', string> = {
   contested: 'Most opposing views first.',
-  flags: 'Most unusual first.',
+  flags: 'Newest check first.',
 }
 
 /** The rule line for a lens, joined after the window note when there is one. */

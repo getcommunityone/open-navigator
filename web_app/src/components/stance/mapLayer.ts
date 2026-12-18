@@ -4,12 +4,12 @@
  * shade by real meetings (#2916). Dots appear only on a locations layer (data center sites, cameras, shelters, job
  * centers), which the reader picks with `?layer=`. Never more than one.
  */
-export type MapLayer = 'comments' | 'sites' | 'cameras' | 'shelters' | 'jobs' | 'health' | 'crashes' | 'venues' | 'rules'
+export type MapLayer = 'comments' | 'sites' | 'cameras' | 'shelters' | 'jobs' | 'health' | 'crashes' | 'venues' | 'stations' | 'rules'
 
 /** The layers a reader can pick on the switch. */
-export type PickableLayer = 'comments' | 'sites' | 'cameras' | 'shelters' | 'jobs' | 'health' | 'crashes' | 'venues' | 'rules'
+export type PickableLayer = 'comments' | 'sites' | 'cameras' | 'shelters' | 'jobs' | 'health' | 'crashes' | 'venues' | 'stations' | 'rules'
 
-const LAYERS: readonly MapLayer[] = ['comments', 'sites', 'cameras', 'shelters', 'jobs', 'health', 'crashes', 'venues', 'rules']
+const LAYERS: readonly MapLayer[] = ['comments', 'sites', 'cameras', 'shelters', 'jobs', 'health', 'crashes', 'venues', 'stations', 'rules']
 
 /** #2916: an old `?layer=cities` link is a request for Comments now. */
 const LEGACY_CITIES = 'cities'
@@ -42,8 +42,8 @@ export interface UnplacedSplit {
  * #2405: a requested locations layer the topic doesn't have is no request at all. `?layer=sites` stays in the link when
  * the reader moves from data centers to another topic, and must not bring a data center layer with it.
  */
-export function ownLayer(requested: MapLayer | null, locations: 'sites' | 'cameras' | 'shelters' | 'jobs' | 'health' | 'crashes' | 'venues' | 'rules' | null): MapLayer | null {
-  if ((requested === 'sites' || requested === 'cameras' || requested === 'shelters' || requested === 'jobs' || requested === 'health' || requested === 'crashes' || requested === 'venues' || requested === 'rules') && requested !== locations) return null
+export function ownLayer(requested: MapLayer | null, locations: 'sites' | 'cameras' | 'shelters' | 'jobs' | 'health' | 'crashes' | 'venues' | 'stations' | 'rules' | null): MapLayer | null {
+  if ((requested === 'sites' || requested === 'cameras' || requested === 'shelters' || requested === 'jobs' || requested === 'health' || requested === 'crashes' || requested === 'venues' || requested === 'stations' || requested === 'rules') && requested !== locations) return null
   return requested
 }
 
@@ -59,19 +59,28 @@ export const TRAFFIC_SLUG = 'traffic-safety'
 export const ENTERTAINMENT_SLUG = 'entertainment'
 /** #3102: the Short-term rentals story's second layer: where a place's own law allows them, by area. */
 export const RENTALS_SLUG = 'short-term-rentals'
+/** #4220: the Fire and EMS and Police staffing stories' locations layer is USGS stations, one layer id with a kind for each topic. */
+export const FIRE_EMS_SLUG = 'fire-and-ems'
+export const POLICE_SLUG = 'police-staffing'
+/** The kind of station a topic maps, or null when the topic has none. */
+export function stationKindOf(slug: string | null | undefined): 'fire_ems' | 'police' | null {
+  return slug === FIRE_EMS_SLUG ? 'fire_ems' : slug === POLICE_SLUG ? 'police' : null
+}
 export type SiteKind = 'datacenters' | 'shelters' | 'jobs'
 
 /** Shown with the shelter layer: domestic violence shelters are never mapped or counted. */
 export const SHELTER_PRIVACY_NOTE = 'Domestic violence shelters are left out to keep their locations private.'
 
 
-export function resolveLayer(o: { requested: MapLayer | null; hasSides: boolean; hasSites: boolean; hasCameras?: boolean; hasHealth?: boolean; hasCrashes?: boolean; hasVenues?: boolean; hasRules?: boolean; sitesPending?: boolean; unplacedSides?: boolean }): LayerChoice {
+export function resolveLayer(o: { requested: MapLayer | null; hasSides: boolean; hasSites: boolean; hasCameras?: boolean; hasHealth?: boolean; hasCrashes?: boolean; hasVenues?: boolean; hasStations?: boolean; hasRules?: boolean; sitesPending?: boolean; unplacedSides?: boolean }): LayerChoice {
   // #2960: `?layer=health` is the health center map; a topic without it never gets here (ownLayer), and Comments stays the default.
   if (o.requested === 'health') return o.hasHealth ? { layer: 'health', fellBack: false } : resolveLayer({ ...o, requested: null })
   // #4022: `?layer=crashes` is the deadly crashes map, on Traffic safety only.
   if (o.requested === 'crashes') return o.hasCrashes ? { layer: 'crashes', fellBack: false } : resolveLayer({ ...o, requested: null })
   // #3978: `?layer=venues` is the venues and parks map, on Entertainment only.
   if (o.requested === 'venues') return o.hasVenues ? { layer: 'venues', fellBack: false } : resolveLayer({ ...o, requested: null })
+  // #4220: `?layer=stations` is the fire and EMS or police stations map, on those two topics only.
+  if (o.requested === 'stations') return o.hasStations ? { layer: 'stations', fellBack: false } : resolveLayer({ ...o, requested: null })
   // #3102: `?layer=rules` shows only where a place's law has been read; anywhere else the map stays on Comments.
   if (o.requested === 'rules') return o.hasRules ? { layer: 'rules', fellBack: false } : resolveLayer({ ...o, requested: null })
   // #2675: `?layer=shelters` is the locations layer, drawn as `sites`.
@@ -110,7 +119,7 @@ export function layerNote(c: LayerChoice, placeName?: string | null, split?: Unp
   return null
 }
 
-export const LAYER_WORDS: Record<PickableLayer, string> = { comments: 'Comments', sites: 'Data center locations', cameras: 'Camera locations', shelters: 'Shelter locations', jobs: 'Job centers', health: 'Health center locations', crashes: 'Deadly crashes', venues: 'Venues and parks', rules: 'Where it’s allowed' }
+export const LAYER_WORDS: Record<PickableLayer, string> = { comments: 'Comments', sites: 'Data center locations', cameras: 'Camera locations', shelters: 'Shelter locations', jobs: 'Job centers', health: 'Care locations', crashes: 'Deadly crashes', venues: 'Venues and parks', stations: 'Stations', rules: 'Where it’s allowed' }
 
 /** "Across Alabama: 6 against, 9 for; not yet placed on towns." (#2400). A side with no speakers is left out. */
 export function unplacedSplitNote(split: UnplacedSplit, placeName?: string | null): string {

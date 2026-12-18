@@ -139,6 +139,8 @@ RUNTIME_OWNED = frozenset(
         # readers' phone numbers for text alerts and each day's text (#3783: written by the app and the text job)
         "user_phone",
         "text_send",
+        # the neighborhood a reader follows (#4216: written by the app)
+        "user_neighborhood",
         # pending email-only sign-ups for Our Town Weekly, with the reader's address (#4251: written by the app)
         "newsletter_signup",
         # mistakes readers report, in their own words (#4284: written by the app)
@@ -244,6 +246,7 @@ NON_SERVING = frozenset(
         "data_center_community_action_source",
         # --- classified in #4337 (2026-12-17): no API route reads these yet ---
         "hospital_ed_time",
+        "hospital",  # #2623: no API route reads it yet
         "jurisdiction_meeting_source",
         "jurisdiction_meeting_source_history",
         "organization_meeting_mention",
@@ -335,6 +338,7 @@ CIVIC_SERVING = frozenset(
         # ~1-2 MB — Neon event_documents has no transcript content, #496)
         "topic_transcript_link",
         "topic_money_and_talk",
+        "place_money_and_talk",  # one town's budget beside its decisions (#4226), ~800 rows
         "policy_question_trend",
         # decision detail + arguments
         "decision_speakers",
@@ -470,9 +474,11 @@ LAKEBASE_SERVING = frozenset(
         "meeting_topic_link",
         "viral_meeting_signal",
         # topics: place pages, rankings, upcoming meetings, nonprofits, state legislation
+        "public_school",  # a town's Schools tab (#4221)
         "topic_place_meeting",
         "topic_place_ranking",
         "topic_upcoming",
+        "local_event",  # the Events tab and /events (#4223)
         "topic_organization_serving",
         "topic_organization_count",
         "topic_legislation_bill",
@@ -493,6 +499,8 @@ LAKEBASE_SERVING = frozenset(
         "zip_centroid",
         # ZIP -> city, county and school district by 2020 population for /api/lookup/zip (#2927).
         "zip_jurisdiction_overlap",
+        # the area a reader saves to follow their neighborhood (#4216): 242k small rows, no polygons
+        "census_block_group",
         # federal awards (/api/benchmark federal_opioid) and license-plate reader cameras (alpr routes)
         "federal_award",
         "alpr_camera",
@@ -516,21 +524,26 @@ LAKEBASE_SERVING = frozenset(
         "local_legislation",
         "local_legislation_action",
         "place_law_area",
+        "council_district",  # a city's council districts from its own map (#4218), a few hundred KB
+        "legislative_district", "legislative_district_member",  # state and U.S. House districts and their members (#4404), under 2 MB
         # offices' own contact details (never a private person's), the town photo and special districts
         "jurisdiction_contact",
         "place_topic_contact",
         "place_photo",
+        "place_nickname",  # the approved Wikidata nickname, "Around [nickname]" (#4212)
         "special_districts",
         # map layers and nearby help: care, jobs, venues, deadly crashes, data center buildings and comments
         "care_location",
         "facility_care_link",
         "job_resource",
         "entertainment_location",
+        "public_safety_station",
         "fatal_crash",
         "data_center_site_structure",
         "data_center_openpublica_comment",
         # published survey estimates per area, and grants that help patients pay
         "survey_area_estimate",
+        "survey_zcta_estimate",
         "survey_measure",
         "patient_assistance_grant",
     }

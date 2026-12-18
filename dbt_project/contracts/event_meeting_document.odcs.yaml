@@ -162,6 +162,7 @@ schema:
         - municode_meetings
         - cablecast
         - vimeo
+        - powerdms
       mustBe: 0
       dimension: conformity
       severity: error

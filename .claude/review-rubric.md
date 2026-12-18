@@ -43,7 +43,10 @@ only, mandatory scans), with this repository's rules from `CLAUDE.md` and `AGENT
      - a give link to an organization not matched to its own EIN on the IRS list, or a new way to give without the
        owner's yes;
      - a new or changed page about legislation, ballot measures, candidates, places of worship or giving to others
-       without the "For information and research only" line.
+       without the "For information and research only" line;
+     - strong, emotional or loaded words in our own voice about what people or places think ("hates", "loves", "saying
+       no", "being stopped", a verdict for a whole place such as "America wants…"), or a lean said without the count it
+       rests on (#4493). A quote in the speaker's own words is fine.
    - **Destructive or bulky data changes:** anything deleting `data/cache/`, large raw files committed (logs, parquet
      dumps, caches), or warehouse tables changed outside dbt. 🔴 Blocking for deletions, 🟡 for bulk.
 3. **Reviewer.** A read-only reviewer reads the range with this rubric, `AGENTS.md` and `CLAUDE.md` as the

@@ -46,6 +46,7 @@ import {
   BanknotesIcon,
   MegaphoneIcon,
   NewspaperIcon,
+  EnvelopeIcon,
   DocumentMagnifyingGlassIcon,
   QuestionMarkCircleIcon
 } from '@heroicons/react/24/outline'
@@ -81,6 +82,7 @@ type SearchResultType =
   | 'grant'
   | 'grant_opportunity'
   | 'news'
+  | 'newsletter'
   | 'question'
 
 interface SearchResult {
@@ -132,6 +134,7 @@ interface SearchResponse {
     grants?: number
     grant_opportunities?: number
     news?: number
+    newsletters?: number
     questions?: number
   }
   /** Real per-sub-type organization counts (requested with facets=org_type, #1221). */
@@ -153,6 +156,7 @@ interface SearchResponse {
     grants?: SearchResult[]
     grant_opportunities?: SearchResult[]
     news?: SearchResult[]
+    newsletters?: SearchResult[]
     questions?: SearchResult[]
   }
   pagination: {
@@ -203,6 +207,8 @@ const RESULT_TYPES = [
   { type: 'grants', label: 'Grants' },
   { type: 'grant_opportunities', label: 'Grant opportunities' },
   { type: 'news', label: 'News' },
+  // Past Our Town Weekly editions, found by their words (#4415).
+  { type: 'newsletters', label: 'Newsletters' },
   // Cross-jurisdiction policy questions (the "big questions" registry).
   { type: 'questions', label: 'Questions' },
   // Cities, counties, states, school districts (public.jurisdictions) — the API
@@ -241,6 +247,7 @@ const RESULT_TABS = [
   { key: 'grants', label: 'Grants' },
   { key: 'grant_opportunities', label: 'Grant opportunities' },
   { key: 'news', label: 'News' },
+  { key: 'newsletters', label: 'Newsletters' },
   { key: 'jurisdictions', label: 'Places' },
 ] as const
 
@@ -1107,6 +1114,8 @@ function UnifiedSearchInner() {
         return <MegaphoneIcon className="h-5 w-5" />
       case 'new': // 'news', with the trailing 's' taken off
         return <NewspaperIcon className="h-5 w-5" />
+      case 'newsletter':
+        return <EnvelopeIcon className="h-5 w-5" />
       case 'jurisdiction':
         return <MapPinIcon className="h-5 w-5" />
       default:
@@ -1146,6 +1155,8 @@ function UnifiedSearchInner() {
         return 'bg-rose-100 text-rose-700 border-rose-200'
       case 'news':
         return 'bg-red-100 text-red-700 border-red-200'
+      case 'newsletter':
+        return 'bg-lime-100 text-lime-800 border-lime-200'
       case 'jurisdiction':
         return 'bg-orange-100 text-orange-700 border-orange-200'
       default:
@@ -3338,6 +3349,24 @@ function UnifiedSearchInner() {
                       Headlines from local reporting on government meetings and decisions. Each links to the publisher.
                     </p>
                     <NewsResultGrid results={searchResults.results.news} />
+                  </div>
+                )}
+
+                {/* Newsletters: past Our Town Weekly editions, each linking to its week (#4415). */}
+                {effectiveTab === 'newsletters' && searchResults.results?.newsletters && searchResults.results.newsletters.length > 0 && (
+                  <div className="mb-8">
+                    <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                      <EnvelopeIcon className="h-6 w-6 text-lime-700" />
+                      Newsletters ({searchResults.type_totals?.newsletters?.toLocaleString() || searchResults.results.newsletters.length})
+                    </h3>
+                    <p className="text-sm text-gray-500 mb-4 -mt-2">
+                      Past editions of Our Town Weekly. Each opens that week's paper, with the matching lines shown here.
+                    </p>
+                    <div className="grid grid-cols-1 gap-4">
+                      {searchResults.results.newsletters.map((result, idx) => (
+                        <ResultCard key={idx} result={result} />
+                      ))}
+                    </div>
                   </div>
                 )}
 

@@ -13,21 +13,21 @@ The local app is three services. Start all of them with `./start-all.sh` (see
 |---|---|---|---|
 | http://localhost:5173 | 5173 | The web app (React and Vite): the home page with the topic maps, search, browse, places and meetings | `web_app/`, home page `web_app/src/pages/HomeV9.tsx`, routes `web_app/src/App.tsx` |
 | http://localhost:8001/docs | 8001 | The API (FastAPI); `/docs` is its interactive reference | `api/`, started by `python main.py serve` |
-| http://localhost:3000 | 3000 | This documentation site (Docusaurus) | `web_docs/`, pages in `web_docs/docs/` |
+| http://localhost:3000 | 3000 | This documentation site (Docusaurus), off until you press **Start docs** there | `web_docs/`, pages in `web_docs/docs/` |
 
 ## Which one do I want?
 
 - **To use or check the site, open port 5173.** The web app sends every `/api` request to the API on port 8001
   (`web_app/vite.config.ts`), so the API has to be running too. `./start-all.sh` starts both.
 - **To call or read the API directly, use port 8001.** `http://localhost:8001/health` answers when it is up.
-- **To read these guides, open port 3000.** The docs site has no app features; it only shows the pages in
+- **To read these guides, open port 3000 and press Start docs.** The docs site has no app features; it only shows the pages in
   `web_docs/docs/`.
 
 Port 3000 looking nothing like the app is expected: it is a different site.
 
 ## Starting one service on its own
 
-`./start-all.sh` is the supported way, and `./start-all.sh --no-docs` skips the docs site. When you need just one
+`./start-all.sh` is the supported way, and `./start-all.sh --with-docs` starts the docs site too. When you need just one
 service (for example after changing only the docs):
 
 ```bash

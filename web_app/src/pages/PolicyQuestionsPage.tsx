@@ -25,6 +25,7 @@ import {
   type QuestionInstance,
 } from '../api/policyQuestions'
 import DecisionCardList from '../components/DecisionCardList'
+import { PictureNote } from '../components/StoryPicture'
 import PictureTile, { TILE_GRID } from '../components/PictureTile'
 import JevQuestionReading from '../components/JevQuestionReading'
 import { highlightSnippet } from '../lib/highlight'
@@ -344,6 +345,7 @@ export default function PolicyQuestionsPage() {
             </div>
           )}
           <p className="mt-3 text-xs text-gray-600">{NEUTRAL_LINE}</p>
+          <PictureNote />
         </div>
 
         {/* Selected-question detail panel — REAL stats only. Hidden on "All". */}

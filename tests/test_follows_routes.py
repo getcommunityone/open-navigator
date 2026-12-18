@@ -282,7 +282,7 @@ async def test_list_returns_the_readers_follows_with_names_and_pages(session) ->
     assert items[("place", "test_place_al")]["label"] == "Testville"
     assert (
         items[("place", "test_place_al")]["url"]
-        == "/jurisdiction/test_place_al/meetings"
+        == "/jurisdiction/test_place_al"
     )
     assert (
         items[("leader", "ocd-person/test-0001")]["url"]

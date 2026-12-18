@@ -76,7 +76,7 @@ import PositionsSummary from '../components/stance/PositionsSummary'
 import { disagreementLine, recordedEvidence } from '../utils/stanceEvidence'
 import { composeShareCopy, screenShareParts, sharePlaceLabel } from '../utils/storyShareCopy'
 import { useExactDocumentTitle } from '../utils/useDocumentTitle'
-import { captionSubhead, captionText, pickCaption, strongVerbNote, whoOf, withTopicBlank } from '../utils/storyCaption'
+import { captionSubhead, captionText, pickCaption, whoOf, withTopicBlank } from '../utils/storyCaption'
 import '../styles/story-actions.css'
 import { HOUSE_STYLE } from '../utils/houseTheme'
 import { STATE_CODE_TO_NAME } from '../utils/stateMapping'
@@ -856,7 +856,6 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
             return panel([data, status, statements.get(s.id), saidLine, leadKey, captionQ.data?.meetings, captionQ.data?.meetings_listed, pendingHere?.label, readingKey, reading.stance, reading.stanceQ.data, reading.divergence, reading.loading, reading.stanceQ.isError], () => (
               <StoryScreenView
                 {...common}
-                strongVerbNote={strongVerbNote(storyId, whoOf(captionQ.data))}
                 data={data}
                 status={status}
                 onBroaden={applyPlaceStable}

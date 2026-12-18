@@ -25,6 +25,13 @@ own official payroll portal publishes it, with the source link and the date fetc
 shown only as aggregates (Census ASPEP), never per person. Third-party aggregators are not used. See
 [Census ASPEP public payroll decision](aspep-public-payroll-decision.md).
 
+**Officials' own published biographies** (owner, 2026-12-17,
+[#4403](https://github.com/getcommunityone/open-navigator/issues/4403)): a biography an official published about
+themselves on their government's own site is shown as published, family mentions included, because it is their own
+public statement. One that mentions family is flagged (`biography_names_family` in `GET /api/jurisdictions/{id}/bodies`)
+so it can be reviewed, and is never hidden for that alone. The relatives it names are never linked, tagged, searched or
+added to from any other source.
+
 A public meeting is a public record, but that doesn't make a resident a public figure. Someone who spoke for three
 minutes about a rezoning is shown with the quote and where it was said, and nothing more.
 
@@ -37,6 +44,11 @@ their summaries is kept in the private map `bronze.bronze_openpublica_comment_sp
 `gold.openpublica_meeting_comment`, shows private people only as "First L.". The rules on this page govern what leaves
 bronze for gold/public serving models, the API and the site. Enriching a private person from other sources, tying
 sensitive traits to them, and naming minors stay off limits in every layer.
+
+**No person-to-address MDM bridge** (2026-12-18,
+[#4190](https://github.com/getcommunityone/open-navigator/issues/4190)): gold must not link a private parcel owner's
+name to a home address. The `mdm_bridge_person_address` mart was removed for that reason. Details:
+[No person-to-address MDM bridge](mdm-person-address-bridge-decision.md).
 
 ## Names and addresses in quoted meeting text
 
@@ -51,7 +63,8 @@ John Smith of 412 Elm Street", a speaker says "my name is Mary Ann Smith", or so
 |---|---|
 | A private person's name ("John Smith", "Mary Ann Smith", "my neighbor Bob Jones") | "First L." ("John S.", "Mary S.", "Bob J.") |
 | A surname after a courtesy title ("Mr. Smith") | Its initial ("Mr. S.") |
-| A street address after "I live at", "my address is", or "of / at / from &lt;number&gt; &lt;street&gt;" | `[address]` |
+| A street address after "I live at", "my address is", or "of / at / from &lt;number&gt; &lt;street&gt;" | "(address removed)" (older stored text that says `[address]` is shown the same way) |
+| An address in a sentence about a business or public place (a store, restaurant, company, data center, school, city hall), with nothing about a home | Kept (#4420) |
 | Any private name in a school board's meeting (a resident there may be a student) | `[name]`, a lone first name included |
 | A roster official of that government (`person_government`, `body_membership`), or a state-level official of that state | Kept as said |
 | A name right after an office title ("Councilman Joe Roe", "Superintendent Dana Whitley") | Kept: a public role |
@@ -83,9 +96,16 @@ name and is kept. `<mark>` highlighting from `ts_headline` survives the rewrite.
   and rely on the API step.
 
 **Limits.** A name with no cue and no known given name ("Tatum Okafor said") can pass, and so can a single surname.
-Property addresses in land-use decisions ("rezoning of 1234 Main Street") are masked as well, which loses a public
-detail; we accept that for now rather than risk a home address. The full recording stays linked: it is the
-government's record.
+A property address in a land-use decision is masked unless its sentence is about a business and says nothing about a
+home: "special use permit for a convenience store at 1200 Maxham Road" keeps it; "rezoning of 12 Main Street from
+residential to commercial", "the fence at 1 Pinehurst Drive" and any address after "I live at" or a speaker's name lose
+it. When a sentence could be either, the address goes. The full recording stays linked: it is the government's record.
+
+**Business addresses (owner, 2026-12-17, #4420):** "we dont want personal adresses. In general business addresses i think
+are ok." The rule is in `core_lib.privacy.names` (`_business_address`): a business or public-place word in the same
+sentence, and no word about a home, a household or the speaker (I, my, we, live, residence, house, fence, yard,
+short-term rental and the like). The dbt macro only masks; it doesn't keep business addresses, so a stored excerpt
+(`trending_term_evidence`) may still lose one.
 
 ## Sensitive data
 
@@ -147,8 +167,11 @@ counts keep out student events, and school-district passages lose first names.
   `data_center_public_comment` and `data_center_project_mention`), `data_center_comment`,
   `data_center_openpublica_comment`, `meeting_speaker_intro` and `int_trending_term__meeting` hold those recordings
   out. The singular test `assert_school_board_recording_held_out_of_data_center` fails if one reaches a served data
-  center table, and names `EWOsvyEvvg4` and `c1gCPwSRjVM`. The caption wording rule behind the unit readings (#3006)
-  is not scanned in dbt.
+  center table, and names `EWOsvyEvvg4` and `c1gCPwSRjVM`. Last, a recording the unit readings (#3006) held back as a
+  school board from its captions (superintendent 10+ times, school words over 3x council words) is on the list as
+  `reading` (#3323), read from `stg_meeting_reading__meeting`. On 2026-12-18 that added 3 recordings the other rules
+  missed (two of Montgomery's, still in `meeting_comment` and `meeting_passage_speaker` until those protected marts
+  are next built).
 - **Precomputed marts and prod sync (#2030).** `topic_meeting_year`, `topic_place_meeting`, and
   `int_browse_entity_transcripts` (which feeds every browse count mart) anti-join `student_event_video` on their next
   rebuild (incremental/guarded for protected `topic_place_meeting`, never rebuilt from scratch). Outcome example lists
@@ -237,7 +260,10 @@ in served data stay "First L." unless the person claims their comment and choose
 - **A location is used for one answer and dropped (#4312, #4216).** The browser asks for it only when the reader presses the
   button, rounds it to about 11 meters and sends it in a request body. We pass it to the U.S. Census Geocoder, answer once
   and keep nothing: not the point or its block group. Distances are rounded to a tenth of a mile, and a decision is listed
-  without the address it is about. If a reader later follows their neighborhood, only its Census block group is saved. An
+  without the address it is about. If a
+  reader then chooses "Follow my neighborhood", only its Census block group is saved, an area of about 600 to 3,000
+  people, in `user_neighborhood`. It is never counted in public, logged or sent to analytics. "Stop following" clears it
+  at once, and deleting the account removes the row. An
   error's text can hold the point (the Census link is in it), so only the error's type is logged or traced;
   `tests/test_api_governing_body_244.py` and `tests/test_api_near_home_4216.py` fail if a point reaches a log or a span.
 - **Keep it short.** Data is kept only as long as the feature needs it, then deleted.

@@ -88,6 +88,10 @@ fixture(case_name, quote, must_not_contain, must_be_served, is_official) as (
     ('state kept',             'People in Alabama deserve a say.',                    'zzz',     true, false),
     ('i contractions kept',    'I''m worried and I''ve read it. I''ll be back.',      'zzz',     true, false),
     ('road kept',              'Traffic on Highway 82 near the data center is bad.',  'zzz',     true, false),
+    -- #3116: topic acronyms and comma openers that held real quotes back; a name beside one is still held
+    ('acronym kept',           'STRs and ALPR cameras need rules. The TIF is next.',  'zzz',     true, false),
+    ('comma opener kept',      'Respectfully, we ask for a moratorium. Obviously, it waits.', 'zzz', true, false),
+    ('acronym beside name',    'STR owner Randall Pruitt spoke for it.',              'Pruitt',  false, false),
     -- run proof is local and separators end a run (#3162, review of PR #3115 Findings 1 and 2)
     ('proof dash',             'My name is Margaret Allen - Tuscaloosa County resident and I oppose it.', 'Allen', false, false),
     ('proof em dash',          'My name is Margaret Allen — Tuscaloosa County and I oppose it.', 'Allen', false, false),

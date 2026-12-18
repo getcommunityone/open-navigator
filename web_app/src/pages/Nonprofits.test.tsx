@@ -6,7 +6,7 @@ import { nonprofitQuery, placeFromLink } from '../utils/nonprofitPlace'
 
 vi.mock('../contexts/LocationContext', () => ({ useLocation: () => ({ location: null }) }))
 
-import Nonprofits from './Nonprofits'
+import Nonprofits, { NonprofitName } from './Nonprofits'
 
 const html = (url: string) =>
   renderToStaticMarkup(
@@ -37,5 +37,21 @@ describe('Nonprofits (#4353)', () => {
   it('searches a city, or a whole state, with no keyword or category', () => {
     expect(nonprofitQuery(' Athens, GA ')).toBe('location=Athens%2C+GA')
     expect(nonprofitQuery('ga')).toBe('location=&state=GA')
+  })
+
+  it('links a nonprofit to its page here only when we have one (#4409)', () => {
+    const linked = renderToStaticMarkup(
+      <MemoryRouter>
+        <NonprofitName org={{ name: 'Test Food Bank', master_org_id: '990000001' }} />
+      </MemoryRouter>,
+    )
+    expect(linked).toContain('href="/organizations/990000001"')
+    const plain = renderToStaticMarkup(
+      <MemoryRouter>
+        <NonprofitName org={{ name: 'Test Shelter', master_org_id: null }} />
+      </MemoryRouter>,
+    )
+    expect(plain).toContain('Test Shelter')
+    expect(plain).not.toContain('<a')
   })
 })

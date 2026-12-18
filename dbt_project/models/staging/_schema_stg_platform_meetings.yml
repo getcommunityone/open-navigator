@@ -24,7 +24,8 @@ models:
                 # #3180: every platform with a reader in scrapers.platforms (public_portals.READABLE + Legistar,
                 # Granicus); a new reader adds its name here.
                 values: ['legistar', 'granicus', 'civicclerk', 'civicplus_agenda_center', 'escribe', 'swagit',
-                         'civicweb', 'iqm2', 'primegov', 'novusagenda', 'municode_meetings', 'cablecast', 'vimeo']
+                         'civicweb', 'iqm2', 'primegov', 'novusagenda', 'municode_meetings', 'cablecast', 'vimeo',
+                         'powerdms']
       - name: meeting_uid
         description: "Meeting id unique within the platform: '<portal>:<native id>'."
         data_tests:

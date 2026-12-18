@@ -127,9 +127,17 @@ The backfill uses the same rule as the model, with `kw_regex` built from the top
 ## Rules for every incremental model
 
 - **Stable keys.** No `ROW_NUMBER()` over the whole table as a key, because an incremental row would get a number
-  that clashes or shifts. `event_document_id` is now a 60-bit hash of `video_id`. Rows built before the change
-  keep their old number until the next full rebuild. That's harmless, because consumers only join on it within a
-  build.
+  that clashes or shifts. `event_document_id` is now a 60-bit hash of `video_id` (#1496, #1974). Rows built before
+  the change keep their old number until the next full rebuild. That's harmless, because consumers only join on it
+  within a build.
+- **Junk gate is direct, not a proxy (#1974).** `int_event_documents__source` excludes junk via
+  `int_youtube_gated_video` (same as `events_text_search`). It must not treat “absent from
+  `event_youtube_with_jurisdiction`” as junk: that view can drop a real meeting for other reasons
+  (legacy `jurisdiction_id` joins before #2924), and the proxy then deletes the transcript on rebuild.
+- **Heal missing ETS rows (#1974).** `events_text_search_sync` can delete a row while its channel is gated. When
+  the gate lifts without a bronze timestamp bump, the watermark alone never re-inserts it, and the next
+  `event_documents` rebuild drops it. Incremental `events_text_search` also re-reads eligible staging rows that are
+  missing from the table, so membership catches up without `--vars '{full_run: true}'`.
 - **A change column at the source.** Every bronze table an incremental model reads has a timestamp set on insert
   and on update by its loader. A table without one can't be read incrementally, and #2341 lists those tables.
 - **Volatile parents are re-linked every run.** `event.event_id` is renumbered on every build, so the hook
@@ -168,8 +176,9 @@ new rows. That is the next thing to trim. The before-and-after nightly times are
 highlighted quote) are incremental too.
 
 - **What an incremental run scans:**
-  - transcripts whose `event_documents.created_at` is newer than the highest `doc_created_at` already scanned, against
-    every topic;
+  - every transcript the video scan log doesn't hold (`intermediate.int_transcript_keyword_scan`, below), against every
+    topic. Until #2620 it scanned the transcripts whose `event_documents.created_at` was newer than the highest
+    `doc_created_at` already tagged, so a backfill with an older `created_at` was never scanned;
   - every transcript, for any topic whose fingerprint in `int_topic_keyword_hash` changed. The fingerprint is an md5 of
     the topic's phrases and its minimum phrase hits (`curated_topic_link_rule`), so editing one topic's keywords
     re-scans only that topic.
@@ -179,6 +188,20 @@ highlighted quote) are incremental too.
     topic's fingerprint after each run. Until #2660 a topic whose phrases matched no transcript left no rows, so it
     looked changed on every run and re-scanned every transcript (39 topics on 8 December 2026).
   - The two scans are separate legs of one `union all`, not an OR'd join, so Postgres plans each on its own.
+- **The video scan log (#2620).** `int_transcript_keyword_scan` has one row per `(video_id, topic_keyword_hash)`, with
+  that pair as its primary key, plus `doc_created_at` (the transcript's `created_at` when scanned) and `scanned_at`.
+  `topic_keyword_hash` there is an md5 of every topic's hash at scan time, the vocabulary the video was scanned against
+  (a topic added or edited later is re-scanned by the per-topic log above, not by logging every video again). A
+  transcript is unscanned when the log has no row for its `video_id` at its current `created_at`, so a backfill with
+  any `created_at` is picked up, and a re-fetched transcript (newer `created_at`) is scanned again. The topic table
+  can't be the log: a video that matched no topic has no row there and would be scanned on every run, which is why the
+  log is its own model, written right after `int_transcript_keyword_topic` (it depends on it, so a failed topic run
+  logs nothing and the next run scans the same videos). Build both in one run. The topic model's pre-hook creates the
+  empty log if it is missing, and the log's post-hook adds the primary key and drops videos that left `event_documents`.
+  The first incremental run after #2620 finds an empty log and scans every transcript once, the same work as a full
+  re-scan; that rebuild is the owner's to start. Two tests watch it: `assert_keyword_scan_covers_every_transcript` fails
+  when a transcript has no log row after the build, and `assert_keyword_topic_covers_every_source_year` fails when a
+  source (`document_source`) has 20 or more public placed transcripts in a year and none of them has a topic row.
 - **`keyword_topic_sync()`** then removes links a full rebuild wouldn't produce: the transcript left search or is a
   non-public recording, the topic's fingerprint is old, or the transcript was re-fetched. It also refreshes the place.
 - **`topic_transcript_link`** cuts quotes only for links new to it, or re-scanned by the latest topic-matching run
@@ -196,7 +219,7 @@ highlighted quote) are incremental too.
   model, so they had run only by hand: the tagger re-scanned every topic on 8 December, `topic_transcript_link` was last
   built on 7 December, and 897,514 curated links (3,679 for data centers, including Birmingham's ordinance meetings)
   were tagged but never served. `nightly-crawl` now builds `int_topic_keyword_hash int_transcript_keyword_topic
-  topic_transcript_link` as its own step, and `assert_topic_transcript_link_covers_keyword_topic` fails when any
+  int_transcript_keyword_scan topic_transcript_link` as its own step, and `assert_topic_transcript_link_covers_keyword_topic` fails when any
   curated link is tagged but not served. The topic counts built from the links (`topic_meeting_year`,
   `topic_place_meeting`, `browse_*_transcript_count`) are still rebuilt by hand with the topic chain.
 

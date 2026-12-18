@@ -18,7 +18,7 @@ Issue: [#2285](https://github.com/getcommunityone/open-navigator/issues/2285).
 |---|---|---|
 | [HomelessShelterDirectory.org](https://www.homelessshelterdirectory.org/) | About 14,200 shelters, food pantries and other services, with coordinates and the site's own service flags | `python -m ingestion.shelters.directory` |
 | [HRSA health center sites](https://data.hrsa.gov/) ("Health Center Service Delivery and Look-Alike Sites") | About 18,400 active community health center sites (FQHCs and look-alikes). They see anyone, on a sliding fee. | `python -m ingestion.shelters.hrsa` |
-| [Feed America](https://feedam.org) open food directory (HSDS 3.0, CC BY 4.0) | About 275,000 food-assistance listings, of which about 156,000 are kept. We keep food pantries, food banks, mobile pantries, soup kitchens, community fridges, emergency food, delivered meals, and SNAP, WIC and state benefit offices (tag `benefits_help`). School and summer meal sites and health centers (already from HRSA) are left out. | `python -m ingestion.shelters.hsds --source feedam` |
+| [Feed America](https://feedam.org) open food directory (HSDS 3.0, CC BY 4.0) | About 275,000 food-assistance listings, of which about 54,400 are kept (#4281). We keep food pantries, food banks, mobile pantries, soup kitchens, community fridges, emergency food, delivered meals, and SNAP, WIC and state benefit offices (tag `benefits_help`). School and summer meal sites and health centers (already from HRSA) are left out. | `python -m ingestion.shelters.hsds --source feedam` |
 | Government open-data shelter layers (listed in the `shelter_open_data_layer` seed) | About 870 shelters from 26 ArcGIS layers that city, county and state agencies publish themselves (for example Baltimore, Los Angeles County, Oregon and Georgia DCA). Each row credits its agency. A domestic violence shelter layer, or a row whose own categories say domestic violence services, has its location withheld. Rows with no name are left out. | `python -m ingestion.shelters.open_data` |
 | [womenshelters.org](https://www.womenshelters.org/) | About 1,450 women's shelters and domestic violence programs in all 50 states and DC. Every row is tagged `women` and `shelter`. Most are domestic violence programs, so their location is withheld. The site shows street addresses only as images, so no row has a street address. Rows are placed by city name (`placed_by = 'city_name'`). | `python -m ingestion.shelters.womenshelters` |
 
@@ -80,6 +80,11 @@ Each place is put in its county and city by point-in-polygon on Census boundarie
   "domestic violence" or "domestic abuse", `address`, `latitude` and `longitude` are null and `location_withheld`
   is true. The city, ZIP, county, jurisdiction and phone stay, so the shelter can still be found by area and reached
   by phone. Its point is used only to place it in a county and city, and is never published.
+- **Feed America listings with no evidence of food (#4281).** Its catch-all `food-pantries` category also holds hospices,
+  dialysis centers, apartment blocks and supermarkets. A listing in that category alone is kept only when it has a web
+  page of its own or its name says food (pantry, food bank, soup kitchen, meals and the like; dbt macro
+  `name_says_food`). Any other food category is kept as before. This took the kept listings from about 156,000 to
+  54,387 on 17 December 2026. Bronze keeps every listing.
 - **Emails in descriptions.** Any email address in a listing's description is removed in staging. We keep the
   organization's phone and website.
 - **HUD Find Shelter** (`hud.gov/findshelter`). It has no data of its own: the page runs a Google Places search in
@@ -100,6 +105,10 @@ resource in `bronze.bronze_homeless_resource_geocode` ([#2678](https://github.co
 - Withheld locations, and addresses that say the place is private ("Not disclosed", "Confidential"), are never sent.
 - A no-match is stored so the next run skips it; `--retry-misses` tries again. On 8 December 2026, 106 of 395
   addresses matched (29 of them shelters). Most misses are PO boxes, which are mailing addresses with no location.
+- **A shared point is the middle of a ZIP code (#4281).** Feed America gives many listings the same point, the middle of
+  their ZIP code. A point shared with a different street number is not served as the listing's location, so no
+  distance is given to it. It still places the listing in its city and county (`placed_by = 'zip_center'`), and the
+  address goes to the Census geocoder like any other. On 17 December 2026, 4,431 of 4,897 such addresses matched.
 - Women's shelter listings that give only a city (about 845) are not geocoded or placed at the city's centre. Many are
   domestic violence shelters, and the source leaves the address out.
 
@@ -111,7 +120,7 @@ end of the address. It is null when the address names none, and for a withheld (
 is inferred.
 
 In a query of the local warehouse on 8 Dec 2026, it was found for about 1,900 of 18,400 HRSA health center sites,
-24,300 of 156,000 Feed America listings, 400 of 14,200 HomelessShelterDirectory listings and 8 government open-data
+1,200 of 54,400 Feed America listings (17 Dec 2026), 400 of 14,200 HomelessShelterDirectory listings and 8 government open-data
 shelters. womenshelters.org rows have no street address.
 
 The help card shows it once, as "Inside: Suite 201", and the address line above it leaves it out. A text sent to

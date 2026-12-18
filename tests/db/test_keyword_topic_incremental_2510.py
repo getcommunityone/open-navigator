@@ -1,4 +1,4 @@
-"""#2510: int_transcript_keyword_topic's incremental path and its sync post-hook."""
+"""#2510, #2620: int_transcript_keyword_topic's incremental path, its sync post-hook and the video scan log."""
 from __future__ import annotations
 
 import itertools
@@ -13,6 +13,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 MODEL_SQL = REPO_ROOT / "dbt_project/models/intermediate/int_transcript_keyword_topic.sql"
 HOOK_SQL = REPO_ROOT / "dbt_project/macros/keyword_topic_sync.sql"
 RUN = "2026-12-08 05:00:00+00"
+SCAN_SQL = REPO_ROOT / "dbt_project/models/intermediate/int_transcript_keyword_scan.sql"
 PHRASE_SQL = REPO_ROOT / "dbt_project/models/intermediate/int_topic_phrase.sql"
 
 
@@ -26,6 +27,12 @@ def _phrase_view() -> str:
 
 class _This(str):
     """dbt's `this`: renders as the table name and has a schema (pg_temp, where the test's temp tables live)."""
+
+    schema = "pg_temp"
+
+
+class _ScanThis(str):
+    """`this` for int_transcript_keyword_scan: the scan log the topic model reads by schema and name."""
 
     schema = "pg_temp"
 
@@ -64,6 +71,19 @@ def _model(cur, incremental: bool, full_run: bool = False) -> str:
     )
 
 
+def _scan_model(incremental: bool = True, full_run: bool = False) -> str:
+    """int_transcript_keyword_scan (#2620) as dbt renders it, writing into pg_temp.int_transcript_keyword_scan."""
+    raw = SCAN_SQL.read_text(encoding="utf-8")
+    raw = re.sub(r"\A--[^\n]*\n\s*\{\{\s*config\([\s\S]*?\n\s*\)\s*\}\}", "", raw)
+    return jinja2.Environment().from_string(raw).render(
+        is_incremental=lambda: incremental,
+        var=lambda name, default=None: full_run if name == "full_run" else default,
+        ref=CTX["ref"],
+        run_started_at=RUN,
+        this=_ScanThis("pg_temp.int_transcript_keyword_scan"),
+    )
+
+
 def _macro(name: str) -> str:
     raw = HOOK_SQL.read_text(encoding="utf-8")
     return re.search(r"\{%-?\s*macro " + name + r"\(\)\s*-?%\}(.*?)\{%-?\s*endmacro\s*-?%\}", raw, re.S).group(1)
@@ -72,6 +92,20 @@ def _macro(name: str) -> str:
 def _scan_table() -> str:
     body = re.sub(r"\{#.*?#\}", "", _macro("keyword_topic_scan_table"), flags=re.S)
     return jinja2.Environment().from_string(body).render(**CTX)
+
+
+def _scan_log_table() -> str:
+    body = re.sub(r"\{#.*?#\}", "", _macro("keyword_scan_table"), flags=re.S)
+    return jinja2.Environment().from_string(body).render(**CTX)
+
+
+def _setup(cur) -> None:
+    """The fixtures, plus a scan log that holds v_old (scanned by an earlier run) and nothing else."""
+    cur.execute(SETUP)
+    cur.execute(_scan_log_table())
+    cur.execute(
+        "INSERT INTO pg_temp.int_transcript_keyword_scan VALUES ('v_old', 'vocab1', '2026-01-01', '2026-12-01 00:00:00+00')"
+    )
 
 
 def _hook(full_run: bool = False) -> str:
@@ -128,7 +162,7 @@ def test_incremental_run_scans_only_new_transcripts_and_drops_departed_ones(seed
     conn = psycopg2.connect(seeded_db)
     try:
         with conn.cursor() as cur:
-            cur.execute(SETUP)
+            _setup(cur)
             cur.execute(_phrase_view())
             cur.execute(_scan_table())
             cur.execute(_model(cur, incremental=True))
@@ -144,7 +178,7 @@ def test_changed_keywords_rescan_the_topic_everywhere_and_replace_its_old_links(
     conn = psycopg2.connect(seeded_db)
     try:
         with conn.cursor() as cur:
-            cur.execute(SETUP)
+            _setup(cur)
             cur.execute(_phrase_view())
             cur.execute(_scan_table())
             cur.execute("UPDATE tmp_int_topic_keyword_hash SET topic_keyword_hash = 'h2'")
@@ -161,7 +195,7 @@ def test_full_run_flag_rescans_everything_without_a_rebuild(seeded_db: str) -> N
     conn = psycopg2.connect(seeded_db)
     try:
         with conn.cursor() as cur:
-            cur.execute(SETUP)
+            _setup(cur)
             cur.execute(_phrase_view())
             cur.execute(_scan_table())
             cur.execute(_model(cur, incremental=True, full_run=True))
@@ -178,7 +212,7 @@ def test_topic_with_no_matches_is_recorded_and_not_rescanned_next_run(seeded_db:
     conn = psycopg2.connect(seeded_db)
     try:
         with conn.cursor() as cur:
-            cur.execute(SETUP)
+            _setup(cur)
             cur.execute(_phrase_view())
             cur.execute(_scan_table())
             cur.execute(
@@ -192,5 +226,131 @@ def test_topic_with_no_matches_is_recorded_and_not_rescanned_next_run(seeded_db:
             changed = re.search(r"= any \(array\((.*?)\n      \)\)", sql, re.S).group(1)
             cur.execute(changed)
             assert cur.fetchall() == []  # nothing to re-scan: the empty topic is in the scan log
+    finally:
+        conn.close()
+
+
+@pytest.mark.db
+def test_backfilled_transcript_with_an_old_created_at_is_scanned(seeded_db: str) -> None:
+    """#2620: a transcript older than the newest scanned one was skipped by the created_at high-water mark."""
+    conn = psycopg2.connect(seeded_db)
+    try:
+        with conn.cursor() as cur:
+            _setup(cur)
+            cur.execute(_phrase_view())
+            cur.execute(_scan_table())
+            cur.execute(
+                "INSERT INTO tmp_event_documents VALUES "
+                "('v_backfill', 'transcript', 'AL', 'Athens', 500, to_tsvector('english', 'a firearms ordinance'), '2025-06-01')"
+            )
+            cur.execute(_model(cur, incremental=True))
+            assert {r[0] for r in cur.fetchall()} == {"v_new", "v_backfill"}
+    finally:
+        conn.close()
+
+
+@pytest.mark.db
+def test_refetched_transcript_is_scanned_again(seeded_db: str) -> None:
+    conn = psycopg2.connect(seeded_db)
+    try:
+        with conn.cursor() as cur:
+            _setup(cur)
+            cur.execute(_phrase_view())
+            cur.execute(_scan_table())
+            cur.execute("UPDATE tmp_event_documents SET created_at = '2026-12-05' WHERE video_id = 'v_old'")
+            cur.execute(_model(cur, incremental=True))
+            assert "v_old" in {r[0] for r in cur.fetchall()}
+    finally:
+        conn.close()
+
+
+@pytest.mark.db
+def test_video_with_no_topic_match_is_logged_and_not_scanned_again(seeded_db: str) -> None:
+    """#2620: the topic table holds no row for a video that matched nothing, so the scan log must."""
+    conn = psycopg2.connect(seeded_db)
+    try:
+        with conn.cursor() as cur:
+            _setup(cur)
+            cur.execute(_phrase_view())
+            cur.execute(_scan_table())
+            _merge_and_sync(cur, _model(cur, incremental=True))
+            assert _rows(cur) == {("v_old", "h1"), ("v_new", "h1")}  # v_off matched no topic: no row here
+
+            cur.execute(
+                "UPDATE tmp_int_topic_keyword_hash SET topic_keyword_hash = topic_keyword_hash"
+            )
+            cur.execute(f"INSERT INTO pg_temp.int_transcript_keyword_scan {_scan_model()}")
+            cur.execute("SELECT video_id, topic_keyword_hash FROM pg_temp.int_transcript_keyword_scan")
+            logged = set(cur.fetchall())
+            assert {v for v, _ in logged} == {"v_old", "v_new", "v_off"}
+            assert len({h for v, h in logged if v in ("v_new", "v_off")}) == 1
+
+            cur.execute(_scan_model())
+            assert cur.fetchall() == []  # nothing left to log
+            cur.execute(_model(cur, incremental=True))
+            assert cur.fetchall() == []  # nothing left to scan: v_off is not re-scanned
+    finally:
+        conn.close()
+
+
+@pytest.mark.db
+def test_scan_log_full_run_relogs_every_video(seeded_db: str) -> None:
+    conn = psycopg2.connect(seeded_db)
+    try:
+        with conn.cursor() as cur:
+            _setup(cur)
+            cur.execute(_scan_model(incremental=True, full_run=True))
+            assert {r[0] for r in cur.fetchall()} == {"v_old", "v_new", "v_off"}
+    finally:
+        conn.close()
+
+
+@pytest.mark.db
+def test_scan_log_sync_adds_the_primary_key_and_drops_departed_videos(seeded_db: str) -> None:
+    conn = psycopg2.connect(seeded_db)
+    try:
+        with conn.cursor() as cur:
+            _setup(cur)
+            cur.execute("DROP TABLE tmp_this")
+            cur.execute("CREATE TEMP TABLE tmp_this AS SELECT * FROM pg_temp.int_transcript_keyword_scan WITH NO DATA")
+            cur.execute(
+                "INSERT INTO tmp_this VALUES ('v_old', 'vocab1', '2026-01-01', now()), ('v_gone', 'vocab1', '2026-01-01', now())"
+            )
+            body = re.sub(r"\{#.*?#\}", "", _macro("keyword_scan_sync"), flags=re.S)
+            hook = jinja2.Environment().from_string(body).render(**CTX)
+            cur.execute(hook)
+            cur.execute("SELECT count(*) FROM pg_constraint WHERE conrelid = 'tmp_this'::regclass AND contype = 'p'")
+            assert cur.fetchone()[0] == 1
+            cur.execute(hook)  # idempotent
+            cur.execute("SELECT video_id FROM tmp_this")
+            assert [r[0] for r in cur.fetchall()] == ["v_old"]
+    finally:
+        conn.close()
+
+
+@pytest.mark.db
+def test_source_year_with_transcripts_and_no_topic_rows_is_flagged(seeded_db: str) -> None:
+    """#2620: the dbt test assert_keyword_topic_covers_every_source_year, run on fixtures."""
+    conn = psycopg2.connect(seeded_db)
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                CREATE TEMP TABLE tmp_event_documents (
+                    video_id text, document_type text, document_source text, state_code text, event_date date,
+                    content_length integer, content_tsv tsvector);
+                CREATE TEMP TABLE tmp_stg_jev__video_meeting_kind (video_id text, meeting_kind text);
+                CREATE TEMP TABLE tmp_int_transcript_keyword_topic (video_id text);
+                INSERT INTO tmp_event_documents
+                    SELECT 'a' || g, 'transcript', 'youtube', 'AL', '2024-05-01', 100, to_tsvector('x') FROM generate_series(1, 25) g;
+                INSERT INTO tmp_event_documents
+                    SELECT 'b' || g, 'transcript', 'localview', 'AL', '2019-05-01', 100, to_tsvector('x') FROM generate_series(1, 25) g;
+                INSERT INTO tmp_int_transcript_keyword_topic SELECT 'a' || g FROM generate_series(1, 3) g;
+                """
+            )
+            raw = (REPO_ROOT / "dbt_project/tests/assert_keyword_topic_covers_every_source_year.sql").read_text()
+            raw = re.sub(r"\A\s*\{\{\s*config\(.*?\)\s*\}\}", "", raw, flags=re.S)
+            cur.execute(jinja2.Environment().from_string(raw).render(ref=lambda name: f"tmp_{name}"))
+            assert [(r[0], r[1]) for r in cur.fetchall()] == [("localview", 2019)]
     finally:
         conn.close()

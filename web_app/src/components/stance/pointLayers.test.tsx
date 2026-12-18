@@ -4,17 +4,22 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { POINT_LAYERS, groupZoom, pointLayerOf, pointMarks, pointStateBubbles, pointStateKey, streetFocus, type PointGroup, type PointLayer } from './pointLayers'
 import { PointCredit, PointLine, PointMarks, PointStatus } from './PointLayer'
 import { StateSiteBubbles, bubbleLabel } from './SiteMarks'
+import type { MapLayer } from './mapLayer'
 import { stateBubbleTitle } from './siteMarkers'
 
 const ALL: PointLayer[] = ['venues', 'crashes', 'health', 'cameras']
+
 const flat = (lon: number, lat: number): [number, number] => [lon, lat]
 const group = (kind: string, lon: number, count: number, name: string | null = null): PointGroup => ({ kind, lat: 0, lon, count, name })
 const idle = { isPending: false, isError: false, refetch: () => {} }
 
 describe('Locations layers on the shape map (#3978)', () => {
-  it('only the four server-grouped layers are drawn this way', () => {
-    for (const l of ALL) expect(pointLayerOf(l)).toBe(l)
+  it('only the server-grouped layers are drawn this way', () => {
+    for (const l of ALL) expect(pointLayerOf(l as MapLayer)).toBe(l)
     for (const l of ['comments', 'sites', 'rules'] as const) expect(pointLayerOf(l)).toBeNull()
+    // #4220: the stations layer is a point layer of its topic's kind, and nothing without one.
+    expect(pointLayerOf('stations', 'police')).toBe('police')
+    expect(pointLayerOf('stations')).toBeNull()
   })
 
   it('marks of one kind that would overlap become one count; kinds never mix', () => {
@@ -87,7 +92,8 @@ describe('Locations layers on the shape map (#3978)', () => {
 
   it('every layer credits its source with a link, and shows no line until there are counts', () => {
     for (const l of ALL) {
-      expect(renderToStaticMarkup(<PointCredit layer={l} />)).toContain(`href="${POINT_LAYERS[l].credit.href}"`)
+      const credit = POINT_LAYERS[l].credit
+      for (const c of Array.isArray(credit) ? credit : [credit]) expect(renderToStaticMarkup(<PointCredit layer={l} />)).toContain(`href="${c.href}"`)
       expect(renderToStaticMarkup(<PointLine layer={l} states={undefined} stateCode={null} />)).toBe('')
     }
   })

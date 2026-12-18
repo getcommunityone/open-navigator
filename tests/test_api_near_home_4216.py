@@ -139,7 +139,7 @@ def test_the_point_reaches_no_log_span_or_error(monkeypatch, caplog) -> None:
 def test_a_decision_headline_is_masked_as_on_its_own_page(monkeypatch) -> None:
     rows = [row("d1", name="Variance approved for the home of 14 Zinnia Street"), row("d2", name="Appeal by Mary Johnson denied")]
     r = ask(monkeypatch, Conn({"event_place_geocoded": rows}))
-    assert "14 Zinnia" not in r.text and "[address]" in r.text
+    assert "14 Zinnia" not in r.text and "(address removed)" in r.text
     assert "Mary Johnson" not in r.text and "Mary J." in r.text
 
 

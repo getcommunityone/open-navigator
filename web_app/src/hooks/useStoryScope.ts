@@ -49,13 +49,20 @@ const norm = (s: string | null | undefined) => (s ?? '').trim().toLowerCase().re
  * and the reason says so. The city's pin is the coordinate the meeting record holds for it (the
  * data-center place counts carry each government's latitude and longitude); none on record → no pin.
  */
-export function useStoryScope(topicSlug: string, topicNoun: string, stateCode: string | null | undefined, city: string | null | undefined): StoryScopeState {
+export function useStoryScope(
+  topicSlug: string,
+  topicNoun: string,
+  stateCode: string | null | undefined,
+  city: string | null | undefined,
+  /** #3479: false skips the caption / pin / county reads when this topic's card is not shown. */
+  enabled = true,
+): StoryScopeState {
   const st = stateCode ?? undefined
   const c = st ? (city ?? '').trim() || null : null
   const facts = useQuery({
     queryKey: ['caption-facts', topicSlug, st ?? '', c ?? ''],
     queryFn: () => fetchTopicCaptionFacts(topicSlug, st, c),
-    enabled: Boolean(st),
+    enabled: enabled && Boolean(st),
     staleTime: 5 * 60_000,
     retry: 1,
   })
@@ -64,13 +71,13 @@ export function useStoryScope(topicSlug: string, topicNoun: string, stateCode: s
   const topo = useQuery({
     queryKey: ['us-atlas-counties-albers'],
     queryFn: () => fetchTopo(COUNTIES_ALBERS_TOPO),
-    enabled: Boolean(countyGrain && st && c),
+    enabled: enabled && Boolean(countyGrain && st && c),
     staleTime: 1000 * 60 * 60,
   })
   const places = useQuery({
     queryKey: ['story-scope', 'place-coords', st ?? ''],
     queryFn: () => fetchDataCenterMeetingMentions({ state: st, limit: 1 }),
-    enabled: Boolean(st && c),
+    enabled: enabled && Boolean(st && c),
     staleTime: 30 * 60_000,
     retry: 1,
   })
@@ -104,9 +111,10 @@ export function useStoryScope(topicSlug: string, topicNoun: string, stateCode: s
     const byPlace = (places.data?.counts as { by_place?: { jurisdiction_name?: string | null; latitude?: number | null; longitude?: number | null }[] } | undefined)?.by_place
     const hit = c ? byPlace?.find((p) => norm(p.jurisdiction_name) === norm(c) && p.latitude != null && p.longitude != null) : undefined
     const pin = hit && c ? { name: c, lat: hit.latitude!, lon: hit.longitude! } : null
-    const settled = !st || (!facts.isPending && !countyPending)
-    return { resolved, effective: scopeForLevel(resolved), pin, pinKnown: !c || !places.isPending, settled }
-  }, [facts.data, facts.isPending, places.data, places.isPending, places.isError, topo.data, topo.isPending, topo.isError, countyGrain, saved, st, c, topicNoun])
+    // #3479: an idle topic is settled at once — nothing is waiting on its caption or county reads.
+    const settled = !enabled || !st || (!facts.isPending && !countyPending)
+    return { resolved, effective: scopeForLevel(resolved), pin, pinKnown: !enabled || !c || !places.isPending, settled }
+  }, [enabled, facts.data, facts.isPending, places.data, places.isPending, places.isError, topo.data, topo.isPending, topo.isError, countyGrain, saved, st, c, topicNoun])
 }
 
 /**

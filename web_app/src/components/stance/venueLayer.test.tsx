@@ -30,7 +30,7 @@ describe('Venues and parks layer (#3978)', () => {
     expect(ownLayer('venues', 'crashes')).toBeNull()
     expect(ownLayer('venues', null)).toBeNull()
     const flags = (slug: string) => {
-      const p = buildTopicMapProps({ slug, subject: slug, mapState: null, highlight: null, scopeCity: null, byState: [], quotes: [], cardSlot: null, href: () => '/', strongVerbNote: null } as unknown as TopicMapInput)
+      const p = buildTopicMapProps({ slug, subject: slug, mapState: null, highlight: null, scopeCity: null, byState: [], quotes: [], cardSlot: null, href: () => '/' } as unknown as TopicMapInput)
       return [p.squares.venueLayer, p.shape.venueLayer]
     }
     expect(flags(ENTERTAINMENT_SLUG)).toEqual([true, true])

@@ -225,6 +225,7 @@ def test_html_is_escaped() -> None:
         decisions=(
             Line('Approve "A" & <script>', 'https://video.example.test/?a=1&b="2"'),
         ),
+        nickname='T-<script>Town',
     )
     message = build_weekly_email(
         to="reader@example.test",
@@ -236,6 +237,51 @@ def test_html_is_escaped() -> None:
     )
     assert "<script>" not in message.html and "<b>ville" not in message.html
     assert "Approve &quot;A&quot; &amp; &lt;script&gt;" in message.html
+    assert "Around T-&lt;script&gt;Town" in message.html
+
+
+def test_approved_nickname_appears_under_the_place_title() -> None:
+    """#4399: weekly email shows Around [nickname] when place_nickname has one; nothing without."""
+    with_nick = PlaceWeek(
+        "p1",
+        "Birmingham, Alabama",
+        meeting_count=1,
+        decisions=(Line("Budget", "https://video.example.test/1"),),
+        nickname="The Magic City",
+    )
+    without = _news("p2", "Testville, Alabama")
+    message = build_weekly_email(
+        to="reader@example.test",
+        user_id=1,
+        places=[with_nick, without],
+        week=WEEK,
+        site=SITE,
+        secret=SECRET,
+    )
+    assert "Around The Magic City" in message.text
+    assert "Around The Magic City" in message.html
+    # No nickname line for a place without one (only the Magic City line exists).
+    assert message.text.count("Around ") == 1
+    assert message.html.count("Around ") == 1
+
+
+def test_place_weeks_carry_nicknames_from_the_lookup() -> None:
+    edition = {
+        "jurisdiction_id": "p1",
+        "display_name": "Birmingham, AL",
+        "edition_kind": "place",
+        "meeting_count": 1,
+        "decision_count": 0,
+    }
+    weeks = place_weeks(
+        [edition],
+        [],
+        {"p1": "Birmingham, Alabama", "p2": "Quietville, Alabama"},
+        today=WEEK,
+        nicknames={"p1": "The Magic City", "p2": "  "},
+    )
+    assert weeks["p1"].nickname == "The Magic City"
+    assert weeks["p2"].nickname is None  # blank lookup → no line
 
 
 def test_the_built_message_passes_the_can_spam_builder() -> None:

@@ -27,7 +27,7 @@
     mdm_bridge_org_jurisdiction; makes location-scoped people search possible.
 
     Grain: one row per (person_uid, jurisdiction_id). person_uid is the
-    mdm_person occurrence key (the same key mdm_bridge_person_address bridges on).
+    mdm_person occurrence key.
 
     Three tiers, UNION ALL'd:
       - STATE  : person.state_code -> jurisdictions where jurisdiction_type=

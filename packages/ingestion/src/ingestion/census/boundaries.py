@@ -1,12 +1,16 @@
-"""Land Census cartographic boundary polygons (state, county, place, cousub) in bronze, for PostGIS joins (#2229).
+"""Land Census cartographic boundary polygons in bronze, for PostGIS joins (#2229).
 
-    python -m ingestion.census.boundaries                      # 2025, all four layers, from data/cache
+Layers: state, county, place, cousub, and the state senate (sldu), state house (sldl) and congressional (cd) districts
+(#4404).
+
+    python -m ingestion.census.boundaries                      # 2025, every layer, from data/cache
+    python -m ingestion.census.boundaries --layer sldu --layer sldl --layer cd   # the districts
     python -m ingestion.census.boundaries --layer county       # one layer
     python -m ingestion.census.boundaries --vintage 2023 --dry-run
 
 Source: U.S. Census Bureau cartographic boundary files, 1:500k (``cb_<year>_us_<layer>_500k``), public domain.
 They are read from ``data/cache/census/shapefiles/<year>/`` (``scrapers.census.download_census_shapefiles``
-downloads them; ``--types cousubs`` for county subdivisions). Each polygon lands as PostGIS geometry with its GEOID, name and state, upserted on
+downloads them; ``--types cousubs`` for county subdivisions, ``--types sldu sldl cd`` for the districts). Each polygon lands as PostGIS geometry with its GEOID, name and state, upserted on
 (layer, vintage, geoid), so a re-run of the same files changes nothing. dbt does the spatial joins (for example
 ``alpr_camera``, which places each license plate reader camera in its county and city).
 
@@ -28,12 +32,15 @@ from loguru import logger
 
 CACHE_ROOT = Path("data/cache/census/shapefiles")
 TABLE = "bronze.bronze_census_boundary"
-LAYERS = ("state", "county", "place", "cousub")  # cousub: towns and townships (#2753)
+# cousub: towns and townships (#2753). sldu/sldl: state senate and house districts; cd: congressional districts (#4404).
+LAYERS = ("state", "county", "place", "cousub", "sldu", "sldl", "cd")
+# The congressional file is named for the Congress it serves: cd119 from the 2024 files on (#4404).
+FILE_LAYER = {"cd": "cd119"}
 
 
 def shapefile_path(cache_root: Path, vintage: int, layer: str) -> Path:
     """The shapefile's path without its extension (pyshp finds .shp/.dbf/.shx)."""
-    stem = f"cb_{vintage}_us_{layer}_500k"
+    stem = f"cb_{vintage}_us_{FILE_LAYER.get(layer, layer)}_500k"
     return cache_root / str(vintage) / stem / stem
 
 
@@ -51,7 +58,8 @@ def boundary_rows(path: Path, layer: str, vintage: int) -> Iterator[tuple]:
                 layer,
                 vintage,
                 geoid,
-                (rec.get("NAME") or "").strip() or None,
+                # The congressional file has no NAME, only NAMELSAD ("Congressional District 7").
+                (rec.get("NAME") or rec.get("NAMELSAD") or "").strip() or None,
                 (rec.get("NAMELSAD") or rec.get("NAME") or "").strip() or None,
                 (rec.get("STATEFP") or "").strip() or None,
                 (rec.get("STUSPS") or "").strip() or None,
@@ -113,7 +121,7 @@ def main(argv: list[str] | None = None) -> int:
     load_dotenv()
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--vintage", type=int, default=2025)
-    parser.add_argument("--layer", choices=LAYERS, action="append", help="Repeatable; default all four.")
+    parser.add_argument("--layer", choices=LAYERS, action="append", help="Repeatable; default every layer.")
     parser.add_argument("--cache-root", type=Path, default=CACHE_ROOT)
     parser.add_argument("--dry-run", action="store_true", help="Read the files, write nothing.")
     parser.add_argument("--dsn", default="", help="Postgres URL (default: the local warehouse). Neon is never read.")

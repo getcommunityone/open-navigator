@@ -20,6 +20,7 @@ select
     l.boundary_kind,
     nullif(btrim(b.properties ->> nullif(l.name_field, '')), '')    as area_name,
     l.map_url,
+    b.properties,
     b.last_seen_at,
     ST_CollectionExtract(
         ST_MakeValid(ST_SetSRID(ST_GeomFromGeoJSON(b.geometry::text), 4326)), 3

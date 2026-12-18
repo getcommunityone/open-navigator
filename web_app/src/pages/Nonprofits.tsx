@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useLocation } from '../contexts/LocationContext'
 import { NEUTRAL_LINE } from '../utils/neutralLine'
 import { nonprofitQuery, placeFromLink } from '../utils/nonprofitPlace'
@@ -21,6 +21,24 @@ interface Nonprofit {
   revenue_amount?: number
   asset_amount?: number
   income_amount?: number
+  /** Its page here (#4409), where its record and any give button are; null when we have none. */
+  master_org_id?: string | null
+}
+
+/** The nonprofit's name, linked to its page here when we have one (#4409). Never a link to a page that doesn't exist. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function NonprofitName({ org }: { org: Pick<Nonprofit, 'name' | 'master_org_id'> }) {
+  return (
+    <h3 className="text-lg font-semibold text-gray-900">
+      {org.master_org_id ? (
+        <Link to={`/organizations/${encodeURIComponent(org.master_org_id)}`} className="text-teal-800 underline underline-offset-4 hover:text-teal-900">
+          {org.name}
+        </Link>
+      ) : (
+        org.name
+      )}
+    </h3>
+  )
 }
 
 export default function Nonprofits() {
@@ -189,9 +207,7 @@ export default function Nonprofits() {
                         {org.name.charAt(0)}
                       </div>
                       <div>
-                        <h3 className="text-lg font-semibold text-gray-900">
-                          {org.name}
-                        </h3>
+                        <NonprofitName org={org} />
                         <p className="text-sm text-gray-500">
                           EIN: {org.ein} • {formatCityState(org.city, org.state)}
                         </p>

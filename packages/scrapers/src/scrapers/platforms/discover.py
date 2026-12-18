@@ -25,6 +25,7 @@ from urllib.parse import urlsplit
 from loguru import logger
 
 from scrapers.discovery.survey_meeting_sources import (
+    LINK_TABLE,
     STATE_NAMES,
     Government,
     _core_name,
@@ -34,6 +35,9 @@ from scrapers.discovery.survey_meeting_sources import (
 )
 from scrapers.platforms.http import PlatformFetchError, PoliteClient
 from scrapers.platforms.legistar import client_is_configured
+from scrapers.platforms.powerdms import PLATFORM as POWERDMS
+from scrapers.platforms.powerdms import portal_name as powerdms_portal
+from scrapers.platforms.powerdms import site_key as powerdms_site_key
 from scrapers.platforms.public_portals import READABLE as PUBLIC_PORTALS
 from scrapers.platforms.public_video import READABLE as PUBLIC_VIDEO
 from scrapers.platforms.public_video import vimeo_key
@@ -64,6 +68,15 @@ REGISTERED_PORTALS: tuple[PortalTarget, ...] = (
         found_via="registered",
         data_center=False,
         url="https://tuscaloosaal.portal.civicclerk.com/",
+    ),
+    # The county's own site refuses the survey, so its agendas page can't give us this link (#538).
+    PortalTarget(
+        platform=POWERDMS,
+        portal="public.powerdms.com/TuscaloosaAL",
+        jurisdiction_id="tuscaloosa_01125",
+        state_code="AL",
+        found_via="registered",
+        url="https://public.powerdms.com/TuscaloosaAL/tree",
     ),
 )
 
@@ -134,6 +147,11 @@ def survey_targets(rows: Iterable[dict[str, Any]]) -> list[PortalTarget]:
             if not key_id:
                 continue
             key = (r["platform"], key_id)
+        elif r["platform"] == POWERDMS:
+            library = powerdms_site_key(r["url"])
+            if not library:
+                continue
+            key = (POWERDMS, powerdms_portal(library))
         elif r["platform"] in PUBLIC_PORTALS:
             host = _host(r["url"])
             if not host:
@@ -152,7 +170,7 @@ def survey_targets(rows: Iterable[dict[str, Any]]) -> list[PortalTarget]:
             found_via="survey",
             data_center=dc,
             granicus_host=granicus_by_gov.get(r["jurisdiction_id"]) if key[0] == "legistar" else None,
-            url=r["url"] if key[0] in PUBLIC_PORTALS or key[0] in PUBLIC_VIDEO else None,
+            url=r["url"] if key[0] in PUBLIC_PORTALS or key[0] in PUBLIC_VIDEO or key[0] == POWERDMS else None,
         )
     return sorted(targets.values(), key=lambda t: (t.platform, t.portal))
 
@@ -277,7 +295,17 @@ def load_survey_rows(cur: Any) -> list[dict[str, Any]]:
         "'municode_meetings', 'vimeo') ORDER BY jurisdiction_id, platform, url"
     )
     cols = [d[0] for d in cur.description]
-    return [dict(zip(cols, r)) for r in cur.fetchall()]
+    rows = [dict(zip(cols, r)) for r in cur.fetchall()]
+    # PowerDMS holds policies as well as agendas, so the survey keeps only its agenda links, as page links (#4371).
+    cur.execute("SELECT to_regclass(%s)", (LINK_TABLE,))
+    if (cur.fetchone() or (None,))[0] is not None:
+        cur.execute(
+            f"SELECT jurisdiction_id, state_code, '{POWERDMS}' AS platform, url, NULL AS data_center_site_id "
+            f"FROM {LINK_TABLE} WHERE kind = 'meeting_documents' AND url ILIKE 'https://public.powerdms.com/%%' "
+            "ORDER BY jurisdiction_id, url", ()
+        )
+        rows += [dict(zip(cols, r)) for r in cur.fetchall()]
+    return rows
 
 
 def load_candidates(cur: Any, exclude_jurisdictions: Iterable[str], limit: int) -> list[Candidate]:

@@ -1,0 +1,30 @@
+{{ config(severity='error', tags=['topic', 'transcript', 'keyword-fts', 'freshness']) }}
+
+/*
+#2620: after a keyword-topic build, every transcript video is in the scan log.
+
+int_transcript_keyword_topic scans the transcripts int_transcript_keyword_scan doesn't hold. A transcript with no log row
+after both models ran either wasn't scanned or wasn't logged (a topic run built without the scan model, or a transcript
+that arrived between the two). Either way the next run scans it; this test names the gap so the nightly doesn't publish
+topic shares on top of it.
+
+Returns one row when any transcript video has no log row at its current created_at, with a count and an example.
+*/
+
+select
+    count(*) as unlogged_videos,
+    min(d.video_id) as example_video_id
+from (
+    select distinct on (e.video_id) e.video_id, e.created_at
+    from {{ ref('event_documents') }} e
+    where e.document_type = 'transcript'
+      and e.video_id is not null
+      and e.content_tsv is not null
+    order by e.video_id, e.content_length desc nulls last
+) d
+where not exists (
+    select 1 from {{ ref('int_transcript_keyword_scan') }} s
+    where s.video_id = d.video_id
+      and s.doc_created_at >= d.created_at
+)
+having count(*) > 0

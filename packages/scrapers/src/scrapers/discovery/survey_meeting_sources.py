@@ -47,7 +47,7 @@ import os
 import re
 from collections import Counter
 from dataclasses import asdict, dataclass, field
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 import time
 from typing import Any, Awaitable, Callable, Iterable, Optional, Protocol, Sequence, TypeVar
@@ -94,7 +94,7 @@ PLATFORMS_ALREADY_READ = frozenset({
     "youtube", "legistar", "suiteone", "granicus",
     "civicclerk", "civicplus_agenda_center", "escribe", "swagit", "civicweb",
     "iqm2", "primegov", "novusagenda", "cablecast", "municode_meetings",
-    "vimeo",
+    "vimeo", "powerdms",
 })
 
 MAX_HTML_BYTES = 3_000_000
@@ -271,7 +271,8 @@ class Warehouse(Protocol):
     def jurisdiction(self, jurisdiction_id: str) -> Optional[dict[str, Any]]: ...
     def websites(self, jurisdiction_id: str) -> list[dict[str, Any]]: ...
     def governments_with_websites(
-        self, types: Sequence[str], states: Sequence[str], resurvey: bool, limit: int = 0, retry_failed: bool = False
+        self, types: Sequence[str], states: Sequence[str], resurvey: bool, limit: int = 0, retry_failed: bool = False,
+        reread_none_before: Optional[str] = None,
     ) -> list[dict[str, Any]]: ...
 
 
@@ -295,14 +296,15 @@ SELECTABLE_TYPES = ("municipality", "county", "school_district", "township")
 
 def selection_sql(
     types: Sequence[str], states: Sequence[str], resurvey: bool, limit: int = 0, table_exists: bool = True,
-    retry_failed: bool = False,
+    retry_failed: bool = False, reread_none_before: Optional[str] = None,
 ) -> tuple[str, list[Any]]:
     """SQL + params for every government of ``types`` (in ``states``, if given) that has a website.
 
     Websites come from ``intermediate.int_jurisdiction_websites`` (the table ``websites()`` reads).
     Governments that already have a row in ``TABLE`` are skipped unless ``resurvey``; a survey that
     found nothing writes a ``none`` row, so it counts as surveyed. ``table_exists`` False (first run)
-    drops the skip clause.
+    drops the skip clause. ``reread_none_before`` (a date) selects instead the governments whose
+    site answered before that date and gave no meeting source (#4371).
     """
     unknown = sorted(set(types) - set(SELECTABLE_TYPES))
     if not types or unknown:
@@ -316,7 +318,13 @@ def selection_sql(
         "EXISTS (SELECT 1 FROM intermediate.int_jurisdiction_websites w "
         "WHERE w.jurisdiction_id = j.jurisdiction_id AND w.website_url IS NOT NULL)"
     )
-    if not resurvey and table_exists:
+    if reread_none_before and table_exists:
+        where.append(
+            f"EXISTS (SELECT 1 FROM {TABLE} m WHERE m.jurisdiction_id = j.jurisdiction_id "
+            f"AND m.platform = '{NONE_PLATFORM}' AND m.website_status = 'ok' AND m.surveyed_at < %s::date)"
+        )
+        params.append(reread_none_before)
+    elif not resurvey and table_exists:
         # --retry-failed: a site that timed out or had no address last time is read again.
         # A blocked site (403, 429, bot check) is not: that means stop (AGENTS.md, Scraping).
         # Neither is one whose robots.txt disallows us (a non-government host, #3048).
@@ -400,11 +408,13 @@ class PgWarehouse:
         )
 
     def governments_with_websites(
-        self, types: Sequence[str], states: Sequence[str], resurvey: bool, limit: int = 0, retry_failed: bool = False
+        self, types: Sequence[str], states: Sequence[str], resurvey: bool, limit: int = 0, retry_failed: bool = False,
+        reread_none_before: Optional[str] = None,
     ) -> list[dict[str, Any]]:
         row = self._one("SELECT to_regclass(%s) AS t", (TABLE,))
         sql, params = selection_sql(
-            types, states, resurvey, limit, table_exists=bool(row and row.get("t")), retry_failed=retry_failed
+            types, states, resurvey, limit, table_exists=bool(row and row.get("t")), retry_failed=retry_failed,
+            reread_none_before=reread_none_before,
         )
         return self._all(sql, params)
 
@@ -504,7 +514,12 @@ class PgWarehouse:
                 "data_center_site_id", "surveyed_at",
             ]
             surveyed = sorted({r["jurisdiction_id"] for r in rows})
-            cur.execute(f"DELETE FROM {TABLE} WHERE jurisdiction_id = ANY(%s)", (surveyed,))
+            # A Municode Meetings portal the sweep found (#4433) stays: the survey can't confirm one from the page,
+            # which never names the place, so a re-survey would otherwise drop it.
+            cur.execute(
+                f"DELETE FROM {TABLE} WHERE jurisdiction_id = ANY(%s) AND found_on IS DISTINCT FROM 'municode_sweep'",
+                (surveyed,),
+            )
             if rows:
                 extras.execute_values(
                     cur,
@@ -1086,15 +1101,56 @@ def vendor_probe_urls(gov: Government) -> list[str]:
     return urls
 
 
-def vendor_page_matches(html: str, probe_url: str, gov: Government) -> bool:
+def vendor_host_label(url_or_host: str) -> str:
+    """First label of a vendor host (``madison-al`` from ``https://madison-al.municodemeetings.com/``)."""
+    raw = (url_or_host or "").strip()
+    if not raw:
+        return ""
+    host = urlsplit(raw if "://" in raw else f"https://{raw}").hostname or raw
+    return host.split(".")[0].lower()
+
+
+def vendor_host_state_code(url_or_host: str) -> Optional[str]:
+    """Two-letter state encoded in a vendor host, if the host carries one.
+
+    Only the hyphen form is used (``madison-al``, ``wallercounty-tx``). Concatenated slugs
+    (``abilenetx``) still satisfy the positive state check via ``host.endswith(state)`` in
+    :func:`vendor_page_matches`, but are not treated as an encoded state for rejection: a bare
+    place name like ``franklin`` must not be read as Indiana.
+    """
+    label = vendor_host_label(url_or_host)
+    if not label or "-" not in label:
+        return None
+    tail = label.rsplit("-", 1)[-1]
+    if len(tail) == 2 and tail.upper() in STATE_NAMES:
+        return tail.upper()
+    return None
+
+
+def vendor_host_agrees_with_state(url_or_host: str, gov: Government) -> bool:
+    """False when the host encodes a state other than this government's (#4439)."""
+    encoded = vendor_host_state_code(url_or_host)
+    if not encoded:
+        return True
+    return encoded == (gov.state_code or "").upper()
+
+
+def vendor_page_matches(
+    html: str, probe_url: str, gov: Government, *, portal_url: Optional[str] = None
+) -> bool:
     """A vendor page is this government's when it names the government and its state.
 
-    The state may also be carried by the slug itself (``abilenetx``).
+    The state may also be carried by the slug itself (``abilenetx``, ``madison-al``). A host
+    that encodes a *different* state never matches, even when the page names the place (#4439):
+    Madison, Missouri must not keep ``madison-al.municodemeetings.com``.
     """
+    for url in (probe_url, portal_url):
+        if url and not vendor_host_agrees_with_state(url, gov):
+            return False
     text = re.sub(r"<[^>]+>", " ", html)
     if not names_government(text, gov):
         return False
-    host = (urlsplit(probe_url).hostname or "").split(".")[0]
+    host = vendor_host_label(probe_url)
     return names_state(text, gov) or host.endswith(gov.state_code.lower())
 
 
@@ -1108,7 +1164,9 @@ async def probe_vendor_hosts(gov: Government, fetcher: Fetcher) -> list[MeetingS
         if page.outcome != "ok" or not page.html:
             continue
         hit = classify_url(page.final_url)  # a redirect to the vendor's own site is not a portal
-        if hit and vendor_page_matches(page.html, url, gov):
+        # Match against the probe *and* the final URL: a same-name redirect to another state's
+        # portal (madison-mo → madison-al) must not be kept for the probing government (#4439).
+        if hit and vendor_page_matches(page.html, url, gov, portal_url=page.final_url):
             platform, canonical, media = hit
             found.append(MeetingSource(platform, canonical, media, "url_pattern"))
     return found
@@ -1258,6 +1316,8 @@ async def survey_government(gov: Government, websites: Sequence[str], fetcher: F
     # city's portal; a city agenda that mentions the district would then pass (#3046).
     if result.website_status != "ok" and gov.jurisdiction_type != "school_district":
         result.sources += await probe_vendor_hosts(gov, fetcher)
+    # Drop portals whose host encodes another state (madison-al under Madison, MO) (#4439).
+    result.sources = [s for s in result.sources if vendor_host_agrees_with_state(s.url, gov)]
     result.sources = merge_sources(result.sources)
     logger.info(
         "{} ({}): website {} — {} source(s)",
@@ -1479,11 +1539,13 @@ async def run(args: argparse.Namespace, wh: Warehouse) -> dict[str, Any]:
         elif all(g.jurisdiction_id != jid for g in governments):
             governments.append(_government(row))
     types = parse_csv(getattr(args, "types", None))
+    reread = getattr(args, "reread_none_before", None)
     if types:
         seen = {g.jurisdiction_id for g in governments}
         rows = wh.governments_with_websites(
             types, parse_csv(getattr(args, "states", None)), bool(getattr(args, "resurvey", False)), args.limit,
             retry_failed=bool(getattr(args, "retry_failed", False)),
+            **({"reread_none_before": reread} if reread else {}),
         )
         governments += [g for g in map(_government, rows) if g.jurisdiction_id not in seen]
     if args.limit:
@@ -1536,7 +1598,12 @@ async def run(args: argparse.Namespace, wh: Warehouse) -> dict[str, Any]:
     pending: list[GovernmentResult] = []
     try:
         for fut in asyncio.as_completed(tasks):
-            pending.append(await fut)
+            result = await fut
+            if reread and result.website_status != "ok":
+                # A site that failed this time must not replace what an earlier visit saved.
+                logger.info("{}: {} this time; the earlier result is kept", result.government.jurisdiction_id, result.website_status)
+                continue
+            pending.append(result)
             if len(pending) >= batch:
                 chunk, pending = pending, []
                 await save(chunk)
@@ -1569,6 +1636,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--retry-failed", action="store_true",
                    help="with --types, read again governments whose site was unreachable or missing last time "
                    "(never blocked ones)")
+    p.add_argument("--reread-none-before", metavar="YYYY-MM-DD", type=lambda v: date.fromisoformat(v).isoformat(),
+                   help="with --types, read again only governments whose site answered before this date and gave no meeting "
+                   "source; a site that fails this time keeps its earlier rows, so use --batch rather than --limit to run it in parts (#4371)")
     p.add_argument("--youtube-search", type=int, default=0, metavar="N",
                    help="at most N YouTube Data API channel searches (100 units each; default 0)")
     p.add_argument("--apply", action="store_true", help=f"write {TABLE} (dry run by default)")
@@ -1587,6 +1657,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     args = build_parser().parse_args(argv)
     if not args.data_center_sites and not args.jurisdiction_id and not args.types:
         build_parser().error("give --data-center-sites, --jurisdiction-id or --types")
+    if args.reread_none_before and not args.types:
+        build_parser().error("--reread-none-before needs --types")
     if args.types and set(parse_csv(args.types)) - set(SELECTABLE_TYPES):
         build_parser().error(f"--types must be some of {', '.join(SELECTABLE_TYPES)}")
     try:

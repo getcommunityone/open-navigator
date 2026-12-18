@@ -271,9 +271,10 @@ grants-refresh:
 #   make backup VERSION=v1.5.0    # dump both DBs (version-stamped) into the Drive folder
 #   make restore VERSION=v1.5.0   # restore that version's dumps from the Drive folder (DEV ONLY)
 #
-# BACKUP_DIR is a WSL symlink that points at the Google Drive for Desktop folder on
-# Windows (open-navigator-backups -> /mnt/i/My Drive/CommunityOne/open-navigator-backups). Writing
-# there means Google Drive auto-syncs the dumps off-machine — no rclone needed.
+# BACKUP_DIR is normally the repo's open-navigator-backups/ directory with the Google
+# Drive folder bind-mounted over it (#4377, #612). Writing there means Google Drive
+# auto-syncs the dumps off-machine — no rclone needed. A plain local directory is
+# refused by backup-preflight so dumps cannot silently stay on disk.
 #
 # pg_dump streams to a LOCAL staging dir first (BACKUP_STAGING, on fast ext4), then the
 # finished file is copied into the Drive folder. This sidesteps a known DriveFS-over-WSL
@@ -292,7 +293,7 @@ NEON_RESTORE_DB ?= open_navigator_serving
 # Mirrors RUNTIME_OWNED in packages/hosting/src/hosting/neon/sync_public_to_neon.py — the
 # same set the Neon serving DB already excludes (user accounts, OAuth state, social graph,
 # feed prefs). backup-public strips these so no personal user data leaves the machine.
-PII_EXCLUDE_TABLES ?= user contact_oauth_state social_follows user_lens_prefs user_locations user_signal_prefs meeting_document_gap_cache job_application_link contact_submission stance_response stance_choice_response person_claim person_profile_edit speaker_claim proximity_alerts user_email_pref email_send alert_match email_unsubscribe_event user_phone text_send follow_daily_count email_subscription_daily_count obituary_partner obituary city_question_ask city_question_reply newsletter_signup error_report community_site_claim community_site_statement community_site_takedown obituary_removal_request
+PII_EXCLUDE_TABLES ?= user contact_oauth_state social_follows user_lens_prefs user_locations user_signal_prefs meeting_document_gap_cache job_application_link contact_submission stance_response stance_choice_response person_claim person_profile_edit speaker_claim proximity_alerts user_email_pref email_send alert_match email_unsubscribe_event user_phone text_send user_neighborhood follow_daily_count email_subscription_daily_count obituary_partner obituary city_question_ask city_question_reply newsletter_signup error_report community_site_claim community_site_statement community_site_takedown obituary_removal_request
 # Postgres client tools. `pg_dump` must be >= the server it dumps (Neon is PG 17), and
 # `pg_restore` >= the dump's archive format — a mismatched major aborts the dump. We
 # AUTO-SELECT the newest client installed under /usr/lib/postgresql/*/bin, so PG 17 is used
@@ -332,31 +333,51 @@ setup-backup-drive:
 		exit 1; \
 	fi; \
 	mkdir -p "$$target"; \
-	ln -sfn "$$target" open-navigator-backups; \
-	test -d open-navigator-backups/ && echo "✅ Drive backup folder ready at open-navigator-backups → $$target"
-
-# Verify the Drive folder is reachable, and if not, diagnose *why* and print the exact
-# fix. Most common cause: the WSL symlink exists but the Drive letter never got mounted
-# (e.g. after a WSL restart with no /etc/fstab entry) — see web_docs/docs/quickstart.md.
-backup-preflight:
-	@test -d "$(BACKUP_DIR)/" && exit 0; \
-	echo "❌ $(BACKUP_DIR) does not resolve to a directory."; \
-	if [ -L "$(BACKUP_DIR)" ]; then \
-		tgt=$$(readlink "$(BACKUP_DIR)"); \
-		root=$$(printf '%s' "$$tgt" | grep -oE '^/mnt/[a-z]+'); \
-		letter=$$(printf '%s' "$$root" | sed -E 's:^/mnt/::' | tr a-z A-Z); \
-		echo "   Symlink → $$tgt"; \
-		if [ -n "$$root" ] && ! mountpoint -q "$$root" 2>/dev/null; then \
-			echo "   Drive letter $$letter: is not mounted in WSL. Mount it once (needs sudo password):"; \
-			echo "     sudo mkdir -p $$root && sudo mount -t drvfs '$$letter:' $$root"; \
-			echo "     echo '$$letter: $$root drvfs defaults 0 0' | sudo tee -a /etc/fstab   # persist across WSL restarts"; \
-			echo "   (Google Drive for Desktop must be running on Windows so $$letter: exists.)"; \
-		else \
-			echo "   Mount is present but the folder is missing. Create it: mkdir -p \"$$tgt\""; \
-		fi; \
-	else \
-		echo "   Symlink '$(BACKUP_DIR)' is missing. See web_docs/docs/quickstart.md (Google Drive folder one-time setup)."; \
+	if [ -L open-navigator-backups ]; then \
+		echo "🔄 Replacing dangling/wrong symlink open-navigator-backups with a directory for bind mount (#4377)..."; \
+		rm -f open-navigator-backups; \
 	fi; \
+	mkdir -p open-navigator-backups; \
+	# Old ln -sfn into this tracked directory nested a link inside it; remove those.
+	find open-navigator-backups -mindepth 1 -maxdepth 1 -type l -delete 2>/dev/null || true; \
+	if mountpoint -q open-navigator-backups 2>/dev/null; then \
+		sudo umount open-navigator-backups; \
+	fi; \
+	sudo mount --bind "$$target" open-navigator-backups; \
+	mountpoint -q open-navigator-backups && echo "✅ Drive backup folder ready at open-navigator-backups → $$target"
+
+# Verify dumps will land on the mounted Drive folder, and if not, diagnose *why*.
+# A plain local open-navigator-backups/ directory must not pass (#4377).
+backup-preflight:
+	@set -e; \
+	if [ ! -d "$(BACKUP_DIR)/" ]; then \
+		echo "❌ $(BACKUP_DIR) does not resolve to a directory."; \
+		if [ -L "$(BACKUP_DIR)" ]; then \
+			tgt=$$(readlink "$(BACKUP_DIR)"); \
+			root=$$(printf '%s' "$$tgt" | grep -oE '^/mnt/[a-z]+' || true); \
+			letter=$$(printf '%s' "$$root" | sed -E 's:^/mnt/::' | tr a-z A-Z); \
+			echo "   Symlink → $$tgt"; \
+			if [ -n "$$root" ] && ! mountpoint -q "$$root" 2>/dev/null; then \
+				echo "   Drive letter $$letter: is not mounted in WSL. Mount it once (needs sudo password):"; \
+				echo "     sudo mkdir -p $$root && sudo mount -t drvfs '$$letter:' $$root"; \
+				echo "     echo '$$letter: $$root drvfs defaults 0 0' | sudo tee -a /etc/fstab   # persist across WSL restarts"; \
+				echo "   (Google Drive for Desktop must be running on Windows so $$letter: exists.)"; \
+			else \
+				echo "   Mount is present but the folder is missing. Create it: mkdir -p \"$$tgt\""; \
+			fi; \
+		else \
+			echo "   Run: make setup-backup-drive   (see web_docs/docs/quickstart.md, Google Drive folder one-time setup)."; \
+		fi; \
+		exit 1; \
+	fi; \
+	real=$$(readlink -f "$(BACKUP_DIR)" 2>/dev/null || printf '%s' "$(BACKUP_DIR)"); \
+	if mountpoint -q "$(BACKUP_DIR)" 2>/dev/null; then exit 0; fi; \
+	case "$$real" in \
+		*/My\ Drive/*|*/MyDrive/*) exit 0 ;; \
+	esac; \
+	echo "❌ $(BACKUP_DIR) is not the Google Drive backup folder (resolved to $$real)."; \
+	echo "   Dumps would stay on this machine. Run: make setup-backup-drive"; \
+	echo "   Or set BACKUP_DIR to the mounted path under My Drive (or MyDrive)."; \
 	exit 1
 
 backup:
