@@ -261,6 +261,15 @@ describe('the front page', () => {
     expect(html).toContain('not photos of real places')
   })
 
+  it('leads with this week so far when the week is still going (#4584)', () => {
+    const sections = { meetings: [line({ title: 'City Council', occurred_on: '2026-12-15', source_url: video })] }
+    const live = draw(<TopStories edition={edition(sections, { week_start: '2026-12-14', is_live: true })} place={town} today="2026-12-18" />)
+    expect(live).toContain('this week so far (')
+    const done = draw(<TopStories edition={edition(sections, { week_start: '2026-12-07' })} place={town} today="2026-12-18" />)
+    expect(done).toContain('last week (')
+    expect(done).not.toContain('so far')
+  })
+
   it('says how long ago the week was, and offers pills for the other weeks (#4395)', () => {
     expect(weekAgo('2026-12-14', '2026-12-17')).toBe('This week')
     expect(weekAgo('2026-12-07', '2026-12-17')).toBe('Last week')

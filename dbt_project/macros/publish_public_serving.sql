@@ -283,6 +283,8 @@
         "_s.jurisdiction_id in (select jurisdiction_id from gold.jurisdictions where state_code in {{states}})",
     'weekly_edition_item':
         "_s.jurisdiction_id in (select jurisdiction_id from gold.jurisdictions where state_code in {{states}})",
+    'weekly_edition_live_item':
+        "_s.jurisdiction_id in (select jurisdiction_id from gold.jurisdictions where state_code in {{states}})",
     'meeting_vote':                        "_s.state_code in {{states}}",
     'meeting_headline':
         "_s.video_id in (select video_id from gold.event_youtube_with_jurisdiction where state_code in {{states}})",
@@ -429,7 +431,7 @@
     'governing_body', 'meeting_body', 'body_membership', 'body_recent_speaker',
     'trending_term', 'trending_term_evidence',
     'news_story',
-    'weekly_edition', 'weekly_edition_item'
+    'weekly_edition', 'weekly_edition_item', 'weekly_edition_live_item'
 ] -%}
 
 {#- Per-relation column projections. Anything not listed here is published as a
@@ -705,6 +707,10 @@ where exists (select 1 from kept_org_ids k where k.master_org_id = g.grantor_mas
     'weekly_edition_item': [
         'create unique index if not exists weekly_edition_item_pkey on public.weekly_edition_item (weekly_edition_item_id)',
         'create index if not exists weekly_edition_item_edition_idx on public.weekly_edition_item (jurisdiction_id, week_start, section, rank_in_section)'
+    ],
+    'weekly_edition_live_item': [
+        'create unique index if not exists weekly_edition_live_item_pkey on public.weekly_edition_live_item (weekly_edition_live_item_id)',
+        'create index if not exists weekly_edition_live_item_edition_idx on public.weekly_edition_live_item (jurisdiction_id, week_start, section, rank_in_section)'
     ],
     'meeting_body': [
         'create unique index if not exists meeting_body_pkey on public.meeting_body (meeting_body_id)',

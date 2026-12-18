@@ -1050,3 +1050,8 @@ outputPorts:
   contractId: open-navigator-public-weekly_edition_item
   type: table
   description: One row per line of a weekly edition.
+- name: weekly_edition_live_item
+  version: 1.0.0
+  contractId: open-navigator-public-weekly_edition_live_item
+  type: table
+  description: 'The week in progress, so far (#4584): the lines weekly_edition_item will publish for it once the week ends, from the same records and rules, rebuilt on every run.'

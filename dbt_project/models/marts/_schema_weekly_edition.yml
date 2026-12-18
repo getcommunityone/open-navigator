@@ -349,3 +349,111 @@ models:
       - name: meeting_count
         description: "Topic lines: the meetings that week it came up in (a plain count, not a trend)."
         data_type: integer
+
+  - name: weekly_edition_live_item
+    description: >
+      The week in progress, so far (#4584): the lines weekly_edition_item will publish for it once the week ends,
+      from the same records and rules, rebuilt on every run. The website shows it; the newsletter never does
+      (GET /api/editions lists it only with include_live=true). Grain: one row per (jurisdiction_id, week_start,
+      section, source_id).
+    config:
+      contract:
+        enforced: true
+    constraints:
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+      - type: foreign_key
+        columns: [from_jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [jurisdiction_id, week_start, section, source_id]
+    columns:
+      - name: weekly_edition_live_item_id
+        description: "Primary key: md5 of jurisdiction_id, week_start, section and source_id."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: primary_key
+        data_tests:
+          - unique
+          - not_null
+      - name: jurisdiction_id
+        description: "The place the live week is shown for. FK -> jurisdictions."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: week_start
+        description: "Monday of the week in progress (the Monday after the last published week)."
+        data_type: date
+        constraints:
+          - type: not_null
+      - name: section
+        description: "decisions, meetings, topics (at most 10, the most-discussed) or next_week."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: rank_in_section
+        description: "Order within the section, as in weekly_edition_item."
+        data_type: integer
+        constraints:
+          - type: not_null
+      - name: from_jurisdiction_id
+        description: "The government the line is about (in a county roll-up, a member place). FK -> jurisdictions."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: title
+        description: "Copied from the source record."
+        data_type: text
+      - name: summary
+        description: "Copied from the source record."
+        data_type: text
+      - name: source_kind
+        description: "decision, meeting, topic or upcoming."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: source_id
+        description: "The source record's id."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: source_url
+        description: "The recording or agenda link."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: start_seconds
+        description: "Moment in the recording, when known."
+        data_type: integer
+      - name: occurred_on
+        description: "Meeting date, or the agenda item's date."
+        data_type: date
+      - name: body_name
+        description: "The body that met, when known."
+        data_type: text
+      - name: outcome
+        description: "Decision lines: the outcome."
+        data_type: text
+      - name: votes_yes
+        description: "Decision lines: yes votes, when known."
+        data_type: integer
+      - name: votes_no
+        description: "Decision lines: no votes, when known."
+        data_type: integer
+      - name: decision_count
+        description: "Meeting lines: decisions found; null while still being analysed."
+        data_type: integer
+      - name: meeting_count
+        description: "Topic lines: meetings that week it came up in."
+        data_type: integer
+      - name: built_at
+        description: "When this run built the table: the live week is as of then."
+        data_type: timestamptz
+        constraints:
+          - type: not_null
