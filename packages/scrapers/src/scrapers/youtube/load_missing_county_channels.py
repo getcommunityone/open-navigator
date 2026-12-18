@@ -494,7 +494,7 @@ def _searched_channel_rejection(
     if other_gov:
         return ("rejected_other_government", other_gov)
 
-    if _OTHER_BODY_RE.search(title):
+    if _names_another_body(title, jurisdiction_name, jurisdiction_type):
         return ("rejected_search_gate", "names_another_body")
 
     links_back = channel.get("back_links_to_jurisdiction_website")
@@ -546,6 +546,21 @@ _OTHER_BODY_RE = re.compile(
     r"university|college)\b",
     re.IGNORECASE,
 )
+
+
+def _names_another_body(title: str, jurisdiction_name: str, jurisdiction_type: str) -> bool:
+    """True when ``title`` names a body that isn't the place's government (a school, sheriff, church, newsroom).
+
+    A special district's own name can hold one of those words (a fire, library or hospital district), so for one only
+    the words outside its name count: "North Tahoe Fire Protection District" is that district, "North Tahoe Fire
+    Department" is not the North Tahoe Public Utility District (#4557).
+    """
+    if (jurisdiction_type or "").strip().lower() == "special_district":
+        own = set(_plain_words(jurisdiction_name).split())
+        title = " ".join(w for w in _plain_words(title).split() if w not in own)
+    return _OTHER_BODY_RE.search(title) is not None
+
+
 _GOVERNMENT_WORDS = frozenset(
     ["city", "town", "village", "borough", "county", "parish", "government", "govt", "gov", "council", "commission", "commissioners", "board", "meeting", "meetings", "unified", "consolidated", "metro"]
 )

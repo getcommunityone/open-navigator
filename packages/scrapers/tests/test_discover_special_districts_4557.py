@@ -113,3 +113,12 @@ def test_a_loaded_special_district_is_stamped_by_its_census_id() -> None:
     assert f"UPDATE {SPECIAL}" in sql and "int_jurisdictions" not in sql
     assert params == ("special_district_05403101900000", "05403101900000")
     conn.commit.assert_called()
+
+
+def test_a_fire_district_s_own_name_is_not_another_body() -> None:
+    """A fire, library or hospital district names itself with the word the other-body rule refuses (#4557)."""
+    name = "North Tahoe Fire Protection District"
+    assert not mod._names_another_body("North Tahoe Fire Protection District", name, "special_district")
+    assert mod._names_another_body("North Tahoe Fire Protection District", name, "municipality")
+    assert mod._names_another_body("North Tahoe Fire Department", "North Tahoe Public Utility District", "special_district")
+    assert mod._names_another_body("Leominster High School", "Leominster Housing Authority", "special_district")
