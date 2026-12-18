@@ -33,7 +33,7 @@ approve-with-nits.
 
 | Check | Status |
 |---|---|
-| Frontend Build | failed once on afd6eb9 (a suite failed to load and the Node 20 vitest reporter crashed printing it); the full suite (467 files) passes locally on Node 22; re-run on the new head |
+| Frontend Build | failed on afd6eb9 and 5868d22: `DecisionDetail.test.tsx` failed to load on Node 20 because it pulled in `DocumentViewer` → react-pdf, whose pdfjs calls `Promise.withResolvers` (Node 22+). Fixed by mocking `DocumentViewer` as the other page tests do; passes under Node 20.20.2 locally. Re-run on the new head |
 | Documentation Build | pass on afd6eb9; re-run on the new head |
 | Backend Tests | pass on afd6eb9; re-run on the new head |
 | API Types | pass on afd6eb9; re-run on the new head |

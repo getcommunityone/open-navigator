@@ -10,6 +10,8 @@ vi.mock('../components/actions/RecordActions', () => ({ default: () => null }))
 vi.mock('../components/ReportMistake', () => ({ default: () => null }))
 vi.mock('../components/DecisionPublicComment', () => ({ default: () => null }))
 vi.mock('../components/bills/MeetingBillLinks', () => ({ BillsMentioned: () => null }))
+// react-pdf's pdfjs needs Promise.withResolvers (Node 22); CI runs Node 20, where the suite failed to load.
+vi.mock('../components/DocumentViewer', () => ({ default: () => null }))
 
 const ID = 'abc123'
 
