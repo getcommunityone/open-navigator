@@ -22,7 +22,7 @@ describe('heroPoints', () => {
     // Short, so it never repeats the title's basis line word for word (#1134).
     expect(p[0]!.line).toBe('1,234 meetings across 17 states where the public spoke against data centers.')
     expect(p[1]!.line).toBe('42 meetings tabled, denied or paused a data center.')
-    expect(p[2]!.line).toBe('In 9 meetings across 4 states, officials were for data centers and most public speakers against.')
+    expect(p[2]!.line).toBe('In 9 meetings across 4 states, officials were mostly for data centers and most public speakers against.')
   })
 
   it('uses singular forms for 1', () => {
@@ -32,7 +32,7 @@ describe('heroPoints', () => {
     )
     expect(p[0]!.line).toBe('1 meeting across 1 state where the public spoke against data centers.')
     expect(p[1]!.line).toBe('1 meeting tabled, denied or paused a data center.')
-    expect(p[2]!.line).toBe('In 1 meeting across 1 state, officials were for data centers and most public speakers against.')
+    expect(p[2]!.line).toBe('In 1 meeting across 1 state, officials were mostly for data centers and most public speakers against.')
   })
 
   it('leaves out points without data and renumbers', () => {
@@ -63,7 +63,7 @@ describe('heroPoints', () => {
     expect(p.map((x) => x.line)).toEqual([
       '14 meetings in Arizona where the public spoke against data centers.',
       'Nationally: 42 meetings tabled, denied or paused a data center.',
-      'Nationally: In 9 meetings across 4 states, officials were for data centers and most public speakers against.',
+      'Nationally: In 9 meetings across 4 states, officials were mostly for data centers and most public speakers against.',
     ])
   })
   it("falls back to the place's hand count, then to the national reading", () => {
@@ -94,7 +94,7 @@ describe('splitHeroPoints: a state list holds only the state numbers (#1708)', (
     expect(own.map((x) => [x.n, x.line])).toEqual([[1, '14 meetings in Texas where the public spoke against data centers.']])
     expect(across.map((x) => [x.n, x.line])).toEqual([
       [1, '42 meetings tabled, denied or paused a data center.'],
-      [2, 'In 9 meetings across 4 states, officials were for data centers and most public speakers against.'],
+      [2, 'In 9 meetings across 4 states, officials were mostly for data centers and most public speakers against.'],
     ])
     expect(own.some((x) => /nationally|across \d+ states/i.test(x.line))).toBe(false)
   })
@@ -129,7 +129,7 @@ describe('storyHeroPoints reads the topic\'s readings for the map\'s meetings (#
     })
     expect(p[0]!.line).toBe('55 meetings across 9 states where the public spoke against data centers.')
     expect(p[1]!.line).toBe('42 meetings tabled, denied or paused a data center (counted from recorded decisions, a different set from the map’s).')
-    expect(p[2]!.line).toBe('In 6 meetings across 3 states, officials were for data centers and most public speakers against.')
+    expect(p[2]!.line).toBe('In 6 meetings across 3 states, officials were mostly for data centers and most public speakers against.')
   })
 
   it('never falls back to the older set\'s count when the reading has none', () => {
@@ -142,6 +142,15 @@ describe('storyHeroPoints reads the topic\'s readings for the map\'s meetings (#
 
   it('keeps the older counts when no reading is given', () => {
     expect(storyHeroPoints(positions, null, null)[0]!.line).toContain('1,234 meetings')
+  })
+
+  it('never claims the older audit-only for count when no reading is given (#4566)', () => {
+    const withFor = { available: true, totals: speakers, lean_totals: { ...lean, public_for_meetings: 77 }, scope_lean_totals: { public_against_meetings: 300, public_for_meetings: 66 }, by_state: [] } as never
+    const national = storyHeroPoints(withFor, null, null, null)
+    expect(national[0]!.line).not.toContain(', and')
+    expect(national.some((x) => x.line.includes('77'))).toBe(false)
+    const placed = storyHeroPoints(withFor, withFor, 'Alabama', null)
+    expect(placed.some((x) => x.line.includes('66') || x.line.includes('77'))).toBe(false)
   })
 })
 

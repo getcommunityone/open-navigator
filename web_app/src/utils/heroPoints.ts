@@ -162,8 +162,8 @@ export function heroPoints(
       title: 'Where officials and speakers differed',
       line:
         pDisagree > 0
-          ? `In ${plural(pDisagree, 'meeting')}${inPlace}, officials were for data centers and most public speakers against.`
-          : nat(`${meetingsAcross(disagree, num(lean?.disagreement_states)).replace(/^in /, 'In ')}, officials were for data centers and most public speakers against.`),
+          ? `In ${plural(pDisagree, 'meeting')}${inPlace}, officials were mostly for data centers and most public speakers against.`
+          : nat(`${meetingsAcross(disagree, num(lean?.disagreement_states)).replace(/^in /, 'In ')}, officials were mostly for data centers and most public speakers against.`),
       national: (pDisagree > 0 ? false : Boolean(place)) || undefined,
     })
   }
@@ -197,12 +197,14 @@ export function storyHeroPoints(
   if (!national?.available) return []
   // #2077: with the topic's readings at hand, the public-against and officials-against counts are those readings' (the meetings
   // the map and the headline count); `stopped_meetings` has no reading and stays the data-center decisions' own count.
-  const lean = read ? { ...national.lean_totals, ...readFields(read.national) } : national.lean_totals
+  // Without the readings, the older lean's `public_for_meetings` is Jev's audit-only "mostly supported" set (hand checks found
+  // it unreliable), so it is dropped and point 1 leaves the for clause out rather than claim it (#4566).
+  const lean = read ? { ...national.lean_totals, ...readFields(read.national) } : { ...national.lean_totals, public_for_meetings: null }
   const placeLean = scoped?.available ? scoped.scope_lean_totals : null
   const place = placeLabel
     ? {
         label: placeLabel,
-        lean: read ? { ...placeLean, ...readFields(read.place) } : placeLean,
+        lean: read ? { ...placeLean, ...readFields(read.place) } : placeLean ? { ...placeLean, public_for_meetings: null } : placeLean,
         speakers: scoped?.available ? scoped.totals : null,
       }
     : null
