@@ -119,3 +119,23 @@ def test_the_access_log_masks_a_readers_zip_and_point():
     assert RedactingLogFilter().filter(record)
     assert record.args[2] == f"/api/health-centers/nearby?zip={MASK}&limit=3"
     assert record.args[4] == 200
+
+
+def test_default_values_follow_the_environment_and_are_reused(monkeypatch):
+    # #4513: the list is built once per environment, not once per line, and a change is still seen.
+    from core_lib import redact
+
+    monkeypatch.setenv("TEST_4513_API_KEY", "first-long-secret-value")
+    assert redact_secrets("a first-long-secret-value b") == "a *** b"
+    calls: list[int] = []
+    real = redact.env_secret_values
+    monkeypatch.setattr(redact, "env_secret_values", lambda *a, **k: calls.append(1) or real(*a, **k))
+    for _ in range(5):
+        assert redact_secrets("a first-long-secret-value b") == "a *** b"
+    assert calls == []
+    monkeypatch.setenv("TEST_4513_API_KEY", "second-long-secret-value")
+    assert redact_secrets("first-long-secret-value second-long-secret-value") == "first-long-secret-value ***"
+    assert calls == [1]
+    monkeypatch.delenv("TEST_4513_API_KEY")
+    assert redact_secrets("second-long-secret-value") == "second-long-secret-value"
+
