@@ -119,6 +119,16 @@ Government spending follows the same rule:
 - **Public spending** shows only approved public money: denied, withdrawn, only-presented and only-discussed
   decisions are left out, private developer costs are left out, and two instruments for the same project count once
   ([#4217](https://github.com/getcommunityone/open-navigator/issues/4217)). The lens is empty when none remain.
+  Since [#4485](https://github.com/getcommunityone/open-navigator/issues/4485):
+  - Each decision counts the largest of its own public money items (`event_financial_item`, government money going
+    out), never the decision's `net_dollar_impact`, which can mix in a private project.
+  - Revenue (fees, fines, taxes, levies), a company's own investment in a tax abatement, and items described as
+    proposals, scenarios, estimates, requests or hyperbole are not spending.
+  - An outcome is approved only when nothing in it negates or refuses the approval ("disapproved", "not accepted",
+    "failed", "tabled", "no formal vote").
+  - Contract lines found by a search are no longer added: they carry no approval or funding check.
+  - The headline has an ⓘ that says what is added up and what is left out, and that the amounts come from AI readings
+    of meetings.
 
 ## What each page ends in
 

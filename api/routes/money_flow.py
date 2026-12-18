@@ -30,7 +30,6 @@ from api.place_scope import (
     COUNTY_OF_SQL,
     clean_place_id,
     place_by_id,
-    place_meeting_ids_sql,
     shares_city_name,
 )
 from api.routes.local_finance import (
@@ -155,6 +154,8 @@ class FlowLens(BaseModel):
     # grants / nonprofit list behind the summed total). None = not clickable.
     head_url: Optional[str] = None
     count_label: str = ""
+    # How the headline figure was worked out, in plain sentences, for the ⓘ beside it (#4485). None = no ⓘ.
+    how_calculated: Optional[str] = None
     nodes: List[FlowNode] = []
     links: List[FlowLink] = []
     placeholder: bool = True
@@ -181,10 +182,24 @@ _OUTCOME_APPROVED_RE = (
     r"(approv|adopt|pass|authoriz|award|grant|ratif|confirm|accept)"
 )
 _OUTCOME_NOT_RECOMMEND_RE = r"recommend"
-# amount_type values that are government money moving (not a private bid/estimate)
+# #4485: a negated or refused approval is not an approval ("disapproved", "not accepted", "failed to pass").
+_OUTCOME_NEGATED_RE = (
+    r"(disapprov|unapprov|\bnot\s+(be\s+|been\s+)?(approv|adopt|pass|accept|authoriz|award|ratif|confirm)|n't\s+(approv|adopt|pass|accept)|"
+    r"\bno\s+(formal\s+)?(action|vote)|den(y|ied)|reject|fail|defeat|\btable|defer|withdr[ae]w|postpon|veto)"
+)
+# amount_type values that are government money going out (not a private bid/estimate). #4485: revenue coming in
+# (fee, fine, tax, levy) is not spending, so it is left out.
 _PUBLIC_AMOUNT_TYPE_RE = (
-    r"(appropriat|expenditure|contract|grant|loan|bond|fee|fine|tax|levy|"
+    r"(appropriat|expenditure|contract|grant|loan|bond|"
     r"reimburs|budget|capital|personnel)"
+)
+# #4485: "capital investment" and "investment value" are a company's own money in a tax abatement, and an assessed
+# value or revenue is not money spent, so these amount types are left out even when "capital" or "budget" matches.
+_NOT_SPENDING_AMOUNT_TYPE_RE = r"(investment|abatement|incentive|valuation|value|revenue|savings|request|application|estimat|projected|potential)"
+# An item described as a proposal, a scenario, an estimate or a request, or one the reading itself calls hyperbole, is
+# not money the decision approved.
+_NOT_APPROVED_ITEM_RE = (
+    r"(propos|scenario|estimat|projected|potential|request|application|hyperbole|criticiz|savings|shortfall|if approved)"
 )
 # Postgres POSIX regex (not Python): plain alternation; "private" also catches
 # "privately funded" / "private party", which is what we want to leave out.
@@ -196,24 +211,24 @@ def outcome_is_approved(outcome: Any) -> bool:
     text = (str(outcome) if outcome is not None else "").strip().lower()
     if not text:
         return False
-    if re.search(_OUTCOME_NOT_RECOMMEND_RE, text):
+    if re.search(_OUTCOME_NOT_RECOMMEND_RE, text) or re.search(_OUTCOME_NEGATED_RE, text):
         return False
     return bool(re.search(_OUTCOME_APPROVED_RE, text))
 
 
 def dedupe_spending_by_subject(rows: list[Any]) -> list[Any]:
-    """Keep the largest |amount| per subject_key (or per decision when no key)."""
+    """Keep the largest public amount per subject_key (or per decision when no key)."""
     best: dict[str, Any] = {}
     order: list[str] = []
     for r in rows:
         key = (str(r["subject_key"]).strip() if r.get("subject_key") else "") or str(
             r["event_decision_id"]
         )
-        amount = abs(float(r["net_dollar_impact"] or 0))
+        amount = abs(float(r["public_spend_amount"] or 0))
         if key not in best:
             best[key] = r
             order.append(key)
-        elif amount > abs(float(best[key]["net_dollar_impact"] or 0)):
+        elif amount > abs(float(best[key]["public_spend_amount"] or 0)):
             best[key] = r
     return [best[k] for k in order]
 
@@ -223,10 +238,29 @@ def dedupe_spending_by_subject(rows: list[Any]) -> list[Any]:
 # "top N biggest decisions" behaviour; a search query or a WHEN selection narrows it.
 # LIMIT is an over-fetch so Python can drop non-approved / private rows and dedupe
 # subjects without under-filling the Sankey.
-_PUBLIC_SPEND_EXISTS = f"""
-      EXISTS (
-        SELECT 1
-        FROM event_decision d
+# #4485: the amount shown is the largest of the decision's own public money items (government money going out, not
+# developer or private funding), never the decision-level net_dollar_impact, which can mix in a private project's cost.
+# The largest item, not the sum, so an appropriation and the contract it pays for are not added together.
+_SPENDING_SQL = f"""
+    WITH cand AS (
+        SELECT event_decision_id, title, net_dollar_impact, outcome, occurred_at,
+               votes_yes, votes_no, total_votes, jurisdiction_id, subject_key
+        FROM item_interestingness
+        WHERE net_dollar_impact IS NOT NULL AND net_dollar_impact <> 0
+          AND ($1::text IS NULL OR state_code = $1)
+          AND ($2::text IS NULL OR jurisdiction_name ILIKE $2)
+          AND ($3::text IS NULL OR title ILIKE $3)
+          AND ($4::int  IS NULL OR (occurred_at IS NOT NULL
+                                    AND occurred_at >= (now() - make_interval(days => $4))))
+          AND ($6::text IS NULL OR jurisdiction_id = $6)
+        ORDER BY abs(net_dollar_impact) DESC
+        LIMIT $5
+    ),
+    pub AS (
+        -- Only the candidates' own items are looked up, in one join (#4485).
+        SELECT c.event_decision_id, max(f.amount) AS public_spend_amount
+        FROM cand c
+        JOIN event_decision d ON d.event_decision_id = c.event_decision_id
         CROSS JOIN LATERAL jsonb_array_elements_text(
             CASE WHEN jsonb_typeof(d.financial_item_refs) = 'array'
                  THEN d.financial_item_refs ELSE '[]'::jsonb END
@@ -234,48 +268,30 @@ _PUBLIC_SPEND_EXISTS = f"""
         JOIN event_financial_item f
           ON f.analysis_id = d.analysis_id
          AND f.financial_item_id = refs.fin_ref
-         AND f.amount IS NOT NULL AND f.amount <> 0
-        WHERE d.event_decision_id = item_interestingness.event_decision_id
+        WHERE f.amount IS NOT NULL AND f.amount > 0
           AND lower(trim(coalesce(f.amount_type, ''))) ~ '{_PUBLIC_AMOUNT_TYPE_RE}'
+          AND lower(trim(coalesce(f.amount_type, ''))) !~ '{_NOT_SPENDING_AMOUNT_TYPE_RE}'
           AND lower(coalesce(f.funding_source, '')) !~ '{_PRIVATE_FUNDING_RE}'
-      )
+          AND lower(coalesce(f.event_description, '')) !~ '{_NOT_APPROVED_ITEM_RE}'
+        GROUP BY c.event_decision_id
+    )
+    SELECT cand.*, pub.public_spend_amount
+    FROM cand LEFT JOIN pub ON pub.event_decision_id = cand.event_decision_id
+    ORDER BY abs(cand.net_dollar_impact) DESC
 """
 
-_SPENDING_SQL = f"""
-    SELECT event_decision_id, title, net_dollar_impact, outcome, occurred_at,
-           votes_yes, votes_no, total_votes, jurisdiction_id, subject_key,
-           {_PUBLIC_SPEND_EXISTS} AS is_public_spend
-    FROM item_interestingness
-    WHERE net_dollar_impact IS NOT NULL AND net_dollar_impact <> 0
-      AND ($1::text IS NULL OR state_code = $1)
-      AND ($2::text IS NULL OR jurisdiction_name ILIKE $2)
-      AND ($3::text IS NULL OR title ILIKE $3)
-      AND ($4::int  IS NULL OR (occurred_at IS NOT NULL
-                                AND occurred_at >= (now() - make_interval(days => $4))))
-      AND ($6::text IS NULL OR jurisdiction_id = $6)
-    ORDER BY abs(net_dollar_impact) DESC
-    LIMIT $5
-"""
 
-# Contract / financial-item grain — a DIFFERENT table & grain from the decisions
-# above. Only searched when there is a query (many carry extraction-noise mega-
-# amounts, so they must not pollute the default top-by-size view). amount > 0 drops
-# zero-value "agreement" placeholders. item_date is the award/payment/effective date
-# (NULL until the analysis prompt populates it) — the window filter is NULL-tolerant
-# so undated contracts are never silently hidden.
-_CONTRACTS_SQL = f"""
-    SELECT event_financial_item_id, event_description, amount, amount_type,
-           funding_source, item_date, item_date_type
-    FROM event_financial_item
-    WHERE amount IS NOT NULL AND amount > 0
-      AND event_description ILIKE $1
-      AND ($2::text IS NULL OR state_code = $2)
-      AND ($3::text IS NULL OR jurisdiction_name ILIKE $3)
-      AND ($4::int  IS NULL OR item_date IS NULL OR item_date >= (current_date - $4::int))
-      AND ($5::text IS NULL OR analysis_id IN ({place_meeting_ids_sql('$5')}))
-    ORDER BY amount DESC
-    LIMIT 10
-"""
+#: The ⓘ beside the spending headline (#4485): what is added up, and what is left out.
+SPENDING_HOW_CALCULATED = (
+    "This adds up the {n} largest approved decisions in meeting records we have read, one per subject. "
+    "Each decision counts only its largest item of government money going out (an appropriation, contract, grant, loan, "
+    "bond, budget or capital item), as read from the meeting. "
+    "Developer and other private money, a company's own investment in a tax break, fees, fines and taxes coming in, "
+    "items described as proposals, scenarios, estimates or requests, "
+    "and decisions that were denied, withdrawn, tabled or only discussed are left out. "
+    "It is not the government's whole budget, and amounts come from AI reading of meetings, so check the decision "
+    "before quoting it."
+)
 
 
 async def _spending(
@@ -294,7 +310,7 @@ async def _spending(
     city_like = f"%{city}%" if city and not jurisdiction_id else None
     limit = 10 if q_like else 6
     # Over-fetch so approved/public filters and subject dedupe still fill the lens (#4217).
-    fetch_limit = max(limit * 5, 30)
+    fetch_limit = max(limit * 20, 120)
     days = _window_days(window)
     try:
         rows = await conn.fetch(
@@ -304,12 +320,12 @@ async def _spending(
         logger.warning("money-flow spending failed: {}", exc)
         return lens
 
-    # #4217: approved outcomes only, public money only, one row per subject.
+    # #4217/#4485: approved outcomes only, counted only for their own public money items, one row per subject.
     kept: List[Any] = []
     for r in rows:
         if not outcome_is_approved(r["outcome"]):
             continue
-        if not r["is_public_spend"]:
+        if not r["public_spend_amount"] or float(r["public_spend_amount"]) <= 0:
             continue
         kept.append(r)
     kept = dedupe_spending_by_subject(kept)
@@ -327,39 +343,12 @@ async def _spending(
         if (r["total_votes"] or 0) > 0:
             sub_parts.append(f"{r['votes_yes']}–{r['votes_no']}")
         items.append({
-            "amount": abs(float(r["net_dollar_impact"])),
+            "amount": abs(float(r["public_spend_amount"])),
             "title": r["title"] or "Untitled decision",
             "subtitle": " · ".join(sub_parts) or None,
             "url": f"/decisions/{r['event_decision_id']}",
             "source_label": "decision",
         })
-
-    # Only fold in contracts/financial line-items when the user is searching, so a
-    # specific item (e.g. a small water-plant contract) becomes reachable without
-    # swamping the default view with noise-prone mega-amounts.
-    if q_like:
-        try:
-            crows = await conn.fetch(_CONTRACTS_SQL, q_like, state_code, city_like, days, jurisdiction_id)
-        except Exception as exc:  # noqa: BLE001
-            logger.warning("money-flow contracts failed: {}", exc)
-            crows = []
-        # Contracts have no reliable decision link, so they drill to the scoped
-        # decisions map (honest broad target) rather than a fabricated decision page.
-        c_url = f"/decisions-map?state={quote(state_code)}" if state_code else "/decisions-map"
-        for r in crows:
-            sub_bits = [(r["amount_type"] or "").strip()]
-            if r["item_date"]:
-                # e.g. "award 2026-02-14" — label by what the date represents when known.
-                sub_bits.append(f"{(r['item_date_type'] or 'dated').strip()} {r['item_date'].isoformat()}")
-            sub_bits.append((r["funding_source"] or "").strip())
-            sub = " · ".join(p for p in sub_bits if p)
-            items.append({
-                "amount": abs(float(r["amount"])),
-                "title": r["event_description"] or "Financial item",
-                "subtitle": sub or None,
-                "url": c_url,
-                "source_label": r["amount_type"] or "contract",
-            })
 
     if not items:
         return lens
@@ -379,11 +368,8 @@ async def _spending(
     nodes = [FlowNode(name=_trunc(src, 24), url=src_url)]
     links: List[FlowLink] = []
     total = 0.0
-    n_contracts = 0
     for it in items:
         total += it["amount"]
-        if it["source_label"] != "decision":
-            n_contracts += 1
         nodes.append(FlowNode(name=_trunc(it["title"], 40), url=it["url"]))
         links.append(FlowLink(
             source=0, target=len(nodes) - 1, value=it["amount"], value_label=money_fmt(it["amount"]),
@@ -394,14 +380,11 @@ async def _spending(
         ))
     lens.nodes, lens.links, lens.placeholder = nodes, links, False
     lens.head_amount = money_fmt(total)
-    # #4217: the total is approved public money only (denied / private / duplicate subjects left out).
-    lens.head_label = "in approved public spending" + ("" if n_contracts else " decisions")
+    # #4217/#4485: the total is approved public money only (denied / private / duplicate subjects / revenue left out).
+    lens.head_label = "in approved public spending decisions"
     lens.head_url = f"/decisions-map?state={quote(state_code)}" if state_code else "/decisions-map"
-    n_dec = len(links) - n_contracts
-    count = f"{n_dec} decisions" if n_dec else ""
-    if n_contracts:
-        count = f"{count} · {n_contracts} contracts" if count else f"{n_contracts} contracts"
-    lens.count_label = count
+    lens.count_label = f"{len(links)} decision" + ("" if len(links) == 1 else "s")
+    lens.how_calculated = SPENDING_HOW_CALCULATED.format(n=len(links))
     return lens
 
 

@@ -12369,6 +12369,8 @@ export interface components {
             head_label: string;
             /** Head Url */
             head_url?: string | null;
+            /** How Calculated */
+            how_calculated?: string | null;
             /**
              * Links
              * @default []

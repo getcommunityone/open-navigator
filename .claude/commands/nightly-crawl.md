@@ -297,7 +297,9 @@ before publishing**. Report the failing node and its error line, and open a `bug
 data obviously caused it. Warn-severity tests are fine; give their count.
 
 `nightly_safe` rebuilds only unprotected inputs of the seven end models (the ends themselves are protected). The
-`tag:serving` build later in this step still refreshes the tables the site reads.
+`tag:serving` build later in this step refreshes the served models tagged `serving`, but not the seven ends or their
+protected inputs: `meeting_browse`, `event_decision` and the others don't change on a normal night (#4487; see
+`web_docs/docs/development/nightly-rebuild-guard.md`).
 
 Then the topic links, in this order and in one run (#3050). The selector above doesn't reach them, so until
 2026-12-10 they ran only by hand, and the served links fell 897,514 behind the topic tagger. Both are incremental
