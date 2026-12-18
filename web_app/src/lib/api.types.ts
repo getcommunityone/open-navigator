@@ -13959,10 +13959,22 @@ export interface components {
              */
             last_line: string;
             /**
+             * Last Place
+             * @default
+             */
+            last_place: string;
+            /**
+             * Last Place At
+             * @default
+             */
+            last_place_at: string;
+            /**
              * Note
              * @default
              */
             note: string;
+            /** Seconds Per Place */
+            seconds_per_place?: number | null;
             /**
              * State
              * @default running
@@ -20032,6 +20044,18 @@ export interface components {
              */
             done: number;
             /**
+             * Eta Basis
+             * @default
+             */
+            eta_basis: string;
+            /** Eta Hours */
+            eta_hours?: number | null;
+            /**
+             * Eta Note
+             * @default
+             */
+            eta_note: string;
+            /**
              * Failed
              * @default 0
              */
@@ -20046,13 +20070,25 @@ export interface components {
              * @default 0
              */
             not_searched: number;
+            /** Rate Per Hour */
+            rate_per_hour?: number | null;
             /** Scope */
             scope: string;
+            /**
+             * Searched 24H
+             * @default 0
+             */
+            searched_24h: number;
             /**
              * Searched None
              * @default 0
              */
             searched_none: number;
+            /**
+             * Searched Today
+             * @default 0
+             */
+            searched_today: number;
             /** Stage */
             stage: string;
             /**
