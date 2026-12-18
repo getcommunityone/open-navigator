@@ -34,6 +34,12 @@ coalesce(last_updated, created_at)). events_text_search_sync() removes rows whos
 excluded/tombstoned or gated, or changed without being re-inserted, and re-links event_id (renumbered nightly).
 The unused id (ROW_NUMBER over the whole table) is gone.
 
+Heal (#1974): sync can delete a row while its channel is gated (or while bronze looks newer than the
+copy). When the video becomes eligible again without a bronze timestamp bump, the watermark alone never
+re-inserts it, and the next event_documents rebuild drops it via event_documents_sync. Incremental runs
+also re-read eligible staging rows that are missing from this table, so membership catches up without a
+full_run.
+
 Data Flow:
 bronze_event_youtube_transcript → stg_bronze_event_youtube_transcript → events_text_search (this model)
 */
@@ -73,6 +79,9 @@ WITH transcripts_with_quality AS (
         AND (
             COALESCE(t.last_updated, t.created_at)
                 > (SELECT COALESCE(MAX(source_updated_at), '1900-01-01'::timestamp) FROM {{ this }})
+            -- #1974: restore eligible transcripts missing after a sync delete (gate lift, etc.) with no
+            -- bronze timestamp bump. Without this, event_documents_sync removes them permanently.
+            OR NOT EXISTS (SELECT 1 FROM {{ this }} s WHERE s.video_id = t.video_id)
             {%- if strip_batch > 0 %}
             -- #4305: rows built while caption stamps were still in the text, N per run (off by default).
             OR t.video_id IN (
