@@ -279,7 +279,14 @@ function GetByEmail({ jurisdictionId, place }: { jurisdictionId: string; place: 
   )
 }
 
-export function EditionView({ edition, archive }: { edition: EditionDetail; archive: EditionSummary[] }) {
+/** The reader's own calendar date as YYYY-MM-DD (local, not UTC), so "today" matches their wall clock (#4441). */
+function localToday(): string {
+  const n = new Date()
+  const pad = (v: number) => String(v).padStart(2, '0')
+  return `${n.getFullYear()}-${pad(n.getMonth() + 1)}-${pad(n.getDate())}`
+}
+
+export function EditionView({ edition, archive, today }: { edition: EditionDetail; archive: EditionSummary[]; today?: string }) {
   const id = edition.jurisdiction_id
   const rollup = edition.edition_kind === 'county_rollup'
   const label = weekLabel(edition.week_start)
@@ -287,6 +294,12 @@ export function EditionView({ edition, archive }: { edition: EditionDetail; arch
   const shortPlace = place.split(',')[0] ?? place
   const s = edition.sections
   const section = (key: EditionSectionKey) => s[key] ?? []
+  // "Coming up" names the dates it covers and drops days that have passed since the edition was published (#4441).
+  const readerToday = today ?? localToday()
+  const nextWeekAll = section('next_week')
+  const nextWeekLines = nextWeekAll.filter((l) => !l.occurred_on || l.occurred_on >= readerToday)
+  const nextWeekTitle = `Coming up ${weekLabel(new Date(parseIsoDate(edition.week_start).getTime() + 7 * 86400000).toISOString().slice(0, 10))}`
+  const nextWeekEmpty = nextWeekAll.length > 0 ? 'These meetings have now been held.' : 'No agenda posted yet.'
   const topicLines = section('topics').length
   const topicNote =
     edition.topic_count > topicLines
@@ -334,7 +347,7 @@ export function EditionView({ edition, archive }: { edition: EditionDetail; arch
 
       {edition.is_quiet ? (
         <>
-          <Section title="Coming up next week" lines={section('next_week')} rollup={rollup} empty="No agenda posted yet." testId="next_week" />
+          <Section title={nextWeekTitle} lines={nextWeekLines} rollup={rollup} empty={nextWeekEmpty} testId="next_week" />
           <Section title="Analysed since last week" lines={section('analysed_since')} rollup={rollup} empty={null} testId="analysed_since" />
           {edition.last_meeting_week_start && (
             <p className="mb-6 text-sm" data-testid="last-meeting-week">
@@ -349,7 +362,7 @@ export function EditionView({ edition, archive }: { edition: EditionDetail; arch
           <Section title="Decisions made" lines={section('decisions')} rollup={rollup} empty="No decisions found in this week's analysed meetings." testId="decisions" />
           <Section title="Meetings held" lines={section('meetings')} rollup={rollup} empty="No recording link for this week's meetings." testId="meetings" />
           <Section title="What came up" lines={section('topics')} rollup={rollup} empty="No topics found in this week's meetings." testId="topics" note={topicNote} />
-          <Section title="Coming up next week" lines={section('next_week')} rollup={rollup} empty="No agenda posted yet." testId="next_week" />
+          <Section title={nextWeekTitle} lines={nextWeekLines} rollup={rollup} empty={nextWeekEmpty} testId="next_week" />
           <Section title="Analysed since last week" lines={section('analysed_since')} rollup={rollup} empty={null} testId="analysed_since" />
         </>
       )}
