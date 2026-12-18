@@ -17,6 +17,8 @@ describe('meetingToCard', () => {
     const c = meetingToCard({ ...base, analyzed: false } as MeetingCard)
     expect(c.headline).toBe(base.title)
     expect(c.status).toBe(NOT_ANALYZED)
+    // #4566: plain words, not "analyzed".
+    expect(NOT_ANALYZED).toBe('Not read yet')
   })
   it('leaves an analyzed meeting unchanged, even with a summary', () => {
     const c = meetingToCard({ ...base, analyzed: true, meeting_id: 7, headline_title: 'X', headline_summary: 'Y' } as unknown as MeetingCard)

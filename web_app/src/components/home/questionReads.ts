@@ -209,6 +209,8 @@ export interface SidesKpi {
   question?: string
   /** #3566: "Why people were against / for" for the same place, or null when nothing was tagged there. */
   reasons?: SideReasonsView | null
+  /** #4566: the meetings read in this place, the base the row's counts come from (null where none was read). */
+  meetingsRead?: number | null
 }
 
 /** #3307: what the sides row needs to make "spoke for" / "spoke against" buttons and list the quotes of the one pressed. */
@@ -276,6 +278,7 @@ export function sidesKpi(o: { place: string; counts: Partial<ReadCounts> | null 
   return {
     place: o.place,
     read,
+    meetingsRead: read ? Math.max(0, c?.meetings_read ?? 0) : null,
     ...(noSide ? { noSide: true } : {}),
     ...k,
     speakersFor,
@@ -374,7 +377,8 @@ export function readsNationalPlace(d: TopicQuestionReadings | null | undefined):
   const names = (d?.areas ?? []).filter((a) => (a.meetings_read ?? 0) > 0).map((a) => a.name ?? a.area_id)
   if (names.length === 0) return 'the United States'
   if (names.length <= 3) return names.length === 1 ? names[0]! : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
-  return `the ${names.length} states we read`
+  // #4566: "in the 120 meetings we read in 5 states", never "in the meetings we read in the 5 states we read".
+  return `${names.length} states`
 }
 
 function headlineText(o: { place: string; subject: string; counts: ReadCounts | null | undefined; comparable: boolean; questionLabel?: string | null; sideWords?: SideWords | null }): string {
@@ -382,7 +386,7 @@ function headlineText(o: { place: string; subject: string; counts: ReadCounts | 
   const read = c?.meetings_read ?? 0
   if (!c || read <= 0) return `We haven't read any meetings on ${o.subject} in ${o.place} yet.`
   const sided = sidedMeetings(c)
-  const inRead = `in the meetings we read in ${o.place}`
+  const inRead = `in the ${meetingsWord(read)} we read in ${o.place}`
   if (!o.comparable) {
     return sided > 0
       ? `${inRead}, the public took a side on a question on ${o.subject} in ${fmt(sided)}. Pick a question to see which way.`
@@ -390,7 +394,7 @@ function headlineText(o: { place: string; subject: string; counts: ReadCounts | 
   }
   if (sided <= 0) return `${inRead}, the public took no side on this question.`
   const spoke = `the public spoke ${sidesWords(c)}`
-  if (sided < POSITION_FLOOR || tooFewToCall(readsCountsOf(c))) return `${inRead}, ${spoke}. Too few to say which way ${o.place} leans.`
+  if (sided < POSITION_FLOOR || tooFewToCall(readsCountsOf(c))) return `${inRead}, ${spoke}. Too few to say which way most residents who spoke went.`
   // #3346 (owner: "I need the map to show disagreement"): a one-sided question is not a debate, so the headline says so
   // instead of "Most were for it: 15 of 15"; with real disagreement it names both sides in the question's own words.
   // Question labels are verb phrases ("allow a data center at …"), so they read as "whether to …".
@@ -417,9 +421,8 @@ function headlineText(o: { place: string; subject: string; counts: ReadCounts | 
     const most = minority.basis === 'residents' ? `most residents spoke ${big} it` : `most meetings had people ${big} it`
     return `on ${q}, ${most} ${inRead}: ${fmt(bigN)} ${big} and ${fmt(minority.smaller)} ${small}.`
   }
-  // #3519: "the 5 states we read were divided", "Alabama was divided".
-  const verb = /^the \d/.test(o.place) ? 'were' : 'was'
-  return `${o.place} ${verb} divided on ${q}: ${sideCountsWords(c, o.sideWords)}.`
+  // #4566 (#4493: no verdict for a whole place): the residents who spoke were divided, in the meetings we read.
+  return `${inRead}, residents who spoke were divided on ${q}: ${sideCountsWords(c, o.sideWords)}.`
 }
 
 /**

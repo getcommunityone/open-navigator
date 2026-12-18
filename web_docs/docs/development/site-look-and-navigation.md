@@ -388,7 +388,7 @@ Owner, 14 Dec: "Maps and kpis and video flyout make it look good".
   the screen edge.
 - **One solid button.** The drill bar and the Summary and Transcript buttons are outlined; Watch video is the one solid
   button, so the quote leads the card.
-- **The reading sentence agrees.** "The 5 states we read were divided …", and the sides' key labels read lower case and
+- **The reading sentence agrees.** "In the 40 meetings we read in 5 states, residents who spoke were divided …" (#4566; was "The 5 states we read were divided …"), and the sides' key labels read lower case and
   plural after a count ("7 meetings against the project, 2 want the project").
 
 ## Decision (14 Dec 2026, #3521): on a phone the Question picker has its own row

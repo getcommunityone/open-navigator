@@ -236,9 +236,9 @@ describe('#1330: every recorded position counts, public and official, and disagr
     expectAgreesWithVotes(c, alAll())
     expect(c.basis).toMatch(/Recorded votes went the other way: 1 of 1 decision with a recorded vote went for data centers\.$/)
   })
-  it('says where officials sided against the public, with its denominator, and nothing when they never did', () => {
+  it('says where officials were for it and most public speakers against (#4566), with its denominator, and nothing when they never did', () => {
     const ga = recordedEvidence(facts({ stateCode: 'GA', stateName: 'Georgia', city: null }, { disagreement_meetings: 11, both_position_meetings: 27 }))
-    expect(disagreementLine(ga, 'In Georgia')).toBe('In Georgia, officials sided against the public in 11 of 27 meetings where both took a side.')
+    expect(disagreementLine(ga, 'In Georgia')).toBe('In Georgia, in 11 of 27 meetings where both took a side, officials were mostly for it and most public speakers against it.')
     expect(disagreementLine(recordedEvidence(alAll()), 'In Alabama')).toBeNull()
   })
   it('the positions lines name who: the public and officials, no zero side', () => {
@@ -272,9 +272,9 @@ describe('#1330: the disagreement count is its own part, and singular reads righ
   it('splits into before / count / after, and "1 of 1 meeting"', () => {
     const e = recordedEvidence(facts({ stateCode: 'AL', stateName: 'Alabama', city: 'District 1' }, { disagreement_meetings: 1, both_position_meetings: 1 }))
     expect(disagreementParts(e, 'In District 1, Alabama')).toEqual({
-      before: 'In District 1, Alabama, officials sided against the public in ',
+      before: 'In District 1, Alabama, in ',
       count: '1',
-      after: ' of 1 meeting where both took a side.',
+      after: ' of 1 meeting where both took a side, officials were mostly for it and most public speakers against it.',
     })
   })
 })

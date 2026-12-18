@@ -9,7 +9,7 @@ description: How the homepage What's New rail includes recent meetings that are 
 The homepage "What's New" rail listed only AI-analyzed meetings (`public.meeting_browse`). Analysis stopped in early
 June 2026, so the rail froze there while hundreds of newer meetings were transcribed. Since
 [#509](https://github.com/getcommunityone/open-navigator/issues/509) the rail also shows those meetings, labelled
-**Not yet analyzed**.
+**Not read yet** (was "Not yet analyzed" until #4566).
 
 ## How it works
 
@@ -21,7 +21,7 @@ June 2026, so the rail froze there while hundreds of newer meetings were transcr
   `meeting_id: null`, no counts, their `video_url`, and when they matched a curated topic or question, `evidence`,
   `evidence_label` and `jump_url`. A video that `meeting_browse` already serves is never repeated, so a meeting
   switches to its analyzed card as soon as it is analyzed. Dates later than today are left out on both legs.
-- **Card**: a "Not yet analyzed" pill, title, date, place and the recording link. No decision or topic counts.
+- **Card**: a "Not read yet" pill, title, date, place and the recording link. No decision or topic counts.
 
 ## Decisions
 

@@ -31,6 +31,7 @@ import {
   formatDateRange,
   formatHeadcount,
   concernLabel,
+  concernSpan,
   concernSummary,
   formatIsoDate,
   meetingAttribution,
@@ -373,8 +374,8 @@ function ConcernLine({
 }: {
   scopeLabel: string
   isNational: boolean
-  area: { concern: string; mention_count: number; objection_count: number; is_dominant: boolean; jurisdiction_name?: string | null }[]
-  national: { concern: string; mention_count: number; objection_count: number }[]
+  area: ConcernRow[]
+  national: ConcernRow[]
   loaded: boolean
 }) {
   if (!loaded) return null
@@ -383,24 +384,37 @@ function ConcernLine({
   const local = concernSummary(top)
   const nat = concernSummary(topNational)
   if (!local && !nat) return null
+  // #4566: each figure says the months it covers (from the rows' own first and last meetings; left out when unknown).
+  const span = (s: string | null) => (s ? ` (${s})` : '')
+  const natSpan = span(concernSpan(national))
   return (
     <p className="mb-3 rounded border border-gray-200 bg-white px-3 py-2 text-xs text-gray-700">
       {isNational ? (
-        <>Across all recorded meeting objections, the top concern is {nat}.</>
+        <>In data center meetings on record nationally{natSpan}, {nat}.</>
       ) : local ? (
         <>
-          What residents{top?.jurisdiction_name ? ` of ${top.jurisdiction_name}` : ` in ${sentencePlace(scopeLabel)}`} raise most in
-          their meetings: {local}. Items that touch it are listed first.
-          {nat && <> Nationally: {nat}.</>}
+          In the recorded meetings{top?.jurisdiction_name ? ` of ${top.jurisdiction_name}` : ` in ${sentencePlace(scopeLabel)}`}
+          {span(concernSpan(area))}, {local}. Items that touch it are listed first.
+          {nat && <> Nationally{natSpan}, {nat}.</>}
         </>
       ) : (
         <>
           Not enough recorded objections in {sentencePlace(scopeLabel)} to rank by local concern, so items are listed by date.
-          {nat && <> Nationally, the top concern is {nat}.</>}
+          {nat && <> Nationally{natSpan}, {nat}.</>}
         </>
       )}
     </p>
   )
+}
+
+interface ConcernRow {
+  concern: string
+  mention_count: number
+  objection_count: number
+  is_dominant?: boolean
+  jurisdiction_name?: string | null
+  first_meeting_on?: string | null
+  last_meeting_on?: string | null
 }
 
 /** One meeting or hearing still ahead, with the words that tie it to data centers and where to take part. */

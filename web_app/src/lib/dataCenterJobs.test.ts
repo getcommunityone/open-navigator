@@ -4,7 +4,9 @@ import {
   figureLabel,
   timelineStageLabel,
   concernLabel,
+  concernSpan,
   concernSummary,
+  spanLabel,
   dataCentersTitle,
   formatDateRange,
   formatHeadcount,
@@ -99,10 +101,29 @@ describe('concerns (DC-4.3)', () => {
   })
   it('summarizes real counts and stays silent without them', () => {
     expect(concernSummary({ concern: 'water', mention_count: 3, objection_count: 4 })).toBe(
-      'water in 3 of 4 objections (75%)',
+      'water came up most, in 3 of 4 objections (75%)',
+    )
+    // #4566: separators on the counts (the national figure was printed "406 of 5221").
+    expect(concernSummary({ concern: 'traffic', mention_count: 406, objection_count: 5221 })).toBe(
+      'traffic came up most, in 406 of 5,221 objections (8%)',
     )
     expect(concernSummary(null)).toBeNull()
     expect(concernSummary({ concern: 'water', mention_count: 0, objection_count: 0 })).toBeNull()
+  })
+  it('says the months the counts cover, and nothing when a date is missing (#4566)', () => {
+    expect(spanLabel('2011-05-16', '2026-05-27')).toBe('May 2011 to May 2026')
+    expect(spanLabel('2026-05-01', '2026-05-27')).toBe('May 2026')
+    expect(spanLabel(null, '2026-05-27')).toBeNull()
+    expect(spanLabel('2011-05-16', undefined)).toBeNull()
+    expect(spanLabel('not a date', '2026-05-27')).toBeNull()
+    expect(
+      concernSpan([
+        { first_meeting_on: '2011-11-28', last_meeting_on: '2026-05-21' },
+        { first_meeting_on: '2011-05-16', last_meeting_on: '2026-05-20' },
+      ]),
+    ).toBe('May 2011 to May 2026')
+    expect(concernSpan([{ first_meeting_on: null, last_meeting_on: '2026-05-21' }])).toBeNull()
+    expect(concernSpan([])).toBeNull()
   })
 })
 

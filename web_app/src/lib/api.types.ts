@@ -7676,6 +7676,11 @@ export interface components {
             concern: string;
             /** Concern Rank */
             concern_rank: number;
+            /**
+             * First Meeting On
+             * @description Earliest meeting with this concern in scope (#4566).
+             */
+            first_meeting_on?: string | null;
             /** Is Dominant */
             is_dominant: boolean;
             /** Jurisdiction Name */
@@ -21848,10 +21853,7 @@ export interface components {
             state?: string | null;
             /** State Code */
             state_code?: string | null;
-            /**
-             * Thumbnail Url
-             * @description A still of a recording that is not on YouTube (#3500): the https thumbnail Open Publica gives the meeting. None when the meeting has none; the map popup then shows no image box (never a stand-in).
-             */
+            /** Thumbnail Url */
             thumbnail_url?: string | null;
             /** Title */
             title?: string | null;

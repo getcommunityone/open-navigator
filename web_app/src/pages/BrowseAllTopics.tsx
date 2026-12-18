@@ -299,10 +299,10 @@ export default function BrowseAllTopics() {
                 {rankedTopicsShown.map((t) => {
                   const lean =
                     t.places_leaning_against > t.places_leaning_for
-                      ? `${t.places_leaning_against} of ${t.places_ranked} ranked places leaned against`
+                      ? `In ${t.places_leaning_against} of ${t.places_ranked} ranked places, most speakers spoke against it`
                       : t.places_leaning_for > t.places_leaning_against
-                        ? `${t.places_leaning_for} of ${t.places_ranked} ranked places leaned for`
-                        : `${t.places_ranked} ranked places were split`
+                        ? `In ${t.places_leaning_for} of ${t.places_ranked} ranked places, most speakers spoke for it`
+                        : `Of ${t.places_ranked} ranked places, as many had most speakers against it as for it`
                   return (
                     <li key={t.slug} style={{ padding: '2px 0' }}>
                       <Link to={`/where-towns-stand?${new URLSearchParams({ topic: t.slug, ...(stateParam ? { state: stateParam } : {}) })}`}>

@@ -18,7 +18,7 @@ import QuoteCard, { type RelatedBillView } from './QuoteCard'
 import { dataCenterQuoteNote } from '../../utils/topicPositions'
 import { MAP_CARD_EXCERPT_CHARS, resolveVideoId, startFromUrl } from './quoteCardUtils'
 import { pointerLeaveKeepsPlace, useMapKeyboard, westToEast } from '../../hooks/useMapKeyboard'
-import { isTouchOnly, prefersStillMedia } from '../../utils/touchOnly'
+import { isNarrowScreen, isTouchOnly, prefersStillMedia } from '../../utils/touchOnly'
 import { pickZoneIndex } from '../../utils/mapQuote'
 import { layoutHoverBadge } from '../../utils/mapHoverBadge'
 import { coverageCase, coverageCaseLine } from '../../utils/coverageCase'
@@ -214,6 +214,8 @@ export default function StoryDotMap({ byState, totalMeetings, stance, scopeState
   })
   keyboardKeyed.current = keyNav.keyed
   const touch = isTouchOnly()
+  // #4566: a narrow screen with a hover pointer still gets words true for a finger and a mouse.
+  const narrow = !touch && isNarrowScreen()
   // A click, or a tap on a phone (no card there, #1277), tells the state's story at once.
   const onDot = (fips: string) => pick(fips)
   boxActs.current = {
@@ -460,7 +462,9 @@ export default function StoryDotMap({ byState, totalMeetings, stance, scopeState
           ? 'Tap a state to open its story, or choose one.'
           : hover
             ? `${readout(hover)} ${hoverCode ? `${pickLabel(hoverCode)}.` : ''}`
-            : 'Hover a state to hear what was said there; click it, or choose one, to open its story.'}
+            : narrow
+              ? 'Tap or click a state to open its story.'
+              : 'Hover a state to hear what was said there; click it, or choose one, to open its story.'}
       </p>
       {cardEl && (slot ? createPortal(cardEl, slot) : cardEl)}
       <details className="stance-map-table">

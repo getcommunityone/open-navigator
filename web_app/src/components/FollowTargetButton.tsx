@@ -18,6 +18,7 @@ import { CheckIcon } from '@heroicons/react/24/solid'
 import { UserPlusIcon, UserMinusIcon } from '@heroicons/react/24/outline'
 import { useAuth } from '../contexts/AuthContext'
 import { useFollow, type FollowTargetType } from '../lib/follows'
+import { topicPhrase } from '../utils/rankings'
 import { newsletterFor } from '../utils/newsletter'
 import WeeklyEmailSwitch from './WeeklyEmailSwitch'
 import TopicAlertSwitch from './TopicAlertSwitch'
@@ -61,7 +62,8 @@ export function weeklyEmailPromise(name?: string | null): string {
 /** What a topic's follow button says before the click (#3578): following it brings alerts, from the places you follow. */
 // eslint-disable-next-line react-refresh/only-export-components
 export function topicAlertPromise(name?: string | null): string {
-  return `you'll get an alert when ${name || 'this topic'} is on an agenda in a place you follow`
+  // #4566: the topic reads mid-sentence in lower case ("data centers", "ICE detainers" keeps its capitals).
+  return `you'll get an alert when an agenda in a place you follow lists ${name ? topicPhrase(name) : 'this topic'}`
 }
 
 /** What a click does: signed out opens the sign-in prompt; signed in follows or unfollows. */

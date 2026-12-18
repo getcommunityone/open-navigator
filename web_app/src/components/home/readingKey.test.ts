@@ -259,7 +259,8 @@ describe('the Compare menu in the URL (#2038)', () => {
       expect(compareScopeLabel({ compare: c, neutral: 'exclude' }).length).toBeGreaterThan(0)
     }
     expect(COMPARE_WORDS.divergence).toBe('Public vs. Voting Officials (Divergence)')
-    expect(compareScopeLabel({ compare: 'divergence', neutral: 'include' })).toMatch(/neutral counted/)
+    expect(compareScopeLabel({ compare: 'divergence', neutral: 'include' })).toMatch(/no-side places in plum/)
+    expect(compareScopeLabel({ compare: 'divergence', neutral: 'exclude' })).toMatch(/no-side places grey/)
   })
 })
 
@@ -293,8 +294,8 @@ describe('divergence helpers (#2038)', () => {
   it('adds the highlight entry to the one key only in divergence, in the owner’s words', () => {
     expect(topicReadingKey({}).map((i) => i.key)).not.toContain('divergence')
     const k = topicReadingKey({ divergence: 'exclude' })
-    expect(k[k.length - 1]).toMatchObject({ key: 'divergence', color: DIVERGENCE_COLORS.stroke, label: 'Highlighted: Significant divergence (Public vs. Officials, excluding neutral)' })
-    expect(String(topicReadingKey({ divergence: 'include' }).slice(-1)[0]!.label)).toMatch(/neutral counted/)
+    expect(k[k.length - 1]).toMatchObject({ key: 'divergence', color: DIVERGENCE_COLORS.stroke, label: 'Highlighted: Significant divergence (Public vs. Officials, no-side places grey)' })
+    expect(String(topicReadingKey({ divergence: 'include' }).slice(-1)[0]!.label)).toMatch(/no-side places in plum/)
   })
   it('the stance map carries the divergent flag and note per state, and nothing before validation', () => {
     const map: TopicStanceMap = {

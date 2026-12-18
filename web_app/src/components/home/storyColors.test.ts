@@ -41,10 +41,10 @@ describe('leanLine', () => {
       'The public mostly opposed in 3 meetings.',
     )
     expect(leanLine({ public_against_meetings: 1, disagreement_meetings: 1 })).toBe(
-      'The public mostly opposed in 1 meeting; officials sided against the public in 1 meeting.',
+      'The public mostly opposed in 1 meeting; officials were for and most public speakers against in 1 meeting.',
     )
     expect(leanLine({ public_against_meetings: 0, disagreement_meetings: 2 })).toBe(
-      'Officials sided against the public in 2 meetings.',
+      'Officials were for and most public speakers against in 2 meetings.',
     )
   })
 })

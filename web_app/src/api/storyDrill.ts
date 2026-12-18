@@ -42,7 +42,7 @@ export type DrillKind =
   | { kind: 'comments'; filter: 'all' }
   | { kind: 'comments'; filter: 'ai' }
   | { kind: 'comments'; filter: 'company'; company: string }
-  /** #1330: the meetings where officials sided against the public. */
+  /** #1330: the meetings where officials were for it and most public speakers against. */
   | { kind: 'disagreement' }
   /** #1292: an Overview count; its endpoint's `total` is the tile. */
   | { kind: RecordDrillKind }

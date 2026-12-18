@@ -804,17 +804,17 @@ export function overviewLean(res: DataCenterPositionsResponse | null | undefined
   if (lean && votes && lean !== votes) {
     // Ballots, so "votes cast" (#1705); a side with none is left out (no zero is stated).
     const cast = [vf > 0 ? `${fmt(vf)} for` : '', va > 0 ? `${fmt(va)} against` : ''].filter(Boolean).join(' and ')
-    return `${place} was divided: ${fmt(c[lean])} of ${plural(c.total, 'speaker')} spoke ${lean} data centers, while the votes cast were ${cast}.`
+    return `In ${place}, ${fmt(c[lean])} of ${plural(c.total, 'speaker')} spoke ${lean} data centers, while officials' votes cast were ${cast}.`
   }
   if (c.against / c.total >= OVERVIEW_LEAN_SHARE) {
-    return `${place} pushed back: ${fmt(c.against)} of ${plural(c.total, 'speaker')} spoke against data centers.`
+    return `In ${place}, ${fmt(c.against)} of ${plural(c.total, 'speaker')} spoke against data centers.`
   }
   if (c.for / c.total >= OVERVIEW_LEAN_SHARE) {
-    return `${place} welcomed data centers: ${fmt(c.for)} of ${plural(c.total, 'speaker')} spoke for them.`
+    return `In ${place}, ${fmt(c.for)} of ${plural(c.total, 'speaker')} spoke for data centers.`
   }
   // A split needs speakers on both sides; never "0 spoke for" (#1134).
   if (c.for <= 0 || c.against <= 0) return null
-  return `${place} was split: ${fmt(c.for)} spoke for and ${fmt(c.against)} against data centers.`
+  return `In ${place}, ${fmt(c.for)} speakers spoke for and ${fmt(c.against)} against data centers.`
 }
 
 const normTitle = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()

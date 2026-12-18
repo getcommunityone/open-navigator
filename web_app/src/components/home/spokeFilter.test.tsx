@@ -89,7 +89,7 @@ describe('the filtered fill and key (#3307)', () => {
     const p = spokePaint(counties, 'against', { subject: 'x', restrict: false, baseIds: ids })!
     expect(p.headline('Alabama', counties.totals)).toBe('People spoke against it in 1 Alabama county.')
     expect(spokeHeadline({ side: 'against', place: 'Alabama', level: 'county', count: 9 })).toBe('People spoke against it in 9 Alabama counties.')
-    expect(spokeHeadline({ side: 'for', place: 'the 3 states we read', level: 'state', count: 3 })).toBe('People spoke for it in 3 states.')
+    expect(spokeHeadline({ side: 'for', place: '3 states', level: 'state', count: 3 })).toBe('People spoke for it in 3 states.')
     expect(spokeHeadline({ side: 'for', place: 'Alabama', level: 'county', count: 0 })).toContain('No one spoke for it')
     expect(p.basis('Alabama', null)).toContain('doesn\'t say how many people spoke')
   })
