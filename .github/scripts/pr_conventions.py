@@ -21,6 +21,10 @@ PARTS_SINCE = "2026-11-14"
 REVIEW_SINCE = "2026-11-22"
 TYPES = "feat|fix|docs|chore|refactor|test|perf|ci|build|revert"
 BRANCH = re.compile(rf"^(?:{TYPES})/(\d+)-[a-z0-9][a-z0-9-]{{0,39}}$")
+# Cursor cloud agents must use cursor/<type>-<issue>-<slug>-c8ad (#4451).
+CURSOR_CLOUD_BRANCH = re.compile(
+    rf"^cursor/(?:{TYPES})-(\d+)-[a-z0-9][a-z0-9-]{{0,39}}-c8ad$"
+)
 TOOL_BRANCHES = ("dependabot/", "renovate/", "kaggle-results/")
 LINK = re.compile(r"\b(?:closes|closed|close|fixes|fixed|fix|resolves|resolved|resolve|refs)\b\s*:?\s*#(\d+)\b",
                   re.IGNORECASE)
@@ -87,14 +91,20 @@ def review_file_problems(repo_root: Path | str, pr_number: int) -> list[str]:
     return []
 
 
+def branch_issue_match(branch: str) -> re.Match[str] | None:
+    """Match a local ``<type>/<issue>-<slug>`` branch or a Cursor cloud ``cursor/<type>-<issue>-<slug>-c8ad`` branch."""
+    return BRANCH.match(branch) or CURSOR_CLOUD_BRANCH.match(branch)
+
+
 def check(branch: str, body: str, issue: dict | None = None) -> list[str]:
     """The problems with one pull request; an empty list means it passes."""
     if branch.startswith(TOOL_BRANCHES):
         return []
     problems = []
-    m = BRANCH.match(branch)
+    m = branch_issue_match(branch)
     if not m:
-        problems.append(f"branch '{branch}' is not <type>/<issue>-<slug> (e.g. fix/71-ct-county-map): open or find the "
+        problems.append(f"branch '{branch}' is not <type>/<issue>-<slug> (e.g. fix/71-ct-county-map) or "
+                        "cursor/<type>-<issue>-<slug>-c8ad (Cursor cloud agents; #4451): open or find the "
                         "issue first and put its number in the branch name (AGENTS.md, 'Branches and pull requests')")
     links = linked_issue_numbers(body)
     if not links:
@@ -139,7 +149,7 @@ def main() -> int:
     if branch.startswith(TOOL_BRANCHES):   # their bodies quote upstream changelogs ("Fixes #4521"): never looked up
         print(f"{branch}: a tool branch, not checked.")
         return 0
-    m, links = BRANCH.match(branch), linked_issue_numbers(body)
+    m, links = branch_issue_match(branch), linked_issue_numbers(body)
     number = int(m.group(1)) if m else (links[0] if links else None)
     issue = fetch_issue(os.environ.get("GITHUB_REPOSITORY", ""), number, os.environ.get("GITHUB_TOKEN", "")) if number else None
     if number and issue is None:
