@@ -6,7 +6,7 @@ import LoadError from '../../components/loading/LoadError'
 import PageSkeleton from '../../components/loading/PageSkeleton'
 import { useLocation as usePlaceLocation, type LocationData } from '../../contexts/LocationContext'
 import { savedPlaceId } from '../../contexts/savedPlace'
-import { townPath, type TownSection } from '../../utils/townPaths'
+import { asTownSection, townPath, type TownSection } from '../../utils/townPaths'
 import { useDocumentTitle } from '../../utils/useDocumentTitle'
 
 function withId(target: { state: string; city: string }, saved: Partial<LocationData> | null) {
@@ -53,10 +53,12 @@ function Ask({ line }: { line: string }) {
 
 /**
  * `/your-town` (#4204): opens the reader's town, or asks which one it is. With `section`, it opens that tab: the old
- * `/money-and-talk?state=&city=` addresses open the town's Government tab this way (#4226).
+ * `/money-and-talk?state=&city=` addresses open the town's Government tab this way (#4226). `?tab=` opens a tab too: a town
+ * picked in the header on a town's tab keeps that tab (#4561).
  */
 export default function YourTown({ section }: { section?: TownSection } = {}) {
   const [params] = useSearchParams()
+  const tab = section ?? asTownSection(params.get('tab'))
   const { location } = usePlaceLocation()
   const target = yourTownTarget(params, location)
   const place = useQuery({
@@ -68,8 +70,8 @@ export default function YourTown({ section }: { section?: TownSection } = {}) {
   })
   useDocumentTitle('Your town')
   if (!target) return <Ask line="See its latest meetings, who governs it, where the money goes and where to get help." />
-  if (target.id) return <Navigate to={townPath(target.id, section)} replace />
-  if (place.data) return <Navigate to={townPath(place.data.jurisdiction_id, section)} replace />
+  if (target.id) return <Navigate to={townPath(target.id, tab)} replace />
+  if (place.data) return <Navigate to={townPath(place.data.jurisdiction_id, tab)} replace />
   if (place.data === null) return <Ask line={`We don't have a page for ${target.city}, ${target.state} yet.`} />
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">

@@ -1,6 +1,6 @@
 ---
 title: Nonprofit law and neutrality
-description: Why everything we publish is for information and research only, with no position on legislation, candidates or religion, and the nonprofit laws behind the rule.
+description: Why everything we publish is for information and research only, with no position on legislation, ballot measures, candidates, parties or religion, and the nonprofit laws behind the rule.
 sidebar_label: Nonprofit law and neutrality
 ---
 
@@ -136,8 +136,11 @@ we choose: show both sides where both spoke.
 
 ## The line on the page
 
-> For information and research only. CommunityOne is a nonprofit and takes no position on legislation, candidates or
-> religion.
+> For information and research only. CommunityOne is a nonprofit and takes no position on legislation, ballot measures,
+> candidates, parties or religion.
+
+The owner added ballot measures and parties on 2026-12-18 (#4570), after the release review of v1.0.0-rc.1 noted the
+line left out two things the rules cover.
 
 New and changed pages about legislation, ballot measures, candidates, places of worship or giving to others show it where a
 reader will see it. The line doesn't excuse slanted words on the same page. The Flock groups screen says its list covers
