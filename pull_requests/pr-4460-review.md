@@ -5,7 +5,7 @@ title: "fix(youtube): fail when a government catalog loses a past month"
 author: cursoragent
 reviewed_at: 2026-12-18
 reviewer: cursor-cloud-agent (coordinator worker; /pr-review)
-head_sha: fbc94c12710017636263ac5756404efcbcd1e501
+head_sha: b04ca9fc6de2d79010ea0980ae192ac3ad53c8f9
 verdict: approve-with-nits
 ---
 
