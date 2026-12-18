@@ -1,0 +1,53 @@
+---
+title: Upcoming meetings on a place's pages
+sidebar_label: Upcoming meetings
+description: Where a place's "Coming up" list gets its meetings, how one meeting from two sources counts once, and how it stays current (#4571).
+---
+
+# Upcoming meetings on a place's pages
+
+A place's "Coming up" list (`GET /api/places/{id}/upcoming-meetings`, shown on the place's Meetings tab) lists every
+posted future meeting we hold for that government, whatever its topic. Before #4571 it read `topic_upcoming`, which keeps
+a meeting only when it can tie it to one of our topics, so most posted meetings never showed. On 2026-12-18 we held 8,840
+platform meetings in the next 60 days at 1,298 places, and the list showed 473 at 76.
+
+Topic pages and cards still read `topic_upcoming` ([What's coming up on a topic](topic-upcoming.md)): there a meeting is
+shown only with evidence that it is about the topic.
+
+## Where the meetings come from
+
+`gold.upcoming_meeting` (served as `public.upcoming_meeting`), one row per place, date and body:
+
+| Source | From | Link shown |
+|---|---|---|
+| `platform` | A meeting platform's calendar (`platform_meeting`: CivicClerk, CivicPlus Agenda Center, Legistar, Granicus, IQM2, Municode Meetings, eScribe and the rest) | The agenda once posted, else the meeting's page on the platform |
+| `agenda` | A future agenda with no platform meeting (`event_meeting_document`: SuiteOne, a government's own agendas page) | The agenda |
+| `livestream` | A government's scheduled YouTube livestream, filtered as `topic_upcoming` filters it (no length yet, a meeting word in the title, not a ceremony or webinar) | The livestream |
+
+- **One meeting from two sources counts once.** Rows with the same place, date and body name (lowercased, without a
+  trailing date or "meeting") are one meeting. The platform row wins over an agenda, and an agenda over a livestream; the
+  kept row takes the agenda link from any row of the group.
+- **A livestream on a day the place already has a posted meeting** is taken to be that meeting and left out.
+- **Only real dates.** From the build day to a year ahead; a calendar row dated 2126 is a typo, not a plan.
+- **No time when the source gives none.** CivicClerk's public calendar gives a date and a venue but no start time, so
+  "Add to calendar" makes an all-day entry. Nothing is guessed.
+- **An empty list means we hold none**, not that none are planned.
+
+## How it stays current
+
+`upcoming_meeting` is in the nightly `nightly_safe` selection, so a meeting that has passed drops off and the API shows
+only `meeting_date >= today` in between. It reads `platform_meeting` and `event_meeting_document` as they were last
+built. Both are tagged `protected_after_drop` (#1825), so the nightly does not rebuild them: a newly read platform
+meeting appears only after `platform_meeting` is rebuilt (`dbt run -s platform_meeting upcoming_meeting`). Making that
+nightly is #4589.
+
+## Where it isn't published yet
+
+Production reads Lakebase. Until `upcoming_meeting` is published there, the place route falls back to `topic_upcoming`
+(the list as it was before #4571), and "Add to calendar" for a place-list id answers 404 rather than failing.
+
+## Add to calendar
+
+`GET /api/meetings/{id}/calendar.ics` takes an `upcoming_meeting_id` as well as a `topic_upcoming_id` or an
+`event_meeting_id`. Both upcoming ids are md5 hex; a 32-hex id `topic_upcoming` doesn't hold is looked up in
+`upcoming_meeting`.

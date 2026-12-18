@@ -1,0 +1,127 @@
+version: 2
+
+models:
+  - name: upcoming_meeting
+    description: >
+      Every posted future government meeting we hold, once, whatever its topic (#4571): a meeting platform's
+      calendar, a future agenda with no platform meeting, or a government's scheduled livestream. One row per
+      (place, date, body). The place's "Coming up" list and "Add to calendar" read it. Rule and coverage:
+      web_docs/docs/development/upcoming-meetings.md.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+    constraints:
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+      - type: foreign_key
+        columns: [platform_meeting_id]
+        to: ref('platform_meeting')
+        to_columns: [platform_meeting_id]
+      - type: foreign_key
+        columns: [event_meeting_document_id]
+        to: ref('event_meeting_document')
+        to_columns: [event_meeting_document_id]
+    data_tests:
+      - dbt_utils.recency:
+          # The API shows only meeting_date >= today, so a stale build drops passed meetings without adding newly
+          # posted ones. The nightly tag:serving build rebuilds it; warn when it hasn't run in 2 days.
+          arguments:
+            datepart: day
+            field: built_at
+            interval: 2
+          config:
+            severity: warn
+            tags: ['freshness']
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [source_key]
+    columns:
+      - name: upcoming_meeting_id
+        description: 'Primary key: md5(source_key).'
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: primary_key
+        data_tests: [unique, not_null]
+      - name: source_key
+        description: "The meeting's source and id: 'platform:<platform_meeting_id>', 'agenda:<event_meeting_document_id>' or 'youtube:<video_id>'."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: source
+        description: 'platform (a meeting platform calendar), agenda (a posted agenda with no platform meeting) or livestream (a scheduled government livestream).'
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['platform', 'agenda', 'livestream']
+      - name: jurisdiction_id
+        description: 'FK to jurisdictions: the government holding the meeting.'
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: jurisdiction_name
+        description: "The government's name."
+        data_type: text
+      - name: state_code
+        description: '2-letter state code.'
+        data_type: text
+      - name: state
+        description: 'Full state name.'
+        data_type: text
+      - name: meeting_date
+        description: 'The day of the meeting, from the build day to a year ahead.'
+        data_type: date
+        constraints:
+          - type: not_null
+      - name: meeting_time
+        description: 'Start time as the source wrote it; null when it gives none (CivicClerk and livestreams give none).'
+        data_type: text
+      - name: body_name
+        description: 'The board or council, when the source names it.'
+        data_type: text
+      - name: title
+        description: 'The meeting title as the source wrote it, or the body name.'
+        data_type: text
+      - name: location
+        description: 'Where it is held, when the source says.'
+        data_type: text
+      - name: agenda_url
+        description: "The posted agenda, from any source row of the same meeting; null until one is posted."
+        data_type: text
+      - name: source_url
+        description: 'Where to read more: the agenda, the meeting page or the livestream.'
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: source_label
+        description: 'What source_url is: Agenda, Meeting page or Livestream.'
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: platform
+        description: "The meeting platform or document source (civicclerk, legistar, suiteone, youtube ...)."
+        data_type: text
+      - name: platform_meeting_id
+        description: 'FK to platform_meeting when source = platform.'
+        data_type: text
+      - name: event_meeting_document_id
+        description: 'FK to event_meeting_document when source = agenda.'
+        data_type: text
+      - name: video_id
+        description: 'The YouTube video id when source = livestream.'
+        data_type: text
+      - name: source_updated_at
+        description: 'When the source row was last fetched.'
+        data_type: timestamp with time zone
+      - name: built_at
+        description: 'When this build ran.'
+        data_type: timestamp with time zone
+        constraints:
+          - type: not_null

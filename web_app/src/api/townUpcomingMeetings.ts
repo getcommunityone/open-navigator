@@ -19,7 +19,7 @@ export async function fetchTownUpcomingMeetings(jurisdictionId: string, limit = 
 /** The calendar entry the meeting buttons take (MeetingActions): the meeting, its place and where to read the notice. */
 export function asUpcomingItem(m: UpcomingMeeting, place: { name: string; state_code?: string | null; state?: string | null }): UpcomingItem {
   return {
-    upcoming_id: m.topic_upcoming_id,
+    upcoming_id: m.upcoming_meeting_id,
     kind: 'meeting',
     match_basis: 'official_notice',
     date: m.date,
@@ -30,7 +30,7 @@ export function asUpcomingItem(m: UpcomingMeeting, place: { name: string; state_
     body_name: m.body_name ?? null,
     title: m.title,
     location: m.location ?? null,
-    source_url: m.source_url ?? '',
+    source_url: m.agenda_url ?? m.source_url ?? '',
     source_label: 'Meeting notice',
     matched_text: '',
     prior_meeting_date: null,

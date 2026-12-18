@@ -675,6 +675,11 @@ outputPorts:
   contractId: open-navigator-public-topic_upcoming
   type: table
   description: 'What is coming up on each curated topic (#1302): scheduled meetings and public hearings with a real date, each tied to the topic by evidence (an agenda that names it, a verified official hearing notice, or a scheduled meeting of a government whose recorded meeting discussed it in the two years before).'
+- name: upcoming_meeting
+  version: 1.0.0
+  contractId: open-navigator-public-upcoming_meeting
+  type: table
+  description: 'Every posted future government meeting we hold, once, whatever its topic (#4571): a meeting platform''s calendar, a future agenda with no platform meeting, or a government''s scheduled livestream.'
 - name: meeting_bill_link
   version: 1.0.0
   contractId: open-navigator-public-meeting_bill_link

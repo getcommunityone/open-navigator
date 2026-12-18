@@ -21848,10 +21848,7 @@ export interface components {
             state?: string | null;
             /** State Code */
             state_code?: string | null;
-            /**
-             * Thumbnail Url
-             * @description A still of a recording that is not on YouTube (#3500): the https thumbnail Open Publica gives the meeting. None when the meeting has none; the map popup then shows no image box (never a stand-in).
-             */
+            /** Thumbnail Url */
             thumbnail_url?: string | null;
             /** Title */
             title?: string | null;
@@ -23330,6 +23327,11 @@ export interface components {
         /** UpcomingMeeting */
         UpcomingMeeting: {
             /**
+             * Agenda Url
+             * @description The posted agenda; null until one is posted.
+             */
+            agenda_url?: string | null;
+            /**
              * Body Name
              * @description The board or council that meets.
              */
@@ -23349,7 +23351,7 @@ export interface components {
             location?: string | null;
             /**
              * Source Url
-             * @description The notice or calendar page the meeting was read from.
+             * @description The agenda, meeting page or livestream the meeting was read from.
              */
             source_url?: string | null;
             /**
@@ -23366,10 +23368,10 @@ export interface components {
             /** Title */
             title: string;
             /**
-             * Topic Upcoming Id
+             * Upcoming Meeting Id
              * @description Pass to GET /api/meetings/{id}/calendar.ics for a calendar entry.
              */
-            topic_upcoming_id: string;
+            upcoming_meeting_id: string;
         };
         /** UpcomingMeetings */
         UpcomingMeetings: {
@@ -31577,7 +31579,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description topic_upcoming_id (32 hex) or event_meeting_id (digits) */
+                /** @description upcoming_meeting_id or topic_upcoming_id (32 hex), or event_meeting_id (digits) */
                 meeting_id: string;
             };
             cookie?: never;

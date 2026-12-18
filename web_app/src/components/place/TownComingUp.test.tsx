@@ -6,7 +6,7 @@ import { bodyLine, meetingDay, NONE_ON_RECORD, TownComingUpList } from './TownCo
 
 const PLACE = { name: 'Testville', state: 'Alabama', state_code: 'AL' }
 const m = (over: Partial<UpcomingMeeting> = {}): UpcomingMeeting => ({
-  topic_upcoming_id: 'a'.repeat(32), date: '2031-04-01', time: '6:00 PM', body_name: 'City Council', title: 'City Council Meeting',
+  upcoming_meeting_id: 'a'.repeat(32), date: '2031-04-01', time: '6:00 PM', body_name: 'City Council', title: 'City Council Meeting',
   location: 'Test Hall', source_url: 'https://example.gov/cal', tentative: false, canceled: false, ...over,
 }) // prettier-ignore
 
