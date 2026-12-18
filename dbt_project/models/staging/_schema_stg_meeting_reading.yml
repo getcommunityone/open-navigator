@@ -1,0 +1,25 @@
+version: 2
+
+models:
+  - name: stg_meeting_reading__meeting
+    description: >
+      #3006, #3323: one row per meeting considered for unit readings on one topic, with why it is read or held back.
+      Grain (video_id, topic_slug). Empty when the bronze table is missing. Internal, never published to public.
+    columns:
+      - name: video_id
+        description: "The meeting: a YouTube video id, or 'openpublica:<meeting_id>'."
+        data_tests: [not_null]
+      - name: topic_slug
+        data_tests: [not_null]
+      - name: source
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['youtube', 'openpublica']
+      - name: status
+        description: "read, or why the meeting is held back."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['read', 'duplicate', 'school_board', 'student_event', 'other_state', 'not_a_meeting',
+                         'no_topic_item', 'no_data_center_item']
