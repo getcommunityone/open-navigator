@@ -56,7 +56,7 @@ def test_dated_agenda_and_minutes_files_are_listed_and_the_rest_left_out():
 
 def test_the_agenda_and_minutes_of_one_body_and_date_are_one_meeting():
     ms = meetings_from_papers(_papers(), portal=PAGE, jurisdiction_id="example_1", state_code="AL", since=date(2025, 12, 18), today=TODAY)
-    first = next(m for m in ms if m.meeting_uid == "exampletown.gov:2026-12-02:city-council")
+    first = next(m for m in ms if m.meeting_uid == "exampletown.gov:example_1:2026-12-02:city-council")
     assert first.agenda_url.endswith("CC_Agenda_12-02-2026.pdf") and first.minutes_url.endswith("CC_Minutes_12-02-2026.pdf")
     assert first.platform == "own_website" and first.portal == PAGE and first.detail_url == PAGE
     assert first.body_name == "City Council" and first.transcription_status == "no_video"
@@ -100,15 +100,17 @@ def test_body_names_from_titles_and_file_names():
     assert body_from_text("Agenda 12-02-2026") is None
 
 
-def test_a_file_with_no_body_takes_the_page_heading_or_the_one_body_of_its_day():
+def test_a_file_with_no_body_takes_the_page_heading_and_never_another_papers_body():
     html = ('<h1>Planning Commission</h1><a href="/m/12-02-2026.pdf">Minutes</a>'
             '<a href="/m/agenda_12-02-2026.pdf">Agenda</a><a href="/m/agenda_01-06-2027.pdf">Agenda</a>')
     ms = meetings_from_papers(papers_from_page(html, "https://x.gov/minutes"), portal="https://x.gov/minutes", today=TODAY)
     assert {m.body_name for m in ms} == {"Planning Commission"}
     day = [Paper("https://x.gov/a.pdf", "Agenda 12/2/2026", "agenda", date(2026, 12, 2), "https://x.gov/agendas", "City Council"),
            Paper("https://x.gov/m.pdf", "Minutes 12/2/2026", "minutes", date(2026, 12, 2), "https://x.gov/agendas")]
-    (m,) = meetings_from_papers(day, portal="https://x.gov/agendas", today=TODAY)
-    assert m.body_name == "City Council" and m.agenda_url and m.minutes_url
+    ms = meetings_from_papers(day, portal="https://x.gov/agendas", today=TODAY)
+    # Borrowing the day's one body would change the minutes' id once a second body posts (#4587 review).
+    assert sorted((m.body_name or "", bool(m.agenda_url), bool(m.minutes_url)) for m in ms) == [
+        ("", False, True), ("City Council", True, False)]
 
 
 def test_the_reader_keeps_the_rule_the_survey_used_to_save_the_page():
@@ -148,3 +150,50 @@ def test_two_pages_of_one_host_make_one_meeting_and_a_blocked_host_is_not_asked_
     assert by_host["y.gov"].status == "blocked" and stopped == {"y.gov": "http_403"}
     assert "https://y.gov/more" not in fetcher.asked
     assert sum(r.outcome == "ok" for r in reads) == 2
+
+
+def test_a_paper_with_no_body_keeps_its_own_id_when_a_named_paper_appears_later():
+    plain = Paper("https://x.gov/a.pdf", "Agenda 12/02/2026", "agenda", date(2026, 12, 2), "https://x.gov/agendas")
+    named = Paper("https://x.gov/m.pdf", "Council Minutes 12/02/2026", "minutes", date(2026, 12, 2), "https://x.gov/agendas",
+                  "Council")
+    alone = meetings_from_papers([plain], portal="https://x.gov/agendas", jurisdiction_id="x_1", today=TODAY)
+    both = meetings_from_papers([plain, named], portal="https://x.gov/agendas", jurisdiction_id="x_1", today=TODAY)
+    assert [m.meeting_uid for m in alone] == ["x.gov:x_1:2026-12-02:meeting"]
+    assert "x.gov:x_1:2026-12-02:meeting" in {m.meeting_uid for m in both}
+
+
+def test_two_governments_on_one_host_get_different_ids():
+    p = Paper("https://county.gov/a.pdf", "Agenda 12/02/2026", "agenda", date(2026, 12, 2), "https://county.gov/towns")
+    a = meetings_from_papers([p], portal="https://county.gov/towns", jurisdiction_id="town_a", today=TODAY)
+    b = meetings_from_papers([p], portal="https://county.gov/towns", jurisdiction_id="town_b", today=TODAY)
+    assert a[0].meeting_uid != b[0].meeting_uid
+
+
+def test_a_stopped_host_is_not_asked_again_by_a_government_waiting_on_it():
+    import asyncio
+
+    from scrapers.platforms.own_site import Government, read_government
+
+    calls = []
+
+    class Page:
+        def __init__(self, outcome):
+            self.outcome, self.reason, self.html, self.final_url = outcome, "403" if outcome == "blocked" else None, "", None
+
+    class F:
+        async def fetch(self, url):
+            calls.append(url)
+            await asyncio.sleep(0)
+            return Page("blocked")
+
+    async def go():
+        stopped, locks = {}, {}
+        g1 = Government("a_1", "AL", "municipality", 1, ["https://shared.gov/a"])
+        g2 = Government("b_1", "AL", "municipality", 1, ["https://shared.gov/b"])
+        await asyncio.gather(
+            read_government(F(), g1, since=None, stopped=stopped, today=TODAY, host_locks=locks),
+            read_government(F(), g2, since=None, stopped=stopped, today=TODAY, host_locks=locks),
+        )
+
+    asyncio.run(go())
+    assert len(calls) == 1

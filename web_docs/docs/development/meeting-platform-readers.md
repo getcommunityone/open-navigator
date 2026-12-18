@@ -285,18 +285,20 @@ python -m scrapers.platforms.own_site --since 2026-01-01 --apply
 python -m scrapers.platforms.doctext --platform own_website
 ```
 
-- **What it reads.** Only the agendas page itself, one request. The files are read later by `doctext` (`own_website` is one of
+- **What it reads.** Only the agendas page itself, one request per page. Two governments on one host fetch in turn, so a 403, 429 or bot check stops the host before
+  the next request. The files are read later by `doctext` (`own_website` is one of
   its platforms). Which links are agenda or minutes files is `scrapers.discovery.page_links.agenda_file`, the rule the survey
   used to save the page: menu links, forms, templates, calendars, news stories, pictures and "in 10 minutes" are left out. A
   file with no date in its text or file name, or with a range of dates, is left out too.
 - **One meeting per body and date.** `bronze_platform_meeting` has `platform = 'own_website'`, `portal` = the agendas page,
-  `meeting_uid` = `<host>:<YYYY-MM-DD>:<body-slug>` (host without `www.`), the agenda and minutes on the same row, and
+  `meeting_uid` = `<host>:<jurisdiction_id>:<YYYY-MM-DD>:<body-slug>` (host without `www.`; the government is in the id
+  because a county's site can carry its towns' pages), the agenda and minutes on the same row, and
   `detail_url` = the page the file was listed on. A second paper of the same kind that day for the same body adds `:<n>`
   (an amended or revised paper is always the later one). The id does not depend on the order of the links. Two pages of one
   host are read together, so an agendas page and a minutes page fill one meeting.
 - **Body.** From the link text, then the file name, then the page heading (`City Council`, `Planning Commission`, `Board of
-  Commissioners`). A paper that names none joins the one body its day's other papers name; otherwise its body is empty and
-  its slug is `meeting`.
+  Commissioners`). A paper that names none has an empty body and the slug `meeting`. It never takes another paper's body:
+  that would change its id once a second body's paper is posted, and the store keeps rows it has written.
 - **Best first.** Governments are read by population, most people first. `--since` defaults to a year ago; a date more than 400
   days ahead is treated as a misread.
 - **Rules.** The page is fetched by the survey's `Fetcher` (AGENTS.md, Scraping): `open-navigator` user agent, one request at a

@@ -8,7 +8,7 @@ meetings dated today or later are upcoming meetings even where there is no video
 :mod:`scrapers.platforms.doctext`; this pass fetches only the agendas page.
 
 One meeting per body and date, the agenda and the minutes on the same row. ``meeting_uid`` is
-``<host>:<YYYY-MM-DD>:<body-slug>``; a second paper of the same kind that day, for the same body, adds ``:<n>``. The id
+``<host>:<jurisdiction_id>:<YYYY-MM-DD>:<body-slug>``; a second paper of the same kind that day, for the same body, adds ``:<n>``. The id
 does not depend on the order the page lists its links in.
 
 Which links are files is decided by :func:`scrapers.discovery.page_links.agenda_file`, the same rule the survey used to
@@ -207,17 +207,14 @@ def meetings_from_papers(
         unique.setdefault(p.url, p)
     # An amended or revised agenda is the second paper; the original keeps the plain id.
     kept = sorted(unique.values(), key=lambda p: (p.when, bool(_REVISED.search(p.text + " " + p.url)), p.url))
-    # A paper whose title names no body joins the one body that day's other papers name; with two, or none, it is the
-    # page's general meeting.
-    named: dict[date, set[str]] = {}
-    for p in kept:
-        if p.body:
-            named.setdefault(p.when, set()).add(p.body)
+    # A paper whose title names no body is the page's general meeting that day. It never borrows another paper's body:
+    # that would change its id once a second body's paper is posted, and the store keeps the old row (#4587 review).
     meetings: dict[str, PlatformMeeting] = {}
     taken: Counter[tuple[str, str]] = Counter()  # (base uid, kind) -> papers placed so far
     for p in kept:
-        body = p.body or (next(iter(named[p.when])) if len(named.get(p.when, ())) == 1 else None)
-        base = f"{host}:{p.when.isoformat()}:{_slug(body)}"
+        body = p.body
+        # Two governments can post on one host (a county's site for its towns): the id names the government too.
+        base = f"{host}:{jurisdiction_id + ':' if jurisdiction_id else ''}{p.when.isoformat()}:{_slug(body)}"
         taken[(base, p.kind)] += 1
         n = taken[(base, p.kind)]
         uid = base if n == 1 else f"{base}:{n}"
@@ -299,32 +296,41 @@ class PageRead:
 
 
 async def read_government(
-    fetcher: Any, gov: Government, *, since: date | None, stopped: dict[str, str], today: date | None = None
+    fetcher: Any,
+    gov: Government,
+    *,
+    since: date | None,
+    stopped: dict[str, str],
+    today: date | None = None,
+    host_locks: dict[str, asyncio.Lock] | None = None,
 ) -> tuple[list[PortalResult], list[PageRead]]:
     """Fetch a government's agendas pages and list the meetings on them: one result per host, since two pages on a host
     can list the agenda and the minutes of one meeting.
 
     ``stopped`` holds the hosts a 403, 429 or bot check stopped earlier in the run; no page of theirs is requested.
+    ``host_locks`` makes two governments on one host fetch in turn, so the stop is seen before the next request.
     """
+    host_locks = host_locks if host_locks is not None else {}
     by_host: dict[str, list[Paper]] = {}
     reads: dict[str, list[PageRead]] = {}
     for url in sorted(set(gov.pages)):
         host = host_of(url)
         reads.setdefault(host, [])
         by_host.setdefault(host, [])
-        if host in stopped:
-            reads[host].append(PageRead(url, "blocked", f"host stopped earlier: {stopped[host]}"))
-            continue
-        began = time.monotonic()
-        page = await fetcher.fetch(url)
-        read = PageRead(url, page.outcome, page.reason, seconds=time.monotonic() - began)
-        if page.outcome == "blocked":
-            stopped[host] = page.reason or "blocked"
-            logger.warning("{}: {}; no more requests to this host this run", host, page.reason)
-        elif page.outcome == "ok":
-            papers = papers_from_page(page.html, url, final_url=page.final_url)
-            by_host[host] += papers
-            read.papers = len(papers)
+        async with host_locks.setdefault(host, asyncio.Lock()):
+            if host in stopped:
+                reads[host].append(PageRead(url, "blocked", f"host stopped earlier: {stopped[host]}"))
+                continue
+            began = time.monotonic()
+            page = await fetcher.fetch(url)
+            read = PageRead(url, page.outcome, page.reason, seconds=time.monotonic() - began)
+            if page.outcome == "blocked":
+                stopped[host] = page.reason or "blocked"
+                logger.warning("{}: {}; no more requests to this host this run", host, page.reason)
+            elif page.outcome == "ok":
+                papers = papers_from_page(page.html, url, final_url=page.final_url)
+                by_host[host] += papers
+                read.papers = len(papers)
         reads[host].append(read)
     results: list[PortalResult] = []
     for host, papers in by_host.items():
@@ -385,6 +391,8 @@ async def run(args: argparse.Namespace, store: Any) -> tuple[dict[str, Any], lis
     results: list[PortalResult] = []
     reads: list[PageRead] = []
     stopped: dict[str, str] = {}
+    host_locks: dict[str, asyncio.Lock] = {}
+    today = date.today()  # one date window for the whole run, even across midnight
     done = 0
     started = time.monotonic()
 
@@ -396,15 +404,17 @@ async def run(args: argparse.Namespace, store: Any) -> tuple[dict[str, Any], lis
             except asyncio.QueueEmpty:
                 return
             try:
-                got, page_reads = await read_government(fetcher, gov, since=args.since, stopped=stopped)
+                got, page_reads = await read_government(
+                    fetcher, gov, since=args.since, stopped=stopped, today=today, host_locks=host_locks
+                )
+                if store is not None and args.apply:
+                    for res in got:
+                        store.write_portal(res)  # synchronous: no other task runs mid-write
             except Exception as exc:  # noqa: BLE001 - one government's failure must not stop the run
                 logger.error("{}: {!r}", gov.jurisdiction_id, exc)
                 continue
             results.extend(got)
             reads.extend(page_reads)
-            if store is not None and args.apply:
-                for res in got:
-                    store.write_portal(res)  # synchronous: no other task runs mid-write
             done += 1
             logger.info("[{}/{}] {} {}: {}", done, len(governments), gov.jurisdiction_id,
                         ",".join(r.status for r in got), sum(len(r.meetings) for r in got))
@@ -413,7 +423,7 @@ async def run(args: argparse.Namespace, store: Any) -> tuple[dict[str, Any], lis
         await asyncio.gather(*(worker() for _ in range(max(1, args.concurrency))))
     finally:
         await fetcher.close()
-    summary = summarize(results, reads, time.monotonic() - started)
+    summary = summarize(results, reads, time.monotonic() - started, today=today)
     summary.update({"since": args.since.isoformat(), "applied": bool(args.apply), "hosts_stopped": stopped})
     return summary, results
 
