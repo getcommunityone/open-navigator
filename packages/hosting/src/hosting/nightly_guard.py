@@ -8,6 +8,9 @@ module gives that step two checks:
     # 1. Before dbt runs: does the selection reach a protected model? (reads dbt's manifest.json, no warehouse)
     python -m hosting.nightly_guard check-selection \\
         --manifest dbt_project/target/manifest.json --select "+meeting_browse +event_decision"
+    # Or, after ``dbt ls --selector nightly_safe --output name`` (#1825), check that expanded list:
+    python -m hosting.nightly_guard check-selection \\
+        --manifest dbt_project/target/manifest.json --models-file /tmp/nightly_safe_models.txt
 
     # 2. Row counts of the gold tables the selection builds, before and after the build
     python -m hosting.nightly_guard counts --manifest dbt_project/target/manifest.json \\
@@ -92,23 +95,44 @@ def protected_in_selection(selected: Iterable[str], protected: Iterable[str]) ->
     return sorted(set(selected) & set(protected))
 
 
-def counted_tables(manifest: Mapping, select: Sequence[str], schemas: Sequence[str] = COUNTED_SCHEMAS) -> list[str]:
-    """``schema.table`` of each selected model that is materialized as a table in one of ``schemas``.
+def read_models_file(path: Path) -> list[str]:
+    """Model names from ``dbt ls --output name`` (one per line); blanks and ``#`` comments are skipped."""
+    names: list[str] = []
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
+        name = line.split("#", 1)[0].strip()
+        if name:
+            names.append(name)
+    return names
 
-    Views are skipped: they hold no rows of their own, and an ephemeral model has no relation at all."""
-    models = _models(manifest)
+
+def counted_tables_for_names(
+    manifest: Mapping, names: Sequence[str], schemas: Sequence[str] = COUNTED_SCHEMAS
+) -> list[str]:
+    """``schema.table`` for each named model that is a table/incremental in ``schemas`` (no upstream walk)."""
+    by_name = {n["name"]: n for n in _models(manifest).values()}
+    missing = [name for name in names if name not in by_name]
+    if missing:
+        raise KeyError(f"model(s) not in the manifest: {', '.join(missing)}")
     out = []
-    for uid in _upstream(manifest, _parse_select(select)):
-        node = models.get(uid)
-        if not node:
-            continue
+    for name in names:
+        node = by_name[name]
         materialized = (node.get("config") or {}).get("materialized")
         if materialized not in ("table", "incremental"):
             continue
         if node.get("schema") not in schemas:
             continue
         out.append(f"{node['schema']}.{node.get('alias') or node['name']}")
-    return sorted(out)
+    return sorted(set(out))
+
+
+def counted_tables(manifest: Mapping, select: Sequence[str], schemas: Sequence[str] = COUNTED_SCHEMAS) -> list[str]:
+    """``schema.table`` of each selected model that is materialized as a table in one of ``schemas``.
+
+    Views are skipped: they hold no rows of their own, and an ephemeral model has no relation at all.
+    Walks each ``+model`` root upstream (same as ``selected_models``)."""
+    models = _models(manifest)
+    names = [models[uid]["name"] for uid in _upstream(manifest, _parse_select(select)) if uid in models]
+    return counted_tables_for_names(manifest, names, schemas)
 
 
 @dataclass(frozen=True)
@@ -191,6 +215,24 @@ def _select_arg(values: Sequence[str]) -> list[str]:
     return [v for value in values for v in value.split()]
 
 
+def _resolve_selected_names(ns: argparse.Namespace, manifest: Mapping) -> list[str]:
+    """Model names from ``--select`` (with upstream walk) or ``--models-file`` (exact list, no walk)."""
+    if ns.models_file is not None and ns.select is not None:
+        raise ValueError("pass --select or --models-file, not both")
+    if ns.models_file is not None:
+        names = read_models_file(ns.models_file)
+        if not names:
+            raise ValueError(f"no model names in {ns.models_file}")
+        by_name = {n["name"] for n in _models(manifest).values()}
+        missing = [name for name in names if name not in by_name]
+        if missing:
+            raise KeyError(f"model(s) not in the manifest: {', '.join(missing)}")
+        return names
+    if not ns.select:
+        raise ValueError("pass --select or --models-file")
+    return selected_models(manifest, _select_arg(ns.select))
+
+
 def cmd_check_selection(ns: argparse.Namespace) -> int:
     if not ns.manifest.is_file():
         logger.error("No manifest at {}: run `dbt parse` first", ns.manifest)
@@ -204,7 +246,7 @@ def cmd_check_selection(ns: argparse.Namespace) -> int:
         )
         return EXIT_CANNOT_CHECK
     try:
-        selected = selected_models(manifest, _select_arg(ns.select))
+        selected = _resolve_selected_names(ns, manifest)
     except (KeyError, ValueError) as err:
         logger.error("Can't read the selection: {}", err)
         return EXIT_CANNOT_CHECK
@@ -225,7 +267,13 @@ def cmd_counts(ns: argparse.Namespace) -> int:
     if not url:
         logger.error("Set LOCAL_DATABASE_URL (or OPEN_NAVIGATOR_DATABASE_URL) to the local warehouse")
         return EXIT_CANNOT_CHECK
-    tables = counted_tables(load_manifest(ns.manifest), _select_arg(ns.select), tuple(ns.schema))
+    manifest = load_manifest(ns.manifest)
+    try:
+        names = _resolve_selected_names(ns, manifest)
+        tables = counted_tables_for_names(manifest, names, tuple(ns.schema))
+    except (KeyError, ValueError) as err:
+        logger.error("Can't read the selection: {}", err)
+        return EXIT_CANNOT_CHECK
     counts = count_rows(tables, _psycopg2_connect(url))
     ns.out.write_text(
         json.dumps({"counted_at": datetime.now(UTC).isoformat(), "counts": counts}, indent=1, sort_keys=True),
@@ -258,7 +306,16 @@ def main(argv: list[str] | None = None) -> int:
 
     def manifest_and_select(p: argparse.ArgumentParser) -> None:
         p.add_argument("--manifest", type=Path, default=Path("dbt_project/target/manifest.json"))
-        p.add_argument("--select", nargs="+", required=True, help='The nightly selection, e.g. "+meeting_browse"')
+        p.add_argument(
+            "--select",
+            nargs="+",
+            help='The nightly +model selection, e.g. "+meeting_browse" (walks upstream)',
+        )
+        p.add_argument(
+            "--models-file",
+            type=Path,
+            help="Exact model names (one per line), e.g. from `dbt ls --selector nightly_safe --output name`",
+        )
 
     p = sub.add_parser("check-selection", help="Fail when the selection reaches a protected model")
     manifest_and_select(p)

@@ -72,8 +72,13 @@ disappeared. A table that was empty or missing before can't shrink, and a new ta
   selector doesn't rebuild them; it rebuilds only their unprotected inputs.
 - With the tag in the manifest, `check-selection` needs no `--protected-file`.
 
+## Wired into `/nightly-crawl` (#1825)
+
+Step 4 of [`.claude/commands/nightly-crawl.md`](https://github.com/getcommunityone/open-navigator/blob/main/.claude/commands/nightly-crawl.md)
+lists the `nightly_safe` models (`dbt ls --selector nightly_safe`), runs `check-selection` and `counts` /
+`compare` against that list (`--models-file`), then `dbt build --selector nightly_safe`. Step 5 waits for the
+owner's word in the session before any Neon sync.
+
 ## Still to do (#1825)
 
-- Wire both checks and `--selector nightly_safe` into `.claude/commands/nightly-crawl.md` steps 4 and 5, and gate
-  step 5 on the owner's word. That is an agent rule file, which the owner changes.
-- A fresh backup of gold and intermediate, streamed to Drive, before a rebuild that touches them.
+- A fresh backup of gold and intermediate, streamed to Drive, before a rebuild that touches them (owner / laptop).
