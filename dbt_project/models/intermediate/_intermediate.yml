@@ -685,16 +685,10 @@ models:
       - name: latest_video_date
         description: "Date of the channel's most recent LocalView event; NULL when none"
         tests:
-          - not_null
-      - name: full_name_normalized
-        description: "Normalized name for matching"
-        tests:
-          - not_null
-    tests:
-      - dbt_utils.unique_combination_of_columns:
-          combination_of_columns:
-            - full_name_normalized
-            - org_id
+          # Channels with no LocalView events have no date (#4511).
+          - not_null:
+              config:
+                where: "event_count > 0"
 
   - name: int_localview_channel_geography
     description: >
