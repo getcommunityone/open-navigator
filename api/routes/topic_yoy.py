@@ -39,6 +39,7 @@ from api.routes.search_postgres import get_db_pool
 from api.routes.topic_timeline import (
     DATA_CENTERS,
     MIN_RECORDED_MEETINGS,
+    mentions_per_meeting,
     TimelineScope,
     _where,
     build_scope,
@@ -74,6 +75,12 @@ class YoyTopic(BaseModel):
     recorded_b: int
     share_a: float | None = Field(None, description="meetings_a / recorded_a (0–1); null when recorded_a is 0.")
     share_b: float | None = None
+    mentions_per_meeting_a: float | None = Field(
+        None,
+        description="#2559: average mentions of the topic per counted topic meeting in year_a. Null unless the share's "
+        "minimums hold in that year (20 recorded meetings, 3 topic meetings, 3 of them counted).",
+    )
+    mentions_per_meeting_b: float | None = None
     comparable: bool = Field(..., description="False when either year has too few topic or recorded meetings.")
     heat_rated: int = Field(
         0, description="#1407: public speakers in scope whose heat (1-5) a classifier rated on this topic, all years."
@@ -121,13 +128,17 @@ WITH live_ids AS (
     UNION
     SELECT topic_id FROM civicsearch_topic WHERE query_id = {dc_slug}
 ), m_scoped AS (
-    SELECT m.topic_id, m.meeting_year, m.meetings, m.latest_meeting_date
+    SELECT m.topic_id, m.meeting_year, m.meetings, m.latest_meeting_date, m.mentions_total, m.mentions_counted_meetings
     FROM topic_meeting_year m
     WHERE m.meeting_year IN ($1, $2){_and(mw)}
 ), t AS (
     SELECT topic_id,
            coalesce(sum(meetings) FILTER (WHERE meeting_year = $1), 0)::int AS meetings_a,
-           coalesce(sum(meetings) FILTER (WHERE meeting_year = $2), 0)::int AS meetings_b
+           coalesce(sum(meetings) FILTER (WHERE meeting_year = $2), 0)::int AS meetings_b,
+           sum(mentions_total) FILTER (WHERE meeting_year = $1)::bigint AS mentions_total_a,
+           sum(mentions_total) FILTER (WHERE meeting_year = $2)::bigint AS mentions_total_b,
+           coalesce(sum(mentions_counted_meetings) FILTER (WHERE meeting_year = $1), 0)::int AS counted_a,
+           coalesce(sum(mentions_counted_meetings) FILTER (WHERE meeting_year = $2), 0)::int AS counted_b
     FROM m_scoped
     GROUP BY topic_id
 ), r AS (
@@ -143,6 +154,7 @@ SELECT c.topic_id, c.query_id AS slug, c.name, c.source,
        (c.source = 'curated' AND live_ids.topic_id IS NOT NULL) AS has_story,
        coalesce(t.meetings_a, 0) AS meetings_a, coalesce(t.meetings_b, 0) AS meetings_b,
        r.recorded_a, r.recorded_b,
+       t.mentions_total_a, t.mentions_total_b, coalesce(t.counted_a, 0) AS counted_a, coalesce(t.counted_b, 0) AS counted_b,
        CASE WHEN r.recorded_a > 0 THEN round(coalesce(t.meetings_a, 0)::numeric / r.recorded_a, 6)::float8 END AS share_a,
        CASE WHEN r.recorded_b > 0 THEN round(coalesce(t.meetings_b, 0)::numeric / r.recorded_b, 6)::float8 END AS share_b,
        thru.through
@@ -214,6 +226,13 @@ def shape(rows: list[dict[str, Any]], scope: TimelineScope, ya: int, yb: int) ->
                 year_a=str(ya), year_b=str(yb),
                 meetings_a=ma, meetings_b=mb, recorded_a=ra, recorded_b=rb,
                 share_a=r["share_a"], share_b=r["share_b"], comparable=ok,
+                # #2559: shown only where the share is comparable, so it never draws a change the share can't.
+                mentions_per_meeting_a=(
+                    mentions_per_meeting(r.get("mentions_total_a"), r.get("counted_a"), ma, ra) if ok else None
+                ),
+                mentions_per_meeting_b=(
+                    mentions_per_meeting(r.get("mentions_total_b"), r.get("counted_b"), mb, rb) if ok else None
+                ),
             )
         )
     thru = through.isoformat() if isinstance(through, date) else (str(through) if through else None)

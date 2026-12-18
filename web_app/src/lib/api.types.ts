@@ -2925,6 +2925,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/donations/paypal-webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Paypal Webhook */
+        post: operations["paypal_webhook_api_donations_paypal_webhook_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/donations/zeffy-webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Zeffy Webhook */
+        post: operations["zeffy_webhook_api_donations_zeffy_webhook_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/editions": {
         parameters: {
             query?: never;
@@ -23391,6 +23425,13 @@ export interface components {
              * @description …in year_b, to date.
              */
             meetings_b: number;
+            /**
+             * Mentions Per Meeting A
+             * @description #2559: average mentions of the topic per counted topic meeting in year_a. Null unless the share's minimums hold in that year (20 recorded meetings, 3 topic meetings, 3 of them counted).
+             */
+            mentions_per_meeting_a?: number | null;
+            /** Mentions Per Meeting B */
+            mentions_per_meeting_b?: number | null;
             /** Name */
             name: string;
             /**
@@ -23677,6 +23718,16 @@ export interface components {
              * @description Distinct meetings in the scope that year whose transcript discussed the topic.
              */
             meetings: number;
+            /**
+             * Mentions Counted Meetings
+             * @description Topic meetings that year whose mentions are counted (the denominator of mentions_per_meeting).
+             */
+            mentions_counted_meetings?: number | null;
+            /**
+             * Mentions Per Meeting
+             * @description #2559: average mentions of the topic per counted topic meeting that year. Null unless the share's minimums hold (20 recorded meetings, 3 topic meetings, 3 of them counted): then it is not comparable.
+             */
+            mentions_per_meeting?: number | null;
             /**
              * Passages
              * @description Quoted passages behind those meetings (data centers only; null for other topics).
@@ -28350,6 +28401,72 @@ export interface operations {
         };
     };
     everyorg_webhook_api_donations_everyorg_webhook_post: {
+        parameters: {
+            query?: {
+                secret?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    paypal_webhook_api_donations_paypal_webhook_post: {
+        parameters: {
+            query?: {
+                secret?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    zeffy_webhook_api_donations_zeffy_webhook_post: {
         parameters: {
             query?: {
                 secret?: string | null;

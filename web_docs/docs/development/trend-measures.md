@@ -15,8 +15,7 @@ places, the measure is one of these two:
 1. **The share of meetings:** meetings where it came up, divided by **all the meetings we recorded** in the same place
    and period. "Data centers came up in 4% of recorded meetings this year, up from 1.5% last year."
 2. **Mentions per meeting:** how many times it came up, on average, in the meetings where it came up at all. This shows
-   whether people talked about it more, not only in more places. Counted per meeting since #2559 (below); not yet
-   averaged by year or served.
+   whether people talked about it more, not only in more places. Counted per meeting and averaged per place and year since #2559 (below); served next to the share.
 
 **Never a raw count.** The number of meetings we hold changes with our sources, not with what governments are doing.
 On 8 December 2026 the LocalView load (#2500) took our searchable meeting transcripts from 210,668 to 356,702 in one
@@ -49,7 +48,7 @@ it is too few to compare (#3202).
 | Story captions, "where it is rising" (`/api/topics/{slug}/caption-facts`) | The same share | Follows the rule |
 | Trending terms, "rising" ([trending terms](trending-terms-and-hot-words.md)) | Rise in the share of recorded meetings that say the term (`trending_term.share_a`, `share_b`) | Follows the rule |
 | Topic maps' meetings shading, home and story ([map colour rule](map-colour-rule.md), #3202) | `topic_meeting_year` ÷ `recorded_meeting_year` per state or county, all years, same governments; plain below the minimums | Follows the rule |
-| Mentions per meeting | Counted per meeting for curated topics in `int_transcript_keyword_topic_mentions`. The yearly average in `topic_meeting_year` and the API are still to do. | #2559 |
+| Mentions per meeting (`/api/topics/yoy`, `/api/topics/{slug}/timeline`) | Per meeting in `int_transcript_keyword_topic_mentions`, averaged per place and year in `topic_meeting_year.mentions_per_meeting`; shown only where the share is comparable | Follows the rule (#2559) |
 
 ## For new work
 
@@ -156,5 +155,21 @@ transcript's `content_tsv`.
 - **Tests.** A dbt unit test holds these answers: case, nesting, duplicates, a stop-word gap, the longest transcript
   only, and no rows for non-curated topics. The same SQL was checked on a local Postgres 16 with that fixture.
 
-Still to do: `topic_meeting_year.mentions_per_meeting` (the average for each place and year, with the same minimums as
-the share), and the timeline and year-over-year API fields.
+### The yearly average and the API (#2559)
+
+`topic_meeting_year` carries, per topic, government and year: `mentions_counted_meetings` (topic meetings whose mentions
+are counted), `mentions_total` (their mentions summed) and `mentions_per_meeting` (total ÷ counted, 3 decimals, null when
+none is counted). A scope's average is `sum(mentions_total) / sum(mentions_counted_meetings)` over its governments, never
+an average of averages. Only counted meetings are on either side, so a backlog is never read as zero mentions. Data
+centers has no mentions model, so it has no average yet.
+
+The API shows the average only where the share is comparable, with the same minimums: at least 20 recorded meetings in
+the place and year, at least 3 topic meetings, and at least 3 of them counted. Under them the field is `null` and the page
+says it isn't comparable (a count above its denominator is a broken join and is never shown).
+
+- `GET /api/topics/yoy`: `mentions_per_meeting_a`, `mentions_per_meeting_b` for each topic, only when `comparable` is true.
+- `GET /api/topics/{slug}/timeline`: `mentions_per_meeting` and `mentions_counted_meetings` for each year.
+- The data center page keeps its own `mentions_per_meeting_by_quarter` (`/api/data-centers/comments`).
+
+Show it beside the share, never alone: it is an average among the meetings where the topic came up, so it says whether
+talk grew, not whether more places talked.
