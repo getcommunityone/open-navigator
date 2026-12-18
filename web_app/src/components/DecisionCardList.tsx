@@ -7,6 +7,7 @@ import {
   XMarkIcon,
 } from '@heroicons/react/24/outline'
 import { fetchDecisions, type DecisionSort } from '../api/decisions'
+import { DISPUTED_DEFINITION, NO_DISPUTED_DECISIONS, defaultDecisionSort } from '../utils/decisionSort'
 import { StoryCard, toRenderCards, CONTESTED_LENS } from './StoryLenses'
 import StateSelect from './StateSelect'
 
@@ -44,8 +45,9 @@ interface DecisionCardListProps {
   /** 2-letter state code or full state name. */
   state?: string
   city?: string
-  /** Heading shown above the list, e.g. "Decisions on Affordable housing". */
-  title?: string
+  /** Heading shown above the list, e.g. "Decisions on Affordable housing", or a function of the active sort so the
+   *  heading says what the sort lists (#4567). */
+  title?: string | ((sort: DecisionSort) => string)
   /** Seeds the search box / `q` param (used by the causes page, which has no
    *  dedicated cause filter on the decisions endpoint). */
   initialQuery?: string
@@ -81,7 +83,8 @@ export default function DecisionCardList({
   const [rawQuery, setRawQuery] = useState(initialQuery ?? '')
   // Debounced text actually sent to the API, so we don't fire per keystroke.
   const [debouncedQuery, setDebouncedQuery] = useState(initialQuery ?? '')
-  const [sort, setSort] = useState<DecisionSort>('contested')
+  const defaultSort = defaultDecisionSort({ topicIds, causeId, questionId, meetingId })
+  const [sort, setSort] = useState<DecisionSort>(defaultSort)
   const [page, setPage] = useState(0)
 
   // State / city filters live in the flyout and are the single source of truth.
@@ -134,7 +137,7 @@ export default function DecisionCardList({
   // Count of active filters, for the Filters button badge: non-default sort
   // plus any state/city narrowing.
   const advancedCount = (rawState.trim() ? 1 : 0) + (rawCity.trim() ? 1 : 0)
-  const activeFilterCount = advancedCount + (sort !== 'contested' ? 1 : 0)
+  const activeFilterCount = advancedCount + (sort !== defaultSort ? 1 : 0)
 
   const { data, isLoading, isError, isFetching } = useQuery({
     queryKey: [
@@ -173,18 +176,24 @@ export default function DecisionCardList({
   const total = data?.pagination.total ?? 0
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
   const cardKey = (url: string | undefined, i: number) => url || `decision-${page}-${i}`
+  const heading = typeof title === 'function' ? title(sort) : title
 
   return (
     <div>
       {/* Heading + real total count */}
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-        {title ? <h2 className="text-xl font-bold text-gray-900">{title}</h2> : <span />}
+        {heading ? <h2 className="text-xl font-bold text-gray-900">{heading}</h2> : <span />}
         {!isLoading && !isError && (
           <span className="text-sm text-gray-500">
             {total.toLocaleString()} {total === 1 ? 'decision' : 'decisions'}
           </span>
         )}
       </div>
+      {sort === 'contested' && (
+        <p className="-mt-2 mb-4 text-xs text-gray-500" data-testid="disputed-definition">
+          {DISPUTED_DEFINITION}
+        </p>
+      )}
 
       {/* Search bar + a single Filters button on the same row — matches the
           Search page. Sort and the optional state/city filters live inside the
@@ -328,7 +337,7 @@ export default function DecisionCardList({
                   onClick={() => {
                     setRawState('')
                     setRawCity('')
-                    setSort('contested')
+                    setSort(defaultSort)
                   }}
                   className="text-xs font-semibold text-primary-600 hover:text-primary-700"
                 >
@@ -355,7 +364,7 @@ export default function DecisionCardList({
         <div className="rounded-lg border border-dashed border-gray-300 bg-white p-10 text-center text-sm text-gray-500">
           {debouncedQuery
             ? `No decisions match “${debouncedQuery}”.`
-            : emptyState ?? 'No decisions here yet.'}
+            : emptyState ?? (sort === 'contested' ? NO_DISPUTED_DECISIONS : 'No decisions here yet.')}
         </div>
       ) : (
         <>

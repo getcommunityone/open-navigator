@@ -33,7 +33,7 @@ const NATIONAL = { stateCode: undefined, stateName: null, city: null }
 const ALABAMA = { stateCode: 'AL', stateName: 'Alabama', city: null }
 
 describe('storyIndexCards', () => {
-  it('lists data centers first, then the home strip order, then other live topics by meetings', () => {
+  it('lists data centers first, then the home strip order, then other live topics by meetings, then coming soon', () => {
     const cards = storyIndexCards(CATALOG)
     expect(cards.map((c) => c.key)).toEqual([
       'dc',
@@ -41,13 +41,16 @@ describe('storyIndexCards', () => {
       'lpr',
       'guns',
       'pickleball',
-      'bike',
-      'fluoride',
       'topic-traffic-safety',
       'topic-animal-shelters',
+      'bike',
+      'fluoride',
     ])
-    // The guns card is named "Gun control" (#1237), whatever the catalog calls it.
-    expect(cards.find((c) => c.key === 'guns')!.title).toBe('Gun control')
+    // #4567: no coming-soon card sits ahead of a live one.
+    const status = cards.map((c) => c.status)
+    expect(status.lastIndexOf('live')).toBeLessThan(status.indexOf('soon'))
+    // The guns card is named "Firearms" (#1237, #4567), whatever the catalog calls it.
+    expect(cards.find((c) => c.key === 'guns')!.title).toBe('Firearms')
   })
 
   it('splits live stories from coming soon: no meetings or no curated topic means no story link', () => {

@@ -122,9 +122,24 @@ def test_every_topic_gets_the_scoped_count_not_only_curated_ones(get):
     sql, params = conn.calls[0]
     assert params == (None, "AL", None, None)
     count_expr = sql[sql.index("CASE"):sql.index("END AS meeting_count")]
-    assert "browse_entity_state_transcript_count" in count_expr
-    assert "browse_transcript_count n" in count_expr
+    assert "COALESCE(tmy.meetings, (\n                    SELECT s.transcript_count FROM browse_entity_state_transcript_count s" in count_expr
+    assert "COALESCE(tmy.meetings, (\n                    SELECT n.transcript_count FROM browse_transcript_count n" in count_expr
     assert "source" not in count_expr and "curated" not in count_expr  # no per-source branch
+
+
+def test_topic_count_is_dated_meetings_with_a_state_like_caption_facts(get):
+    """#4567: national and state counts read topic_meeting_year (dated, with a state), the same count caption-facts
+    and the maps use, in one grouped pass; the browse marts are only the fallback."""
+    conn = _Conn(rows=[])
+    get(conn, "/api/topics", {"include_inactive": "true"})
+    sql, _ = conn.calls[0]
+    cte = sql[sql.index("WITH tmy AS"):sql.index("SELECT t.topic_id")]
+    assert "FROM topic_meeting_year m" in cte
+    assert "m.state_code IS NOT NULL" in cte
+    assert "GROUP BY m.topic_id" in cte
+    assert "LEFT JOIN tmy ON tmy.topic_id = t.topic_id" in sql
+    # Performance guard: no per-topic correlated subquery over the unindexed view (7.6 s live).
+    assert "m.topic_id = t.topic_id" not in sql
 
 
 def test_topic_list_city_grain_uses_place_transcript_counts(get):
