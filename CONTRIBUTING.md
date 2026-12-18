@@ -39,32 +39,36 @@ services running locally. Pick the path for your OS:
 
 > **Developing on Windows?** The `Makefile` / `install.sh` flow is Unix-oriented — see [Developing on Windows](web_docs/docs/development/developing-on-windows.md) for `uv`-workspace setup and test-running notes.
 
-1. **Fork the repository**
-2. **Create a feature branch**
-   ```bash
-   git checkout -b feature/your-feature-name
-   ```
+**Outside contributors: open an issue first.** We do not merge drive-by pull requests from public forks. Follow [AGENTS.md](AGENTS.md) (“Issues first”): search open issues, or open one with the four parts (Problem, Done when, Contract, Read first) before writing code. Say you’d like to take the issue. Someone with write access will confirm the approach (or invite you onto an org branch) before a PR is opened. Unsolicited fork PRs are closed with a pointer back here.
 
-3. **Make your changes**
+If you already have write access (org member or invited collaborator):
+
+1. **Create a feature branch on this repository** (not a silent fork→merge):
+   ```bash
+   git checkout -b fix/<issue-number>-short-slug
+   ```
+   Branch names follow AGENTS.md: `<type>/<issue>-<slug>`.
+
+2. **Make your changes**
    - Follow the existing code style
    - Add tests for new functionality
    - Update documentation as needed
 
-4. **Run tests**
+3. **Run tests**
    ```bash
    pytest
    black .
    ruff check .
    ```
 
-5. **Commit your changes**
+4. **Commit your changes** (Conventional Commits)
    ```bash
-   git commit -m "Add feature: description"
+   git commit -m "fix(scope): description"
    ```
 
-6. **Push and create a pull request**
+5. **Push and open a pull request** that says `Closes #<issue>`
    ```bash
-   git push origin feature/your-feature-name
+   git push -u origin fix/<issue-number>-short-slug
    ```
 
 ## Code Style
