@@ -229,8 +229,9 @@ export type LaunchResult = {
 }
 
 export async function fetchLaunchStatus(): Promise<LaunchStatus> {
+  // 30 s: the first answer after the API starts waits for the dashboard totals (#4513).
   const r = await tracedFetch('/api/batch-jobs/launch', {
-    signal: AbortSignal.timeout(10_000),
+    signal: AbortSignal.timeout(30_000),
   })
   if (!r.ok) throw new Error(`HTTP ${r.status}`)
   return (await r.json()) as LaunchStatus
