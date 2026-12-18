@@ -168,14 +168,22 @@ def test_a_damaged_state_file_starts_over(tmp_path):
 
 @pytest.mark.skipif(not sys.platform.startswith("linux"), reason="reads /proc")
 def test_it_finds_a_real_process_by_the_log_it_writes(tmp_path):
+    # Busy CI runners can list /proc before the child has its log fd open (#4411).
+    # Wait briefly for the job to appear rather than asserting on the first scan.
     log, read = tmp_path / "sub" / "load.log", tmp_path / "read.log"
     log.parent.mkdir()
     read.write_text("x")
+    deadline = time.monotonic() + 5.0
     with open(log, "w") as out, open(read) as reader:
         child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"], stdout=out, stdin=reader)
         out.close()
         try:
-            found = w.running_jobs(tmp_path)
+            found: dict = {}
+            while time.monotonic() < deadline:
+                found = w.running_jobs(tmp_path)
+                if str(log.resolve()) in found:
+                    break
+                time.sleep(0.05)
         finally:
             child.kill()
             child.wait()
