@@ -281,17 +281,18 @@ its reader waits for the owner (#538).
 ## Agendas on the government's own website (#4379)
 
 This is the larger gap. We read again a random sample of 290 governments recorded as `none` whose site had answered,
-with the rules described after the table (dry run):
+with the rules described after the table (dry run, 2026-12-18):
 
 | | Sample | Site answered | Own agendas page | Agendas on an outside site |
 |---|---|---|---|---|
-| Counties | 80 | 73 | 35 | 4 |
-| Cities and towns | 100 | 64 | 23 | 4 |
-| Townships | 55 | 45 | 18 | 8 |
-| School districts | 55 | 48 | 7 | 9 |
+| Counties | 80 | 80 | 36 | 4 |
+| Cities and towns | 100 | 99 | 34 | 6 |
+| Townships | 55 | 55 | 23 | 11 |
+| School districts | 55 | 55 | 6 | 11 |
 
-Scaled to the 15,514 governments in that group, that is roughly 5,200 with their own agendas page and 1,800 with agendas on
-an outside site. The sample is small, so these are rough. The outside sites were mostly Google Docs and Drive, ParentSquare,
+Scaled by type to the 15,508 governments in that group (1,123 counties, 7,616 cities and towns, 3,858 townships and 2,911
+school districts), that is roughly 5,000 with their own agendas page and 1,900 with agendas on an outside site. The sample is
+small, so these are rough. The outside sites were mostly Google Docs and Drive, ParentSquare,
 website builders' file stores and TownCloud. None used PowerDMS.
 
 The survey now saves the page itself as kind `agenda_page`, from pages it already reads. A page counts when it links agenda or
