@@ -1,3 +1,7 @@
+{#- #4523: rows leave this list on purpose (a meeting ages out after 180 days, or moves to meeting_browse once analyzed),
+    so it gets the 80% shrink check, not the no-lost-keys check. -#}
+{{ config(post_hook=["{{ guard_no_shrink() }}"]) }}
+
 /*
 public.recent_transcribed_meeting — recent meetings that have a transcript but no AI
 analysis yet (#509). Feeds the homepage "What's New" rail through
