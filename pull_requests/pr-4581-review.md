@@ -4,8 +4,7 @@ branch: fix/4567-counts-search-neutral-names
 title: "fix(counts): one topic count, a real disputed rule, per-tab search totals and neutral topic names (#4567)"
 author: jcbowyer
 reviewed_at: 2026-12-18
-reviewer: github-actions
-head_sha: 42bf1cdcdb0d2a78f896e37c96d80af1015fc12a
+reviewer: subagent (general-purpose, api + frontend briefs) and coordinator (Claude Code cloud session)
 verdict: approve-with-nits
 ---
 
@@ -13,65 +12,48 @@ verdict: approve-with-nits
 
 ## Summary
 
-Automated review (#648) for PR #4581 on `fix/4567-counts-search-neutral-names`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+A topic now shows one meeting count everywhere (from `topic_meeting_year`, summed in one grouped pass), "disputed"
+has a real rule (past two years, a split vote or at least two views, closest split first), the search headline counts
+the active tab, `/stories` lists live topics first, and loaded topic names are replaced by neutral ones ("Firearms").
+Every "Done when" line of #4567 is met. The review found two should-fix items; both are fixed on this branch with
+tests. Verdict: approve-with-nits.
 
 ## Scope of Change
 
-- `api/routes/decision_browse.py`
-- `api/routes/lenses.py`
-- `api/routes/topics.py`
-- `api/seo.py`
-- `pull_requests/pr-4581-review.md`
-- `tests/test_api_decision_browse_contested.py`
-- `tests/test_api_lenses_money_unavailable.py`
-- `tests/test_api_lenses_neutral_4440.py`
-- `tests/test_api_topics.py`
-- `tests/test_seo.py`
-- `web_app/src/App.tsx`
-- `web_app/src/components/DecisionCardList.test.tsx`
-- `web_app/src/components/DecisionCardList.tsx`
-- `web_app/src/components/StoryLenses.tsx`
-- `web_app/src/components/place/MeetingHighlights.tsx`
-- `web_app/src/data/seo/story-copy.json`
-- `web_app/src/hooks/useMeetingHighlights.ts`
-- `web_app/src/lib/api.types.ts`
-- `web_app/src/lib/searchTabState.test.ts`
-- `web_app/src/lib/searchTabState.ts`
-- `web_app/src/pages/BrowseCauses.tsx`
-- `web_app/src/pages/BrowseTopics.tsx`
-- `web_app/src/pages/PolicyQuestionsPage.tsx`
-- `web_app/src/pages/TopicStory.test.tsx`
-- `web_app/src/pages/UnifiedSearch.tsx`
-- `web_app/src/utils/decisionSort.ts`
-- `web_app/src/utils/homeTopicTiles.ts`
-- `web_app/src/utils/hotTopics.test.ts`
-- `web_app/src/utils/lensRule.test.ts`
-- `web_app/src/utils/lensRule.ts`
-- `web_app/src/utils/plainNames.test.ts`
-- `web_app/src/utils/plainNames.ts`
-- `web_app/src/utils/routeMeta.test.ts`
-- `web_app/src/utils/routeMeta.ts`
-- `web_app/src/utils/saidCards.ts`
-- `web_app/src/utils/storyCaption.test.ts`
-- `web_app/src/utils/storyCaption.ts`
-- `web_app/src/utils/storyCaptionPosition.test.ts`
-- `web_app/src/utils/storyIndex.test.ts`
-- `web_app/src/utils/storyIndex.ts`
-- …and 14 more
+- Files changed: 52 (+632 / -169, excluding this review file and the generated `api.types.ts`)
+- Areas touched: api, web_app, web_docs
+- Commits:
+  - 525af7b fix(counts): one topic count, a real disputed rule, per-tab search totals and neutral topic names
+  - 42bf1cd Merge remote-tracking branch 'origin/main' (branch was behind)
+  - fix(counts): topics list falls back to browse counts without topic_meeting_year; cards say Disputed only on that sort (#4567)
+- Range reviewed: `origin/main..fix/4567-counts-search-neutral-names`
 
 ## CI Status
 
-See the PR checks on `42bf1cdcdb0d`.
+| Check | Status |
+|---|---|
+| Frontend Build | pass on 525af7b; re-run on the new head |
+| Documentation Build | pass on 525af7b; re-run on the new head |
+| Backend Tests | pass on 525af7b; re-run on the new head |
+| API Types | pass on 525af7b; re-run on the new head |
+| PR conventions | pass |
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
+- Secrets: clean.
+- Fabricated data in a served path: clean. The new lens card text is the real first omission or correction detail; a
+  row with none builds no card.
+- Personal data / privacy: clean. The new `description` passes through `redact_response(SNIPPET_FIELDS)` and renders
+  with `highlightSnippet`, not `dangerouslySetInnerHTML`.
+- Nonprofit and neutral: improved. "heated", "Opposing views", "Gun control" and "Minutes that differ from the video"
+  are gone; the firearms titles name both sides in the same words.
+- Destructive or bulky data changes: none.
 
 ## Strengths
 
-- Automated scans found no secret/credential patterns in added lines.
+- One count per topic, from the same source as the caption facts and the maps.
+- The grouped CTE replaces a per-topic correlated subquery that took 7.6 s live.
+- The disputed rule is written down, shown on the list, and tested.
 
 ## Findings
 
@@ -79,14 +61,46 @@ See the PR checks on `42bf1cdcdb0d`.
 
 None.
 
-### 🟡 Should fix (Important)
+### 🟡 Should fix (Important, non-blocking) — both fixed on this branch
 
-None from automated heuristics.
+1. `web_app/src/components/DecisionCardList.tsx`: every card rendered `CONTESTED_LENS`, so each showed a
+   "🔥 Disputed decisions" badge. With topic, cause, question and meeting lists now opening on Recent, unanimous votes
+   were tagged disputed by default. Fixed: `decisionCardLens(sort)` shows that badge only on the disputed sort and a
+   plain "Decision" badge (`DECISION_LENS`) otherwise; test in `DecisionCardList.test.tsx`.
+2. `api/routes/topics.py`: the new `tmy` CTE runs on every call, so a database without `topic_meeting_year` turned
+   Browse Topics, the home tiles and `/stories` into a 503, while the topic maps fall back
+   (`_fetch_topic_state_counts`). Fixed: on a `PostgresError` the list re-runs with an empty `tmy`, so every count
+   comes from the browse marts as before; test `test_topic_list_falls_back_to_browse_counts_without_topic_meeting_year`.
 
-### 🔵 Nit (Minor)
+### 🔵 Nits / suggestions (Minor)
 
-None from automated heuristics.
+- The home "Disputed decisions" lens (`api/routes/lenses.py`, `conflict > 0`, no date limit) still means something
+  different from the list's new rule. The issue's "Done when" covers only `sort=contested`.
+- Stale doc comments still say "Mentions gun control" (`web_app/src/utils/topicPositions.ts`,
+  `components/stance/QuoteCard.tsx`); the text shown comes from `subject` and is right.
+- The search headline says "N organizations" while the tab may be narrowed ("Places of worship"); the count is right,
+  the noun is generic.
+- `tests/test_api_topics.py`: the new test uses `dict(...)` like its neighbours (ruff C408).
+
+## Repo-Rule Compliance
+
+| Rule | Pass? | Notes |
+|---|---|---|
+| Issue first | Yes | `fix/4567-…`, `Closes #4567`, issue has the four parts |
+| Conventional Commits | Yes | co-author trailer present |
+| No fabricated data | Yes | |
+| Trends are shares | Yes | counts here are sizes and rankings, not trends |
+| Match evidence on filtered tiles | Yes | `highlightSnippet` |
+| Telemetry | Yes | the fallback sets `topics.fallback` on the span |
+| Docs | Yes | governing pages updated |
+| Tests | Yes | every behaviour change has a test |
+
+## Test Coverage
+
+Run locally: `pytest` on `test_api_topics.py`, `test_api_decision_browse_contested.py`,
+`test_api_lenses_money_unavailable.py`, `test_api_lenses_neutral_4440.py`, `test_seo.py` (105 passed, Python 3.11 with
+CI's dependencies); `npx tsc --noEmit` clean; full `npx vitest run` in `web_app` (469 files, 3,715 tests passed).
 
 ## Verdict
 
-**approve-with-nits**
+approve-with-nits. Both should-fix items are fixed on the branch; merge once the required checks pass on the new head.
