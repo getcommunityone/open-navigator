@@ -5,7 +5,7 @@ title: "feat(editions): the town page shows this week so far; the newsletter sta
 author: jcbowyer
 reviewed_at: 2026-12-18
 reviewer: github-actions
-head_sha: 63ce1c53e280a6e88284e231dd6d0d6a7b833a78
+head_sha: 68d8c92b9a6338d07d26d4f829cd0dbff48e074a
 verdict: approve
 ---
 
@@ -25,6 +25,7 @@ Automated review (#648) for PR #4600 on `feat/4584-live-week`. Heuristic rubric 
 - `dbt_project/models/marts/_schema_weekly_edition.yml`
 - `dbt_project/models/marts/weekly_edition_live_item.sql`
 - `packages/hosting/src/hosting/neon/sync_public_to_neon.py`
+- `pull_requests/pr-4600-review.md`
 - `tests/test_api_editions.py`
 - `web_app/src/api/editions.ts`
 - `web_app/src/components/PlacePaper.test.tsx`
@@ -38,7 +39,7 @@ Automated review (#648) for PR #4600 on `feat/4584-live-week`. Heuristic rubric 
 
 ## CI Status
 
-See the PR checks on `63ce1c53e280`.
+See the PR checks on `68d8c92b9a63`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
