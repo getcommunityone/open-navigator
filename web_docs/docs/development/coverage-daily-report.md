@@ -110,6 +110,28 @@ Limits to know when reading the numbers:
   the rest have none.
 - These are counts of governments, so they are about what we hold, never a claim about a place or a trend in the world.
 
+## People, not only governments
+
+Most of the 90,000 governments are tiny, and they overlap: a person lives in one county, often one city or town, one
+school district and several special districts. So a count of governments overstates the gap, and the headline is the
+**share of people**: the share of a kind's population that lives in a government with the thing ("53.7% of Americans live
+in a county with a meeting page on record", against 39.3% of counties). The email gives that first, then the count of
+governments with its share. It says under the tables: "A person lives in one county, often one city or town, and one
+school district, so these rows overlap and are not added up." The layers are never added together.
+
+For each coverage measure `m`, `coverage_daily` also holds `m_pop`: the summed `jurisdictions.population` of the kind's
+governments that have it, and `governments_pop`, the kind's total (the denominator). The values are integers (the largest,
+about 321 million, fits). The share is computed in the report, in Python.
+
+- A government with no population (`NULL`) is left out of both the numerator and the denominator. It is never read as 0
+  people.
+- **Townships have no population loaded** (all 16,203 are `NULL`), so every town population figure is `NULL`: "not
+  available". A separate issue loads township population.
+- **Special districts have no population**, so their population measures are `NULL` too.
+- 2,287 school districts have no population in `jurisdictions`; their shares cover the 9,919 that do.
+- A kind whose total population is 0 or missing gives "not available", not a share.
+- The share's change is shown in points since the prior stored day.
+
 ## Two benchmarks for every figure
 
 The coverage and crawl tables show, for each figure, today's value and two comparisons. Both are computed in the report

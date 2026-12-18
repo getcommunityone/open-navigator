@@ -38,7 +38,8 @@ with governments_kind as (
             when 'township' then 'town'
             when 'school_district' then 'school_district'
         end as jurisdiction_kind,
-        nullif(trim(website_url), '') as website_url
+        nullif(trim(website_url), '') as website_url,
+        population::bigint as population   -- NULL when unknown (townships have none loaded): never read as 0 people
     from {{ ref('jurisdictions') }}
     where is_government
       and state_code is not null
@@ -49,7 +50,8 @@ with governments_kind as (
         jurisdiction_id,
         state_code::text,
         'special_district',
-        nullif(trim(website_url), '')
+        nullif(trim(website_url), ''),
+        null::bigint   -- special districts have no population
     from {{ ref('special_districts') }}
     where state_code is not null
 ),
@@ -133,6 +135,7 @@ flags as (
     select
         g.state_code,
         g.jurisdiction_kind,
+        g.population,
         w.jurisdiction_id is not null as has_website,
         mp.jurisdiction_id is not null as has_meeting_page,
         yc.jurisdiction_id is not null as has_youtube_channel,
@@ -195,7 +198,29 @@ grouped as (
         count(*) filter (where has_recent_meeting) as meeting_last_30_days,
         count(*) filter (where has_upcoming_meeting) as upcoming_meeting,
         count(*) filter (where has_officials) as with_officials,
-        count(*) filter (where has_local_events) as with_local_events
+        count(*) filter (where has_local_events) as with_local_events,
+        -- people living in a government of the kind that has the thing; NULL when no population is known
+        sum(population) as governments_pop,
+        case when sum(population) is null then null
+            else coalesce(sum(population) filter (where has_website), 0) end as with_website_pop,
+        case when sum(population) is null then null
+            else coalesce(sum(population) filter (where has_meeting_page), 0) end as with_meeting_page_pop,
+        case when sum(population) is null then null
+            else coalesce(sum(population) filter (where has_youtube_channel), 0) end as with_youtube_channel_pop,
+        case when sum(population) is null then null
+            else coalesce(sum(population) filter (where has_video), 0) end as with_video_pop,
+        case when sum(population) is null then null
+            else coalesce(sum(population) filter (where has_transcript), 0) end as with_transcript_pop,
+        case when sum(population) is null then null
+            else coalesce(sum(population) filter (where has_any_meeting), 0) end as any_meeting_on_record_pop,
+        case when sum(population) is null then null
+            else coalesce(sum(population) filter (where has_recent_meeting), 0) end as meeting_last_30_days_pop,
+        case when sum(population) is null then null
+            else coalesce(sum(population) filter (where has_upcoming_meeting), 0) end as upcoming_meeting_pop,
+        case when sum(population) is null then null
+            else coalesce(sum(population) filter (where has_officials), 0) end as with_officials_pop,
+        case when sum(population) is null then null
+            else coalesce(sum(population) filter (where has_local_events), 0) end as with_local_events_pop
     from flags
     group by grouping sets ((state_code, jurisdiction_kind), (jurisdiction_kind))
 ),
@@ -206,7 +231,7 @@ government_rows as (
         g.jurisdiction_kind,
         m.measure,
         case when m.is_available then m.value end as value,
-        case when m.is_available then m.source else 'not available' end as source
+        case when m.is_available and m.value is not null then m.source else 'not available' end as source
     from grouped as g
     cross join available as a
     join presence as p using (jurisdiction_kind)
@@ -239,6 +264,35 @@ government_rows as (
                 a.officials and (g.jurisdiction_kind in ('county', 'city', 'town') or p.officials),
                 'person_government (is_current)'),
             ('with_local_events', g.with_local_events,
+                a.local_events and (g.jurisdiction_kind in ('county', 'city', 'town') or p.local_events),
+                'city_event (on_calendar)'),
+            ('governments_pop', g.governments_pop, a.governments, 'jurisdictions.population (is_government)'),
+            ('with_website_pop', g.with_website_pop, a.website, 'jurisdictions.website_url, special_districts.website_url'),
+            ('with_meeting_page_pop', g.with_meeting_page_pop,
+                a.meeting_page and (g.jurisdiction_kind in ('county', 'city', 'town') or p.meeting_page),
+                'jurisdiction_meeting_source'),
+            ('with_youtube_channel_pop', g.with_youtube_channel_pop,
+                a.youtube_channel and (g.jurisdiction_kind in ('county', 'city', 'town') or p.youtube_channel),
+                'bronze_events_channels (not flagged as junk)'),
+            ('with_video_pop', g.with_video_pop,
+                a.video and (g.jurisdiction_kind in ('county', 'city', 'town') or p.video),
+                'meeting_video_jurisdiction'),
+            ('with_transcript_pop', g.with_transcript_pop,
+                a.transcript and (g.jurisdiction_kind in ('county', 'city', 'town') or p.transcript),
+                'meeting_source_map (is_recorded)'),
+            ('any_meeting_on_record_pop', g.any_meeting_on_record_pop,
+                a.meeting and a.platform and (g.jurisdiction_kind in ('county', 'city', 'town') or p.meeting),
+                'meeting_source_map, platform_meeting, meeting_video_jurisdiction'),
+            ('meeting_last_30_days_pop', g.meeting_last_30_days_pop,
+                a.meeting and a.platform and (g.jurisdiction_kind in ('county', 'city', 'town') or p.meeting),
+                'meeting_source_map, platform_meeting'),
+            ('upcoming_meeting_pop', g.upcoming_meeting_pop,
+                a.platform and (g.jurisdiction_kind in ('county', 'city', 'town') or p.platform),
+                'platform_meeting'),
+            ('with_officials_pop', g.with_officials_pop,
+                a.officials and (g.jurisdiction_kind in ('county', 'city', 'town') or p.officials),
+                'person_government (is_current)'),
+            ('with_local_events_pop', g.with_local_events_pop,
                 a.local_events and (g.jurisdiction_kind in ('county', 'city', 'town') or p.local_events),
                 'city_event (on_calendar)')
     ) as m(measure, value, is_available, source)

@@ -317,6 +317,57 @@ def _state_change(
     return total
 
 
+OVERLAP_NOTE = (
+    "A person lives in one county, often one city or town, and one school district, so these rows overlap and are "
+    "not added up."
+)
+POP_NOTE = (
+    "People: the share of the kind's population that lives in a government with it. Townships have no population "
+    "loaded and special districts have none, so those shares are not available. A school district with no known "
+    "population is left out of both sides of its share."
+)
+
+
+def population_share(snap: Snapshot, kind: str, measure: str) -> float | None:
+    """The share of a kind's people living in a government with ``measure``, 0 to 1.
+
+    None ("not available") when either figure is NULL or missing, or when the kind's population is 0 or less: an
+    unknown population is never read as 0 people.
+    """
+    num = snap.get((NATION, kind, f"{measure}_pop"))
+    den = snap.get((NATION, kind, "governments_pop"))
+    if num is None or den is None or den <= 0:
+        return None
+    return num / den
+
+
+def people_text(today: Snapshot, history: History, kind: str, measure: str) -> str:
+    """The people column: the share, with its change in points since the prior stored day. The Governments row gives
+    the population itself, in millions."""
+    if measure == "governments":
+        pop = today.get((NATION, kind, "governments_pop"))
+        return UNAVAILABLE if pop is None or pop <= 0 else f"{pop / 1e6:,.1f} million"
+    share = population_share(today, kind, measure)
+    if share is None:
+        return UNAVAILABLE
+    text = f"{share * 100:.1f}%"
+    if history:
+        prev = population_share(history[0][1], kind, measure)
+        if prev is not None:
+            pts = round((share - prev) * 100, 1)
+            text += " (same)" if pts == 0 else f" ({pts:+.1f} pts)"
+    return text
+
+
+def count_text(today: Snapshot, kind: str, measure: str, value: str) -> str:
+    """The government count with its share of the kind's governments, e.g. ``1,237 (39.3%)``."""
+    total = today.get((NATION, kind, "governments"))
+    n = today.get((NATION, kind, measure))
+    if measure == "governments" or n is None or not total:
+        return value
+    return f"{value} ({n / total * 100:.1f}%)"
+
+
 def _signed(n: int) -> str:
     return "0" if n == 0 else f"{n:+,}"
 
@@ -408,6 +459,22 @@ def render(
             for m, label in measures
         ]
 
+    def people_table(kind: str, measures) -> list[tuple[str, str, str, str, str]]:
+        """label, people share, governments (count and share), vs yesterday, vs average."""
+        out = []
+        for m, label in measures:
+            value, change, avg = benchmarked(today, history, (NATION, kind, m))
+            out.append(
+                (
+                    label,
+                    people_text(today, history, kind, m),
+                    count_text(today, kind, m, value),
+                    change,
+                    avg,
+                )
+            )
+        return out
+
     crawl = [
         (label, *benchmarked(today, history, (NATION, "all", m)))
         for m, label in CRAWL_MEASURES
@@ -434,11 +501,12 @@ def render(
     for kind in COVERAGE_KINDS:
         L += [
             KIND_LABELS[kind],
-            f"  {'':36}{'Today':>12}{'vs yesterday':>16}{'vs average':>26}",
+            f"  {'':36}{'People':>16}{'Governments':>20}{'vs yesterday':>14}{'vs average':>24}",
         ]
-        for label, value, change, avg in kind_table(kind, GOVERNMENT_MEASURES):
-            L.append(f"  {label:36}{value:>12}{change:>16}{avg:>26}")
+        for label, ppl, value, change, avg in people_table(kind, GOVERNMENT_MEASURES):
+            L.append(f"  {label:36}{ppl:>16}{value:>20}{change:>14}{avg:>24}")
         L.append("")
+    L += [OVERLAP_NOTE, POP_NOTE, ""]
     L += [
         f"{KIND_LABELS[SPECIAL]} (lower priority: most sources do not carry them yet)",
         "",
@@ -527,11 +595,12 @@ def render(
         H.append(f"<h3>{esc(KIND_LABELS[kind])}</h3>")
         H.append(
             table(
-                ("", "Today", "vs yesterday", "vs average"),
-                kind_table(kind, GOVERNMENT_MEASURES),
-                arrows=(2, 3),
+                ("", "People", "Governments", "vs yesterday", "vs average"),
+                people_table(kind, GOVERNMENT_MEASURES),
+                arrows=(3, 4),
             )
         )
+    H.append(f"<p>{esc(OVERLAP_NOTE)}</p><p>{esc(POP_NOTE)}</p>")
     H.append(
         f"<h3>{esc(KIND_LABELS[SPECIAL])}</h3><p>Lower priority: most sources do not carry them yet.</p>"
     )

@@ -237,3 +237,54 @@ def test_job_problems_names_a_failed_launch_and_ignores_a_good_one(tmp_path):
     assert any("Failed: bad ended with error 2" in p for p in found)
     assert any("Crashed: gone" in p for p in found)
     assert not any("good" in p for p in found)
+
+
+def pop_snap(kind="county", den=1000, **nums):
+    out = {("US", kind, "governments_pop"): den, ("US", kind, "governments"): 10}
+    for m, v in nums.items():
+        out[("US", kind, f"{m}_pop")] = v
+        out[("US", kind, m)] = 4
+    return out
+
+
+def test_population_share_is_people_in_governments_with_it():
+    today = pop_snap(with_meeting_page=537)
+    assert c.population_share(today, "county", "with_meeting_page") == 0.537
+    assert c.people_text(today, [], "county", "with_meeting_page") == "53.7%"
+    assert c.count_text(today, "county", "with_meeting_page", "4") == "4 (40.0%)"
+
+
+def test_null_population_is_not_available_never_zero_people():
+    today = pop_snap(
+        den=None, with_meeting_page=None
+    )  # townships: no population loaded
+    assert c.population_share(today, "county", "with_meeting_page") is None
+    assert c.people_text(today, [], "county", "with_meeting_page") == "not available"
+    assert c.people_text(today, [], "county", "governments") == "not available"
+    assert c.population_share(pop_snap(with_video=None), "county", "with_video") is None
+    assert c.population_share({}, "county", "with_video") is None
+
+
+def test_a_zero_denominator_is_not_available():
+    today = pop_snap(den=0, with_meeting_page=0)
+    assert c.population_share(today, "county", "with_meeting_page") is None
+    assert c.people_text(today, [], "county", "governments") == "not available"
+
+
+def test_share_change_is_in_points_since_the_prior_day():
+    today = pop_snap(with_video=300)
+    before = pop_snap(with_video=250)
+    assert (
+        c.people_text(today, [(BEFORE_DAY, before)], "county", "with_video")
+        == "30.0% (+5.0 pts)"
+    )
+    assert (
+        c.people_text(today, [(BEFORE_DAY, today)], "county", "with_video")
+        == "30.0% (same)"
+    )
+
+
+def test_the_email_says_the_rows_overlap_and_leads_with_people():
+    text = render(pop_snap(with_video=300)).text
+    assert "so these rows overlap and are not added up." in text
+    assert text.index("People") < text.index("Governments", text.index("People"))
