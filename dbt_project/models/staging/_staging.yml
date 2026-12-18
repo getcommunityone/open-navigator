@@ -4404,6 +4404,17 @@ models:
       - name: state_fips
         description: "Two-digit state FIPS for state and county rows; null for national and other areas."
 
+  - name: stg_cdc_places_zcta
+    description: >
+      CDC PLACES ZIP-area (ZCTA) health estimates, latest release only (#3117), from bronze.bronze_cdc_places_zcta
+      (data.cdc.gov dataset qnzd-25i4, loaded by ingestion.cdc.places --level zcta). One row per ZCTA x measure x
+      value type. No state: survey_zcta_estimate assigns the county and state. A suppressed estimate has a null value.
+    columns:
+      - name: zcta
+        description: "5-digit ZCTA."
+        data_tests: [not_null]
+      - name: measure_id
+        data_tests: [not_null]
   - name: stg_cdc_places_county
     description: >
       CDC PLACES county health estimates, latest release only (#3112), from bronze.bronze_cdc_places_county

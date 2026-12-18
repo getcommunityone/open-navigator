@@ -985,6 +985,11 @@ outputPorts:
   contractId: open-navigator-public-survey_area_estimate
   type: table
   description: 'One row per survey measure x area (#3112; state opinion polls #3444, where value_pct is the share opposed and the poll columns carry its wording and source): the published figure for a state or county, matched to its jurisdictions row on FIPS.'
+- name: survey_zcta_estimate
+  version: 1.0.0
+  contractId: open-navigator-public-survey_zcta_estimate
+  type: table
+  description: 'One row per survey measure x ZIP area (ZCTA) (#3117): the published CDC PLACES estimate, for the survey map''s county drill-in.'
 - name: topic_heat_year
   version: 1.0.0
   contractId: open-navigator-public-topic_heat_year
