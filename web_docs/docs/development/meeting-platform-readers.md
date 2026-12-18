@@ -316,6 +316,41 @@ disconnects, 4 connect errors; none blocked), 33 governments gave meetings, 19 h
 a government. At that speed all 8,074 pages take about 9.2 hours (3,781 governments, about 7.9 hours). Log:
 `rebuild_logs/own-site-4572/`.
 
+## Finding meeting pages on unread government websites (#4446)
+
+About 19,000 cities, towns and counties have a `website_url` in `public.jurisdictions` but no row yet in
+`public.jurisdiction_meeting_source`. `scrapers.meeting_pages.find` walks those websites, biggest population first
+(nulls last), looking for agendas, minutes, meeting calendars, iCal feeds, and known meeting platform links.
+
+```bash
+# dry run: 100 most populous unread websites, prints structured JSON report (writes nothing)
+python -m scrapers.meeting_pages.find --limit 100
+# filter by state(s), 8 different hosts at once
+python -m scrapers.meeting_pages.find --states AL TN --hosts-at-once 8
+# write discovered rows to bronze.bronze_meeting_page_found
+python -m scrapers.meeting_pages.find --limit 100 --apply
+```
+
+- **How it walks a site.** Starts at `website_url` and follows same-host links whose anchor text or URL mentions
+  `agenda`, `minutes`, `meeting`, `calendar`, `council`, `commission`, `board`, `hearing`, or `ical`/`.ics` (at most
+  `--max-pages 25` pages per site, prioritizing stronger keywords first). Duration phrases like "in 10 minutes" and
+  binary assets are skipped.
+- **What it records (`bronze.bronze_meeting_page_found`).** Primary key `(jurisdiction_id, url)` with columns `kind`
+  (`platform` | `agenda_list` | `minutes_list` | `calendar` | `ical`), `platform`, `found_on`, and `found_at`.
+  Precedence on a single URL is `platform` > `ical` > `agenda_list` > `minutes_list` > `calendar`.
+  Known platform links come from `scrapers.discovery.meeting_source_fingerprints.classify_url`,
+  `scrapers.discovery.platform_detector.detect_platform` (excluding loose generic same-host paths), plus PowerDMS and
+  Town Hall Streams.
+- **Politeness (`AGENTS.md`, Scraping).** Sends the shared `open-navigator` `User-Agent` from `core_lib.http`.
+  Keeps one request at a time per host, at least `--min-interval 2.0` seconds apart, across up to
+  `--hosts-at-once 8` hosts concurrently. Reads `robots.txt` once per origin: larger `Crawl-delay` values are honoured
+  everywhere; `Disallow` rules are respected on non-government hosts and do not block `.gov`, `.mil`, or state/local
+  `.us` sites. Stops immediately for a host on HTTP `403`, HTTP `429`, a bot-check page, or a login wall. Never logs
+  in and never bypasses bot checks.
+- **Report.** Emits structured JSON to stdout with `sites_read`, `sites_with_meeting_page`, `counts_by_kind`,
+  `counts_by_platform`, `hosts_skipped` (by reason), `elapsed_seconds`, `sites_per_hour`, `remaining_sites`, and
+  `projected_days_left` for the remaining total. dbt staging/mart wiring waits for the timed 100-site sample.
+
 ## Public Google Drive folders (#4573)
 
 The #4379 re-read (2026-12-18) found 474 governments across 40 states that link agendas or minutes to a Google Drive
