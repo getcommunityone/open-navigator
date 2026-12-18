@@ -3,9 +3,10 @@
     python -m ingestion.ticketmaster.discovery venues --state AL [--city Tuscaloosa | --venue-id ID] [--dry-run]
     python -m ingestion.ticketmaster.discovery candidates --state AL [--city Tuscaloosa]
     # a person checks each candidate and adds the right ones to public_venue_ticketmaster_seed.csv, then:
-    dbt build --select public_venue_ticketmaster_seed public_venue_ticketmaster
+    python -m hosting.dbt_guard -- build --select public_venue_ticketmaster_seed public_venue_ticketmaster
     python -m ingestion.ticketmaster.discovery events --state AL [--city Tuscaloosa] [--dry-run]
-    dbt build --select stg_ticketmaster_venue stg_ticketmaster_event ticketmaster_event local_event
+    python -m hosting.dbt_guard -- build --select stg_ticketmaster_venue stg_ticketmaster_event ticketmaster_event \\
+        local_event
 
 ``venues`` searches the API for public venues by name (one call per venue, skipping those searched in the last 30
 days): every venue with a known operator in a government's city or town, or one venue by ``--venue-id``.

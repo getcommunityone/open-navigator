@@ -133,6 +133,12 @@ export function NextEvents({ data, place }: { data: LocalEvents | undefined; pla
         </Link>
       </div>
       <LocalEventList events={data.events.slice(0, 4)} heading="h3" />
+      {/* #4556: Ticketmaster is credited wherever its shows appear. */}
+      {data.events.slice(0, 4).some((e) => e.host_kind === 'ticketmaster') && (
+        <p className="mt-2 text-sm text-gray-600" data-testid="town-events-ticketmaster">
+          Some shows at public venues are listed from Ticketmaster.
+        </p>
+      )}
     </section>
   )
 }

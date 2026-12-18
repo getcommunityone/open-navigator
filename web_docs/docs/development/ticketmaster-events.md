@@ -36,7 +36,8 @@ event there, that calendar is served instead. Two more filters, in `ticketmaster
 - `is_left_out_kind`: anything Ticketmaster doesn't file under Music, Sports, Arts & Theatre or Film (Miscellaneous and
   unclassified listings, where talks, dinners and expos sit), and anything religious, political or a fundraiser by any
   of its classifications or its title (worship, gospel, bible, service, benefit, gala, dinner, rally, campaign, ballot,
-  party names and similar). The site lists no worship services, fundraisers or events for a candidate, party or ballot
+  party names and similar), plus Spoken Word, "An Evening with", "in conversation" and book tours, where candidates and
+  pundits appear. The site lists no worship services, fundraisers or events for a candidate, party or ballot
   measure ([Nonprofit law and neutrality](./nonprofit-law-and-neutrality.md)), and when we can't tell, we leave it out.
   This also drops some ordinary shows; that is the safe side.
 
@@ -52,7 +53,9 @@ From the Discovery API terms (read 2026-12-18):
 - No money may be made from it, so no affiliate links. The ticket link goes straight to Ticketmaster.
 - Don't copy Ticketmaster's site or host its images. We store the name, date, time, venue and link only (the raw reply
   stays in bronze).
-- The page credits the source: "Some shows at public venues are listed from Ticketmaster."
+- Every list that shows a Ticketmaster show credits it: "Some shows at public venues are listed from Ticketmaster."
+  under a mixed list (the Events tab, /events, the town front page), or "From Ticketmaster, read …" when every show
+  listed is from Ticketmaster.
 - The branding guide needs a login. Ask Ticketmaster about the credit wording before the list goes wider than this.
 
 ## Run it

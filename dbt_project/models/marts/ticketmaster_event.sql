@@ -16,7 +16,8 @@
     is_left_out_kind: anything but a show Ticketmaster files under Music, Sports, Arts & Theatre or Film, or anything
     religious, political or a fundraiser by any of its classifications or its title. The site lists no worship
     services, fundraisers or events for a candidate, party or ballot measure (AGENTS.md); Miscellaneous and unclassified
-    listings (talks, dinners, expos) are where those sit, and when we can't tell we leave it out.
+    listings (talks, dinners, expos) are where those sit, and so are Spoken Word, "An Evening with" and book tours,
+    where candidates and pundits appear; when we can't tell we leave it out.
     Only events with is_public_venue and on_latest_read, and neither is_add_on nor is_left_out_kind, reach local_event.
 */
 
@@ -65,8 +66,8 @@ select
     (
         e.segment_text not in ('music', 'sports', 'arts & theatre', 'film')
         or e.all_text ~ '(religio|gospel|christian|worship|spiritual|church|faith|inspirational)'
-        or e.all_text ~ '(fundrais|charity|political|politic|community/civic|lecture|seminar)'
-        or e.name_text ~ '\m(worship|revival|prayer|pray|church|ministr\w*|crusade|sermon|gospel|praise|bible|jesus|christ|easter|mass|service|faith|fundrais\w*|gala|benefit|banquet|dinner|luncheon|campaign|rally|candidate|election|ballot|vote|voters|pac|republicans?|democrats?|democratic|gop|party (dinner|banquet|fundraiser|convention)|for (congress|senate|governor|mayor|president|council|sheriff|judge|state house|state senate))\M'
+        or e.all_text ~ '(fundrais|charity|political|politic|community/civic|lecture|seminar|spoken word)'
+        or e.name_text ~ '\m(worship|revival|prayer|pray|church|ministr\w*|crusade|sermon|gospel|praise|bible|jesus|christ|easter|mass|service|faith|fundrais\w*|gala|benefit|banquet|dinner|luncheon|campaign|rally|candidate|election|ballot|vote|voters|pac|republicans?|democrats?|democratic|gop|party (dinner|banquet|fundraiser|convention)|for (congress|senate|governor|mayor|president|council|sheriff|judge|state house|state senate)|an evening with|in conversation|conversation with|book tour|town hall)\M'
     )::boolean                         as is_left_out_kind,
     e.fetched_at::timestamptz          as fetched_at
 from kinds as e
