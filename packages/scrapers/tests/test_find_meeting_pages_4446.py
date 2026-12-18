@@ -512,6 +512,16 @@ def test_dry_run_vs_apply_db_upsert(monkeypatch: pytest.MonkeyPatch):
     # Apply run creates table if missing and upserts deduped rows.
     apply_cur = MockCursor()
     apply_conn = MockConn(apply_cur)
+    try:
+        import psycopg2.extras
+
+        monkeypatch.setattr(
+            psycopg2.extras,
+            "execute_values",
+            lambda cur, sql, argslist, **kwargs: cur.executemany(sql, list(argslist)),
+        )
+    except ImportError:
+        pass
     captured_values: list[Any] = []
 
     def fake_upsert(conn: Any, findings: list[FoundMeetingPage]) -> int:
@@ -539,9 +549,19 @@ def test_dry_run_vs_apply_db_upsert(monkeypatch: pytest.MonkeyPatch):
     assert captured_values[0].found_on == "https://sample.gov/"
 
 
-def test_upsert_dedupes_by_pk_with_priority():
+def test_upsert_dedupes_by_pk_with_priority(monkeypatch: pytest.MonkeyPatch):
     cur = MockCursor()
     conn = MockConn(cur)
+    try:
+        import psycopg2.extras
+
+        monkeypatch.setattr(
+            psycopg2.extras,
+            "execute_values",
+            lambda c, sql, argslist, **kwargs: c.executemany(sql, list(argslist)),
+        )
+    except ImportError:
+        pass
     rows = [
         FoundMeetingPage("j1", "https://city.gov/meetings", "calendar", None, "https://city.gov/", FIXED_NOW),
         FoundMeetingPage("j1", "https://city.gov/meetings", "agenda_list", None, "https://city.gov/", FIXED_NOW),
@@ -549,11 +569,10 @@ def test_upsert_dedupes_by_pk_with_priority():
     written = upsert_findings(conn, rows)
     assert written == 1
     assert conn.commits == 1
-    # Fallback executemany (when psycopg2 is absent in minimal offline env) keeps agenda_list over calendar.
-    if cur.executemany_calls:
-        _sql, vals = cur.executemany_calls[0]
-        assert len(vals) == 1
-        assert vals[0][2] == "agenda_list"
+    assert cur.executemany_calls
+    _sql, vals = cur.executemany_calls[0]
+    assert len(vals) == 1
+    assert vals[0][2] == "agenda_list"
 
 
 def test_cli_parser_defaults():
