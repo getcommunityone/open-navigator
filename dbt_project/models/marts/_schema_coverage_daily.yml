@@ -34,14 +34,14 @@ models:
         constraints:
           - type: not_null
       - name: jurisdiction_kind
-        description: "city, town or county for a measure of governments; 'all' for a crawl total (part of the primary key)."
+        description: "city, town, county, school_district, special_district (or state) for a measure of governments; 'all' for a crawl total (part of the primary key)."
         data_type: text
         constraints:
           - type: not_null
         data_tests:
           - accepted_values:
               arguments:
-                values: ['city', 'town', 'county', 'all']
+                values: ['city', 'town', 'county', 'school_district', 'special_district', 'state', 'all']
       - name: measure
         description: "What is counted, for example with_website or youtube_videos_added_24h (part of the primary key)."
         data_type: text

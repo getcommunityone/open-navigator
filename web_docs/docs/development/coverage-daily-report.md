@@ -23,7 +23,7 @@ nationally and for each state, with the change since the last snapshot. It also 
 |---|---|
 | (none) | Builds today's snapshot and prints the text of the email. |
 | `--send` | Mails it to `COVERAGE_REPORT_TO` instead of printing it. |
-| `--date YYYY-MM-DD` | Reports on that stored day (it builds nothing for a day other than today). |
+| `--date YYYY-MM-DD` | Reports on that stored day (it builds nothing for a day other than today); its history is the days before it. |
 | `--no-build` | Reads the stored snapshot without building. |
 
 ## The table
@@ -35,18 +35,47 @@ says "not available", never 0). `source` names the table the value came from.
 The table is internal, so it lives in `gold` and is not published to `public` (the issue named `public.coverage_daily`;
 `public` is for what the API serves, and nothing serves this).
 
-A **government** is a row of `jurisdictions` with `is_government`. Its kind is `county`, `town` or `city` from
-`jurisdiction_type`. That gives 19,474 cities, 16,203 towns and 3,146 counties; the 32,333 cities and 36,421 towns in
-the issue counted places that are not governments. School districts and states are left out.
+## Every government is accounted for
 
-## The measures
+The owner's rule (2026-12-17): we have about 90,000 governments, and every one is counted. The Census of Governments 2022
+(`bronze_census_government_unit`, active units, `source_year` 2022) is the yardstick: 3,031 counties, 19,465 municipal
+(our cities), 16,144 township (our towns and townships), 12,545 school districts and 39,313 special districts, 90,498 in all.
+Its dependent school districts are not separate governments and are left out.
 
-Each government measure is the number of governments of that kind that have the thing.
+The kinds, from our list:
+
+| Kind | From | Government when |
+|---|---|---|
+| `county` | `jurisdictions`, category `county` | `is_government` |
+| `city` | `jurisdictions`, category `municipality` | `is_government` |
+| `town` | `jurisdictions`, category `township` | `is_government` |
+| `school_district` | `jurisdictions`, category `school_district` | `is_government` |
+| `special_district` | `special_districts` | always (every row is a Census unit) |
+| `state` | `jurisdictions`, category `state` | 52 rows, outside the Census count |
+
+Every row of our two lists lands in exactly one bucket: **in our list** (`is_government`), or **not a government**
+(`is_government` false: census-designated places, townships and subdivisions with no government, counties with no
+government). Today: 90,342 governments + 34,575 other rows + 52 states = 124,969 = 85,656 `jurisdictions` + 39,313
+`special_districts`.
+
+| Measure | Counts |
+|---|---|
+| `census_governments` | Census 2022 active units of the kind (state from the unit, else from its state FIPS code) |
+| `in_our_list` | governments of the kind in our list (the same figure as `governments`) |
+| `matched_to_census` | Census units tied to one of our governments: county by state+county FIPS = `geoid`, city by state+place, town by state+county+subdivision, special district by `census_gov_id`. School districts are `NULL` (not available): our list holds no Census id or FIPS code for them |
+| `not_governments` | our rows with `is_government` false, by kind (0 for special districts) |
+
+The email shows "Ours − Census" as the plain gap between the two counts. It is a difference of counts, not a list of the
+units that differ.
+
+## The coverage measures
+
+A **government** is as above. Each measure is the number of governments of that kind that have the thing.
 
 | Measure | Counts governments with | Source |
 |---|---|---|
-| `governments` | all of them | `jurisdictions` (`is_government`) |
-| `with_website` | a `website_url` | `jurisdictions.website_url` |
+| `governments` | all of them | `jurisdictions` (`is_government`), `special_districts` |
+| `with_website` | a `website_url` | `jurisdictions.website_url`, `special_districts.website_url` |
 | `with_meeting_page` | a meeting page on record | `jurisdiction_meeting_source` |
 | `with_youtube_channel` | a YouTube channel that isn't flagged as junk | `bronze_events_channels` (the `jurisdictions` list of each channel) |
 | `with_video` | a meeting video | `meeting_video_jurisdiction` |
@@ -56,6 +85,11 @@ Each government measure is the number of governments of that kind that have the 
 | `upcoming_meeting` | a meeting from today to a year ahead | `platform_meeting` |
 | `with_officials` | a current official | `person_government` (`is_current`) |
 | `with_local_events` | a local-events calendar | `city_event` (`on_calendar`) |
+
+**A source that can't carry a kind says so.** For school districts and special districts a measure is counted only when its
+source holds at least one government of that kind. Otherwise we never looked, and the figure is `NULL` ("not available"),
+never 0. Today that makes school-district officials and local events, and every special-district measure but
+`governments` and `with_website`, not available. Special districts are a lower-priority section of the email.
 
 Crawl totals (state `US`, kind `all`) count rows added in the last 24 hours at the moment of the run:
 
@@ -75,6 +109,25 @@ Limits to know when reading the numbers:
 - `with_officials` and `with_local_events` are small because few governments have been read for them yet, not because
   the rest have none.
 - These are counts of governments, so they are about what we hold, never a claim about a place or a trend in the world.
+
+## Two benchmarks for every figure
+
+The coverage and crawl tables show, for each figure, today's value and two comparisons. Both are computed in the report
+from the stored rows of `gold.coverage_daily`; there is no other table.
+
+- **vs yesterday**: the change since the last stored day before the report's day (the day before when the timer ran,
+  else the one earlier). "new" means that day had no figure.
+- **vs average**: today minus the average of the previous 7 stored days, today not included. Only days that exist count,
+  and a `NULL` is left out, never counted as 0. When fewer than 7 days exist the cell says how many ("avg of 3 days"), and
+  with none it says "no history yet".
+
+A crawl total is already a 24-hour change, so its average is the best benchmark. A crawl that added **less than half**
+its average is a slowdown, and the email lists it first, in plain words: "YouTube meeting videos added: 1,204, well below
+the 7-day average of 3,500". The accounted-for table and the per-state section show today's value and the change since
+yesterday only, to stay short on a phone.
+
+The email's order: slowdowns, accounted for, county, city, town and school district tables, special districts, crawl totals
+and jobs, then each state.
 
 ## Jobs
 

@@ -16,7 +16,7 @@ def snap(**values):
     """``snap(with_website=(100, 20, 5))`` is the national row for city, town and county."""
     out = {}
     for measure, triple in values.items():
-        for kind, value in zip(c.KINDS, triple, strict=True):
+        for kind, value in zip(("city", "town", "county"), triple, strict=True):
             out[("US", kind, measure)] = value
     return out
 
@@ -52,44 +52,119 @@ def test_arrows_follow_the_sign():
     assert c._arrow("no change") == "no change"
 
 
-def render(today, before, before_day=BEFORE_DAY, problems=()):
+def history_of(*snaps):
+    """Earlier days, newest first."""
+    return [(date(2026, 12, 16 - i), s) for i, s in enumerate(snaps)]
+
+
+def render(today, history=(), problems=()):
     return c.render(
-        DAY, today, before, before_day, {"AL": "Alabama", "AK": "Alaska"}, problems
+        DAY, today, list(history), {"AL": "Alabama", "AK": "Alaska"}, problems
     )
 
 
-def test_the_text_shows_the_national_table_first_then_crawls_jobs_and_states():
-    today = snap(governments=(10, 5, 3), with_website=(8, None, 3)) | {
-        ("US", "all", "youtube_videos_added_24h"): 42,
-        ("AL", "city", "governments"): 10,
-    }
+CRAWL = ("US", "all", "youtube_videos_added_24h")
+
+
+def test_average_over_fewer_than_seven_days_says_how_many():
+    key = ("US", "city", "with_website")
+    hist = history_of({key: 100}, {key: 200}, {key: 300})
+    avg, days = c.average(hist, key)
+    assert (avg, days) == (200, 3)
+    assert c.versus_average(250, avg, days) == "+50 (avg of 3 days)"
+    assert c.average_label(1) == "avg of 1 day"
+    assert c.average_label(7) == ""
+
+
+def test_average_leaves_out_nulls_and_missing_days_never_counting_them_as_zero():
+    key = ("US", "city", "with_website")
+    hist = history_of({key: 100}, {key: None}, {}, {key: 300})
+    assert c.average(hist, key) == (200, 2)
+    assert c.average(history_of({key: None}), key) == (None, 0)
+
+
+def test_no_history_says_so_and_new_changes():
+    key = ("US", "city", "with_website")
+    assert c.average([], key) == (None, 0)
+    assert c.versus_average(5, None, 0) == "no history yet"
+    assert c.versus_average(None, 5.0, 3) == ""
+    value, change, avg = c.benchmarked({key: 5}, [], key)
+    assert (value, change, avg) == ("5", "new", "no history yet")
+    assert c.benchmarked({key: None}, [], key) == ("not available", "", "")
+
+
+def test_the_slowdown_flag_is_below_half_the_average():
+    assert c.is_slowdown(1499, 3000.0)
+    assert not c.is_slowdown(1500, 3000.0)
+    assert not c.is_slowdown(0, 0.0)  # nothing to fall below
+    assert not c.is_slowdown(None, 3000.0)
+    assert not c.is_slowdown(10, None)
+
+
+def test_a_slowdown_is_named_in_plain_words_at_the_top():
+    hist = history_of(*({CRAWL: 3500},) * 7)
+    today = {CRAWL: 1204}
+    assert c.slowdowns(today, hist) == [
+        "YouTube meeting videos added: 1,204, well below the 7-day average of 3,500"
+    ]
+    short = c.slowdowns(today, history_of({CRAWL: 3500}, {CRAWL: 3500}))
+    assert "average of the last 2 days of 3,500" in short[0]
+    text = render(today, hist).text
+    assert (
+        text.index("Slowdowns") < text.index("Accounted for") < text.index("Counties")
+    )
+    assert "Slowdowns" not in render({CRAWL: 3400}, hist).text
+
+
+def test_the_text_shows_the_tables_then_crawls_jobs_and_states():
+    today = snap(governments=(10, 5, 3), with_website=(8, None, 3))
+    today |= {CRAWL: 42, ("AL", "city", "governments"): 10}
     before = snap(governments=(10, 5, 3), with_website=(6, 1, 3))
-    report = render(
-        today, before, problems=["Stalled: discover has done nothing for 2 hours"]
-    )
-    text = report.text
+    text = render(
+        today, history_of(before), ["Stalled: discover has done nothing for 2 hours"]
+    ).text
     assert (
         text.index("Cities")
+        < text.index("Special districts")
         < text.index("Added by the crawls")
+    )
+    assert (
+        text.index("Added by the crawls")
         < text.index("Jobs that stalled")
         < text.index("Alabama")
     )
-    assert "8 (+2)" in text and "not available" in text and "3 (no change)" in text
-    assert "42" in text and "Stalled: discover" in text
-    assert (
-        "<table" in report.html
-        and "not available" in report.html
-        and "▲ +2" in report.html
-    )
+    assert "not available" in text and "no change" in text and "+2" in text
+    assert "Stalled: discover" in text
+    assert "<table" in render(today, history_of(before)).html
 
 
 def test_no_problem_says_none_and_no_earlier_snapshot_says_so():
-    report = render(snap(governments=(1, 1, 1)), {}, before_day=None)
+    report = render(snap(governments=(1, 1, 1)))
     assert (
         "None." in report.text
-        and "no earlier snapshot yet" in report.text
-        and "(new)" in report.text
+        and "No earlier day is stored yet" in report.text
+        and "no history yet" in report.text
     )
+
+
+def test_accounted_for_table_totals_and_leaves_what_it_cannot_match_out():
+    today = {}
+    for kind, census, ours, matched, notgov in (
+        ("county", 10, 11, 10, 1),
+        ("school_district", 5, 4, None, 2),
+    ):
+        today[("US", kind, "census_governments")] = census
+        today[("US", kind, "in_our_list")] = ours
+        today[("US", kind, "matched_to_census")] = matched
+        today[("US", kind, "not_governments")] = notgov
+    rows, total = c.accounted_rows(today, {})
+    by = {r[0]: r for r in rows}
+    assert by["Counties"][1:] == ["10", "11", "10", "+1", "1"]
+    assert by["School districts"][3] == "–"  # matched: not available
+    assert (
+        total[1] == "–"
+    )  # three kinds have no row at all, so the total is unavailable
+    assert total[3] == "–"
 
 
 def test_states_are_sorted_by_name_and_a_kind_a_state_lacks_is_zero():
@@ -98,12 +173,10 @@ def test_states_are_sorted_by_name_and_a_kind_a_state_lacks_is_zero():
         ("AL", "county", "governments"): 2,
         ("AK", "city", "governments"): 1,
     }
-    text = render(today, {}, before_day=None).text
+    text = render(today).text
     assert text.index("Alabama") < text.index("Alaska")
-    assert c._state_line_values(today, "AK", "governments") == "1/0/0"
-    assert (
-        c._state_line_values(today, "AL", "with_website") == "–/0/–"
-    )  # a measure we hold no row for
+    assert c._state_line_values(today, "AK", "governments") == "0/1/0/0"
+    assert c._state_line_values(today, "AL", "with_website") == "–/–/0/0"
 
 
 def test_state_change_needs_a_snapshot_to_compare_with():

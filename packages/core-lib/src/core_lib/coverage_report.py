@@ -39,7 +39,16 @@ from core_lib.email.settings import EmailConfigError, EmailSettings
 from core_lib.email.transports import get_transport
 from core_lib.paths import repo_root
 
-KINDS = ("city", "town", "county")
+COVERAGE_KINDS = ("county", "city", "town", "school_district")
+SPECIAL = "special_district"
+KINDS = COVERAGE_KINDS + (SPECIAL,)
+KIND_LABELS = {
+    "county": "Counties",
+    "city": "Cities",
+    "town": "Towns and townships",
+    "school_district": "School districts",
+    SPECIAL: "Special districts",
+}
 NATION = "US"
 UNAVAILABLE = "not available"
 STOPPED_ON_PURPOSE = (
@@ -47,6 +56,12 @@ STOPPED_ON_PURPOSE = (
     "130",
     "143",
 )  # finished, or stopped by hand (see job_watch.ended)
+HISTORY_DAYS = 7
+STATE_NOTE = (
+    "Each state: county / city / town / school district. A change in brackets is the total over those four, "
+    "since the last snapshot."
+)
+SLOWDOWN_BELOW = 0.5  # a crawl day under this share of its average is a slowdown
 
 # (measure, what the reader sees). The order is the order of the email.
 GOVERNMENT_MEASURES: tuple[tuple[str, str], ...] = (
@@ -62,32 +77,38 @@ GOVERNMENT_MEASURES: tuple[tuple[str, str], ...] = (
     ("with_officials", "With officials listed"),
     ("with_local_events", "With local events"),
 )
+# special districts are in their own section: only what their sources can carry
+SPECIAL_MEASURES = GOVERNMENT_MEASURES[:5]
 CRAWL_MEASURES: tuple[tuple[str, str], ...] = (
     ("youtube_videos_added_24h", "YouTube meeting videos added"),
     ("platform_meetings_added_24h", "Meeting-portal meetings added"),
     ("openpublica_meetings_added_24h", "Open Publica meetings added"),
     ("meeting_pages_surveyed_24h", "Websites and portals checked"),
 )
-# the short column heads of the state table, in the same order as GOVERNMENT_MEASURES
-STATE_HEADS = (
-    "Govts",
-    "Website",
-    "Meeting page",
-    "YouTube",
-    "Video",
-    "Transcript",
-    "Any meeting",
-    "Last 30 days",
-    "Upcoming",
-    "Officials",
-    "Events",
-)
 
 Key = tuple[str, str, str]  # state_code, jurisdiction_kind, measure
 Snapshot = dict[Key, int | None]
+History = Sequence[tuple[date, Snapshot]]  # the earlier stored days, newest first
 
 
 # --- reading --------------------------------------------------------------------------------------------------------
+
+
+def read_history(
+    conn, day: date, days: int = HISTORY_DAYS
+) -> list[tuple[date, Snapshot]]:
+    """The last ``days`` stored snapshots before ``day``, newest first. A NULL value stays ``None``."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "select report_date, state_code, jurisdiction_kind, measure, value from gold.coverage_daily "
+            "where report_date in (select distinct report_date from gold.coverage_daily "
+            "where report_date < %s order by report_date desc limit %s)",
+            (day, days),
+        )
+        by_day: dict[date, Snapshot] = {}
+        for d, s, k, m, v in cur.fetchall():
+            by_day.setdefault(d, {})[(s, k, m)] = v
+    return sorted(by_day.items(), reverse=True)
 
 
 def read_snapshot(conn, day: date) -> Snapshot:
@@ -98,17 +119,6 @@ def read_snapshot(conn, day: date) -> Snapshot:
             (day,),
         )
         return {(s, k, m): v for s, k, m, v in cur.fetchall()}
-
-
-def previous_day(conn, day: date) -> date | None:
-    """The last snapshot day before ``day`` (yesterday when the timer ran, else the one before)."""
-    with conn.cursor() as cur:
-        cur.execute(
-            "select max(report_date) from gold.coverage_daily where report_date < %s",
-            (day,),
-        )
-        row = cur.fetchone()
-    return row[0] if row else None
 
 
 def state_names(conn) -> dict[str, str]:
@@ -157,6 +167,66 @@ def job_problems(root: Path, now: float | None = None) -> list[str]:
     return out
 
 
+# --- benchmarks -----------------------------------------------------------------------------------------------------
+
+
+def average(history: History, key: Key) -> tuple[float | None, int]:
+    """The mean of ``key`` over the earlier stored days that hold a figure, and how many days that was.
+
+    A day with no row, or a NULL, is left out: it is never counted as 0. No such day gives ``(None, 0)``.
+    """
+    values = [snap[key] for _, snap in history if snap.get(key) is not None]
+    return (sum(values) / len(values), len(values)) if values else (None, 0)
+
+
+def is_slowdown(today: int | None, avg: float | None) -> bool:
+    """A crawl day that added less than half its average."""
+    return (
+        today is not None
+        and avg is not None
+        and avg > 0
+        and today < SLOWDOWN_BELOW * avg
+    )
+
+
+def average_label(days: int) -> str:
+    """How many days an average covers, when that is fewer than a week."""
+    if days == 0:
+        return "no history yet"
+    return (
+        "" if days >= HISTORY_DAYS else f"avg of {days} day{'' if days == 1 else 's'}"
+    )
+
+
+def versus_average(today: int | None, avg: float | None, days: int) -> str:
+    """Today against the earlier average: ``+45``, ``-45``, ``same``; ``no history yet`` when there is none."""
+    if today is None:
+        return ""
+    if avg is None:
+        return "no history yet"
+    diff = round(today - avg)
+    text = "same" if diff == 0 else f"{diff:+,}"
+    note = average_label(days)
+    return f"{text} ({note})" if note else text
+
+
+def slowdowns(today: Snapshot, history: History) -> list[str]:
+    """One plain sentence for each crawl that added less than half its average."""
+    out = []
+    for measure, label in CRAWL_MEASURES:
+        key = (NATION, "all", measure)
+        avg, days = average(history, key)
+        value = today.get(key)
+        if is_slowdown(value, avg):
+            span_text = (
+                f"{HISTORY_DAYS}-day average"
+                if days >= HISTORY_DAYS
+                else f"average of the last {days} day{'' if days == 1 else 's'}"
+            )
+            out.append(f"{label}: {value:,}, well below the {span_text} of {avg:,.0f}")
+    return out
+
+
 # --- rendering ------------------------------------------------------------------------------------------------------
 
 
@@ -185,11 +255,21 @@ def _arrow(change: str) -> str:
 
 
 def cell(today: Snapshot, before: Snapshot, key: Key) -> tuple[str, str]:
-    """The figure and its change for one key. A key missing today has no figure."""
+    """The figure and its change since the last snapshot for one key. A key missing today has no figure."""
     if key not in today:
         return UNAVAILABLE, ""
     value = today[key]
     return number(value), change_text(value, before.get(key), had_before=key in before)
+
+
+def benchmarked(today: Snapshot, history: History, key: Key) -> tuple[str, str, str]:
+    """Today's figure, the change since the prior stored day, and the difference from the earlier average."""
+    before = history[0][1] if history else {}
+    value, change = cell(today, before, key)
+    if not history:
+        change = "" if today.get(key) is None else "new"
+    avg, days = average(history, key)
+    return value, change, versus_average(today.get(key), avg, days)
 
 
 @dataclass(frozen=True)
@@ -207,20 +287,26 @@ def _state_value(snap: Snapshot, state: str, kind: str, measure: str) -> int | N
     return 0 if (state, kind, "governments") not in snap else None
 
 
-def _state_line_values(today: Snapshot, state: str, measure: str) -> str:
-    """``city/town/county`` figures for one state and measure, ``–`` for one we cannot read."""
-    values = [_state_value(today, state, kind, measure) for kind in KINDS]
+def _state_line_values(
+    today: Snapshot, state: str, measure: str, kinds: Sequence[str] = COVERAGE_KINDS
+) -> str:
+    """``county/city/town/school`` figures for one state and measure, ``–`` for one we cannot read."""
+    values = [_state_value(today, state, kind, measure) for kind in kinds]
     return "/".join("–" if v is None else f"{v:,}" for v in values)
 
 
 def _state_change(
-    today: Snapshot, before: Snapshot, state: str, measure: str
+    today: Snapshot,
+    before: Snapshot,
+    state: str,
+    measure: str,
+    kinds: Sequence[str] = COVERAGE_KINDS,
 ) -> int | None:
-    """Total change over the three kinds, or None when any figure is missing on either day."""
+    """Total change over the kinds, or None when any figure is missing on either day."""
     if not before:
         return None
     total = 0
-    for kind in KINDS:
+    for kind in kinds:
         now, then = (
             _state_value(today, state, kind, measure),
             _state_value(before, state, kind, measure),
@@ -231,123 +317,264 @@ def _state_change(
     return total
 
 
+def _signed(n: int) -> str:
+    return "0" if n == 0 else f"{n:+,}"
+
+
+def accounted_rows(
+    today: Snapshot, before: Snapshot
+) -> tuple[list[list[str]], list[str]]:
+    """The "Accounted for" table: a row for each kind, then the total. Cells are figures, ``–`` when unavailable."""
+    measures = (
+        "census_governments",
+        "in_our_list",
+        "matched_to_census",
+        "not_governments",
+    )
+    rows: list[list[str]] = []
+    totals: list[int | None] = [0, 0, 0, 0]
+    gap_total: int | None = 0
+    for kind in KINDS:
+        figs = [today.get((NATION, kind, m)) for m in measures]
+        cells = []
+        for m, v in zip(measures, figs, strict=True):
+            c = (
+                change_text(
+                    v,
+                    before.get((NATION, kind, m)),
+                    had_before=(NATION, kind, m) in before,
+                )
+                if before
+                else ""
+            )
+            cells.append(
+                "–"
+                if v is None
+                else f"{v:,}" + (f" ({c})" if c not in ("", "no change", "new") else "")
+            )
+        gap = None if figs[0] is None or figs[1] is None else figs[1] - figs[0]
+        cells.insert(3, "–" if gap is None else _signed(gap))
+        rows.append([KIND_LABELS[kind], *cells])
+        for i, v in enumerate(figs):
+            totals[i] = None if totals[i] is None or v is None else totals[i] + v
+        gap_total = None if gap_total is None or gap is None else gap_total + gap
+    total_cells = ["–" if v is None else f"{v:,}" for v in totals]
+    total_cells.insert(3, "–" if gap_total is None else _signed(gap_total))
+    return rows, ["Total", *total_cells]
+
+
+ACCOUNT_HEADS = ("", "Census", "Ours", "Matched", "Ours − Census", "Not govts")
+
+
 def render(
     day: date,
     today: Snapshot,
-    before: Snapshot,
-    before_day: date | None,
+    history: History,
     names: Mapping[str, str],
     problems: Sequence[str],
 ) -> Report:
-    """The email: national table, crawl totals and job problems, then each state."""
+    """The email: slowdowns first, the accounting, a table for each kind, crawls and jobs, then each state."""
+    before = history[0][1] if history else {}
+    before_day = history[0][0] if history else None
     since = (
         f"since {before_day:%b} {before_day.day}"
         if before_day
         else "no earlier snapshot yet"
     )
+    days = len(history)
+    avg_note = (
+        "no history for an average yet"
+        if not days
+        else f"the average of the last {days} stored day{'' if days == 1 else 's'}"
+        + (" (fewer than 7 so far)" if days < HISTORY_DAYS else "")
+    )
     states = sorted(
         {s for s, _, _ in today if s != NATION},
         key=lambda s: (names.get(s, s).lower(), s),
     )
+    slow = slowdowns(today, history)
+    acc_rows, acc_total = accounted_rows(today, before)
+    n_states = today.get((NATION, "state", "in_our_list"))
+    title = f"How complete our record is, {day:%A %B} {day.day}, {day.year}"
+    benchmark_note = (
+        "No earlier day is stored yet, so there is nothing to compare with."
+        if not days
+        else f"Change is {since}. The comparison with the average is against {avg_note}."
+    )
 
-    # national table
-    nat_rows = []
-    for measure, label in GOVERNMENT_MEASURES:
-        cells = [cell(today, before, (NATION, kind, measure)) for kind in KINDS]
-        nat_rows.append((label, cells))
+    def kind_table(kind: str, measures) -> list[tuple[str, str, str, str]]:
+        return [
+            (label, *benchmarked(today, history, (NATION, kind, m)))
+            for m, label in measures
+        ]
 
-    crawl_rows = []
-    for measure, label in CRAWL_MEASURES:
-        # a last-24-hours total is already a change, so it is shown as it is
-        crawl_rows.append((label, number(today.get((NATION, "all", measure)))))
+    crawl = [
+        (label, *benchmarked(today, history, (NATION, "all", m)))
+        for m, label in CRAWL_MEASURES
+    ]
 
     # ---- plain text
-    lines = [
-        f"How complete our record is, {day:%A %B} {day.day}, {day.year}",
+    L = [title, "", benchmark_note, ""]
+    if slow:
+        L += (
+            ["Slowdowns: a crawl added less than half its average", ""]
+            + [f"  {x}" for x in slow]
+            + [""]
+        )
+    L += ["Accounted for: every government in the Census of Governments 2022", ""]
+    L.append(f"{ACCOUNT_HEADS[0]:20}" + "".join(f"{h:>15}" for h in ACCOUNT_HEADS[1:]))
+    for row in [*acc_rows, acc_total]:
+        L.append(f"{row[0]:20}" + "".join(f"{c:>15}" for c in row[1:]))
+    if n_states is not None:
+        L.append(f"Also in our list: {n_states:,} states (not in the Census count).")
+    L.append(
+        "Matched: Census units tied to our rows by their codes. School districts carry no Census code in our list."
+    )
+    L.append("")
+    for kind in COVERAGE_KINDS:
+        L += [
+            KIND_LABELS[kind],
+            f"  {'':36}{'Today':>12}{'vs yesterday':>16}{'vs average':>26}",
+        ]
+        for label, value, change, avg in kind_table(kind, GOVERNMENT_MEASURES):
+            L.append(f"  {label:36}{value:>12}{change:>16}{avg:>26}")
+        L.append("")
+    L += [
+        f"{KIND_LABELS[SPECIAL]} (lower priority: most sources do not carry them yet)",
         "",
-        "Governments with each thing, nationally. Change is " + since + ".",
-        "",
-        f"{'':38}{'Cities':>22}{'Towns':>22}{'Counties':>22}",
     ]
-    for label, cells in nat_rows:
-        parts = [f"{v} ({c})" if c else v for v, c in cells]
-        lines.append(f"{label:38}" + "".join(f"{p:>22}" for p in parts))
-    lines += ["", "Added by the crawls in the last 24 hours", ""]
-    for label, value in crawl_rows:
-        lines.append(f"  {label:38}{value:>16}")
-    lines += ["", "Jobs that stalled or failed in the last 24 hours", ""]
-    lines += [f"  {p}" for p in problems] or ["  None."]
-    lines += [
+    L.append(f"  {'':36}{'Today':>12}{'vs yesterday':>16}{'vs average':>26}")
+    for label, value, change, avg in kind_table(SPECIAL, SPECIAL_MEASURES):
+        L.append(f"  {label:36}{value:>12}{change:>16}{avg:>26}")
+    L += ["", "Added by the crawls in the last 24 hours", ""]
+    L.append(f"  {'':36}{'Today':>12}{'vs yesterday':>16}{'vs average':>26}")
+    for label, value, change, avg in crawl:
+        L.append(f"  {label:36}{value:>12}{change:>16}{avg:>26}")
+    L += ["", "Jobs that stalled or failed in the last 24 hours", ""]
+    L += [f"  {p}" for p in problems] or ["  None."]
+    L += [
         "",
-        "Each state: cities / towns / counties. A change in brackets is the total over the three kinds.",
+        STATE_NOTE,
         "",
     ]
     for state in states:
-        lines.append(f"{names.get(state, state)} ({state})")
+        L.append(f"{names.get(state, state)} ({state})")
         for measure, label in GOVERNMENT_MEASURES:
             change = _state_change(today, before, state, measure)
             tail = f" ({change:+,})" if change else ""
-            lines.append(
-                f"    {label:38}{_state_line_values(today, state, measure)}{tail}"
+            L.append(f"    {label:38}{_state_line_values(today, state, measure)}{tail}")
+        for measure, label in (
+            ("census_governments", "Census count"),
+            ("in_our_list", "In our list"),
+        ):
+            L.append(
+                f"    {label:38}{_state_line_values(today, state, measure, KINDS)}"
             )
-    text = "\n".join(lines) + "\n"
+        L.append(
+            f"    {'Special districts: govts / website':38}{_state_line_values(today, state, 'governments', (SPECIAL,))}"
+            f" / {_state_line_values(today, state, 'with_website', (SPECIAL,))}"
+        )
+    text = "\n".join(L) + "\n"
 
-    # ---- HTML
+    # ---- HTML (narrow tables, so a phone can read them)
     esc = html.escape
-    th = "padding:4px 8px;text-align:right;border-bottom:1px solid #ccc"
-    td = "padding:3px 8px;text-align:right;border-bottom:1px solid #eee;white-space:nowrap"
-    out = [
-        '<div style="font-family:Arial,sans-serif;font-size:14px;color:#222">',
-        f"<h2>How complete our record is, {esc(f'{day:%A %B} {day.day}, {day.year}')}</h2>",
-        f"<p>Governments with each thing, nationally. Change is {esc(since)}.</p>",
-        '<table style="border-collapse:collapse"><tr><th style="'
-        + th.replace("right", "left")
-        + '"></th>'
-        + "".join(f'<th style="{th}">{h}</th>' for h in ("Cities", "Towns", "Counties"))
-        + "</tr>",
-    ]
-    for label, cells in nat_rows:
-        out.append(f'<tr><td style="{td.replace("right", "left")}">{esc(label)}</td>')
-        for value, change in cells:
-            extra = (
-                f' <span style="color:#666">{esc(_arrow(change))}</span>'
-                if change
-                else ""
-            )
-            out.append(f'<td style="{td}">{esc(value)}{extra}</td>')
+    th = "padding:3px 6px;text-align:right;border-bottom:1px solid #ccc"
+    td = "padding:2px 6px;text-align:right;border-bottom:1px solid #eee"
+
+    def left(style: str) -> str:
+        return style.replace("right", "left")
+
+    def arrowed(c: str) -> str:
+        return f'<span style="color:#555">{esc(_arrow(c))}</span>' if c else ""
+
+    def table(heads: Sequence[str], rows: Sequence[Sequence[str]], *, arrows=()) -> str:
+        out = ['<table style="border-collapse:collapse;font-size:13px"><tr>']
+        out += [
+            f'<th style="{left(th) if i == 0 else th}">{esc(h)}</th>'
+            for i, h in enumerate(heads)
+        ]
         out.append("</tr>")
-    out.append("</table>")
-    out.append("<h3>Added by the crawls in the last 24 hours</h3><table>")
-    for label, value in crawl_rows:
-        out.append(
-            f'<tr><td style="padding:2px 8px">{esc(label)}</td><td style="{td}">{esc(value)}</td></tr>'
+        for row in rows:
+            out.append("<tr>")
+            for i, c in enumerate(row):
+                shown = arrowed(c) if i in arrows else esc(c)
+                out.append(f'<td style="{left(td) if i == 0 else td}">{shown}</td>')
+            out.append("</tr>")
+        return "".join(out) + "</table>"
+
+    H = [
+        f'<div style="font-family:Arial,sans-serif;font-size:14px;color:#222;max-width:640px"><h2>{esc(title)}</h2>'
+    ]
+    H.append(f"<p>{esc(benchmark_note)}</p>")
+    if slow:
+        H.append(
+            '<h3 style="color:#a33">Slowdowns: a crawl added less than half its average</h3><ul>'
         )
-    out.append("</table><h3>Jobs that stalled or failed in the last 24 hours</h3>")
-    if problems:
-        out.append("<ul>" + "".join(f"<li>{esc(p)}</li>" for p in problems) + "</ul>")
-    else:
-        out.append("<p>None.</p>")
-    out.append(
-        "<h3>Each state</h3><p>Cities / towns / counties. A change in brackets is the total over the three kinds.</p>"
-        '<table style="border-collapse:collapse;font-size:12px"><tr>'
-        f'<th style="{th.replace("right", "left")}">State</th>'
-        + "".join(f'<th style="{th}">{esc(h)}</th>' for h in STATE_HEADS)
-        + "</tr>"
+        H += [f"<li>{esc(x)}</li>" for x in slow]
+        H.append("</ul>")
+    H.append(
+        "<h3>Accounted for: every government in the Census of Governments 2022</h3>"
     )
-    for state in states:
-        out.append(
-            f'<tr><td style="{td.replace("right", "left")}">{esc(names.get(state, state))}</td>'
+    H.append(table(ACCOUNT_HEADS, [*acc_rows, acc_total]))
+    if n_states is not None:
+        H.append(
+            f"<p>Also in our list: {n_states:,} states (not in the Census count).</p>"
         )
+    H.append(
+        "<p>Matched: Census units tied to our rows by their codes. School districts carry no Census code in our list.</p>"
+    )
+    for kind in COVERAGE_KINDS:
+        H.append(f"<h3>{esc(KIND_LABELS[kind])}</h3>")
+        H.append(
+            table(
+                ("", "Today", "vs yesterday", "vs average"),
+                kind_table(kind, GOVERNMENT_MEASURES),
+                arrows=(2, 3),
+            )
+        )
+    H.append(
+        f"<h3>{esc(KIND_LABELS[SPECIAL])}</h3><p>Lower priority: most sources do not carry them yet.</p>"
+    )
+    H.append(
+        table(
+            ("", "Today", "vs yesterday", "vs average"),
+            kind_table(SPECIAL, SPECIAL_MEASURES),
+            arrows=(2, 3),
+        )
+    )
+    H.append("<h3>Added by the crawls in the last 24 hours</h3>")
+    H.append(table(("", "Today", "vs yesterday", "vs average"), crawl, arrows=(2, 3)))
+    H.append("<h3>Jobs that stalled or failed in the last 24 hours</h3>")
+    H.append(
+        "<ul>" + "".join(f"<li>{esc(p)}</li>" for p in problems) + "</ul>"
+        if problems
+        else "<p>None.</p>"
+    )
+    H.append(f"<h3>Each state</h3><p>{STATE_NOTE}</p>")
+    heads = [
+        "State",
+        *[label for _, label in GOVERNMENT_MEASURES],
+        "Census count",
+        "In our list",
+    ]
+    rows = []
+    for state in states:
+        row = [names.get(state, state)]
         for measure, _ in GOVERNMENT_MEASURES:
             change = _state_change(today, before, state, measure)
-            tail = f' <span style="color:#666">({change:+,})</span>' if change else ""
-            out.append(
-                f'<td style="{td}">{esc(_state_line_values(today, state, measure))}{tail}</td>'
+            row.append(
+                _state_line_values(today, state, measure)
+                + (f" ({change:+,})" if change else "")
             )
-        out.append("</tr>")
-    out.append("</table></div>")
-    subject = f"Coverage report {day.isoformat()}"
-    return Report(subject, text, "".join(out))
+        row.append(_state_line_values(today, state, "census_governments", KINDS))
+        row.append(_state_line_values(today, state, "in_our_list", KINDS))
+        rows.append(row)
+    H.append(
+        '<div style="overflow-x:auto">'
+        + table(heads, rows).replace("font-size:13px", "font-size:11px")
+        + "</div></div>"
+    )
+    return Report(f"Coverage report {day.isoformat()}", text, "".join(H))
 
 
 # --- building and sending -------------------------------------------------------------------------------------------
@@ -472,12 +699,9 @@ def main(argv: list[str] | None = None) -> int:
                     day,
                 )
                 return 1
-            before_day = previous_day(conn, day)
-            before = read_snapshot(conn, before_day) if before_day else {}
+            history = read_history(conn, day)
             names = state_names(conn)
-        report = render(
-            day, snapshot, before, before_day, names, job_problems(args.cache_root)
-        )
+        report = render(day, snapshot, history, names, job_problems(args.cache_root))
     except (
         RuntimeError,
         OSError,
