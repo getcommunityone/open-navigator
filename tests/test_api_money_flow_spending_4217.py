@@ -116,14 +116,14 @@ def test_same_subject_is_not_double_counted() -> None:
                 decision_id="bond",
                 amount=45_000_000,
                 outcome="Approved",
-                subject_key="mlk-jack-warner-phase-3",
+                subject_key="phase-3-project",
                 title="Bond ordinance Phase 3",
             ),
             _row(
                 decision_id="funding",
                 amount=84_000_000,
                 outcome="Approved",
-                subject_key="mlk-jack-warner-phase-3",
+                subject_key="phase-3-project",
                 title="Funding agreement Phase 3",
             ),
         ]
