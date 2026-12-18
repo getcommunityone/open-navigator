@@ -1,11 +1,11 @@
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { fetchPlace } from '../../api/places'
+import FindMyTown from '../../components/home/FindMyTown'
 import LoadError from '../../components/loading/LoadError'
 import PageSkeleton from '../../components/loading/PageSkeleton'
 import { useLocation as usePlaceLocation, type LocationData } from '../../contexts/LocationContext'
 import { savedPlaceId } from '../../contexts/savedPlace'
-import { OPEN_FIND_TOWN_EVENT } from '../../utils/nextSteps'
 import { townPath, type TownSection } from '../../utils/townPaths'
 import { useDocumentTitle } from '../../utils/useDocumentTitle'
 
@@ -36,13 +36,11 @@ function Ask({ line }: { line: string }) {
       <div className="rounded-lg border border-gray-200 bg-white p-10 text-center" data-testid="pick-your-town">
         <h1 className="text-3xl font-bold text-gray-900">Pick your town</h1>
         <p className="mt-2 text-gray-700">{line}</p>
-        <button
-          type="button"
-          className="mt-5 rounded-full bg-[#0f766e] px-6 py-3 font-bold text-white hover:bg-[#115e59]"
-          onClick={() => window.dispatchEvent(new Event(OPEN_FIND_TOWN_EVENT))}
-        >
-          Find my town
-        </button>
+        {/* The home page's ZIP or city box, right here (release review 2026-12-18): a place we have no page for comes back
+            to this page, which says so and keeps the box. */}
+        <div className="mt-5 text-left">
+          <FindMyTown />
+        </div>
         <p className="mt-4 text-sm">
           <Link to="/jurisdictions" className="font-semibold text-teal-800 underline">
             Browse all places

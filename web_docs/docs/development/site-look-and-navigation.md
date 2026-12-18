@@ -136,6 +136,10 @@ strip) now draw two groups, "So far" first, directly under the meeting counts, t
   counted); News; Data center sites or Cameras.
 - A count the API doesn't serve (no bill status, no ballot counts) shows "—", never a guess. Rows link where they linked
   before. Helpers: `pastBills`, `pastMeasures`, `upcomingMeasures` in `web_app/src/utils/homeOutcomes.ts`.
+- On the national map the two ballot rows have no figure, because the measures are by state: they read "Ballot measures
+  ahead: pick a state" and "Past ballot measures: pick a state", with no "—" (release review v1.0.0-rc.1, 2026-12-18).
+  A state whose ballot measures aren't published yet reads "No ballot measures ahead tracked yet". Loading and a failed
+  load keep their own states.
 
 ## Decision (10 Dec 2026, #3134): no Meetings row in "What happens next"
 

@@ -1,12 +1,11 @@
 import { useEffect, useRef } from 'react'
 import { Link, NavLink, Outlet, useLocation, useOutletContext, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { BellIcon, EnvelopeIcon } from '@heroicons/react/24/outline'
+import { EnvelopeIcon } from '@heroicons/react/24/outline'
 import { fetchEditionList } from '../../api/editions'
 import { fetchPlace, type PlaceIdentity } from '../../api/places'
 import { fetchPlacePhoto, type PlacePhoto } from '../../api/placePhoto'
 import { GET_WEEKLY_HASH } from '../../components/place/townWeekly'
-import FollowTargetButton from '../../components/FollowTargetButton'
 import NicknameLine from '../../components/place/PlaceNickname'
 import PlacePhotoHeader from '../../components/PlacePhotoHeader'
 import SaveFavoritePlaceButton from '../../components/SaveFavoritePlaceButton'
@@ -17,12 +16,11 @@ import { usePlaceEvents } from '../../hooks/usePlaceEvents'
 import { useSchoolCount } from '../../hooks/usePlaceSchools'
 import { usePublicSafetyCount } from '../../hooks/usePlacePublicSafety'
 import { usePlaceNews } from '../../hooks/usePlaceNews'
-import { SUBSCRIPTIONS_PATH } from '../../utils/headerPlace'
 import { townCrumbs, townDateline, townTabs } from '../../utils/townPaths'
 
 /**
  * The frame every Your town page shares (#4204), laid out as the owner's site map has it (4.1): State / County / City,
- * the newspaper masthead on the town's own photo with its credit (#4326), the tabs, then Our Town Weekly, Get alerts and Follow.
+ * the newspaper masthead on the town's own photo with its credit (#4326), the tabs, then Get Our Town Weekly and Save.
  * The tabs are links to pages with their own addresses, never in-page state.
  */
 
@@ -124,12 +122,10 @@ export function TownMasthead({ place, photo, front, weekly = true, events = fals
         >
           <EnvelopeIcon className="h-4 w-4" aria-hidden="true" /> Get Our Town Weekly
         </Link>
-        <Link to={SUBSCRIPTIONS_PATH} className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-semibold text-gray-900 hover:underline">
-          <BellIcon className="h-4 w-4" aria-hidden="true" /> Get alerts
-        </Link>
+        {/* One subscribe action (release review 2026-12-18): Follow is offered in the box "Get Our Town Weekly" opens, and
+            topic alerts are linked under it. Save stays: it is a bookmark, not a subscription. */}
         <div className="flex flex-wrap items-start gap-3 sm:ml-auto">
           <SaveFavoritePlaceButton target={{ jurisdiction_id: id }} name={place.name} compact />
-          <FollowTargetButton targetType="place" targetId={id} name={place.name} compact emailSwitch={false} quiet />
         </div>
       </div>
     </div>

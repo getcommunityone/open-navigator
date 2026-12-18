@@ -7,6 +7,7 @@ import type { EditionDetail, EditionLine, EditionSectionKey, EditionSummary } fr
 import { highlightSnippet } from '../lib/highlight'
 import { NEWSLETTER_NAME, newsletterTitle } from '../utils/newsletter'
 import { OPEN_FIND_TOWN_EVENT } from '../utils/nextSteps'
+import { townPath } from '../utils/townPaths'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
 
 /**
@@ -37,13 +38,36 @@ function parseIsoDate(iso: string): Date {
 
 /** "7–13 December 2026"; "30 November – 6 December 2026"; "29 December 2025 – 4 January 2026". */
 export function weekLabel(weekStart: string): string {
-  const a = parseIsoDate(weekStart)
-  const b = new Date(a.getTime() + 6 * 86400000)
+  return rangeLabel(weekStart, isoDay(new Date(parseIsoDate(weekStart).getTime() + 6 * 86400000)))
+}
+
+/** "18–20 December 2026"; "30 November – 6 December 2026": a range of days, written the way weekLabel writes a week. */
+export function rangeLabel(from: string, to: string): string {
+  const a = parseIsoDate(from)
+  const b = parseIsoDate(to)
   const [ad, am, ay] = [a.getUTCDate(), a.getUTCMonth(), a.getUTCFullYear()]
   const [bd, bm, by] = [b.getUTCDate(), b.getUTCMonth(), b.getUTCFullYear()]
   if (ay !== by) return `${ad} ${MONTHS[am]} ${ay} – ${bd} ${MONTHS[bm]} ${by}`
   if (am !== bm) return `${ad} ${MONTHS[am]} – ${bd} ${MONTHS[bm]} ${by}`
+  if (ad === bd) return `${ad} ${MONTHS[am]} ${ay}`
   return `${ad}–${bd} ${MONTHS[am]} ${ay}`
+}
+
+function isoDay(d: Date): string {
+  return d.toISOString().slice(0, 10)
+}
+
+/**
+ * The title of an edition's Coming up section (#4441, release review 2026-12-18): the week after the edition's week,
+ * starting from the reader's today when part of it has passed ("Coming up 18–20 December 2026"). Once the whole week
+ * has passed only undated lines can be left, so it reads plain "Coming up".
+ */
+export function comingUpTitle(weekStart: string, today: string): string {
+  const start = new Date(parseIsoDate(weekStart).getTime() + 7 * 86400000)
+  const end = new Date(start.getTime() + 6 * 86400000)
+  const from = today > isoDay(start) ? today : isoDay(start)
+  if (from > isoDay(end)) return 'Coming up'
+  return `Coming up ${rangeLabel(from, isoDay(end))}`
 }
 
 /** "3 December 2026" */
@@ -298,8 +322,18 @@ export function EditionView({ edition, archive, today }: { edition: EditionDetai
   const readerToday = today ?? localToday()
   const nextWeekAll = section('next_week')
   const nextWeekLines = nextWeekAll.filter((l) => !l.occurred_on || l.occurred_on >= readerToday)
-  const nextWeekTitle = `Coming up ${weekLabel(new Date(parseIsoDate(edition.week_start).getTime() + 7 * 86400000).toISOString().slice(0, 10))}`
-  const nextWeekEmpty = nextWeekAll.length > 0 ? 'These meetings have now been held.' : 'No agenda posted yet.'
+  const nextWeekTitle = comingUpTitle(edition.week_start, readerToday)
+  // Every line has passed: point to the town's Meetings tab, which lists the meetings ahead, instead of an empty section.
+  const allPassed = nextWeekAll.length > 0 && nextWeekLines.length === 0
+  const comingUp = allPassed ? (
+    <p className="mb-6 text-sm" data-testid="next_week-later">
+      <Link to={townPath(id, 'meetings')} className="text-[#1d6b5f] hover:underline">
+        See the next meetings in {shortPlace}
+      </Link>
+    </p>
+  ) : (
+    <Section title={nextWeekTitle} lines={nextWeekLines} rollup={rollup} empty="No agenda posted yet." testId="next_week" />
+  )
   const topicLines = section('topics').length
   const topicNote =
     edition.topic_count > topicLines
@@ -347,7 +381,7 @@ export function EditionView({ edition, archive, today }: { edition: EditionDetai
 
       {edition.is_quiet ? (
         <>
-          <Section title={nextWeekTitle} lines={nextWeekLines} rollup={rollup} empty={nextWeekEmpty} testId="next_week" />
+          {comingUp}
           <Section title="Analysed since last week" lines={section('analysed_since')} rollup={rollup} empty={null} testId="analysed_since" />
           {edition.last_meeting_week_start && (
             <p className="mb-6 text-sm" data-testid="last-meeting-week">
@@ -361,8 +395,9 @@ export function EditionView({ edition, archive, today }: { edition: EditionDetai
         <>
           <Section title="Decisions made" lines={section('decisions')} rollup={rollup} empty="No decisions found in this week's analysed meetings." testId="decisions" />
           <Section title="Meetings held" lines={section('meetings')} rollup={rollup} empty="No recording link for this week's meetings." testId="meetings" />
-          <Section title="What came up" lines={section('topics')} rollup={rollup} empty="No topics found in this week's meetings." testId="topics" note={topicNote} />
-          <Section title={nextWeekTitle} lines={nextWeekLines} rollup={rollup} empty={nextWeekEmpty} testId="next_week" />
+          {/* An empty topics section is hidden: the counts line already says what was recorded (release review 2026-12-18). */}
+          <Section title="What came up" lines={section('topics')} rollup={rollup} empty={null} testId="topics" note={topicNote} />
+          {comingUp}
           <Section title="Analysed since last week" lines={section('analysed_since')} rollup={rollup} empty={null} testId="analysed_since" />
         </>
       )}

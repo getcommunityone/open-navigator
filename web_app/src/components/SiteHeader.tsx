@@ -3,6 +3,8 @@ import { ChevronDown, ChevronLeft, ChevronRight, UserRound } from 'lucide-react'
 import HeaderPlaceScope from './HeaderPlaceScope'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import { Link, useLocation, useMatch, useNavigate } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
+import { fetchPlace } from '../api/places'
 import { queryFormLocation } from '../utils/storyPath'
 import { useAuth } from '../contexts/AuthContext'
 import { useLocation as useLocationContext } from '../contexts/LocationContext'
@@ -12,7 +14,7 @@ import { usePlacePick } from '../hooks/usePlacePick'
 import { DATABRICKS_APP_URL, DATABRICKS_WORKSPACE_URL } from '../utils/adminPaths'
 import { DATA_EXPLORER_MAP_BASE } from '../utils/dataExplorerPaths'
 import { DOCS_INTRO } from '../utils/docsLinks'
-import { carriedPlace, headerPlaceLabel, headerPlaceState, newsletterArchiveHref, searchStartQuery, SUBSCRIPTIONS_PATH, thisWeekHref } from '../utils/headerPlace'
+import { carriedPlace, headerPlaceLabel, headerPlaceState, newsletterArchiveHref, pagePlaceOf, searchStartQuery, SUBSCRIPTIONS_PATH, thisWeekHref } from '../utils/headerPlace'
 import { askedStory, DEFAULT_STORY, scrollToStoryForTopic, showsTopicRow, withStory } from '../utils/homeTopic'
 import { allTopicPills, headerRowPills, storyRow } from '../utils/hotTopics'
 import { useTopicStories } from '../hooks/useTopicStories'
@@ -194,7 +196,20 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
   // The place the header names (#1191): the URL's ?state=&city=, else the saved location. Never a hard-coded place.
   // On a scope-aware page it names the page's actual scope (#1205): the URL's place, or National (offering the saved town
   // in one click). On home and other pages it names the reader's town.
-  const placeState = headerPlaceState(location.pathname, searchParams, savedLocation)
+  // A town page and its weekly edition name their town by id: the header names that town (release review 2026-12-18).
+  // Same query key as TownLayout, so on a town page this is the place it already loaded.
+  const townMatch = useMatch('/jurisdiction/:jurisdictionId/*')
+  const weekMatch = useMatch('/this-week/:jurisdictionId/*')
+  const pageJurisdictionId = townMatch?.params.jurisdictionId ?? weekMatch?.params.jurisdictionId
+  const pagePlaceQuery = useQuery({
+    queryKey: ['place', pageJurisdictionId],
+    queryFn: () => fetchPlace({ jurisdictionId: pageJurisdictionId! }),
+    enabled: Boolean(pageJurisdictionId),
+    staleTime: 60 * 60_000,
+    retry: 1,
+  })
+  const pagePlace = pageJurisdictionId ? pagePlaceOf(pagePlaceQuery.data) : null
+  const placeState = headerPlaceState(location.pathname, searchParams, savedLocation, pagePlace)
   const placeLabel = headerPlaceLabel(
     placeState.kind === 'scoped' || placeState.kind === 'town' ? placeState.place : placeState.kind === 'national-saved' ? placeState.saved : null,
   )
