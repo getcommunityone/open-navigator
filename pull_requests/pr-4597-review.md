@@ -5,7 +5,7 @@ title: "perf(discover): read websites first and in parallel, trim handle guesses
 author: jcbowyer
 reviewed_at: 2026-12-18
 reviewer: github-actions
-head_sha: a30e4d2b4b09cf9842c56dfb82b8e8425981ea2d
+head_sha: 75390b02e9da322b24f0c7943b61fc26d77f71eb
 verdict: approve
 ---
 
@@ -29,11 +29,12 @@ Automated review (#648) for PR #4597 on `perf/4586-discover-speedup`. Heuristic 
 - `packages/scrapers/tests/test_load_missing_county_channels_selection.py`
 - `packages/scrapers/tests/test_scraped_pattern_match_gate_3342.py`
 - `packages/scrapers/tests/test_youtube_quota_and_survey_links_3563.py`
+- `pull_requests/pr-4597-review.md`
 - `web_docs/docs/development/batch-jobs-discover.md`
 
 ## CI Status
 
-See the PR checks on `a30e4d2b4b09`.
+See the PR checks on `75390b02e9da`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
