@@ -182,6 +182,13 @@ Lifecycle: [Development docs hygiene](web_docs/docs/development/development-docs
 
   Before merging, check open PRs and recent commits on `main` for the same work. If another session already did it,
   close yours and say so. Enforcing that the review file exists in CI is #648.
+- **Outside authors: only the owner merges (owner, 2026-12-18, #4510).** Four fork pull requests from people outside the
+  org were merged by the standing rule above (#942, #2590, #3582, #4343). No agent merges, approves or reviews into
+  `approve` a pull request whose author isn't the owner, an org member, a collaborator or a bot, and no agent adds the
+  `external-approved` label. The `Trusted author` check (`.github/workflows/author-trust.yml`) fails on such a PR
+  until the owner adds that label: treat it as blocking, like any required check. Leave the PR for the owner and say
+  so. Outside contributors join through DemocracyLab first (`CONTRIBUTING.md`, #4490). Details:
+  [Outside contributions](web_docs/docs/development/outside-contributions.md).
 - Everything in `CLAUDE.md`, "Branch & PR Workflow" still applies: never push to `main`, never force-push, required
   checks green before merge.
 
