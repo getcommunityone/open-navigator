@@ -5,7 +5,7 @@ title: "feat(batch-jobs): Discover shows places per day, an honest ETA and a liv
 author: jcbowyer
 reviewed_at: 2026-12-18
 reviewer: github-actions
-head_sha: ee1923162fef3f6b1ea617045f117f30f808e70f
+head_sha: 92ddf791ee93938bf4bf51fe5e81fee9004c3c7e
 verdict: approve
 ---
 
@@ -21,6 +21,7 @@ Automated review (#648) for PR #4606 on `feat/4593-discover-eta`. Heuristic rubr
 - `api/batch_jobs/batch_job_db.py`
 - `api/batch_jobs/discover_eta.py`
 - `api/routes/batch_jobs.py`
+- `pull_requests/pr-4606-review.md`
 - `tests/test_discover_eta_4593.py`
 - `tests/test_discover_last_activity_770.py`
 - `web_app/src/api/batchJobs.ts`
@@ -33,7 +34,7 @@ Automated review (#648) for PR #4606 on `feat/4593-discover-eta`. Heuristic rubr
 
 ## CI Status
 
-See the PR checks on `ee1923162fef`.
+See the PR checks on `92ddf791ee93`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
