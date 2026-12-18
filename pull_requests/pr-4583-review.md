@@ -4,51 +4,53 @@ branch: fix/4568-stories-visual-release-review
 title: "fix(stories): red cards name conditions, Next and Close stop covering content, strips show more is there (#4568)"
 author: jcbowyer
 reviewed_at: 2026-12-18
-reviewer: github-actions
-head_sha: 2033f72cbb6080ddfda631b755eed6685e248ce5
-verdict: approve
+reviewer: subagent (general-purpose, frontend brief) and coordinator (Claude Code cloud session)
+verdict: approve-with-nits
 ---
 
 # PR Review: fix(stories): red cards name conditions, Next and Close stop covering content, strips show more is there (#4568)
 
 ## Summary
 
-Automated review (#648) for PR #4583 on `fix/4568-stories-visual-release-review`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Red cards now read "opposed or conditions", the reduced-motion story leaves room for the Next bar, Close shows only on
+sub-pages (two or more path segments, never a story), and the three horizontal strips fade at an edge when more is
+there. Five of the six "Done when" lines are met as written. The sixth (Close over the footer) is met another way:
+the footer gets 72px of space at its bottom instead of Close hiding while the footer is in view, for a reason the PR
+writes down (on a short page the footer is always in view, so hiding Close would leave only Escape). That change is now
+recorded on issue #4568 as a dated line. No blocking findings. Verdict: approve-with-nits.
 
 ## Scope of Change
 
-- `pull_requests/pr-4583-review.md`
-- `web_app/src/components/PageClose.test.tsx`
-- `web_app/src/components/SiteFooter.tsx`
-- `web_app/src/components/home/HomeOutcomesScroller.tsx`
-- `web_app/src/components/home/sideRowWords.test.ts`
-- `web_app/src/components/stance/QuestionMenu.test.tsx`
-- `web_app/src/components/stance/StoryShortcuts.tsx`
-- `web_app/src/components/stance/storyNav1678.test.tsx`
-- `web_app/src/hooks/useScrollEdges.test.tsx`
-- `web_app/src/hooks/useScrollEdges.ts`
-- `web_app/src/index.css`
-- `web_app/src/lib/pageClose.test.ts`
-- `web_app/src/lib/pageClose.ts`
-- `web_app/src/pages/town/TownLayout.tsx`
-- `web_app/src/styles/stance.css`
-- `web_app/src/utils/allQuestionsWords.ts`
-- `web_docs/docs/development/map-colour-rule.md`
-- `web_docs/docs/development/site-look-and-navigation.md`
+- Files changed: 17 (+229 / -14, excluding this review file)
+- Areas touched: web_app, web_docs
+- Commits:
+  - f532a4e fix(stories): red cards name conditions, Next and Close stop covering content, strips show more is there (#4568)
+  - 2033f72 Merge remote-tracking branch 'origin/main' (branch was behind)
+- Range reviewed: `origin/main..fix/4568-stories-visual-release-review`
 
 ## CI Status
 
-See the PR checks on `2033f72cbb60`.
+| Check | Status |
+|---|---|
+| Frontend Build | pass on f532a4e; re-run on the new head |
+| Documentation Build | pass on f532a4e; re-run on the new head |
+| Backend Tests | pass on f532a4e; re-run on the new head |
+| API Types | pass on f532a4e; re-run on the new head |
+| PR conventions | pass |
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
+- Secrets: clean.
+- Fabricated data in a served path: clean; wording, CSS and a hook, no numbers.
+- Personal data / privacy: clean; nothing stored or logged.
+- Nonprofit and neutral: clean. "opposed or conditions" is more measured than "opposed" and matches the legend.
+- Destructive or bulky data changes: none.
 
 ## Strengths
 
-- Automated scans found no secret/credential patterns in added lines.
+- The edge fade adds no element; scroll, resize and DOM-change listeners are removed on unmount and the marks cleared.
+- The Close rule is one tested function (`showsPageClose`).
+- `map-colour-rule.md` names the card's short words, so the legend and the card stay in step.
 
 ## Findings
 
@@ -56,14 +58,41 @@ See the PR checks on `2033f72cbb60`.
 
 None.
 
-### 🟡 Should fix (Important)
+### 🟡 Should fix (Important, non-blocking)
 
-None from automated heuristics.
+1. The issue asked for Close to hide while the footer is in view (`PageClose` watching `data-site-footer`); the PR
+   adds footer padding instead (`web_app/src/index.css`,
+   `main:has([data-testid='page-close-row']) ~ [data-site-footer] { padding-bottom: 72px }`). Traced: the footer is
+   the sibling after `<main>` (`Layout.tsx`), its inline style sets no padding, Close is 44px tall and sits 16px plus
+   the phone-menu height above the bottom, so at the end of a page Close sits over blank space. Resolved by recording
+   the change on issue #4568 (dated line, 2026-12-18). Remaining gap: while the reader scrolls through the footer,
+   Close passes over its words for a moment.
 
-### 🔵 Nit (Minor)
+### 🔵 Nits / suggestions (Minor)
 
-None from automated heuristics.
+- `web_app/src/hooks/useScrollEdges.ts`: the effect depends only on `[ref]`, so it binds once on mount; fine for the
+  three always-rendered strips, silent on a list that appears later.
+- `web_app/src/lib/pageClose.ts`: every one-level page (about 60 in `App.tsx`, e.g. `/meetings`, `/policy-map`) loses
+  Close, not only the five the issue names; this follows the issue's rule.
+- No test checks that Escape closes (that code is unchanged).
+- "mostly opposed or conditions in 6" is accurate but a little clumsy.
+
+## Repo-Rule Compliance
+
+| Rule | Pass? | Notes |
+|---|---|---|
+| Issue first | Yes | `fix/4568-…`, `Closes #4568`, issue has the four parts; contract change recorded on the issue |
+| Conventional Commits | Yes | |
+| No fabricated data | Yes | |
+| UX: simple first | Yes | no element added for the fade |
+| Docs | Yes | `site-look-and-navigation.md`, `map-colour-rule.md` |
+| Tests | Yes | every behaviour change has a test |
+
+## Test Coverage
+
+Run locally: the 6 related vitest files (38 tests) passed and `npx tsc --noEmit` was clean on the branch; full
+`npx vitest run` in `web_app` on the branch after merging `main` passed (470 files, 3,716 tests).
 
 ## Verdict
 
-**approve**
+approve-with-nits. Merge once the required checks pass on the new head.
