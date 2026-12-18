@@ -26,8 +26,8 @@ export function usePlacePick(): (loc: LocationData) => void {
       markPlacePicked()
       // A story's path URL (/stories/guns/alabama, #2216) reads as ?state=; StoryRoute moves the picked ?state= into the path.
       const here = queryFormLocation(routerLocation.pathname, routerLocation.search)
-      // #4561: on a town's page the pick opens the picked town, on the same tab. The page reads only its id, so a
-      // ?state=&city= in its address would leave the reader on the old town under the new town's name.
+      // #4561, #4619: on a town's page or its weekly edition the pick opens the picked town, on the same tab (or its
+      // latest edition). Those pages read only their id, so a ?state=&city= in the address would leave the reader on the old town.
       const townPage = townPickPath(here.pathname, loc)
       if (townPage) {
         navigate(townPage, { state: { [PLACE_PICK_STATE]: Date.now() } })

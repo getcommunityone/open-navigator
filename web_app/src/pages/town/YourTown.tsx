@@ -51,18 +51,30 @@ function Ask({ line, title = 'Pick your town' }: { line: string; title?: string 
   )
 }
 
+/** Where `/your-town` redirects once it knows the town's id: its latest edition for `?tab=weekly` (#4619), else the tab or front page. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function yourTownDestination(
+  jurisdictionId: string,
+  section: TownSection | undefined,
+  tabParam: string | null | undefined,
+): string {
+  if (!section && tabParam === 'weekly') return `/this-week/${encodeURIComponent(jurisdictionId)}`
+  return townPath(jurisdictionId, section ?? asTownSection(tabParam))
+}
+
 /**
  * `/your-town` (#4204): opens the reader's town, or asks which one it is. With `section`, it opens that tab: the old
  * `/money-and-talk?state=&city=` addresses open the town's Government tab this way (#4226). `?tab=` opens a tab too: a town
- * picked in the header on a town's tab keeps that tab (#4561). With `ask`, the page that asks for a town names what the
- * reader came for (`/money-and-talk`, #4565) instead of the generic "Pick your town".
+ * picked in the header on a town's tab keeps that tab (#4561), and `?tab=weekly` opens its latest weekly edition (#4619).
+ * With `ask`, the page that asks for a town names what the reader came for (`/money-and-talk`, #4565) instead of the
+ * generic "Pick your town".
  */
 export default function YourTown({
   section,
   ask,
 }: { section?: TownSection; ask?: { title: string; line: string } } = {}) {
   const [params] = useSearchParams()
-  const tab = section ?? asTownSection(params.get('tab'))
+  const tabParam = params.get('tab')
   const { location } = usePlaceLocation()
   const target = yourTownTarget(params, location)
   const place = useQuery({
@@ -80,8 +92,8 @@ export default function YourTown({
         line={ask?.line ?? 'See its latest meetings, who governs it, where the money goes and where to get help.'}
       />
     )
-  if (target.id) return <Navigate to={townPath(target.id, tab)} replace />
-  if (place.data) return <Navigate to={townPath(place.data.jurisdiction_id, tab)} replace />
+  if (target.id) return <Navigate to={yourTownDestination(target.id, section, tabParam)} replace />
+  if (place.data) return <Navigate to={yourTownDestination(place.data.jurisdiction_id, section, tabParam)} replace />
   if (place.data === null) return <Ask line={`We don't have a page for ${target.city}, ${target.state} yet.`} />
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
